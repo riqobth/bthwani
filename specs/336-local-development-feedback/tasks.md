@@ -11,3 +11,6 @@
 - [x] T006 Add an explicitly confirmed development reset with interruption recovery.
 - [x] T007 Request all installed Android clients and test launch failures independently.
 - [x] T008 Verify repeated live startup, Web smoke checks, native diagnostics and an isolated Docker reset.
+- [x] T009 Restore missing Android reverse mappings after reconnection and preserve conflicting mappings.
+- [x] T010 Verify each Android development client's launch settings in the generated manifest.
+- [x] T011 Preserve the verified API after failed builds and reject mismatched cold starts.

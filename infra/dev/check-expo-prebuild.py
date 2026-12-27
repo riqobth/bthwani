@@ -33,6 +33,12 @@ def verify_native(app: Path, role: str) -> None:
     metadata = {p.get(ANDROID + "name") for p in manifest.findall(".//meta-data")}
     if "com.google.android.geo.API_KEY" not in metadata:
         raise RuntimeError(f"{role}: missing Android Maps configuration")
+    application_metadata = {p.get(ANDROID + "name"): p.get(ANDROID + "value")
+                            for p in application.findall("meta-data")}
+    port = {"customer": 61100, "merchant": 61101, "captain": 61102}[role]
+    if (application_metadata.get("DEV_CLIENT_DEFAULT_LAUNCHER_URL") != f"http://127.0.0.1:{port}"
+            or application_metadata.get("DEV_CLIENT_TRY_TO_LAUNCH_LAST_BUNDLE") == "false"):
+        raise RuntimeError(f"{role}: Android development launcher configuration mismatch")
     if not (app / "android/app/google-services.json").is_file():
         raise RuntimeError(f"{role}: missing Android Firebase configuration")
     resources = app / "android/app/src/main/res"

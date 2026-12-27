@@ -10,6 +10,7 @@ import secrets
 import shutil
 import socket
 import subprocess as sp
+import sys
 import time
 import tempfile
 import urllib.error
@@ -141,11 +142,21 @@ def wait(port, path, expected, host=None):
 
 
 def unit(name):
-    if name not in services:
+    if name not in services and name != "android-bridge":
         raise ValueError("unknown development service")
     if not re.fullmatch(r"bthwani-live-[0-9a-f]{12}(?:-[a-z][a-z0-9-]{0,23})?", project):
         raise ValueError("invalid development project")
     return project + "-" + name + ".service"
+
+
+def start_android_bridge():
+    if active("android-bridge"):
+        return
+    release_failed_unit("android-bridge")
+    ports = [app["ui_port"] for app in apps.values() if app["mode"] == "metro"] + [api_port, identity_port]
+    run("systemd-run", "--user", "--collect", "--unit", unit("android-bridge"),
+        "--working-directory", root, "-p", "Restart=on-failure", "-p", "RestartSec=2",
+        sys.executable, "-B", root / "infra/dev/android.py", "--watch", *map(str, ports))
 
 
 def active(name):
@@ -644,7 +655,7 @@ with (base_state / "lifecycle.lock").open("a") as lock:
     if args.action == "reset":
         owned_units = []
         runtime_dir = Path("/run/user") / str(os.getuid())
-        for name in reversed(services):
+        for name in ("android-bridge", *reversed(services)):
             service = unit(name)
             result = sp.run(["systemctl", "--user", "show", service, "-p", "LoadState",
                              "-p", "Transient", "-p", "FragmentPath"],
@@ -681,11 +692,16 @@ with (base_state / "lifecycle.lock").open("a") as lock:
         up(selected_roles)
         if any(role != "operator" for role in selected_roles):
             from android import connect
+            start_android_bridge()
             connect(root, selected_roles, apps, [60282, 60281])
     elif args.action == "stop":
+        if (not args.services or "all" in args.services) and active("android-bridge"):
+            run("systemctl", "--user", "stop", unit("android-bridge"))
         for name in names:
             if active(name):
                 run("systemctl", "--user", "stop", unit(name))
+        if not any(active(role) for role in ("customer", "merchant", "captain")) and active("android-bridge"):
+            run("systemctl", "--user", "stop", unit("android-bridge"))
         if not args.services or "all" in args.services:
             run(*compose, "stop")
     elif args.action == "check":

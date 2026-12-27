@@ -1,0 +1,23 @@
+# made by 100x verify mutate
+# command: python3 -B -m unittest discover -s infra/dev -p test_live_api.py
+# defect: infra/dev/live_api.py:34 edit: A binary must match the applied schema
+# exit: 1
+# digest: 9b7f7d877b52aad0
+FAIL  live-api-last-good. a planted defect made the check fail at infra/dev/live_api.py:34: edit: A binary must match the applied schema (exit 1)
+API build failed (CalledProcessError); see build output.
+Keeping the previous API running until the next edit.
+.API build failed (CalledProcessError); see build output.
+.FAPI build failed (RuntimeError); see build output.
+..
+======================================================================
+FAIL: test_run_requires_matching_binary_and_applied_schema (test_live_api.LiveAPITests.test_run_requires_matching_binary_and_applied_schema)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<project>/infra/dev/test_live_api.py", line 30, in test_run_requires_matching_binary_and_applied_schema
+    self.assertFalse(live_api.verified(self.binary, self.record, self.applied))
+AssertionError: True is not false
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.030s
+
+FAILED (failures=1)

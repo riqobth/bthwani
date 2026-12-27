@@ -474,3 +474,11 @@ ts	id	event	commit	hash	note	result
 2026-12-26T23:31:28Z	live-development-reset	run	27563176	a4ac577d67630808	exit 0, 4.2 s	holds
 2026-12-26T23:31:36Z	live-development-reset	sync	27563176	a4ac577d67630808	Reviewed fixed profile selection, ownership checks for units and volume, explicit reset and interruption guard; focused tests and isolated Docker reset passed.	holds
 2026-12-26T23:31:37Z	live-development-reset	run	27563176	a4ac577d67630808	exit 0, 4.2 s	holds
+2026-12-27T00:20:21Z	live-api-last-good	add	4e38ef4e	e479c1d8abf87395	API startup requires a binary matching the applied schema and failed builds preserve the running API	unchecked
+2026-12-27T00:20:21Z	live-api-last-good	run	4e38ef4e	e479c1d8abf87395	exit 0, 0.4 s	holds
+2026-12-27T00:20:22Z	live-development-reset	run	4e38ef4e	26dc6c3271fe1c6d	exit 0, 4.8 s	holds
+2026-12-27T00:20:27Z	live-mobile-launch	run	4e38ef4e	b0080c343ca5b175	exit 0, 0.2 s	holds
+2026-12-27T00:20:40Z	live-api-last-good	mutate	4e38ef4e	e479c1d8abf87395	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/live-api-last-good.txt	killed 1 of 1
+2026-12-27T00:20:40Z	live-development-reset	sync	4e38ef4e	26dc6c3271fe1c6d	Reviewed Android bridge lifecycle ownership, reset scope and existing development reset tests.	holds
+2026-12-27T00:20:41Z	live-mobile-launch	sync	4e38ef4e	b0080c343ca5b175	Reviewed ADB transport deduplication, non-rebinding reverse mappings, reconnection and role launch tests.	holds
+2026-12-27T00:20:41Z	live-api-last-good	run	4e38ef4e	e479c1d8abf87395	exit 0, 0.2 s	holds

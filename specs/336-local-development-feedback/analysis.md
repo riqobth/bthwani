@@ -39,3 +39,46 @@ device was available on the Linux host.
 
 The 100x checks caught one seeded defect for each of the reset and Android
 launch properties. `pnpm run check:live` passed six affected checks.
+
+## Connection recovery
+
+The Android launcher-only setting caused the launcher screen on icon tap.
+The generated Android manifests now contain a role-specific default Metro URL
+and allow the last project to launch. These settings require a new native
+development build before installed clients can use them. Expo configuration
+introspection passed for all three roles. Existing clients still launch through
+the development command.
+
+Air stopped the API after a failed build. The development build now keeps the
+previous verified process running until a successful build is available.
+Cold starts validate the binary and applied-schema fingerprints. An isolated
+Air run verified that a failed build retained the same process and a later
+successful edit reloaded it. The Android bridge checks reverse mappings after
+reconnection and refuses to overwrite conflicting mappings. Focused tests
+cover both cases.
+
+An actual ADB test removed and restored an unused test mapping through the
+bridge. After the development reset, deep links displayed the Customer,
+Merchant and Captain applications on the connected Android device. This
+does not verify opening the old binaries from their icons.
+
+The development database had an applied migration whose source was changed.
+With the owner's confirmation, only the isolated development environment was
+reset and rebuilt from all 336 current migrations. Both startup and repeated
+startup passed the eight runtime smoke checks. Repeated startup reused the
+same service processes, requested all three Android launches and restored all
+five reverse mappings. Full native icon launch remains unverified until the
+qualified native builds are installed. A successful API reload may still
+briefly interrupt requests.
+
+All 183 development tool tests and `pnpm run check:live` passed. The 100x
+checks cover reset, mobile launch and the API build/schema invariant. The API
+invariant check caught its seeded schema-verification defect.
+
+The Android and iOS native source generation check passed for all three roles,
+including the generated Android launcher metadata. The owner authorized EAS
+development builds with zero spending. EAS reported the Free plan's Android
+quota exhausted and rejected the first build. No build was queued and no paid
+plan or signing change was made. The reported quota resets on 2027-01-01.
+The installed clients still need the new development binaries for icon launch
+verification. Retry with existing credentials on the Free plan after reset.

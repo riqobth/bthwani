@@ -20,3 +20,11 @@ existing lifecycle lock and an interruption marker. Request each installed
 Android client after forwarding the selected Metro and API ports. Verify the
 default selection, reset boundaries and recovery in isolated tests and repeat
 startup against the real local environment.
+
+## Connection recovery
+
+Supervise ADB reverse mappings with the existing development lifecycle. Configure
+the Expo dev launcher with each role's fixed Metro address and verify the
+generated Android manifest. Publish API builds atomically with a binary and
+applied-schema record. Preserve the running process after a failed build and
+allow Air to retry on the next source edit.

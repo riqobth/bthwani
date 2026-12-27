@@ -27,3 +27,9 @@ it for integration with a short, repeatable local feedback loop.
   isolated and share the development ports.
 - A confirmed development reset removes only its synthetic state and volume.
   An interrupted reset blocks startup until explicitly retried.
+- Restore missing Android reverse mappings after an authorized device reconnects
+  while mobile development is running. Do not replace conflicting mappings.
+- Configure each Android development client to reopen its own Metro server
+  from its icon in the next native build.
+- Keep the last verified API running through failed source builds. Never launch
+  a binary whose recorded schema differs from the applied schema.

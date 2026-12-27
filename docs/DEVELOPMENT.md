@@ -378,6 +378,24 @@ Android can display one foreground app at a time. The launch request does not
 prove the full native journey. iOS clients require a compatible build and an
 authorized connection to the local services. Linux cannot run an iOS simulator.
 
+While the mobile services are running, the Android bridge restores missing
+ADB reverse mappings when an authorized device reconnects. It leaves mappings
+to other destinations untouched and reports conflicts in its service log.
+Closing an app does not itself remove the mappings. A disconnected device must
+be authorized and connected to ADB before the bridge can restore them.
+
+The Android development clients are configured to reopen their own Metro
+server from the app icon. This setting is embedded in the native binary.
+Existing clients built with the launcher-only setting need a new qualified
+native build to gain this behavior. The launch requests from `up all` work
+with the existing clients.
+
+During an API source edit, Air keeps the running, verified API available if
+the next build fails. A successful build replaces it. A cold start requires a
+binary verified against the applied schema. Migration qualification and
+activation remain separate steps. A successful reload can still cause a brief
+connection interruption, so clients must support recovery.
+
 Repeat the command safely to reuse the environment. Use `./dev live check all`
 for the read-only runtime smoke check and `./dev live stop all` to stop services
 while retaining data. Explicit `--profile NAME` isolates test data and shares
