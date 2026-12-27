@@ -8,7 +8,7 @@ import {useWindowDimensions,View} from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {AvailabilityControl} from '../availability/AvailabilityControl';
-import {AccountMenuRow,Body,Button,EmptyState,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {AccountMenuRow,Body,Button,Card,EmptyState,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import type {CaptainCodCustodySummary,CaptainMissionHistoryPage,CaptainTask,CaptainVehicle,CaptainParcel,CaptainRide,Session} from '@bthwani/api-client';
 import {DeliveryBoard,type Send,type Commit} from '@bthwani/ui-expo/delivery-board';
 import {Mission} from './Mission';
