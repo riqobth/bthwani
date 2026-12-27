@@ -71,19 +71,28 @@ class LiveAPITests(unittest.TestCase):
 
     def test_qualification_cleans_its_candidate_on_failure(self):
         with tempfile.TemporaryDirectory() as temporary:
-            candidate = Path(temporary) / "qualification"
-            serving = Path(temporary) / "backend"
+            paths = live_api.APIPaths(temporary)
+            paths.root.mkdir()
+            serving = paths.binary
             serving.write_bytes(b"last working build")
 
             def fail(_applied, target):
                 target.write_bytes(b"incomplete build")
                 raise RuntimeError("build failed")
 
-            with patch.object(live_api, "QUALIFICATION", candidate), patch.object(live_api, "compile_candidate", side_effect=fail):
+            with patch.object(live_api, "compile_candidate", side_effect=fail):
                 with self.assertRaisesRegex(RuntimeError, "build failed"):
                     live_api.qualify_candidate(Path(temporary) / "applied")
-            self.assertFalse(candidate.exists())
+            self.assertFalse(paths.qualification.exists())
             self.assertEqual(serving.read_bytes(), b"last working build")
+
+    def test_api_artifacts_are_scoped_to_the_profile(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            first = live_api.APIPaths(Path(temporary) / "first")
+            second = live_api.APIPaths(Path(temporary) / "second")
+            for name in ("binary", "record", "candidate", "qualification", "running", "air"):
+                self.assertNotEqual(getattr(first, name), getattr(second, name))
+                self.assertTrue(getattr(first, name).is_relative_to(first.root))
 
 
 if __name__ == "__main__":

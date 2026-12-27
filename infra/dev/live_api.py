@@ -10,11 +10,18 @@ import sys
 
 from sql_sources import check_schema
 
-BINARY = Path("tmp/backend")
-RECORD = Path("tmp/backend.build.json")
-CANDIDATE = Path("tmp/backend-candidate")
-QUALIFICATION = Path("tmp/backend-qualification")
-RUNNING = Path("tmp/backend.running.json")
+
+class APIPaths:
+    """Artifacts belong to the selected local profile."""
+
+    def __init__(self, state):
+        self.root = Path(state) / "api"
+        self.binary = self.root / "backend"
+        self.record = self.root / "backend.build.json"
+        self.candidate = self.root / "backend-candidate"
+        self.qualification = self.root / "backend-qualification"
+        self.running = self.root / "backend.running.json"
+        self.air = self.root / "air"
 
 
 def digest(path):
@@ -69,14 +76,14 @@ def running_binary_matches(binary, pid):
 
 def current_build_error(backend, applied):
     backend = Path(backend)
-    binary = backend / BINARY
-    if not verified(binary, backend / RECORD, applied, backend):
+    paths = APIPaths(applied.parent)
+    if not verified(paths.binary, paths.record, applied, backend):
         return "API build does not match current sources or schema. Inspect API logs and run ./dev live up."
     try:
-        pid = json.loads((backend / RUNNING).read_text())["pid"]
+        pid = json.loads(paths.running.read_text())["pid"]
     except (OSError, ValueError, KeyError, TypeError):
         return "API process is not recorded. Run ./dev live up."
-    if not running_binary_matches(binary, pid):
+    if not running_binary_matches(paths.binary, pid):
         return "API is serving an older build or has stopped. Run ./dev live up."
     return None
 
@@ -94,6 +101,7 @@ def listener_running():
 
 
 def compile_candidate(applied, target):
+    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     subprocess.run([sys.executable, "-B", "../infra/dev/build.py"], check=True)
     source = source_fingerprint(Path("."))
     subprocess.run(["go", "build", "-mod=readonly", "-o", str(target), "./cmd/api"], check=True)
@@ -103,13 +111,14 @@ def compile_candidate(applied, target):
 
 
 def build_candidate(applied):
+    paths = APIPaths(applied.parent)
     try:
-        source = compile_candidate(applied, CANDIDATE)
-        CANDIDATE.replace(BINARY)
-        record_build(BINARY, RECORD, applied, source)
+        source = compile_candidate(applied, paths.candidate)
+        paths.candidate.replace(paths.binary)
+        record_build(paths.binary, paths.record, applied, source)
         return
     except (OSError, subprocess.CalledProcessError, SystemExit, RuntimeError) as error:
-        CANDIDATE.unlink(missing_ok=True)
+        paths.candidate.unlink(missing_ok=True)
         print(f"API build failed ({type(error).__name__}); see build output.", flush=True)
         if listener_running():
             # Air cancels this command when a newer source change arrives.
@@ -122,10 +131,11 @@ def build_candidate(applied):
 
 def qualify_candidate(applied):
     """Check a replacement without disturbing the currently serving binary."""
+    paths = APIPaths(applied.parent)
     try:
-        compile_candidate(applied, QUALIFICATION)
+        compile_candidate(applied, paths.qualification)
     finally:
-        QUALIFICATION.unlink(missing_ok=True)
+        paths.qualification.unlink(missing_ok=True)
 
 
 def main():
@@ -135,10 +145,11 @@ def main():
     elif sys.argv[1:] == ["validate"]:
         qualify_candidate(applied)
     elif sys.argv[1:] == ["run"]:
-        if not verified(BINARY, RECORD, applied, Path(".")):
+        paths = APIPaths(applied.parent)
+        if not verified(paths.binary, paths.record, applied, Path(".")):
             raise SystemExit("No verified API build for the current sources and schema. Fix the build and retry.")
-        write_record(RUNNING, {"pid": os.getpid()})
-        os.execv(str(BINARY), [str(BINARY)])
+        write_record(paths.running, {"pid": os.getpid()})
+        os.execv(str(paths.binary), [str(paths.binary)])
     else:
         raise SystemExit("usage: live_api.py build|validate|run")
 

@@ -82,6 +82,9 @@ app. In-app notifications remain available. No external push provider is
 started. Payment fixtures are retained across simulator restarts and removed
 by a profile reset.
 
+API binaries, build records and Air logs live in the selected profile's local
+state directory. A profile reset removes those artifacts with its other state.
+
 ## Work and acceptance
 
 This section is the canonical repository owner of engineering acceptance and review policy. AGENTS and SECURITY refer here; security-specific safeguards remain owned by SECURITY. Keep project-specific rules and material decisions at their actual repository or GitHub work-record owners rather than in private tool instructions, chats or duplicate policy documents. Use approved main authorities until a candidate policy is duly accepted. A change of development interface does not require requalification of the product or toolset absent an actual affected requirement.

@@ -1,11 +1,10 @@
 root = "."
-tmp_dir = "tmp"
 env_files = []
 [build]
 cmd = "python3 -B ../infra/dev/live_api.py build"
 entrypoint = ["python3", "-B", "../infra/dev/live_api.py", "run"]
 include_ext = ["go", "sql", "json", "yaml", "mod", "sum"]
-exclude_dir = ["tmp", "database/migrations", "database/tests", "database/benchmarks", "testdata"]
+exclude_dir = ["database/migrations", "testdata"]
 exclude_regex = ["_test.go$", "api.gen.go$", "queries/.*.go$", "\\.md$"]
 exclude_unchanged = true
 delay = 750

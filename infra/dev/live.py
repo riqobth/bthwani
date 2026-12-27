@@ -19,7 +19,7 @@ from uuid import UUID, uuid5, NAMESPACE_URL
 
 from build import install_fingerprint
 from build_artifacts import artifact_identity, build_if_changed
-from live_api import current_build_error
+from live_api import APIPaths, current_build_error
 from sql_sources import check_schema, check_schema_state, refresh_schema_manifest, schema_status
 from lifecycle import (
     check_local_isolation_env,
@@ -529,7 +529,9 @@ def ensure_shared(selected_roles):
     api_version = hashlib.sha256(browser_origins.encode() + payment_tokens["read"].encode() + payment_tokens["payout"].encode()).digest()
     if active("api") and (not api_config.exists() or api_config.read_bytes() != api_version):
         run("systemctl", "--user", "stop", unit("api"))
-    start("api", root / "backend", [env["BTHWANI_AIR"], "-c", ".air.toml"],
+    api_paths = APIPaths(state)
+    api_paths.root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    start("api", root / "backend", [env["BTHWANI_AIR"], "-c", ".air.toml", "-tmp_dir", str(api_paths.air)],
           {**common, **{"BTHWANI_" + k: v for k, v in tools.items()},
            "BTHWANI_API_SYNTHETIC_LOCAL": "1", "BTHWANI_API_RUNTIME_DSN": dsn.format("scope_runtime", keys["runtime"]),
            "BTHWANI_API_IDENTITY_URL": identity, "BTHWANI_API_LISTEN": "127.0.0.1:60282",
