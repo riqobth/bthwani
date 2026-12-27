@@ -21,6 +21,16 @@ active category references. Built-in icons remain available without an upload.
 
 Each responsibility has one canonical owner for code, configuration, data writes and contracts. Place files and modules at their responsibility owner. When ownership or structure is defective, migrate valid behavior to the correct owner and remove superseded paths after verifying consumers and recovery. Avoid permanent compatibility layers without a demonstrated need.
 
+This ownership rule covers every product artifact, including code, SQL, tests,
+fixtures, configuration, scripts, infrastructure, assets, generated outputs and
+documentation. Group related artifacts by responsibility and lifecycle. Use the
+path assigned to the current responsibility, even when a historical path differs.
+Keep generated outputs tied to their authoritative inputs and
+generator. Place access declarations with their owning definitions when dependency
+order permits, and enforce authorization at the protected operation under
+[SECURITY](../SECURITY.md). Preserve legitimate differences in renderer, runtime
+or test responsibilities without creating competing authorities.
+
 Do not maintain competing rules, write paths or engines for the same
 responsibility. Do not extend a responsibility over a proven structural defect.
 If the existing structure prevents a correct implementation, rebuild the

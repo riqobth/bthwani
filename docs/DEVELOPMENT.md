@@ -276,6 +276,24 @@ timing ceremony is required.
 
 ## Defects, evidence and continuous improvement
 
+Apply the following review to every affected artifact, including files and
+directories outside application code. Scale the depth to impact and follow
+dependencies when evidence points beyond the initial scope.
+
+1. Confirm the responsibility owner and canonical path.
+2. Confirm the artifact has a current purpose and known consumers.
+3. Check behavior against approved requirements and contracts.
+4. Check consistency with data, generated outputs, callers and guidance.
+5. Check applicable permissions, data protection and failure handling.
+6. Identify duplication and superseded paths. Remove them with the verified
+   replacement while preserving required history and protected data.
+7. Verify the affected behavior and consumers with proportionate evidence.
+   Record material gaps and unverified scope at the owning issue.
+
+Acceptance requires all applicable mandatory criteria to pass under
+[Work and acceptance](#work-and-acceptance). Tests and inspection provide
+evidence within their scope and cannot establish that every line is defect-free.
+
 For every change, inspect the affected responsibility from its source of truth
 through data, contracts, generated outputs, application consumers, tests and
 operational tooling. Follow dependencies outward when evidence points to a
