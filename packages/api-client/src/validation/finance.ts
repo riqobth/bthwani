@@ -54,7 +54,7 @@ export function parseLedgerEntrySummaries(value:unknown):LedgerEntrySummary[]{
 export function isValidBps(v:unknown):v is number{
  return typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=5000;
 }
-export function parseStoreCommission(value:unknown):StoreCommission{
+function parseStoreCommission(value:unknown):StoreCommission{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==3||
   !storeId(value.storeId)||!isValidBps(value.commissionBps))throw new ServiceError(503);
  return {

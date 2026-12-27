@@ -1,11 +1,10 @@
-import {parseOrderTenderSplit} from './commerce';
+import {parseOrderTenderSplit} from './order-payment';
+import {orderStatuses} from './order-status';
+import {record,storeId} from './primitives';
 import type {components,operations} from "../generated/api.generated";
-const record=(v:unknown):v is Record<string,unknown>=>typeof v==="object"&&v!==null;
-const storeId=(v:unknown):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=1;
 export type OperatorOrderMonitorRow=components["schemas"]["OperatorOrderMonitorRow"];
 export type OperatorOrderMonitorPage=components["schemas"]["OperatorOrderMonitorPage"];
 export type OperatorOrderMonitorFilters=NonNullable<operations["ListOperatorOrderMonitor"]["parameters"]["query"]>;
-const monitorStatuses=new Set(["pending","accepted","ready","completed","cancelled","rejected"]);
 const monitorStages=new Set(["unassigned","offered","expired","assigned","authorized","picked_up","delivered"]);
 function validMonitorRow(v:unknown):v is OperatorOrderMonitorRow {
  if(!record(v))return false;
@@ -14,7 +13,7 @@ function validMonitorRow(v:unknown):v is OperatorOrderMonitorRow {
   try{parseOrderTenderSplit(v.paymentSplit,v.totalMinor,v.currency)}catch{return false}
  }
  return record(v)&&storeId(v.id)&&storeId(v.storeId)&&typeof v.storeName==="string"&&v.storeName.length>0&&
-  typeof v.status==="string"&&monitorStatuses.has(v.status)&&typeof v.currency==="string"&&/^[A-Z]{3}$/.test(v.currency)&&
+  typeof v.status==="string"&&orderStatuses.has(v.status)&&typeof v.currency==="string"&&/^[A-Z]{3}$/.test(v.currency)&&
   typeof v.totalMinor==="number"&&Number.isSafeInteger(v.totalMinor)&&v.totalMinor>=0&&typeof v.revision==="string"&&/^[1-9][0-9]*$/.test(v.revision)&&
   typeof v.createdAt==="string"&&Number.isFinite(Date.parse(v.createdAt))&&
   (v.handoverMethod===undefined||v.handoverMethod==="pickup"||v.handoverMethod==="delivery")&&
@@ -27,7 +26,7 @@ function validMonitorRow(v:unknown):v is OperatorOrderMonitorRow {
 }
 export function validOperatorOrderMonitorFilters(filters:OperatorOrderMonitorFilters):boolean {
  return ![filters.before,filters.orderId,filters.storeId].some(n=>n!==undefined&&!storeId(n))&&
-  (filters.status===undefined||monitorStatuses.has(filters.status))&&
+  (filters.status===undefined||orderStatuses.has(filters.status))&&
   (filters.stage===undefined||filters.stage==="all"||monitorStages.has(filters.stage));
 }
 export function validOperatorOrderMonitorPage(page:unknown,filters:OperatorOrderMonitorFilters):page is OperatorOrderMonitorPage {

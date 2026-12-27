@@ -1,4 +1,4 @@
-import type { CreateCustomerAddressInput,CustomerAddress,UpdateCustomerAddressInput } from '../contracts';
+import type { ActiveServiceArea,CreateCustomerAddressInput,CustomerAddress,UpdateCustomerAddressInput } from '../contracts';
 import { ServiceError } from '../service-error';
 import { record,storeId,trimmedText } from './primitives';
 
@@ -91,4 +91,24 @@ export function parseOperatorArea(value:unknown):OperatorServiceArea{
   (value.serviceAreaActive!==null&&typeof value.serviceAreaActive!=='boolean')||
   (value.serviceAreaRevision!==null&&(typeof value.serviceAreaRevision!=='string'||!revisionPattern.test(value.serviceAreaRevision))))throw new ServiceError(503);
  return value as unknown as OperatorServiceArea;
+}
+
+function parseActiveServiceArea(value:unknown):ActiveServiceArea{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==5||
+  !storeId(value.cityId)||!storeId(value.serviceAreaId)||
+  typeof value.countryCode!=='string'||!/^[A-Z]{2}$/.test(value.countryCode))throw new ServiceError(503);
+ return {
+  cityId:value.cityId,
+  countryCode:value.countryCode,
+  cityName:trimmedText(value.cityName,100,503),
+  serviceAreaId:value.serviceAreaId,
+  serviceAreaName:trimmedText(value.serviceAreaName,100,503),
+ };
+}
+
+export function parseActiveServiceAreas(value:unknown):ActiveServiceArea[]{
+ if(!Array.isArray(value))throw new ServiceError(503);
+ const areas=value.map(parseActiveServiceArea);
+ if(new Set(areas.map(a=>a.serviceAreaId)).size!==areas.length)throw new ServiceError(503);
+ return areas;
 }

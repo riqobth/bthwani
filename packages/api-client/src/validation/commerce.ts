@@ -1,11 +1,12 @@
 import { parseAssignedVehicle } from './assigned-vehicle';
-import type { AfterDeliveryReason,AfterDeliveryReview,AppliedOrderCoupon,DeliveryDestinationInput,DeliverySource,HandoverMethod,Order,OrderDeliveryDestination,OrderLineItem,ReturnCondition,ReturnInspection,ReviewedCheckout,StorePerformance,StorePerformanceDays } from '../contracts';
+import type { AfterDeliveryReason,AfterDeliveryReview,AppliedOrderCoupon,Checkout,DeliveryDestinationInput,DeliverySource,HandoverMethod,Order,OrderDeliveryDestination,OrderLineItem,OrderPage,OrderPageFilter,ReturnCondition,ReturnInspection,ReviewedCheckout } from '../contracts';
 import { ServiceError } from '../service-error';
-import {measurementUnit,parseMeasuredQuantity,sameMeasuredQuantity,validMeasurementKind} from '../measured-quantity';
+import {parseMeasuredQuantity,sameMeasuredQuantity} from '../measured-quantity';
 import { parseCentralPickup,parsePickupLocation,parsePickupSelection } from './branches';
+import { orderStatuses } from './order-status';
+import { parseOrderTenderSplit } from './order-payment';
 import { isNonNilUuid,nonnegativeMinor,record,storeId,trimmedText } from './primitives';
 
-const orderStatuses=new Set(['pending','accepted','ready','completed','cancelled','rejected']);
 export function parseOrderLineItem(value:unknown):OrderLineItem{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==6+Number(Object.hasOwn(value,'packMeasurement'))+Number(Object.hasOwn(value,'measuredQuantity'))||
   !storeId(value.itemId)||!nonnegativeMinor(value.unitPriceMinor)||!nonnegativeMinor(value.lineTotalMinor)||
@@ -102,14 +103,6 @@ function parseAppliedOrderCoupon(value:unknown):AppliedOrderCoupon{
  };
 }
 
-export function parseOrderTenderSplit(value:unknown,total:unknown,currency:unknown):NonNullable<Order['paymentSplit']>{
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==4||
-  !nonnegativeMinor(value.walletMinor)||value.walletMinor<1||!nonnegativeMinor(value.cashMinor)||value.cashMinor<1||
-  !nonnegativeMinor(total)||value.walletMinor>=total||value.cashMinor!==total-value.walletMinor||
-  value.currency!==currency||typeof currency!=='string'||!/^[A-Z]{3}$/.test(currency)||
-  !['unpaid','wallet_held','cash_collected','settled','released'].includes(String(value.state)))throw new ServiceError(503);
- return {walletMinor:value.walletMinor,cashMinor:value.cashMinor,currency,state:value.state as NonNullable<Order['paymentSplit']>['state']};
-}
 export function parseOrder(value:unknown):Order{
  if(!record(value)||Array.isArray(value))throw new ServiceError(503);
  const delivery=value.deliveryStatus;
@@ -275,7 +268,6 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
  };
 }
 
-import type { Checkout,OrderPage,OrderPageFilter } from '../contracts';
 
 export function reviewedOrder(value:unknown,body:Checkout):Order{
  const order=customerOrder(value);
@@ -326,119 +318,4 @@ export function parseOrderPage(value:unknown,state:OrderPageFilter,before:number
   previous=order.id;
  }
  return {items,more:value.more};
-}
-
-const storePerformanceDays=new Set([7,30]);
-export function validStorePerformanceDays(value:unknown):value is StorePerformanceDays {
- return typeof value==='number'&&storePerformanceDays.has(value);
-}
-export function parseStorePerformance(value:unknown,id:number,days:StorePerformanceDays):StorePerformance {
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==7||
-    value.storeId!==id||value.days!==days||
-    typeof value.from!=='string'||!Number.isFinite(Date.parse(value.from))||
-    typeof value.until!=='string'||!Number.isFinite(Date.parse(value.until))||
-    Date.parse(value.until)-Date.parse(value.from)!==days*86400000)throw new ServiceError(503);
- if(!record(value.counts)||Array.isArray(value.counts)||Object.keys(value.counts).length!==orderStatuses.size)throw new ServiceError(503);
- for(const status of orderStatuses){
-  const count=value.counts[status];
-  if(typeof count!=='number'||!Number.isSafeInteger(count)||count<0)throw new ServiceError(503);
- }
- if(!Array.isArray(value.completedSales))throw new ServiceError(503);
- const currencies=new Set<string>();
- for(const row of value.completedSales){
-  if(!record(row)||Array.isArray(row)||Object.keys(row).length!==3||
-     typeof row.currency!=='string'||!/^[A-Z]{3}$/.test(row.currency)||currencies.has(row.currency)||
-     typeof row.orderCount!=='number'||!Number.isSafeInteger(row.orderCount)||row.orderCount<1||
-     !nonnegativeMinor(row.totalMinor))throw new ServiceError(503);
-  currencies.add(row.currency);
- }
- if(!Array.isArray(value.topItems)||value.topItems.length>5)throw new ServiceError(503);
- for(const row of value.topItems){
-  if(!record(row)||Array.isArray(row)||Object.keys(row).length!==5+Number(Object.hasOwn(row,'measurementKind'))||!storeId(row.itemId)||
-     (Object.hasOwn(row,'measurementKind')&&(!validMeasurementKind(row.measurementKind)||row.unit!==measurementUnit(row.measurementKind)))||
-     typeof row.quantity!=='number'||!Number.isSafeInteger(row.quantity)||row.quantity<1||
-     typeof row.orderCount!=='number'||!Number.isSafeInteger(row.orderCount)||row.orderCount<1)throw new ServiceError(503);
-  trimmedText(row.title,120,503);
-  trimmedText(row.unit,40,503);
- }
- return value as unknown as StorePerformance;
-}
-
-const platformSnapshotKeys=['publishedStores','pendingStores','activeCaptains','openSupportCases','unsettledOrders'] as const;
-export function parseOperatorPlatformAnalytics(value:unknown,days:StorePerformanceDays):import('../contracts').OperatorPlatformAnalytics {
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==7||
-    value.days!==days||
-    typeof value.from!=='string'||!Number.isFinite(Date.parse(value.from))||
-    typeof value.until!=='string'||!Number.isFinite(Date.parse(value.until))||
-    Date.parse(value.until)-Date.parse(value.from)!==days*86400000)throw new ServiceError(503);
- if(!record(value.counts)||Array.isArray(value.counts)||Object.keys(value.counts).length!==orderStatuses.size)throw new ServiceError(503);
- for(const status of orderStatuses){
-  const count=value.counts[status];
-  if(typeof count!=='number'||!Number.isSafeInteger(count)||count<0)throw new ServiceError(503);
- }
- if(!Array.isArray(value.completedSales))throw new ServiceError(503);
- const sales=new Map<string,{orders:bigint;minor:bigint}>();
- let completed=0n;
- for(const row of value.completedSales){
-  if(!record(row)||Array.isArray(row)||Object.keys(row).length!==3||
-     typeof row.currency!=='string'||!/^[A-Z]{3}$/.test(row.currency)||sales.has(row.currency)||
-     typeof row.orderCount!=='number'||!Number.isSafeInteger(row.orderCount)||row.orderCount<1||
-     !nonnegativeMinor(row.totalMinor))throw new ServiceError(503);
-  const orders=BigInt(row.orderCount),minor=BigInt(row.totalMinor);
-  sales.set(row.currency,{orders,minor});
-  completed+=orders;
- }
- if(completed!==BigInt(Number(value.counts.completed)))throw new ServiceError(503);
- if(!Array.isArray(value.topStores)||value.topStores.length>5)throw new ServiceError(503);
- const ranked=new Set<string>();
- const rankedTotals=new Map<string,{orders:bigint;minor:bigint}>();
- for(const row of value.topStores){
-  if(!record(row)||Array.isArray(row)||Object.keys(row).length!==5||!storeId(row.storeId)||
-     typeof row.completedOrders!=='number'||!Number.isSafeInteger(row.completedOrders)||row.completedOrders<1||
-     typeof row.currency!=='string'||!/^[A-Z]{3}$/.test(row.currency)||
-     !nonnegativeMinor(row.totalMinor))throw new ServiceError(503);
-  trimmedText(row.storeName,160,503);
-  const key=row.storeId+':'+row.currency;
-  const sale=sales.get(row.currency);
-  if(ranked.has(key)||!sale)throw new ServiceError(503);
-  ranked.add(key);
-  const previous=rankedTotals.get(row.currency)??{orders:0n,minor:0n};
-  const total={orders:previous.orders+BigInt(row.completedOrders),minor:previous.minor+BigInt(row.totalMinor)};
-  if(total.orders>sale.orders||total.minor>sale.minor)throw new ServiceError(503);
-  rankedTotals.set(row.currency,total);
- }
- if(!record(value.platform)||Array.isArray(value.platform)||Object.keys(value.platform).length!==platformSnapshotKeys.length)throw new ServiceError(503);
- for(const key of platformSnapshotKeys){
-  const count=value.platform[key];
-  if(typeof count!=='number'||!Number.isSafeInteger(count)||count<0)throw new ServiceError(503);
- }
- return value as unknown as import('../contracts').OperatorPlatformAnalytics;
-}
-
-export function parseStoreStockPriorities(value:unknown,id:number,days:StorePerformanceDays):import('../contracts').StoreStockPriorities {
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==2||!Array.isArray(value.priorities)||value.priorities.length>5)
-  throw new ServiceError(503);
- const performance=parseStorePerformance(value.performance,id,days);
- const seen=new Set<number>();
- let previous:{attention:string;orderCount:number;stockQty:number;itemId:number}|undefined;
- const priorities=value.priorities.map(row=>{
-  if(!record(row)||Array.isArray(row)||Object.keys(row).length!==6||!storeId(row.itemId)||seen.has(row.itemId)||
-   !nonnegativeMinor(row.stockQty)||row.stockQty>3||!storeId(row.orderCount)||
-   (row.attention!=='empty'&&row.attention!=='low')||(row.attention==='empty')!==(row.stockQty===0))
-   throw new ServiceError(503);
-  const title=trimmedText(row.title,120,503),unit=trimmedText(row.unit,40,503);
-  if(!performance.topItems.some(item=>item.itemId===row.itemId&&item.title===title&&item.unit===unit&&
-    item.measurementKind===undefined&&item.orderCount===row.orderCount))throw new ServiceError(503);
-  const current={attention:row.attention,orderCount:row.orderCount,stockQty:row.stockQty,itemId:row.itemId};
-  if(previous){
-   const rank=(x:typeof current)=>x.attention==='empty'?0:1;
-   if(rank(previous)>rank(current)||(rank(previous)===rank(current)&&
-    (previous.orderCount<current.orderCount||(previous.orderCount===current.orderCount&&
-     (previous.stockQty>current.stockQty||(previous.stockQty===current.stockQty&&previous.itemId>=current.itemId))))))
-    throw new ServiceError(503);
-  }
-  seen.add(row.itemId);previous=current;
-  return {itemId:row.itemId,title,unit,stockQty:row.stockQty,orderCount:row.orderCount,attention:row.attention as 'empty'|'low'};
- });
- return {performance,priorities};
 }

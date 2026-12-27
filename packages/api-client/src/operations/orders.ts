@@ -20,12 +20,14 @@ parseAfterDeliveryReview,
 parseOrder,
 parseOrderPage,
 parseOrders,
-parseOperatorPlatformAnalytics,
 parseReturnInspection,
-parseStorePerformance,
-parseStoreStockPriorities,
-validStorePerformanceDays,
 } from "../validation/commerce";
+import {
+  parseOperatorPlatformAnalytics,
+  parseStorePerformance,
+  parseStoreStockPriorities,
+  validStorePerformanceDays,
+} from "../validation/analytics";
 import { storeId } from "../validation/primitives";
 import {validCustomerOrderSearch} from "../validation/customer-order-search";
 import {parseOperatorExpiredOfferAttention,type OperatorExpiredOfferAttention} from '../validation/operator-expired-offer-attention';

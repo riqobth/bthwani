@@ -1,6 +1,7 @@
-import type { ActiveServiceArea,DraftProfile,PublishedStore,SetStoreAvailabilityInput,Store,StoreAvailability,StoreScheduleClosureDates,StoreSubmission,WeeklyHours } from '../contracts';
+import type { DraftProfile,PublishedStore,SetStoreAvailabilityInput,Store,StoreAvailability,StoreScheduleClosureDates,StoreSubmission,WeeklyHours } from '../contracts';
 import { ServiceError } from '../service-error';
 import { parsePickupLocations } from './branches';
+import { parseActiveServiceAreas } from './geography';
 import {isStoreDiscoveryPoint} from './store-discovery-location';
 import { optionalTrimmedText,record,storeId,trimmedText,validDraftText } from './primitives';
 
@@ -91,7 +92,7 @@ export function isValidWeeklyHours(value: unknown): value is WeeklyHours {
  });
 }
 
-export function parseWeeklyHours(value:unknown):WeeklyHours{
+function parseWeeklyHours(value:unknown):WeeklyHours{
  if(!isValidWeeklyHours(value))throw new ServiceError(503);
  return value;
 }
@@ -118,26 +119,6 @@ export function isValidServiceAreaIds(value:unknown):value is number[]{
   seen.add(id);
  }
  return true;
-}
-
-export function parseActiveServiceArea(value:unknown):ActiveServiceArea{
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==5||
-  !storeId(value.cityId)||!storeId(value.serviceAreaId)||
-  typeof value.countryCode!=='string'||!/^[A-Z]{2}$/.test(value.countryCode))throw new ServiceError(503);
- return {
-  cityId:value.cityId,
-  countryCode:value.countryCode,
-  cityName:trimmedText(value.cityName,100,503),
-  serviceAreaId:value.serviceAreaId,
-  serviceAreaName:trimmedText(value.serviceAreaName,100,503),
- };
-}
-
-function parseActiveServiceAreas(value:unknown):ActiveServiceArea[]{
- if(!Array.isArray(value))throw new ServiceError(503);
- const areas=value.map(parseActiveServiceArea);
- if(new Set(areas.map(a=>a.serviceAreaId)).size!==areas.length)throw new ServiceError(503);
- return areas;
 }
 
 export function parsePublished(value:unknown):PublishedStore{

@@ -264,6 +264,13 @@ function planChecks(files, options = {}) {
         'apps/customer/src/features/transport/transport-locations.test.mjs'],
     });
   }
+  if (files.some(file => /^packages\/api-client\/src\/(?:validation|operations)\//.test(file))) {
+    steps.push({
+      id: 'api-validation-tests', label: 'API validation contract tests', cmd: process.execPath,
+      args: ['--experimental-transform-types', '--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', '--test',
+        'packages/api-client/src/validation/validation-contracts.test.mjs'],
+    });
+  }
   if (files.includes('infra/dev/check-fast.cjs') || files.includes('infra/dev/check-fast.test.cjs')) {
     steps.push({
       id: 'check-selection-tests', label: 'Check selection tests', cmd: process.execPath,

@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import test from "node:test";
+
+// The client uses extensionless imports for Metro and Vite.
+registerHooks({
+  resolve(specifier, context, next) {
+    try {
+      return next(specifier, context);
+    } catch (error) {
+      if (specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier))
+        return next(specifier + ".ts", context);
+      throw error;
+    }
+  },
+});
+const { parseActiveServiceAreas } = await import("./geography.ts");
+const { parseOperatorOrderItems } = await import("./operator-order-items.ts");
+const { parseOrderTenderSplit } = await import("./order-payment.ts");
+const { parseStorePerformance } = await import("./analytics.ts");
+const { validOperatorOrderMonitorPage } = await import("./operator-order-monitor.ts");
+const { ServiceError } = await import("../service-error.ts");
+
+const invalid = fn => assert.throws(fn, error => error instanceof ServiceError && error.status === 503);
+const area = { cityId: 1, countryCode: "YE", cityName: "مدينة", serviceAreaId: 2, serviceAreaName: "منطقة" };
+const split = { walletMinor: 30, cashMinor: 70, currency: "YER", state: "wallet_held" };
+
+test("public and Store area lists reject duplicate identities", () => {
+  assert.deepEqual(parseActiveServiceAreas([area]), [area]);
+  assert.deepEqual(parseActiveServiceAreas([]), []);
+  invalid(() => parseActiveServiceAreas([area, { ...area, serviceAreaName: "أخرى" }]));
+  invalid(() => parseActiveServiceAreas([{ ...area, cityId: 0 }]));
+});
+
+test("operator item snapshots must belong to the requested order", () => {
+  const item = { itemId: 3, title: "صنف", unit: "قطعة", unitPriceMinor: 10, quantity: 2, lineTotalMinor: 20 };
+  assert.deepEqual(parseOperatorOrderItems({ orderId: 2, items: [item] }, 2), { orderId: 2, items: [item] });
+  invalid(() => parseOperatorOrderItems({ orderId: 1, items: [item] }, 2));
+  invalid(() => parseOperatorOrderItems({ orderId: 2, items: [item, item] }, 2));
+  invalid(() => parseOperatorOrderItems({ orderId: 2, items: [] }, 2));
+});
+
+test("order and monitor payment splits enforce the same total and currency", () => {
+  assert.deepEqual(parseOrderTenderSplit(split, 100, "YER"), split);
+  invalid(() => parseOrderTenderSplit(split, 101, "YER"));
+  invalid(() => parseOrderTenderSplit(split, 100, "USD"));
+  const row = { id: 1, storeId: 2, storeName: "متجر", status: "pending", currency: "YER",
+    totalMinor: 100, revision: "1", createdAt: "2026-01-01T00:00:00Z",
+    handoverMethod: "delivery", deliverySource: "bthwani", paymentSplit: split };
+  assert.equal(validOperatorOrderMonitorPage({ items: [row], more: false }, {}), true);
+  assert.equal(validOperatorOrderMonitorPage({ items: [{ ...row, totalMinor: 101 }], more: false }, {}), false);
+});
+
+test("analytics validates the same order status counts and time window", () => {
+  const performance = { storeId: 1, days: 7, from: "2026-01-01T00:00:00Z", until: "2026-01-08T00:00:00Z",
+    counts: { pending: 0, accepted: 0, ready: 0, completed: 0, cancelled: 0, rejected: 0 },
+    completedSales: [], topItems: [] };
+  assert.deepEqual(parseStorePerformance(performance, 1, 7), performance);
+  invalid(() => parseStorePerformance({ ...performance, storeId: 2 }, 1, 7));
+  invalid(() => parseStorePerformance({ ...performance, counts: { ...performance.counts, unknown: 1 } }, 1, 7));
+});

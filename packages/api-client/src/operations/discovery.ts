@@ -20,6 +20,7 @@ import {
 boundedText,
 exactRecord,
 parseCity,
+parseActiveServiceAreas,
 parseCustomerAddress,
 parseCustomerAddresses,
 parseOperatorArea,
@@ -29,7 +30,7 @@ validateUpdateAddressInput,
 } from "../validation/geography";
 import { parseAddressBell } from "../validation/address-bell";
 import { storeId,trimmedText } from "../validation/primitives";
-import { parseActiveServiceArea,parsePublished } from "../validation/stores";
+import { parsePublished } from "../validation/stores";
 import { validStoreRatingBreakdown } from "../validation/store-rating";
 export function discoveryOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
@@ -268,8 +269,7 @@ export function discoveryOperations(context: ClientContext) {
       bounded(async (signal) => {
         const r = await api.GET("/public/service-areas", { signal });
         if (!r.response.ok) throw new ServiceError(r.response.status);
-        if (!Array.isArray(r.data)) throw new ServiceError(503);
-        return r.data.map(parseActiveServiceArea);
+        return parseActiveServiceAreas(r.data);
       }),
     listCityOperatingHours: () =>
       bounded(async (signal) => {

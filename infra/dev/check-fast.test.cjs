@@ -37,6 +37,12 @@ test("backend changes run Go tests", () => {
   assert.equal(step.args[0], "test");
 });
 
+test("API validation and operations run contract tests", () => {
+  assert.ok(ids(["packages/api-client/src/validation/geography.ts"]).includes("api-validation-tests"));
+  assert.ok(ids(["packages/api-client/src/operations/discovery.ts"]).includes("api-validation-tests"));
+  assert.ok(!ids(["docs/PRODUCT.md"]).includes("api-validation-tests"));
+});
+
 test("documentation changes do not run unrelated command tests", () => {
   assert.ok(!ids(["docs/PRODUCT.md"]).includes("merchant-command-tests"));
 });
