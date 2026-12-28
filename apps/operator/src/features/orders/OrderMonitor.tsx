@@ -6,6 +6,7 @@ import {ServiceError,formatMoney,parseIntegerInput,type OperatorOrderMonitorFilt
 import {ArrivalEscalations} from './ArrivalEscalations';
 import {OrderItemsContext} from './OrderItemsContext';
 import {OrderSupportContext} from './OrderSupportContext';
+import {PeakDispatchAssignment} from './PeakDispatchAssignment';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;mode:'orders'|'dispatch';active:boolean;
@@ -219,6 +220,12 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
     ]}/>
     <OrderItemsContext key={selected.id+':'+detailRevision} client={client} session={session} orderId={selected.id}
      currency={selected.currency} onUnauthorized={onUnauthorized}/>
+    {!detailError&&!detailRefreshing&&selected.status==='ready'&&selected.handoverMethod==='delivery'&&
+     (!selected.deliveryStage||selected.deliveryStage==='unassigned'||selected.deliveryStage==='offered'||selected.deliveryStage==='expired')?
+     <PeakDispatchAssignment key={selected.id+':'+selected.revision} client={client} session={session}
+      orderId={selected.id} revision={selected.revision}
+      onAssigned={()=>{setRevision(n=>n+1);void refreshDetails()}}
+      onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:null}
     {!detailError&&!detailRefreshing&&mode==='orders'?<OrderSupportContext key={selected.id+':'+detailRevision} client={client} session={session} orderId={selected.id}
      onUnauthorized={onUnauthorized} onOpenCase={id=>{setSelected(null);onNavigate('support',id)}}/>:null}
     {!detailError&&!detailRefreshing&&selected.captainId?<Button onClick={()=>{setSelected(null);onNavigate('captains',selected.captainId??undefined)}}>عرض حساب الكابتن</Button>:null}

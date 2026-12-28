@@ -27,6 +27,34 @@ func (q *Queries) AcknowledgeDeliveryArrival(ctx context.Context, arg Acknowledg
 	return result, err
 }
 
+const assignOperatorPeakDelivery = `-- name: AssignOperatorPeakDelivery :one
+SELECT fulfillment.operator_assign_peak_delivery(
+    $1::uuid, $2::bigint, $3::bigint,
+    $4::bigint, $5::text
+)::jsonb AS result
+`
+
+type AssignOperatorPeakDeliveryParams struct {
+	Subject       pgtype.UUID
+	TargetOrder   int64
+	Expected      int64
+	TargetCaptain int64
+	Reason        string
+}
+
+func (q *Queries) AssignOperatorPeakDelivery(ctx context.Context, arg AssignOperatorPeakDeliveryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, assignOperatorPeakDelivery,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.Expected,
+		arg.TargetCaptain,
+		arg.Reason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const beginDeliveryArrival = `-- name: BeginDeliveryArrival :one
 SELECT fulfillment.begin_arrival($1::uuid,$2::bigint)::jsonb AS result
 `
@@ -307,6 +335,24 @@ type ListDeliveryArrivalEscalationsParams struct {
 
 func (q *Queries) ListDeliveryArrivalEscalations(ctx context.Context, arg ListDeliveryArrivalEscalationsParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, listDeliveryArrivalEscalations, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const listOperatorPeakDispatchCandidates = `-- name: ListOperatorPeakDispatchCandidates :one
+SELECT fulfillment.list_operator_peak_dispatch_candidates(
+    $1::uuid, $2::bigint
+)::jsonb AS result
+`
+
+type ListOperatorPeakDispatchCandidatesParams struct {
+	Subject     pgtype.UUID
+	TargetOrder int64
+}
+
+func (q *Queries) ListOperatorPeakDispatchCandidates(ctx context.Context, arg ListOperatorPeakDispatchCandidatesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listOperatorPeakDispatchCandidates, arg.Subject, arg.TargetOrder)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

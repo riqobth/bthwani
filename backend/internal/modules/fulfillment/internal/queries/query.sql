@@ -149,3 +149,14 @@ SELECT fulfillment.review_registered_vehicle(sqlc.arg(subject)::uuid,sqlc.arg(re
  sqlc.arg(vehicle_id)::bigint,sqlc.arg(expected_revision)::bigint,sqlc.arg(decision)::text,
  sqlc.arg(note)::text,sqlc.narg(identity_namespace)::text,sqlc.narg(identity_reference)::text,
  sqlc.narg(canonical_vehicle_id)::bigint)::jsonb AS result;
+
+-- name: ListOperatorPeakDispatchCandidates :one
+SELECT fulfillment.list_operator_peak_dispatch_candidates(
+    sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint
+)::jsonb AS result;
+
+-- name: AssignOperatorPeakDelivery :one
+SELECT fulfillment.operator_assign_peak_delivery(
+    sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint, sqlc.arg(expected)::bigint,
+    sqlc.arg(target_captain)::bigint, sqlc.arg(reason)::text
+)::jsonb AS result;

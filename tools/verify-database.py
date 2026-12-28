@@ -426,6 +426,57 @@ def main():
             sql((ROOT / "backend/internal/modules/promotions/testdata/campaign_budget_cap_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/accounting_periods_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/demand_heatmap_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/fulfillment/testdata/peak_multi_assignment_verify.sql").read_text(), "refund_check")
+
+            # Independent connections race for the 3rd and final peak dispatch slot on one Captain.
+            sql("CREATE DATABASE peak_dispatch_check TEMPLATE refund_check;")
+            sql(
+                "INSERT INTO identity.people(id) OVERRIDING SYSTEM VALUE VALUES (912001), (912002), (912003), (912004);"
+                "INSERT INTO identity.identity_links(provider_subject, person_id) VALUES"
+                " ('00000000-0000-4000-8000-000000912001', 912001),"
+                " ('00000000-0000-4000-8000-000000912002', 912002),"
+                " ('00000000-0000-4000-8000-000000912003', 912003),"
+                " ('00000000-0000-4000-8000-000000912004', 912004);"
+                "INSERT INTO operators.operators(id, person_id, state) OVERRIDING SYSTEM VALUE VALUES (912001, 912001, 'active');"
+                "INSERT INTO merchants.merchants(id, person_id, state) OVERRIDING SYSTEM VALUE VALUES (912002, 912002, 'active');"
+                "INSERT INTO merchants.stores(id, name) OVERRIDING SYSTEM VALUE VALUES (912002, 'Peak Race Store');"
+                "INSERT INTO merchants.store_owners(store_id, merchant_id) VALUES (912002, 912002);"
+                "INSERT INTO fulfillment.captains(person_id, active, available_until, availability_revision) VALUES (912004, true, clock_timestamp() + interval '2 hours', 1);"
+                "INSERT INTO geography.cities(id, country_code, name, active, revision, created_by) OVERRIDING SYSTEM VALUE VALUES (912091, 'YE', 'Sanaa', true, 1, 912001);"
+                "INSERT INTO geography.service_areas(id, city_id, name, active, revision, created_by) OVERRIDING SYSTEM VALUE VALUES (912091, 912091, 'Sabeen', true, 1, 912001);"
+                "SET session_replication_role = replica;"
+                "INSERT INTO commerce.orders(id, request_id, customer_person_id, store_id, status, currency, total_minor, revision, handover_method, delivery_source, delivery_service_area_id, delivery_city_name, delivery_service_area_name, delivery_address, recipient_name)"
+                " OVERRIDING SYSTEM VALUE VALUES"
+                " (912101, '00000000-0000-4000-8000-000000912101', 912003, 912002, 'ready', 'YER', 500, 1, 'delivery', 'bthwani', 912091, 'Sanaa', 'Sabeen', 'R1', 'C1'),"
+                " (912102, '00000000-0000-4000-8000-000000912102', 912003, 912002, 'ready', 'YER', 500, 1, 'delivery', 'bthwani', 912091, 'Sanaa', 'Sabeen', 'R2', 'C2'),"
+                " (912103, '00000000-0000-4000-8000-000000912103', 912003, 912002, 'ready', 'YER', 500, 1, 'delivery', 'bthwani', 912091, 'Sanaa', 'Sabeen', 'R3', 'C3'),"
+                " (912104, '00000000-0000-4000-8000-000000912104', 912003, 912002, 'ready', 'YER', 500, 1, 'delivery', 'bthwani', 912091, 'Sanaa', 'Sabeen', 'R4', 'C4');"
+                "INSERT INTO finance.journal_entries(id, idempotency_key, reference_type, reference_id, currency, amount_minor) VALUES"
+                " (912101, 'order_hold:912101', 'order_hold', 912101, 'YER', 500),"
+                " (912102, 'order_hold:912102', 'order_hold', 912102, 'YER', 500),"
+                " (912103, 'order_hold:912103', 'order_hold', 912103, 'YER', 500),"
+                " (912104, 'order_hold:912104', 'order_hold', 912104, 'YER', 500);"
+                "INSERT INTO fulfillment.deliveries(order_id, stage, captain_id, assignment_fenced, peak_override, peak_assigned_by, peak_reason) VALUES"
+                " (912101, 'assigned', 912004, true, false, NULL, NULL),"
+                " (912102, 'assigned', 912004, false, true, 912001, 'seed peak order 2');"
+                "INSERT INTO fulfillment.deliveries(order_id, stage, offer_expires_at) VALUES"
+                " (912103, 'offered', clock_timestamp() + interval '5 minutes'),"
+                " (912104, 'offered', clock_timestamp() + interval '5 minutes');"
+                "SET session_replication_role = origin;",
+                "peak_dispatch_check",
+            )
+            def compete_peak_assign(order_id):
+                peak_barrier.wait(timeout=15)
+                return sql(
+                    f"SELECT fulfillment.operator_assign_peak_delivery('00000000-0000-4000-8000-000000912001', {order_id}, 1, 912004, 'race final peak slot');",
+                    "peak_dispatch_check",
+                )
+            peak_barrier = Barrier(2)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                peak_results = list(pool.map(compete_peak_assign, [912103, 912104]))
+            if sum(1 for r in peak_results if r == "409") != 1 or sum(1 for r in peak_results if r.startswith("{")) != 1:
+                raise RuntimeError(f"Concurrent peak dispatch race failed: {peak_results}")
+            sql("DROP DATABASE peak_dispatch_check;")
 
             # Independent connections race to lock the same accounting period.
             sql("CREATE DATABASE period_lock_check TEMPLATE refund_check;")

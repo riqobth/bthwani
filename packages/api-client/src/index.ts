@@ -266,3 +266,15 @@ export {storePageKinds} from './domains/content/store-pages';
 export type {StorePage,StorePageKind,StorePageChange,StorePolicyRevisions} from './domains/content/store-pages';
 
 export {storePolicyRevisions} from './domains/content/store-pages';
+
+export {
+  validPeakAssignReason,
+  parseOperatorPeakDispatchCandidates,
+  parseOperatorPeakAssignResult,
+} from './domains/fulfillment/peak-dispatch';
+export type {
+  OperatorPeakDispatchCandidate,
+  OperatorPeakDispatchCandidates,
+  OperatorPeakAssignInput,
+  OperatorPeakAssignResult,
+} from './domains/fulfillment/peak-dispatch';
