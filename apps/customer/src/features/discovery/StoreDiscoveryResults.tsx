@@ -93,7 +93,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
  order:StoreOrder;onOrder:(order:StoreOrder)=>void;nearby:NearbyOrigin|null;onNearby:(origin:NearbyOrigin|null)=>void;requestedPage:number;onPage:(page:number)=>void;
  stores:PublishedStore[];serviceAreas:ActiveServiceArea[];serviceAreasState?:'loading'|'ready'|'error';onRetryServiceAreas?:()=>void;banners?:MerchandisingBanner[];campaigns?:FeaturedMarketingCampaign[];carts:StoreCarts;query:string;busy:boolean;
  onQuery:(value:string)=>void;onOpen:(id:number,gtin?:string,quantity?:number)=>void;onOpenCard:(id:number)=>void;onOpenCampaign:(id:number,campaignId:number)=>void;
- productSearch:ReturnType<typeof useDiscoveryProductSearch>;productSearchOpen:boolean;setProductSearchOpen:(open:boolean)=>void;onOpenProduct:(storeId:number,itemId:number)=>void;
+ productSearch:ReturnType<typeof useDiscoveryProductSearch>;productSearchOpen:boolean;setProductSearchOpen:(open:boolean)=>void;onOpenProduct:(storeId:number,itemId:number,measured:boolean)=>void;
 }){
  const {width}=useWindowDimensions();
  const wide=width>=850;
@@ -239,7 +239,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
   {productSearchOpen?<DiscoveryProductSearch api={api} search={productSearch} stores={allStores} busy={busy} onOpen={onOpenProduct}/>:null}
   {searchMode&&!barcodeOpen&&!productSearchOpen?<Button compact touchTarget variant="ghost" onPress={()=>setBarcodeOpen(true)}>البحث بالباركود</Button>:null}
   {barcodeOpen?<Stack gap="sm"><Button compact touchTarget variant="ghost" onPress={()=>setBarcodeOpen(false)}>العودة إلى البحث</Button>
-   <DiscoveryBarcode api={api} stores={allStores} onOpen={onOpen} busy={busy}/></Stack>:null}
+   <DiscoveryBarcode api={api} stores={allStores} onOpen={onOpen} onOpenMeasured={(storeId,itemId)=>onOpenProduct(storeId,itemId,true)} busy={busy}/></Stack>:null}
   {!barcodeOpen&&!productSearchOpen?<>
   {!browseOnly&&!searching&&!filtersOpen?<Stack gap="xs">
    {discoveryCategories===undefined?<Body role="status">جارٍ تحميل التصنيفات…</Body>:discoveryCategories===null?
@@ -393,7 +393,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
      const activeCampaign=campaigns.find(c=>c.storeId===store.id);
      const isOpen=acceptsOrders(store);
      const distanceText=nearby&&store.discoveryLocation?distanceLabel(straightLineKm(nearby.point,store.discoveryLocation)):undefined;
-     return <View key={store.id} testID={`market-store-${store.id}`}
+     return <View key={store.id} testID={`discovery-store-${store.id}`}
       style={{width:wide?(width>=1200?'32%':'49%'):'100%',borderRadius:radii.card,backgroundColor:t.surface,
        borderWidth:1,borderColor:t.border,padding:10,...elevation.card}}>
       <View style={{flexDirection:'row',alignItems:'stretch',gap:10}}>

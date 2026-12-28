@@ -4,8 +4,8 @@ import {useEffect,useState} from 'react';
 import {lowestBarcodePrices} from './barcode-comparison';
 import {MeasuredBarcodeResults} from './MeasuredBarcodeResults';
 
-export function DiscoveryBarcode({api,stores,onOpen,busy}:{
- api:ReturnType<typeof productClient>;stores:PublishedStore[];onOpen:(id:number,gtin?:string,quantity?:number)=>void;busy:boolean
+export function DiscoveryBarcode({api,stores,onOpen,onOpenMeasured,busy}:{
+ api:ReturnType<typeof productClient>;stores:PublishedStore[];onOpen:(id:number,gtin?:string,quantity?:number)=>void;onOpenMeasured:(storeId:number,itemId:number)=>void;busy:boolean
 }){
  const [raw,setRaw]=useState('');
  const [search,setSearch]=useState<{code:string;after:number}>();
@@ -32,7 +32,7 @@ export function DiscoveryBarcode({api,stores,onOpen,busy}:{
  const rows=result?.key===key?result.offers:null;
  const lowest=lowestBarcodePrices(rows??[],requested);
  return <Stack gap="sm" padding="md" radius="card" background="surface">
-  <ItemTitle>البحث بالباركود في السوق</ItemTitle>
+  <ItemTitle>البحث بالباركود في المتاجر</ItemTitle>
   <Body color="muted">قارن عروض الباركود نفسه في المتاجر المشاركة. راجع وحدة البيع والتوصيل قبل الشراء.</Body>
   <Field autoFocus aria-label="باركود المنتج" value={raw} keyboardType="numeric" onChangeText={value=>{
    setRaw(value.slice(0,20));setSearch(undefined);setResult(null);setFailed(null);setCurrency(null);setBudget('');
@@ -44,7 +44,7 @@ export function DiscoveryBarcode({api,stores,onOpen,busy}:{
   {search&&!rows&&failed!==key?<Body role="status">جارٍ البحث عن العروض…</Body>:null}
   {failed===key&&key?<Stack gap="sm"><Body role="alert" color="warning">تعذر البحث عن العروض.</Body>
    <Button variant="secondary" onPress={()=>{setFailed(null);setRetry(n=>n+1)}}>إعادة المحاولة</Button></Stack>:null}
-  {search?<MeasuredBarcodeResults key={search.code} api={api} code={search.code} stores={stores} busy={busy} onOpen={onOpen}/>:null}
+  {search?<MeasuredBarcodeResults key={search.code} api={api} code={search.code} stores={stores} busy={busy} onOpen={onOpenMeasured}/>:null}
   {rows?.length===0?<Body role="status">لا توجد عروض متاحة لهذا الباركود.</Body>:null}
   {rows&&rows.length>0?<Stack gap="sm">
    <Field aria-label="الكمية للمقارنة" keyboardType="numeric" value={quantity} onChangeText={setQuantity}/>

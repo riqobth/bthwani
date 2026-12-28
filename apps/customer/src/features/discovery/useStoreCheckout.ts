@@ -68,12 +68,12 @@ export function useStoreCheckout({
  // A saved attempt owns its Store, not the rest of the Customer workspace.
  const savedRetry = shop !== undefined
   ? activeAttempts.find(attempt => String(attempt.storeId) === shop)
-  : page !== 'market'
+  : page !== 'home'
    ? undefined
    : recovery
     ? activeAttempts.find(attempt => attempt.requestId === recovery.requestId)
     : activeAttempts[0];
- const localRetry = shop === undefined && page === 'market' && measuredRecovery?.scope === scope &&
+ const localRetry = shop === undefined && page === 'home' && measuredRecovery?.scope === scope &&
   recovery?.requestId === measuredRecovery?.body.requestId ? measuredRecovery?.body : undefined;
  const retry = savedRetry ?? localRetry;
  const localOnly = !!localRetry && !savedRetry;

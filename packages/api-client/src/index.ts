@@ -40,6 +40,7 @@ import { checkoutOperations } from "./domains/commerce/checkout";
 import { contentOperations } from "./domains/content/content";
 import {basketComparisonOperations} from './domains/commerce/basket-comparison';
 import { discoveryOperations } from "./domains/discovery/discovery";
+export type {DiscoveryOffer} from "./domains/discovery/discovery";
 import { favoriteOperations } from "./domains/discovery/favorites";
 import {offerFavoriteOperations} from './domains/discovery/offer-favorites';
 export type {FavoriteOffer,FavoriteOfferSummary,FavoriteOfferPage} from './domains/discovery/offer-favorites';

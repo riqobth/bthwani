@@ -32,12 +32,7 @@ func (a Catalog) SearchDiscoveryOffers(w http.ResponseWriter, r *http.Request, p
 	raw, err := a.queries.DiscoverySearchOffers(r.Context(), catalogqueries.DiscoverySearchOffersParams{
 		Query: query, PageOffset: offset,
 	})
-	var offers []httpapi.PublicCatalogItem
-	if err != nil || json.Unmarshal(raw, &offers) != nil || offers == nil {
-		httpapi.WriteError(w, 503)
-		return
-	}
-	httpapi.WriteJSON(w, 200, offers)
+	writeDiscoveryOffers(w, raw, err)
 }
 
 func (a Catalog) BrowseDiscoveryCategoryOffers(w http.ResponseWriter, r *http.Request, params httpapi.BrowseDiscoveryCategoryOffersParams) {
@@ -54,10 +49,46 @@ func (a Catalog) BrowseDiscoveryCategoryOffers(w http.ResponseWriter, r *http.Re
 	raw, err := a.queries.DiscoveryCategoryOffers(r.Context(), catalogqueries.DiscoveryCategoryOffersParams{
 		CategoryID: params.CategoryId, PageOffset: offset,
 	})
-	var offers []httpapi.PublicCatalogItem
-	if err != nil || json.Unmarshal(raw, &offers) != nil || offers == nil {
+	writeDiscoveryOffers(w, raw, err)
+}
+
+// Decode each variant using its public contract so catalog categories retain
+// required nullable fields when PostgreSQL omits them from the internal JSON.
+func writeDiscoveryOffers(w http.ResponseWriter, raw []byte, readErr error) {
+	var rows []json.RawMessage
+	if readErr != nil || json.Unmarshal(raw, &rows) != nil || rows == nil {
 		httpapi.WriteError(w, 503)
 		return
+	}
+	offers := make([]httpapi.DiscoveryOffer, 0, len(rows))
+	for _, row := range rows {
+		var identity struct {
+			ID     int64 `json:"id"`
+			ItemID int64 `json:"itemId"`
+		}
+		var offer httpapi.DiscoveryOffer
+		if json.Unmarshal(row, &identity) != nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		switch {
+		case httpapi.ValidSafeID(identity.ID) && identity.ItemID == 0:
+			var item httpapi.PublicCatalogItem
+			if json.Unmarshal(row, &item) != nil || offer.FromPublicCatalogItem(item) != nil {
+				httpapi.WriteError(w, 503)
+				return
+			}
+		case httpapi.ValidSafeID(identity.ItemID) && identity.ID == 0:
+			var item httpapi.VariableOffer
+			if json.Unmarshal(row, &item) != nil || offer.FromVariableOffer(item) != nil {
+				httpapi.WriteError(w, 503)
+				return
+			}
+		default:
+			httpapi.WriteError(w, 503)
+			return
+		}
+		offers = append(offers, offer)
 	}
 	httpapi.WriteJSON(w, 200, offers)
 }

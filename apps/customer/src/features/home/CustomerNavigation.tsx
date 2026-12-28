@@ -7,10 +7,10 @@ import {controlMetrics,spacing} from '@bthwani/design-system';
 import {useDesignTheme,useDesignTypography} from '@bthwani/ui/theme';
 import {BrandSignature} from '@bthwani/ui/brand-signature';
 
-export type CustomerPage='market'|'browse'|'favorites'|'orders'|'subscriptions'|'cart'|'account';
-const links=[['market','الرئيسية','home'],['browse','المتاجر','grid'],['favorites','المفضلة','heart'],['orders','طلباتي','clipboard'],['subscriptions','الاشتراكات','award'],['cart','السلة','shopping-cart'],['account','حسابي','user']] as const;
+export type CustomerPage='home'|'browse'|'favorites'|'orders'|'subscriptions'|'cart'|'account';
+const links=[['home','الرئيسية','home'],['browse','المتاجر','grid'],['favorites','المفضلة','heart'],['orders','طلباتي','clipboard'],['subscriptions','الاشتراكات','award'],['cart','السلة','shopping-cart'],['account','حسابي','user']] as const;
 function open(next:CustomerPage){
- router.replace(next==='market'?'/':{pathname:'/',params:next==='orders'?{orders:'1'}:next==='subscriptions'?{subscriptions:'1'}:next==='cart'?{cart:'1'}:next==='browse'?{browse:'1'}:next==='favorites'?{favorites:'1'}:{account:'1'}});
+ router.replace(next==='home'?'/':{pathname:'/',params:next==='orders'?{orders:'1'}:next==='subscriptions'?{subscriptions:'1'}:next==='cart'?{cart:'1'}:next==='browse'?{browse:'1'}:next==='favorites'?{favorites:'1'}:{account:'1'}});
 }
 function Links({page,mobile,cartCount,onNavigate}:{page:CustomerPage;mobile:boolean;cartCount:number;onNavigate?:(p:CustomerPage)=>void}){
  const t=useDesignTheme();
@@ -69,7 +69,7 @@ export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,loca
  </Pressable>;
  if(page==='account')return <Stack gap="sm">
   <AccountPageHeading backLabel={accountSectionOpen?'العودة إلى إدارة الحساب':'العودة إلى الرئيسية'}
-   onBack={()=>onAccountBack?onAccountBack():accountSectionOpen?router.replace({pathname:'/',params:{account:'1'}}):onNavigate?onNavigate('market'):open('market')}/>
+   onBack={()=>onAccountBack?onAccountBack():accountSectionOpen?router.replace({pathname:'/',params:{account:'1'}}):onNavigate?onNavigate('home'):open('home')}/>
   {!accountSectionOpen?locationButton:null}
  </Stack>;
  if(!wide)return <Stack gap="xs"><Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="sm" flexDirection="row" alignItems="center" justifyContent="space-between" gap="xs">

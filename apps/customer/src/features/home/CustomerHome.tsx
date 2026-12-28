@@ -105,7 +105,7 @@ export default function Customer() {
   const parcels = qParcels ?? (routeSegment === 'parcels' ? '1' : undefined);
   const rides = qRides ?? (routeSegment === 'rides' ? '1' : undefined);
   const cartCount=Object.values(draftBook.drafts.stores).filter(items=>Object.keys(items).length>0).length;
-  const page=id!==undefined?'browse':account==='1'?'account':orders==='1'?'orders':subscriptions==='1'?'subscriptions':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'market';
+  const page=id!==undefined?'browse':account==='1'?'account':orders==='1'?'orders':subscriptions==='1'?'subscriptions':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'home';
   const showOrders=page==='orders';
   const showSubscriptions=page==='subscriptions';
   const accountPanel=page==='account'&&(accountSection==='addresses'||accountSection==='wallet'||accountSection==='security')?accountSection:null;
@@ -148,7 +148,7 @@ export default function Customer() {
       title={showOrders?'طلباتي':showSubscriptions?'الاشتراكات':'المتاجر'}
       subtitle={showOrders?'تابع الطلبات واستلم الإيصالات وتواصل بشأنها.':showSubscriptions?'تفاصيل الباقات والعروض عند تفعيلها.':'اختر منتجاتك وتابع طلبك حتى الاستلام.'}
       empty="لا توجد طلبات بعد."
-      market={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session, retryRead) => showOrders||showSubscriptions||account==='1'||parcels!==undefined||rides!==undefined?null:(
+      renderWorkspace={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session, retryRead) => showOrders||showSubscriptions||account==='1'||parcels!==undefined||rides!==undefined?null:(
         <StoreWorkspace
           page={page}
           searchMode={searchMode}

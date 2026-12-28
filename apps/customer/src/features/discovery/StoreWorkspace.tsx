@@ -41,6 +41,7 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
  const {id,item:sharedItem,campaign:sharedCampaign,cart:cartPage,browse,favorites,location,campaigns:campaignPage,campaignCursor,bannerOffers,bannerCursor,from,gtin,measuredItem,quantity:requestedQuantity}=useGlobalSearchParams<{id?:string;item?:string;campaign?:string;cart?:string;browse?:string;favorites?:string;location?:string;campaigns?:string;campaignCursor?:string;bannerOffers?:string;bannerCursor?:string;from?:string;gtin?:string;measuredItem?:string;quantity?:string}>();
  const shop=id;
  const sharedId=typeof sharedItem==='string'&&/^[1-9][0-9]*$/.test(sharedItem)&&Number.isSafeInteger(Number(sharedItem))?Number(sharedItem):undefined;
+ const measuredId=typeof measuredItem==='string'&&/^[1-9][0-9]*$/.test(measuredItem)&&Number.isSafeInteger(Number(measuredItem))?Number(measuredItem):undefined;
  const sharedCampaignId=typeof sharedCampaign==='string'&&/^[1-9][0-9]*$/.test(sharedCampaign)&&Number.isSafeInteger(Number(sharedCampaign))?Number(sharedCampaign):undefined;
  const cursor=campaignCursor&&/^[1-9]\d*$/.test(campaignCursor)&&Number.isSafeInteger(Number(campaignCursor))?Number(campaignCursor):undefined;
  const bannerPageCursor=bannerCursor&&/^[1-9]\d*$/.test(bannerCursor)&&Number.isSafeInteger(Number(bannerCursor))?Number(bannerCursor):undefined;
@@ -321,12 +322,12 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
   setDiscard(undefined);setReviewFlow(undefined);setOpenedDiscoveryStore(storeId);
   router.push({pathname:'/store/[id]',params:{id:String(storeId),campaign:String(campaignId),from:'discovery'}});
  }
- function openProduct(storeId:number,itemId:number){
+ function openProduct(storeId:number,itemId:number,measured=false){
   setDiscard(undefined);setReviewFlow(undefined);
   setOpenedProduct({storeId,itemId});
-  router.push({pathname:'/store/[id]',params:{id:String(storeId),item:String(itemId),from:'product-search'}});
+  router.push({pathname:'/store/[id]',params:{id:String(storeId),...(measured?{measuredItem:String(itemId)}:{item:String(itemId)}),from:'product-search'}});
  }
- const fromProductSearch=from==='product-search'&&productSearchOpen&&openedProduct?.storeId===Number(shop)&&openedProduct.itemId===sharedId;
+ const fromProductSearch=from==='product-search'&&productSearchOpen&&openedProduct?.storeId===Number(shop)&&openedProduct.itemId===(sharedId??measuredId);
  function returnToDiscovery(){
   if(fromProductSearch&&router.canGoBack())router.back();
   else if(from==='discovery'&&openedDiscoveryStore===Number(shop)&&router.canGoBack())router.back();
@@ -464,7 +465,7 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
     {loading?<Body role="status" color="muted">جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.</Body>:
      checkingStore?<Body role="status" color="muted">جارٍ التحقق من حالة المتجر. انتظر قبل تأكيد الطلب.</Body>:null}
     {missingCart&&failedLookup?<Stack gap="sm"><Body role="alert">تعذر تحديث منتجات السلة.</Body><Button onPress={()=>{setLookup(undefined);setLookupAttempt(n=>n+1)}}>إعادة تحديث السلة</Button></Stack>:null}
-    <StoreExperience onBack={returnToDiscovery} backLabel={storeBackLabel} onRefresh={()=>setRefresh(n=>n+1)} refreshDisabled={busy||loading} onRefreshSavedAddresses={onRetryCheckoutRead} sharedId={sharedId} sharedCampaignId={sharedCampaignId} initialMeasuredItem={measuredItem&&/^[1-9][0-9]*$/.test(measuredItem)&&Number.isSafeInteger(Number(measuredItem))?Number(measuredItem):undefined} initialQuantity={gtin&&/^[0-9]{14}$/.test(gtin)&&requestedQuantity&&/^[1-9][0-9]{0,4}$/.test(requestedQuantity)&&Number(requestedQuantity)<=10000?Number(requestedQuantity):undefined} initialQuery={gtin&&/^[0-9]{14}$/.test(gtin)?gtin:undefined} api={api} session={session} scope={scope} key={`${String(owner??'guest')}:${detail.store.id}:${sharedId??''}:${sharedCampaignId??''}:${gtin??''}:${requestedQuantity??''}:${measuredItem??''}`} ratingControl={<StoreRatingSummary compact client={api} id={detail.store.id}/>} favoriteControl={<FavoriteButton compact key={`${scope??'guest'}:${detail.store.id}`} client={api} session={session} id={detail.store.id} onSignIn={()=>router.push({pathname:'/',params:{account:'1'}})}/> } store={detail.store} offers={detail.offers} cartOffers={offers} complete={detail.complete} onNextPage={nextCataloguePage} onRequestAll={requestAll} cart={cart} review={review}
+    <StoreExperience onBack={returnToDiscovery} backLabel={storeBackLabel} onRefresh={()=>setRefresh(n=>n+1)} refreshDisabled={busy||loading} onRefreshSavedAddresses={onRetryCheckoutRead} sharedId={sharedId} sharedCampaignId={sharedCampaignId} initialMeasuredItem={measuredId} initialQuantity={gtin&&/^[0-9]{14}$/.test(gtin)&&requestedQuantity&&/^[1-9][0-9]{0,4}$/.test(requestedQuantity)&&Number(requestedQuantity)<=10000?Number(requestedQuantity):undefined} initialQuery={gtin&&/^[0-9]{14}$/.test(gtin)?gtin:undefined} api={api} session={session} scope={scope} key={`${String(owner??'guest')}:${detail.store.id}:${sharedId??''}:${sharedCampaignId??''}:${gtin??''}:${requestedQuantity??''}:${measuredItem??''}`} ratingControl={<StoreRatingSummary compact client={api} id={detail.store.id}/>} favoriteControl={<FavoriteButton compact key={`${scope??'guest'}:${detail.store.id}`} client={api} session={session} id={detail.store.id} onSignIn={()=>router.push({pathname:'/',params:{account:'1'}})}/> } store={detail.store} offers={detail.offers} cartOffers={offers} complete={detail.complete} onNextPage={nextCataloguePage} onRequestAll={requestAll} cart={cart} review={review}
     busy={busy||loading||missingCart||checkingStore} locked={!draftReady||missingCart} canCheckout={canCheckout} signedIn={!!scope} savedAddresses={savedAddresses} onChange={change}
     onAddBundle={bundle=>{
      if(!draftReady||!canCheckout||missingCart||busy)return false;

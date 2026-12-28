@@ -1,6 +1,7 @@
 import type { ClientContext } from "../../client-context";
 import type {CreateCityInput,CreateCustomerAddressInput,CreateServiceAreaInput,CustomerAddress,ServiceArea,UpdateCityInput,UpdateCustomerAddressInput,UpdateServiceAreaInput} from '../geography/contracts';
 import type {Offer} from '../catalog/contracts';
+import {parseVariableOffer,type VariableOffer} from '../catalog/measured-quantity';
 import type {Session} from '../identity/contracts';
 import type {WeeklyHours} from '../merchants/contracts';
 import {canonicalGtin} from "../catalog/gtin-validation";
@@ -19,9 +20,19 @@ validateCreateAddressInput,
 validateUpdateAddressInput,
 } from "../geography/geography-validation";
 import { parseAddressBell } from "../geography/address-bell-validation";
-import { storeId,trimmedText } from "../../validation/primitives";
+import { record,storeId,trimmedText } from "../../validation/primitives";
 import { parsePublished } from "../merchants/stores-validation";
 import { validStoreRatingBreakdown } from "./store-rating-validation";
+export type DiscoveryOffer=Offer|VariableOffer;
+
+function parseDiscoveryOffer(value:unknown):DiscoveryOffer{
+ if(record(value)&&'itemId' in value){
+  if(!storeId(value.storeId))throw new ServiceError(503);
+  return parseVariableOffer(value,value.storeId);
+ }
+ return parseOffer(value);
+}
+
 export function discoveryOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
   function validLookup(id:number,ids:readonly number[]){
@@ -144,7 +155,7 @@ export function discoveryOperations(context: ClientContext) {
       const r=await api.GET('/public/discovery/category-offers',{signal,params:{query:{categoryId,offset}}});
       if(!r.response.ok)throw new ServiceError(r.response.status);
       if(!Array.isArray(r.data)||r.data.length>24)throw new ServiceError(503);
-      return r.data.map(parseOffer);
+      return r.data.map(parseDiscoveryOffer);
     }),
     searchDiscoveryOffers: (query:string, offset=0) => bounded(async(signal)=>{
       const trimmed=query.trim();
@@ -152,7 +163,7 @@ export function discoveryOperations(context: ClientContext) {
       const r=await api.GET("/public/discovery/offers",{signal,params:{query:{q:trimmed,offset}}});
       if(!r.response.ok)throw new ServiceError(r.response.status);
       if(!Array.isArray(r.data)||r.data.length>24)throw new ServiceError(503);
-      return r.data.map(parseOffer);
+      return r.data.map(parseDiscoveryOffer);
     }),
     cataloguePage: (id:number,afterId:number) => bounded(async(signal)=>{
       if(!storeId(id)||!Number.isSafeInteger(afterId)||afterId<0)throw new ServiceError(400);

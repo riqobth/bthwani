@@ -13,7 +13,7 @@ export function CustomerSupportPage({orderId,onLogout,fromMore=false}:{orderId?:
  const back=()=>router.replace(fromMore?{pathname:'/',params:{account:'1'}}:'/');
  return <DeliveryBoard<number> enrollmentRole="customer" title="دعم الطلبات"
   subtitle="تابع حالات الدعم وإشعاراتها." empty="الدعم غير متاح." load={load} onLogout={onLogout}
-  market={()=> <Button variant="ghost" onPress={back}>{fromMore?'العودة إلى إدارة الحساب':'العودة إلى المتاجر'}</Button>}
+  renderWorkspace={()=> <Button variant="ghost" onPress={back}>{fromMore?'العودة إلى إدارة الحساب':'العودة إلى المتاجر'}</Button>}
   render={([personId],_send,_busy,_commit,reader)=>personId?
    <CustomerSupport key={reader.scope+':'+personId+':'+String(orderId)} client={reader.client} session={reader.session} personId={personId} orderId={orderId}/>:
    <EmptyState role="status" title="الدعم غير متاح."/>}/>;

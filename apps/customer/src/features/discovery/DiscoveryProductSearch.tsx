@@ -1,12 +1,13 @@
+import {discoveryOfferDetails} from './discovery-offer';
 import {ProductThumbnail,useSearchProductImages} from './SearchProductImages';
 import {useRef,useState} from 'react';
-import {formatMoney,type Offer,type PublishedStore,type productClient} from '@bthwani/api-client';
+import {type DiscoveryOffer,type PublishedStore,type productClient} from '@bthwani/api-client';
 import {Badge,Banner,Body,Button,Card,EmptyState,ItemTitle,Row,Stack} from '@bthwani/ui/components';
 import {useDesignTheme} from '@bthwani/ui/theme';
 import Feather from '@expo/vector-icons/Feather';
 import {router} from 'expo-router';
 
-type SearchResults={offset:number;items:Offer[]};
+type SearchResults={offset:number;items:DiscoveryOffer[]};
 type ProductSearchPage={status:'loading'|'error';offset:number;previous?:SearchResults}|({status:'ready'}&SearchResults);
 
 export function useDiscoveryProductSearch(api:ReturnType<typeof productClient>){
@@ -45,14 +46,14 @@ export function DiscoveryProductSearch({api,search,stores,busy,onOpen}:{
  search:ReturnType<typeof useDiscoveryProductSearch>;
  stores:PublishedStore[];
  busy:boolean;
- onOpen:(storeId:number,itemId:number)=>void;
+ onOpen:(storeId:number,itemId:number,measured:boolean)=>void;
 }){
  const theme=useDesignTheme();
  const {term,category,page,valid,change,run}=search;
  const loading=page?.status==='loading';
  const displayed=page?.status==='ready'?page:page?.previous;
  const results=displayed?.items??[];
- const images=useSearchProductImages(api,results);
+ const images=useSearchProductImages(api,results.map(item=>({storeId:item.storeId,id:discoveryOfferDetails(item).id})));
  const offset=displayed?.offset??0;
  const storeById=new Map(stores.map(store=>[store.id,store]));
 
@@ -81,19 +82,20 @@ export function DiscoveryProductSearch({api,search,stores,busy,onOpen}:{
    <Body role="status" color="muted">{`عرض ${results.length} نتيجة${offset>0?` (بدءًا من ${offset+1})`:''}`}</Body>
    {results.map(item=>{
     const store=storeById.get(item.storeId);
-    return <Stack key={item.id} borderTopWidth={1} borderColor="border" padding="sm" gap="xs">
+    const details=discoveryOfferDetails(item);
+    return <Stack key={details.id} borderTopWidth={1} borderColor="border" padding="sm" gap="xs">
      <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
-      <ProductThumbnail key={images?.get(item.id)??'placeholder'} uri={images?.get(item.id)} title={item.title}/>
+      <ProductThumbnail key={images?.get(details.id)??'placeholder'} uri={images?.get(details.id)} title={item.title}/>
       <Stack flex={1} gap="xs">
        <ItemTitle>{item.title}</ItemTitle>
-       <Body color="muted">{`${store?.name??`متجر #${item.storeId}`} · ${item.unit}`}</Body>
+       <Body color="muted">{`${store?.name??`متجر #${item.storeId}`} · ${details.unit}`}</Body>
       </Stack>
-      <Body emphasis="strong">{formatMoney(item.priceMinor,item.currency)}</Body>
+      <Body emphasis="strong">{details.price}</Body>
      </Row>
      <Row alignItems="center" gap="xs" flexWrap="wrap">
-      <Badge tone={item.stockQty>0?'success':'warning'}>{item.stockQty>0?`متاح (${item.stockQty})`:'نفد المخزون'}</Badge>
+      <Badge tone="success">{details.availability}</Badge>
       <Button compact variant="tonal" aria-label={`عرض تفاصيل ${item.title}`} disabled={busy}
-       onPress={()=>onOpen(item.storeId,item.id)}>عرض التفاصيل</Button>
+       onPress={()=>onOpen(item.storeId,details.id,details.measured)}>عرض التفاصيل</Button>
      </Row>
     </Stack>;
    })}

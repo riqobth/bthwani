@@ -13,7 +13,7 @@ export function PublicBannerBrowser({api,cursor,onOpen}:{api:ReturnType<typeof p
  const rows=result.state==='ready'?result.page.items:[];
  const next=result.state==='ready'?result.page.nextBefore:null;
  return <Stack gap="md">
-  <Button variant="ghost" onPress={()=>router.replace('/')}>العودة إلى السوق</Button>
+  <Button variant="ghost" onPress={()=>router.replace('/')}>العودة إلى الرئيسية</Button>
   <SectionTitle>جميع اللافتات المصوّرة</SectionTitle>
   {state==='loading'?<Body role="status">جارٍ تحميل اللافتات.</Body>:null}
   {state==='failed'?<Stack gap="xs"><Body role="alert">تعذّر تحديث اللافتات.</Body>

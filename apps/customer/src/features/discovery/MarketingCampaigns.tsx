@@ -111,7 +111,7 @@ export function PublicCampaignBrowser({api,onOpen,cursor}:{api:Client;onOpen:(id
  const rows=result.state==='ready'?result.page.items:[];
  const next=result.state==='ready'?result.page.nextBefore:null;
  return <Stack gap="md">
-  <Button variant="ghost" onPress={()=>router.replace('/')}>العودة إلى السوق</Button>
+  <Button variant="ghost" onPress={()=>router.replace('/')}>العودة إلى الرئيسية</Button>
   <SectionTitle>جميع العروض المروّجة</SectionTitle>
   <Button variant="secondary" disabled={state==='loading'} onPress={()=>setAttempt(n=>n+1)}>تحديث قائمة العروض</Button>
   {state==='loading'?<Body role="status">جارٍ تحميل العروض.</Body>:null}

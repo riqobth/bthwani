@@ -23,10 +23,10 @@ const offers:Offer[]=[
  {id:1,storeId:1,title:'خبز طازج',unit:'قطعة',priceMinor:250, currency:'YER',stockQty:12},
  {id:2,storeId:1,title:'حليب',unit:'عبوة',priceMinor:450,currency:'YER',stockQty:8},
 ];
-const pages:CustomerPage[]=['market','browse','favorites','orders','cart','account'];
+const pages:CustomerPage[]=['home','browse','favorites','orders','cart','account'];
 function initialPage():string{
  const q=new URLSearchParams(window.location.search);
- return q.has('previewStore')?'browse':q.has('support')?'support':q.has('parcels')?'parcels':q.has('rides')?'rides':q.has('cart')?'cart':q.has('orders')?'orders':q.has('favorites')?'favorites':q.has('account')?'account':q.has('browse')?'browse':'market';
+ return q.has('previewStore')?'browse':q.has('support')?'support':q.has('parcels')?'parcels':q.has('rides')?'rides':q.has('cart')?'cart':q.has('orders')?'orders':q.has('favorites')?'favorites':q.has('account')?'account':q.has('browse')?'browse':'home';
 }
 /** Synthetic catalog only. No customer session, checkout, or network client is mounted. */
 export function CustomerExperience(){
@@ -46,7 +46,7 @@ export function CustomerExperience(){
  const theme=useDesignTheme();
  const previewStore:PublishedStore={id:1,categoryId:null,name:preview?.storeName??'مخبز التجربة',city:'عدن',address:'شارع تجريبي',activity:'مخبوزات',acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:false,storeDeliveryEnabled:false,platformDeliveryEnabled:false,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:[[],[],[],[],[],[],[]],serviceAreas:[]};
  const {width}=useWindowDimensions();
- const page=pages.includes(state.screen as CustomerPage)?state.screen as CustomerPage:'market';
+ const page=pages.includes(state.screen as CustomerPage)?state.screen as CustomerPage:'home';
  const extra:Record<string,string>={support:'الدعم',notifications:'إشعارات الطلبات',parcels:'وصل لي',rides:'الرحلات',location:'موقع التصفح',shopping:'الشراء من المواقع العالمية',subscriptions:'الاشتراكات'};
  const cart=offers.reduce<Cart>((c,o)=>editLine(c,o,String(state.quantities[o.id]??0)),{});
  const review=reviewCart(cart,offers);
@@ -55,7 +55,7 @@ export function CustomerExperience(){
  return <View style={{flex:1}}>
   <ScrollView contentContainerStyle={{padding:16,gap:16}}>
    {!store?<CustomerNavigation page={page} cartCount={review.lines.length} onNavigate={navigate}
-    accountSectionOpen={!!accountPanel} onAccountBack={()=>accountPanel?setAccountPanel(null):navigate('market')}
+    accountSectionOpen={!!accountPanel} onAccountBack={()=>accountPanel?setAccountPanel(null):navigate('home')}
     locationLabel={location?'عدن · منطقة التجربة':'اختر الموقع'}
     onOpenLocation={()=>{setLocationFromAccount(page==='account');setStore(false);dispatch({type:'navigate',screen:'location'})}}
     onOpenUtility={destination=>{setStore(false);dispatch({type:'navigate',screen:destination})}}/>:null}
@@ -64,15 +64,15 @@ export function CustomerExperience(){
     <Body color="muted">بيانات اصطناعية للتجربة.</Body>
     <Button selected={location} onPress={()=>{setLocation(true);navigate(locationFromAccount?'account':'browse')}}>عدن · منطقة التجربة</Button>
     <Button variant="ghost" onPress={()=>{setLocation(false);navigate(locationFromAccount?'account':'browse')}}>إلغاء تحديد الموقع</Button>
-    <Button variant="secondary" onPress={()=>navigate(locationFromAccount?'account':'market')}>إغلاق اختيار الموقع</Button>
+    <Button variant="secondary" onPress={()=>navigate(locationFromAccount?'account':'home')}>إغلاق اختيار الموقع</Button>
    </Card>:extra[state.screen]?<Card><Title>{extra[state.screen]}</Title><Body color="muted">لا توجد بيانات شخصية في التجربة.</Body>
     <Button variant="ghost" onPress={()=>navigate('account')}>العودة إلى إدارة الحساب</Button></Card>:null}
-   {!extra[state.screen]&&(page==='market'||page==='browse'||page==='favorites')&&!store?<>
-    {page==='market'?<DiscoveryHero onBrowse={()=>navigate('browse')}/>:<Title>{page==='favorites'?'المفضلة':'المتاجر'}</Title>}
-    {page==='market'&&preview?.banner?<DiscoveryBanner banner={preview.banner} onOpen={()=>{
+   {!extra[state.screen]&&(page==='home'||page==='browse'||page==='favorites')&&!store?<>
+    {page==='home'?<DiscoveryHero onBrowse={()=>navigate('browse')}/>:<Title>{page==='favorites'?'المفضلة':'المتاجر'}</Title>}
+    {page==='home'&&preview?.banner?<DiscoveryBanner banner={preview.banner} onOpen={()=>{
      if(preview.banner?.targetRoute.startsWith('store:')){setStore(true);dispatch({type:'navigate',screen:'browse'})}
      else if(preview.banner?.targetRoute==='browse')navigate('browse');
-     else dispatch({type:'navigate',screen:preview.banner?.targetRoute??'market'});
+     else dispatch({type:'navigate',screen:preview.banner?.targetRoute??'home'});
     }}/>:null}
     {page!=='favorites'||state.favorites.includes(1)?<Card gap="sm">
      <SectionTitle>مخبز التجربة</SectionTitle><Body color="muted">مخبوزات</Body>

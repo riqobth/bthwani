@@ -31,16 +31,16 @@ type Props<T> = {
  workspacePage?:boolean;
  workspaceAccount?:boolean;
  load:(client:Client,session:Session)=>Promise<T[]|import('./board-polling').PartialBoardRead<T>>;
- market?:(api:Client,scope:string|undefined,busy:boolean,commit:Commit,rows:T[]|null,draftOwner:string|undefined,canEditDraft:boolean,session:Session|undefined,retryRead:()=>void)=>ReactNode;
+ renderWorkspace?:(api:Client,scope:string|undefined,busy:boolean,commit:Commit,rows:T[]|null,draftOwner:string|undefined,canEditDraft:boolean,session:Session|undefined,retryRead:()=>void)=>ReactNode;
  render:(items:T[],send:Send,busy:boolean,commit:Commit,reader:{client:Client;session:Session;scope:string|undefined})=>ReactNode;
 };
 
-export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,market,onLogout,beforeLogout,showAccountSecurity,showLogout=true,workspaceHeader,workspaceNotices,workspaceSidebar,compactRefresh=true,showRefresh=true,workspaceFooter,workspacePage=false,workspaceAccount=false}:Props<T>){
+export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,renderWorkspace,onLogout,beforeLogout,showAccountSecurity,showLogout=true,workspaceHeader,workspaceNotices,workspaceSidebar,compactRefresh=true,showRefresh=true,workspaceFooter,workspacePage=false,workspaceAccount=false}:Props<T>){
  const {client,session,verifiedScope,visible,email,setEmail,password,setPassword,rows,account,message,messageTone,readFailure,busy,logoutPending,
   act,enroll,commit,send,refreshNow,retryRead}=useDeliveryBoard(role,load,beforeLogout);
  const theme=useDesignTheme();
  if(!visible)return null;
- const showWorkspaceChrome=!!session||!!market;
+ const showWorkspaceChrome=!!session||!!renderWorkspace;
  const hasWorkspaceHeader=showWorkspaceChrome&&!!workspaceHeader;
  return <View style={{flex:1,flexDirection:showWorkspaceChrome&&workspaceSidebar?"row":"column"}}>{session&&client&&!logoutPending?<PushDeviceRegistration appRole={role} client={client} session={session}/>:null}{session&&client&&!logoutPending?<ForegroundAlertMonitor appRole={role} client={client} session={session}/>:null}{showWorkspaceChrome?workspaceSidebar:null}<View style={{flex:1}}><ScrollView style={{flex:1,backgroundColor:theme.canvas}} keyboardShouldPersistTaps="handled"
   contentContainerStyle={{paddingHorizontal:spacing.lg,paddingTop:hasWorkspaceHeader?spacing.lg:spacing.xxl,paddingBottom:spacing.page}}>
@@ -57,7 +57,7 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
     </Banner>
    ) : null}
    {client&&session&&!logoutPending?workspaceNotices?.(client,session):null}
-   {client&&!logoutPending?market?.(client,session&&rows?client.context(session):undefined,busy,commit,rows,session?client.context(session):undefined,!session||!!(rows&&client.context(session)),session&&rows?session:undefined,retryRead):null}
+   {client&&!logoutPending?renderWorkspace?.(client,session&&rows?client.context(session):undefined,busy,commit,rows,session?client.context(session):undefined,!session||!!(rows&&client.context(session)),session&&rows?session:undefined,retryRead):null}
    {!client?<Body>تحقّق من إعدادات الاتصال بالخدمة.</Body>:hasWorkspaceHeader&&!workspacePage&&!workspaceAccount?null:!session?
     <Stack background="surface" padding="lg" radius="card" gap="md">
      <Body emphasis="strong">الدخول إلى حسابك</Body>

@@ -1,8 +1,9 @@
+import {discoveryOfferDetails} from './discovery-offer';
 import {useEffect,useMemo,useState} from 'react';
 import {AppState,Pressable,ScrollView,Text,View} from 'react-native';
 import {Image} from 'expo-image';
 import Feather from '@expo/vector-icons/Feather';
-import {formatMoney,type Offer,type PublicProductCategory,type PublishedStore,type productClient} from '@bthwani/api-client';
+import {type DiscoveryOffer,type PublicProductCategory,type PublishedStore,type productClient} from '@bthwani/api-client';
 import {Body,Button,SectionTitle,Stack} from '@bthwani/ui/components';
 import {useDesignTheme,useDesignTypography} from '@bthwani/ui/theme';
 import {useSearchProductImages} from './SearchProductImages';
@@ -11,7 +12,7 @@ import {useSearchProductImages} from './SearchProductImages';
 // Store route and eligibility checks as discovery search.
 export function DiscoveryProductShelf({api,categories,stores,disabled,onOpen,onCategory}:{
  api:ReturnType<typeof productClient>;categories:PublicProductCategory[];stores:PublishedStore[];
- disabled:boolean;onOpen:(storeId:number,itemId:number)=>void;onCategory:(category:PublicProductCategory)=>void;
+ disabled:boolean;onOpen:(storeId:number,itemId:number,measured:boolean)=>void;onCategory:(category:PublicProductCategory)=>void;
 }){
  const theme=useDesignTheme(),typeStyle=useDesignTypography();
  const roots=useMemo(()=>categories.filter(c=>c.parentId===null).sort((a,b)=>a.sortOrder-b.sortOrder||a.id-b.id),[categories]);
@@ -19,7 +20,7 @@ export function DiscoveryProductShelf({api,categories,stores,disabled,onOpen,onC
  const category=roots.find(c=>c.id===selected)??roots[0];
  const categoryId=category?.id;
  const [attempt,setAttempt]=useState(0);
- const [snapshot,setSnapshot]=useState<{api:typeof api;categoryId:number;items:Offer[]|null}>();
+ const [snapshot,setSnapshot]=useState<{api:typeof api;categoryId:number;items:DiscoveryOffer[]|null}>();
  useEffect(()=>{
   // An explicit retry repeats the current category read.
   void attempt;
@@ -47,7 +48,7 @@ export function DiscoveryProductShelf({api,categories,stores,disabled,onOpen,onC
  },[api,categoryId,attempt]);
  const current=snapshot?.api===api&&snapshot.categoryId===category?.id?snapshot:undefined;
  const items=current?.items??[];
- const images=useSearchProductImages(api,items);
+ const images=useSearchProductImages(api,items.map(item=>({storeId:item.storeId,id:discoveryOfferDetails(item).id})));
  const [failed,setFailed]=useState<Set<string>>(new Set());
  if(!category)return null;
  return <Stack gap="sm" testID="discovery-product-shelf">
@@ -62,9 +63,10 @@ export function DiscoveryProductShelf({api,categories,stores,disabled,onOpen,onC
   </Stack>:!items.length?<Body color="muted">لا توجد منتجات منشورة في هذا التصنيف حاليًا.</Body>:<>
    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:10}}>
     {items.map(item=>{
-     const uri=images?.get(item.id),store=stores.find(s=>s.id===item.storeId);
-     return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`فتح المنتج ${item.title} من ${store?.name??'المتجر'}`}
-      disabled={disabled} onPress={()=>onOpen(item.storeId,item.id)} style={{width:160,backgroundColor:theme.surface,
+     const details=discoveryOfferDetails(item);
+     const uri=images?.get(details.id),store=stores.find(s=>s.id===item.storeId);
+     return <Pressable key={details.id} accessibilityRole="button" accessibilityLabel={`فتح المنتج ${item.title} من ${store?.name??'المتجر'}`}
+      disabled={disabled} onPress={()=>onOpen(item.storeId,details.id,details.measured)} style={{width:160,backgroundColor:theme.surface,
        borderWidth:1,borderColor:theme.border,borderRadius:16,overflow:'hidden',padding:8,gap:6}}>
       <View style={{height:112,borderRadius:12,overflow:'hidden',backgroundColor:theme.tint,alignItems:'center',justifyContent:'center'}}>
        {uri&&!failed.has(uri)?<Image source={{uri}} contentFit="cover" cachePolicy="none"
@@ -73,8 +75,8 @@ export function DiscoveryProductShelf({api,categories,stores,disabled,onOpen,onC
       </View>
       <Text numberOfLines={2} style={[typeStyle('body'),{color:theme.text,fontWeight:'700'}]}>{item.title}</Text>
       <Text numberOfLines={1} style={[typeStyle('caption'),{color:theme.muted}]}>{store?.name??`متجر #${item.storeId}`}</Text>
-      <Text numberOfLines={1} style={[typeStyle('caption'),{color:theme.muted}]}>{item.unit}</Text>
-      <Text style={[typeStyle('body'),{color:theme.accent,fontWeight:'700'}]}>{formatMoney(item.priceMinor,item.currency)}</Text>
+      <Text numberOfLines={1} style={[typeStyle('caption'),{color:theme.muted}]}>{details.unit}</Text>
+      <Text style={[typeStyle('body'),{color:theme.accent,fontWeight:'700'}]}>{details.price}</Text>
      </Pressable>;
     })}
    </ScrollView>

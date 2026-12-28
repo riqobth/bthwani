@@ -64,7 +64,7 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,book}:{raw
 
  return <DeliveryBoard<Receipt> enrollmentRole="customer" title="إيصال الطلب"
   subtitle="ملخص الطلب المسجّل وحالته الحالية."
-  empty="هذا الطلب غير متاح لهذا الحساب." market={()=> <OrdersLink fromBasket={fromBasket}/>}
+  empty="هذا الطلب غير متاح لهذا الحساب." renderWorkspace={()=> <OrdersLink fromBasket={fromBasket}/>}
   load={load} onLogout={onLogout}
   render={([entry],_send,busy,commit,reader)=> <Card testID="customer-order-receipt" gap="md">
    {entry==='unavailable'?<Banner tone="warning" role="status">تعذّر تحميل الإيصال. حاول التحديث.</Banner>:

@@ -18,7 +18,7 @@ export function CustomerConversation({rawID,onLogout}:{rawID:unknown;onLogout:()
  if(!Number.isSafeInteger(id))return <Card padding="lg" gap="md"><Banner tone="warning" role="alert">رابط المحادثة غير صالح.</Banner><Button onPress={back}>العودة إلى طلباتي</Button></Card>;
  return <DeliveryBoard<Order|'missing'|'unavailable'> enrollmentRole="customer" title="محادثة الطلب"
   subtitle="الرسائل المرتبطة بالطلب." empty="الطلب غير متاح لهذا الحساب." load={load} onLogout={onLogout}
-  market={()=> <Button variant="ghost" onPress={back}>العودة إلى طلباتي</Button>}
+  renderWorkspace={()=> <Button variant="ghost" onPress={back}>العودة إلى طلباتي</Button>}
   render={([order],_send,_busy,_commit,reader)=><Stack gap="md">
    {order==='unavailable'?<Banner tone="warning" role="alert">تعذّر تحميل الطلب. حدّث المحاولة.</Banner>:
     !order||order==='missing'?<EmptyState title="الطلب غير متاح لهذا الحساب."/>:<Card padding="lg" gap="md">

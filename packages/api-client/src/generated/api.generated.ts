@@ -7360,6 +7360,8 @@ export interface components {
             available: boolean;
             revision: string;
         };
+        /** @description A published Store offer in its original sale unit. Variable offers retain their measurement basis and availability. */
+        DiscoveryOffer: components["schemas"]["PublicCatalogItem"] | components["schemas"]["VariableOffer"];
         PublicCatalogItem: {
             /** Format: int64 */
             id: number;
@@ -39527,7 +39529,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicCatalogItem"][];
+                    "application/json": components["schemas"]["DiscoveryOffer"][];
                 };
             };
             /** @description Invalid search query or offset */
@@ -45854,7 +45856,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicCatalogItem"][];
+                    "application/json": components["schemas"]["DiscoveryOffer"][];
                 };
             };
             /** @description Invalid search query or offset */

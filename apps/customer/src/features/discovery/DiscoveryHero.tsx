@@ -4,8 +4,8 @@ import {Body,Button,SectionTitle,Stack,Title} from '@bthwani/ui/components';
 import {useDesignTheme} from '@bthwani/ui/theme';
 import {radii} from '@bthwani/design-system';
 
-const foodWide=require('../../../assets/market-food-wide.png');
-const foodMobile=require('../../../assets/market-food-mobile.png');
+const foodWide=require('../../../assets/discovery-food-wide.png');
+const foodMobile=require('../../../assets/discovery-food-mobile.png');
 
 export function DiscoveryHero({onBrowse}:{onBrowse:()=>void}){
  const wide=useWindowDimensions().width>=850;

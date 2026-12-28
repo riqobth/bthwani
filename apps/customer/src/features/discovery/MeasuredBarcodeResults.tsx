@@ -5,7 +5,7 @@ import {hasNextMeasuredPage} from './measured-pagination';
 
 export function MeasuredBarcodeResults({api,code,stores,busy,onOpen}:{
  api:ReturnType<typeof productClient>;code:string;stores:PublishedStore[];busy:boolean;
- onOpen:(id:number,gtin?:string,quantity?:number)=>void;
+ onOpen:(storeId:number,itemId:number)=>void;
 }){
  const [paging,setPaging]=useState<{code:string;cursors:number[]}>({code,cursors:[0]});
  const cursors=paging.code===code?paging.cursors:[0];
@@ -29,7 +29,7 @@ export function MeasuredBarcodeResults({api,code,stores,busy,onOpen}:{
   {rows?.map(offer=><Stack key={offer.itemId} gap="xs">
    <Body emphasis="strong">{offer.title}</Body>
    <Body>{stores.find(store=>store.id===offer.storeId)?.name??'متجر '+offer.storeId} · {formatMoney(offer.rateMinor,offer.currency)} لكل 1 {offer.kind==='mass'?'كغ':offer.kind==='volume'?'لتر':'متر'}</Body>
-   <Button variant="secondary" disabled={busy} onPress={()=>onOpen(offer.storeId,code)}>مراجعة عرض القياس في المتجر</Button>
+   <Button variant="secondary" disabled={busy} onPress={()=>onOpen(offer.storeId,offer.itemId)}>مراجعة عرض القياس في المتجر</Button>
   </Stack>)}
   {rows&&hasNextMeasuredPage(rows.length)?<Button variant="ghost" disabled={busy} onPress={()=>{const last=rows.at(-1);if(last)setPaging({code,cursors:[...cursors,last.itemId]})}}>عروض القياس التالية</Button>:null}
   {after>0?<Button variant="ghost" onPress={()=>setPaging({code,cursors:cursors.slice(0,-1)})}>صفحة القياس السابقة</Button>:null}
