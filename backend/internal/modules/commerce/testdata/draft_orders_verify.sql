@@ -97,7 +97,20 @@ BEGIN
         RAISE EXCEPTION 'Expected 409 on re-confirm with new key, got %', confirm_conflict;
     END IF;
 
-    -- Cancel flow: create a 2nd draft, cancel it, then confirm must fail with 409
+    -- Independent drafts use independent checkout commitments, even when a
+    -- caller chooses the same confirmation reference for both drafts.
+    res := commerce.create_store_draft_order(owner_id, 902002, ARRAY[902002::bigint], ARRAY[1], NULL, 24);
+    confirm_replay := commerce.confirm_draft_order(
+        customer, (res->>'reviewToken')::uuid,
+        '00000000-0000-4000-8000-000000916101', 'pickup', NULL, NULL, NULL, NULL
+    );
+    IF confirm_replay->>'status' IS DISTINCT FROM 'converted'
+       OR (confirm_replay->>'orderId')::bigint IS NULL
+       OR confirm_replay->>'orderId' = confirm_res->>'orderId'
+       OR (SELECT count(*) FROM commerce.orders) <> orders_before + 2
+    THEN RAISE EXCEPTION 'Independent drafts must create distinct orders'; END IF;
+
+    -- Cancel flow: create another draft, cancel it, then confirm must fail with 409
     res := commerce.create_store_draft_order(owner_id, 902002, ARRAY[902002::bigint], ARRAY[1], NULL, 24);
     cancel_res := commerce.cancel_store_draft_order(owner_id, 902002, (res->>'id')::bigint, 1);
     IF cancel_res->>'status' <> 'cancelled' THEN
