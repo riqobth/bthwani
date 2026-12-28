@@ -107,7 +107,7 @@ under the existing publication rules.
 
 - Suspending a Store stops new orders. Existing orders may continue where safe and authorized. Route affected orders to support and stop their fulfillment when required for safety.
 
-- Changing a Store's display name keeps its existing public URL and shared QR links stable. Validate the display name under the Store naming rules.
+- Changing a Store's display name keeps its existing public URL and shared QR links stable. Validate the display name under the Store naming rules, blocking duplicate names in the applicable scope and routing close matches for Operator review.
 
 - One stable Merchant identity can own multiple Stores. Distinguish Store ownership from delegated management: authorized managers and employees may manage Stores only within explicit scoped grants, without becoming owners by implication. Only the Store owner may accept new financial agreements or change the official collection wallet. A Store is a resource, not a person, role, separate app or wallet. Registration, draft, publication, eligibility, active hours/schedule, pause/closure, service geography, available Offer, fulfilment readiness and financial agreement are independent facts. Scoped invitations/delegation are finite, attributable and revocable; one verified actor may hold several eligible roles, not duplicate accounts. Protect private context on account/Store change.
   A temporary Store closure with a configured reopening time reopens automatically when that time arrives if regular operating hours and eligibility still hold; notify the Merchant and allow extending the closure.
@@ -196,7 +196,7 @@ rating of another.
 
 - One coherent Catalogue owns Product identity, Variant, typed attributes, identifiers/barcodes and shared product images. Operator manages these identities and imports. Identities may be shared or restricted to one Store. A Merchant proposes either scope for Operator review and can track the decision. A Store may request publication of its private product with explicit rights consent covering all variants and images. Operator approval publishes the reviewed version, and changed identities require renewed review.
 - Merchant selects a Catalogue Variant for one Store-scoped SKU and Store Offer (price, unit, availability and stock reference). Shared and Store-private identities use the same model. Publication preserves identity, offers, stock and orders. Archive or deactivate an Offer that has historical orders instead of hard-deleting it so history and invoices remain intact. When a shared Catalogue image is replaced after review, keep prior order snapshots unchanged and notify affected Stores. Avoid duplicated product truth, ambiguous barcode substitution and unnecessary variant duplication for restaurant modifiers.
-- Support discrete, measured and variable-measure goods, exact unit conversions, requested versus fulfilled quantities, explicit price basis, valid zero versus missing price, currency and versioned terms. Support required import/export, matching, preview/review, bulk operations, images, categories, availability, schedules and search/discovery. Reconcile existing identities with the central Catalogue and support Store categories, sections, favorites, popularity and eligible offers.
+- Support discrete, measured and variable-measure goods, exact unit conversions, requested versus fulfilled quantities, explicit price basis, currency and versioned terms. Reject a standalone product priced at zero as a pricing error (missing or zero standalone prices cannot be published or ordered); offer free items only through explicit promotions or discounts with disclosed terms. Support required import/export, matching, preview/review, bulk operations, images, categories, availability, schedules and search/discovery. Reconcile existing identities with the central Catalogue and support Store categories, sections, favorites, popularity and eligible offers.
 
 - Search Stores and products using Arabic normalization, alternative names and relevance ranking, with product barcodes and contextual filters. Keep a usable manual path without AI. A Store can organize one product in several sections without duplicating its price or stock. Support distinct Store logos, optional covers and product images with safe processing, publication rules and rights review.
 
@@ -456,6 +456,14 @@ separate workflow with independent custody and delivery records.
 - After a failed delivery attempt, Support may coordinate another attempt with
   the current custodian when safe and feasible. Otherwise follow the existing
   return process. Preserve custody and apply the captured fee rules.
+- If a Customer revokes device location permission during an active order,
+  continue fulfillment and tracking against the confirmed delivery address.
+- Do not force a Captain app update in the middle of active custody or
+  delivery except for a critical security defect; allow safe completion of the
+  current task.
+- After a Captain role is deactivated, keep read-only access to prior earnings
+  records and receipts within the retention period, without permitting new
+  assignments.
 
 - Suspending a Captain stops new assignments immediately. Escalate any active
   task or ride to Support to arrange a safe completion or documented custody
@@ -599,7 +607,9 @@ Any future expiry terms require separate approval and disclosure before purchase
 Provide a printable invoice using the authoritative issued invoice data, Store
 name and logo where permitted. Keep required financial fields and corrections
 under Finance ownership. Keep issued invoices immutable and correct errors
-with a linked credit or adjustment note or a linked corrected invoice. Let Customers view, print or securely share saved receipts via device actions without requiring mandatory email delivery in the initial scope. Simple presentation settings suffice; a general
+with a linked credit or adjustment note or a linked corrected invoice. Preserve
+the customer and recipient snapshot captured at confirmation on past orders and
+receipts even if the profile name later changes. Let Customers view, print or securely share saved receipts via device actions without requiring mandatory email delivery in the initial scope. Simple presentation settings suffice; a general
 template designer is outside the approved scope.
 
 Use the standard invoice for now. Dedicated company-buyer invoice details
@@ -640,6 +650,7 @@ Cash collection, custody handover where applicable, and beneficiary settlement a
 - A verified phone number identifies one person account with independently admitted roles. Show the linked roles when the person requests closure and let them explicitly choose to end a role or close the whole account. Preserve access needed for active obligations and eligible balance settlement, and have authorized staff resolve unsettled balances before closing those obligations. Changing the verified phone number requires verifying both the old and new numbers, with Support recovery when access to the old number is lost.
 
 - When a Customer requests account closure with active orders, keep the request pending and provide limited access to those orders until their obligations are resolved. Complete closure under the applicable retention rules and preserve required financial records. Provide a scoped personal-data export request through Privacy and Support after identity verification, redacting other parties' private data.
+- When updated terms or privacy policies are published, show a clear summary of changes and require explicit consent for affected actions while preserving read access and active orders.
 
 A signed-in person can reach account security in each role application,
 including before role admission completes. Password changes use the identity provider's settings
@@ -757,6 +768,7 @@ replacement.
 - Merchants and Captains who experience repeated abuse from a Customer report it with evidence to authorized Support for protective restrictions or matching blocks. Do not provide unilateral permanent blocking.
 
 - Apply default quiet hours in `Asia/Aden` time to marketing notifications only, deferring them until morning. Keep operational, order and safety alerts immediate.
+- When a Customer opens an expired promotional notification, clearly state that the offer has ended and link to the current Store or active offers without adding the expired price to the basket.
 
 An ordering Customer and currently authorized Merchant can exchange order
 messages while the order is pending, accepted or ready, and read permitted
