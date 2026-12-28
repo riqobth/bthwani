@@ -27,7 +27,7 @@ CREATE TABLE inventory.reservations (
     resolved_at timestamp with time zone,
     CONSTRAINT reservations_check CHECK (((state <> 'held'::text) OR (resolved_at IS NULL))),
     CONSTRAINT reservations_check1 CHECK (((origin <> 'native'::text) OR (state = 'held'::text) OR (resolved_at IS NOT NULL))),
-    CONSTRAINT reservations_origin_check CHECK ((origin = ANY (ARRAY['legacy_snapshot'::text, 'native'::text]))),
+    CONSTRAINT reservations_origin_check CHECK ((origin = 'native'::text)),
     CONSTRAINT reservations_quantity_check CHECK ((quantity > 0)),
     CONSTRAINT reservations_state_check CHECK ((state = ANY (ARRAY['held'::text, 'released'::text, 'consumed'::text]))),
     CONSTRAINT reservations_unit_check CHECK (((char_length(unit) >= 1) AND (char_length(unit) <= 40)))

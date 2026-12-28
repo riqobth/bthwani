@@ -1049,7 +1049,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Current available count, exact held quantity and latest 20 recorded reservations and movements for an owned offer stock identity. Legacy baseline is not physical inventory history. No customer personal data. More flags indicate truncated history. */
+        /** @description Current available count, exact held quantity and latest 20 recorded reservations and movements for an owned offer stock identity. No customer personal data. More flags indicate truncated history. */
         get: operations["GetStoreItemStock"];
         put?: never;
         post?: never;
@@ -7592,7 +7592,7 @@ export interface components {
             /** @enum {string} */
             state: "held" | "released" | "consumed";
             /** @enum {string} */
-            origin: "legacy_snapshot" | "native";
+            origin: "native";
             /** Format: date-time */
             recordedAt: string;
             /** Format: date-time */
@@ -7605,7 +7605,7 @@ export interface components {
             /** @enum {string} */
             kind: "opening" | "recount" | "unit_recount" | "reserve" | "release" | "consume" | "transfer_in" | "transfer_out" | "receive";
             /** @enum {string} */
-            origin: "legacy_baseline" | "native";
+            origin: "native";
             previousUnit: string | null;
             unit: string;
             /** Format: int32 */

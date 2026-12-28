@@ -57,14 +57,13 @@ CREATE TABLE inventory.movements (
     CONSTRAINT movements_check CHECK (((kind = 'opening'::text) = (available_before IS NULL))),
     CONSTRAINT movements_check1 CHECK (((kind = 'opening'::text) = (previous_unit IS NULL))),
     CONSTRAINT movements_check2 CHECK (((kind = ANY (ARRAY['reserve'::text, 'release'::text, 'consume'::text])) = (order_id IS NOT NULL))),
-    CONSTRAINT movements_check4 CHECK (((origin <> 'legacy_baseline'::text) OR (kind = 'opening'::text))),
     CONSTRAINT movements_check5 CHECK (((kind = 'opening'::text) OR (kind = 'unit_recount'::text) OR (previous_unit = unit))),
     CONSTRAINT movements_check6 CHECK (((kind <> 'unit_recount'::text) OR (previous_unit <> unit))),
     CONSTRAINT movements_check7 CHECK (((kind <> 'reserve'::text) OR (((available_before)::bigint - available_after) = quantity))),
     CONSTRAINT movements_check8 CHECK (((kind <> 'release'::text) OR (((available_after)::bigint - available_before) = quantity))),
     CONSTRAINT movements_check9 CHECK (((kind <> 'consume'::text) OR (available_after = available_before))),
     CONSTRAINT movements_kind_check CHECK ((kind = ANY (ARRAY['opening'::text, 'recount'::text, 'unit_recount'::text, 'reserve'::text, 'release'::text, 'consume'::text, 'transfer_in'::text, 'transfer_out'::text, 'receive'::text, 'assembly_in'::text, 'assembly_out'::text]))),
-    CONSTRAINT movements_origin_check CHECK ((origin = ANY (ARRAY['legacy_baseline'::text, 'native'::text]))),
+    CONSTRAINT movements_origin_check CHECK ((origin = 'native'::text)),
     CONSTRAINT movements_quantity_check CHECK ((quantity > 0)),
     CONSTRAINT movements_unit_check CHECK (((char_length(unit) >= 1) AND (char_length(unit) <= 40)))
 );

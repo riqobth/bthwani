@@ -73,13 +73,13 @@ function StockSnapshot({detail,busy,history}:{detail:StockDetail;busy:boolean;hi
   <Body>هذه قراءة للرصيد المتاح والالتزامات المسجلة، وليست جردًا فعليًا للمستودع.</Body>
   <Body>{reservation.page?'الحجوزات الأقدم':'أحدث الحجوزات'}</Body>
   {reservations.length===0?<Body>لا توجد حجوزات مسجلة.</Body>:reservations.map(r=>
-   <Body key={r.orderId}>طلب {r.orderId} · {states[r.state]} · {r.quantity} {r.unit}{r.origin==='legacy_snapshot'?' · التزام سابق':''}</Body>)}
+   <Body key={r.orderId}>طلب {r.orderId} · {states[r.state]} · {r.quantity} {r.unit}</Body>)}
   {reservation.failed?<Body role="alert" color="warning">تعذّر عرض الحجوزات الأقدم. أعد المحاولة.</Body>:null}
   {(reservation.page?.more??detail.moreReservations)&&reservationTail?<Button disabled={busy} onPress={()=>reservation.load(reservationTail)}>عرض حجوزات أقدم</Button>:null}
   {reservation.page?<Button disabled={busy} onPress={reservation.reset}>العودة إلى أحدث الحجوزات</Button>:null}
   <Body>{movement.page?'حركات المخزون الأقدم':'أحدث حركات المخزون'}</Body>
   {movements.map(m=><Body key={m.id}>
-   {kinds[m.kind]} · {m.kind==='unit_recount'?'السابق: '+m.availableBefore+' '+m.previousUnit+' · الحالي: '+m.availableAfter+' '+m.unit:(m.availableBefore===null?'':m.availableBefore+' ← ')+m.availableAfter+' '+m.unit}{m.orderId===null?'':' · طلب '+m.orderId}{m.origin==='legacy_baseline'?' · رصيد عند الترحيل':''}
+   {kinds[m.kind]} · {m.kind==='unit_recount'?'السابق: '+m.availableBefore+' '+m.previousUnit+' · الحالي: '+m.availableAfter+' '+m.unit:(m.availableBefore===null?'':m.availableBefore+' ← ')+m.availableAfter+' '+m.unit}{m.orderId===null?'':' · طلب '+m.orderId}
   </Body>)}
   {movement.failed?<Body role="alert" color="warning">تعذّر عرض الحركات الأقدم. أعد المحاولة.</Body>:null}
   {(movement.page?.more??detail.moreMovements)&&movementTail?<Button disabled={busy} onPress={()=>movement.load(movementTail)}>عرض حركات أقدم</Button>:null}

@@ -72,14 +72,13 @@ function validateMovements(rows:unknown[],before?:string){
  for(const row of rows){
   if(!record(row)||Object.keys(row).length!==10||!validStockMovementCursor(row.id)||
    !(row.orderId===null||storeId(row.orderId))||(typeof row.kind!=='string'||!['opening','recount','unit_recount','reserve','release','consume','transfer_in','transfer_out','receive'].includes(row.kind))||
-   (typeof row.origin!=='string'||!['legacy_baseline','native'].includes(row.origin))||!qty(row.availableAfter)||
+   row.origin!=='native'||!qty(row.availableAfter)||
    !(row.availableBefore===null||qty(row.availableBefore))||!(row.quantity===null||positive(row.quantity))||!date(row.recordedAt))fail();
   unit(row.unit);if(row.previousUnit!==null)unit(row.previousUnit);
   const opening=row.kind==='opening',orderEffect=['reserve','release','consume'].includes(String(row.kind));
   const transfer=row.kind==='transfer_in'||row.kind==='transfer_out'||row.kind==='receive';
   if(opening!==(row.availableBefore===null)||opening!==(row.previousUnit===null)||
-   orderEffect!==(row.orderId!==null)||(orderEffect||transfer)!==(row.quantity!==null)||
-   row.origin==='legacy_baseline'&&!opening)fail();
+   orderEffect!==(row.orderId!==null)||(orderEffect||transfer)!==(row.quantity!==null))fail();
   // Preserve the movement owner's exact unit and balance invariants on readback.
   if(!opening){
    if(!qty(row.availableBefore)||(row.kind==='unit_recount')!==(row.previousUnit!==row.unit))fail();
@@ -108,7 +107,7 @@ function validateReservations(reservations:unknown[],before?:number){
  for(const row of reservations){
   if(!record(row)||Object.keys(row).length!==7||!storeId(row.orderId)||orders.has(row.orderId)||
    !positive(row.quantity)||(typeof row.state!=='string'||!['held','released','consumed'].includes(row.state))||
-   (typeof row.origin!=='string'||!['legacy_snapshot','native'].includes(row.origin))||!date(row.recordedAt)||
+   row.origin!=='native'||!date(row.recordedAt)||
    !(row.resolvedAt===null||date(row.resolvedAt))||row.state==='held'&&row.resolvedAt!==null||
    row.origin==='native'&&row.state!=='held'&&row.resolvedAt===null)fail();
   unit(row.unit);orders.add(row.orderId);

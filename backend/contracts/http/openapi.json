@@ -9330,7 +9330,7 @@
             }
           }
         },
-        "description": "Current available count, exact held quantity and latest 20 recorded reservations and movements for an owned offer stock identity. Legacy baseline is not physical inventory history. No customer personal data. More flags indicate truncated history."
+        "description": "Current available count, exact held quantity and latest 20 recorded reservations and movements for an owned offer stock identity. No customer personal data. More flags indicate truncated history."
       }
     },
     "/public/service-areas": {
@@ -57871,7 +57871,6 @@
           "origin": {
             "type": "string",
             "enum": [
-              "legacy_snapshot",
               "native"
             ]
           },
@@ -57930,7 +57929,6 @@
           "origin": {
             "type": "string",
             "enum": [
-              "legacy_baseline",
               "native"
             ]
           },
