@@ -116,5 +116,33 @@ export function deliveryStudyOperations({api, headers, writeHeaders, bounded}: C
    if (!r.response.ok) throw new ServiceError(r.response.status);
    return scenario(r.data);
   }),
+  previewDeliveryStudyOrderFee: (
+   s: Session,
+   input: {storeId: string; orderId?: string; subtotalMinor: number; baseDeliveryFeeMinor: number; consume?: boolean},
+  ) => bounded(async signal => {
+   const r = await api.POST('/development/delivery-study/preview-order-fee', {
+    signal,
+    headers: writeHeaders(s),
+    body: input,
+   });
+   if (!r.response.ok) throw new ServiceError(r.response.status);
+   const data = r.data;
+   if (!data || data.syntheticOnly !== true || data.commercialActivationPending !== true) {
+    throw new ServiceError(503);
+   }
+   return data;
+  }),
+  spinDeliveryStudyWheel: (s: Session) => bounded(async signal => {
+   const r = await api.POST('/development/delivery-study/wheel-spin', {
+    signal,
+    headers: writeHeaders(s),
+   });
+   if (!r.response.ok) throw new ServiceError(r.response.status);
+   const data = r.data;
+   if (!data || data.syntheticOnly !== true || data.commercialActivationPending !== true) {
+    throw new ServiceError(503);
+   }
+   return data;
+  }),
  };
 }

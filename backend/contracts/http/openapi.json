@@ -65359,6 +65359,118 @@
           }
         }
       }
+    },
+    "/development/delivery-study/preview-order-fee": {
+      "post": {
+        "operationId": "previewDeliveryStudyOrderFee",
+        "summary": "Preview or consume a local synthetic delivery subscription against an order delivery fee",
+        "tags": [
+          "Development"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryStudyOrderFeeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Synthetic delivery fee calculation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryStudyOrderFeeResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/development/delivery-study/wheel-spin": {
+      "post": {
+        "operationId": "spinDeliveryStudyWheel",
+        "summary": "Spin the free local synthetic prize wheel once per authenticated customer",
+        "tags": [
+          "Development"
+        ],
+        "responses": {
+          "200": {
+            "description": "Synthetic prize wheel result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryStudyWheelSpinResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already spun or synthetic budget exhausted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -91686,6 +91798,113 @@
             "items": {
               "$ref": "#/components/schemas/SmartCollectionItem"
             }
+          }
+        }
+      },
+      "DeliveryStudyOrderFeeRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "storeId",
+          "subtotalMinor",
+          "baseDeliveryFeeMinor"
+        ],
+        "properties": {
+          "storeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "orderId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "subtotalMinor": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "baseDeliveryFeeMinor": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "consume": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DeliveryStudyOrderFeeResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "covered",
+          "originalFeeMinor",
+          "discountMinor",
+          "netFeeMinor",
+          "remainingDeliveries",
+          "reason",
+          "syntheticOnly",
+          "commercialActivationPending"
+        ],
+        "properties": {
+          "covered": {
+            "type": "boolean"
+          },
+          "originalFeeMinor": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "discountMinor": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "netFeeMinor": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "remainingDeliveries": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "syntheticOnly": {
+            "type": "boolean"
+          },
+          "commercialActivationPending": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DeliveryStudyWheelSpinResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "prizeUnits",
+          "remainingBudgetUnits",
+          "syntheticOnly",
+          "commercialActivationPending"
+        ],
+        "properties": {
+          "prizeUnits": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "remainingBudgetUnits": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "syntheticOnly": {
+            "type": "boolean"
+          },
+          "commercialActivationPending": {
+            "type": "boolean"
           }
         }
       }

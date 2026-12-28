@@ -7721,6 +7721,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/development/delivery-study/preview-order-fee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview or consume a local synthetic delivery subscription against an order delivery fee */
+        post: operations["previewDeliveryStudyOrderFee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/development/delivery-study/wheel-spin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Spin the free local synthetic prize wheel once per authenticated customer */
+        post: operations["spinDeliveryStudyWheel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -14450,6 +14484,37 @@ export interface components {
             collectionKey: components["schemas"]["SmartCollectionKey"];
             titleAr: string;
             items: components["schemas"]["SmartCollectionItem"][];
+        };
+        DeliveryStudyOrderFeeRequest: {
+            storeId: string;
+            orderId?: string;
+            /** Format: int32 */
+            subtotalMinor: number;
+            /** Format: int32 */
+            baseDeliveryFeeMinor: number;
+            consume?: boolean;
+        };
+        DeliveryStudyOrderFeeResult: {
+            covered: boolean;
+            /** Format: int32 */
+            originalFeeMinor: number;
+            /** Format: int32 */
+            discountMinor: number;
+            /** Format: int32 */
+            netFeeMinor: number;
+            /** Format: int32 */
+            remainingDeliveries: number;
+            reason: string | null;
+            syntheticOnly: boolean;
+            commercialActivationPending: boolean;
+        };
+        DeliveryStudyWheelSpinResult: {
+            /** Format: int32 */
+            prizeUnits: number;
+            /** Format: int32 */
+            remainingBudgetUnits: number;
+            syntheticOnly: boolean;
+            commercialActivationPending: boolean;
         };
     };
     responses: never;
@@ -54858,6 +54923,104 @@ export interface operations {
             };
             /** @description Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewDeliveryStudyOrderFee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryStudyOrderFeeRequest"];
+            };
+        };
+        responses: {
+            /** @description Synthetic delivery fee calculation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryStudyOrderFeeResult"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    spinDeliveryStudyWheel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Synthetic prize wheel result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryStudyWheelSpinResult"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Already spun or synthetic budget exhausted */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

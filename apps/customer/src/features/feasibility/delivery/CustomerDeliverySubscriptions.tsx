@@ -10,6 +10,9 @@ export function CustomerDeliverySubscriptions({client,session}:{client:ProductCl
  const [sub,setSub]=useState<DeliveryStudySubscription|null>(null);
  const [selected,setSelected]=useState<DeliveryStudyOffer|null>(null);
  const [consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [feePreview,setFeePreview]=useState<{covered:boolean;netFeeMinor:number;discountMinor:number;remainingDeliveries:number;reason:string|null}|null>(null);
+ const [wheelResult,setWheelResult]=useState<{prizeUnits:number;remainingBudgetUnits:number}|null>(null);
+ const [wheelNote,setWheelNote]=useState('');
  const load=useCallback(async()=>{
   if(!session)return;
   const [p,s,locations]=await Promise.all([client.deliveryStudyPlans(session),client.deliveryStudySubscription(session),client.deliveryStudyStores(session)]);
@@ -43,7 +46,34 @@ export function CustomerDeliverySubscriptions({client,session}:{client:ProductCl
       <Body>{sub.cancelled?'الإلغاء مجدول حتى نهاية المدة':'نشط حتى'} · {new Date(sub.ends).toLocaleDateString('ar')}</Body>
       <Body color="muted">ينتهي تلقائيًا دون تجديد أو دفع.</Body>
       {!sub.cancelled?<Button variant="secondary" disabled={busy} onPress={()=>void change(()=>client.cancelDeliveryStudy(session))}>جدولة إلغاء الاشتراك التجريبي</Button>:null}
+      <Button variant="tonal" disabled={busy} onPress={()=>{
+       const storeId=sub.plan.storeIds[0];
+       if(!storeId)return;
+       setBusy(true);setError('');
+       void client.previewDeliveryStudyOrderFee(session,{storeId,subtotalMinor:Math.max(sub.plan.minimum,3000),baseDeliveryFeeMinor:400,consume:false})
+        .then(res=>setFeePreview(res))
+        .catch(()=>setError('تعذر محاكاة رسوم التوصيل التجريبية.'))
+        .finally(()=>setBusy(false));
+      }}>معاينة أثر الاشتراك على رسوم طلب تجريبي</Button>
+      {feePreview?<Banner tone={feePreview.covered?'info':'warning'} role="status">
+       {feePreview.covered
+        ?`مشمول تجريبيًا: خُصم ${feePreview.discountMinor} وحدة · الصافي ${feePreview.netFeeMinor} · المتبقي ${feePreview.remainingDeliveries} توصيلات (بيانات افتراضية).`
+        :(feePreview.reason??'غير مشمول في التجربة.')}
+      </Banner>:null}
      </Stack>:null}
+     <Stack gap="sm" padding="md" radius="control" borderWidth={1} borderColor="border">
+      <SectionTitle>عجلة الجوائز التجريبية</SectionTitle>
+      <Body color="muted">تجربة محلية مجانية ببيانات افتراضية (مرة واحدة لكل مستخدم). التفعيل التجاري الحقيقي بانتظار اعتماد المالك.</Body>
+      <Button variant="secondary" disabled={busy||wheelResult!==null} onPress={()=>{
+       setBusy(true);setWheelNote('');
+       void client.spinDeliveryStudyWheel(session)
+        .then(res=>setWheelResult(res))
+        .catch(e=>setWheelNote(e instanceof ServiceError&&e.status===409?'تمت المشاركة مسبقًا أو انتهت ميزانية التجربة.':'تعذر إجراء السحب التجريبي.'))
+        .finally(()=>setBusy(false));
+      }}>تدوير عجلة الجوائز التجريبية</Button>
+      {wheelResult?<Banner tone="info" role="status">{`النتيجة التجريبية: ${wheelResult.prizeUnits} وحدة · المتبقي من الميزانية الافتراضية ${wheelResult.remainingBudgetUnits}`}</Banner>:null}
+      {wheelNote?<Banner tone="warning" role="alert">{wheelNote}</Banner>:null}
+     </Stack>
      {plans===null&&!error?<Body color="muted">جارٍ تحميل الباقات…</Body>:null}
      {plans?.length===0?<Body color="muted">لا توجد باقات تجريبية منشورة حاليًا.</Body>:null}
      {plans?.map(p=><Stack key={p.id} gap="sm" padding="md" radius="control" borderWidth={1} borderColor="border">
