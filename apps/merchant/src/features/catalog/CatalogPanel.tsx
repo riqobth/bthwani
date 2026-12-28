@@ -5,7 +5,7 @@ import { Badge, Banner, Body, Button, Card, EmptyState, Field, ItemTitle, Row, S
 import { useDesignTheme } from '@bthwani/ui/theme';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
-import { catalogPage, catalogPageSize, catalogNeedingStockReview, filterCatalog, orderCatalog, type CatalogOrder, type StockReviewFilter } from './catalog-list';
+import { catalogPage, catalogPageSize, catalogNeedingStockReview, catalogStatusCounts, filterCatalog, filterCatalogByStatus, orderCatalog, stockReviewCounts, type CatalogOrder, type CatalogStatusFilter, type StockReviewFilter } from './catalog-list';
 import { CatalogExportPanel } from './imports/CatalogExportPanel';
 import { CatalogImportPanel } from './imports/CatalogImportPanel';
 import { BundleAvailabilityPreview } from './bundles/BundleAvailabilityPreview';
@@ -52,6 +52,7 @@ export function CatalogPanel({ items, gtinAccess, busy, creationBlocked, detail,
  const [measuredPending,setMeasuredPending]=useState(false);
  const [query,setQuery]=useState('');
  const [stockReview,setStockReview]=useState<StockReviewFilter|null>(null);
+ const [statusFilter,setStatusFilter]=useState<CatalogStatusFilter>('all');
  const [bundleOpen,setBundleOpen]=useState(false);
  const [batchesOpen,setBatchesOpen]=useState(false);
  const [lotSearchOpen,setLotSearchOpen]=useState(false);
@@ -66,20 +67,25 @@ export function CatalogPanel({ items, gtinAccess, busy, creationBlocked, detail,
  const handledStockRequest=useRef<number|StockReviewFilter|null>(null);
  const ordered=useMemo(()=>orderCatalog(items,order),[items,order]);
  const needsStock=useMemo(()=>catalogNeedingStockReview(items),[items]);
- const filtered=useMemo(()=>filterCatalog(stockReview?catalogNeedingStockReview(ordered,stockReview):ordered,query),[ordered,query,stockReview]);
+ const statusCounts=useMemo(()=>catalogStatusCounts(items),[items]);
+ const stockCountsByKind=useMemo(()=>stockReviewCounts(items),[items]);
+ const filtered=useMemo(()=>filterCatalog(
+  filterCatalogByStatus(stockReview?catalogNeedingStockReview(ordered,stockReview):ordered,statusFilter),
+  query
+ ),[ordered,query,stockReview,statusFilter]);
  const visible=catalogPage(filtered,page,activeItem);
  useEffect(()=>{
   if(stockRequest===null){handledStockRequest.current=null;return}
   if(!active||busy||listLocked||handledStockRequest.current===stockRequest)return;
   handledStockRequest.current=stockRequest;
   if(typeof stockRequest==='string'){
-   setStockRequestMissing(false);setQuery('');setStockReview(stockRequest);setPage(0);setActionsId(null);
+   setStockRequestMissing(false);setQuery('');setStatusFilter('all');setStockReview(stockRequest);setPage(0);setActionsId(null);
    onCloseStock();onStockRequestHandled();return;
   }
   if(!items.some(item=>item.id===stockRequest)){
    setStockRequestMissing(true);onStockRequestHandled();return;
   }
-  setStockRequestMissing(false);setQuery('');setStockReview(null);setActionsId(null);
+  setStockRequestMissing(false);setQuery('');setStatusFilter('all');setStockReview(null);setActionsId(null);
   setPage(Math.max(0,Math.floor(ordered.findIndex(item=>item.id===stockRequest)/catalogPageSize)));
   onStock(stockRequest);onStockRequestHandled();
  },[active,stockRequest,busy,listLocked,items,ordered,onStock,onCloseStock,onStockRequestHandled]);
@@ -107,6 +113,28 @@ export function CatalogPanel({ items, gtinAccess, busy, creationBlocked, detail,
    <Stack gap="sm">
     <Field label="البحث في الكتالوج" aria-label="البحث في الكتالوج" placeholder="ابحث بالاسم أو الوحدة أو العملة" value={query} onChangeText={search} disabled={listLocked}/>
     {query?<Button variant="ghost" disabled={listLocked} onPress={()=>search('')}>مسح البحث</Button>:null}
+    <Row testID="catalog-status-filters" gap="xs" flexWrap="wrap">
+     <Button compact selected={statusFilter==='all'&&stockReview===null} disabled={listLocked}
+      variant={statusFilter==='all'&&stockReview===null?'tonal':'secondary'}
+      onPress={()=>{setStatusFilter('all');setStockReview(null);setPage(0);setActionsId(null);onCloseStock()}}>
+      {`الكل (${statusCounts.all})`}
+     </Button>
+     <Button compact selected={statusFilter==='active'&&stockReview===null} disabled={listLocked}
+      variant={statusFilter==='active'&&stockReview===null?'tonal':'secondary'}
+      onPress={()=>{setStatusFilter('active');setStockReview(null);setPage(0);setActionsId(null);onCloseStock()}}>
+      {`مفعل (${statusCounts.active})`}
+     </Button>
+     <Button compact selected={statusFilter==='inactive'&&stockReview===null} disabled={listLocked}
+      variant={statusFilter==='inactive'&&stockReview===null?'tonal':'secondary'}
+      onPress={()=>{setStatusFilter('inactive');setStockReview(null);setPage(0);setActionsId(null);onCloseStock()}}>
+      {`غير مفعل (${statusCounts.inactive})`}
+     </Button>
+     <Button compact selected={stockReview==='empty'} disabled={listLocked}
+      variant={stockReview==='empty'?'tonal':'secondary'}
+      onPress={()=>{setStatusFilter('all');setStockReview(v=>v==='empty'?null:'empty');setPage(0);setActionsId(null);onCloseStock()}}>
+      {`نفد المخزون (${stockCountsByKind.empty})`}
+     </Button>
+    </Row>
     <Body role="status">{filtered.length} من {items.length} صنف</Body>
     {listLocked?<Body>أغلق محرر الصنف لتغيير البحث أو الصفحة.</Body>:null}
    </Stack>

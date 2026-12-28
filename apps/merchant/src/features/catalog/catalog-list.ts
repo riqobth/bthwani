@@ -32,6 +32,18 @@ export function stockReviewCounts(items:readonly CatalogItem[]){
  return counts;
 }
 
+export type CatalogStatusFilter='all'|'active'|'inactive';
+export function filterCatalogByStatus(items:readonly CatalogItem[],status:CatalogStatusFilter){
+ if(status==='active')return items.filter(item=>item.available);
+ if(status==='inactive')return items.filter(item=>!item.available);
+ return [...items];
+}
+export function catalogStatusCounts(items:readonly CatalogItem[]){
+ let active=0,inactive=0;
+ for(const item of items){if(item.available)active++;else inactive++;}
+ return {all:items.length,active,inactive};
+}
+
 export type CatalogOrder='original'|'name'|'quantity';
 const catalogCollator=new Intl.Collator('ar',{numeric:true,sensitivity:'base'});
 export function orderCatalog(items:readonly CatalogItem[],order:CatalogOrder){
