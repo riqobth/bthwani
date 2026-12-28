@@ -280,15 +280,15 @@ def wallet_demo(admin_token, reviewer_subject):
     END $$;
     INSERT INTO identity.people VALUES (7201) ON CONFLICT DO NOTHING;
     INSERT INTO identity.identity_links VALUES ('{subject}',7201) ON CONFLICT DO NOTHING;
-    INSERT INTO finance.synthetic_customer_wallet_bindings VALUES
-      ('synthetic-a','72010000-0000-4000-8000-000000000001',7201),
-      ('synthetic-b','72010000-0000-4000-8000-000000000002',7201) ON CONFLICT DO NOTHING;
+    INSERT INTO finance.synthetic_wallet_bindings(provider,wallet_ref,role,person_id,merchant_id) VALUES
+      ('synthetic-a','72010000-0000-4000-8000-000000000001','customer',7201,NULL),
+      ('synthetic-b','72010000-0000-4000-8000-000000000002','customer',7201,NULL) ON CONFLICT DO NOTHING;
     DO $$ BEGIN
       IF NOT EXISTS (SELECT FROM identity.identity_links WHERE provider_subject='{subject}' AND person_id=7201)
-      OR NOT EXISTS (SELECT FROM finance.synthetic_customer_wallet_bindings WHERE provider='synthetic-a'
-        AND wallet_ref='72010000-0000-4000-8000-000000000001' AND person_id=7201)
-      OR NOT EXISTS (SELECT FROM finance.synthetic_customer_wallet_bindings WHERE provider='synthetic-b'
-        AND wallet_ref='72010000-0000-4000-8000-000000000002' AND person_id=7201)
+      OR NOT EXISTS (SELECT FROM finance.synthetic_wallet_bindings WHERE provider='synthetic-a'
+        AND wallet_ref='72010000-0000-4000-8000-000000000001' AND role='customer' AND person_id=7201)
+      OR NOT EXISTS (SELECT FROM finance.synthetic_wallet_bindings WHERE provider='synthetic-b'
+        AND wallet_ref='72010000-0000-4000-8000-000000000002' AND role='customer' AND person_id=7201)
       THEN RAISE EXCEPTION 'Conflicting wallet demo owner'; END IF;
     END $$;
     DO $$ BEGIN

@@ -90,8 +90,8 @@ BEGIN
         purchase := commerce.create_order_with_pin(buyer,shop,gen_random_uuid(),ARRAY[item],ARRAY[2],
             'delivery',area_id,'شارع التوصيل التجريبي','مستلم تجريبي','bthwani',
             NULL,NULL,NULL,'wallet',false,NULL,NULL);
-        INSERT INTO finance.synthetic_customer_wallet_bindings(provider,wallet_ref,person_id)
-        VALUES ('synthetic-a',wallet_ref,7101);
+        INSERT INTO finance.synthetic_wallet_bindings(provider,wallet_ref,role,person_id,merchant_id)
+        VALUES ('synthetic-a',wallet_ref,'customer',7101,NULL);
         receipt := finance.reconcile_synthetic_topup(reviewer,'synthetic-a',transfer_ref,wallet_ref,
             'confirmed','YER',600,0,600);
         IF purchase <= 0 OR receipt->>'status' <> 'confirmed' THEN
