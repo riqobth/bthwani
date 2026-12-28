@@ -332,3 +332,21 @@ SELECT finance.list_period_adjustments(sqlc.arg(subject)::uuid,sqlc.narg(before_
 SELECT finance.post_period_adjustment(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid,
  sqlc.arg(original_entry)::bigint,sqlc.arg(debit_acc)::bigint,sqlc.arg(credit_acc)::bigint,
  sqlc.arg(amount)::bigint,sqlc.arg(reason)::text)::jsonb AS result;
+
+-- name: ListProviderReconciliationRuns :one
+SELECT finance.list_provider_reconciliation_runs(sqlc.arg(subject)::uuid,sqlc.arg(limit_count)::integer)::jsonb AS result;
+
+-- name: RunProviderReconciliation :one
+SELECT finance.run_provider_reconciliation(
+    sqlc.narg(subject)::uuid,
+    sqlc.arg(run_date)::date,
+    sqlc.arg(provider)::text,
+    sqlc.arg(trigger_kind)::text
+)::jsonb AS result;
+
+-- name: AcknowledgeProviderReconciliationDiscrepancy :one
+SELECT finance.acknowledge_provider_reconciliation_discrepancy(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(target_id)::bigint,
+    sqlc.arg(note)::text
+)::jsonb AS result;

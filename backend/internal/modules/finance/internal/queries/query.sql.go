@@ -11,6 +11,27 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const acknowledgeProviderReconciliationDiscrepancy = `-- name: AcknowledgeProviderReconciliationDiscrepancy :one
+SELECT finance.acknowledge_provider_reconciliation_discrepancy(
+    $1::uuid,
+    $2::bigint,
+    $3::text
+)::jsonb AS result
+`
+
+type AcknowledgeProviderReconciliationDiscrepancyParams struct {
+	Subject  pgtype.UUID
+	TargetID int64
+	Note     string
+}
+
+func (q *Queries) AcknowledgeProviderReconciliationDiscrepancy(ctx context.Context, arg AcknowledgeProviderReconciliationDiscrepancyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, acknowledgeProviderReconciliationDiscrepancy, arg.Subject, arg.TargetID, arg.Note)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const applyCaptainSyntheticPayoutResult = `-- name: ApplyCaptainSyntheticPayoutResult :one
 SELECT finance.apply_captain_synthetic_payout_result($1::uuid,$2::uuid,
  $3::text,$4::uuid,$5::uuid,
@@ -775,6 +796,22 @@ type ListPeriodAdjustmentsParams struct {
 
 func (q *Queries) ListPeriodAdjustments(ctx context.Context, arg ListPeriodAdjustmentsParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, listPeriodAdjustments, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const listProviderReconciliationRuns = `-- name: ListProviderReconciliationRuns :one
+SELECT finance.list_provider_reconciliation_runs($1::uuid,$2::integer)::jsonb AS result
+`
+
+type ListProviderReconciliationRunsParams struct {
+	Subject    pgtype.UUID
+	LimitCount int32
+}
+
+func (q *Queries) ListProviderReconciliationRuns(ctx context.Context, arg ListProviderReconciliationRunsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listProviderReconciliationRuns, arg.Subject, arg.LimitCount)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -1700,6 +1737,34 @@ func (q *Queries) ReviewSyntheticWalletChange(ctx context.Context, arg ReviewSyn
 	var receipt []byte
 	err := row.Scan(&receipt)
 	return receipt, err
+}
+
+const runProviderReconciliation = `-- name: RunProviderReconciliation :one
+SELECT finance.run_provider_reconciliation(
+    $1::uuid,
+    $2::date,
+    $3::text,
+    $4::text
+)::jsonb AS result
+`
+
+type RunProviderReconciliationParams struct {
+	Subject     pgtype.UUID
+	RunDate     pgtype.Date
+	Provider    string
+	TriggerKind string
+}
+
+func (q *Queries) RunProviderReconciliation(ctx context.Context, arg RunProviderReconciliationParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, runProviderReconciliation,
+		arg.Subject,
+		arg.RunDate,
+		arg.Provider,
+		arg.TriggerKind,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const setStoreCommissionPolicy = `-- name: SetStoreCommissionPolicy :one

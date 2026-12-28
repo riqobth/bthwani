@@ -7332,6 +7332,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operator/finance/provider-reconciliation/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListProviderReconciliationRuns"];
+        put?: never;
+        post: operations["RunProviderReconciliation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/finance/provider-reconciliation/discrepancies/{id}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AcknowledgeProviderReconciliationDiscrepancy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -13734,6 +13766,57 @@ export interface components {
             /** Format: double */
             longitude: number;
             zones: components["schemas"]["ResolvedDeliveryZone"][];
+        };
+        ProviderReconciliationDiscrepancy: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            runId: number;
+            /** @enum {string} */
+            provider: "synthetic-a" | "synthetic-b";
+            /** @enum {string} */
+            flowKind: "payout" | "topup";
+            referenceKey: string;
+            /** @enum {string} */
+            discrepancyKind: "stale_pending_payout" | "payout_ledger_mismatch" | "stale_pending_topup" | "topup_ledger_mismatch";
+            currency: string;
+            /** Format: int64 */
+            expectedMinor: number;
+            /** Format: int64 */
+            ledgerMinor: number;
+            detail: string;
+            /** Format: date-time */
+            acknowledgedAt: string | null;
+            /** Format: int64 */
+            acknowledgedBy: number | null;
+            acknowledgementNote: string | null;
+        };
+        ProviderReconciliationRun: {
+            /** Format: int64 */
+            id: number;
+            runDate: string;
+            /** @enum {string} */
+            provider: "all" | "synthetic-a" | "synthetic-b";
+            /** @enum {string} */
+            triggerKind: "scheduled_daily" | "operator_manual";
+            /** Format: int64 */
+            triggeredBy: number | null;
+            checkedPayouts: number;
+            checkedTopups: number;
+            discrepancyCount: number;
+            /** @enum {string} */
+            status: "clean" | "discrepancies_found";
+            /** Format: date-time */
+            createdAt: string;
+            discrepancies: components["schemas"]["ProviderReconciliationDiscrepancy"][];
+        };
+        RunProviderReconciliationInput: {
+            runDate?: string;
+            /** @enum {string} */
+            provider: "all" | "synthetic-a" | "synthetic-b";
+        };
+        AcknowledgeReconciliationDiscrepancyInput: {
+            note: string;
         };
     };
     responses: never;
@@ -52010,6 +52093,211 @@ export interface operations {
             };
             /** @description Invalid coordinates */
             400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListProviderReconciliationRuns: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recent daily payment provider reconciliation runs */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderReconciliationRun"][];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    RunProviderReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunProviderReconciliationInput"];
+            };
+        };
+        responses: {
+            /** @description Completed read-only provider reconciliation run */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderReconciliationRun"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    AcknowledgeProviderReconciliationDiscrepancy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcknowledgeReconciliationDiscrepancyInput"];
+            };
+        };
+        responses: {
+            /** @description Acknowledged discrepancy without mutating any balance */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderReconciliationDiscrepancy"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Discrepancy not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Already acknowledged with a different note */
+            409: {
                 headers: {
                     "Cache-Control"?: "no-store";
                     [name: string]: unknown;

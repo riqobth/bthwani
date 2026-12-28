@@ -428,6 +428,25 @@ def main():
             sql((ROOT / "backend/internal/modules/commerce/testdata/demand_heatmap_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/peak_multi_assignment_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/geography/testdata/service_area_geofences_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/finance/testdata/provider_reconciliation_verify.sql").read_text(), "refund_check")
+
+            # Independent connections race the same scheduled daily provider reconciliation run.
+            sql("CREATE DATABASE recon_check TEMPLATE refund_check;")
+            def compete_recon(_):
+                recon_barrier.wait(timeout=15)
+                return sql(
+                    "SELECT finance.run_provider_reconciliation(NULL, '2026-12-28', 'all', 'scheduled_daily')::text;",
+                    "recon_check",
+                )
+            recon_barrier = Barrier(2)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                recon_results = [json.loads(r) for r in pool.map(compete_recon, [1, 2])]
+            if recon_results[0]["id"] != recon_results[1]["id"]:
+                raise RuntimeError(f"Concurrent scheduled reconciliation created duplicate runs: {recon_results}")
+            recon_count = sql("SELECT count(*) FROM finance.provider_reconciliation_runs WHERE run_date = '2026-12-28' AND provider = 'all' AND trigger_kind = 'scheduled_daily';", "recon_check")
+            if recon_count != "1":
+                raise RuntimeError(f"Expected 1 scheduled run row, got {recon_count}")
+            sql("DROP DATABASE recon_check;")
 
             # Independent connections race to update the same geofence from revision 1.
             sql("CREATE DATABASE geofence_check TEMPLATE refund_check;")

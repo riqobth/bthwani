@@ -292,3 +292,14 @@ export type {
   ResolvedDeliveryZone,
   DeliveryZoneResolution,
 } from './domains/geography/geofences';
+
+export {
+  validReconciliationNote,
+  parseProviderReconciliationDiscrepancy,
+  parseProviderReconciliationRun,
+} from './domains/finance/provider-reconciliation';
+export type {
+  ProviderReconciliationDiscrepancy,
+  ProviderReconciliationRun,
+  RunProviderReconciliationInput,
+} from './domains/finance/provider-reconciliation';

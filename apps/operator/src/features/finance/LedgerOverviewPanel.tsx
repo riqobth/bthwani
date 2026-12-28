@@ -1,5 +1,6 @@
 import {AccountReconciliationPanel} from './AccountReconciliationPanel';
 import {AccountingPeriodsPanel} from './AccountingPeriodsPanel';
+import {ProviderReconciliationPanel} from './ProviderReconciliationPanel';
 import {EntryReconciliationPanel} from './EntryReconciliationPanel';
 import {LedgerTables} from './LedgerTables';
 import {CodCustodyPanel} from './CodCustodyPanel';
@@ -313,6 +314,7 @@ export function LedgerOverviewPanel({
         onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
       <CodCustodyPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
       <AccountingPeriodsPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+      <ProviderReconciliationPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
       {reconciliationId!==null?<AccountReconciliationPanel key={reconciliationId} id={reconciliationId}
         client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}
         onClose={()=>{
