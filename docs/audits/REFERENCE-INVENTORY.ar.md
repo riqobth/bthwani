@@ -172,6 +172,9 @@
 - تذكر [وثائق Shopify](https://help.shopify.com/en/manual/online-sales-channels/shop/setup/)
   الإرجاع في المتجر عند تفعيله. تعرض [مساعدة Uber](https://help.uber.com/en/riders/article/forgot-something-in-an-uber?nodeId=feab9beb-9eac-47a2-b63a-6915d8821e1d)
   مثالًا لاسترجاع غرض من رحلة سابقة، ولا تُعتمد شروطها لبثواني.
+- يذكر [مشروع Open Food Facts](https://github.com/openfoodfacts/openfoodfacts-server/blob/main/html/data-fields.txt)
+  حقول مسببات الحساسية ضمن بيانات الغذاء. يراجع أي استخدام للبيانات وحقوقها
+  ودقتها على حدة. الرد على التقييم معتمد أصلًا في القرار 30.
 - في بثواني تظهر معالجة التقييم النصي للمتجر في
   `backend/internal/modules/discovery/store_reviews.go`، وإنشاء قسائم
   المبلغ والنسبة في `backend/internal/modules/promotions/coupons.go`.

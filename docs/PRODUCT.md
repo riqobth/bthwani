@@ -141,6 +141,9 @@ Use the shared product and Store links for sharing. Store and platform loyalty p
 
 - A Customer may review a genuinely delivered order even after a full refund. Apply the usual review eligibility and moderation rules.
 
+- An authorized Merchant can reply to a review or report abusive content for
+  moderation. The Merchant cannot remove the Customer's review.
+
 - When a published review is edited, retain the last approved version until the edit is reviewed. The Customer may withdraw the review, and authorized moderation may remove violating content at any time.
 
 - Platform Operators own discovery categories and the hierarchical Product taxonomy. Operators control names, icons, ordering, visibility and destinations for Store discovery, «وصل لي», rides and assisted global shopping. They assign Store destinations to Stores. Merchants select an active Store category during registration and an active Product category when proposing a product. They may request a missing Product category for Operator review. Merchants cannot create private categories. Customer discovery presents active categories in platform order and opens the configured journey. Product filters include descendant categories. Independent services retain their own authorization and journeys.
