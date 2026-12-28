@@ -139,6 +139,19 @@ availability, and respect cancellation and notification preferences.
 
 Use the shared product and Store links for sharing. Store and platform loyalty programs use one loyalty capability with scoped rules, rewards and funding. Show customers their earned points and eligible redemption choices. Record earning, redemption and return adjustments consistently. Points remain separate from wallet money. Merchants configure their programs through the same capability.
 
+Points earned under a Store program are redeemable at that Store. Platform
+program points are redeemable at eligible Stores. Record funding separately
+from redemption scope. Do not expire points automatically in the initial scope.
+A future expiry rule requires advance disclosure and approval.
+
+Show relevant complementary products from the same Store. Let the Merchant
+select them, with suggestions from the current Catalogue when no selection
+exists. Use the existing Offer, price and checkout rules for each selection.
+
+An authorized Merchant may set an optional maximum purchase quantity per
+Offer per order. This is a sales limit, independent of stock. Do not reveal
+stock quantities or track a customer's purchase history for this limit.
+
 Show Merchant-declared food allergen information from the current Catalogue
 and Store Offer where supplied. Mark missing information as unknown. Never
 infer or guarantee that a product is allergen-free from missing data.
@@ -258,6 +271,14 @@ prevent duplicate orders or charges.
 Offer an optional personal message with a product gift. Give its recipient
 a gift receipt without prices, using the same order and receipt records.
 
+For a product gift, the recipient may privately select their delivery address
+through a secure link. Keep the address from the purchaser and show the
+purchaser the delivery fee for confirmation before payment. The purchaser may
+still enter an address they already know.
+
+Keep one payer per Store Order. Shared lists and “اطلبه لي” remain available.
+Group checkout with multiple payers is deferred.
+
 Customers may report inaccurate product information through shared support.
 Route the report to the Catalogue owner for review before changing published
 product data.
@@ -309,6 +330,11 @@ A Merchant may prepare a phone-order draft and share a review link with the Cust
 
 Support product gifts with a separate payer and recipient, and gift credit paid from the payer's wallet. Record credit and its use through the Finance ledger, subject to the applicable program terms. A shared product link can also be sent as “اطلبه لي” so another person can review and pay for the requested items for the sender. No charge or order is created until the payer confirms. Preserve recipient and payer permissions and existing refund rules.
 
+For a gift-credit recipient without an account, invite them to register and
+verify their identity before the payer confirms payment. Do not hold or debit
+money while registration is pending. General discounts do not apply to the
+purchase of gift credit in the initial scope.
+
 A Merchant may buy from their own Store through the Customer app as an ordinary Customer. Use the same checkout, payment and order rules as for other Customers.
 
 - When an item becomes unavailable after confirmation, ask the Customer about a replacement at that time. Do not require a replacement choice during checkout. If the Customer does not respond, wait for the applicable response window, then refer the case to authorized support under the order policy. Do not substitute without consent or automatically cancel the whole Store Order. Preserve unaffected orders.
@@ -318,6 +344,9 @@ A Merchant may buy from their own Store through the Customer app as an ordinary 
   eligible item directly to the original Store. Record receipt through the
   existing return and support process. Receipt alone does not authorize a
   refund, which remains subject to the Finance and return rules.
+- For an ordinary post-delivery exchange, use the eligible return and a new
+  purchase for the replacement. Preserve applicable warranty and exchange
+  rights and the existing support remedies.
 - For a gift or other order sent to another recipient, let the recipient confirm receipt and report a problem. Cancellation and changes to commitments belong to the purchaser or an explicitly authorized delegate. Changes to payment require the payer's authorization.
 
 - For variable-measure goods, keep the requested quantity and price basis on the original order. The Merchant can propose a measured quantity before delivery is offered or custody begins. Show the authorized payer the original and proposed quantities, item amounts, discounts, payment allocation and total. Require explicit acceptance of the exact revision before changing obligations. A rejection or expired proposal leaves the original order intact and offers the applicable cancellation path. Show both the original and accepted quantities in the receipt. Never charge, release stock or change an assignment on an unconfirmed proposal. Where the payment, discount, return or stock allocation cannot be reconciled exactly, explain the limitation and retain the existing order.
@@ -476,6 +505,9 @@ through the shared Finance ledger. When cancellation is eligible and the gift
 is entirely unused, return the amount to the original payer through the
 approved refund process. Check the current redemption state before refunding
 and prevent duplicate credit or refund.
+
+Do not automatically expire purchased gift credit in the initial scope.
+Any future expiry terms require separate approval and disclosure before purchase.
 
 Provide a printable invoice using the authoritative issued invoice data, Store
 name and logo where permitted. Keep required financial fields and corrections

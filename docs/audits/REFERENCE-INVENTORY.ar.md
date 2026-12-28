@@ -213,3 +213,39 @@ Fleetbase Storefront عند `1b6c0b07a850e8253ec6609632b9af8165a0c3f5`.
 هذه أمثلة للمقارنة، وتشمل بعض الوثائق قدرات إضافية مدفوعة لا نختارها
 أو نفعلها. تُعرض الخيارات الجديدة للمالك قبل اعتمادها. لم تُشغّل الأنظمة
 المرجعية ولم يُختبر المنتج كاملًا في هذه المراجعة.
+
+### متابعة القدرات بعد اعتماد 131–140 · 2026-12-28
+
+قورنت القرارات المعتمدة بمسارات مختارة من المصدر الحالي والمراجع. بقيت
+الخيارات الجديدة في الجولة 141–150 مقترحات إلى أن يعتمدها المالك.
+
+- في Fleetbase-derived Pallet عند
+  `d1b07c89564fca3616e258a9166c5d008cf1a851` يميز
+  `server/src/Models/Product.php` بين تتبع الرقم التسلسلي والدفعة، وتعرض
+  `server/src/Models/Batch.php` الدفعات. توضح
+  [وثائق ERPNext](https://docs.frappe.io/erpnext/serial-and-batch-traceability-report)
+  التتبع الأمامي للدفعة، وتوضح [وثائق التقييم](https://docs.frappe.io/erpnext/fifo-and-moving-average)
+  مقدار التعقيد المحاسبي في تقييم المخزون. تُدرس فائدة التكلفة التقديرية
+  والتتبع والاستدعاء بصورة مستقلة. إدارة الموردين وتسوياتهم خارج النطاق.
+- توضح [Shopify نقل الملكية](https://help.shopify.com/en/manual/your-account/manage-orgs-and-stores/change-transfer-ownership)
+  وتبعات الصلاحيات والفوترة، وتعرض
+  [جدولة الأسعار](https://help.shopify.com/en/manual/promoting-marketing/create-marketing/launchpad/index)
+  تغييرات مؤقتة مرتبطة بالوقت. لا يعني ذلك اعتماد نقل ملكية آلي أو خدمة
+  حملات مستقلة.
+- تعرض [مساعدة Uber للإكرامية](https://help.uber.com/en/riders/article/hogyan-adhatsz-borraval%C3%B3t-a-sof%C5%91rnek?nodeId=8459a496-5ed2-4f9d-b15c-d8afd9ccf34f)
+  و[الدفع في Courier](https://help.uber.com/en-GB/riders/article/c%C3%B3mo-funciona-el-pago-para-uber-env%C3%ADos?nodeId=bcfc175b-1e7e-4568-9d7c-e6bef31fc090)
+  خيار الإكرامية واختيار دافع أجرة النقل. تعرض
+  [Shopify طلبات الإرجاع](https://help.shopify.com/en/manual/fulfillment/managing-orders/returns/self-serve-returns)
+  ترتيبات إعادة الشحن، وتوضح
+  [Lyft](https://help.lyft.com/hc/en-us/all/articles/115013079948) تجنب المطابقة
+  مع كابتن محدد. توضح [Shopify صرف بطاقات الهدايا](https://help.shopify.com/en/manual/sell-in-person/shopify-pos/payment-management/gift-cards/cashing-out)
+  أن صرف الرصيد خيار ذو صلاحيات خاصة في سياق البيع الحضوري.
+- روجعت أفكار Samrim عند `0fae2b0300eb9985a23e04b254f9110962b75fb9`
+  وSambthwani عند `3c6f448ee0bc214c45ce6133f71e6f1e41a216cb` بوصفها
+  أفكارًا فقط. لم تُنقل أصولها. تبقى شروط المال والخصوصية والتفعيل الفعلي
+  بحاجة إلى اعتماد مستقل.
+
+شُغلت عشرة اختبارات وحدات مختارة للطلب والمالية وإلغاء الرحلة والمفضلة
+على أرشيف معزول للمراجعة `48c276d5` ونجحت. تختبر القواعد الموجودة في تلك
+المراجعة فقط. لم تختبر الرحلات المتكاملة أو القرارات 131–140 الجديدة أو
+التعديلات المحلية المتزامنة. تبقى أدلة القبول لدى القضايا المالكة.
