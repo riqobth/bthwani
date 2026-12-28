@@ -281,6 +281,9 @@ items or quantities where the payment state permits a safe revision. Show the
 revised total and obtain explicit confirmation before replacing the original
 commitment. Preserve the original on rejection or an unresolved attempt and
 prevent duplicate orders or charges.
+If the Customer changes the delivery address before Store acceptance to a zone
+with a different delivery fee, recalculate the fee and obtain the payer's
+explicit confirmation of the revised total before updating the order.
 
 An authorized Merchant may opt into automatic order acceptance in Store
 settings where platform policy permits it. Check the same eligibility and
@@ -438,6 +441,15 @@ separate workflow with independent custody and delivery records.
   the current custodian when safe and feasible. Otherwise follow the existing
   return process. Preserve custody and apply the captured fee rules.
 
+- Suspending a Captain stops new assignments immediately. Escalate any active
+  task or ride to Support to arrange a safe completion or documented custody
+  transfer rather than abandoning it.
+
+- Do not automatically charge a Customer cancellation fee in the initial scope
+  when a delivery or «وصل لي» order is cancelled after the Captain arrives at
+  pickup. Review any Captain compensation through Support and Finance under
+  the applicable agreement.
+
 A Captain's location stop applies only to the sharing session that requested
 it. Stopping an older device session cannot stop a newer one. Stop device
 collection independently of the remote response and retain the scoped recovery
@@ -466,7 +478,7 @@ the appropriate support path otherwise.
 
 - Passenger rides, point-to-point delivery, logistics and future services have independent business lifecycles; never force them into Stores, cart or commerce orders. Reuse permitted identity, finance, maps, dispatch, tracking, notifications and communications.
 
-- An authorized Operator can publish a versioned «وصل لي» policy covering allowed item types, size classes, maximum weight and return reasons. New requests capture the current policy and enforce its limits; returns use the captured version. A policy without return reasons disallows returns. Replays preserve the original commitment, and unassigned Captains do not receive private item details. No operating limits are assumed without configuration.
+- An authorized Operator can publish a versioned «وصل لي» policy covering allowed item types, size classes, maximum weight and return reasons. New requests capture the current policy and enforce its limits; returns use the captured version. A policy without return reasons disallows returns. Replays preserve the original commitment, and unassigned Captains do not receive private item details. No operating limits are assumed without configuration. If a «وصل لي» item violates the declared description or captured policy at pickup, the Captain may refuse pickup with a documented reason and no penalty, notifying the Customer and Support.
 
 - For passenger rides, let the Customer correct pickup and destination, including manual map selection when location access is denied. Eligible Captains submit their fares and the Customer selects an offer. Show the selected class, accepted fare and conditions before commitment, and explain any change requiring consent. The platform governs eligibility and offer limits. The Customer may explicitly enable automatic acceptance within a chosen price ceiling and turn it off. Booking for another passenger separates booker, payer and passenger, and shares trip details securely with the passenger. Offer optional alerts for significant route deviation or unusual stops, with a way to request help. An alert does not establish an incident. Keep the Captain's task view focused on authorized trip information and the next safe action. Captain onboarding should explain required evidence by vehicle and document type, preserve progress and identify missing items for review. These flows must respect the existing eligibility and privacy rules. The [Waslny audit](audits/REFERENCE-INVENTORY.ar.md#waslny) provides interaction evidence.
 
@@ -570,7 +582,8 @@ Any future expiry terms require separate approval and disclosure before purchase
 
 Provide a printable invoice using the authoritative issued invoice data, Store
 name and logo where permitted. Keep required financial fields and corrections
-under Finance ownership. Simple presentation settings suffice; a general
+under Finance ownership. Keep issued invoices immutable and correct errors
+with a linked credit or adjustment note or a linked corrected invoice. Simple presentation settings suffice; a general
 template designer is outside the approved scope.
 
 Use the standard invoice for now. Dedicated company-buyer invoice details
@@ -586,7 +599,7 @@ are established. Legally required invoice fields remain mandatory.
 
 - Count a legitimately delivered order with verified payment toward the three-order qualification even if it is later fully refunded for a reason outside the Customer's responsibility. Exclude fraudulent or cancelled orders.
 
-- Mixed payment combines internal BTHWANI credit and cash on delivery for the same order. Record the payer's allocation separately from beneficiaries and fee funding. Show the customer's total and charges before confirmation. Revalidate coupons at confirmation, explain any changed total and obtain acceptance. Restore eligible coupon usage on cancellation without double restoration. Partial refunds follow affected items and actual payment shares.
+- Mixed payment combines internal BTHWANI credit and cash on delivery for the same order. Record the payer's allocation separately from beneficiaries and fee funding. Show the customer's total and charges before confirmation. Revalidate coupons at confirmation, explain any changed total and obtain acceptance. Restore eligible coupon usage on cancellation without double restoration. Partial refunds follow affected items and actual payment shares, including allocating refunds proportionally back to original gift-credit and cash or wallet sources.
   When an affected item's payment shares were not recorded, use the original
   amounts actually collected from each source proportionally. Apply this
   only when the result is exact in currency units and does not exceed each
@@ -608,7 +621,7 @@ Cash collection, custody handover where applicable, and beneficiary settlement a
 
 ### Account security and sessions
 
-- A verified phone number identifies one person account with independently admitted roles. Show the linked roles when the person requests closure and let them explicitly choose to end a role or close the whole account. Preserve access needed for active obligations and eligible balance settlement, and have authorized staff resolve unsettled balances before closing those obligations.
+- A verified phone number identifies one person account with independently admitted roles. Show the linked roles when the person requests closure and let them explicitly choose to end a role or close the whole account. Preserve access needed for active obligations and eligible balance settlement, and have authorized staff resolve unsettled balances before closing those obligations. Changing the verified phone number requires verifying both the old and new numbers, with Support recovery when access to the old number is lost.
 
 - When a Customer requests account closure with active orders, keep the request pending and provide limited access to those orders until their obligations are resolved. Complete closure under the applicable retention rules and preserve required financial records.
 
@@ -723,6 +736,10 @@ replacement.
 
 
 - Permit a reasoned appeal of a resolved complaint within the policy window even without new evidence. Preserve the original decision and route the appeal for authorized review. An appeal alone never triggers compensation or a financial posting.
+
+- Merchants and Captains who experience repeated abuse from a Customer report it with evidence to authorized Support for protective restrictions or matching blocks. Do not provide unilateral permanent blocking.
+
+- Apply default quiet hours in `Asia/Aden` time to marketing notifications only, deferring them until morning. Keep operational, order and safety alerts immediate.
 
 An ordering Customer and currently authorized Merchant can exchange order
 messages while the order is pending, accepted or ready, and read permitted
