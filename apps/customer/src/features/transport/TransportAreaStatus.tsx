@@ -1,4 +1,4 @@
-import { Banner, Button, Stack } from "@bthwani/ui-expo/components";
+import { Banner, Button, Stack } from "@bthwani/ui/components";
 import type { ActiveServiceArea } from "@bthwani/api-client";
 import type { TransportAreaRead } from "./transport-locations";
 

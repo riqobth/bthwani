@@ -82,13 +82,9 @@ SELECT finance.read_return_payment_evidence_page(sqlc.arg(subject)::uuid,
 SELECT finance.read_return_payment_evidence_with_coupons(sqlc.arg(subject)::uuid,
  sqlc.narg(before_order)::bigint,sqlc.narg(before_item)::bigint,sqlc.arg(include_attestation)::boolean)::jsonb AS page;
 
--- name: AttestReturnCouponEvidence :one
-SELECT finance.attest_return_coupon_evidence(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
- sqlc.arg(target_item)::bigint,sqlc.arg(expected_version)::text,true)::jsonb AS receipt;
-
 -- name: AttestReturnEvidence :one
-SELECT finance.attest_return_evidence(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
- sqlc.arg(target_item)::bigint,sqlc.arg(expected_version)::text)::jsonb AS receipt;
+SELECT finance.attest_return_coupon_evidence(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(target_item)::bigint,sqlc.arg(expected_version)::text,sqlc.arg(coupon_reviewed)::boolean)::jsonb AS receipt;
 
 -- name: RecordCodCollection :one
 SELECT finance.record_cod_collection(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
@@ -233,22 +229,11 @@ SELECT finance.list_operator_captain_pay_policies(sqlc.arg(subject)::uuid)::json
 SELECT finance.approve_captain_pay_policy(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
  sqlc.arg(currency)::text,sqlc.arg(amount)::bigint)::jsonb AS receipt;
 
--- name: ListLegacyCaptainPay :one
-SELECT finance.list_operator_legacy_captain_pay(sqlc.arg(subject)::uuid)::jsonb AS receipts;
-
--- name: ResolveLegacyCaptainPay :one
-SELECT finance.resolve_legacy_captain_pay(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
- sqlc.arg(order_id)::bigint,sqlc.arg(assignment_revision)::bigint,sqlc.arg(policy_version)::bigint,
- sqlc.arg(reason)::text)::jsonb AS receipt;
-
 -- name: GetCaptainEarning :one
 SELECT finance.captain_earning(sqlc.arg(subject)::uuid,sqlc.arg(order_id)::bigint)::jsonb AS receipt;
 
 -- name: GetOperatorCaptainEarning :one
 SELECT finance.operator_captain_earning(sqlc.arg(subject)::uuid,sqlc.arg(order_id)::bigint)::jsonb AS receipt;
-
--- name: GetOperatorLegacyCaptainPay :one
-SELECT finance.operator_legacy_captain_pay(sqlc.arg(subject)::uuid,sqlc.arg(order_id)::bigint)::jsonb AS receipt;
 
 -- name: RequestCaptainSyntheticPayout :one
 SELECT finance.request_captain_synthetic_payout(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
@@ -331,3 +316,84 @@ SELECT finance.list_operator_shopping_evidence_filtered(sqlc.arg(subject)::uuid,
 -- name: AttestReturnMeasuredEvidence :one
 SELECT finance.attest_return_measured_evidence(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
  sqlc.arg(target_item)::bigint,sqlc.arg(expected_version)::text,sqlc.arg(reviewed_quantity)::jsonb)::jsonb AS receipt;
+
+-- name: ListAccountingPeriods :one
+SELECT finance.list_accounting_periods(sqlc.arg(subject)::uuid)::jsonb AS result;
+
+-- name: LockAccountingPeriod :one
+SELECT finance.lock_accounting_period(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid,
+ sqlc.arg(period_key)::text,sqlc.arg(starts_at)::timestamptz,sqlc.arg(ends_at)::timestamptz,
+ sqlc.arg(lock_note)::text)::jsonb AS result;
+
+-- name: ListPeriodAdjustments :one
+SELECT finance.list_period_adjustments(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: PostPeriodAdjustment :one
+SELECT finance.post_period_adjustment(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid,
+ sqlc.arg(original_entry)::bigint,sqlc.arg(debit_acc)::bigint,sqlc.arg(credit_acc)::bigint,
+ sqlc.arg(amount)::bigint,sqlc.arg(reason)::text)::jsonb AS result;
+
+-- name: ListProviderReconciliationRuns :one
+SELECT finance.list_provider_reconciliation_runs(sqlc.arg(subject)::uuid,sqlc.arg(limit_count)::integer)::jsonb AS result;
+
+-- name: RunProviderReconciliation :one
+SELECT finance.run_provider_reconciliation(
+    sqlc.narg(subject)::uuid,
+    sqlc.arg(run_date)::date,
+    sqlc.arg(provider)::text,
+    sqlc.arg(trigger_kind)::text
+)::jsonb AS result;
+
+-- name: AcknowledgeProviderReconciliationDiscrepancy :one
+SELECT finance.acknowledge_provider_reconciliation_discrepancy(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(target_id)::bigint,
+    sqlc.arg(note)::text
+)::jsonb AS result;
+
+-- name: ListServiceSubscriptions :one
+SELECT finance.list_service_subscriptions(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(limit_count)::integer,
+    sqlc.narg(before_id)::bigint
+)::jsonb AS result;
+
+-- name: CreateServiceSubscription :one
+SELECT finance.create_service_subscription(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(request_id)::uuid,
+    sqlc.arg(subscriber_kind)::text,
+    sqlc.arg(subscriber_id)::bigint,
+    sqlc.arg(plan_code)::text,
+    sqlc.arg(plan_label)::text,
+    sqlc.arg(currency)::text,
+    sqlc.arg(price_minor)::bigint,
+    sqlc.arg(grace_period_days)::integer
+)::jsonb AS result;
+
+-- name: MarkSubscriptionInvoicePastDue :one
+SELECT finance.mark_subscription_invoice_past_due(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(invoice_id)::bigint,
+    sqlc.arg(failure_reason)::text
+)::jsonb AS result;
+
+-- name: MarkSubscriptionInvoicePaid :one
+SELECT finance.mark_subscription_invoice_paid(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(invoice_id)::bigint
+)::jsonb AS result;
+
+-- name: SuspendExpiredGraceSubscription :one
+SELECT finance.suspend_expired_grace_subscription(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(subscription_id)::bigint,
+    sqlc.arg(expected_revision)::integer
+)::jsonb AS result;
+
+-- name: CustomerCaptainTip :one
+SELECT finance.captain_tip_context(sqlc.arg(subject)::uuid,sqlc.arg(kind)::text,sqlc.arg(target)::bigint)::jsonb AS receipt;
+
+-- name: GiveCustomerCaptainTip :one
+SELECT finance.give_captain_tip(sqlc.arg(subject)::uuid,sqlc.arg(kind)::text,sqlc.arg(target)::bigint,
+ sqlc.arg(request_id)::uuid,sqlc.arg(amount)::bigint,sqlc.arg(currency)::text)::jsonb AS receipt;

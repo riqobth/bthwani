@@ -7,8 +7,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/google/uuid"
-
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riqobth/bthwani/backend/internal/modules/fulfillment/internal/queries"
@@ -30,7 +28,7 @@ func (a Fulfillment) WriteCaptainLiveLocation(w http.ResponseWriter, r *http.Req
 		return
 	}
 	fields, valid := httpapi.DecodeObjectFields(r.Body, 1024, "latitude", "longitude", "sessionId")
-	key, keyOK := locationSession(fields["sessionId"])
+	key, keyOK := httpapi.ParseCanonicalUUID(fields["sessionId"])
 	lat, latOK := locationNumber(fields["latitude"], 90)
 	lon, lonOK := locationNumber(fields["longitude"], 180)
 	if !httpapi.ValidSafeID(id) || !httpapi.ValidJSONContentType(r) || !valid || !latOK || !lonOK || !keyOK {
@@ -114,22 +112,13 @@ func (a Fulfillment) GetCustomerLiveLocation(w http.ResponseWriter, r *http.Requ
 	httpapi.WriteJSON(w, 200, httpapi.LiveLocation{Latitude: result.Latitude, Longitude: result.Longitude, UpdatedAt: result.UpdatedAt})
 }
 
-func locationSession(value any) (uuid.UUID, bool) {
-	raw, ok := value.(string)
-	if !ok {
-		return uuid.Nil, false
-	}
-	id, err := uuid.Parse(raw)
-	return id, err == nil && id != uuid.Nil && id.String() == raw
-}
-
 func (a Fulfillment) StartCaptainLiveLocation(w http.ResponseWriter, r *http.Request, id int64) {
 	subject, ok := a.linkedSubject(w, r)
 	if !ok {
 		return
 	}
 	fields, valid := httpapi.DecodeObjectFields(r.Body, 1024, "sessionId")
-	key, keyOK := locationSession(fields["sessionId"])
+	key, keyOK := httpapi.ParseCanonicalUUID(fields["sessionId"])
 	if !httpapi.ValidSafeID(id) || !httpapi.ValidJSONContentType(r) || !valid || !keyOK {
 		httpapi.WriteError(w, 400)
 		return

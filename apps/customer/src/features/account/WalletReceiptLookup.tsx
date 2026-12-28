@@ -7,7 +7,7 @@ import {
   type SyntheticProvider,
   type SyntheticTopupReceipt,
 } from "@bthwani/api-client";
-import { Body, Button, Field, SectionTitle, Stack } from "@bthwani/ui-expo/components";
+import { Body, Button, Field, SectionTitle, Stack } from "@bthwani/ui/components";
 
 type Props = {
   client: ReturnType<typeof productClient>;

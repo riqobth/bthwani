@@ -30,10 +30,6 @@ SELECT fulfillment.list_operator_registered_vehicle_holds(sqlc.arg(subject)::uui
 SELECT fulfillment.release_registered_vehicle_hold(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
  sqlc.arg(hold_id)::bigint,sqlc.arg(expected_revision)::bigint,sqlc.arg(note)::text)::jsonb AS result;
 
--- name: ReconcileLegacyVehicleHold :one
-SELECT fulfillment.reconcile_legacy_vehicle_hold(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
- sqlc.arg(hold_id)::bigint,sqlc.arg(vehicle_id)::bigint,sqlc.arg(identity_revision)::bigint,sqlc.arg(note)::text)::jsonb AS result;
-
 -- name: GetCaptainVehicleServicePolicy :one
 SELECT fulfillment.get_captain_vehicle_service_policy(sqlc.arg(subject)::uuid,sqlc.arg(service_name)::text)::jsonb AS result;
 

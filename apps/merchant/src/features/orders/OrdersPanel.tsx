@@ -1,18 +1,21 @@
-import {orderPackLabel} from '@bthwani/experience';
+import {orderPackLabel} from '@bthwani/ui/shared/order-measurement';
 import {ReturnInspectionPanel} from './ReturnInspectionPanel';
-import {InspectedRefundReadback} from '@bthwani/ui-expo/inspected-refund';
+import {InspectedRefundReadback} from '@bthwani/ui/inspected-refund';
 import type {CaptainDispatchIntent} from './dispatch-recovery';
 import {BthwaniCaptainPicker} from './BthwaniCaptainPicker';
+import {OrderExportPanel} from './OrderExportPanel';
+import {DraftOrdersPanel} from './DraftOrdersPanel';
 import {OrderStockReview} from './OrderStockReview';
 import {merchantOrderGuidance} from './order-priority';
 import {StoreOrderAttentionPanel} from './StoreOrderAttentionPanel';
 import { useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
-import { AssignedVehicleLabel, Badge, Banner, Button, Card, EmptyState, SectionTitle, Body, Field, Row, SkeletonCard, Stack } from '@bthwani/ui-expo/components';
-import { useDesignTheme } from '@bthwani/ui-expo/theme';
+import {AssignedVehicleLabel} from '@bthwani/ui/assigned-vehicle';
+import { Badge, Banner, Button, Card, EmptyState, SectionTitle, Body, Field, Row, SkeletonCard, Stack } from '@bthwani/ui/components';
+import { useDesignTheme } from '@bthwani/ui/theme';
 import {formatMoney,parseIntegerInput,type Order,type OrderPageFilter,type OrderTransitionInput,type ReturnInspectionInput} from '@bthwani/api-client';
 import type { ProductClient as Client, Session } from '@bthwani/api-client';
-import { OrderConversation } from '@bthwani/ui-expo/order-conversation';
+import { OrderConversation } from '@bthwani/ui/order-conversation';
 
 type Props = {
  client:Client;
@@ -233,6 +236,8 @@ export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onL
     {onNewer?<Button disabled={busy} variant="ghost" onPress={()=>{setConfirmation(undefined);onNewer()}}>الصفحة الأحدث</Button>:null}
     {onOlder?<Button disabled={busy} onPress={()=>{setConfirmation(undefined);onOlder()}}>عرض طلبات أقدم</Button>:null}
    </Row>:null}
+   {orders&&orders.length>0?<OrderExportPanel orders={orders} busy={busy}/>:null}
+   <DraftOrdersPanel client={client} session={session} storeId={storeId} disabled={busy}/>
   </Stack>
  );
 }

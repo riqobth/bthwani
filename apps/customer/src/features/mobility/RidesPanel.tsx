@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { uuid } from 'expo';
 import {
   ServiceError,
   parseCoordinatePairInput,
   type ActiveServiceArea,
   type Ride,
+  type RideFareEstimate,
   type RequestRideInput,
   type RideVehicleClass,
   type Session,
@@ -20,7 +21,7 @@ import {
   SectionTitle,
   SkeletonCard,
   Stack,
-} from '@bthwani/ui-expo/components';
+} from '@bthwani/ui/components';
 import type { ProductClient as Client } from '@bthwani/api-client';
 import { useServiceAddresses } from '../addresses/ServiceAddressChoices';
 import { useTransportLocations } from '../transport/useTransportLocations';
@@ -29,7 +30,7 @@ import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } 
 import { useServiceHistory } from '../transport/useServiceHistory';
 import { readServiceRefresh } from '../transport/service-history-search';
 import { useServiceRequestPolling } from '../transport/useServiceRequestPolling';
-import { RideHistoryRow, type FareReview } from './RideHistoryRow';
+import { RideHistoryRow } from './RideHistoryRow';
 import { RideRequestForm } from './RideRequestForm';
 
 type PendingRide = RequestRideInput & { requestId: string };
@@ -47,8 +48,10 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
     latitude: dropoffLat, longitude: dropoffLng } = dropoff;
 
   const [vehicleClass, setVehicleClass] = useState<RideVehicleClass>('economy');
+  const [fareEstimate, setFareEstimate] = useState<RideFareEstimate | null>(null);
+  const [fareEstimateBusy, setFareEstimateBusy] = useState(false);
+  const [fareEstimateError, setFareEstimateError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [fareReview, setFareReview] = useState<FareReview>();
   const [cancelReview, setCancelReview] = useState<{ id: number; revision: number }>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -61,6 +64,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
   const [recoveryMessage, setRecoveryMessage] = useState('');
   const sending = useRef(false);
   const loadGeneration = useRef(0);
+  const fareGeneration = useRef(0);
   const hasActiveRide = !!rows?.some(ride => ['requested','assigned','arrived','in_progress'].includes(ride.status));
   const fetchPage = useCallback((query?: {before?:number;id?:number}) => client.customerRideHistory(session,query), [client, session]);
   const history = useServiceHistory<Ride>(fetchPage,rows,setRows);
@@ -233,48 +237,6 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
     }
   }
 
-  async function approveFare(review: FareReview) {
-    if (sending.current || busy) return;
-    sending.current = true;
-    resetPolling();
-    setBusy(true);
-    setError('');
-    setNotice('');
-    try {
-      const updated = await client.approveCustomerRideFare(session, review.id, review.revision);
-      if (updated.fareMinor !== review.amount || updated.fareCurrency !== review.currency) {
-        throw new ServiceError(503);
-      }
-      setRows(prev => (prev ?? []).map(item => item.id === updated.id ? updated : item));
-      setFareReview(undefined);
-      setNotice('تمت الموافقة على أجرة الرحلة.');
-    } catch (_e) {
-      try {
-        const page = await fetchPage({ id: review.id });
-        const current = [...page.active, ...page.items];
-        history.refreshRows(current);
-        const updated = current.find(item => item.id === review.id);
-        if (updated?.fareApproved && updated.fareMinor === review.amount && updated.fareCurrency === review.currency) {
-          setFareReview(undefined);
-          setNotice('تمت الموافقة على أجرة الرحلة.');
-        } else if (updated?.status === 'requested' && !updated.fareApproved &&
-          (updated.revision !== review.revision || updated.fareMinor !== review.amount || updated.fareCurrency !== review.currency)) {
-          setError('تغيّرت تفاصيل الرحلة. راجع الأجرة المحدّثة قبل الموافقة.');
-        } else {
-          setFareReview(undefined);
-          setError('لم تتأكد الموافقة. راجع الأجرة والحالة المحدّثتين قبل المحاولة.');
-        }
-      } catch {
-        setFareReview(undefined);
-        setRows(null);
-        setError('تعذّر التحقق من الموافقة. أعد تحميل السجل للتحقق قبل المحاولة.');
-      }
-    } finally {
-      sending.current = false;
-      setBusy(false);
-    }
-  }
-
   async function cancelRide(ride: Ride) {
     if (sending.current || busy || cancelReview?.id !== ride.id || cancelReview.revision !== ride.revision) return;
     sending.current = true;
@@ -318,6 +280,63 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
   const historyQuery=history.query;
   function searchHistory(value:string) { history.setQuery(value); }
 
+  const pickupCoords = parseCoordinatePairInput(pickupLat, pickupLng);
+  const dropoffCoords = parseCoordinatePairInput(dropoffLat, dropoffLng);
+  const canEstimate =
+    pickupCoords !== 'invalid' &&
+    pickupCoords.lat !== null &&
+    pickupCoords.lng !== null &&
+    dropoffCoords !== 'invalid' &&
+    dropoffCoords.lat !== null &&
+    dropoffCoords.lng !== null;
+
+  useLayoutEffect(() => {
+    void scope;
+    void vehicleClass;
+    void pickupLat;
+    void pickupLng;
+    void dropoffLat;
+    void dropoffLng;
+    fareGeneration.current++;
+    setFareEstimate(null);
+    setFareEstimateError('');
+    setFareEstimateBusy(false);
+    return () => { fareGeneration.current++; };
+  }, [scope, vehicleClass, pickupLat, pickupLng, dropoffLat, dropoffLng]);
+
+  async function requestFareEstimate() {
+    if (
+      pickupCoords === 'invalid' ||
+      pickupCoords.lat === null ||
+      pickupCoords.lng === null ||
+      dropoffCoords === 'invalid' ||
+      dropoffCoords.lat === null ||
+      dropoffCoords.lng === null
+    ) {
+      setFareEstimateError('أدخل إحداثيات الانطلاق والوصول لحساب التقدير.');
+      return;
+    }
+    const generation = ++fareGeneration.current;
+    setFareEstimateBusy(true);
+    setFareEstimateError('');
+    try {
+      const estimate = await client.estimateRideFare(session, {
+        pickupLatitude: pickupCoords.lat,
+        pickupLongitude: pickupCoords.lng,
+        dropoffLatitude: dropoffCoords.lat,
+        dropoffLongitude: dropoffCoords.lng,
+        vehicleClass,
+      });
+      if (generation === fareGeneration.current) setFareEstimate(estimate);
+    } catch {
+      if (generation !== fareGeneration.current) return;
+      setFareEstimate(null);
+      setFareEstimateError('تعذّر حساب تقدير الأجرة حاليًا. يمكنك متابعة طلب الرحلة.');
+    } finally {
+      if (generation === fareGeneration.current) setFareEstimateBusy(false);
+    }
+  }
+
   return (
     <Stack gap="lg" testID="customer-rides-panel">
       <RideRequestForm
@@ -347,6 +366,11 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
         error={error}
         onSubmit={() => void submit()}
         onRestore={() => void restore()}
+        canEstimate={canEstimate}
+        fareEstimate={fareEstimate}
+        fareEstimateBusy={fareEstimateBusy}
+        fareEstimateError={fareEstimateError}
+        onEstimateFare={() => void requestFareEstimate()}
       />
 
       <Card>
@@ -377,17 +401,14 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
               key={ride.id}
               ride={ride}
               client={client}
+              scope={scope}
               session={session}
               busy={busy}
-              fareReview={fareReview}
               cancelReview={cancelReview}
               onUpdated={updated => setRows(previous => (previous ?? []).map(item => item.id === updated.id ? updated : item))}
               onDenied={onRideDenied}
-              onReviewFare={setFareReview}
-              onApproveFare={review => void approveFare(review)}
               onReviewCancel={setCancelReview}
               onCancelRide={target => void cancelRide(target)}
-              onClearError={() => setError('')}
             />
           ))
         )}

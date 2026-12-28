@@ -1,8 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
 import {ServiceError,type PersonalAppearance,type Session,type productClient} from '@bthwani/api-client';
-import {validApplicationAccent} from '@bthwani/design-tokens';
-import {Banner,Body,Button,Card,Field,ItemTitle,Row,Stack} from '@bthwani/ui-expo/components';
-import {DesignPreview,useDesignAppearance} from '@bthwani/ui-expo/theme';
+import {validApplicationAccent} from '@bthwani/design-system';
+import {Banner,Body,Button,Card,Field,ItemTitle,Row,Stack} from '@bthwani/ui/components';
+import {DesignPreview,useDesignAppearance} from '@bthwani/ui/theme';
 import {AccentPresets} from './AccentPresets';
 
 type Candidate={value:string|null};

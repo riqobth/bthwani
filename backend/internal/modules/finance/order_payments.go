@@ -64,13 +64,14 @@ func decodeOrderPay(body io.Reader) (orderPayInput, bool) {
 		return out, false
 	}
 	var request string
-	if json.Unmarshal(fields["requestId"], &request) != nil || len(request) != 36 {
+	if json.Unmarshal(fields["requestId"], &request) != nil {
 		return out, false
 	}
-	out.RequestId, err = uuid.Parse(request)
-	if err != nil || out.RequestId == uuid.Nil {
+	requestID, validRequest := httpapi.ParseNonNilUUID(request)
+	if !validRequest {
 		return out, false
 	}
+	out.RequestId = requestID
 	if rawTerms, present := fields["terms"]; present {
 		values, ok := httpapi.DecodeObjectFields(bytes.NewReader(rawTerms), 1024, "revision", "totalMinor", "currency")
 		revision, revisionOK := values["revision"].(string)

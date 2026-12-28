@@ -10,8 +10,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/riqobth/bthwani/backend/internal/mediaimage"
 	"github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
+	"github.com/riqobth/bthwani/backend/internal/platform/mediaimage"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -80,7 +80,7 @@ func (a Catalog) GetPublicCatalogImage(w http.ResponseWriter, r *http.Request, i
 	_, _ = w.Write(data)
 }
 
-func (a Catalog) GetOperatorSharedVariantImage(w http.ResponseWriter, r *http.Request, id int64) {
+func (a Catalog) GetOperatorVariantImage(w http.ResponseWriter, r *http.Request, id int64) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
@@ -92,10 +92,10 @@ func (a Catalog) GetOperatorSharedVariantImage(w http.ResponseWriter, r *http.Re
 	data, err := a.queries.OperatorVariantImage(r.Context(), queries.OperatorVariantImageParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Variant: id,
 	})
-	sharedCatalogueResponse(w, data, err)
+	catalogueResponse(w, data, err)
 }
 
-func (a Catalog) SetOperatorSharedVariantImage(w http.ResponseWriter, r *http.Request, id int64) {
+func (a Catalog) SetOperatorVariantImage(w http.ResponseWriter, r *http.Request, id int64) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
@@ -162,7 +162,7 @@ func (a Catalog) GetStorePrivateVariantImage(w http.ResponseWriter, r *http.Requ
 	data, err := a.queries.PrivateVariantImage(r.Context(), queries.PrivateVariantImageParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, StoreID: store, Variant: variant,
 	})
-	sharedCatalogueResponse(w, data, err)
+	catalogueResponse(w, data, err)
 }
 
 func (a Catalog) SetStorePrivateVariantImage(w http.ResponseWriter, r *http.Request, store, variant int64) {
@@ -215,7 +215,7 @@ func (a Catalog) GetStorePrivateItemImage(w http.ResponseWriter, r *http.Request
 	data, err := a.queries.PrivateItemImage(r.Context(), queries.PrivateItemImageParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, StoreID: store, Item: item,
 	})
-	sharedCatalogueResponse(w, data, err)
+	catalogueResponse(w, data, err)
 }
 
 func (a Catalog) SetStorePrivateItemImage(w http.ResponseWriter, r *http.Request, store, item int64) {

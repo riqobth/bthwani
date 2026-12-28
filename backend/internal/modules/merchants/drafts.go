@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	merchantsqueries "github.com/riqobth/bthwani/backend/internal/modules/merchants/internal/queries"
@@ -19,9 +18,9 @@ func decodeDraft(body io.Reader) (httpapi.StoreDraftInput, bool) {
 	if !ok {
 		return input, false
 	}
-	id, err := uuid.Parse(fields["requestId"])
+	id, validID := httpapi.ParseNonNilUUID(fields["requestId"])
 	name := fields["name"]
-	if err != nil || id == uuid.Nil || len(fields["requestId"]) != 36 || name == "" ||
+	if !validID || name == "" ||
 		!httpapi.ValidTextField(name, 100) {
 		return input, false
 	}

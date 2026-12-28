@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Alert,Button,Form,Input,Select,Space,Table,Typography} from "antd";
 import type {ColumnsType} from "antd/es/table";
-import {normalizeDecimalDigits,parseIntegerInput,ServiceError, type OperatorCaptainVehicle,
+import {normalizeDecimalDigits,parseIntegerInput,ServiceError, type RegisteredVehicle,
  type RecordVehicleFuelInput,type Session,type VehicleFuelReport,type productClient} from "@bthwani/api-client";
 import {useOperatorScopedAccess as useFleetScopedAccess} from "../session/useOperatorScopedAccess";
 
@@ -14,6 +14,7 @@ function readMarker(key:string):Marker|null{
  const m=JSON.parse(raw) as Marker;
  if(!m||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(m.requestId)||
   !/^[0-9a-f]{64}$/.test(m.digest)||!Number.isSafeInteger(m.captainPersonId)||m.captainPersonId<1||
+  !Number.isSafeInteger(m.vehicleId)||m.vehicleId<1||
   !Number.isSafeInteger(m.vehicleRevision)||m.vehicleRevision<1||!Object.hasOwn(fuels,m.fuelType)||
   !Number.isSafeInteger(m.volumeMl)||m.volumeMl<1||m.volumeMl>1000000000||
   !Number.isSafeInteger(m.odometerKm)||m.odometerKm<0||m.odometerKm>10000000||
@@ -22,7 +23,7 @@ function readMarker(key:string):Marker|null{
 }
 async function digest(input:Omit<RecordVehicleFuelInput,"requestId">){
  const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([
-  input.captainPersonId,input.vehicleRevision,input.fuelType,input.volumeMl,input.odometerKm,input.fueledOn,input.reference])));
+  input.captainPersonId,input.vehicleId,input.vehicleRevision,input.fuelType,input.volumeMl,input.odometerKm,input.fueledOn,input.reference])));
  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
 }
 function millilitres(text:string):number|null{
@@ -39,12 +40,12 @@ function today(){
  const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Aden",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
  return ["year","month","day"].map(type=>parts.find(p=>p.type===type)?.value).join("-");
 }
-type Props={client:ReturnType<typeof productClient>;session:Session;vehicles:OperatorCaptainVehicle[];onUnauthorized:()=>void;onForbidden:()=>void};
+type Props={client:ReturnType<typeof productClient>;session:Session;vehicles:RegisteredVehicle[];onUnauthorized:()=>void;onForbidden:()=>void};
 export function VehicleFuelPanel({client,session,vehicles,onUnauthorized,onForbidden}:Props){
  const {handle:handleScopedError}=useFleetScopedAccess(client,session,onUnauthorized,onForbidden);
  const [rows,setRows]=useState<VehicleFuelReport[]>([]),[loading,setLoading]=useState(false),[saving,setSaving]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[key,setKey]=useState("");
- const [pending,setPending]=useState<Marker|null>(null),[captain,setCaptain]=useState<number>(),[fuel,setFuel]=useState<Fuel>();
+ const [pending,setPending]=useState<Marker|null>(null),[vehicleId,setVehicleId]=useState<number>(),[fuel,setFuel]=useState<Fuel>();
  const [volume,setVolume]=useState(""),[odometer,setOdometer]=useState(""),[date,setDate]=useState(today),[reference,setReference]=useState("");
  const [review,setReview]=useState(false);
  const lock=useRef(false);
@@ -69,9 +70,9 @@ export function VehicleFuelPanel({client,session,vehicles,onUnauthorized,onForbi
     const scope=client.context(session);
     if(!active)return;
     if(!scope||!crypto.subtle||typeof crypto.randomUUID!=="function")throw new Error("Unavailable");
-    const storageKey=`bthwani:vehicle-fuel:v1:${scope}`;
+    const storageKey=`bthwani:vehicle-fuel:v2:${scope}`;
     const marker=readMarker(storageKey);
-    if(marker){setCaptain(marker.captainPersonId);setFuel(marker.fuelType);setVolume(litresText(marker.volumeMl));
+    if(marker){setVehicleId(marker.vehicleId);setFuel(marker.fuelType);setVolume(litresText(marker.volumeMl));
      setOdometer(String(marker.odometerKm));setDate(marker.fueledOn)}
     setPending(marker);setKey(storageKey);
    }catch(err){
@@ -83,17 +84,18 @@ export function VehicleFuelPanel({client,session,vehicles,onUnauthorized,onForbi
   })();
   return ()=>{active=false};
  },[client,session,onUnauthorized,onForbidden]);
- const vehicle=vehicles.find(v=>v.captainPersonId===captain);
+ const vehicle=vehicles.find(v=>v.id===vehicleId);
  const ml=millilitres(volume),km=parseIntegerInput(odometer,0,10000000);
- const valid=!!key&&!!captain&&!!fuel&&!!(pending||vehicle)&&ml!==null&&km!==null&&date>="1900-01-01"&&date<=today()&&
+ const selectedCaptain=pending?.captainPersonId??vehicle?.captainPersonId;
+ const valid=!!key&&!!vehicleId&&!!selectedCaptain&&!!fuel&&!!(pending||vehicle)&&ml!==null&&km!==null&&date>="1900-01-01"&&date<=today()&&
   !!reference.trim()&&Array.from(reference.trim()).length<=120;
  async function save(){
   const revision=pending?.vehicleRevision??vehicle?.revision;
-  if(!valid||lock.current||!captain||!fuel||ml===null||km===null||revision===undefined)return;
+  if(!valid||lock.current||!vehicleId||!selectedCaptain||!fuel||ml===null||km===null||revision===undefined)return;
   lock.current=true;setSaving(true);setReview(false);setError("");setNotice("");
   let submitted=false;
   try{
-   const input={captainPersonId:captain,vehicleRevision:revision,fuelType:fuel,volumeMl:ml,odometerKm:km,fueledOn:date,reference:reference.trim()};
+   const input={captainPersonId:selectedCaptain,vehicleId,vehicleRevision:revision,fuelType:fuel,volumeMl:ml,odometerKm:km,fueledOn:date,reference:reference.trim()};
    const hash=await digest(input),old=readMarker(key);
    if(old&&old.digest!==hash){setError("أعد إدخال بيانات محاولة الوقود السابقة نفسها.");return}
    const {reference:unused,...metadata}=input;
@@ -102,7 +104,7 @@ export function VehicleFuelPanel({client,session,vehicles,onUnauthorized,onForbi
    if(!old)sessionStorage.setItem(key,JSON.stringify(marker));
    setPending(marker);submitted=true;
    await client.recordVehicleFuel(session,{...input,requestId:marker.requestId});
-   sessionStorage.removeItem(key);setPending(null);setReference("");setVolume("");setOdometer("");setCaptain(undefined);setFuel(undefined);
+   sessionStorage.removeItem(key);setPending(null);setReference("");setVolume("");setOdometer("");setVehicleId(undefined);setFuel(undefined);
    setNotice("سُجل تقرير الوقود.");await load();
   }catch(err){
    if(err instanceof ServiceError&&(err.status===401||err.status===403)){
@@ -128,8 +130,8 @@ export function VehicleFuelPanel({client,session,vehicles,onUnauthorized,onForbi
   {notice?<Alert type="success" showIcon title={notice}/>:null}
   {pending?<Alert type="warning" showIcon title="توجد محاولة غير مؤكدة. أدخل مرجع التعبئة الأصلي للتحقق منها."/>:null}
   <Form layout="vertical" disabled={saving||!key}>
-   <Form.Item label="المركبة" htmlFor="fuel-vehicle"><Select id="fuel-vehicle" value={captain} disabled={!!pending}
-    onChange={v=>change(()=>setCaptain(v))} options={vehicles.map(v=>({value:v.captainPersonId,label:`${v.plateNumber} · ${v.makeModel} · #${v.captainPersonId}`}))}/></Form.Item>
+   <Form.Item label="المركبة" htmlFor="fuel-vehicle"><Select id="fuel-vehicle" value={vehicleId} disabled={!!pending}
+    onChange={v=>change(()=>setVehicleId(v))} options={vehicles.map(v=>({value:v.id,label:`${v.plateNumber} · ${v.makeModel} · #${v.id} (كابتن #${v.captainPersonId})`}))}/></Form.Item>
    <Form.Item label="نوع الوقود" htmlFor="fuel-type"><Select id="fuel-type" value={fuel} disabled={!!pending}
     onChange={v=>change(()=>setFuel(v))} options={Object.entries(fuels).map(([value,label])=>({value,label}))}/></Form.Item>
    <Form.Item label="الكمية باللتر" htmlFor="fuel-volume"><Input id="fuel-volume" inputMode="decimal" value={volume} disabled={!!pending}
@@ -140,7 +142,7 @@ export function VehicleFuelPanel({client,session,vehicles,onUnauthorized,onForbi
     onChange={e=>change(()=>setDate(e.target.value))}/></Form.Item>
    <Form.Item label="مرجع التعبئة" htmlFor="fuel-reference"><Input id="fuel-reference" value={reference} maxLength={120}
     onChange={e=>change(()=>setReference(e.target.value))}/></Form.Item>
-   {review?<Space wrap><Typography.Text>{vehicle?.plateNumber??`#${captain}`} · {fuel?fuels[fuel]:""} · {volume} لتر · {odometer} كم · {date} · {reference}</Typography.Text>
+   {review?<Space wrap><Typography.Text>{vehicle?.plateNumber??`#${vehicleId}`} · {fuel?fuels[fuel]:""} · {volume} لتر · {odometer} كم · {date} · {reference}</Typography.Text>
     <Button type="primary" loading={saving} disabled={!valid} onClick={()=>void save()}>تأكيد تقرير الوقود</Button>
     <Button onClick={()=>setReview(false)}>رجوع</Button></Space>:
     <Button type="primary" disabled={!valid} onClick={()=>setReview(true)}>مراجعة تقرير الوقود</Button>}

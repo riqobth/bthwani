@@ -59,14 +59,13 @@ func (a Commerce) ListOperatorOrderMonitor(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
-	w.Header().Add("Vary", "X-BTHWANI-Mixed-Tender")
 	filters, ok := monitorFilters(r, p)
 	if !ok {
 		httpapi.WriteError(w, 400)
 		return
 	}
 	filters.OperatorSubject = pgtype.UUID{Bytes: subject, Valid: true}
-	filters.IncludeMixed = mixedTenderRequested(r)
+	filters.IncludeMixed = true
 	docs, err := a.queries.OperatorOrderMonitor(r.Context(), filters)
 	if err != nil {
 		httpapi.WriteError(w, 503)

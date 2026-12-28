@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import type {OrderQualification,Session,productClient} from '@bthwani/api-client';
-import {Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,SectionTitle,Stack} from '@bthwani/ui/components';
 
 type Props={
  client:ReturnType<typeof productClient>;

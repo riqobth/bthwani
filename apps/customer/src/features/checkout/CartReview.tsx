@@ -3,25 +3,26 @@ import type {BudgetQuantities} from '../cart/budget-plan';
 // Store and cart composition adapted from Delivery Plus's ScreenHeader,
 // Card, QuantityStepper and CartScreen patterns. BTHWANI retains its exact
 // quantity drafts, offer review and server-owned checkout protocol.
-import { formatMoney,parseCoordinatePairInput,parseMoneyInput,validDraftText,type CustomerAddress,type DeliveryDestinationInput,type DeliverySource,type HandoverMethod,type Offer,type OrderQualification,type PickupSelection,type PublishedStore,type Session,type productClient } from '@bthwani/api-client';
-import { motion } from '@bthwani/design-tokens';
-import { Body,Button,Field,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
-import { AddressLocation } from '@bthwani/ui-expo/address-location';
+import { formatMoney,parseCoordinatePairInput,parseMoneyInput,validDraftText,type StorePolicyRevisions,type CustomerAddress,type DeliveryDestinationInput,type DeliverySource,type HandoverMethod,type OrderQualification,type PickupSelection,type PublishedStore,type Session,type productClient } from '@bthwani/api-client';
+import { motion } from '@bthwani/design-system';
+import { Body,Button,Field,Row,SectionTitle,Stack } from '@bthwani/ui/components';
+import { AddressLocation } from '@bthwani/ui/address-location';
 import { useContext,useEffect,useMemo,useRef,useState } from 'react';
 import { AccessibilityInfo,Animated,Platform } from 'react-native';
 
-import { type reviewCart,shortageAtLocation } from '../cart/cart';
-import { acceptsOrders } from "../discovery/store-search";
+import { type reviewCart } from '../cart/cart';
+import { acceptsOrders } from "../discovery/stores/store-search";
 import {storeFulfillment} from "@bthwani/api-client";
-import { CouponPreview,type AppliedCouponPreview } from '@bthwani/ui-expo/coupon-preview';
+import { CouponPreview,type AppliedCouponPreview } from '@bthwani/ui/coupon-preview';
 import {BudgetPreview} from './BudgetPreview';
-import {MarketplaceBasketComparison} from './MarketplaceBasketComparison';
+import {BasketComparison} from './BasketComparison';
 import {cashConfirmationKey} from './cash-confirmation';
+import {StorePolicyReview,type useStorePolicyReview} from './StorePolicyReview';
 import {NextOpening} from '../stores/NextOpening';
 import {savedDestinationAvailable} from './saved-destination';
 import {DestinationLocationCheck} from './DestinationLocationCheck';
 import {destinationReviewBlocks} from './destination-distance';
-import {LocationPinPicker} from '@bthwani/ui-expo/location-pin-picker';
+import {LocationPinPicker} from '@bthwani/ui/location-pin-picker';
 
 type Review=ReturnType<typeof reviewCart>;
 function useSystemReducedMotion(){
@@ -62,7 +63,7 @@ function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}
  return <Animated.View style={{alignSelf:'flex-end',transform:[{scale}]}}><SectionTitle>الإجمالي {currency?formatMoney(total,currency):'—'}</SectionTitle></Animated.View>;
 }
 
-export type CheckoutChoice={campaignId?:number;expectedTotalMinor?:number;savedAddressId?:number;handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection;couponCode?:string;paymentMode?:'cash'|'wallet'|'mixed';walletMinor?:number;riskConfirmed?:boolean};
+export type CheckoutChoice={storePolicyRevisions?:StorePolicyRevisions;campaignId?:number;expectedTotalMinor?:number;savedAddressId?:number;handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection;couponCode?:string;paymentMode?:'cash'|'wallet'|'mixed';walletMinor?:number;riskConfirmed?:boolean};
 
 function cartItemsCountLabel(count:number){
  if(count===1)return 'صنف واحد';
@@ -91,9 +92,9 @@ export function useCartReviewDraft(store:PublishedStore){
   pickupSelection,setPickupSelection,couponState,setCouponState,confirmedCash,setConfirmedCash,walletInput,setWalletInput,cashSelection,setCashSelection};
 }
 
-export function CartReview({api,session,scope,review,offers,busy,locked,canCheckout,signedIn,store,draft,handoverMethod,onHandoverMethodChange:setHandoverMethod,savedAddresses,onRefreshSavedAddresses,onRemove,onClear,onApplyBudget,onCheckout}:{
- draft:ReturnType<typeof useCartReviewDraft>;
- api?:ReturnType<typeof productClient>;session?:Session;scope?:string;review:Review;offers:Offer[];busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;store:PublishedStore;handoverMethod:HandoverMethod;onHandoverMethodChange:(method:HandoverMethod)=>void;savedAddresses:CustomerAddress[];onRefreshSavedAddresses:()=>void;onRemove:(id:number)=>void;onClear:()=>void;onApplyBudget:(quantities:BudgetQuantities,budget:number)=>boolean;onCheckout:(choice:CheckoutChoice)=>void;
+export function CartReview({policies,api,session,scope,review,busy,locked,canCheckout,signedIn,store,draft,handoverMethod,onHandoverMethodChange:setHandoverMethod,savedAddresses,onRefreshSavedAddresses,onRemove,onClear,onApplyBudget,onCheckout}:{
+ policies:ReturnType<typeof useStorePolicyReview>;draft:ReturnType<typeof useCartReviewDraft>;
+ api?:ReturnType<typeof productClient>;session?:Session;scope?:string;review:Review;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;store:PublishedStore;handoverMethod:HandoverMethod;onHandoverMethodChange:(method:HandoverMethod)=>void;savedAddresses:CustomerAddress[];onRefreshSavedAddresses:()=>void;onRemove:(id:number)=>void;onClear:()=>void;onApplyBudget:(quantities:BudgetQuantities,budget:number)=>boolean;onCheckout:(choice:CheckoutChoice)=>void;
 }){
  const [confirmClear,setConfirmClear]=useState(false);
  const fulfillment=storeFulfillment(store);
@@ -168,7 +169,6 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
  const branches=store.pickupLocations??[];
  const stalePickup=effectiveMethod==='pickup'&&pickupSelection!==undefined&&
   !branches.some(location=>location.branchId===pickupSelection.branchId&&location.revision===pickupSelection.revision);
- const locationShort=review.valid&&shortageAtLocation(review.items,offers,effectiveMethod==='pickup'?pickupSelection?.branchId:undefined);
  const pinDraft=selectedPin&&selectedPin.scope===scope&&selectedPin.areaId===effectiveAreaId&&selectedPin.address===trimmedAddress?selectedPin:undefined;
  const pinPair=pinDraft?parseCoordinatePairInput(pinDraft.latitude,pinDraft.longitude):'invalid';
  const pin=pinPair!=='invalid'&&pinPair.lat!==null&&pinPair.lng!==null?{latitude:pinPair.lat,longitude:pinPair.lng}:undefined;
@@ -182,7 +182,7 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
  const baseChoice:CheckoutChoice=effectiveMethod==='delivery'&&effectiveSource!==undefined&&effectiveAreaId!==undefined?
   {handoverMethod:'delivery',deliverySource:effectiveSource,...(selectedAddress?{savedAddressId:selectedAddress.id}:{}),deliveryDestination:{serviceAreaId:effectiveAreaId,address:trimmedAddress,recipientName:trimmedRecipient,...(pin?{latitude:pin.latitude,longitude:pin.longitude}:{})}}:
   effectiveMethod==='pickup'?{handoverMethod:'pickup',...(pickupSelection===undefined?{}:{pickupSelection})}:{};
- const baseCheckout:CheckoutChoice={...baseChoice,...(payableTotal===null?{}:{expectedTotalMinor:payableTotal}),...(appliedCoupon?{couponCode:appliedCoupon.code}:{}),
+ const baseCheckout:CheckoutChoice={...baseChoice,...(policies.revisions?{storePolicyRevisions:policies.revisions}:{}),...(payableTotal===null?{}:{expectedTotalMinor:payableTotal}),...(appliedCoupon?{couponCode:appliedCoupon.code}:{}),
   ...(mixedRequired&&selectionScope&&cashSelection===selectionScope&&walletMinor!==null?{paymentMode:'mixed' as const,walletMinor}:
    cashRequired&&selectionScope&&cashSelection===selectionScope?{paymentMode:'cash' as const}:{})};
  const cashSelected=baseCheckout.paymentMode==='cash'||baseCheckout.paymentMode==='mixed';
@@ -211,16 +211,17 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
   (needsCashConfirmation&&!cashConfirmed));
  const checkoutChoice:CheckoutChoice={...baseCheckout,...(needsCashConfirmation&&cashConfirmed?{riskConfirmed:true}:{})};
  const setInvoiceFooter=useContext(InvoiceFooterContext);
- const checkoutDisabled=busy||locked||!canCheckout||!review.valid||!canOrder||pickupBlocked||stalePickup||locationShort||eligibilityBlocked||riskBlocked||destinationReviewBlocks(locationReview,locationKey)||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress));
+ const checkoutDisabled=!policies.ready||busy||locked||!canCheckout||!review.valid||!canOrder||pickupBlocked||stalePickup||eligibilityBlocked||riskBlocked||destinationReviewBlocks(locationReview,locationKey)||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress));
  const submitRef=useRef(()=>{});
  submitRef.current=()=>onCheckout(checkoutChoice);
  const submit=useMemo(()=>()=>submitRef.current(),[]);
+ const confirmLabel=policies.revisions&&Object.values(policies.revisions).some(Boolean)?'تأكيد الطلب وفق الشروط المعروضة':'تأكيد الطلب';
  const footerTotal=review.currency&&payableTotal!==null?formatMoney(payableTotal,review.currency):'—';
  useEffect(()=>{
   if(!setInvoiceFooter)return;
-  setInvoiceFooter(signedIn&&review.lines.length?{total:footerTotal,disabled:checkoutDisabled,submit}:null);
+  setInvoiceFooter(signedIn&&review.lines.length?{total:footerTotal,disabled:checkoutDisabled,submit,label:confirmLabel}:null);
   return ()=>setInvoiceFooter(null);
- },[setInvoiceFooter,signedIn,review.lines.length,footerTotal,checkoutDisabled,submit]);
+ },[setInvoiceFooter,signedIn,review.lines.length,footerTotal,checkoutDisabled,submit,confirmLabel]);
  if(!review.lines.length)return null;
  return <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="lg" gap="lg">
   <Stack gap="xs">
@@ -243,7 +244,7 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
   <Stack borderTopWidth={1} borderColor="border" gap="md" padding="md">
    {review.valid&&review.total!==null?<ReviewedTotal total={appliedCoupon?appliedCoupon.finalSubtotalMinor:review.total} currency={review.currency}/>:<Body role="alert" color="warning">راجع كميات السلة والعروض قبل التأكيد.</Body>}
    {api&&review.valid&&review.currency?<Row gap="xs" flexWrap="wrap" alignItems="center">
-    <MarketplaceBasketComparison api={api} storeId={store.id} review={review} disabled={busy||locked}/>
+    <BasketComparison api={api} storeId={store.id} review={review} disabled={busy||locked}/>
     <BudgetPreview key={store.id+':'+review.currency} api={api} storeId={store.id} review={review} disabled={busy||locked} onApply={onApplyBudget}/>
    </Row>:null}
    {api&&review.valid&&review.total!==null&&review.total>0&&review.currency?<CouponPreview api={api} storeId={store.id} subtotalMinor={review.total} currency={review.currency} disabled={busy||locked} onApplied={coupon=>setCouponState(coupon?{scope:couponScope,coupon}:null)}/>:null}
@@ -383,8 +384,8 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
        <Button compact variant="secondary" disabled={busy||locked||!review.valid||!deliveryValid||staleAddress} onPress={()=>setConfirmedCash(confirmationKey)}>أؤكد تفاصيل الطلب النقدي</Button>}
      </>:null}
    </Stack>:null}
-   {locationShort&&!stalePickup?<Body role="alert" color="warning">{effectiveMethod==='pickup'&&pickupSelection?'رصيد هذا الفرع لا يكفي لجميع الأصناف. اختر موقعًا آخر أو عدّل السلة.':'الرصيد المركزي لا يكفي لجميع الأصناف. اختر فرع استلام أو عدّل السلة.'}</Body>:null}
-   {signedIn?(!setInvoiceFooter?<Button variant="primary" disabled={checkoutDisabled} onPress={submit}>تأكيد الطلب</Button>:null):<Body>سجّل الدخول لإتمام الطلب.</Body>}
+   {signedIn&&review.valid?<StorePolicyReview review={policies}/>:null}
+   {signedIn?(!setInvoiceFooter?<Button variant="primary" disabled={checkoutDisabled} onPress={submit}>{confirmLabel}</Button>:null):<Body>سجّل الدخول لإتمام الطلب.</Body>}
   </Stack>
   {confirmClear?<Stack padding="md" radius="control" background="dangerSurface" gap="sm">
    <Body color="danger">سيؤدي إفراغ السلة إلى إزالة جميع الأصناف المختارة لهذا المتجر.</Body>

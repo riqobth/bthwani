@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	commercequeries "github.com/riqobth/bthwani/backend/internal/modules/commerce/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -15,7 +14,35 @@ import (
 	"reflect"
 )
 
+func matchesStorePolicies(input *httpapi.StorePolicyRevisions, pages *[]httpapi.StorePage) bool {
+	if pages == nil {
+		return input == nil
+	}
+	actual := httpapi.StorePolicyRevisions{}
+	for _, page := range *pages {
+		switch page.Kind {
+		case httpapi.Returns:
+			actual.Returns = page.Revision
+		case httpapi.Warranty:
+			actual.Warranty = page.Revision
+		case httpapi.Privacy:
+			actual.Privacy = page.Revision
+		case httpapi.Terms:
+			actual.Terms = page.Revision
+		default:
+			return false
+		}
+	}
+	if input == nil {
+		return actual == (httpapi.StorePolicyRevisions{})
+	}
+	return *input == actual
+}
+
 func matchesOffers(input httpapi.CreateOrderInput, order httpapi.Order) bool {
+	if !matchesStorePolicies(input.StorePolicyRevisions, order.StorePolicies) {
+		return false
+	}
 	if input.StoreId != order.StoreId || input.ExpectedTotalMinor != order.TotalMinor {
 		return false
 	}
@@ -86,12 +113,8 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !httpapi.ValidJSONContentType(r) {
-		httpapi.WriteError(w, 400)
-		return
-	}
-	input, itemIDs, quantities, ok := decodeCreateOrder(r.Body)
-	if !ok || !validReviewedCheckout(input) || input.CampaignId != nil && !campaignSourceRequested(r) || input.WalletMinor != nil && !mixedTenderRequested(r) || input.Items[0].MeasuredQuantity != nil && !measuredQuantityRequested(r) {
+	input, itemIDs, quantities, ok := decodeReviewedCheckout(r)
+	if !ok {
 		httpapi.WriteError(w, 400)
 		return
 	}
@@ -207,11 +230,11 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 			Latitude:      latitude, Longitude: longitude, SavedAddressID: savedAddressID,
 		})
 	}
-	var pgErr *pgconn.PgError
+	pgCode, isPG := httpapi.PGErrorCode(err)
 	switch {
-	case errors.As(err, &pgErr) && pgErr.Code == "22023":
+	case isPG && pgCode == "22023":
 		httpapi.WriteError(w, 400)
-	case errors.As(err, &pgErr) && pgErr.Code == "40001":
+	case isPG && pgCode == "40001":
 		httpapi.WriteError(w, 409)
 	case err != nil:
 		httpapi.WriteError(w, 503)
@@ -224,7 +247,7 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	case orderID < 0:
 		httpapi.WriteError(w, 409)
 	default:
-		order, err := a.loadCustomerOrder(r.Context(), subj, orderID, customerPaymentCapabilities(r))
+		order, err := a.loadCustomerOrder(r.Context(), subj, orderID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			httpapi.WriteError(w, 404)
 			return
@@ -241,7 +264,7 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 			httpapi.WriteError(w, 503)
 			return
 		}
-		writeCustomerOrderJSON(w, order, r)
+		httpapi.WriteJSON(w, 200, order)
 	}
 }
 
@@ -273,7 +296,7 @@ func (a Commerce) CancelCustomerOrder(w http.ResponseWriter, r *http.Request, id
 	case next < 0:
 		httpapi.WriteError(w, 409)
 	default:
-		order, err := a.loadCustomerOrder(r.Context(), subj, id, customerPaymentCapabilities(r))
+		order, err := a.loadCustomerOrder(r.Context(), subj, id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			httpapi.WriteError(w, 404)
 			return
@@ -282,7 +305,7 @@ func (a Commerce) CancelCustomerOrder(w http.ResponseWriter, r *http.Request, id
 			httpapi.WriteError(w, 503)
 			return
 		}
-		writeCustomerOrderJSON(w, order, r)
+		httpapi.WriteJSON(w, 200, order)
 	}
 }
 
@@ -325,6 +348,6 @@ func (a Commerce) TransitionStoreOrder(w http.ResponseWriter, r *http.Request, i
 			httpapi.WriteError(w, 503)
 			return
 		}
-		writePackOrderJSON(w, order, r)
+		httpapi.WriteJSON(w, 200, order)
 	}
 }

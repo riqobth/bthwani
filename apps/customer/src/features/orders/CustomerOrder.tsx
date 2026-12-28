@@ -1,8 +1,9 @@
-import {orderPackLabel} from '@bthwani/experience';
+import {orderPackLabel} from '@bthwani/ui/shared/order-measurement';
 import { useState } from 'react';
-import { AssignedVehicleLabel, Badge, Button, Card, ItemTitle, Field, Body, Row, Stack } from '@bthwani/ui-expo/components';
+import {AssignedVehicleLabel} from '@bthwani/ui/assigned-vehicle';
+import { Badge, Button, Card, ItemTitle, Field, Body, Row, Stack } from '@bthwani/ui/components';
 import { formatMoney,parseHandoffProofInput, type Order } from '@bthwani/api-client';
-import type { Send } from '@bthwani/ui-expo/delivery-board';
+import type { Send } from '@bthwani/ui/delivery-board';
 import {DeliveryCodeScanner,deliveryScannerAvailable} from './DeliveryCodeScanner';
 import {splitPaymentLabel,orderStatusLabel as status,orderPaymentLabel as payment} from './order-receipt-text';
 import {customerOrderGuidance} from './order-guidance';

@@ -54,8 +54,8 @@ func purchaseCommand(fields map[string]any) (int64, uuid.UUID, bool) {
 	if !ok || !valid {
 		return 0, uuid.Nil, false
 	}
-	command, err := uuid.Parse(raw)
-	return revision, command, err == nil && command != uuid.Nil && command.String() == raw
+	command, validCommand := httpapi.ParseCanonicalUUID(raw)
+	return revision, command, validCommand
 }
 
 func (h *Handler) HandleBeginPurchase(w http.ResponseWriter, r *http.Request, id int64) {

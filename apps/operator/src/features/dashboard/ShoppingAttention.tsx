@@ -2,8 +2,8 @@ import {useEffect,useState} from 'react';
 import {Alert,Button,Card,Flex,Typography} from 'antd';
 import {formatMoney,ServiceError,type productClient,type Session,type ShoppingFinanceEvidencePage,
  type OperatorOrderMonitorFilters} from '@bthwani/api-client';
-import {formatProductDateTime} from '@bthwani/experience';
-import {spacing} from '@bthwani/design-tokens';
+import {formatProductDateTime} from '@bthwani/ui/shared/product-date-time';
+import {spacing} from '@bthwani/design-system';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 import type {OperatorSectionView} from '../../ui/operator-destination';
 import {shoppingAttention} from './shopping-attention';

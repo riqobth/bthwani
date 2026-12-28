@@ -35,7 +35,7 @@ func (a Finance) RecordPartialInspectedWalletRefund(w http.ResponseWriter, r *ht
 		httpapi.WriteError(w, 400)
 		return
 	}
-	request, idOK := canonicalWalletID(fields["requestId"])
+	request, idOK := httpapi.ParseCanonicalUUID(fields["requestId"])
 	if !idOK || !inspectedRefundVersion.MatchString(fields["version"]) || fields["reason"] != "partial_return_verified" {
 		httpapi.WriteError(w, 400)
 		return

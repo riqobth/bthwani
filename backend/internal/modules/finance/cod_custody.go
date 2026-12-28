@@ -16,8 +16,8 @@ func decodeCodRequest(body io.Reader) (uuid.UUID, bool) {
 	if !ok {
 		return uuid.Nil, false
 	}
-	reqID, err := uuid.Parse(f["requestId"])
-	if err != nil || reqID == uuid.Nil || len(f["requestId"]) != 36 {
+	reqID, validRequest := httpapi.ParseNonNilUUID(f["requestId"])
+	if !validRequest {
 		return uuid.Nil, false
 	}
 	return reqID, true

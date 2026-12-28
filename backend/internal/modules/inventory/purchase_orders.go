@@ -42,7 +42,7 @@ func (a Inventory) CreateStoreItemPurchaseOrder(w http.ResponseWriter, r *http.R
 		return
 	}
 	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 4096, []string{"requestId", "supplier", "quantity"}, []string{"supplierId", "reviewedStockId", "reviewedUnitEpoch"})
-	request, requestOK := stockUUID(fields["requestId"])
+	request, requestOK := httpapi.ParseCanonicalUUID(fields["requestId"])
 	supplier, supplierOK := fields["supplier"].(string)
 	units, unitsOK := httpapi.ParseStrictInt32(fields["quantity"], 1, math.MaxInt32)
 	if !ok || !requestOK || !supplierOK || supplier == "" || !httpapi.ValidTextField(supplier, 120) || strings.TrimSpace(supplier) != supplier || !unitsOK {
@@ -53,10 +53,10 @@ func (a Inventory) CreateStoreItemPurchaseOrder(w http.ResponseWriter, r *http.R
 	var err error
 	var supplierID uuid.UUID
 	if value, present := fields["reviewedStockId"]; present {
-		stock, stockOK := stockUUID(value)
+		stock, stockOK := httpapi.ParseCanonicalUUID(value)
 		epochText, textOK := fields["reviewedUnitEpoch"].(string)
 		epoch, epochErr := strconv.ParseInt(epochText, 10, 64)
-		supplierID, supplierOK := stockUUID(fields["supplierId"])
+		supplierID, supplierOK := httpapi.ParseCanonicalUUID(fields["supplierId"])
 		if !stockOK || !textOK || !replenishmentCount.MatchString(epochText) || epochErr != nil ||
 			epoch < 0 || !supplierOK {
 			httpapi.WriteError(w, 400)
@@ -86,7 +86,7 @@ func (a Inventory) CreateStoreItemPurchaseOrder(w http.ResponseWriter, r *http.R
 	}
 	if value, present := fields["supplierId"]; present {
 		var valid bool
-		supplierID, valid = stockUUID(value)
+		supplierID, valid = httpapi.ParseCanonicalUUID(value)
 		if !valid {
 			httpapi.WriteError(w, 400)
 			return
@@ -157,12 +157,12 @@ func (a Inventory) ReceiveStoreItemPurchaseOrder(w http.ResponseWriter, r *http.
 		return
 	}
 	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 4096, []string{"requestId", "stockId", "quantity", "reference"}, []string{"branchId"})
-	request, requestOK := stockUUID(fields["requestId"])
-	stock, stockOK := stockUUID(fields["stockId"])
+	request, requestOK := httpapi.ParseCanonicalUUID(fields["requestId"])
+	stock, stockOK := httpapi.ParseCanonicalUUID(fields["stockId"])
 	units, unitsOK := httpapi.ParseStrictInt32(fields["quantity"], 1, math.MaxInt32)
 	reference, refOK := fields["reference"].(string)
 	branchValue, branchPresent := fields["branchId"]
-	branch, branchOK := stockUUID(branchValue)
+	branch, branchOK := httpapi.ParseCanonicalUUID(branchValue)
 	if !ok || !requestOK || !stockOK || !unitsOK || !refOK || reference == "" || !httpapi.ValidTextField(reference, 120) || strings.TrimSpace(reference) != reference || (branchPresent && !branchOK) {
 		httpapi.WriteError(w, 400)
 		return
@@ -194,8 +194,8 @@ func (a Inventory) CancelStoreItemPurchaseOrder(w http.ResponseWriter, r *http.R
 		return
 	}
 	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 4096, []string{"requestId", "stockId", "quantity"}, nil)
-	request, requestOK := stockUUID(fields["requestId"])
-	stock, stockOK := stockUUID(fields["stockId"])
+	request, requestOK := httpapi.ParseCanonicalUUID(fields["requestId"])
+	stock, stockOK := httpapi.ParseCanonicalUUID(fields["stockId"])
 	quantity, quantityOK := httpapi.ParseStrictInt32(fields["quantity"], 1, math.MaxInt32)
 	if !ok || !requestOK || !stockOK || !quantityOK {
 		httpapi.WriteError(w, 400)

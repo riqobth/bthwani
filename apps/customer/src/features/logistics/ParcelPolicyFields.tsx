@@ -1,5 +1,5 @@
 import { formatParcelWeight, type ParcelItemType, type ParcelPolicy, type ParcelSizeClass } from '@bthwani/api-client';
-import { Body, Button, Field, Row, Stack } from '@bthwani/ui-expo/components';
+import { Body, Button, Field, Row, Stack } from '@bthwani/ui/components';
 
 const itemTypeOptions: { value: ParcelItemType; label: string }[] = [
   { value: 'documents', label: 'مستندات' },

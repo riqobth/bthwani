@@ -4,6 +4,38 @@
  */
 
 export interface paths {
+    "/operator/support/cases/{id}/responsibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReadOperatorSupportResponsibility"];
+        put?: never;
+        post: operations["RecordOperatorSupportResponsibility"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/support/responsibility-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOperatorSupportResponsibilityQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stores/{id}/catalogue/variants/{variantId}/image": {
         parameters: {
             query?: never;
@@ -251,7 +283,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["ListPublishedStores"];
+        get: operations["ListDiscoverableStores"];
         put?: never;
         post?: never;
         delete?: never;
@@ -318,6 +350,22 @@ export interface paths {
         };
         get: operations["ListStoreItems"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/items/{itemId}/allergens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStoreOfferAllergens"];
+        put: operations["SaveStoreOfferAllergens"];
         post?: never;
         delete?: never;
         options?: never;
@@ -465,8 +513,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Return one active reviewed checkout selected deterministically for legacy clients. No order, reservation or payment is created. */
-        get: operations["GetCheckoutAttempt"];
+        get?: never;
         /** @description Persist a reviewed immutable single-Store intent before order creation. Replay of the same active intent is safe. A different active intent or a closed request identity conflicts; preparation has no stock or money effect. */
         put: operations["SaveCheckoutAttempt"];
         post?: never;
@@ -1049,42 +1096,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Current available count, exact held quantity and latest 20 recorded reservations and movements for an owned offer stock identity. Legacy baseline is not physical inventory history. No customer personal data. More flags indicate truncated history. */
+        /** @description Current available count, exact held quantity and latest 20 recorded reservations and movements for an owned offer stock identity. No customer personal data. More flags indicate truncated history. */
         get: operations["GetStoreItemStock"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/stores/{id}/items/{itemId}/shared-offers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Create one offer from an existing owned Store SKU/stock using an exact source revision. No new product, SKU, stock or balance. Replay the same request with identical input to receive the immutable creation receipt even after later edits; conflicting reuse is rejected. */
-        post: operations["CreateSharedStoreOffer"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/stores/{id}/item-creations/{requestId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Read immutable original inputs and created item association for a recorded private SKU creation by its request UUID. Existing offers without recorded creation input have no receipt; current fields are not reconstructed as history. Current Store access is required. */
-        get: operations["GetStoreItemCreationReceipt"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1571,6 +1584,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/support/product-reports/offers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PrepareCustomerProductReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/support/product-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreateCustomerProductReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/support/product-reports/requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReadCustomerProductReportRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/support/cases": {
         parameters: {
             query?: never;
@@ -1957,6 +2018,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/items/{itemId}/barcode-label": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOwnerBarcodeLabel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stores/{id}/items/{itemId}/gtin": {
         parameters: {
             query?: never;
@@ -1997,6 +2074,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["ListPublicCatalogImages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/stores/{id}/items/{itemId}/allergens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPublicOfferAllergens"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2358,58 +2451,6 @@ export interface paths {
         put?: never;
         /** @description Revoke a delegated staff grant on an owned Store with optimistic revision locking. */
         post: operations["RevokeStoreStaff"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/captain/vehicle": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Read the authenticated Captain vehicle profile. */
-        get: operations["GetCaptainVehicle"];
-        /** @description Create or update the authenticated Captain vehicle profile; updates reset verification to pending. */
-        put: operations["UpsertCaptainVehicle"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/operator/fleet/vehicles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Operator fleet oversight list of Captain vehicles. */
-        get: operations["ListOperatorVehicles"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/operator/fleet/vehicles/{personId}/review": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Operator verifies or rejects a Captain vehicle with optimistic revision locking. */
-        post: operations["ReviewOperatorVehicle"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2821,70 +2862,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/captain/vehicle/documents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["ListCaptainVehicleDocuments"];
-        put: operations["UpsertCaptainVehicleDocument"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/operator/fleet/vehicles/document-reviews": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["ListOperatorVehicleDocumentContexts"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/operator/fleet/vehicles/documents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["ListOperatorVehicleDocuments"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/operator/fleet/vehicles/{personId}/documents/review": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["ReviewOperatorVehicleDocument"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/operator/catalogue/variants/{id}/stores": {
         parameters: {
             query?: never;
@@ -2892,7 +2869,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["ListOperatorSharedVariantStores"];
+        get: operations["ListOperatorVariantStores"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2909,7 +2886,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["UpdateOperatorSharedVariant"];
+        put: operations["UpdateOperatorVariant"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2924,41 +2901,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["GetOperatorSharedVariantImage"];
-        put: operations["SetOperatorSharedVariantImage"];
+        get: operations["GetOperatorVariantImage"];
+        put: operations["SetOperatorVariantImage"];
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/operator/catalogue/legacy": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["ListOperatorLegacyCatalogue"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/operator/catalogue/legacy/{storeId}/items/{itemId}/link": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["OperatorLinkSharedIdentity"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2974,7 +2919,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["ReviewOperatorSharedCatalogue"];
+        post: operations["ReviewOperatorCatalogue"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2988,7 +2933,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["ListOperatorSharedCatalogue"];
+        get: operations["ListOperatorCatalogue"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3006,7 +2951,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["CreateOperatorSharedProduct"];
+        post: operations["CreateOperatorPublicProduct"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3022,7 +2967,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["AddOperatorSharedVariant"];
+        post: operations["AddOperatorVariant"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3037,7 +2982,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["UpdateOperatorSharedProduct"];
+        put: operations["UpdateOperatorPublicProduct"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3045,14 +2990,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/stores/{id}/shared-catalogue": {
+    "/stores/{id}/catalogue/variants": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["ListStoreSharedCatalogue"];
+        get: operations["ListStoreCatalogue"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3061,7 +3006,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/stores/{id}/shared-catalogue-offers": {
+    "/stores/{id}/catalogue/offers": {
         parameters: {
             query?: never;
             header?: never;
@@ -3070,7 +3015,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["CreateStoreSharedCatalogueOffer"];
+        post: operations["CreateStoreCatalogueOffer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3087,6 +3032,38 @@ export interface paths {
         get: operations["ListStoreCatalogueProposals"];
         put?: never;
         post: operations["SubmitCatalogueProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/catalogue/product-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOperatorProductReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/catalogue/product-reports/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReviewOperatorProductReport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3806,70 +3783,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/captain/vehicle/safety-holds": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["ListCaptainVehicleSafetyHolds"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/operator/fleet/vehicle-safety-holds": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["ListOperatorVehicleSafetyHolds"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/operator/fleet/vehicles/{personId}/safety-holds": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["PlaceOperatorVehicleSafetyHold"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/operator/fleet/vehicle-safety-holds/{holdId}/release": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["ReleaseOperatorVehicleSafetyHold"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/stores/{id}/bthwani-candidates": {
         parameters: {
             query?: never;
@@ -3962,40 +3875,6 @@ export interface paths {
         put?: never;
         /** @description Authorized Operator closes a parcel in exception state as returned or cancelled while preserving exception audit history. */
         post: operations["ResolveOperatorParcelException"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/mobility/rides/{id}/approve-fare": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Approve the displayed ride fare revision. Repeating the same approval is safe. */
-        post: operations["ApproveCustomerRideFare"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/operator/mobility/rides/{id}/quote": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Set or revise the fare for an unassigned ride. */
-        post: operations["QuoteOperatorRide"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4515,22 +4394,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/operator/captain-legacy-pay": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["ListLegacyCaptainPay"];
-        put?: never;
-        post: operations["ResolveLegacyCaptainPay"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/captain/earnings/{orderId}": {
         parameters: {
             query?: never;
@@ -4555,22 +4418,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["GetOperatorCaptainEarning"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/operator/captain-legacy-pay/{orderId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetOperatorLegacyCaptainPay"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5117,14 +4964,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/public/marketplace-offers": {
+    "/public/discovery/offers": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["SearchMarketplaceOffers"];
+        get: operations["SearchDiscoveryOffers"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5133,14 +4980,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/public/marketplace-items": {
+    "/public/discovery/barcode-offers": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["SearchMarketplaceBarcode"];
+        get: operations["SearchDiscoveryBarcode"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5165,7 +5012,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/public/stores/{id}/basket-marketplace-review": {
+    "/public/stores/{id}/basket-review": {
         parameters: {
             query?: never;
             header?: never;
@@ -5174,14 +5021,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["ReviewMarketplaceBasket"];
+        post: operations["ReviewBasket"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/public/stores/{id}/basket-marketplace-comparison": {
+    "/public/stores/{id}/basket-comparison": {
         parameters: {
             query?: never;
             header?: never;
@@ -5190,7 +5037,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["CompareMarketplaceBasket"];
+        post: operations["CompareBasket"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5575,22 +5422,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/operator/fleet/legacy-vehicle-holds/{holdId}/reconcile": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["ReconcileLegacyVehicleHold"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/captain/vehicle-service-policies/{service}": {
         parameters: {
             query?: never;
@@ -5735,14 +5566,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/public/marketplace/variable-offers": {
+    "/public/discovery/variable-barcode-offers": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["SearchMarketplaceVariableBarcode"];
+        get: operations["SearchDiscoveryVariableBarcode"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6313,38 +6144,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/operator/shopping/legacy-groups": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["ListOperatorShoppingLegacyGroups"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/operator/shopping/legacy-groups/{id}/resolve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["ResolveOperatorShoppingLegacyGroup"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/operator/shopping/group-ready-requests": {
         parameters: {
             query?: never;
@@ -6371,22 +6170,6 @@ export interface paths {
         get: operations["ListOperatorShoppingGroupHubItems"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/shopping/requests/{id}/confirm-legacy-delivery": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["ConfirmCustomerLegacyShoppingDelivery"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6491,14 +6274,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/public/marketplace-category-offers": {
+    "/public/discovery/category-offers": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["BrowseMarketplaceCategoryOffers"];
+        get: operations["BrowseDiscoveryCategoryOffers"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6890,25 +6673,1464 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/development/delivery-study/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Local synthetic feasibility study only. */
+        get: operations["ListDeliveryStudyStores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/development/delivery-study": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Local synthetic feasibility study only. */
+        get: operations["ListDeliveryStudyPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/development/delivery-study/operator": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Local synthetic feasibility study only. */
+        get: operations["ListOperatorDeliveryStudyPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/development/delivery-study/operator/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Local synthetic feasibility study only. */
+        put: operations["UpdateDeliveryStudyPlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/development/delivery-study/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Local synthetic feasibility study only. */
+        get: operations["GetDeliveryStudySubscription"];
+        put?: never;
+        /** @description Local synthetic feasibility study only. */
+        post: operations["StartDeliveryStudySubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/development/delivery-study/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Local synthetic feasibility study only. */
+        post: operations["CancelDeliveryStudySubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/development/delivery-study/operator/scenario": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Local synthetic feasibility study only. */
+        post: operations["EvaluateDeliveryStudyScenario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/stores/{id}/discovery-location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOperatorStoreDiscoveryLocation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/stores/{id}/discovery-location/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReviewOperatorStoreDiscoveryLocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/shopping-lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the current Customer’s shopping lists
+         * @description Returns the account-owned lists and their revision. Lists contain public offer references and quantities. They do not reserve stock or fix prices.
+         */
+        get: operations["GetShoppingLists"];
+        /**
+         * Save the current Customer’s shopping lists
+         * @description Replaces the account-owned lists when the revision matches. An identical retry of the immediately preceding write returns its saved result. New offer references must be public. Existing withdrawn references can be retained.
+         */
+        put: operations["SaveShoppingLists"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/offer-alerts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOfferAlert"];
+        put: operations["SaveOfferAlert"];
+        post?: never;
+        delete: operations["RemoveOfferAlert"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/offer-alerts/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ReadOfferAlert"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/offer-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOfferAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/offer-price-alerts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOfferPriceAlert"];
+        put: operations["SaveOfferPriceAlert"];
+        post?: never;
+        delete: operations["RemoveOfferPriceAlert"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/offer-price-alerts/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ReadOfferPriceAlert"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/offer-price-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOfferPriceAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/notification-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCustomerNotificationPreferences"];
+        put: operations["UpdateCustomerNotificationPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/store-offer-follows/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStoreOfferFollow"];
+        put: operations["FollowStoreOffers"];
+        post?: never;
+        delete: operations["UnfollowStoreOffers"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/store-offer-follows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListFollowedOfferStores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/store-offer-inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Newest deliveries first, with item ID breaking timestamp ties. Use the last displayed item ID as the exclusive cursor. The cursor must belong to a delivered message for the current Customer. */
+        get: operations["ListStoreOfferInbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/store-offer-inbox/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ReadStoreOfferMessage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/content/stores/{id}/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListPublicStorePages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/content/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOwnedStorePages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/content/pages/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ChangeOwnedStorePage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/content/pages/{kind}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOwnedStorePageHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/items/{itemId}/reorder-locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStoreItemReorderLocations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/items/{itemId}/stocks/{stockId}/reorder-threshold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStoreItemReorderThreshold"];
+        put: operations["SetStoreItemReorderThreshold"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/reorder-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListStoreReorderAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/reorder-alerts/{alertId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ReadStoreReorderAlert"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/items/{itemId}/stock/shipments/{shipmentId}/discrepancies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListStoreItemStockShipmentDiscrepancies"];
+        put?: never;
+        post: operations["ReportStoreItemStockShipmentDiscrepancy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/items/{itemId}/stock/shipments/{shipmentId}/discrepancies/{discrepancyId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReviewStoreItemStockShipmentDiscrepancy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/finance/accounting-periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOperatorAccountingPeriods"];
+        put?: never;
+        post: operations["LockOperatorAccountingPeriod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/finance/period-adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOperatorPeriodAdjustments"];
+        put?: never;
+        post: operations["PostOperatorPeriodAdjustment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/orders/{id}/peak-dispatch-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOperatorPeakDispatchCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/orders/{id}/peak-assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AssignOperatorPeakDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/service-areas/geofences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListServiceAreaGeofences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/service-areas/{id}/geofence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetServiceAreaGeofence"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/service-areas/resolve-zone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ResolveDeliveryZone"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/finance/provider-reconciliation/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListProviderReconciliationRuns"];
+        put?: never;
+        post: operations["RunProviderReconciliation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/finance/provider-reconciliation/discrepancies/{id}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AcknowledgeProviderReconciliationDiscrepancy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/draft-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListStoreDraftOrders"];
+        put?: never;
+        post: operations["CreateStoreDraftOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/draft-orders/{draftId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelStoreDraftOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/draft-orders/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDraftOrderByToken"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/draft-orders/{token}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ConfirmDraftOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/finance/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListServiceSubscriptions"];
+        put?: never;
+        post: operations["CreateServiceSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/finance/subscription-invoices/{invoiceId}/past-due": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MarkSubscriptionInvoicePastDue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/finance/subscription-invoices/{invoiceId}/paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MarkSubscriptionInvoicePaid"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/finance/subscriptions/{subscriptionId}/suspend-expired-grace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SuspendExpiredGraceSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/captain/location-freshness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCaptainLocationFreshness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/captain/location-heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RecordCaptainLocationHeartbeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/captains/stale-locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListStaleCaptains"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/captains/stale-locations/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["EvaluateStaleCaptains"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/captains/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCaptainShifts"];
+        put?: never;
+        post: operations["ScheduleCaptainShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/captain/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListMyCaptainShifts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/captains/shifts/{shiftId}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TransitionCaptainShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/orders/{id}/dispatch-radius": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOrderDispatchRadius"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/orders/{id}/dispatch-radius/expand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ExpandOrderDispatchRadius"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rides/fare-estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["EstimateRideFare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/captain/appeals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the authenticated captain appeals */
+        get: operations["listCaptainAppeals"];
+        put?: never;
+        /** Submit a captain appeal preserving the original decision */
+        post: operations["submitCaptainAppeal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/support/captain-appeals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List captain appeals for operator review */
+        get: operations["listOperatorCaptainAppeals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/support/captain-appeals/{appealId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review a captain appeal while preserving the original decision */
+        post: operations["reviewOperatorCaptainAppeal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/smart-collections/{collectionKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a dynamic storefront smart collection (newest or discounted) from eligible offers */
+        get: operations["getStoreSmartCollection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/development/delivery-study/preview-order-fee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview or consume a local synthetic delivery subscription against an order delivery fee */
+        post: operations["previewDeliveryStudyOrderFee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/development/delivery-study/wheel-spin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Spin the free local synthetic prize wheel once per authenticated customer */
+        post: operations["spinDeliveryStudyWheel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/captain-tips/{kind}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "delivery" | "ride";
+                id: number;
+            };
+            cookie?: never;
+        };
+        get: operations["GetCustomerCaptainTip"];
+        put?: never;
+        post: operations["GiveCustomerCaptainTip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/captain/rides/{id}/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description SubmitCaptainRideOffer */
+        post: operations["SubmitCaptainRideOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mobility/ride-offers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description ListCustomerRideOffers */
+        get: operations["ListCustomerRideOffers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mobility/ride-offers/{id}/select": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description SelectCustomerRideOffer */
+        post: operations["SelectCustomerRideOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mobility/ride-offers/{id}/auto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description SetCustomerRideAutoFare */
+        post: operations["SetCustomerRideAutoFare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/captains/join-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Captain joining interest requests for authorized Operators */
+        get: operations["ListCaptainJoinRequests"];
+        put?: never;
+        /** Submit a public Captain joining interest request without creating an account or granting the Captain role */
+        post: operations["SubmitCaptainJoinRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/captains/join-requests/{joinRequestId}/contact-attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record an Operator contact attempt for a Captain joining interest request */
+        post: operations["RecordCaptainJoinContactAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/captains/join-requests/{joinRequestId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record an Operator eligibility decision for a Captain joining interest request without activating the Captain role */
+        post: operations["DecideCaptainJoinRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/content/reels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListPublishedReels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/content/reels/{id}/video/{digest}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPublishedReelVideo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/content/reels/{id}/cover/{digest}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPublishedReelCover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/content/reels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOperatorReels"];
+        put?: never;
+        post: operations["CreateOperatorReel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/content/reels/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReviewOperatorReel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/content/reels/{id}/video/{digest}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOperatorReelVideo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/content/reels/{id}/cover/{digest}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOperatorReelCover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/reels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListStoreReels"];
+        put?: never;
+        post: operations["SubmitStoreReel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        SupportResponsibilityOrder: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            storeId: number;
+            /** @enum {string} */
+            status: "pending" | "accepted" | "ready" | "completed" | "cancelled" | "rejected";
+            method: string | null;
+            source: string | null;
+            /** Format: int64 */
+            revision: number;
+        };
+        SupportResponsibilityReport: {
+            /** @enum {string} */
+            reason: "missing_item" | "wrong_item" | "damaged_item";
+            /** Format: date-time */
+            submittedAt: string;
+            /** Format: date-time */
+            acknowledgedAt: string | null;
+        } | null;
+        SupportResponsibilityReturn: {
+            /** Format: int64 */
+            itemId: number;
+            /** Format: int64 */
+            quantity: number;
+            /** Format: date-time */
+            receivedAt: string;
+            /** Format: int64 */
+            receivedBy: number;
+            condition: string | null;
+            /** Format: date-time */
+            inspectedAt: string | null;
+            /** Format: int64 */
+            inspectedBy: number | null;
+        };
+        SupportResponsibilityCommerce: {
+            order: components["schemas"]["SupportResponsibilityOrder"];
+            report: components["schemas"]["SupportResponsibilityReport"];
+            returns: components["schemas"]["SupportResponsibilityReturn"][];
+            returnsTruncated: boolean;
+        };
+        SupportResponsibilityEvent: {
+            /** Format: int64 */
+            revision: number;
+            /** Format: int64 */
+            actorId: number;
+            action: string;
+            /** Format: date-time */
+            recordedAt: string;
+        };
+        SupportResponsibilityFulfillment: {
+            stage: string | null;
+            /** Format: int64 */
+            captainId: number | null;
+            events: components["schemas"]["SupportResponsibilityEvent"][];
+            eventsTruncated: boolean;
+        };
+        SupportResponsibilityCommission: {
+            /** @enum {string} */
+            source: "missing" | "preview_default" | "preview_configured" | "preview_agreement";
+            /** Format: uuid */
+            agreementId: string | null;
+        };
+        SupportResponsibilityEvidence: {
+            commerce: components["schemas"]["SupportResponsibilityCommerce"];
+            fulfillment: components["schemas"]["SupportResponsibilityFulfillment"];
+            commission: components["schemas"]["SupportResponsibilityCommission"];
+        };
+        SupportResponsibilityReview: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            caseId: number;
+            /** Format: int64 */
+            revision: number;
+            /** Format: int64 */
+            actorId: number;
+            /** @enum {string} */
+            proposal: "unresolved" | "store" | "captain" | "platform";
+            reason: string;
+            referred: boolean;
+            evidenceVersion: string;
+            evidence: components["schemas"]["SupportResponsibilityEvidence"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SupportResponsibilityPage: {
+            /** Format: int64 */
+            caseId: number;
+            /** Format: int64 */
+            orderId: number;
+            /** Format: int64 */
+            itemId: number | null;
+            evidenceVersion: string;
+            evidence: components["schemas"]["SupportResponsibilityEvidence"];
+            /** Format: int64 */
+            currentRevision: number;
+            items: components["schemas"]["SupportResponsibilityReview"][];
+            more: boolean;
+        };
+        SupportResponsibilityCommand: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            expectedRevision: number;
+            evidenceVersion: string;
+            /** @enum {string} */
+            proposal: "unresolved" | "store" | "captain" | "platform";
+            reason: string;
+            referred: boolean;
+        };
+        SupportResponsibilityQueueItem: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            caseId: number;
+            /** Format: int64 */
+            orderId: number;
+            /** Format: int64 */
+            revision: number;
+            /** @enum {string} */
+            proposal: "unresolved" | "store" | "captain" | "platform";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SupportResponsibilityQueue: {
+            items: components["schemas"]["SupportResponsibilityQueueItem"][];
+            more: boolean;
+        };
         OrderQualification: {
             verifiedSuccessfulOrderCount: number;
             requiresReview: boolean;
         };
-        SharedCatalogueLinkInput: {
-            /** Format: int64 */
-            variantId: number;
-            revision: string;
-        };
-        SharedCatalogueStore: {
+        CatalogueStore: {
             /** Format: int64 */
             storeId: number;
             name: string;
         };
-        SharedCatalogueVariantUpdateInput: {
+        CatalogueVariantUpdateInput: {
             label: string;
             attributes: {
                 [key: string]: string | number | boolean;
@@ -6916,7 +8138,7 @@ export interface components {
             gtin: string;
             revision: string;
         };
-        SharedCatalogueReviewInput: {
+        CatalogueReviewInput: {
             title: string;
             brand: string;
             label: string;
@@ -6924,24 +8146,13 @@ export interface components {
             /** Format: int64 */
             excluded: number;
         };
-        SharedCatalogueReviewMatch: {
+        CatalogueReviewMatch: {
             /** @enum {string} */
             reason: "gtin" | "variant" | "product";
-            variant: components["schemas"]["SharedCatalogueVariant"];
+            variant: components["schemas"]["CatalogueVariant"];
         };
-        SharedCatalogueReviewPage: components["schemas"]["SharedCatalogueReviewMatch"][];
-        OperatorLegacyCatalogueItem: {
-            /** Format: int64 */
-            itemId: number;
-            /** Format: int64 */
-            storeId: number;
-            storeName: string;
-            title: string;
-            gtin: string;
-            revision: string;
-        };
-        OperatorLegacyCataloguePage: components["schemas"]["OperatorLegacyCatalogueItem"][];
-        SharedCatalogueVariant: {
+        CatalogueReviewPage: components["schemas"]["CatalogueReviewMatch"][];
+        CatalogueVariant: {
             /** Format: int64 */
             productId: number;
             /** Format: int64 */
@@ -6959,8 +8170,8 @@ export interface components {
             /** Format: int64 */
             categoryId?: number | null;
         };
-        SharedCataloguePage: components["schemas"]["SharedCatalogueVariant"][];
-        SharedCatalogueProductInput: {
+        CataloguePage: components["schemas"]["CatalogueVariant"][];
+        CatalogueProductInput: {
             title: string;
             brand: string;
             label: string;
@@ -6973,7 +8184,7 @@ export interface components {
             /** Format: int64 */
             categoryId: number;
         };
-        SharedCatalogueAddVariantInput: {
+        CatalogueAddVariantInput: {
             title: string;
             brand: string;
             label: string;
@@ -6983,15 +8194,15 @@ export interface components {
             gtin: string;
             revision: string;
         };
-        SharedCatalogueUpdateInput: {
+        CatalogueUpdateInput: {
             title: string;
             brand: string;
             revision: string;
         };
-        SharedCatalogueRevision: {
+        CatalogueRevision: {
             revision: string;
         };
-        SharedCatalogueOfferInput: {
+        CatalogueOfferInput: {
             /** Format: uuid */
             requestId: string;
             /** Format: int64 */
@@ -7030,7 +8241,7 @@ export interface components {
             available: boolean;
             measurement?: components["schemas"]["FixedSalePackMeasurement"];
         };
-        SharedCatalogueOfferReceipt: {
+        CatalogueOfferReceipt: {
             /** Format: int64 */
             storeId: number;
             /** Format: int64 */
@@ -7076,8 +8287,7 @@ export interface components {
             availableAfter: number;
         };
         StockCountInput: {
-            /** @description Required for new counts. Omit only to replay a historical receipt. */
-            reason?: string;
+            reason: string;
             /** Format: uuid */
             branchId?: string;
             /** Format: uuid */
@@ -7089,9 +8299,9 @@ export interface components {
             physicalQty: number;
         };
         StockCountReceipt: {
-            reason?: string;
-            differenceQty?: string;
-            approvedBy?: string;
+            reason: string;
+            differenceQty: string;
+            approvedBy: string;
             /** Format: uuid */
             branchId?: string;
             /** Format: uuid */
@@ -7263,7 +8473,7 @@ export interface components {
         PublishedStore: {
             /**
              * Format: date-time
-             * @description Time of the current Store profile publication. Opt in with includePublicationTime. Older servers omit it.
+             * @description Time of the current Store profile publication.
              */
             publishedAt?: string;
             /** @description Whether the published Store independently permits external search indexing. Present on direct detail reads. */
@@ -7302,7 +8512,7 @@ export interface components {
             };
             /** Format: int64 */
             categoryId: number | null;
-            /** @description Public owner-published Store address point. Opt in with includeDiscoveryLocation. */
+            /** @description Public owner-published Store address point. */
             discoveryLocation?: components["schemas"]["StoreDiscoveryPoint"];
         };
         StoreAvailability: {
@@ -7347,7 +8557,7 @@ export interface components {
         };
         CatalogItem: {
             /** Format: int64 */
-            sharedVariantId?: number;
+            variantId: number;
             /** Format: int64 */
             id: number;
             /** Format: int64 */
@@ -7368,16 +8578,14 @@ export interface components {
             stockAttention?: "empty" | "low";
         };
         UpdateCatalogItemInput: {
-            title: string;
-            unit: string;
             /** Format: int64 */
             priceMinor: number;
             currency: string;
-            /** Format: int32 */
-            stockQty: number;
             available: boolean;
             revision: string;
         };
+        /** @description A published Store offer in its original sale unit. Variable offers retain their measurement basis. */
+        DiscoveryOffer: components["schemas"]["PublicCatalogItem"] | components["schemas"]["VariableOffer"];
         PublicCatalogItem: {
             /** Format: int64 */
             id: number;
@@ -7388,11 +8596,6 @@ export interface components {
             /** Format: int64 */
             priceMinor: number;
             currency: string;
-            /** Format: int32 */
-            stockQty: number;
-            /** Format: int32 */
-            centralStockQty?: number;
-            pickupStock?: components["schemas"]["PublicPickupStock"][];
             comparisonPrice?: {
                 /** @enum {string} */
                 kind: "mass" | "volume" | "length";
@@ -7406,6 +8609,10 @@ export interface components {
             productTitle?: string;
             /** @description The shared variant's label on related-offer reads. */
             optionLabel?: string;
+            /** @description The central location can be selected for pickup when the Store enables pickup. */
+            centralPickup: boolean;
+            /** @description Pickup locations currently selectable for this offer. */
+            pickupBranchIds: string[];
         };
         OrderItemInput: {
             /** Format: int64 */
@@ -7499,6 +8706,7 @@ export interface components {
             walletMinor?: number;
             /** Format: int64 */
             campaignId?: number;
+            storePolicyRevisions?: components["schemas"]["StorePolicyRevisions"];
         };
         OrderLineItem: {
             /** Format: int64 */
@@ -7538,7 +8746,7 @@ export interface components {
             deliverySource?: components["schemas"]["DeliverySource"];
             deliveryDestination?: components["schemas"]["OrderDeliveryDestination"];
             /**
-             * @description Customer responses only. Zero totals do not require payment. Cash states report recorded collection and custody handover, independently of beneficiary settlement. Clients opt in with X-BTHWANI-Order-Payment: cash-custody-v1 for custody or cash-coverage-v1 for custody and cash due. Unrecognized clients receive the legacy unpaid representation.
+             * @description Customer responses only. Zero totals do not require payment. Cash states report recorded collection and custody handover, independently of beneficiary settlement.
              * @enum {string}
              */
             paymentStatus?: "unpaid" | "not_required" | "held" | "released" | "settled" | "cash_collected" | "cash_handed_over" | "cash_due";
@@ -7549,6 +8757,8 @@ export interface components {
             appliedCoupon?: components["schemas"]["AppliedOrderCoupon"];
             assignedVehicle?: components["schemas"]["AssignedVehicle"];
             paymentSplit?: components["schemas"]["OrderTenderSplit"];
+            /** @description Immutable policy snapshot on authorized order detail. Omitted for orders predating capture and list responses. */
+            storePolicies?: components["schemas"]["StorePage"][];
         };
         AppliedOrderCoupon: {
             code: string;
@@ -7585,7 +8795,7 @@ export interface components {
             /** Format: int64 */
             entryId: number;
             /** @enum {string} */
-            referenceType: "topup" | "order_hold" | "order_release" | "order_settle" | "cod_collect" | "cod_handover" | "payout_hold" | "payout_release" | "payout_settle" | "captain_earn" | "order_refund";
+            referenceType: "topup" | "order_hold" | "order_release" | "order_settle" | "cod_collect" | "cod_handover" | "payout_hold" | "payout_release" | "payout_settle" | "captain_earn" | "order_refund" | "period_adjustment";
             /** Format: int64 */
             referenceId: number;
             currency: string;
@@ -7834,7 +9044,7 @@ export interface components {
             /** @enum {string} */
             state: "held" | "released" | "consumed";
             /** @enum {string} */
-            origin: "legacy_snapshot" | "native";
+            origin: "native";
             /** Format: date-time */
             recordedAt: string;
             /** Format: date-time */
@@ -7847,7 +9057,7 @@ export interface components {
             /** @enum {string} */
             kind: "opening" | "recount" | "unit_recount" | "reserve" | "release" | "consume" | "transfer_in" | "transfer_out" | "receive";
             /** @enum {string} */
-            origin: "legacy_baseline" | "native";
+            origin: "native";
             previousUnit: string | null;
             unit: string;
             /** Format: int32 */
@@ -7922,46 +9132,6 @@ export interface components {
             recentMovements: components["schemas"]["StockMovement"][];
             moreMovements: boolean;
         };
-        CreateSharedOfferInput: {
-            /** Format: uuid */
-            requestId: string;
-            sourceRevision: string;
-            /** Format: int64 */
-            priceMinor: number;
-            currency: string;
-            available: boolean;
-        };
-        SharedOfferReceipt: {
-            /** Format: int64 */
-            storeId: number;
-            /** Format: int64 */
-            sourceItemId: number;
-            /** Format: int64 */
-            itemId: number;
-            /** Format: uuid */
-            requestId: string;
-            sourceRevision: string;
-            /** Format: int64 */
-            priceMinor: number;
-            currency: string;
-            available: boolean;
-        };
-        CatalogItemCreationReceipt: {
-            /** Format: int64 */
-            storeId: number;
-            /** Format: int64 */
-            itemId: number;
-            /** Format: uuid */
-            requestId: string;
-            title: string;
-            unit: string;
-            /** Format: int64 */
-            priceMinor: number;
-            currency: string;
-            /** Format: int32 */
-            stockQty: number;
-            available: boolean;
-        };
         CheckoutReceipt: {
             /** Format: uuid */
             requestId: string;
@@ -8010,6 +9180,7 @@ export interface components {
             walletMinor?: number;
             /** Format: int64 */
             campaignId?: number;
+            storePolicyRevisions?: components["schemas"]["StorePolicyRevisions"];
         };
         CheckoutAttemptClosure: {
             /** Format: uuid */
@@ -8194,12 +9365,6 @@ export interface components {
             branches: components["schemas"]["StockBranchBalance"][];
             lastTransfer: components["schemas"]["StockTransferReceipt"] | null;
         };
-        PublicPickupStock: {
-            /** Format: uuid */
-            branchId: string;
-            /** Format: int32 */
-            stockQty: number;
-        };
         AfterDeliveryReview: {
             /** Format: int64 */
             orderId: number;
@@ -8379,11 +9544,150 @@ export interface components {
             items: components["schemas"]["OrderMessageHistoryItem"][];
             more: boolean;
         };
+        ProductReportSnapshot: {
+            /** Format: int64 */
+            offerId: number;
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            productId: number;
+            /** Format: int64 */
+            variantId: number;
+            /** Format: int64 */
+            productRevision: number;
+            /** Format: int64 */
+            offerRevision: number;
+            /** Format: int64 */
+            scopeStoreId: number | null;
+            title: string;
+            label: string;
+            unit: string;
+        };
+        ProductReportReview: {
+            /** Format: int64 */
+            caseId: number;
+            /** Format: int64 */
+            actorId: number;
+            version: string;
+            /** @enum {string} */
+            decision: "confirmed" | "no_change";
+            reason: string;
+            current: components["schemas"]["ProductReportSnapshot"] | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ProductReportEntry: {
+            /** Format: int64 */
+            caseId: number;
+            report: components["schemas"]["ProductReportSnapshot"];
+            body: string;
+            /** Format: date-time */
+            createdAt: string;
+            current: components["schemas"]["ProductReportSnapshot"] | null;
+            version: string;
+            review: components["schemas"]["ProductReportReview"] | null;
+        };
+        ProductReportPage: {
+            items: components["schemas"]["ProductReportEntry"][];
+            more: boolean;
+        };
+        AllergenDeclaration: {
+            contains: string[];
+            mayContain: string[];
+        };
+        OfferAllergenReceipt: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            identityVersion: string;
+            /** Format: int64 */
+            revision: number;
+            declaration: components["schemas"]["AllergenDeclaration"] | null;
+        };
+        OwnerBarcodeLabel: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            gtin: string;
+            identity: components["schemas"]["CatalogOfferIdentity"];
+        };
+        CatalogOfferIdentity: {
+            /** Format: int64 */
+            productId: number;
+            /** Format: int64 */
+            variantId: number;
+            title: string;
+            label: string;
+            unit: string;
+        };
+        OfferAllergenState: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            identityVersion: string;
+            /** Format: int64 */
+            revision: number;
+            declaration: components["schemas"]["AllergenDeclaration"] | null;
+            stale: boolean;
+            identity: components["schemas"]["CatalogOfferIdentity"];
+        };
+        SaveOfferAllergensInput: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            expectedRevision: number;
+            identityVersion: string;
+            declaration: components["schemas"]["AllergenDeclaration"] | null;
+        };
+        FixedOfferAllergenDetail: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "fixed";
+            offer: components["schemas"]["PublicCatalogItem"];
+            declaration: components["schemas"]["AllergenDeclaration"] | null;
+        };
+        MeasuredOfferAllergenDetail: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "measured";
+            offer: components["schemas"]["VariableOffer"];
+            declaration: components["schemas"]["AllergenDeclaration"] | null;
+        };
+        PublicOfferAllergenDetail: components["schemas"]["FixedOfferAllergenDetail"] | components["schemas"]["MeasuredOfferAllergenDetail"];
+        ProductReportCreate: {
+            /** Format: int64 */
+            offerId: number;
+            /** Format: uuid */
+            requestId: string;
+            version: string;
+            body: string;
+        };
+        ProductReportDecision: {
+            /** Format: uuid */
+            requestId: string;
+            version: string;
+            /** @enum {string} */
+            decision: "confirmed" | "no_change";
+            reason: string;
+        };
+        ProductReportPreparation: {
+            report: components["schemas"]["ProductReportSnapshot"];
+            version: string;
+        };
         SupportCase: {
             /** Format: int64 */
             id: number;
             /** Format: int64 */
-            orderId: number;
+            orderId: number | null;
+            /** Format: int64 */
+            rideId?: number;
             subject: string;
             /** @enum {string} */
             state: "open" | "resolved";
@@ -8392,6 +9696,14 @@ export interface components {
             /** Format: int64 */
             latestMessageId: number;
             resolution: string | null;
+            productReport?: components["schemas"]["ProductReportSnapshot"];
+            /** Format: int64 */
+            warrantyItemId?: number;
+            /**
+             * Format: int64
+             * @description Captured warranty revision, or zero if none was published.
+             */
+            warrantyPolicyRevision?: number;
         };
         SupportMessage: {
             /** Format: int64 */
@@ -8404,11 +9716,18 @@ export interface components {
         };
         SupportCreate: {
             /** Format: int64 */
-            orderId: number;
+            orderId?: number;
+            /** Format: int64 */
+            rideId?: number;
             /** Format: uuid */
             requestId: string;
             subject: string;
             body: string;
+            /**
+             * Format: int64
+             * @description Optional delivered order item for a warranty Support review.
+             */
+            warrantyItemId?: number;
         };
         SupportReply: {
             /** Format: uuid */
@@ -8423,6 +9742,8 @@ export interface components {
             case: components["schemas"]["SupportCase"];
             items: components["schemas"]["SupportMessage"][];
             more: boolean;
+            /** @description Captured warranty page for this item case, when available. */
+            warrantyPolicy?: components["schemas"]["StorePage"];
         };
         SupportResolve: {
             explanation: string;
@@ -8812,6 +10133,7 @@ export interface components {
                 /** Format: int64 */
                 unsettledOrders: number;
             };
+            demandHeatmap: components["schemas"]["DemandHeatmapCell"][];
         };
         StoreCoupon: {
             /** Format: int64 */
@@ -8955,59 +10277,15 @@ export interface components {
             /** Format: int64 */
             personId: number;
             role: components["schemas"]["StoreStaffRole"];
+            /**
+             * Format: int64
+             * @description Current grant revision, or zero when creating a new grant.
+             */
+            expectedRevision: number;
         };
         RevokeStoreStaffInput: {
             /** Format: int64 */
             revision: number;
-        };
-        CaptainVehicle: {
-            /** Format: int64 */
-            captainPersonId: number;
-            /** @enum {string} */
-            vehicleType: "bicycle" | "motorcycle" | "car" | "van";
-            plateNumber: string;
-            makeModel: string;
-            color: string;
-            /** @enum {string} */
-            verificationState: "pending" | "verified" | "rejected";
-            reviewNote: string;
-            /** Format: int64 */
-            revision: number;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        OperatorCaptainVehicle: {
-            /** Format: int64 */
-            captainPersonId: number;
-            /** @enum {string} */
-            vehicleType: "bicycle" | "motorcycle" | "car" | "van";
-            plateNumber: string;
-            makeModel: string;
-            color: string;
-            /** @enum {string} */
-            verificationState: "pending" | "verified" | "rejected";
-            reviewNote: string;
-            /** Format: int64 */
-            revision: number;
-            /** Format: date-time */
-            updatedAt: string;
-            captainActive: boolean;
-        };
-        UpsertCaptainVehicleInput: {
-            /** @enum {string} */
-            vehicleType: "bicycle" | "motorcycle" | "car" | "van";
-            plateNumber: string;
-            makeModel: string;
-            color: string;
-            /** Format: int64 */
-            revision: number;
-        };
-        ReviewCaptainVehicleInput: {
-            /** Format: int64 */
-            revision: number;
-            /** @enum {string} */
-            state: "verified" | "rejected";
-            note: string;
         };
         /** @enum {string} */
         ParcelStatus: "requested" | "quoted" | "accepted" | "in_transit" | "exception" | "delivered" | "returned" | "cancelled";
@@ -9032,6 +10310,12 @@ export interface components {
             /** Format: int64 */
             fareMinor?: number | null;
             fareCurrency?: string | null;
+            /** Format: int64 */
+            offerEstimateMinor: number;
+            /** Format: int64 */
+            offerCeilingMinor: number;
+            offerCurrency: string;
+            myOffer: components["schemas"]["RideFareOffer"] | null;
         };
         ConfirmParcelDeliveryInput: {
             /** Format: int64 */
@@ -9198,9 +10482,9 @@ export interface components {
             parcelDescription: string;
             /**
              * Format: uuid
-             * @description Optional for legacy clients. Reuse the same nonzero ID with the same parcel details when retrying an uncertain submission.
+             * @description Nonzero idempotency key. Reuse the same ID with the same request details when retrying an uncertain submission.
              */
-            requestId?: string;
+            requestId: string;
             itemType?: components["schemas"]["ParcelItemType"] | null;
             sizeClass?: components["schemas"]["ParcelSizeClass"] | null;
             weightGrams?: number | null;
@@ -9291,7 +10575,7 @@ export interface components {
         };
         RequestRideInput: {
             /** Format: uuid */
-            requestId?: string;
+            requestId: string;
             /** Format: int64 */
             pickupAreaId: number;
             pickupAddress: string;
@@ -9318,13 +10602,7 @@ export interface components {
             /** Format: int64 */
             revision: number;
             /** @enum {string} */
-            action: "accept" | "arrive" | "start" | "complete";
-            /** Format: int64 */
-            vehicleId?: number;
-            /** Format: int64 */
-            selectionRevision?: number;
-            /** Format: int64 */
-            identityRevision?: number;
+            action: "arrive" | "start" | "complete";
         };
         TransitionCaptainParcelInput: {
             /** Format: int64 */
@@ -9466,6 +10744,8 @@ export interface components {
             vehicleRevision: number;
             findings: components["schemas"]["VehicleInspectionFindings"];
             notes: string;
+            /** Format: int64 */
+            vehicleId: number;
         };
         VehicleInspectionReport: {
             /** Format: int64 */
@@ -9484,48 +10764,8 @@ export interface components {
             notes: string;
             /** Format: date-time */
             reportedAt: string;
-        };
-        OperatorVehicleDocumentContext: {
-            document: components["schemas"]["CaptainVehicleDocument"];
-            vehicle: {
-                /** @enum {string} */
-                vehicleType: "bicycle" | "motorcycle" | "car" | "van";
-                plateNumber: string;
-                makeModel: string;
-                /** Format: int64 */
-                revision: number;
-            };
-        };
-        /** @enum {string} */
-        CaptainVehicleDocumentType: "driver_license" | "vehicle_registration" | "insurance";
-        CaptainVehicleDocument: {
             /** Format: int64 */
-            captainPersonId: number;
-            docType: components["schemas"]["CaptainVehicleDocumentType"];
-            documentNumber: string;
-            expiresOn?: string | null;
-            /** @enum {string} */
-            verificationState: "pending" | "verified" | "rejected";
-            reviewNote: string;
-            /** Format: int64 */
-            revision: number;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        UpsertCaptainVehicleDocumentInput: {
-            docType: components["schemas"]["CaptainVehicleDocumentType"];
-            documentNumber: string;
-            expiresOn?: string | null;
-            /** Format: int64 */
-            revision: number;
-        };
-        ReviewCaptainVehicleDocumentInput: {
-            docType: components["schemas"]["CaptainVehicleDocumentType"];
-            /** Format: int64 */
-            revision: number;
-            /** @enum {string} */
-            state: "verified" | "rejected";
-            note?: string;
+            vehicleId: number;
         };
         CatalogueProposalInput: {
             /** Format: uuid */
@@ -9560,8 +10800,8 @@ export interface components {
             /** @enum {string} */
             state: "pending" | "approved" | "rejected";
             note: string;
-            variant: components["schemas"]["SharedCatalogueVariant"] | null;
-            promotionVariants: components["schemas"]["SharedCatalogueVariant"][] | null;
+            variant: components["schemas"]["CatalogueVariant"] | null;
+            promotionVariants: components["schemas"]["CatalogueVariant"][] | null;
             promotionImages: {
                 /** Format: int64 */
                 variantId: number;
@@ -9718,6 +10958,8 @@ export interface components {
             odometerKm: number;
             fueledOn: string;
             reference: string;
+            /** Format: int64 */
+            vehicleId: number;
         };
         VehicleFuelReport: {
             /** Format: int64 */
@@ -9744,6 +10986,8 @@ export interface components {
             makeModel: string;
             /** Format: date-time */
             recordedAt: string;
+            /** Format: int64 */
+            vehicleId: number;
         };
         PurchaseBatchInputLine: {
             /** Format: int64 */
@@ -9942,6 +11186,13 @@ export interface components {
             featured: boolean;
             /** Format: int64 */
             revision: number;
+            /** Format: int64 */
+            spentMinor: number;
+            /** Format: int64 */
+            budgetCapMinor?: number;
+            budgetCurrency?: string;
+            /** Format: date-time */
+            budgetExhaustedAt?: string;
         };
         OperatorMarketingCampaign: {
             /** Format: int64 */
@@ -9962,6 +11213,13 @@ export interface components {
             revision: number;
             storeName: string;
             eligibleNow: boolean;
+            /** Format: int64 */
+            spentMinor: number;
+            /** Format: int64 */
+            budgetCapMinor?: number;
+            budgetCurrency?: string;
+            /** Format: date-time */
+            budgetExhaustedAt?: string;
         };
         CreateMarketingCampaignInput: {
             /** Format: int64 */
@@ -9972,6 +11230,9 @@ export interface components {
             /** Format: date-time */
             endsAt: string;
             platformOptIn: boolean;
+            /** Format: int64 */
+            budgetCapMinor?: number;
+            budgetCurrency?: string;
         };
         SetMarketingCampaignStateInput: {
             /** Format: int64 */
@@ -10087,51 +11348,6 @@ export interface components {
             orderId: number;
             items: components["schemas"]["OrderLineItem"][];
         };
-        VehicleSafetyHold: {
-            /** Format: int64 */
-            id: number;
-            /** Format: int64 */
-            captainPersonId: number;
-            active: boolean;
-            /** Format: uuid */
-            placeRequestId: string;
-            /** Format: int64 */
-            placedByOperatorId: number;
-            /** Format: int64 */
-            placedVehicleRevision: number;
-            /** @enum {string} */
-            vehicleType: "bicycle" | "motorcycle" | "car" | "van";
-            plateNumber: string;
-            makeModel: string;
-            reason: string;
-            returnConditions: string;
-            /** Format: date-time */
-            placedAt: string;
-            /** Format: uuid */
-            releaseRequestId?: string | null;
-            /** Format: int64 */
-            releasedByOperatorId?: number | null;
-            /** Format: int64 */
-            releasedVehicleRevision?: number | null;
-            releaseNote?: string | null;
-            /** Format: date-time */
-            releasedAt?: string | null;
-        };
-        PlaceVehicleSafetyHoldInput: {
-            /** Format: uuid */
-            requestId: string;
-            /** Format: int64 */
-            vehicleRevision: number;
-            reason: string;
-            returnConditions: string;
-        };
-        ReleaseVehicleSafetyHoldInput: {
-            /** Format: uuid */
-            requestId: string;
-            /** Format: int64 */
-            vehicleRevision: number;
-            releaseNote: string;
-        };
         StoreBthwaniCaptainCandidate: {
             /** Format: int64 */
             captainPersonId: number;
@@ -10172,10 +11388,6 @@ export interface components {
             /** @enum {string} */
             status: "returned" | "cancelled";
             operatorNote?: string;
-        };
-        ApproveRideFareInput: {
-            /** Format: int64 */
-            revision: number;
         };
         OperatorQuoteRideInput: {
             /** Format: int64 */
@@ -10402,43 +11614,7 @@ export interface components {
             balances: components["schemas"]["SyntheticCaptainEarningBalance"][];
             receipts: components["schemas"]["SyntheticCaptainEarningReceipt"][];
             pending: components["schemas"]["SyntheticCaptainPendingEarning"][];
-        };
-        SyntheticCaptainLegacyPayCandidate: {
-            /** Format: int64 */
-            orderId: number;
-            /** Format: int64 */
-            assignmentRevision: number;
-            /** Format: int64 */
-            captainId: number;
-            currency: string;
-            /** @enum {string} */
-            stage: "assigned" | "authorized" | "picked_up" | "delivered";
-        };
-        SyntheticCaptainLegacyPayInput: {
-            /** Format: uuid */
-            requestId: string;
-            /** Format: int64 */
-            orderId: number;
-            /** Format: int64 */
-            assignmentRevision: number;
-            /** Format: int64 */
-            policyVersion: number;
-            reason: string;
-        };
-        SyntheticCaptainLegacyPayResolution: {
-            /** Format: uuid */
-            requestId: string;
-            /** Format: int64 */
-            orderId: number;
-            /** Format: int64 */
-            assignmentRevision: number;
-            /** Format: int64 */
-            captainId: number;
-            /** Format: int64 */
-            policyVersion: number;
-            reason: string;
-            /** Format: date-time */
-            resolvedAt: string;
+            tips: components["schemas"]["CaptainReceivedTip"][];
         };
         SyntheticCaptainPayoutInput: {
             /** Format: uuid */
@@ -10658,8 +11834,7 @@ export interface components {
         };
         PartialInspectedWalletRefund: components["schemas"]["PartialInspectedWalletRefundPreview"] | components["schemas"]["PartialInspectedWalletRefundReceipt"];
         StockLotCountInput: {
-            /** @description Required for new counts. Omit only to replay a historical receipt. */
-            reason?: string;
+            reason: string;
             /** Format: uuid */
             requestId: string;
             expectedMovement: string;
@@ -10669,9 +11844,9 @@ export interface components {
             physicalQty: number;
         };
         StockLotCountReceipt: {
-            reason?: string;
-            differenceQty?: string;
-            approvedBy?: string;
+            reason: string;
+            differenceQty: string;
+            approvedBy: string;
             /** Format: uuid */
             requestId: string;
             /** Format: int64 */
@@ -10948,30 +12123,30 @@ export interface components {
             /** Format: int64 */
             ready: number;
         };
-        MarketplaceBasketReviewLine: {
+        BasketReviewLine: {
             /** Format: int64 */
             sourceItemId: number;
             /** @enum {string} */
             status: "matched" | "missing" | "ambiguous" | "unidentified" | "incompatible" | "insufficient";
             offer: components["schemas"]["PublicCatalogItem"] | null;
         };
-        MarketplaceBasketReviewStore: {
+        BasketReviewStore: {
             /** Format: int64 */
             storeId: number;
             storeName: string;
-            items: components["schemas"]["MarketplaceBasketReviewLine"][];
+            items: components["schemas"]["BasketReviewLine"][];
             /** Format: int64 */
             matchedSubtotalMinor: number | null;
             /** Format: int64 */
             subtotalMinor: number | null;
         };
-        MarketplaceBasketReview: {
+        BasketReview: {
             currency: string;
             /** Format: int64 */
             sourceSubtotalMinor: number;
             source: components["schemas"]["PublicCatalogItem"][];
             unidentifiedSourceIds: number[];
-            stores: components["schemas"]["MarketplaceBasketReviewStore"][];
+            stores: components["schemas"]["BasketReviewStore"][];
             /** Format: int64 */
             nextAfter: number | null;
         };
@@ -11381,26 +12556,6 @@ export interface components {
             revision: number;
             note: string;
         };
-        ReconcileLegacyVehicleHoldInput: {
-            /** Format: uuid */
-            requestId: string;
-            /** Format: int64 */
-            vehicleId: number;
-            /** Format: int64 */
-            identityRevision: number;
-            note: string;
-        };
-        LegacyVehicleHoldBinding: {
-            /** Format: int64 */
-            legacyHoldId: number;
-            /** Format: int64 */
-            vehicleId: number;
-            /** Format: int64 */
-            identityRevision: number;
-            note: string;
-            /** Format: date-time */
-            reconciledAt: string;
-        };
         /** @enum {string} */
         VehicleServicePolicyService: "store" | "ride" | "parcel" | "shopping";
         VehicleAssignmentDocumentRule: {
@@ -11535,16 +12690,10 @@ export interface components {
             rateMinor: number;
             currency: string;
             revision: string;
-            /** Format: int32 */
-            availableBase: number;
-            /** Format: int32 */
-            centralAvailableBase: number;
-            pickupStock: {
-                /** Format: uuid */
-                branchId: string;
-                /** Format: int32 */
-                availableBase: number;
-            }[];
+            /** @description The central location can be selected for pickup when the Store enables pickup. */
+            centralPickup: boolean;
+            /** @description Pickup locations currently selectable for this offer. */
+            pickupBranchIds: string[];
         };
         OwnerVariableOffer: {
             /** Format: int64 */
@@ -12210,24 +13359,6 @@ export interface components {
             retryAfterSeconds: number;
         };
         ShoppingGroupConfirmation: components["schemas"]["ShoppingGroupMutation"] | components["schemas"]["ShoppingGroupProofRejected"];
-        ShoppingLegacyGroup: {
-            /** Format: int64 */
-            requestId: number;
-            oldGroup: string | null;
-            /** Format: int64 */
-            personId: number | null;
-            /** Format: int64 */
-            revision: number;
-            /** @enum {string} */
-            oldState: "grouped_assigned" | "delivered";
-        };
-        ShoppingLegacyResolveInput: {
-            /** Format: uuid */
-            commandId: string;
-            /** Format: int64 */
-            revision: number;
-            conditionNote: string;
-        };
         ShoppingGroupReadyRequest: {
             /** Format: int64 */
             id: number;
@@ -12719,6 +13850,10 @@ export interface components {
             latitude: number | null;
             /** Format: double */
             longitude: number | null;
+            /** Format: double */
+            pendingLatitude?: number | null;
+            /** Format: double */
+            pendingLongitude?: number | null;
         };
         StoreDiscoveryLocationInput: {
             profileRevision: string;
@@ -12745,6 +13880,1145 @@ export interface components {
             weeklyHours: components["schemas"]["WeeklyHours"];
             expectedRevision?: string;
         };
+        DeliveryStudyStore: {
+            id: string;
+            name: string;
+        };
+        DeliveryStudyPlan: {
+            id: string;
+            name: string;
+            price: number;
+            deliveries: number;
+            days: number;
+            minimum: number;
+            fee: number;
+            cost: number;
+            storeIds: string[];
+            published: boolean;
+            revision: number;
+        };
+        DeliveryStudyOffer: {
+            id: string;
+            name: string;
+            price: number;
+            deliveries: number;
+            days: number;
+            minimum: number;
+            storeIds: string[];
+            published: boolean;
+            revision: number;
+        };
+        DeliveryStudyPlanUpdate: {
+            price: number;
+            deliveries: number;
+            days: number;
+            minimum: number;
+            fee: number;
+            cost: number;
+            storeIds: string[];
+            published: boolean;
+            revision: number;
+        };
+        DeliveryStudySubscribe: {
+            planId: string;
+            revision: number;
+            consent: boolean;
+        };
+        DeliveryStudySubscription: {
+            plan: components["schemas"]["DeliveryStudyOffer"];
+            /** Format: date-time */
+            started: string;
+            /** Format: date-time */
+            ends: string;
+            cancelled: boolean;
+        };
+        DeliveryStudyAction: {
+            /** @enum {string} */
+            kind: "start" | "use" | "cancel" | "renew";
+            day: number;
+            consent?: boolean;
+            renewalConsent?: boolean;
+            orderId?: string;
+            storeId?: string;
+            subtotal?: number;
+            eligible?: boolean;
+        };
+        DeliveryStudyScenario: {
+            planId: string;
+            revision: number;
+            used: number;
+            actions: components["schemas"]["DeliveryStudyAction"][];
+        };
+        DeliveryStudyEstimate: {
+            covered: number;
+            savings: number;
+            margin: number;
+            maximumCost: number;
+            savingsAtZero: number;
+            savingsAtCapacity: number;
+            breakEven: number | null;
+        };
+        DeliveryStudyScenarioSubscription: {
+            startsDay: number;
+            endsDay: number;
+            cancelled: boolean;
+            renewalConsent: boolean;
+            orders: string[];
+        };
+        DeliveryStudyScenarioResult: {
+            estimate: components["schemas"]["DeliveryStudyEstimate"];
+            subscription?: components["schemas"]["DeliveryStudyScenarioSubscription"];
+        };
+        StoreDiscoveryLocationReviewInput: {
+            revision: string;
+            approve: boolean;
+        };
+        ShoppingListItem: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            quantity: number;
+        };
+        /** @description A reusable list with a unique nonzero UUID and at most 50 distinct offers across 10 stores. */
+        SavedShoppingList: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            items: components["schemas"]["ShoppingListItem"][];
+        };
+        /** @description An account-owned document. Revisions are canonical decimal strings from 0 to 9007199254740991. */
+        ShoppingLists: {
+            revision: string;
+            lists: components["schemas"]["SavedShoppingList"][];
+        };
+        OfferAlert: {
+            /** Format: int64 */
+            itemId: number;
+            /** Format: int64 */
+            storeId: number;
+            title: string;
+            subscribed: boolean;
+            notified: boolean;
+            read: boolean;
+            measured: boolean;
+            withdrawn: boolean;
+        };
+        OfferAlertList: components["schemas"]["OfferAlert"][];
+        /** @description A one-time in-app price alert. Prices are in minor currency units per the offer sale unit. Changed comparison terms require a new opt-in. */
+        OfferPriceAlert: {
+            /** Format: int64 */
+            itemId: number;
+            /** Format: int64 */
+            storeId: number;
+            title: string;
+            subscribed: boolean;
+            notified: boolean;
+            read: boolean;
+            measured: boolean;
+            withdrawn: boolean;
+            /** Format: int64 */
+            referencePriceMinor: number;
+            referenceCurrency: string;
+            referenceUnit: string;
+            /** Format: int64 */
+            notifiedPriceMinor: number | null;
+            comparisonValid: boolean;
+        };
+        OfferPriceAlertList: components["schemas"]["OfferPriceAlert"][];
+        /** @description Controls in-app product alerts and Store marketing separately. Store marketing requires explicit consent for each Store. Neither setting grants push consent. */
+        CustomerNotificationPreferences: {
+            offerAlertsEnabled: boolean;
+            revision: string;
+            storeMarketingEnabled: boolean;
+        };
+        /** @description Explicit in-app Store marketing consent. A Store favorite does not grant consent. */
+        StoreOfferFollow: {
+            /** Format: int64 */
+            storeId: number;
+            following: boolean;
+            published: boolean;
+            marketingEnabled: boolean;
+        };
+        FollowedOfferStore: {
+            /** Format: int64 */
+            storeId: number;
+            name: string;
+            published: boolean;
+        };
+        FollowedOfferStoreList: components["schemas"]["FollowedOfferStore"][];
+        /** @description A delivered in-app marketing message. Title and Store name reflect the delivery-time public snapshot. */
+        StoreOfferMessage: {
+            /** Format: int64 */
+            itemId: number;
+            /** Format: int64 */
+            storeId: number;
+            storeName: string;
+            title: string;
+            withdrawn: boolean;
+            read: boolean;
+            /** Format: date-time */
+            deliveredAt: string;
+            measured: boolean;
+        };
+        StoreOfferInboxPage: {
+            items: components["schemas"]["StoreOfferMessageList"];
+            more: boolean;
+            /** Format: int64 */
+            unreadCount: number;
+        };
+        StoreOfferMessageList: components["schemas"]["StoreOfferMessage"][];
+        /** @enum {string} */
+        StorePageKind: "about" | "returns" | "warranty" | "faq" | "privacy" | "terms";
+        /** @enum {string} */
+        StorePageStatus: "published" | "withdrawn";
+        StorePage: {
+            /** Format: int64 */
+            storeId: number;
+            kind: components["schemas"]["StorePageKind"];
+            /** Format: int64 */
+            revision: number;
+            status: components["schemas"]["StorePageStatus"];
+            arabic: string;
+            english: string;
+            /** Format: date-time */
+            effectiveAt: string;
+        };
+        StorePageChange: {
+            /** Format: int64 */
+            expectedRevision: number;
+            /** Format: uuid */
+            requestId: string;
+            status: components["schemas"]["StorePageStatus"];
+            arabic: string;
+            english: string;
+        };
+        StorePageList: components["schemas"]["StorePage"][];
+        StorePageHistory: components["schemas"]["StorePage"][];
+        /** @description Exact published Store policy revisions reviewed before confirmation. Zero means no published page. */
+        StorePolicyRevisions: {
+            /** Format: int64 */
+            returns: number;
+            /** Format: int64 */
+            warranty: number;
+            /** Format: int64 */
+            privacy: number;
+            /** Format: int64 */
+            terms: number;
+        };
+        ReorderLocation: {
+            /** Format: uuid */
+            stockId: string;
+            /** Format: uuid */
+            branchId: string | null;
+            name: string;
+            enabled: boolean;
+            unit: string;
+            /** Format: int32 */
+            availableQty: number;
+            /** Format: int32 */
+            threshold: number | null;
+            revision: string;
+        };
+        ReorderLocations: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            central: components["schemas"]["ReorderLocation"];
+            branches: components["schemas"]["ReorderLocation"][];
+            /** Format: uuid */
+            next: string | null;
+        };
+        ReorderThresholdState: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            location: components["schemas"]["ReorderLocation"];
+        };
+        SetReorderThresholdInput: {
+            revision: string;
+            unit: string;
+            /** Format: int32 */
+            threshold: number | null;
+        };
+        ReorderAlert: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            /** Format: uuid */
+            stockId: string;
+            title: string;
+            locationName: string;
+            unit: string;
+            /** Format: int32 */
+            availableQty: number;
+            /** Format: int32 */
+            threshold: number;
+            /** Format: date-time */
+            triggeredAt: string;
+            read: boolean;
+            measured: boolean;
+        };
+        ReorderAlertPage: {
+            items: components["schemas"]["ReorderAlert"][];
+            /** Format: int64 */
+            next: number | null;
+        };
+        /** @enum {string} */
+        StockShipmentDiscrepancyKind: "short" | "damaged" | "over";
+        /** @enum {string} */
+        StockShipmentDiscrepancyStatus: "pending_review" | "approved" | "rejected";
+        StockShipmentDiscrepancy: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            shipmentId: string;
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            kind: components["schemas"]["StockShipmentDiscrepancyKind"];
+            /** Format: int32 */
+            quantity: number;
+            reason: string;
+            status: components["schemas"]["StockShipmentDiscrepancyStatus"];
+            reportedBy: string;
+            /** Format: date-time */
+            reportedAt: string;
+            /** Format: uuid */
+            lotId?: string;
+            untracked?: boolean;
+            reviewedBy?: string;
+            /** Format: date-time */
+            reviewedAt?: string;
+            reviewNote?: string;
+            /** Format: uuid */
+            shipmentEventId?: string;
+            movementId?: string;
+        };
+        ReportStockShipmentDiscrepancyInput: {
+            /** Format: uuid */
+            requestId: string;
+            kind: components["schemas"]["StockShipmentDiscrepancyKind"];
+            /** Format: int32 */
+            quantity: number;
+            reason: string;
+            /** Format: uuid */
+            lotId?: string;
+            untracked?: boolean;
+        };
+        ReviewStockShipmentDiscrepancyInput: {
+            /** Format: uuid */
+            requestId: string;
+            /** @enum {string} */
+            decision: "approve" | "reject";
+            reviewNote: string;
+        };
+        AccountingPeriod: {
+            /** Format: int64 */
+            id: number;
+            periodKey: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** @enum {string} */
+            status: "closed";
+            lockedBy: string;
+            /** Format: date-time */
+            lockedAt: string;
+            lockNote: string;
+            /** Format: uuid */
+            requestId: string;
+        };
+        LockAccountingPeriodInput: {
+            /** Format: uuid */
+            requestId: string;
+            periodKey: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            lockNote: string;
+        };
+        PeriodAdjustment: {
+            /** Format: int64 */
+            id: number;
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            entryId: number;
+            /** Format: int64 */
+            originalEntryId: number;
+            /** Format: int64 */
+            closedPeriodId: number;
+            /** Format: int64 */
+            debitAccountId: number;
+            /** Format: int64 */
+            creditAccountId: number;
+            currency: string;
+            /** Format: int64 */
+            amountMinor: number;
+            reason: string;
+            postedBy: string;
+            /** Format: date-time */
+            postedAt: string;
+        };
+        PostPeriodAdjustmentInput: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            originalEntryId: number;
+            /** Format: int64 */
+            debitAccountId: number;
+            /** Format: int64 */
+            creditAccountId: number;
+            /** Format: int64 */
+            amountMinor: number;
+            reason: string;
+        };
+        /** @enum {string} */
+        DemandHeatmapTimeSlot: "overnight" | "morning" | "afternoon" | "evening";
+        DemandHeatmapCell: {
+            /** Format: int64 */
+            serviceAreaId: number;
+            cityName: string;
+            areaName: string;
+            timeSlot: components["schemas"]["DemandHeatmapTimeSlot"];
+            /** Format: int64 */
+            orderCount: number;
+            /** Format: int64 */
+            completedOrders: number;
+        };
+        OperatorPeakDispatchCandidate: {
+            /** Format: int64 */
+            captainId: number;
+            activeDeliveries: number;
+            peakCap: number;
+            availableSeconds: number;
+        };
+        OperatorPeakDispatchCandidates: {
+            /** Format: int64 */
+            orderId: number;
+            revision: string;
+            /** @enum {string} */
+            deliverySource: "bthwani" | "store";
+            /** @enum {string|null} */
+            deliveryStage?: "withdrawn" | "offered" | "expired" | "assigned" | "authorized" | "picked_up" | "delivered" | null;
+            maxPeakActive: number;
+            candidates: components["schemas"]["OperatorPeakDispatchCandidate"][];
+        };
+        OperatorPeakAssignInput: {
+            /** Format: int64 */
+            captainId: number;
+            revision: string;
+            reason: string;
+        };
+        OperatorPeakAssignResult: {
+            /** Format: int64 */
+            orderId: number;
+            revision: string;
+            /** Format: int64 */
+            captainId: number;
+            /** @enum {string} */
+            stage: "assigned" | "authorized" | "picked_up" | "delivered";
+            peakOverride: boolean;
+            activeDeliveries: number;
+        };
+        GeoPoint: {
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
+        };
+        ServiceAreaGeofence: {
+            /** Format: int64 */
+            serviceAreaId: number;
+            /** Format: int64 */
+            cityId: number;
+            cityName: string;
+            serviceAreaName: string;
+            /** @enum {string} */
+            geometryKind: "circle" | "polygon";
+            /** Format: double */
+            centerLat?: number;
+            /** Format: double */
+            centerLng?: number;
+            radiusMeters?: number;
+            polygonPoints?: components["schemas"]["GeoPoint"][];
+            /** Format: int64 */
+            baseFeeMinor: number;
+            currency: string;
+            revision: string;
+        };
+        SetServiceAreaGeofenceInput: {
+            /** @enum {string} */
+            geometryKind: "circle" | "polygon";
+            /** Format: double */
+            centerLat?: number;
+            /** Format: double */
+            centerLng?: number;
+            radiusMeters?: number;
+            polygonPoints?: components["schemas"]["GeoPoint"][];
+            /** Format: int64 */
+            baseFeeMinor: number;
+            currency: string;
+            expectedRevision?: string;
+        };
+        ResolvedDeliveryZone: {
+            /** Format: int64 */
+            serviceAreaId: number;
+            /** Format: int64 */
+            cityId: number;
+            cityName: string;
+            serviceAreaName: string;
+            /** @enum {string} */
+            geometryKind: "circle" | "polygon";
+            /** Format: int64 */
+            baseFeeMinor: number;
+            currency: string;
+            revision: string;
+        };
+        DeliveryZoneResolution: {
+            matched: boolean;
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+            zones: components["schemas"]["ResolvedDeliveryZone"][];
+        };
+        ProviderReconciliationDiscrepancy: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            runId: number;
+            /** @enum {string} */
+            provider: "synthetic-a" | "synthetic-b";
+            /** @enum {string} */
+            flowKind: "payout" | "topup";
+            referenceKey: string;
+            /** @enum {string} */
+            discrepancyKind: "stale_pending_payout" | "payout_ledger_mismatch" | "stale_pending_topup" | "topup_ledger_mismatch";
+            currency: string;
+            /** Format: int64 */
+            expectedMinor: number;
+            /** Format: int64 */
+            ledgerMinor: number;
+            detail: string;
+            /** Format: date-time */
+            acknowledgedAt: string | null;
+            /** Format: int64 */
+            acknowledgedBy: number | null;
+            acknowledgementNote: string | null;
+        };
+        ProviderReconciliationRun: {
+            /** Format: int64 */
+            id: number;
+            runDate: string;
+            /** @enum {string} */
+            provider: "all" | "synthetic-a" | "synthetic-b";
+            /** @enum {string} */
+            triggerKind: "scheduled_daily" | "operator_manual";
+            /** Format: int64 */
+            triggeredBy: number | null;
+            checkedPayouts: number;
+            checkedTopups: number;
+            discrepancyCount: number;
+            /** @enum {string} */
+            status: "clean" | "discrepancies_found";
+            /** Format: date-time */
+            createdAt: string;
+            discrepancies: components["schemas"]["ProviderReconciliationDiscrepancy"][];
+        };
+        RunProviderReconciliationInput: {
+            runDate?: string;
+            /** @enum {string} */
+            provider: "all" | "synthetic-a" | "synthetic-b";
+        };
+        AcknowledgeReconciliationDiscrepancyInput: {
+            note: string;
+        };
+        DraftOrderItem: {
+            /** Format: int64 */
+            itemId: number;
+            title: string;
+            quantity: number;
+            /** Format: int64 */
+            unitPriceMinor: number;
+            /** Format: int64 */
+            lineTotalMinor: number;
+        };
+        DraftOrder: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            storeId: number;
+            storeName: string;
+            /** Format: uuid */
+            reviewToken: string;
+            reviewPath: string;
+            /** @enum {string} */
+            status: "open" | "expired" | "cancelled" | "converted";
+            currency: string;
+            /** Format: int64 */
+            subtotalMinor: number;
+            note: string | null;
+            /** Format: date-time */
+            expiresAt: string;
+            revision: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            convertedOrderId: number | null;
+            reservesStockOrFunds: boolean;
+            itemsAvailable?: boolean;
+            items: components["schemas"]["DraftOrderItem"][];
+        };
+        CreateDraftOrderLineInput: {
+            /** Format: int64 */
+            itemId: number;
+            quantity: number;
+        };
+        CreateDraftOrderInput: {
+            items: components["schemas"]["CreateDraftOrderLineInput"][];
+            note?: string;
+            ttlHours?: number;
+        };
+        CancelDraftOrderInput: {
+            revision: string;
+        };
+        ConfirmDraftOrderInput: {
+            /** Format: uuid */
+            requestId: string;
+            /** @enum {string} */
+            handoverMethod?: "pickup" | "delivery";
+            /** Format: int64 */
+            serviceAreaId?: number;
+            deliveryAddress?: string;
+            recipientName?: string;
+            /** @enum {string} */
+            deliverySource?: "bthwani" | "store";
+        };
+        ConfirmDraftOrderResult: {
+            /** Format: int64 */
+            draftOrderId: number;
+            /** Format: int64 */
+            orderId: number;
+            /** @enum {string} */
+            status: "converted";
+        };
+        SubscriptionInvoice: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            subscriptionId: number;
+            /** Format: date-time */
+            periodStart: string;
+            /** Format: date-time */
+            periodEnd: string;
+            /** Format: int64 */
+            amountMinor: number;
+            currency: string;
+            /** @enum {string} */
+            invoiceState: "open" | "past_due" | "paid" | "void";
+            /** Format: date-time */
+            dueAt: string;
+            /** Format: date-time */
+            paidAt: string | null;
+            /** Format: date-time */
+            pastDueAt: string | null;
+            /** Format: date-time */
+            voidedAt: string | null;
+            failureReason: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ServiceSubscription: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            subscriberKind: "store" | "customer";
+            /** Format: int64 */
+            subscriberId: number;
+            planCode: string;
+            planLabel: string;
+            currency: string;
+            /** Format: int64 */
+            priceMinor: number;
+            /** @enum {string} */
+            entitlementState: "active" | "grace_period" | "suspended" | "cancelled";
+            entitlementActive: boolean;
+            gracePeriodDays: number;
+            /** Format: date-time */
+            currentPeriodStart: string;
+            /** Format: date-time */
+            currentPeriodEnd: string;
+            /** Format: date-time */
+            graceEndsAt: string | null;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            invoices: components["schemas"]["SubscriptionInvoice"][];
+        };
+        CaptainFreshnessStatus: {
+            /** Format: int64 */
+            captainId: number;
+            active: boolean;
+            available: boolean;
+            /** Format: date-time */
+            lastHeartbeatAt: string | null;
+            ageMinutes: number | null;
+            thresholdMinutes: number;
+            isStale: boolean;
+            staleLocationExcluded: boolean;
+            /** Format: date-time */
+            staleLocationAlertedAt: string | null;
+        };
+        StaleCaptainEvaluation: {
+            /** Format: date-time */
+            evaluatedAt: string;
+            thresholdMinutes: number;
+            newlyExcludedCount: number;
+            totalExcludedCount: number;
+            captains: components["schemas"]["CaptainFreshnessStatus"][];
+        };
+        CaptainShift: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            captainId: number;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** @enum {string} */
+            state: "scheduled" | "active" | "completed" | "cancelled";
+            note: string | null;
+            /** Format: int64 */
+            createdBy: number;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DispatchRadiusCandidate: {
+            /** Format: int64 */
+            captainId: number;
+            distanceMeters: number;
+        };
+        DispatchRadiusState: {
+            /** Format: int64 */
+            orderId: number;
+            baseRadiusMeters: number;
+            stepMeters: number;
+            maxRadiusMeters: number;
+            expansionStep: number;
+            currentRadiusMeters: number;
+            atMaxRadius: boolean;
+            /** Format: date-time */
+            lastExpandedAt: string;
+            revision: number;
+            matchedCaptainCount: number;
+            candidates: components["schemas"]["DispatchRadiusCandidate"][];
+        };
+        RideFareEstimate: {
+            /** @enum {string} */
+            vehicleClass: "economy" | "comfort" | "motorcycle";
+            currency: string;
+            distanceKm: number;
+            /** Format: int64 */
+            baseFareMinor: number;
+            /** Format: int64 */
+            perKmRateMinor: number;
+            /** Format: int64 */
+            distanceFareMinor: number;
+            /** Format: int64 */
+            minimumFareMinor: number;
+            minimumApplied: boolean;
+            /** Format: int64 */
+            estimatedTotalMinor: number;
+            isEstimate: boolean;
+            basisSummary: string;
+            disclaimer: string;
+        };
+        /** @enum {string} */
+        CaptainAppealTargetType: "rating" | "decision" | "delivery_review" | "ride_decision";
+        /** @enum {string} */
+        CaptainAppealState: "submitted" | "under_review" | "upheld" | "overturned";
+        CaptainAppeal: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            captainPersonId: number;
+            targetType: components["schemas"]["CaptainAppealTargetType"];
+            targetRef: string;
+            originalDecision: string;
+            reason: string;
+            state: components["schemas"]["CaptainAppealState"];
+            outcomeNote: string | null;
+            /** Format: int64 */
+            reviewedBy: number | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CaptainAppealPage: {
+            items: components["schemas"]["CaptainAppeal"][];
+            more: boolean;
+        };
+        SubmitCaptainAppealRequest: {
+            /** Format: uuid */
+            requestId: string;
+            targetType: components["schemas"]["CaptainAppealTargetType"];
+            targetRef: string;
+            originalDecision: string;
+            reason: string;
+        };
+        ReviewCaptainAppealRequest: {
+            /** @enum {string} */
+            state: "under_review" | "upheld" | "overturned";
+            outcomeNote?: string | null;
+        };
+        /** @enum {string} */
+        SmartCollectionKey: "newest" | "discounted";
+        SmartCollectionDiscount: {
+            /** Format: int64 */
+            campaignId: number;
+            campaignTitle: string;
+            code: string;
+            /** @enum {string} */
+            discountType: "fixed_minor" | "percent_bps";
+            /** Format: int64 */
+            discountValue: number;
+            /** Format: int64 */
+            estimatedDiscountMinor: number;
+            /** Format: int64 */
+            estimatedPriceMinor: number;
+        };
+        SmartCollectionItem: {
+            offer: components["schemas"]["PublicCatalogItem"];
+            discount: components["schemas"]["SmartCollectionDiscount"] | null;
+        };
+        SmartCollectionResponse: {
+            /** Format: int64 */
+            storeId: number;
+            collectionKey: components["schemas"]["SmartCollectionKey"];
+            titleAr: string;
+            items: components["schemas"]["SmartCollectionItem"][];
+        };
+        DeliveryStudyOrderFeeRequest: {
+            storeId: string;
+            orderId?: string;
+            /** Format: int32 */
+            subtotalMinor: number;
+            /** Format: int32 */
+            baseDeliveryFeeMinor: number;
+            consume?: boolean;
+        };
+        DeliveryStudyOrderFeeResult: {
+            covered: boolean;
+            /** Format: int32 */
+            originalFeeMinor: number;
+            /** Format: int32 */
+            discountMinor: number;
+            /** Format: int32 */
+            netFeeMinor: number;
+            /** Format: int32 */
+            remainingDeliveries: number;
+            reason: string | null;
+            syntheticOnly: boolean;
+            commercialActivationPending: boolean;
+        };
+        DeliveryStudyWheelSpinResult: {
+            /** Format: int32 */
+            prizeUnits: number;
+            /** Format: int32 */
+            remainingBudgetUnits: number;
+            syntheticOnly: boolean;
+            commercialActivationPending: boolean;
+        };
+        CaptainTipContext: {
+            currency: string;
+            tip: {
+                /** Format: int64 */
+                id: number;
+                /** Format: int64 */
+                amountMinor: number;
+                currency: string;
+                /** Format: date-time */
+                createdAt: string;
+            } | null;
+        };
+        CaptainTipCreate: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            amountMinor: number;
+            currency: string;
+        };
+        CaptainReceivedTip: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "delivery" | "ride";
+            /** Format: int64 */
+            targetId: number;
+            /** Format: int64 */
+            amountMinor: number;
+            currency: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        RideFareOffer: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            rideId: number;
+            /** Format: int64 */
+            captainId: number;
+            /** Format: int64 */
+            amountMinor: number;
+            /** Format: int64 */
+            ceilingMinor: number;
+            currency: string;
+            /** Format: date-time */
+            expiresAt: string;
+            selected: boolean;
+        };
+        RideFareOffers: {
+            /** Format: int64 */
+            revision: number;
+            /** Format: int64 */
+            autoCeilingMinor: number | null;
+            offers: components["schemas"]["RideFareOffer"][];
+        };
+        SubmitRideFareOfferInput: {
+            /** Format: int64 */
+            revision: number;
+            /** Format: int64 */
+            amountMinor: number;
+            /** Format: int64 */
+            vehicleId?: number;
+            /** Format: int64 */
+            selectionRevision?: number;
+            /** Format: int64 */
+            identityRevision?: number;
+        };
+        SelectRideFareOfferInput: {
+            /** Format: int64 */
+            revision: number;
+            /** Format: int64 */
+            offerId: number;
+        };
+        RideAutoFareInput: {
+            /** Format: int64 */
+            revision: number;
+            /** Format: int64 */
+            ceilingMinor: number | null;
+        };
+        /** @enum {string} */
+        CaptainJoinVehicleType: "motorcycle" | "car" | "van" | "bicycle" | "other";
+        /** @enum {string} */
+        CaptainJoinStatus: "new" | "contacted" | "eligible_for_onboarding" | "rejected" | "archived";
+        /** @enum {string} */
+        CaptainJoinContactChannel: "phone" | "whatsapp" | "sms";
+        /** @enum {string} */
+        CaptainJoinContactOutcome: "answered" | "no_answer" | "invalid_number" | "callback_requested";
+        /** @enum {string} */
+        CaptainJoinDecision: "eligible_for_onboarding" | "rejected" | "archived";
+        CaptainJoinContactAttempt: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            operatorPersonId: number;
+            channel: components["schemas"]["CaptainJoinContactChannel"];
+            outcome: components["schemas"]["CaptainJoinContactOutcome"];
+            note: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CaptainJoinRequest: {
+            /** Format: int64 */
+            id: number;
+            fullName: string;
+            phone: string;
+            city: string;
+            vehicleType: components["schemas"]["CaptainJoinVehicleType"];
+            experienceNote: string | null;
+            purposeAcknowledged: boolean;
+            status: components["schemas"]["CaptainJoinStatus"];
+            revision: number;
+            /** Format: int64 */
+            decidedByPersonId: number | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+            decisionNote: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            contactAttempts: components["schemas"]["CaptainJoinContactAttempt"][];
+        };
+        CaptainJoinReceipt: {
+            /** Format: int64 */
+            id: number;
+            status: components["schemas"]["CaptainJoinStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** @enum {string} */
+            nextStep: "awaiting_operations_review";
+        };
+        SubmitCaptainJoinRequestBody: {
+            /** Format: uuid */
+            requestId: string;
+            fullName: string;
+            phone: string;
+            city: string;
+            vehicleType: components["schemas"]["CaptainJoinVehicleType"];
+            experienceNote?: string;
+            purposeAcknowledged: boolean;
+        };
+        RecordCaptainJoinContactAttemptBody: {
+            expectedRevision: number;
+            channel: components["schemas"]["CaptainJoinContactChannel"];
+            outcome: components["schemas"]["CaptainJoinContactOutcome"];
+            note?: string;
+        };
+        DecideCaptainJoinRequestBody: {
+            expectedRevision: number;
+            decision: components["schemas"]["CaptainJoinDecision"];
+            note?: string;
+        };
+        /** @enum {string} */
+        DiscoveryReelOrigin: "operator" | "merchant";
+        /** @enum {string} */
+        DiscoveryReelTargetType: "store" | "product" | "offer";
+        /** @enum {string} */
+        DiscoveryReelStatus: "draft" | "pending_review" | "published" | "rejected" | "taken_down";
+        /** @enum {string} */
+        DiscoveryReelReviewAction: "publish" | "reject" | "take_down" | "update_placement";
+        PublicDiscoveryReel: {
+            /** Format: int64 */
+            id: number;
+            origin: components["schemas"]["DiscoveryReelOrigin"];
+            /** Format: int64 */
+            storeId: number;
+            storeName: string;
+            targetType: components["schemas"]["DiscoveryReelTargetType"];
+            /** Format: int64 */
+            targetId: number;
+            title: string;
+            description: string | null;
+            videoSha256: string;
+            coverSha256: string | null;
+            status: components["schemas"]["DiscoveryReelStatus"];
+            sortOrder: number;
+            /** Format: date-time */
+            startsAt: string | null;
+            /** Format: date-time */
+            endsAt: string | null;
+            /** Format: date-time */
+            publishedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ManagedDiscoveryReel: {
+            /** Format: int64 */
+            id: number;
+            origin: components["schemas"]["DiscoveryReelOrigin"];
+            /** Format: int64 */
+            storeId: number;
+            storeName: string;
+            targetType: components["schemas"]["DiscoveryReelTargetType"];
+            /** Format: int64 */
+            targetId: number;
+            title: string;
+            description: string | null;
+            videoSha256: string;
+            coverSha256: string | null;
+            status: components["schemas"]["DiscoveryReelStatus"];
+            sortOrder: number;
+            /** Format: date-time */
+            startsAt: string | null;
+            /** Format: date-time */
+            endsAt: string | null;
+            /** Format: date-time */
+            publishedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            rightsReference: string;
+            rightsConfirmed: boolean;
+            /** Format: int64 */
+            submittedByPersonId: number;
+            /** Format: int64 */
+            reviewedByPersonId: number | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            reviewNote: string | null;
+            revision: number;
+            destinationEligible: boolean;
+        };
+        CreateOperatorReelBody: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            storeId: number;
+            targetType: components["schemas"]["DiscoveryReelTargetType"];
+            /** Format: int64 */
+            targetId: number;
+            title: string;
+            description?: string;
+            videoBase64: string;
+            coverBase64?: string;
+            rightsReference: string;
+            rightsConfirmed: boolean;
+            sortOrder: number;
+            /** Format: date-time */
+            startsAt?: string | null;
+            /** Format: date-time */
+            endsAt?: string | null;
+            publish: boolean;
+        };
+        ReviewOperatorReelBody: {
+            expectedRevision: number;
+            action: components["schemas"]["DiscoveryReelReviewAction"];
+            note?: string;
+            sortOrder?: number;
+            /** Format: date-time */
+            startsAt?: string | null;
+            /** Format: date-time */
+            endsAt?: string | null;
+        };
+        SubmitStoreReelBody: {
+            /** Format: uuid */
+            requestId: string;
+            targetType: components["schemas"]["DiscoveryReelTargetType"];
+            /** Format: int64 */
+            targetId: number;
+            title: string;
+            description?: string;
+            videoBase64: string;
+            coverBase64?: string;
+            rightsReference: string;
+            rightsConfirmed: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -12754,6 +15028,261 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    ReadOperatorSupportResponsibility: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Support result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportResponsibilityPage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    RecordOperatorSupportResponsibility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportResponsibilityCommand"];
+            };
+        };
+        responses: {
+            /** @description Support result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportResponsibilityReview"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListOperatorSupportResponsibilityQueue: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Support result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportResponsibilityQueue"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     GetStorePrivateVariantImage: {
         parameters: {
             query?: never;
@@ -13767,12 +16296,7 @@ export interface operations {
     };
     GetStoreAvailability: {
         parameters: {
-            query?: {
-                /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
-                includeServiceAreas?: boolean;
-                /** @description Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response. */
-                includeDeliverySources?: boolean;
-            };
+            query?: never;
             header?: never;
             path: {
                 id: number;
@@ -13845,12 +16369,7 @@ export interface operations {
     };
     SetStoreAvailability: {
         parameters: {
-            query?: {
-                /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
-                includeServiceAreas?: boolean;
-                /** @description Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response. */
-                includeDeliverySources?: boolean;
-            };
+            query?: never;
             header?: never;
             path: {
                 id: number;
@@ -14073,18 +16592,9 @@ export interface operations {
             };
         };
     };
-    ListPublishedStores: {
+    ListDiscoverableStores: {
         parameters: {
-            query?: {
-                /** @description Opt in to the current Store publication time; omission preserves the legacy response. */
-                includePublicationTime?: boolean;
-                /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
-                includeServiceAreas?: boolean;
-                /** @description Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response. */
-                includeDeliverySources?: boolean;
-                /** @description Include the explicitly published Store address point when available. */
-                includeDiscoveryLocation?: boolean;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -14115,17 +16625,7 @@ export interface operations {
     };
     GetPublishedStore: {
         parameters: {
-            query?: {
-                /** @description Opt in to the current Store publication time; omission preserves the legacy response. */
-                includePublicationTime?: boolean;
-                /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
-                includeServiceAreas?: boolean;
-                /** @description Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response. */
-                includeDeliverySources?: boolean;
-                includePickupLocations?: boolean;
-                /** @description Include the explicitly published Store address point when available. */
-                includeDiscoveryLocation?: boolean;
-            };
+            query?: never;
             header?: never;
             path: {
                 id: number;
@@ -14410,6 +16910,174 @@ export interface operations {
             };
         };
     };
+    GetStoreOfferAllergens: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Opaque identity context for matching in-memory requests after focus changes. Never authorizes access. */
+                "X-Merchant-Context"?: string;
+            };
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferAllergenState"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Identity is not linked or the session context is invalid */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    SaveStoreOfferAllergens: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Opaque identity context for matching in-memory requests after focus changes. Never authorizes access. */
+                "X-Merchant-Context"?: string;
+            };
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveOfferAllergensInput"];
+            };
+        };
+        responses: {
+            /** @description Result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferAllergenReceipt"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Identity is not linked or the session context is invalid */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     UpdateStoreItem: {
         parameters: {
             query?: never;
@@ -14504,15 +17172,13 @@ export interface operations {
     ListPublicStoreItems: {
         parameters: {
             query?: {
-                /** @description Include eligible branch amounts and the unlocated amount. stockQty is the largest amount at one location, never a sum. */
-                includePickupStock?: boolean;
-                /** @description Optional Arabic-aware offer search. Results are ranked by exact ID, title and token matches. */
+                /** @description Optional Arabic-aware offer search. Results are ranked by exact ID, title and token matches. Stock includes eligible pickup locations and central stock. stockQty is the largest amount at one location. */
                 q?: string;
-                /** @description Return only these up to 50 distinct comma-separated positive offer IDs, in ascending order. Requires includePickupStock and no search or cursor. */
+                /** @description Return only these up to 50 distinct comma-separated positive offer IDs, in ascending order. Requires no search or cursor. */
                 itemIds?: string;
-                /** @description Return up to 24 eligible offers after this ID in ascending ID order. Requires includePickupStock and an empty search. */
+                /** @description Return up to 24 eligible offers after this ID in ascending ID order. Requires an empty search. */
                 afterId?: number;
-                /** @description Return saleable offers of the anchor's explicit shared product in this Store. Requires includePickupStock and afterId, without search or itemIds. The first page always includes the anchor. For the next cursor use the greatest returned ID other than the anchor. An unavailable anchor returns 404. */
+                /** @description Return saleable offers of the anchor's explicit shared product in this Store. Requires afterId, without search or itemIds. The first page always includes the anchor. For the next cursor use the greatest returned ID other than the anchor. An unavailable anchor returns 404. */
                 relatedTo?: number;
             };
             header?: never;
@@ -15087,80 +17753,6 @@ export interface operations {
             };
             /** @description Authenticated identity has no local mapping */
             403: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Dependency unavailable; no protected data returned */
-            503: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    GetCheckoutAttempt: {
-        parameters: {
-            query?: {
-                /** @description Opt in to reviewed handover, delivery source and destination. By default, return the legacy checkout identity and items without those fields. A projected review cannot be used to reserve an order with different terms. */
-                includeHandover?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Active reviewed checkout intent in the requested representation */
-            200: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReviewedCheckoutInput"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Missing, invalid, expired or revoked session */
-            401: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Authenticated identity has no local mapping */
-            403: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description No active checkout attempt for this Person */
-            404: {
                 headers: {
                     "Cache-Control"?: "no-store";
                     [name: string]: unknown;
@@ -17866,171 +20458,6 @@ export interface operations {
             };
         };
     };
-    CreateSharedStoreOffer: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Opaque identity context for matching in-memory requests after focus changes. Never authorizes access. */
-                "X-Merchant-Context"?: string;
-            };
-            path: {
-                id: number;
-                itemId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateSharedOfferInput"];
-            };
-        };
-        responses: {
-            /** @description Immutable shared offer creation receipt */
-            200: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SharedOfferReceipt"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Missing, invalid, expired or revoked session */
-            401: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Authenticated identity has no local mapping or invalid browser origin */
-            403: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Store absent or not owned */
-            404: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Source revision changed or request already used for different input */
-            409: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Dependency unavailable; no protected data returned */
-            503: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    GetStoreItemCreationReceipt: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-                requestId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Original private catalogue creation receipt */
-            200: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CatalogItemCreationReceipt"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Missing, invalid, expired or revoked session */
-            401: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Authenticated identity has no local mapping */
-            403: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Receipt absent or Store not owned */
-            404: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Dependency unavailable; no protected data returned */
-            503: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
     ListActiveServiceAreas: {
         parameters: {
             query?: never;
@@ -19162,8 +21589,6 @@ export interface operations {
                 includeAttestation?: boolean;
                 /** @description Include validated captured coupon evidence and an explicit projection marker. */
                 includeCoupon?: boolean;
-                /** @description Include measured lines with their complete physical and price snapshot. Legacy readers omit measured lines. */
-                includeMeasured?: boolean;
             };
             header?: never;
             path?: never;
@@ -20522,9 +22947,252 @@ export interface operations {
             };
         };
     };
+    PrepareCustomerProductReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductReportPreparation"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    CreateCustomerProductReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductReportCreate"];
+            };
+        };
+        responses: {
+            /** @description Result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportCase"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ReadCustomerProductReportRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportCase"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     ListCustomerSupportCases: {
         parameters: {
             query?: {
+                /** @description Exact order ID */
+                orderId?: number;
                 /** @description Exclusive latest message ID for activity ordering */
                 before?: number;
             };
@@ -23256,6 +25924,80 @@ export interface operations {
             };
         };
     };
+    GetOwnerBarcodeLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current authorized Store Offer label */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerBarcodeLabel"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid identity or session context */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     GetOwnerGTIN: {
         parameters: {
             query?: never;
@@ -23429,6 +26171,60 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    GetPublicOfferAllergens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicOfferAllergenDetail"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
         };
     };
@@ -25332,290 +28128,6 @@ export interface operations {
             };
         };
     };
-    GetCaptainVehicle: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Vehicle profile */
-            200: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CaptainVehicle"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description No vehicle registered */
-            404: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Dependency unavailable */
-            503: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    UpsertCaptainVehicle: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpsertCaptainVehicleInput"];
-            };
-        };
-        responses: {
-            /** @description Saved vehicle profile */
-            200: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CaptainVehicle"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not an active Captain */
-            404: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Revision conflict */
-            409: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Dependency unavailable */
-            503: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    ListOperatorVehicles: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Fleet vehicles */
-            200: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OperatorCaptainVehicle"][];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Operator role required */
-            403: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Dependency unavailable */
-            503: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    ReviewOperatorVehicle: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                personId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReviewCaptainVehicleInput"];
-            };
-        };
-        responses: {
-            /** @description Reviewed vehicle */
-            200: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OperatorCaptainVehicle"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Operator role required */
-            403: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Vehicle absent */
-            404: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Revision conflict */
-            409: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Dependency unavailable */
-            503: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
     ListCustomerParcels: {
         parameters: {
             query?: never;
@@ -27471,257 +29983,7 @@ export interface operations {
             };
         };
     };
-    ListCaptainVehicleDocuments: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Captain vehicle qualification documents */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CaptainVehicleDocument"][];
-                };
-            };
-            /** @description Unauthenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not a captain */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Service unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    UpsertCaptainVehicleDocument: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpsertCaptainVehicleDocumentInput"];
-            };
-        };
-        responses: {
-            /** @description Saved vehicle qualification document */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CaptainVehicleDocument"];
-                };
-            };
-            /** @description Invalid input or missing vehicle */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unauthenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not an active captain */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Revision conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Service unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    ListOperatorVehicleDocumentContexts: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Vehicle identities and qualification documents from the same snapshot */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OperatorVehicleDocumentContext"][];
-                };
-            };
-            /** @description Unauthenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Operator role required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Service unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    ListOperatorVehicleDocuments: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description All captain vehicle qualification documents */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CaptainVehicleDocument"][];
-                };
-            };
-            /** @description Unauthenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Operator role required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Service unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    ReviewOperatorVehicleDocument: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                personId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReviewCaptainVehicleDocumentInput"];
-            };
-        };
-        responses: {
-            /** @description Reviewed vehicle qualification document */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CaptainVehicleDocument"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unauthenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Operator role required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Document not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Revision conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Service unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    ListOperatorSharedVariantStores: {
+    ListOperatorVariantStores: {
         parameters: {
             query: {
                 after: number;
@@ -27741,7 +30003,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SharedCatalogueStore"][];
+                    "application/json": components["schemas"]["CatalogueStore"][];
                 };
             };
             /** @description Invalid input */
@@ -27800,7 +30062,7 @@ export interface operations {
             };
         };
     };
-    UpdateOperatorSharedVariant: {
+    UpdateOperatorVariant: {
         parameters: {
             query?: never;
             header?: never;
@@ -27811,7 +30073,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SharedCatalogueVariantUpdateInput"];
+                "application/json": components["schemas"]["CatalogueVariantUpdateInput"];
             };
         };
         responses: {
@@ -27822,7 +30084,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SharedCatalogueVariant"];
+                    "application/json": components["schemas"]["CatalogueVariant"];
                 };
             };
             /** @description Invalid input */
@@ -27881,7 +30143,7 @@ export interface operations {
             };
         };
     };
-    GetOperatorSharedVariantImage: {
+    GetOperatorVariantImage: {
         parameters: {
             query?: never;
             header?: never;
@@ -27938,7 +30200,7 @@ export interface operations {
             };
         };
     };
-    SetOperatorSharedVariantImage: {
+    SetOperatorVariantImage: {
         parameters: {
             query?: never;
             header?: never;
@@ -27999,16 +30261,18 @@ export interface operations {
             };
         };
     };
-    ListOperatorLegacyCatalogue: {
+    ReviewOperatorCatalogue: {
         parameters: {
-            query: {
-                after: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogueReviewInput"];
+            };
+        };
         responses: {
             /** @description Catalogue result */
             200: {
@@ -28017,7 +30281,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OperatorLegacyCataloguePage"];
+                    "application/json": components["schemas"]["CatalogueReviewPage"];
                 };
             };
             /** @description Invalid input */
@@ -28076,177 +30340,7 @@ export interface operations {
             };
         };
     };
-    OperatorLinkSharedIdentity: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                storeId: number;
-                itemId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SharedCatalogueLinkInput"];
-            };
-        };
-        responses: {
-            /** @description Catalog item updated or replayed */
-            200: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** Format: int64 */
-                        itemId: number;
-                    };
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Missing, invalid, expired or revoked session */
-            401: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Authenticated identity has no local mapping or invalid browser origin */
-            403: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Store or item absent or not owned */
-            404: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Stale revision */
-            409: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Dependency unavailable; no protected data returned */
-            503: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    ReviewOperatorSharedCatalogue: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SharedCatalogueReviewInput"];
-            };
-        };
-        responses: {
-            /** @description Catalogue result */
-            200: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SharedCatalogueReviewPage"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Access denied */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unavailable */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Conflicting intent */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Dependency unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    ListOperatorSharedCatalogue: {
+    ListOperatorCatalogue: {
         parameters: {
             query: {
                 q: string;
@@ -28265,7 +30359,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SharedCataloguePage"];
+                    "application/json": components["schemas"]["CataloguePage"];
                 };
             };
             /** @description Invalid input */
@@ -28324,7 +30418,7 @@ export interface operations {
             };
         };
     };
-    CreateOperatorSharedProduct: {
+    CreateOperatorPublicProduct: {
         parameters: {
             query?: never;
             header?: never;
@@ -28333,7 +30427,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SharedCatalogueProductInput"];
+                "application/json": components["schemas"]["CatalogueProductInput"];
             };
         };
         responses: {
@@ -28344,7 +30438,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SharedCatalogueVariant"];
+                    "application/json": components["schemas"]["CatalogueVariant"];
                 };
             };
             /** @description Invalid input */
@@ -28403,7 +30497,7 @@ export interface operations {
             };
         };
     };
-    AddOperatorSharedVariant: {
+    AddOperatorVariant: {
         parameters: {
             query?: never;
             header?: never;
@@ -28414,7 +30508,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SharedCatalogueAddVariantInput"];
+                "application/json": components["schemas"]["CatalogueAddVariantInput"];
             };
         };
         responses: {
@@ -28425,7 +30519,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SharedCatalogueVariant"];
+                    "application/json": components["schemas"]["CatalogueVariant"];
                 };
             };
             /** @description Invalid input */
@@ -28484,7 +30578,7 @@ export interface operations {
             };
         };
     };
-    UpdateOperatorSharedProduct: {
+    UpdateOperatorPublicProduct: {
         parameters: {
             query?: never;
             header?: never;
@@ -28495,7 +30589,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SharedCatalogueUpdateInput"];
+                "application/json": components["schemas"]["CatalogueUpdateInput"];
             };
         };
         responses: {
@@ -28506,7 +30600,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SharedCatalogueRevision"];
+                    "application/json": components["schemas"]["CatalogueRevision"];
                 };
             };
             /** @description Invalid input */
@@ -28565,7 +30659,7 @@ export interface operations {
             };
         };
     };
-    ListStoreSharedCatalogue: {
+    ListStoreCatalogue: {
         parameters: {
             query: {
                 q: string;
@@ -28586,7 +30680,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SharedCataloguePage"];
+                    "application/json": components["schemas"]["CataloguePage"];
                 };
             };
             /** @description Invalid input */
@@ -28645,7 +30739,7 @@ export interface operations {
             };
         };
     };
-    CreateStoreSharedCatalogueOffer: {
+    CreateStoreCatalogueOffer: {
         parameters: {
             query?: never;
             header?: never;
@@ -28656,7 +30750,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SharedCatalogueOfferInput"];
+                "application/json": components["schemas"]["CatalogueOfferInput"];
             };
         };
         responses: {
@@ -28667,7 +30761,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SharedCatalogueOfferReceipt"];
+                    "application/json": components["schemas"]["CatalogueOfferReceipt"];
                 };
             };
             /** @description Invalid input */
@@ -28886,6 +30980,176 @@ export interface operations {
             };
         };
     };
+    ListOperatorProductReports: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductReportPage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ReviewOperatorProductReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductReportDecision"];
+            };
+        };
+        responses: {
+            /** @description Result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductReportReview"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     ListOperatorCatalogueProposals: {
         parameters: {
             query: {
@@ -29066,7 +31330,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SharedCataloguePage"];
+                    "application/json": components["schemas"]["CataloguePage"];
                 };
             };
             /** @description Invalid input */
@@ -31202,20 +33466,8 @@ export interface operations {
                         name: string;
                         components: {
                             quantity: number;
-                            offer: {
-                                /** Format: int64 */
-                                id: number;
-                                /** Format: int64 */
-                                storeId: number;
-                                title: string;
-                                unit: string;
-                                /** Format: int64 */
-                                priceMinor: number;
-                                currency: string;
-                                stockQty: number;
-                            };
+                            offer: components["schemas"]["PublicCatalogItem"];
                         }[];
-                        maxBundles: number;
                     }[];
                 };
             };
@@ -32881,234 +35133,6 @@ export interface operations {
             };
         };
     };
-    ListCaptainVehicleSafetyHolds: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehicleSafetyHold"][];
-                };
-            };
-            /** @description Unauthenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Captain not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Service unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    ListOperatorVehicleSafetyHolds: {
-        parameters: {
-            query?: {
-                /** @description Optional captain person ID filter. */
-                captainPersonId?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehicleSafetyHold"][];
-                };
-            };
-            /** @description Invalid captain filter */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unauthenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not authorized */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Service unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    PlaceOperatorVehicleSafetyHold: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                personId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PlaceVehicleSafetyHoldInput"];
-            };
-        };
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehicleSafetyHold"];
-                };
-            };
-            /** @description Invalid safety hold request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unauthenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not authorized */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Vehicle not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Revision, idempotency, or active hold conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Service unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    ReleaseOperatorVehicleSafetyHold: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                holdId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReleaseVehicleSafetyHoldInput"];
-            };
-        };
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehicleSafetyHold"];
-                };
-            };
-            /** @description Invalid release request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unauthenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not authorized */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Safety hold or vehicle not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Revision, idempotency, or already-released conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Service unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     ListStoreBthwaniCandidates: {
         parameters: {
             query?: never;
@@ -33521,180 +35545,6 @@ export interface operations {
                 };
             };
             /** @description Service unavailable */
-            503: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    ApproveCustomerRideFare: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ApproveRideFareInput"];
-            };
-        };
-        responses: {
-            /** @description Updated ride */
-            200: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Ride"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Revision conflict */
-            409: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Dependency unavailable */
-            503: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    QuoteOperatorRide: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OperatorQuoteRideInput"];
-            };
-        };
-        responses: {
-            /** @description Updated ride */
-            200: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Ride"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Revision conflict */
-            409: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Dependency unavailable */
             503: {
                 headers: {
                     "Cache-Control"?: "no-store";
@@ -36246,172 +38096,6 @@ export interface operations {
             };
         };
     };
-    ListLegacyCaptainPay: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Unresolved legacy Captain assignments */
-            200: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SyntheticCaptainLegacyPayCandidate"][];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Valid session required */
-            401: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Active authorized role required */
-            403: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Account unavailable */
-            404: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Conflicting request */
-            409: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Service unavailable */
-            503: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    ResolveLegacyCaptainPay: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SyntheticCaptainLegacyPayInput"];
-            };
-        };
-        responses: {
-            /** @description Approved synthetic platform funded policy */
-            200: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SyntheticCaptainLegacyPayResolution"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Valid session required */
-            401: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Active authorized role required */
-            403: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Account unavailable */
-            404: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Conflicting request */
-            409: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Service unavailable */
-            503: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
     GetCaptainEarning: {
         parameters: {
             query?: never;
@@ -36514,89 +38198,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OperatorSyntheticCaptainEarningReceipt"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Valid session required */
-            401: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Active authorized role required */
-            403: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Account unavailable */
-            404: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Conflicting request */
-            409: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Service unavailable */
-            503: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    GetOperatorLegacyCaptainPay: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                orderId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Unresolved legacy Captain assignments */
-            200: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SyntheticCaptainLegacyPayCandidate"];
                 };
             };
             /** @description Invalid input */
@@ -38759,7 +40360,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SharedCatalogueRevision"];
+                    "application/json": components["schemas"]["CatalogueRevision"];
                 };
             };
             /** @description Invalid input */
@@ -39618,7 +41219,7 @@ export interface operations {
             };
         };
     };
-    SearchMarketplaceOffers: {
+    SearchDiscoveryOffers: {
         parameters: {
             query: {
                 /** @description Arabic-aware product search query across published marketplace stores. */
@@ -39638,7 +41239,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicCatalogItem"][];
+                    "application/json": components["schemas"]["DiscoveryOffer"][];
                 };
             };
             /** @description Invalid search query or offset */
@@ -39661,7 +41262,7 @@ export interface operations {
             };
         };
     };
-    SearchMarketplaceBarcode: {
+    SearchDiscoveryBarcode: {
         parameters: {
             query: {
                 gtin: string;
@@ -39760,7 +41361,7 @@ export interface operations {
             };
         };
     };
-    ReviewMarketplaceBasket: {
+    ReviewBasket: {
         parameters: {
             query?: never;
             header?: never;
@@ -39781,7 +41382,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MarketplaceBasketReview"];
+                    "application/json": components["schemas"]["BasketReview"];
                 };
             };
             /** @description Invalid lines or cursor */
@@ -39814,7 +41415,7 @@ export interface operations {
             };
         };
     };
-    CompareMarketplaceBasket: {
+    CompareBasket: {
         parameters: {
             query?: never;
             header?: never;
@@ -41843,83 +43444,6 @@ export interface operations {
             };
         };
     };
-    ReconcileLegacyVehicleHold: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                holdId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReconcileLegacyVehicleHoldInput"];
-            };
-        };
-        responses: {
-            /** @description Authorized result */
-            200: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LegacyVehicleHoldBinding"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not authorized */
-            403: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description State changed */
-            409: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unavailable */
-            503: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
     GetCaptainVehicleServicePolicy: {
         parameters: {
             query?: never;
@@ -42804,7 +44328,7 @@ export interface operations {
             };
         };
     };
-    SearchMarketplaceVariableBarcode: {
+    SearchDiscoveryVariableBarcode: {
         parameters: {
             query: {
                 gtin: string;
@@ -45130,136 +46654,6 @@ export interface operations {
             };
         };
     };
-    ListOperatorShoppingLegacyGroups: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Authorized shopping result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShoppingLegacyGroup"][];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description State changed */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    ResolveOperatorShoppingLegacyGroup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ShoppingLegacyResolveInput"];
-            };
-        };
-        responses: {
-            /** @description Authorized shopping result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShoppingGroupMutation"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description State changed */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     ListOperatorShoppingGroupReadyRequests: {
         parameters: {
             query?: {
@@ -45342,74 +46736,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShoppingGroupHubPage"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description State changed */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    ConfirmCustomerLegacyShoppingDelivery: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ShoppingGroupActionInput"];
-            };
-        };
-        responses: {
-            /** @description Authorized shopping result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShoppingGroupMutation"];
                 };
             };
             /** @description Invalid input */
@@ -45946,7 +47272,7 @@ export interface operations {
             };
         };
     };
-    BrowseMarketplaceCategoryOffers: {
+    BrowseDiscoveryCategoryOffers: {
         parameters: {
             query: {
                 categoryId: number;
@@ -45965,7 +47291,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicCatalogItem"][];
+                    "application/json": components["schemas"]["DiscoveryOffer"][];
                 };
             };
             /** @description Invalid search query or offset */
@@ -48111,6 +49437,7208 @@ export interface operations {
                 content?: never;
             };
             /** @description Revision conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListDeliveryStudyStores: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Study result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryStudyStore"][];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not authorized */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Study record not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Revision or lifecycle conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListDeliveryStudyPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Study result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryStudyOffer"][];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not authorized */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Study record not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Revision or lifecycle conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListOperatorDeliveryStudyPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Study result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryStudyPlan"][];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not authorized */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Study record not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Revision or lifecycle conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UpdateDeliveryStudyPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryStudyPlanUpdate"];
+            };
+        };
+        responses: {
+            /** @description Study result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryStudyPlan"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not authorized */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Study record not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Revision or lifecycle conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetDeliveryStudySubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Study result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryStudySubscription"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not authorized */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Study record not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Revision or lifecycle conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StartDeliveryStudySubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryStudySubscribe"];
+            };
+        };
+        responses: {
+            /** @description Study result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryStudySubscription"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not authorized */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Study record not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Revision or lifecycle conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CancelDeliveryStudySubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Study result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryStudySubscription"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not authorized */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Study record not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Revision or lifecycle conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EvaluateDeliveryStudyScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryStudyScenario"];
+            };
+        };
+        responses: {
+            /** @description Study result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryStudyScenarioResult"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not authorized */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Study record not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Revision or lifecycle conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetOperatorStoreDiscoveryLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published Store location and optional pending Operator-review update */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreDiscoveryLocation"];
+                };
+            };
+            /** @description Invalid identifier */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Store not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReviewOperatorStoreDiscoveryLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreDiscoveryLocationReviewInput"];
+            };
+        };
+        responses: {
+            /** @description Updated published Store location after Operator review */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreDiscoveryLocation"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Store not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Revision conflict or no pending location update */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetShoppingLists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current shopping lists */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingLists"];
+                };
+            };
+            /** @description Invalid shopping list document */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Linked Customer account unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Shopping list revision changed */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    SaveShoppingLists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingLists"];
+            };
+        };
+        responses: {
+            /** @description Saved shopping lists and updated revision */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingLists"];
+                };
+            };
+            /** @description Invalid shopping list document */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Linked Customer account unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Shopping list revision changed */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetOfferAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Support result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferAlert"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    SaveOfferAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Support result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferAlert"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    RemoveOfferAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Support result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferAlert"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ReadOfferAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Support result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferAlert"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListOfferAlerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Support result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferAlertList"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetOfferPriceAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Support result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferPriceAlert"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    SaveOfferPriceAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Support result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferPriceAlert"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    RemoveOfferPriceAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Support result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferPriceAlert"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ReadOfferPriceAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Support result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferPriceAlert"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListOfferPriceAlerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Support result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferPriceAlertList"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetCustomerNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current customer notification preferences */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerNotificationPreferences"];
+                };
+            };
+        };
+    };
+    UpdateCustomerNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerNotificationPreferences"];
+            };
+        };
+        responses: {
+            /** @description Current customer notification preferences */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerNotificationPreferences"];
+                };
+            };
+        };
+    };
+    GetStoreOfferFollow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current authorized notification state */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreOfferFollow"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    FollowStoreOffers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current authorized notification state */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreOfferFollow"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    UnfollowStoreOffers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current authorized notification state */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreOfferFollow"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListFollowedOfferStores: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current authorized notification state */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowedOfferStoreList"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListStoreOfferInbox: {
+        parameters: {
+            query?: {
+                /** @description Item ID of the last displayed delivered message in this Customer’s inbox. */
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current authorized notification state */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreOfferInboxPage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ReadStoreOfferMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current authorized notification state */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreOfferMessage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListPublicStorePages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current Store page data */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorePageList"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListOwnedStorePages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current Store page data */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorePageList"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Identity not linked */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ChangeOwnedStorePage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                kind: components["schemas"]["StorePageKind"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorePageChange"];
+            };
+        };
+        responses: {
+            /** @description Current Store page data */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorePage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Identity not linked */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision or request conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListOwnedStorePageHistory: {
+        parameters: {
+            query?: {
+                beforeRevision?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+                kind: components["schemas"]["StorePageKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current Store page data */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorePageHistory"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Identity not linked */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetStoreItemReorderLocations: {
+        parameters: {
+            query?: {
+                after?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current authorized state */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReorderLocations"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid identity or session context */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetStoreItemReorderThreshold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+                stockId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current authorized state */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReorderThresholdState"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid identity or session context */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    SetStoreItemReorderThreshold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+                stockId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetReorderThresholdInput"];
+            };
+        };
+        responses: {
+            /** @description Current authorized state */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReorderThresholdState"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid identity or session context */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListStoreReorderAlerts: {
+        parameters: {
+            query?: {
+                before?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current authorized state */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReorderAlertPage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid identity or session context */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ReadStoreReorderAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                alertId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current authorized state */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReorderAlert"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid identity or session context */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListStoreItemStockShipmentDiscrepancies: {
+        parameters: {
+            query?: {
+                before?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+                shipmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recorded shipment discrepancies */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockShipmentDiscrepancy"][];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflicting state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Outcome unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReportStoreItemStockShipmentDiscrepancy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+                shipmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportStockShipmentDiscrepancyInput"];
+            };
+        };
+        responses: {
+            /** @description Recorded discrepancy awaiting review */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockShipmentDiscrepancy"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflicting state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Outcome unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReviewStoreItemStockShipmentDiscrepancy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+                shipmentId: string;
+                discrepancyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewStockShipmentDiscrepancyInput"];
+            };
+        };
+        responses: {
+            /** @description Reviewed shipment discrepancy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockShipmentDiscrepancy"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflicting state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Outcome unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListOperatorAccountingPeriods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Locked accounting periods */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingPeriod"][];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflicting state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Outcome unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LockOperatorAccountingPeriod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LockAccountingPeriodInput"];
+            };
+        };
+        responses: {
+            /** @description Locked accounting period */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingPeriod"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflicting state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Outcome unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListOperatorPeriodAdjustments: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Posted open-period adjustments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeriodAdjustment"][];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflicting state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Outcome unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PostOperatorPeriodAdjustment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostPeriodAdjustmentInput"];
+            };
+        };
+        responses: {
+            /** @description Posted open-period adjustment */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeriodAdjustment"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflicting state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Outcome unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListOperatorPeakDispatchCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Eligible Captains for peak-hour Operator assignment */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorPeakDispatchCandidates"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Order not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    AssignOperatorPeakDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorPeakAssignInput"];
+            };
+        };
+        responses: {
+            /** @description Order assigned to Captain under peak-hour Operator override */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorPeakAssignResult"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Order not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Assignment conflict or Captain ineligible */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Captain pay policy required */
+            422: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListServiceAreaGeofences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Service area geofences and base delivery fees */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceAreaGeofence"][];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    SetServiceAreaGeofence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetServiceAreaGeofenceInput"];
+            };
+        };
+        responses: {
+            /** @description Updated service area geofence */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceAreaGeofence"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service area not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ResolveDeliveryZone: {
+        parameters: {
+            query: {
+                lat: number;
+                lng: number;
+                cityId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resolved active delivery zones containing the coordinate */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryZoneResolution"];
+                };
+            };
+            /** @description Invalid coordinates */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListProviderReconciliationRuns: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recent daily payment provider reconciliation runs */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderReconciliationRun"][];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    RunProviderReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunProviderReconciliationInput"];
+            };
+        };
+        responses: {
+            /** @description Completed read-only provider reconciliation run */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderReconciliationRun"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    AcknowledgeProviderReconciliationDiscrepancy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcknowledgeReconciliationDiscrepancyInput"];
+            };
+        };
+        responses: {
+            /** @description Acknowledged discrepancy without mutating any balance */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderReconciliationDiscrepancy"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Discrepancy not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Already acknowledged with a different note */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListStoreDraftOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Store draft orders */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOrder"][];
+                };
+            };
+            /** @description Invalid store id */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store owner access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    CreateStoreDraftOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDraftOrderInput"];
+            };
+        };
+        responses: {
+            /** @description Created non-reserving draft order */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOrder"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store owner access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store or item not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    CancelStoreDraftOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                draftId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelDraftOrderInput"];
+            };
+        };
+        responses: {
+            /** @description Cancelled draft order */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOrder"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store owner access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Draft order not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Draft order cannot be cancelled */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetDraftOrderByToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Non-reserving draft order review link snapshot */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOrder"];
+                };
+            };
+            /** @description Invalid token */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Draft order not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ConfirmDraftOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmDraftOrderInput"];
+            };
+        };
+        responses: {
+            /** @description Draft order converted into a real order */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmDraftOrderResult"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Customer access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Draft order not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Draft expired, cancelled, or already converted */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListServiceSubscriptions: {
+        parameters: {
+            query?: {
+                before?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Service subscriptions with independent entitlement and invoice states */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceSubscription"][];
+                };
+            };
+            /** @description Invalid query */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    CreateServiceSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    /** @enum {string} */
+                    subscriberKind: "store" | "customer";
+                    /** Format: int64 */
+                    subscriberId: number;
+                    planCode: string;
+                    planLabel: string;
+                    currency: string;
+                    /** Format: int64 */
+                    priceMinor: number;
+                    gracePeriodDays?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Created service subscription */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceSubscription"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request identifier was used for a different subscription */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    MarkSubscriptionInvoicePastDue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    failureReason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated service subscription in announced grace period */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceSubscription"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invoice not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invoice state conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    MarkSubscriptionInvoicePaid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Updated service subscription with restored active entitlement */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceSubscription"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invoice not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invoice state conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    SuspendExpiredGraceSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Suspended service subscription after grace period expiry */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceSubscription"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Subscription not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Grace period not expired or revision conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetCaptainLocationFreshness: {
+        parameters: {
+            query?: {
+                thresholdMinutes?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Captain location freshness status */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainFreshnessStatus"];
+                };
+            };
+            /** @description Invalid query */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Captain account required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Captain profile not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    RecordCaptainLocationHeartbeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    latitude: number;
+                    longitude: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated Captain location freshness status */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainFreshnessStatus"];
+                };
+            };
+            /** @description Invalid coordinates */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Active Captain account required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Captain profile not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListStaleCaptains: {
+        parameters: {
+            query?: {
+                thresholdMinutes?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Available Captains with location freshness state */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainFreshnessStatus"][];
+                };
+            };
+            /** @description Invalid query */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    EvaluateStaleCaptains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    thresholdMinutes?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Stale Captain evaluation summary */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaleCaptainEvaluation"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListCaptainShifts: {
+        parameters: {
+            query?: {
+                captainId?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Captain shifts */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainShift"][];
+                };
+            };
+            /** @description Invalid query */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ScheduleCaptainShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    captainId: number;
+                    /** Format: date-time */
+                    startsAt: string;
+                    /** Format: date-time */
+                    endsAt: string;
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Scheduled Captain shift */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainShift"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Captain not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Inactive Captain or overlapping shift */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListMyCaptainShifts: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authenticated Captain shifts */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainShift"][];
+                };
+            };
+            /** @description Invalid query */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Captain access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    TransitionCaptainShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shiftId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                    /** @enum {string} */
+                    action: "start" | "complete" | "cancel";
+                };
+            };
+        };
+        responses: {
+            /** @description Updated Captain shift */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainShift"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not authorized for shift */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Shift not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision or state conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetOrderDispatchRadius: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current dispatch search radius state */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DispatchRadiusState"];
+                };
+            };
+            /** @description Invalid order id */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Search ring not initialized */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ExpandOrderDispatchRadius: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    originLatitude: number;
+                    originLongitude: number;
+                    baseRadiusMeters?: number;
+                    stepMeters?: number;
+                    maxRadiusMeters?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Expanded dispatch search radius state */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DispatchRadiusState"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Delivery not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Order not offered or max radius reached */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    EstimateRideFare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    pickupLatitude: number;
+                    pickupLongitude: number;
+                    dropoffLatitude: number;
+                    dropoffLongitude: number;
+                    /** @enum {string} */
+                    vehicleClass?: "economy" | "comfort" | "motorcycle";
+                };
+            };
+        };
+        responses: {
+            /** @description Transparent ride fare estimate breakdown */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RideFareEstimate"];
+                };
+            };
+            /** @description Invalid coordinates or vehicle class */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listCaptainAppeals: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Captain appeals page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainAppealPage"];
+                };
+            };
+            /** @description Invalid query parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    submitCaptainAppeal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitCaptainAppealRequest"];
+            };
+        };
+        responses: {
+            /** @description Submitted or replayed captain appeal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainAppeal"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict or duplicate active appeal */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listOperatorCaptainAppeals: {
+        parameters: {
+            query?: {
+                before?: number;
+                state?: components["schemas"]["CaptainAppealState"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Captain appeals queue */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainAppealPage"];
+                };
+            };
+            /** @description Invalid query parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    reviewOperatorCaptainAppeal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appealId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewCaptainAppealRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated captain appeal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainAppeal"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Appeal not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid state transition */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getStoreSmartCollection: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+                collectionKey: components["schemas"]["SmartCollectionKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dynamic smart collection */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SmartCollectionResponse"];
+                };
+            };
+            /** @description Invalid parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewDeliveryStudyOrderFee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryStudyOrderFeeRequest"];
+            };
+        };
+        responses: {
+            /** @description Synthetic delivery fee calculation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryStudyOrderFeeResult"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    spinDeliveryStudyWheel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Synthetic prize wheel result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryStudyWheelSpinResult"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Already spun or synthetic budget exhausted */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetCustomerCaptainTip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "delivery" | "ride";
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized Captain tip context */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainTipContext"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GiveCustomerCaptainTip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "delivery" | "ride";
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptainTipCreate"];
+            };
+        };
+        responses: {
+            /** @description Authorized Captain tip context */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainTipContext"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    SubmitCaptainRideOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitRideFareOfferInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized ride fare result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RideFareOffer"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListCustomerRideOffers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized ride fare result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RideFareOffers"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    SelectCustomerRideOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SelectRideFareOfferInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized ride fare result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ride"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    SetCustomerRideAutoFare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RideAutoFareInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized ride fare result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RideFareOffers"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListCaptainJoinRequests: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["CaptainJoinStatus"];
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Captain joining interest requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainJoinRequest"][];
+                };
+            };
+            /** @description Invalid filter or limit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SubmitCaptainJoinRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitCaptainJoinRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Captain joining interest receipt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainJoinReceipt"];
+                };
+            };
+            /** @description Invalid input or missing purpose acknowledgement */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request identifier already used with different details */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RecordCaptainJoinContactAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                joinRequestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordCaptainJoinContactAttemptBody"];
+            };
+        };
+        responses: {
+            /** @description Updated Captain joining interest request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainJoinRequest"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stale revision */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DecideCaptainJoinRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                joinRequestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideCaptainJoinRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Updated Captain joining interest request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainJoinRequest"];
+                };
+            };
+            /** @description Invalid input or missing rejection reason */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stale revision */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListPublishedReels: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published eligible Discovery Reels */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicDiscoveryReel"][];
+                };
+            };
+            /** @description Invalid limit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetPublishedReelVideo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                digest: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published reel MP4 video */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp4": string;
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found or ineligible */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetPublishedReelCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                digest: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published reel cover image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found or ineligible */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListOperatorReels: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["DiscoveryReelStatus"];
+                before?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Managed Discovery Reels */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedDiscoveryReel"][];
+                };
+            };
+            /** @description Invalid filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateOperatorReel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOperatorReelBody"];
+            };
+        };
+        responses: {
+            /** @description Created Discovery Reel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedDiscoveryReel"];
+                };
+            };
+            /** @description Invalid input or media */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Store not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict or ineligible destination */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReviewOperatorReel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewOperatorReelBody"];
+            };
+        };
+        responses: {
+            /** @description Updated Discovery Reel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedDiscoveryReel"];
+                };
+            };
+            /** @description Invalid input or missing rejection note */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stale revision or ineligible destination */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetOperatorReelVideo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                digest: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Private operator preview MP4 video */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp4": string;
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetOperatorReelCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                digest: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Private operator preview cover image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListStoreReels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Store Discovery Reels */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedDiscoveryReel"][];
+                };
+            };
+            /** @description Invalid store id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SubmitStoreReel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitStoreReelBody"];
+            };
+        };
+        responses: {
+            /** @description Submitted Discovery Reel pending review */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedDiscoveryReel"];
+                };
+            };
+            /** @description Invalid input or media */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
             409: {
                 headers: {
                     [name: string]: unknown;

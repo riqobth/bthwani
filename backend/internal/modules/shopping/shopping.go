@@ -25,8 +25,6 @@ const (
 	StateDelivered               State = "delivered"
 	StateDeliveryUnverified      State = "delivery_unverified"
 	StateGroupUnverified         State = "group_assignment_unverified"
-	StateLegacyDeliveryConfirmed State = "legacy_delivery_confirmed"
-	StateLegacyHubUnverified     State = "legacy_hub_unverified"
 	StateCancelled               State = "cancelled"
 )
 

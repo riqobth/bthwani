@@ -3,7 +3,7 @@ import {useState} from 'react';
 import type {ColumnsType} from 'antd/es/table';
 import {formatMoney} from '@bthwani/api-client';
 import type {LedgerAccount,LedgerEntrySummary} from '@bthwani/api-client';
-import {matchesOperatorSearch} from '../../ui/navigation-search';
+import {matchesSearch} from '@bthwani/ui/shared/search-text';
 const OWNER_LABELS: Record<LedgerAccount['ownerType'], string> = {
   platform: 'منصة',
   customer: 'عميل',
@@ -33,12 +33,13 @@ const REF_LABELS: Record<LedgerEntrySummary['referenceType'], { text: string; co
   payout_settle: { text: 'تسوية سحب المستحقات', color: 'success' },
   captain_earn: { text: 'استحقاق الكابتن', color: 'success' },
   order_refund: { text: 'استرداد الطلب', color: 'warning' },
+  period_adjustment: { text: 'تسوية فترة', color: 'processing' },
 };
 
 export function LedgerTables({accounts,entries,loading,onReconcile,onEntryReconcile}:{accounts:LedgerAccount[];entries:LedgerEntrySummary[];loading:boolean;onReconcile:(id:number)=>void;onEntryReconcile:(id:number)=>void}){
   const [accountQuery,setAccountQuery]=useState('');
   const [entryQuery,setEntryQuery]=useState('');
-  const matches=(query:string,values:(string|number)[])=>!query.trim()||matchesOperatorSearch(query,values);
+  const matches=(query:string,values:(string|number)[])=>!query.trim()||matchesSearch(query,values);
   const visibleAccounts=accounts.filter(a=>matches(accountQuery,[a.id,a.ownerId,a.currency,OWNER_LABELS[a.ownerType],KIND_LABELS[a.accountKind]]));
   const visibleEntries=entries.filter(e=>matches(entryQuery,[e.entryId,e.referenceId,e.currency,REF_LABELS[e.referenceType].text]));
   const accountColumns: ColumnsType<LedgerAccount> = [

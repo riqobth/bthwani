@@ -25,7 +25,7 @@ func decodeReviewDecision(body io.Reader) (httpapi.StoreReviewDecision, int64, b
 	note := f["note"]
 	if err != nil || revision < 1 || strconv.FormatInt(revision, 10) != f["revision"] ||
 		!decision.Valid() || !httpapi.ValidTextField(note, 240) ||
-		(decision == httpapi.ReturnToDraft && note == "") {
+		(decision == httpapi.StoreReviewDecisionDecisionReturnToDraft && note == "") {
 		return out, 0, false
 	}
 	return httpapi.StoreReviewDecision{
@@ -130,8 +130,8 @@ func ratingProjection(raw string, storeID int64) *struct {
 	}{Count: parsed.Count, Total: parsed.Total}
 }
 
-func (a Merchants) ListPublishedStores(w http.ResponseWriter, r *http.Request, params httpapi.ListPublishedStoresParams) {
-	rows, err := a.queries.ListPublishedStores(r.Context())
+func (a Merchants) ListDiscoverableStores(w http.ResponseWriter, r *http.Request) {
+	rows, err := a.queries.ListDiscoverableStores(r.Context())
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return
@@ -139,20 +139,15 @@ func (a Merchants) ListPublishedStores(w http.ResponseWriter, r *http.Request, p
 	out := make([]httpapi.PublishedStore, 0, len(rows))
 	for _, v := range rows {
 		hours, ok := weeklyHoursFromJSON(v.WeeklyHours)
-		serviceAreas, areasOK := serviceAreasProjection(v.ServiceAreas, params.IncludeServiceAreas)
+		serviceAreas, areasOK := serviceAreasProjection(v.ServiceAreas)
 		publishedAt, publishedOK := storePublicationTime(v.PublishedAt)
 		location, locationOK := discoveryPoint(v.Latitude, v.Longitude)
 		if !ok || !areasOK || !publishedOK || !locationOK || v.TimeZone != "Asia/Aden" {
 			httpapi.WriteError(w, 503)
 			return
 		}
-		if params.IncludePublicationTime == nil || !*params.IncludePublicationTime {
-			publishedAt = nil
-		}
-		if params.IncludeDiscoveryLocation == nil || !*params.IncludeDiscoveryLocation {
-			location = nil
-		}
-		storeDelivery, platformDelivery := deliverySourcesProjection(v.StoreDeliveryEnabled, v.PlatformDeliveryEnabled, params.IncludeDeliverySources)
+		storeDelivery := v.StoreDeliveryEnabled
+		platformDelivery := v.PlatformDeliveryEnabled
 		out = append(out, httpapi.PublishedStore{
 			DiscoveryLocation:       location,
 			PublishedAt:             publishedAt,
@@ -171,8 +166,8 @@ func (a Merchants) ListPublishedStores(w http.ResponseWriter, r *http.Request, p
 			TimeZone:                httpapi.PublishedStoreTimeZone(v.TimeZone),
 			WeeklyHours:             hours,
 			ServiceAreas:            serviceAreas,
-			StoreDeliveryEnabled:    storeDelivery,
-			PlatformDeliveryEnabled: platformDelivery,
+			StoreDeliveryEnabled:    &storeDelivery,
+			PlatformDeliveryEnabled: &platformDelivery,
 			Rating:                  ratingProjection(v.RatingJson, v.ID),
 		})
 	}
@@ -187,7 +182,7 @@ func storePublicationTime(value pgtype.Timestamptz) (*time.Time, bool) {
 	return &instant, true
 }
 
-func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id int64, params httpapi.GetPublishedStoreParams) {
+func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id int64) {
 	if !httpapi.ValidSafeID(id) {
 		httpapi.WriteError(w, 400)
 		return
@@ -202,20 +197,15 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 		return
 	}
 	hours, ok := weeklyHoursFromJSON(v.WeeklyHours)
-	serviceAreas, areasOK := serviceAreasProjection(v.ServiceAreas, params.IncludeServiceAreas)
+	serviceAreas, areasOK := serviceAreasProjection(v.ServiceAreas)
 	publishedAt, publishedOK := storePublicationTime(v.PublishedAt)
 	location, locationOK := discoveryPoint(v.Latitude, v.Longitude)
 	if !ok || !areasOK || !publishedOK || !locationOK || v.TimeZone != "Asia/Aden" {
 		httpapi.WriteError(w, 503)
 		return
 	}
-	if params.IncludePublicationTime == nil || !*params.IncludePublicationTime {
-		publishedAt = nil
-	}
-	if params.IncludeDiscoveryLocation == nil || !*params.IncludeDiscoveryLocation {
-		location = nil
-	}
-	storeDelivery, platformDelivery := deliverySourcesProjection(v.StoreDeliveryEnabled, v.PlatformDeliveryEnabled, params.IncludeDeliverySources)
+	storeDelivery := v.StoreDeliveryEnabled
+	platformDelivery := v.PlatformDeliveryEnabled
 	var pickups *[]httpapi.PickupLocation
 	var nextOpening *time.Time
 	if v.NextOpeningAt != "" {
@@ -226,15 +216,13 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 		}
 		nextOpening = &instant
 	}
-	if params.IncludePickupLocations != nil && *params.IncludePickupLocations {
-		raw, err := a.queries.PublicPickupLocations(r.Context(), id)
-		var rows []httpapi.PickupLocation
-		if err != nil || json.Unmarshal(raw, &rows) != nil || rows == nil || len(rows) > 30 {
-			httpapi.WriteError(w, 503)
-			return
-		}
-		pickups = &rows
+	raw, err := a.queries.PublicPickupLocations(r.Context(), id)
+	var rows []httpapi.PickupLocation
+	if err != nil || json.Unmarshal(raw, &rows) != nil || rows == nil || len(rows) > 30 {
+		httpapi.WriteError(w, 503)
+		return
 	}
+	pickups = &rows
 
 	metadata := storeSearchMetadata(v.ID, v.Name, v.Indexable)
 	httpapi.WriteJSON(w, 200, httpapi.PublishedStore{
@@ -259,8 +247,8 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 		TimeZone:                httpapi.PublishedStoreTimeZone(v.TimeZone),
 		WeeklyHours:             hours,
 		ServiceAreas:            serviceAreas,
-		StoreDeliveryEnabled:    storeDelivery,
-		PlatformDeliveryEnabled: platformDelivery,
+		StoreDeliveryEnabled:    &storeDelivery,
+		PlatformDeliveryEnabled: &platformDelivery,
 		Rating:                  ratingProjection(v.RatingJson, v.ID),
 	})
 }

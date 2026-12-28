@@ -11,24 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const approveCustomerRideFare = `-- name: ApproveCustomerRideFare :one
-SELECT mobility.approve_customer_ride_fare($1::uuid,$2::bigint,
- $3::bigint)::jsonb AS ride
-`
-
-type ApproveCustomerRideFareParams struct {
-	Subject          pgtype.UUID
-	TargetID         int64
-	ExpectedRevision int64
-}
-
-func (q *Queries) ApproveCustomerRideFare(ctx context.Context, arg ApproveCustomerRideFareParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, approveCustomerRideFare, arg.Subject, arg.TargetID, arg.ExpectedRevision)
-	var ride []byte
-	err := row.Scan(&ride)
-	return ride, err
-}
-
 const cancelCustomerRide = `-- name: CancelCustomerRide :one
 SELECT mobility.cancel_customer_ride(
     $1::uuid,
@@ -106,6 +88,37 @@ func (q *Queries) CustomerRideHistory(ctx context.Context, arg CustomerRideHisto
 	return page, err
 }
 
+const estimateRideFare = `-- name: EstimateRideFare :one
+SELECT mobility.estimate_ride_fare(
+    $1::double precision,
+    $2::double precision,
+    $3::double precision,
+    $4::double precision,
+    $5::text
+)::jsonb AS result
+`
+
+type EstimateRideFareParams struct {
+	PickupLat    float64
+	PickupLng    float64
+	DropoffLat   float64
+	DropoffLng   float64
+	VehicleClass string
+}
+
+func (q *Queries) EstimateRideFare(ctx context.Context, arg EstimateRideFareParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, estimateRideFare,
+		arg.PickupLat,
+		arg.PickupLng,
+		arg.DropoffLat,
+		arg.DropoffLng,
+		arg.VehicleClass,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const getRideSubmission = `-- name: GetRideSubmission :one
 SELECT mobility.get_ride_submission($1::uuid,$2::uuid)::jsonb AS ride
 `
@@ -120,6 +133,22 @@ func (q *Queries) GetRideSubmission(ctx context.Context, arg GetRideSubmissionPa
 	var ride []byte
 	err := row.Scan(&ride)
 	return ride, err
+}
+
+const listCustomerRideOffers = `-- name: ListCustomerRideOffers :one
+SELECT mobility.customer_ride_offers($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ListCustomerRideOffersParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) ListCustomerRideOffers(ctx context.Context, arg ListCustomerRideOffersParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listCustomerRideOffers, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const listCustomerRides = `-- name: ListCustomerRides :one
@@ -142,30 +171,6 @@ func (q *Queries) OperatorListRides(ctx context.Context) ([]byte, error) {
 	var rides []byte
 	err := row.Scan(&rides)
 	return rides, err
-}
-
-const quoteOperatorRide = `-- name: QuoteOperatorRide :one
-SELECT mobility.operator_quote_ride($1::bigint,$2::bigint,
- $3::bigint,$4::text)::jsonb AS ride
-`
-
-type QuoteOperatorRideParams struct {
-	TargetID         int64
-	ExpectedRevision int64
-	Amount           int64
-	Currency         string
-}
-
-func (q *Queries) QuoteOperatorRide(ctx context.Context, arg QuoteOperatorRideParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, quoteOperatorRide,
-		arg.TargetID,
-		arg.ExpectedRevision,
-		arg.Amount,
-		arg.Currency,
-	)
-	var ride []byte
-	err := row.Scan(&ride)
-	return ride, err
 }
 
 const rateCustomerRide = `-- name: RateCustomerRide :one
@@ -239,4 +244,82 @@ func (q *Queries) RequestRide(ctx context.Context, arg RequestRideParams) ([]byt
 	var ride []byte
 	err := row.Scan(&ride)
 	return ride, err
+}
+
+const selectCustomerRideOffer = `-- name: SelectCustomerRideOffer :one
+SELECT mobility.select_ride_offer($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint)::jsonb AS result
+`
+
+type SelectCustomerRideOfferParams struct {
+	Subject  pgtype.UUID
+	Target   int64
+	Expected int64
+	Offer    int64
+}
+
+func (q *Queries) SelectCustomerRideOffer(ctx context.Context, arg SelectCustomerRideOfferParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, selectCustomerRideOffer,
+		arg.Subject,
+		arg.Target,
+		arg.Expected,
+		arg.Offer,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const setCustomerRideAutoFare = `-- name: SetCustomerRideAutoFare :one
+SELECT mobility.set_ride_auto_ceiling($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint)::jsonb AS result
+`
+
+type SetCustomerRideAutoFareParams struct {
+	Subject  pgtype.UUID
+	Target   int64
+	Expected int64
+	Ceiling  pgtype.Int8
+}
+
+func (q *Queries) SetCustomerRideAutoFare(ctx context.Context, arg SetCustomerRideAutoFareParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, setCustomerRideAutoFare,
+		arg.Subject,
+		arg.Target,
+		arg.Expected,
+		arg.Ceiling,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const submitCaptainRideOffer = `-- name: SubmitCaptainRideOffer :one
+SELECT mobility.submit_ride_offer($1::uuid,$2::bigint,$3::bigint,
+ $4::bigint,$5::bigint,$6::bigint,$7::bigint)::jsonb AS result
+`
+
+type SubmitCaptainRideOfferParams struct {
+	Subject     pgtype.UUID
+	Target      int64
+	Expected    int64
+	Amount      int64
+	Vehicle     pgtype.Int8
+	Selection   pgtype.Int8
+	IdentityRev pgtype.Int8
+}
+
+func (q *Queries) SubmitCaptainRideOffer(ctx context.Context, arg SubmitCaptainRideOfferParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, submitCaptainRideOffer,
+		arg.Subject,
+		arg.Target,
+		arg.Expected,
+		arg.Amount,
+		arg.Vehicle,
+		arg.Selection,
+		arg.IdentityRev,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }

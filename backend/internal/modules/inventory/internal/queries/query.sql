@@ -47,12 +47,6 @@ SELECT inventory.receive_purchase_order(sqlc.arg(subject)::uuid,sqlc.arg(target_
  sqlc.arg(order_key)::uuid,sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,sqlc.narg(branch)::uuid,
  sqlc.arg(units)::integer,sqlc.arg(reference)::text)::jsonb AS result;
 
--- name: RecordStockShipment :one
-SELECT inventory.record_stock_shipment(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
- sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.narg(shipment_key)::uuid,
- sqlc.narg(stock)::uuid,sqlc.narg(branch)::uuid,sqlc.arg(action)::text,sqlc.arg(units)::integer,
- sqlc.arg(reference)::text)::jsonb AS result;
-
 -- name: StockShipmentPage :one
 SELECT inventory.shipment_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_offer)::bigint,sqlc.narg(before_id)::uuid)::jsonb AS result;
@@ -231,3 +225,31 @@ SELECT inventory.approve_measured_stock_count(sqlc.arg(subject)::uuid,sqlc.arg(t
  sqlc.arg(target_offer)::bigint,sqlc.arg(kind)::text,sqlc.arg(request_key)::uuid,
  sqlc.arg(stock)::uuid,sqlc.narg(branch)::uuid,sqlc.narg(lot)::uuid,sqlc.arg(lot_count)::boolean,
  sqlc.arg(expected)::bigint,sqlc.arg(physical)::integer,sqlc.arg(reason)::text)::jsonb AS result;
+
+-- name: OwnerReorderLocations :one
+SELECT inventory.owner_reorder_locations(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
+ sqlc.arg(item_id)::bigint,sqlc.narg(after_id)::uuid)::jsonb AS result;
+
+-- name: OwnerReorderThreshold :one
+SELECT inventory.owner_reorder_threshold(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
+ sqlc.arg(item_id)::bigint,sqlc.arg(stock_id)::uuid,NULL::bigint,NULL::text,NULL::integer,false)::jsonb AS result;
+
+-- name: SetOwnerReorderThreshold :one
+SELECT inventory.owner_reorder_threshold(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
+ sqlc.arg(item_id)::bigint,sqlc.arg(stock_id)::uuid,sqlc.arg(expected)::bigint,
+ sqlc.arg(unit)::text,sqlc.narg(threshold)::integer,true)::jsonb AS result;
+
+-- name: ListShipmentDiscrepancies :one
+SELECT inventory.list_shipment_discrepancies(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(shipment)::uuid,sqlc.narg(before_id)::uuid)::jsonb AS result;
+
+-- name: ReportShipmentDiscrepancy :one
+SELECT inventory.report_shipment_discrepancy(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(shipment)::uuid,sqlc.arg(request_key)::uuid,
+ sqlc.arg(kind)::text,sqlc.arg(units)::integer,sqlc.arg(reason)::text,
+ sqlc.narg(lot)::uuid,sqlc.arg(untracked)::boolean)::jsonb AS result;
+
+-- name: ReviewShipmentDiscrepancy :one
+SELECT inventory.review_shipment_discrepancy(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(shipment)::uuid,sqlc.arg(discrepancy_id)::uuid,
+ sqlc.arg(request_key)::uuid,sqlc.arg(decision)::text,sqlc.arg(review_note)::text)::jsonb AS result;

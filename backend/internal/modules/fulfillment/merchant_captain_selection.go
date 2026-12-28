@@ -2,19 +2,15 @@ package fulfillment
 
 import (
 	"encoding/json"
-	"errors"
-	"io"
 	"net/http"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riqobth/bthwani/backend/internal/modules/fulfillment/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
 func writeCaptainOfferError(w http.ResponseWriter, err error) {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "40001" {
+	if code, ok := httpapi.PGErrorCode(err); ok && code == "40001" {
 		httpapi.WriteError(w, 409)
 		return
 	}
@@ -60,9 +56,7 @@ func (a Fulfillment) OfferOrderToBthwaniCaptain(w http.ResponseWriter, r *http.R
 		return
 	}
 	var body httpapi.OfferOrderCaptainInput
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
-	dec.DisallowUnknownFields()
-	if dec.Decode(&body) != nil || dec.Decode(&struct{}{}) != io.EOF ||
+	if !httpapi.DecodeJSONBody(r, 1024, &body) ||
 		!httpapi.ValidSafeID(body.Revision) || !httpapi.ValidSafeID(body.CaptainPersonId) {
 		httpapi.WriteError(w, 400)
 		return
@@ -98,9 +92,7 @@ func (a Fulfillment) ReofferOrderAutomatic(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	var body httpapi.ReofferOrderAutomaticInput
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
-	dec.DisallowUnknownFields()
-	if dec.Decode(&body) != nil || dec.Decode(&struct{}{}) != io.EOF ||
+	if !httpapi.DecodeJSONBody(r, 1024, &body) ||
 		!httpapi.ValidSafeID(body.Revision) {
 		httpapi.WriteError(w, 400)
 		return

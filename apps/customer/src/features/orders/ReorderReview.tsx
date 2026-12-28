@@ -1,12 +1,14 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {AppState,Modal,ScrollView} from 'react-native';
 import {router} from 'expo-router';
-import {formatMoney,type Offer,type Order,type productClient} from '@bthwani/api-client';
-import {orderPackLabel} from '@bthwani/experience';
-import {Banner,Body,Button,Field,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {formatMoney,ServiceError,type Offer,type Order,type productClient} from '@bthwani/api-client';
+import {orderPackLabel} from '@bthwani/ui/shared/order-measurement';
+import {Banner,Body,Button,Field,SectionTitle,Stack} from '@bthwani/ui/components';
 import type {CartDraftBook} from '../cart/useCartDraftBook';
 import {mergeReorder,reorderRows,suggestReorderQuantity} from '../cart/reorder';
 import {draftQuantity} from '../cart/cart';
+import {sameSharedOffers} from '../cart/shared-list-cart';
+import {acceptsOrders} from '../discovery/stores/store-search';
 import {MeasuredReorderReview} from './MeasuredReorderReview';
 
 type Props={order:Order;client:ReturnType<typeof productClient>;scope:string;book:CartDraftBook;busy:boolean};
@@ -35,7 +37,8 @@ function ReorderReview({order,client,scope,book,busy,onClose}:Props&{onClose:()=
  const [excluded,setExcluded]=useState<Set<number>>(()=>new Set());
  const [entered,setEntered]=useState<Map<number,string>>(()=>new Map());
  const [message,setMessage]=useState('');
- const [applied,setApplied]=useState(false);
+ const [confirming,setConfirming]=useState(false);
+ const confirmation=useRef(false);
  const generation=useRef(0);
  const active=useRef(AppState.currentState!=='background'&&AppState.currentState!=='inactive');
  const verified=useRef(false);
@@ -56,7 +59,7 @@ function ReorderReview({order,client,scope,book,busy,onClose}:Props&{onClose:()=
  useEffect(()=>{
   const sub=AppState.addEventListener('change',state=>{
    active.current=state==='active';generation.current++;verified.current=false;
-   setComplete(false);setOffers([]);setLoading(false);setFailed(false);
+   setComplete(false);setOffers([]);setLoading(false);setFailed(false);setConfirming(false);
    if(active.current)void load();
   });
   if(active.current)void load();
@@ -70,27 +73,52 @@ function ReorderReview({order,client,scope,book,busy,onClose}:Props&{onClose:()=
   entered.get(r.line.itemId)??String(suggestReorderQuantity(r,cart))]));
  const merged=complete&&ready?mergeReorder(cart,rows,selected,quantities):null;
  function toggle(id:number){setExcluded(old=>{const next=new Set(old);if(next.has(id))next.delete(id);else next.add(id);return next});setMessage('')}
- function confirm(){
-  if(!merged||busy||!active.current||!verified.current)return;
+ async function confirm(){
+  if(!merged||busy||!active.current||!verified.current||confirmation.current)return;
+  confirmation.current=true;
+  const n=++generation.current;
   const expected=JSON.stringify(cart);
-  let applied=false;
-  const saved=book.edit(scope,snapshot.storeId,current=>{
-   if(JSON.stringify(current)!==expected)return current;
-   const next=mergeReorder(current,rows,selected,quantities);
-   if(!next)return current;
-   applied=true;return next;
-  });
-  if(!applied){setMessage('تغيرت السلة. راجعها قبل المتابعة.');return}
-  setApplied(true);
-  if(!saved){setMessage('تعذر حفظ السلة محليًا. راجع السلة الحالية.');return}
-  onClose();
-  router.replace({pathname:'/store/[id]',params:{id:String(snapshot.storeId),cart:'1'}});
+  setConfirming(true);setMessage('');
+  try{
+   const fresh=await client.shop(snapshot.storeId,true,snapshot.items.map(line=>line.itemId));
+   if(n!==generation.current)return;
+   if(!acceptsOrders(fresh.store)){
+    setMessage('المتجر لا يستقبل الطلبات حاليًا. بقيت سلتك كما هي.');
+    return;
+   }
+   if(!sameSharedOffers(offers,fresh.offers,[...selected])){
+    setOffers(fresh.offers);
+    setMessage('تغيرت العروض. راجع التفاصيل الحالية قبل الإضافة.');
+    return;
+   }
+   let cartChanged=false;
+   const saved=book.editMany(scope,stores=>{
+    const current=stores[snapshot.storeId]??{};
+    if(JSON.stringify(current)!==expected){cartChanged=true;return null}
+    const next=mergeReorder(current,reorderRows(snapshot,fresh.offers),selected,quantities);
+    return next?{...stores,[snapshot.storeId]:next}:null;
+   });
+   if(!saved){
+    setMessage(cartChanged?'تغيرت السلة. راجعها قبل المتابعة.':'تعذر حفظ الإضافة. بقيت سلتك كما هي.');
+    return;
+   }
+   onClose();
+   router.replace({pathname:'/store/[id]',params:{id:String(snapshot.storeId),cart:'1'}});
+  }catch(error){
+   if(n!==generation.current)return;
+   if(error instanceof ServiceError&&error.status===404)setOffers([]);
+   setMessage('تعذر التحقق من توفر العروض. بقيت سلتك كما هي.');
+  }finally{
+   confirmation.current=false;
+   if(n===generation.current)setConfirming(false);
+  }
  }
+
  return <Modal visible onRequestClose={onClose}>
   <ScrollView contentContainerStyle={{padding:20,gap:16}}><Stack gap="md">
    <SectionTitle>مراجعة إعادة الطلب {snapshot.id}</SectionTitle>
    <Body color="muted">نقارن الطلب السابق بمنتجات المتجر الحالية. تضيف المراجعة الأصناف المحددة إلى سلتك فقط بعد التأكيد.</Body>
-   <Button variant="secondary" disabled={busy||loading} onPress={()=>void load()}>تحديث توفر المنتجات</Button>
+   <Button variant="secondary" disabled={busy||loading||confirming} onPress={()=>void load()}>تحديث توفر المنتجات</Button>
    {!complete?<>
     <Body role="status">{loading?'جارٍ قراءة المنتجات الحالية…':failed?'تعذر تحديث منتجات المتجر.':'بانتظار قراءة المنتجات الحالية.'}</Body>
     {!loading?<Button onPress={()=>void load()}>إعادة المحاولة</Button>:null}
@@ -98,17 +126,16 @@ function ReorderReview({order,client,scope,book,busy,onClose}:Props&{onClose:()=
     <Body emphasis="strong">{row.line.title} × {row.line.quantity}</Body>
     <Body color="muted">السابق · {row.line.unit} · {formatMoney(row.line.unitPriceMinor,snapshot.currency)}</Body>
     {row.line.packMeasurement?<Body color="muted">{orderPackLabel(row.line.packMeasurement,row.line.quantity)}</Body>:null}
-    {row.offer?<Body>الحالي · {row.offer.title} · {row.offer.unit} · {formatMoney(row.offer.priceMinor,row.offer.currency)} · المتاح {row.offer.stockQty}</Body>:null}
+    {row.offer?<Body>الحالي · {row.offer.title} · {row.offer.unit} · {formatMoney(row.offer.priceMinor,row.offer.currency)}</Body>:null}
     {cart[row.line.itemId]?<Body color="muted">في سلتك الحالية {cart[row.line.itemId]?.raw}</Body>:null}
     {row.offer&&suggestReorderQuantity(row,cart)===0?<Body color="warning">لا يمكن إضافة المزيد من هذا الصنف إلى السلة الحالية. راجع الكمية أو تفاصيل الصنف في السلة.</Body>:null}
-    {row.state==='changed'||row.termsChanged?<Body color="warning">تغيرت تفاصيل الصنف. راجع السعر والوحدة قبل الإضافة.</Body>:null}
-    {row.state==='unavailable'?<Body color="warning">الصنف غير متاح حاليًا.</Body>:
-     row.state==='quantity'?<Body color="warning">الكمية السابقة تتجاوز المتاح. راجع الكمية المقترحة.</Body>:null}
+    {row.state==='changed'?<Body color="warning">تغيرت تفاصيل الصنف. راجع السعر والوحدة قبل الإضافة.</Body>:null}
+    {row.state==='unavailable'?<Body color="warning">الصنف غير متاح حاليًا.</Body>:null}
     {row.offer&&row.state!=='unavailable'?<>
      <Field label={'كمية الإضافة · '+row.line.title} aria-label={'كمية الإضافة · '+row.line.title}
-      keyboardType="numeric" value={quantities.get(row.line.itemId)??''} disabled={busy||suggestReorderQuantity(row,cart)===0}
+      keyboardType="numeric" value={quantities.get(row.line.itemId)??''} disabled={busy||confirming||suggestReorderQuantity(row,cart)===0}
       onChangeText={value=>{setEntered(old=>new Map(old).set(row.line.itemId,value));setMessage('')}}/>
-     <Button compact variant="secondary" disabled={busy||suggestReorderQuantity(row,cart)===0} selected={selected.has(row.line.itemId)}
+     <Button compact variant="secondary" disabled={busy||confirming||suggestReorderQuantity(row,cart)===0} selected={selected.has(row.line.itemId)}
       onPress={()=>toggle(row.line.itemId)}>{selected.has(row.line.itemId)?'إزالة من الإضافة':'اختيار للإضافة'}</Button>
     </>:null}
    </Stack>)}
@@ -117,8 +144,9 @@ function ReorderReview({order,client,scope,book,busy,onClose}:Props&{onClose:()=
     <Body>إجمالي السلة التقديري {formatMoney(Object.values(merged).reduce((sum,line)=>sum+BigInt(draftQuantity(line)??0)*BigInt(line.expected.priceMinor),0n),Object.values(merged)[0]?.expected.currency??snapshot.currency)}</Body>
    </Stack>:null}
    {message?<Banner tone="warning" role="alert">{message}</Banner>:null}
-   {applied?<Button variant="primary" onPress={()=>{onClose();router.replace({pathname:'/store/[id]',params:{id:String(snapshot.storeId),cart:'1'}})}}>فتح السلة الحالية</Button>:
-    <Button variant="primary" disabled={busy||!merged} onPress={confirm}>تأكيد الإضافة إلى السلة</Button>}
+   <Button variant="primary" disabled={busy||confirming||!merged} onPress={()=>void confirm()}>
+    {confirming?'جارٍ التحقق من العروض…':'تأكيد الإضافة إلى السلة'}
+   </Button>
    <Button variant="secondary" onPress={onClose}>إغلاق المراجعة</Button>
   </Stack></ScrollView>
  </Modal>;

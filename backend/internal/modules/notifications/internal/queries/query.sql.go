@@ -74,6 +74,60 @@ func (q *Queries) CustomerAddressBell(ctx context.Context, arg CustomerAddressBe
 	return result, err
 }
 
+const customerPreferences = `-- name: CustomerPreferences :one
+SELECT notifications.customer_preferences($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) CustomerPreferences(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, customerPreferences, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const deferOfferAlertEvent = `-- name: DeferOfferAlertEvent :exec
+SELECT notifications.defer_offer_alert_event($1::bigint)
+`
+
+func (q *Queries) DeferOfferAlertEvent(ctx context.Context, eventID int64) error {
+	_, err := q.db.Exec(ctx, deferOfferAlertEvent, eventID)
+	return err
+}
+
+const deferStoreOfferEvent = `-- name: DeferStoreOfferEvent :exec
+SELECT notifications.defer_store_offer_event($1::bigint)
+`
+
+func (q *Queries) DeferStoreOfferEvent(ctx context.Context, itemID int64) error {
+	_, err := q.db.Exec(ctx, deferStoreOfferEvent, itemID)
+	return err
+}
+
+const deferStoreOfferMessage = `-- name: DeferStoreOfferMessage :exec
+SELECT notifications.defer_store_offer_message($1::bigint,$2::bigint)
+`
+
+type DeferStoreOfferMessageParams struct {
+	CustomerID int64
+	ItemID     int64
+}
+
+func (q *Queries) DeferStoreOfferMessage(ctx context.Context, arg DeferStoreOfferMessageParams) error {
+	_, err := q.db.Exec(ctx, deferStoreOfferMessage, arg.CustomerID, arg.ItemID)
+	return err
+}
+
+const fanoutStoreOffer = `-- name: FanoutStoreOffer :one
+SELECT notifications.fanout_store_offer($1::bigint)::boolean AS processed
+`
+
+func (q *Queries) FanoutStoreOffer(ctx context.Context, itemID int64) (bool, error) {
+	row := q.db.QueryRow(ctx, fanoutStoreOffer, itemID)
+	var processed bool
+	err := row.Scan(&processed)
+	return processed, err
+}
+
 const finishAndroid = `-- name: FinishAndroid :exec
 SELECT notifications.finish_android($1::bigint,$2::uuid,$3::text,$4::text)
 `
@@ -92,6 +146,277 @@ func (q *Queries) FinishAndroid(ctx context.Context, arg FinishAndroidParams) er
 		arg.Token,
 		arg.Outcome,
 	)
+	return err
+}
+
+const followedOfferStores = `-- name: FollowedOfferStores :one
+SELECT notifications.followed_offer_stores($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) FollowedOfferStores(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, followedOfferStores, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const nextOfferAlertEvents = `-- name: NextOfferAlertEvents :many
+SELECT notifications.next_offer_alert_events()::bigint AS event_id
+`
+
+func (q *Queries) NextOfferAlertEvents(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.Query(ctx, nextOfferAlertEvents)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var event_id int64
+		if err := rows.Scan(&event_id); err != nil {
+			return nil, err
+		}
+		items = append(items, event_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const nextOfferAlertItems = `-- name: NextOfferAlertItems :many
+SELECT notifications.next_offer_alert_items($1::bigint)::bigint AS item_id
+`
+
+func (q *Queries) NextOfferAlertItems(ctx context.Context, afterItem int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, nextOfferAlertItems, afterItem)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var item_id int64
+		if err := rows.Scan(&item_id); err != nil {
+			return nil, err
+		}
+		items = append(items, item_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const nextStoreOfferEvents = `-- name: NextStoreOfferEvents :many
+SELECT notifications.next_store_offer_events()::bigint AS item_id
+`
+
+func (q *Queries) NextStoreOfferEvents(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.Query(ctx, nextStoreOfferEvents)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var item_id int64
+		if err := rows.Scan(&item_id); err != nil {
+			return nil, err
+		}
+		items = append(items, item_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const nextStoreOfferMessages = `-- name: NextStoreOfferMessages :many
+SELECT m.customer_id::bigint AS customer_id,m.item_id::bigint AS item_id
+ FROM notifications.next_store_offer_messages() m
+`
+
+type NextStoreOfferMessagesRow struct {
+	CustomerID int64
+	ItemID     int64
+}
+
+func (q *Queries) NextStoreOfferMessages(ctx context.Context) ([]NextStoreOfferMessagesRow, error) {
+	rows, err := q.db.Query(ctx, nextStoreOfferMessages)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []NextStoreOfferMessagesRow
+	for rows.Next() {
+		var i NextStoreOfferMessagesRow
+		if err := rows.Scan(&i.CustomerID, &i.ItemID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const offerAlert = `-- name: OfferAlert :one
+SELECT notifications.offer_alert($1::uuid,$2::bigint,
+ $3::boolean,$4::boolean)::jsonb AS result
+`
+
+type OfferAlertParams struct {
+	Subject  pgtype.UUID
+	Target   int64
+	Desired  pgtype.Bool
+	MarkRead bool
+}
+
+func (q *Queries) OfferAlert(ctx context.Context, arg OfferAlertParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, offerAlert,
+		arg.Subject,
+		arg.Target,
+		arg.Desired,
+		arg.MarkRead,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const offerAlertList = `-- name: OfferAlertList :one
+SELECT notifications.offer_alert_list($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) OfferAlertList(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, offerAlertList, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const offerPriceAlert = `-- name: OfferPriceAlert :one
+SELECT notifications.offer_price_alert($1::uuid,$2::bigint,
+ $3::boolean,$4::boolean)::jsonb AS result
+`
+
+type OfferPriceAlertParams struct {
+	Subject  pgtype.UUID
+	Target   int64
+	Desired  pgtype.Bool
+	MarkRead bool
+}
+
+func (q *Queries) OfferPriceAlert(ctx context.Context, arg OfferPriceAlertParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, offerPriceAlert,
+		arg.Subject,
+		arg.Target,
+		arg.Desired,
+		arg.MarkRead,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const offerPriceAlertList = `-- name: OfferPriceAlertList :one
+SELECT notifications.offer_price_alert_list($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) OfferPriceAlertList(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, offerPriceAlertList, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const ownerReorderAlerts = `-- name: OwnerReorderAlerts :one
+SELECT notifications.owner_reorder_alerts($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type OwnerReorderAlertsParams struct {
+	Subject  pgtype.UUID
+	StoreID  int64
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) OwnerReorderAlerts(ctx context.Context, arg OwnerReorderAlertsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerReorderAlerts, arg.Subject, arg.StoreID, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const processOfferAlertEvent = `-- name: ProcessOfferAlertEvent :one
+SELECT notifications.process_offer_alert_event($1::bigint)::boolean AS processed
+`
+
+func (q *Queries) ProcessOfferAlertEvent(ctx context.Context, eventID int64) (bool, error) {
+	row := q.db.QueryRow(ctx, processOfferAlertEvent, eventID)
+	var processed bool
+	err := row.Scan(&processed)
+	return processed, err
+}
+
+const processStoreOfferMessage = `-- name: ProcessStoreOfferMessage :one
+SELECT notifications.process_store_offer_message($1::bigint,$2::bigint)::boolean AS processed
+`
+
+type ProcessStoreOfferMessageParams struct {
+	CustomerID int64
+	ItemID     int64
+}
+
+func (q *Queries) ProcessStoreOfferMessage(ctx context.Context, arg ProcessStoreOfferMessageParams) (bool, error) {
+	row := q.db.QueryRow(ctx, processStoreOfferMessage, arg.CustomerID, arg.ItemID)
+	var processed bool
+	err := row.Scan(&processed)
+	return processed, err
+}
+
+const readReorderAlert = `-- name: ReadReorderAlert :one
+SELECT notifications.read_reorder_alert($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type ReadReorderAlertParams struct {
+	Subject pgtype.UUID
+	StoreID int64
+	AlertID int64
+}
+
+func (q *Queries) ReadReorderAlert(ctx context.Context, arg ReadReorderAlertParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readReorderAlert, arg.Subject, arg.StoreID, arg.AlertID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const readStoreOfferMessage = `-- name: ReadStoreOfferMessage :one
+SELECT notifications.read_store_offer_message($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ReadStoreOfferMessageParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) ReadStoreOfferMessage(ctx context.Context, arg ReadStoreOfferMessageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readStoreOfferMessage, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const reconcileOfferAlert = `-- name: ReconcileOfferAlert :exec
+SELECT notifications.reconcile_offer_alert($1::bigint)
+`
+
+func (q *Queries) ReconcileOfferAlert(ctx context.Context, itemID int64) error {
+	_, err := q.db.Exec(ctx, reconcileOfferAlert, itemID)
 	return err
 }
 
@@ -158,6 +483,64 @@ func (q *Queries) SetCustomerAddressBell(ctx context.Context, arg SetCustomerAdd
 		arg.QuietStart,
 		arg.QuietEnd,
 	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const setCustomerPreferences = `-- name: SetCustomerPreferences :one
+SELECT notifications.set_customer_preferences($1::uuid,$2::bigint,
+ $3::boolean,$4::boolean)::jsonb AS result
+`
+
+type SetCustomerPreferencesParams struct {
+	Subject          pgtype.UUID
+	Expected         int64
+	OfferEnabled     bool
+	MarketingEnabled bool
+}
+
+func (q *Queries) SetCustomerPreferences(ctx context.Context, arg SetCustomerPreferencesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, setCustomerPreferences,
+		arg.Subject,
+		arg.Expected,
+		arg.OfferEnabled,
+		arg.MarketingEnabled,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const storeOfferFollow = `-- name: StoreOfferFollow :one
+SELECT notifications.store_offer_follow($1::uuid,$2::bigint,
+ $3::boolean)::jsonb AS result
+`
+
+type StoreOfferFollowParams struct {
+	Subject pgtype.UUID
+	Target  int64
+	Desired pgtype.Bool
+}
+
+func (q *Queries) StoreOfferFollow(ctx context.Context, arg StoreOfferFollowParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeOfferFollow, arg.Subject, arg.Target, arg.Desired)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const storeOfferInbox = `-- name: StoreOfferInbox :one
+SELECT notifications.store_offer_inbox($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type StoreOfferInboxParams struct {
+	Subject    pgtype.UUID
+	BeforeItem pgtype.Int8
+}
+
+func (q *Queries) StoreOfferInbox(ctx context.Context, arg StoreOfferInboxParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeOfferInbox, arg.Subject, arg.BeforeItem)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

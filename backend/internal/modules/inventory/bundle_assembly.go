@@ -133,15 +133,15 @@ func (a Inventory) AssembleStoreBundle(w http.ResponseWriter, r *http.Request, s
 		return
 	}
 	f, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 1024, []string{"requestId", "recipeId", "outputItemId", "bundles"}, []string{"outputLotCode", "branchId"})
-	request, rok := stockUUID(f["requestId"])
-	recipe, pok := stockUUID(f["recipeId"])
+	request, rok := httpapi.ParseCanonicalUUID(f["requestId"])
+	recipe, pok := httpapi.ParseCanonicalUUID(f["recipeId"])
 	output, ook := httpapi.ParseStrictInt64(f["outputItemId"], 1, 9007199254740991)
 	bundles, bok := httpapi.ParseStrictInt32(f["bundles"], 1, 10000)
 	var code pgtype.Text
 	var branch pgtype.UUID
 	var expectedBranch *uuid.UUID
 	if value, present := f["branchId"]; present {
-		id, valid := stockUUID(value)
+		id, valid := httpapi.ParseCanonicalUUID(value)
 		if !valid {
 			httpapi.WriteError(w, 400)
 			return

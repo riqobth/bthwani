@@ -1,12 +1,11 @@
 package geography
 
 import (
+	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"strconv"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riqobth/bthwani/backend/internal/modules/geography/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -54,66 +53,49 @@ func (a Geography) SetCityOperatingHours(w http.ResponseWriter, r *http.Request,
 	if !ok {
 		return
 	}
-	if !httpapi.ValidSafeID(cityId) || !httpapi.ValidJSONContentType(r) {
+	var body struct {
+		ScheduleEnabled  *bool               `json:"scheduleEnabled"`
+		WeeklyHours      httpapi.WeeklyHours `json:"weeklyHours"`
+		ExpectedRevision json.RawMessage     `json:"expectedRevision"`
+	}
+	if !httpapi.ValidSafeID(cityId) || !httpapi.DecodeJSONBody(r, 16384, &body) ||
+		body.ScheduleEnabled == nil || len(body.WeeklyHours) != 7 {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	var body httpapi.SetCityOperatingHoursInput
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384)).Decode(&body); err != nil {
-		httpapi.WriteError(w, 400)
-		return
-	}
-	if len(body.WeeklyHours) != 7 {
-		httpapi.WriteError(w, 400)
-		return
+	var expected pgtype.Int8
+	if body.ExpectedRevision != nil {
+		var revision string
+		if json.Unmarshal(body.ExpectedRevision, &revision) != nil {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		parsed, valid := parseRevision(revision)
+		if !valid {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		expected = pgtype.Int8{Int64: parsed, Valid: true}
 	}
 	weeklyBytes, err := json.Marshal(body.WeeklyHours)
 	if err != nil {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	var expected pgtype.Int8
-	if body.ExpectedRevision != nil {
-		parsed, err := strconv.ParseInt(*body.ExpectedRevision, 10, 64)
-		if err != nil || parsed < 1 {
-			httpapi.WriteError(w, 400)
-			return
+	mutateGeography(a, w, r, func(ctx context.Context, q *queries.Queries) (httpapi.CityOperatingHours, int64, error) {
+		revision, err := q.SetCityOperatingHours(ctx, queries.SetCityOperatingHoursParams{
+			OperatorSubject: pgtype.UUID{Bytes: subject, Valid: true},
+			CityID:          cityId, ScheduleEnabled: *body.ScheduleEnabled, WeeklyHours: weeklyBytes,
+			ExpectedRevision: expected,
+		})
+		if err != nil || revision <= 0 {
+			return httpapi.CityOperatingHours{}, revision, err
 		}
-		expected = pgtype.Int8{Int64: parsed, Valid: true}
-	}
-	_, err = a.queries.ReadCityOperatingHours(r.Context(), cityId)
-	if errors.Is(err, pgx.ErrNoRows) {
-		httpapi.WriteError(w, 404)
-		return
-	}
-	if err != nil {
-		httpapi.WriteError(w, 503)
-		return
-	}
-	_, err = a.queries.UpsertCityOperatingHours(r.Context(), queries.UpsertCityOperatingHoursParams{
-		CityID:           cityId,
-		ScheduleEnabled:  body.ScheduleEnabled,
-		WeeklyHours:      weeklyBytes,
-		OperatorSubject:  pgtype.UUID{Bytes: subject, Valid: true},
-		ExpectedRevision: expected,
+		row, err := q.ReadCityOperatingHours(ctx, cityId)
+		if err != nil {
+			return httpapi.CityOperatingHours{}, revision, err
+		}
+		result, err := toCityOperatingHours(row.CityID, row.CountryCode, row.CityName, row.ScheduleEnabled, row.OpenNow, row.WeeklyHours, row.Revision)
+		return result, revision, err
 	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		httpapi.WriteError(w, 409)
-		return
-	}
-	if err != nil {
-		httpapi.WriteError(w, 400)
-		return
-	}
-	updated, err := a.queries.ReadCityOperatingHours(r.Context(), cityId)
-	if err != nil {
-		httpapi.WriteError(w, 503)
-		return
-	}
-	item, err := toCityOperatingHours(updated.CityID, updated.CountryCode, updated.CityName, updated.ScheduleEnabled, updated.OpenNow, updated.WeeklyHours, updated.Revision)
-	if err != nil {
-		httpapi.WriteError(w, 503)
-		return
-	}
-	httpapi.WriteJSON(w, 200, item)
 }

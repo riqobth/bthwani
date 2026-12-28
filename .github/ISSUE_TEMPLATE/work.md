@@ -11,6 +11,8 @@ Describe the usable outcome, owning domain and affected journeys.
 
 List the observable behavior, dependencies and required evidence.
 
+For settings or rule changes, record the kind, responsible domain, scope, write authority and affected enforcement points under [platform policy ownership](https://github.com/riqobth/bthwani/blob/main/docs/ARCHITECTURE.md#platform-policy-ownership). Name the owner and affected domains for shared rules.
+
 ## Structural review
 
 Follow the [issue acceptance policy](https://github.com/riqobth/bthwani/blob/main/docs/DEVELOPMENT.md#work-and-acceptance). Complete applicable items during execution. Record a reason for any item that does not apply.
@@ -19,7 +21,7 @@ Follow the [issue acceptance policy](https://github.com/riqobth/bthwani/blob/mai
 - [ ] Review duplication, gaps, contradictions and file placement.
 - [ ] Identify the root cause of any proven structural defect.
 - [ ] Rebuild defective responsibilities where required and verify the replacement.
-- [ ] Remove superseded paths after verifying consumers and recovery.
+- [ ] Check affected code, files, directories, dependencies, configuration, tests and guidance for obsolete paths. Verify consumers and recovery, remove proven unused paths, and record evidence or the reason for retention.
 - [ ] Handle disposable test data under the [development data policy](https://github.com/riqobth/bthwani/blob/main/docs/DEVELOPMENT.md#development-and-test-data).
 - [ ] Verify affected database, API and application journeys as applicable.
 - [ ] Record acceptance evidence, remaining gaps and the next action in this issue.

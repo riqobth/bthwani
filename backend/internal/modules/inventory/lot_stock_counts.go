@@ -75,15 +75,15 @@ func (a Inventory) CountStoreItemStockLot(w http.ResponseWriter, r *http.Request
 		httpapi.WriteError(w, 400)
 		return
 	}
-	fields, ok := httpapi.DecodeObjectFieldsWithOptionalNullable(r.Body, 4096, []string{"requestId", "expectedMovement", "lotId", "physicalQty"}, []string{"reason"}, []string{"lotId"})
+	fields, ok := httpapi.DecodeObjectFieldsWithOptionalNullable(r.Body, 4096, []string{"requestId", "expectedMovement", "lotId", "physicalQty", "reason"}, nil, []string{"lotId"})
 	reason, reasonOK := countReason(fields)
-	request, requestOK := stockUUID(fields["requestId"])
+	request, requestOK := httpapi.ParseCanonicalUUID(fields["requestId"])
 	physical, physicalOK := httpapi.ParseStrictInt32(fields["physicalQty"], 0, math.MaxInt32)
 	movementText, _ := fields["expectedMovement"].(string)
 	movement, movementOK := validCountMovement(movementText)
 	var lot pgtype.UUID
 	if fields["lotId"] != nil {
-		id, valid := stockUUID(fields["lotId"])
+		id, valid := httpapi.ParseCanonicalUUID(fields["lotId"])
 		if !valid {
 			httpapi.WriteError(w, 400)
 			return

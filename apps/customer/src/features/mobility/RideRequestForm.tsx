@@ -1,7 +1,9 @@
-import type {
-  ActiveServiceArea,
-  CustomerAddress,
-  RideVehicleClass,
+import {
+  formatMoney,
+  type ActiveServiceArea,
+  type CustomerAddress,
+  type RideFareEstimate,
+  type RideVehicleClass,
 } from '@bthwani/api-client';
 import {
   Banner,
@@ -12,8 +14,8 @@ import {
   Row,
   SectionTitle,
   Stack,
-} from '@bthwani/ui-expo/components';
-import { LocationPinPicker } from '@bthwani/ui-expo/location-pin-picker';
+} from '@bthwani/ui/components';
+import { LocationPinPicker } from '@bthwani/ui/location-pin-picker';
 import { ServiceAddressChoices } from '../addresses/ServiceAddressChoices';
 import { TransportAreaStatus } from '../transport/TransportAreaStatus';
 import type { TransportAreaRead, TransportLocation } from '../transport/transport-locations';
@@ -56,6 +58,11 @@ type Props = {
   error: string;
   onSubmit: () => void;
   onRestore: () => void;
+  canEstimate: boolean;
+  fareEstimate: RideFareEstimate | null;
+  fareEstimateBusy: boolean;
+  fareEstimateError: string;
+  onEstimateFare: () => void;
 };
 
 export function RideRequestForm({
@@ -85,12 +92,17 @@ export function RideRequestForm({
   error,
   onSubmit,
   onRestore,
+  canEstimate,
+  fareEstimate,
+  fareEstimateBusy,
+  fareEstimateError,
+  onEstimateFare,
 }: Props) {
   const locked = busy || hasPending;
   return (
     <Card elevated>
       <SectionTitle>طلب رحلة ركاب</SectionTitle>
-      <Body color="muted">اختر الفئة ونقطتي الانطلاق والوصول. ستراجع الأجرة التي يحددها فريق التشغيل قبل عرض الرحلة على الكباتن.</Body>
+      <Body color="muted">اختر الفئة ونقطتي الانطلاق والوصول. ستظهر عروض الكباتن بعد طلب الرحلة ويمكنك اختيار العرض المناسب.</Body>
       <Row gap="xs" flexWrap="wrap">
         {classOptions.map(option => (
           <Button
@@ -191,6 +203,40 @@ export function RideRequestForm({
         onSelect={(lat, lng) => onSetPin('dropoff', lat, lng)}
       />
       <Body size="caption" color="muted">يمكنك إدخال الإحداثيات يدويًا دون الحاجة لصلاحية موقع الجهاز.</Body>
+      {canEstimate ? (
+        <Button
+          variant="secondary"
+          disabled={locked || fareEstimateBusy}
+          onPress={onEstimateFare}
+        >
+          {fareEstimateBusy ? 'جارٍ حساب التقدير…' : 'عرض تقدير الأجرة'}
+        </Button>
+      ) : null}
+      {fareEstimateError ? (
+        <Banner tone="warning" role="alert">{fareEstimateError}</Banner>
+      ) : null}
+      {fareEstimate ? (
+        <Stack gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
+          <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
+            <Body emphasis="strong">الأجرة التقديرية</Body>
+            <Body emphasis="strong" color="accent">
+              {formatMoney(fareEstimate.estimatedTotalMinor, fareEstimate.currency)}
+            </Body>
+          </Row>
+          <Body size="caption" color="muted">{fareEstimate.basisSummary}</Body>
+          <Body size="caption" color="muted">
+            {`أجرة بداية: ${formatMoney(fareEstimate.baseFareMinor, fareEstimate.currency)} · المسافة: ${fareEstimate.distanceKm.toFixed(2)} كم × ${formatMoney(fareEstimate.perKmRateMinor, fareEstimate.currency)} = ${formatMoney(fareEstimate.distanceFareMinor, fareEstimate.currency)}`}
+          </Body>
+          {fareEstimate.minimumApplied ? (
+            <Body size="caption" color="muted">
+              {`طُبّق الحد الأدنى للأجرة: ${formatMoney(fareEstimate.minimumFareMinor, fareEstimate.currency)}`}
+            </Body>
+          ) : null}
+          <Body size="caption" color="warning">
+            {`${fareEstimate.disclaimer || 'الأجرة تقديرية حتى تختار عرض الكابتن.'}`}
+          </Body>
+        </Stack>
+      ) : null}
       {savedAddresses.failed ? (
         <Button compact variant="ghost" disabled={busy} onPress={savedAddresses.retry}>
           إعادة تحميل العناوين المحفوظة

@@ -527,6 +527,32 @@ func (q *Queries) GetOwnerStockReservations(ctx context.Context, arg GetOwnerSto
 	return page, err
 }
 
+const listShipmentDiscrepancies = `-- name: ListShipmentDiscrepancies :one
+SELECT inventory.list_shipment_discrepancies($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid)::jsonb AS result
+`
+
+type ListShipmentDiscrepanciesParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	Shipment    pgtype.UUID
+	BeforeID    pgtype.UUID
+}
+
+func (q *Queries) ListShipmentDiscrepancies(ctx context.Context, arg ListShipmentDiscrepanciesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listShipmentDiscrepancies,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.Shipment,
+		arg.BeforeID,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const measuredPurchasePage = `-- name: MeasuredPurchasePage :one
 SELECT inventory.measured_purchase_page($1::uuid,$2::bigint,
  $3::bigint,$4::text,$5::text,
@@ -694,6 +720,54 @@ func (q *Queries) OwnerOrderStockReview(ctx context.Context, arg OwnerOrderStock
 	var review []byte
 	err := row.Scan(&review)
 	return review, err
+}
+
+const ownerReorderLocations = `-- name: OwnerReorderLocations :one
+SELECT inventory.owner_reorder_locations($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid)::jsonb AS result
+`
+
+type OwnerReorderLocationsParams struct {
+	Subject pgtype.UUID
+	StoreID int64
+	ItemID  int64
+	AfterID pgtype.UUID
+}
+
+func (q *Queries) OwnerReorderLocations(ctx context.Context, arg OwnerReorderLocationsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerReorderLocations,
+		arg.Subject,
+		arg.StoreID,
+		arg.ItemID,
+		arg.AfterID,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const ownerReorderThreshold = `-- name: OwnerReorderThreshold :one
+SELECT inventory.owner_reorder_threshold($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,NULL::bigint,NULL::text,NULL::integer,false)::jsonb AS result
+`
+
+type OwnerReorderThresholdParams struct {
+	Subject pgtype.UUID
+	StoreID int64
+	ItemID  int64
+	StockID pgtype.UUID
+}
+
+func (q *Queries) OwnerReorderThreshold(ctx context.Context, arg OwnerReorderThresholdParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerReorderThreshold,
+		arg.Subject,
+		arg.StoreID,
+		arg.ItemID,
+		arg.StockID,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const ownerShipmentExpiryReview = `-- name: OwnerShipmentExpiryReview :one
@@ -1165,44 +1239,6 @@ func (q *Queries) ReceiveStock(ctx context.Context, arg ReceiveStockParams) ([]b
 	return receipt, err
 }
 
-const recordStockShipment = `-- name: RecordStockShipment :one
-SELECT inventory.record_stock_shipment($1::uuid,$2::bigint,
- $3::bigint,$4::uuid,$5::uuid,
- $6::uuid,$7::uuid,$8::text,$9::integer,
- $10::text)::jsonb AS result
-`
-
-type RecordStockShipmentParams struct {
-	Subject     pgtype.UUID
-	TargetStore int64
-	TargetOffer int64
-	RequestKey  pgtype.UUID
-	ShipmentKey pgtype.UUID
-	Stock       pgtype.UUID
-	Branch      pgtype.UUID
-	Action      string
-	Units       int32
-	Reference   string
-}
-
-func (q *Queries) RecordStockShipment(ctx context.Context, arg RecordStockShipmentParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, recordStockShipment,
-		arg.Subject,
-		arg.TargetStore,
-		arg.TargetOffer,
-		arg.RequestKey,
-		arg.ShipmentKey,
-		arg.Stock,
-		arg.Branch,
-		arg.Action,
-		arg.Units,
-		arg.Reference,
-	)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
 const recordStockShipmentLot = `-- name: RecordStockShipmentLot :one
 SELECT inventory.record_stock_shipment_lot($1::uuid,$2::bigint,
  $3::bigint,$4::uuid,$5::uuid,
@@ -1331,6 +1367,108 @@ type ReplenishmentEvidenceParams struct {
 
 func (q *Queries) ReplenishmentEvidence(ctx context.Context, arg ReplenishmentEvidenceParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, replenishmentEvidence, arg.Subject, arg.TargetStore, arg.TargetOffer)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const reportShipmentDiscrepancy = `-- name: ReportShipmentDiscrepancy :one
+SELECT inventory.report_shipment_discrepancy($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid,
+ $6::text,$7::integer,$8::text,
+ $9::uuid,$10::boolean)::jsonb AS result
+`
+
+type ReportShipmentDiscrepancyParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	Shipment    pgtype.UUID
+	RequestKey  pgtype.UUID
+	Kind        string
+	Units       int32
+	Reason      string
+	Lot         pgtype.UUID
+	Untracked   bool
+}
+
+func (q *Queries) ReportShipmentDiscrepancy(ctx context.Context, arg ReportShipmentDiscrepancyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, reportShipmentDiscrepancy,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.Shipment,
+		arg.RequestKey,
+		arg.Kind,
+		arg.Units,
+		arg.Reason,
+		arg.Lot,
+		arg.Untracked,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const reviewShipmentDiscrepancy = `-- name: ReviewShipmentDiscrepancy :one
+SELECT inventory.review_shipment_discrepancy($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid,
+ $6::uuid,$7::text,$8::text)::jsonb AS result
+`
+
+type ReviewShipmentDiscrepancyParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	TargetOffer   int64
+	Shipment      pgtype.UUID
+	DiscrepancyID pgtype.UUID
+	RequestKey    pgtype.UUID
+	Decision      string
+	ReviewNote    string
+}
+
+func (q *Queries) ReviewShipmentDiscrepancy(ctx context.Context, arg ReviewShipmentDiscrepancyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, reviewShipmentDiscrepancy,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.Shipment,
+		arg.DiscrepancyID,
+		arg.RequestKey,
+		arg.Decision,
+		arg.ReviewNote,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const setOwnerReorderThreshold = `-- name: SetOwnerReorderThreshold :one
+SELECT inventory.owner_reorder_threshold($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::bigint,
+ $6::text,$7::integer,true)::jsonb AS result
+`
+
+type SetOwnerReorderThresholdParams struct {
+	Subject   pgtype.UUID
+	StoreID   int64
+	ItemID    int64
+	StockID   pgtype.UUID
+	Expected  int64
+	Unit      string
+	Threshold pgtype.Int4
+}
+
+func (q *Queries) SetOwnerReorderThreshold(ctx context.Context, arg SetOwnerReorderThresholdParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, setOwnerReorderThreshold,
+		arg.Subject,
+		arg.StoreID,
+		arg.ItemID,
+		arg.StockID,
+		arg.Expected,
+		arg.Unit,
+		arg.Threshold,
+	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

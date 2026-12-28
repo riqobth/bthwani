@@ -10,7 +10,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/google/uuid"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -31,16 +30,31 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	var out httpapi.CreateOrderInput
 	fields, ok := httpapi.DecodeStrictObjectFieldsWithOptional(body, 65536,
 		[]string{"requestId", "storeId", "items", "expectedTotalMinor"},
-		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "centralPickup", "couponCode", "paymentMode", "walletMinor", "riskConfirmed", "savedAddressId", "campaignId"})
+		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "centralPickup", "couponCode", "paymentMode", "walletMinor", "riskConfirmed", "savedAddressId", "campaignId", "storePolicyRevisions"})
 	if !ok {
 		return out, nil, nil, false
 	}
 	reqStr, okR := fields["requestId"].(string)
-	reqID, err := uuid.Parse(reqStr)
+	reqID, validRequest := httpapi.ParseNonNilUUID(reqStr)
 	storeID, okS := httpapi.ParseStrictInt64(fields["storeId"], 1, 9007199254740991)
 	rawItems, okI := fields["items"].([]any)
-	if !okR || err != nil || reqID == uuid.Nil || len(reqStr) != 36 || !okS || !okI || len(rawItems) < 1 || len(rawItems) > 50 {
+	if !okR || !validRequest || !okS || !okI || len(rawItems) < 1 || len(rawItems) > 50 {
 		return out, nil, nil, false
+	}
+	if raw, found := fields["storePolicyRevisions"]; found {
+		values, ok := raw.(map[string]any)
+		if !ok || len(values) != 4 {
+			return out, nil, nil, false
+		}
+		revisions := httpapi.StorePolicyRevisions{}
+		for name, dest := range map[string]*int64{"returns": &revisions.Returns, "warranty": &revisions.Warranty, "privacy": &revisions.Privacy, "terms": &revisions.Terms} {
+			value, valid := httpapi.ParseStrictInt64(values[name], 0, 9007199254740991)
+			if !valid {
+				return out, nil, nil, false
+			}
+			*dest = value
+		}
+		out.StorePolicyRevisions = &revisions
 	}
 	if raw, found := fields["campaignId"]; found {
 		id, valid := httpapi.ParseStrictInt64(raw, 1, 9007199254740991)
@@ -151,9 +165,9 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 			return out, nil, nil, false
 		}
 		key, _ := choice["branchId"].(string)
-		branch, err := uuid.Parse(key)
+		branch, validBranch := httpapi.ParseNonNilUUID(key)
 		revision, _ := choice["revision"].(string)
-		if _, valid := httpapi.ParseStrictInt64(json.Number(revision), 1, 9223372036854775807); err != nil || len(key) != 36 || branch == uuid.Nil || !valid {
+		if _, valid := httpapi.ParseStrictInt64(json.Number(revision), 1, 9223372036854775807); !validBranch || !valid {
 			return out, nil, nil, false
 		}
 		out.PickupSelection = &httpapi.PickupSelection{BranchId: branch, Revision: revision}
@@ -237,21 +251,22 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	}
 
 	return httpapi.CreateOrderInput{
-		ExpectedTotalMinor:  out.ExpectedTotalMinor,
-		CampaignId:          out.CampaignId,
-		RequestId:           reqID,
-		SavedAddressId:      out.SavedAddressId,
-		StoreId:             storeID,
-		Items:               items,
-		PaymentMode:         out.PaymentMode,
-		WalletMinor:         out.WalletMinor,
-		RiskConfirmed:       out.RiskConfirmed,
-		HandoverMethod:      out.HandoverMethod,
-		DeliverySource:      out.DeliverySource,
-		DeliveryDestination: out.DeliveryDestination,
-		PickupSelection:     out.PickupSelection,
-		CentralPickup:       out.CentralPickup,
-		CouponCode:          out.CouponCode,
+		ExpectedTotalMinor:   out.ExpectedTotalMinor,
+		StorePolicyRevisions: out.StorePolicyRevisions,
+		CampaignId:           out.CampaignId,
+		RequestId:            reqID,
+		SavedAddressId:       out.SavedAddressId,
+		StoreId:              storeID,
+		Items:                items,
+		PaymentMode:          out.PaymentMode,
+		WalletMinor:          out.WalletMinor,
+		RiskConfirmed:        out.RiskConfirmed,
+		HandoverMethod:       out.HandoverMethod,
+		DeliverySource:       out.DeliverySource,
+		DeliveryDestination:  out.DeliveryDestination,
+		PickupSelection:      out.PickupSelection,
+		CentralPickup:        out.CentralPickup,
+		CouponCode:           out.CouponCode,
 	}, itemIDs, quantities, true
 }
 

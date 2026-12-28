@@ -1,0 +1,224 @@
+{
+  "info": {
+    "name": "BTHWANI Store staff grant revisions",
+    "description": "Local synthetic contract verification. Supply loopback apiUrl and identityUrl plus loginIdentifier and loginPassword. The owner must have a synthetic Store named by storeName and an existing staff grant for personId. No credentials or tokens are stored in this collection. Run with --no-report-events.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "storeName",
+      "value": "متجر اختبار التفويض المحلي"
+    },
+    {
+      "key": "personId",
+      "value": "7101"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for (const key of ['apiUrl','identityUrl']) {",
+          "  if (!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get(key)||'')) {",
+          "    pm.execution.skipRequest(); throw new Error('Loopback origins required');",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Start local login",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{identityUrl}}/self-service/login/api"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login flow is available',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200) pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic owner",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{loginIdentifier}}\",\"password\":\"{{loginPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Synthetic owner authenticated',()=>{pm.response.to.have.status(200);pm.expect(pm.response.json().session_token).to.be.a('string');});",
+              "if(pm.response.code===200) pm.collectionVariables.set('sessionToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Find dedicated synthetic Store",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ],
+        "url": "{{apiUrl}}/stores"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Dedicated Store is accessible',()=>{pm.response.to.have.status(200);const store=pm.response.json().find(s=>s.name===pm.variables.get('storeName'));pm.expect(store).to.exist;pm.collectionVariables.set('storeId',store.id);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read current staff grant",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ],
+        "url": "{{apiUrl}}/stores/{{storeId}}/staff"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Existing synthetic grant is present',()=>{pm.response.to.have.status(200);const grant=pm.response.json().find(g=>g.personId===Number(pm.variables.get('personId')));pm.expect(grant).to.exist;pm.collectionVariables.set('role',grant.role);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject a missing revision",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ],
+        "url": "{{apiUrl}}/stores/{{storeId}}/staff",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"personId\":{{personId}},\"role\":\"{{role}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('A revision is required',()=>pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject stale creation",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ],
+        "url": "{{apiUrl}}/stores/{{storeId}}/staff",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"personId\":{{personId}},\"role\":\"{{role}}\",\"expectedRevision\":0}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Existing grant rejects revision zero',()=>pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "End synthetic session",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{identityUrl}}/self-service/logout/api",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"session_token\":\"{{sessionToken}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Session ended',()=>pm.expect([204,401]).to.include(pm.response.code));",
+              "pm.collectionVariables.unset('sessionToken');"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

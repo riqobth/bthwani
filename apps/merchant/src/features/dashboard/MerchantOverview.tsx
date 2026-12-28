@@ -1,14 +1,14 @@
 import Feather from '@expo/vector-icons/Feather';
 import {useEffect,useState} from 'react';
-import {Pressable} from 'react-native';
-import {controlMetrics} from '@bthwani/design-tokens';
+import {Pressable,View} from 'react-native';
+import {controlMetrics,radii,spacing} from '@bthwani/design-system';
 import {ServiceError} from '@bthwani/api-client';
 import type {CatalogItem,DraftProfile,Order,productClient,Session,StoreAvailability} from '@bthwani/api-client';
 import {StorePerformance} from './StorePerformance';
 import {StoreOrderAttentionPanel} from '../orders/StoreOrderAttentionPanel';
-import {Badge,Banner,Body,Button,Card,EmptyState,Row,SectionTitle,SkeletonCard,Stack,Title} from '@bthwani/ui-expo/components';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
-import {useProductDateTime} from '@bthwani/ui-expo/date-time';
+import {Badge,Banner,Body,Button,Card,EmptyState,Row,SectionTitle,SkeletonCard,Stack,Title} from '@bthwani/ui/components';
+import {useDesignTheme} from '@bthwani/ui/theme';
+import {useProductDateTime} from '@bthwani/ui/date-time';
 import {storeIntakeStatus,type IntakeAction} from './store-intake-status';
 import {stockReviewCounts,type StockReviewFilter} from '../catalog/catalog-list';
 import type {StoreSettingsSection} from './StoreSettingsNavigation';
@@ -98,9 +98,16 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
  }
  return <Stack gap="lg">
   <Stack testID="merchant-current-orders" background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
+   <View style={{borderRadius:radii.card,padding:spacing.md,backgroundColor:t.tint,
+    backgroundImage:`linear-gradient(to right, ${t.tint}, ${t.surface})`}}>
    <Row alignItems="center" gap="md">
     <Stack flex={1} gap="xs">
-     <Body size="caption" color="muted">مساحة المتجر</Body>
+     <Row alignItems="center" gap="xs" flexWrap="wrap">
+      <Body size="caption" color="muted">مساحة المتجر</Body>
+      {profile?<Badge tone={intake.complete&&intake.actions.length===0?'success':profile.stage==='draft'?'neutral':'warning'}>
+       {intake.complete&&intake.actions.length===0?'منشور ومفعّل':profile.stage==='published'?'منشور · متوقف حاليًا':profile.stage==='submitted'?'قيد المراجعة':'مسودة'}
+      </Badge>:null}
+     </Row>
      <Title color="text">الطلبات الحالية</Title>
     </Stack>
     <Pressable accessibilityRole="button" accessibilityLabel="تحديث أعداد الطلبات" disabled={busy||summary===undefined}
@@ -108,14 +115,26 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
      <Feather name="refresh-cw" size={22} color={t.muted}/>
     </Pressable>
    </Row>
+   </View>
    {summary?<Row gap="sm">
-    <Stack flex={1} background="tint" radius="medium" padding="md" gap="xs">
-     <Title color="accent" align="center">{pendingCount}</Title><Body color="muted" align="center">بانتظار القبول</Body>
-    </Stack>
-    <Stack flex={1} background="control" radius="medium" padding="md" gap="xs">
-     <Title color="text" align="center">{activeCount}</Title><Body color="muted" align="center">قيد التجهيز والتسليم</Body>
-    </Stack>
+    <Pressable accessibilityRole="button" accessibilityLabel={`عرض ${pendingCount} طلبات بانتظار القبول`} disabled={busy}
+     onPress={onPendingOrders} style={{flex:1,minHeight:controlMetrics.minWidth}}>
+     <Stack flex={1} background="tint" radius="medium" padding="md" gap="xs">
+      <Title color="accent" align="center">{pendingCount}</Title><Body color="muted" align="center">بانتظار القبول</Body>
+     </Stack>
+    </Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel={`عرض ${activeCount} طلبات قيد التجهيز والتسليم`} disabled={busy}
+     onPress={onActiveOrders} style={{flex:1,minHeight:controlMetrics.minWidth}}>
+     <Stack flex={1} background="control" radius="medium" padding="md" gap="xs">
+      <Title color="text" align="center">{activeCount}</Title><Body color="muted" align="center">قيد التجهيز والتسليم</Body>
+     </Stack>
+    </Pressable>
    </Row>:<Body role="status" color="muted">{summary===null?'تعذّر قراءة أعداد الطلبات. حدّث للمحاولة مجددًا.':'جارٍ قراءة أعداد الطلبات…'}</Body>}
+   <Row gap="xs" flexWrap="wrap">
+    <Button compact variant="ghost" disabled={busy} onPress={()=>openCatalog(null)}>إدارة العروض</Button>
+    <Button compact variant="ghost" disabled={busy} onPress={()=>openSettings('appearance')}>معاينة المظهر</Button>
+    <Button compact variant="ghost" disabled={busy} onPress={()=>openSettings('operations')}>إعدادات الاستقبال</Button>
+   </Row>
    {summary?<Stack flexDirection={wide?'row':'column'} alignItems={wide?'center':'stretch'} gap="sm">
     {pendingCount>0?<Button variant="primary" disabled={busy} onPress={onPendingOrders}>عرض الطلبات بانتظار القبول</Button>:
      activeCount>0?<Button variant="primary" disabled={busy} onPress={onActiveOrders}>عرض الطلبات الحالية</Button>:
@@ -128,6 +147,33 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
   </Stack>
   <StoreOrderAttentionPanel client={client} session={session} storeId={storeId}
    revision={attentionRevision} active busy={busy} onLookup={onOrder}/>
+  {(()=>{
+   const tasks:{key:string;label:string;detail:string;count?:number;tone:'warning'|'danger'|'accent';action:()=>void}[]=[];
+   if(summary&&pendingCount>0)tasks.push({key:'pending-orders',label:'طلبات جديدة بانتظار القبول',detail:'راجع الطلبات واقبلها أو اعتذر عنها',count:pendingCount,tone:'accent',action:onPendingOrders});
+   if(stockReview&&stockReview.empty>0)tasks.push({key:'empty-stock',label:'أصناف نفد مخزونها',detail:'حدّث الكمية لتعود للبيع',count:stockReview.empty,tone:'danger',action:()=>openCatalog('empty')});
+   if(stockReview&&stockReview.low>0)tasks.push({key:'low-stock',label:'أصناف منخفضة المخزون',detail:'راجع الرصيد قبل نفاده',count:stockReview.low,tone:'warning',action:()=>openCatalog('low')});
+   if(currentStock?.hasEnabledOffer===false)tasks.push({key:'no-offers',label:'لا توجد عروض مفعّلة',detail:'فعّل عرضًا واحدًا على الأقل لاستقبال الطلبات',tone:'warning',action:()=>openCatalog(null)});
+   const firstIntake=intake.actions.find(a=>a!=='review');
+   if(firstIntake)tasks.push({key:`intake-${firstIntake}`,label:intakeLabels[firstIntake],detail:intakeLinks[firstIntake],count:intake.actions.length,tone:'warning',action:()=>openSettings(firstIntake)});
+   if(tasks.length===0)return null;
+   return <Card testID="merchant-open-tasks" padding="lg" gap="sm">
+    <Row alignItems="center" justifyContent="space-between" gap="sm">
+     <SectionTitle>المهام المفتوحة</SectionTitle>
+     <Badge tone="accent">{tasks.length}</Badge>
+    </Row>
+    {tasks.map(task=><Pressable key={task.key} accessibilityRole="button" accessibilityLabel={task.label} disabled={busy}
+     onPress={task.action} style={({pressed})=>({minHeight:controlMetrics.minWidth,paddingVertical:10,paddingHorizontal:8,
+      borderTopWidth:1,borderTopColor:t.border,backgroundColor:pressed?t.tint:'transparent',
+      flexDirection:'row',alignItems:'center',gap:10})}>
+     <Stack flex={1} gap="xs">
+      <Body emphasis="strong">{task.label}</Body>
+      <Body size="caption" color="muted">{task.detail}</Body>
+     </Stack>
+     {task.count!==undefined?<Badge tone={task.tone}>{task.count}</Badge>:null}
+     <Feather name="chevron-left" size={18} color={t.muted}/>
+    </Pressable>)}
+   </Card>;
+  })()}
   <Button variant="secondary" expanded={showDetails} onPress={()=>setShowDetails(v=>!v)}>
    {showDetails?'إخفاء تفاصيل المتجر':'تفاصيل المتجر والمخزون والإحصاءات'}</Button>
   {showDetails?<Card gap="sm">
@@ -157,11 +203,12 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
     <Body role="status" color="warning">لا توجد عروض مفعّلة في الكتالوج حسب آخر قراءة.</Body>
     <Button compact variant="secondary" disabled={busy} onPress={()=>openCatalog(null)}>إدارة العروض</Button>
    </Stack>:null}
+   {/* biome-ignore lint/complexity/useMathMinMax: ISO timestamp strings cannot use Math.min */}
    <Body size="caption" color="muted">{currentProfile?.receivedAt&&currentAvailability?.receivedAt?`وقت استلام آخر قراءة للإعدادات · ${formatDate(currentProfile.receivedAt<currentAvailability.receivedAt?currentProfile.receivedAt:currentAvailability.receivedAt)}. `:''}تُراجع صلاحية الأصناف والدفع وموقع العميل عند تأكيد الطلب.</Body>
   </Card>:null}
   {showDetails?<StorePerformance key={storeId} client={client} session={session} storeId={storeId} busy={busy} onOpenStock={openCatalog}
    onOpenOrders={filter=>{if(filter==='all')onOrders();else if(filter==='active')onActiveOrders();else if(filter==='pending')onPendingOrders();else onPastOrders()}}/>:null}
-  {showDetails||!!stockReview&&(stockReview.empty+stockReview.low>0)||currentStock?.hasEnabledOffer===false?<Card testID="merchant-stock-review" padding="lg" gap="sm">
+  {showDetails||stockReview&&(stockReview.empty+stockReview.low>0)||currentStock?.hasEnabledOffer===false?<Card testID="merchant-stock-review" padding="lg" gap="sm">
    <SectionTitle>مراجعة المخزون</SectionTitle>
    {stockReview===undefined?<Body role="status" color="muted">جارٍ قراءة إشارات المخزون…</Body>:
     stockReview===null?<Body role="status" color="warning">تعذّر قراءة إشارات المخزون الحالية.</Body>:<>

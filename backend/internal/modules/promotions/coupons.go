@@ -2,12 +2,10 @@ package promotions
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riqobth/bthwani/backend/internal/modules/promotions/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -25,14 +23,6 @@ func decodeBody(w http.ResponseWriter, r *http.Request, dst any) bool {
 		return false
 	}
 	return true
-}
-
-func pgErrCode(err error) string {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		return pgErr.Code
-	}
-	return ""
 }
 
 func (a Promotions) ListStoreCoupons(w http.ResponseWriter, r *http.Request, id int64) {
@@ -130,7 +120,7 @@ func (a Promotions) CreateStoreCoupon(w http.ResponseWriter, r *http.Request, id
 		ExpiresAt:        expiresAt,
 	})
 	if err != nil {
-		switch pgErrCode(err) {
+		switch httpapi.PGCode(err) {
 		case "22023":
 			httpapi.WriteError(w, 400)
 		case "23505":
@@ -177,7 +167,7 @@ func (a Promotions) SetStoreCouponState(w http.ResponseWriter, r *http.Request, 
 		NextActive:       body.Active,
 	})
 	if err != nil {
-		switch pgErrCode(err) {
+		switch httpapi.PGCode(err) {
 		case "40001":
 			httpapi.WriteError(w, 409)
 		case "22023":
@@ -284,7 +274,7 @@ func (a Promotions) SetStoreCouponSchedule(w http.ResponseWriter, r *http.Reques
 		ExpectedRevision: revision, StartsAt: start, ExpiresAt: end,
 	})
 	if err != nil {
-		switch pgErrCode(err) {
+		switch httpapi.PGCode(err) {
 		case "40001":
 			httpapi.WriteError(w, 409)
 		case "22023":

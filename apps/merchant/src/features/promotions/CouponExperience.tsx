@@ -1,9 +1,9 @@
 import {useState} from 'react';
 import {Modal,ScrollView} from 'react-native';
 import {formatMoney,parseIntegerInput,type StoreCoupon,type productClient} from '@bthwani/api-client';
-import {Body,Button,Field,SectionTitle,Stack} from '@bthwani/ui-expo/components';
-import {CouponPreview} from '@bthwani/ui-expo/coupon-preview';
-import type {AppliedCouponPreview} from '@bthwani/ui-expo/coupon-preview';
+import {Body,Button,Field,SectionTitle,Stack} from '@bthwani/ui/components';
+import {CouponPreview} from '@bthwani/ui/coupon-preview';
+import type {AppliedCouponPreview} from '@bthwani/ui/coupon-preview';
 
 /** Uses the owning domain's read-only validation of an existing coupon. */
 export function CouponExperience({client,storeId,coupon,onClose}:{client:ReturnType<typeof productClient>;storeId:number;coupon:StoreCoupon;onClose:()=>void}){

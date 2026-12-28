@@ -1,0 +1,211 @@
+-- +goose Up
+SET LOCAL check_function_bodies = off;
+
+-- +goose StatementBegin
+CREATE FUNCTION inventory.apply_stock_count(subject uuid, target_store bigint, target_offer bigint, request_key uuid, target_stock uuid, branch uuid, lot uuid, lot_count boolean, expected bigint, physical integer, reason text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+DECLARE actor bigint; prior inventory.count_approvals%ROWTYPE; command jsonb; result jsonb; held bigint; difference bigint;
+ stock_row inventory.stock%ROWTYPE;
+BEGIN
+ actor:=inventory.purchase_actor(subject,target_store);
+ IF actor IS NULL THEN RETURN '404'::jsonb; END IF;
+ IF request_key IS NULL OR request_key='00000000-0000-0000-0000-000000000000'::uuid OR
+  target_stock IS NULL OR lot_count IS NULL OR (lot_count AND branch IS NOT NULL) OR
+  (NOT lot_count AND lot IS NOT NULL) OR expected IS NULL OR expected<1 OR physical IS NULL OR physical<0 OR
+  (reason IS NULL OR length(reason) NOT BETWEEN 1 AND 240 OR reason<>btrim(reason) OR reason ~ '[[:cntrl:]]')
+ THEN RETURN '400'::jsonb; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('inventory.count-approval:'||request_key::text,0));
+ command:=jsonb_build_object('store',target_store,'offer',target_offer,'stock',target_stock,'branch',branch,
+  'lot',lot,'lotCount',lot_count,'expected',expected,'physical',physical,'reason',reason);
+ SELECT * INTO prior FROM inventory.count_approvals WHERE request_id=request_key;
+ IF FOUND THEN
+  IF prior.actor_id=actor AND prior.command=command THEN RETURN prior.receipt; END IF;
+  RETURN '409'::jsonb;
+ END IF;
+ IF EXISTS(SELECT FROM inventory.central_counts WHERE request_id=request_key)
+  OR EXISTS(SELECT FROM inventory.branch_counts WHERE request_id=request_key)
+  OR EXISTS(SELECT FROM inventory.lot_counts WHERE request_id=request_key) THEN RETURN '409'::jsonb; END IF;
+ IF lot_count THEN
+  result:=inventory.count_stock_lot(subject,target_store,target_offer,request_key,target_stock,lot,expected,physical);
+ ELSIF branch IS NULL THEN
+  result:=inventory.count_central_stock(subject,target_store,target_offer,request_key,target_stock,expected,physical);
+ ELSE
+  result:=inventory.count_branch_stock(subject,target_store,target_offer,request_key,target_stock,branch,expected,physical);
+ END IF;
+ IF jsonb_typeof(result)<>'object' THEN RETURN result; END IF;
+ held:=coalesce((result->>'heldQty')::bigint,(result->>'held')::bigint);
+ difference:=physical::bigint-((result->>'availableBefore')::bigint+held);
+ -- A matching count still establishes a new reviewed basis. The aggregate
+ -- writers omit a movement when the quantity is unchanged; fence that basis.
+ IF NOT lot_count AND difference=0 THEN
+  SELECT * INTO STRICT stock_row FROM inventory.stock WHERE id=target_stock;
+  INSERT INTO inventory.movements(stock_id,kind,origin,previous_unit,unit,available_before,available_after)
+   VALUES(stock_row.id,'recount','native',stock_row.unit,stock_row.unit,stock_row.available_qty,stock_row.available_qty);
+  PERFORM catalog.bump_stock_offer_revisions(stock_row.catalog_stock_id);
+ END IF;
+ result:=result||jsonb_build_object('reason',reason,'differenceQty',difference::text,'approvedBy',actor::text);
+ INSERT INTO inventory.count_approvals(request_id,actor_id,command,receipt) VALUES(request_key,actor,command,result);
+ RETURN result;
+END;
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION inventory.apply_stock_count(subject uuid, target_store bigint, target_offer bigint, request_key uuid, target_stock uuid, branch uuid, lot uuid, lot_count boolean, expected bigint, physical integer, reason text) FROM PUBLIC;
+
+-- +goose StatementBegin
+CREATE FUNCTION inventory.count_branch_stock(subject uuid, target_store bigint, target_offer bigint, request_key uuid, target_stock uuid, branch uuid, expected_movement bigint, physical integer) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+DECLARE actor bigint; parent uuid; s inventory.stock%ROWTYPE; prior inventory.branch_counts%ROWTYPE;
+ latest bigint; held numeric; remaining numeric; receipt jsonb;
+BEGIN
+ IF request_key IS NULL OR request_key='00000000-0000-0000-0000-000000000000'::uuid OR
+  target_stock IS NULL OR branch IS NULL OR expected_movement IS NULL OR expected_movement<1 OR physical IS NULL OR physical<0
+ THEN RETURN '400'::jsonb; END IF;
+ SELECT m.person_id INTO actor FROM merchants.store_owners o
+ JOIN merchants.merchants m ON m.id=o.merchant_id AND m.state='active'
+ JOIN identity.identity_links l ON l.person_id=m.person_id
+ JOIN identity.store_access_grants g ON g.person_id=m.person_id AND g.store_id=o.store_id AND g.revoked_at IS NULL
+ WHERE o.store_id=target_store AND l.provider_subject=subject FOR SHARE OF o,m,l,g;
+ IF NOT FOUND THEN RETURN '404'::jsonb; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('inventory.branch-count:'||request_key::text,0));
+ -- Transfer locks the parent before the branch stock. Use the same order.
+ SELECT stock.id INTO parent FROM inventory.stock stock JOIN catalog.store_items i ON i.stock_id=stock.id
+ WHERE i.store_id=target_store AND i.id=target_offer AND stock.branch_id IS NULL FOR UPDATE OF stock;
+ IF NOT FOUND THEN RETURN '404'::jsonb; END IF;
+ SELECT * INTO s FROM inventory.stock WHERE id=target_stock AND parent_stock_id=parent
+  AND branch_store_id=target_store AND branch_id=branch FOR UPDATE;
+ IF NOT FOUND THEN RETURN '404'::jsonb; END IF;
+ SELECT * INTO prior FROM inventory.branch_counts WHERE request_id=request_key;
+ IF FOUND THEN
+  IF (prior.actor_id,prior.store_id,prior.offer_id,prior.stock_id,prior.branch_id,prior.expected_movement,prior.physical_qty)
+    =(actor,target_store,target_offer,target_stock,branch,expected_movement,physical)
+  THEN RETURN prior.receipt; END IF;
+  RETURN '409'::jsonb;
+ END IF;
+ IF inventory.has_counted_lots(s.id) OR inventory.stock_in_delivery_custody(s.id) THEN RETURN '409'::jsonb; END IF;
+ SELECT max(id) INTO latest FROM inventory.movements WHERE stock_id=s.id;
+ IF latest IS DISTINCT FROM expected_movement THEN RETURN '409'::jsonb; END IF;
+ SELECT coalesce(sum(quantity::numeric),0) INTO held FROM inventory.reservations WHERE stock_id=s.id AND state='held';
+ remaining:=physical-held;
+ IF remaining NOT BETWEEN 0 AND 2147483647 OR EXISTS(
+  SELECT FROM catalog.store_items WHERE stock_id=parent AND revision=9223372036854775807)
+ THEN RETURN '409'::jsonb; END IF;
+ PERFORM inventory.recount_available(s.id,s.unit,remaining::integer);
+ IF remaining<>s.available_qty THEN PERFORM catalog.bump_stock_offer_revisions(parent); END IF;
+ receipt:=jsonb_build_object('requestId',request_key,'storeId',target_store,'itemId',target_offer,
+  'stockId',s.id,'branchId',branch,'expectedMovement',expected_movement::text,'unit',s.unit,'physicalQty',physical,
+  'heldQty',held::integer,'availableBefore',s.available_qty,'availableAfter',remaining::integer);
+ INSERT INTO inventory.branch_counts(request_id,actor_id,store_id,offer_id,stock_id,branch_id,expected_movement,physical_qty,receipt)
+ VALUES(request_key,actor,target_store,target_offer,s.id,branch,expected_movement,physical,receipt);
+ RETURN receipt;
+END;
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION inventory.count_branch_stock(subject uuid, target_store bigint, target_offer bigint, request_key uuid, target_stock uuid, branch uuid, expected_movement bigint, physical integer) FROM PUBLIC;
+
+-- +goose StatementBegin
+CREATE FUNCTION inventory.count_central_stock(subject uuid, target_store bigint, target_offer bigint, request_key uuid, target_stock uuid, expected_movement bigint, physical integer) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+DECLARE actor bigint; s inventory.stock%ROWTYPE; prior inventory.central_counts%ROWTYPE;
+ latest bigint; held numeric; remaining numeric; receipt jsonb;
+BEGIN
+ IF request_key IS NULL OR request_key='00000000-0000-0000-0000-000000000000'::uuid OR
+  target_stock IS NULL OR expected_movement IS NULL OR expected_movement<1 OR physical IS NULL OR physical<0
+ THEN RETURN '400'::jsonb; END IF;
+ SELECT m.person_id INTO actor FROM merchants.store_owners o
+ JOIN merchants.merchants m ON m.id=o.merchant_id AND m.state='active'
+ JOIN identity.identity_links l ON l.person_id=m.person_id
+ JOIN identity.store_access_grants g ON g.person_id=m.person_id AND g.store_id=o.store_id AND g.revoked_at IS NULL
+ WHERE o.store_id=target_store AND l.provider_subject=subject FOR SHARE OF o,m,l,g;
+ IF NOT FOUND THEN RETURN '404'::jsonb; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('inventory.central-count:'||request_key::text,0));
+ SELECT stock.* INTO s FROM inventory.stock stock JOIN catalog.store_items i ON i.stock_id=stock.id
+ WHERE i.store_id=target_store AND i.id=target_offer AND stock.id=target_stock AND stock.branch_id IS NULL
+ FOR UPDATE OF stock;
+ IF NOT FOUND THEN RETURN '404'::jsonb; END IF;
+ SELECT * INTO prior FROM inventory.central_counts WHERE request_id=request_key;
+ IF FOUND THEN
+  IF (prior.actor_id,prior.store_id,prior.offer_id,prior.stock_id,prior.expected_movement,prior.physical_qty)
+    =(actor,target_store,target_offer,target_stock,expected_movement,physical)
+  THEN RETURN prior.receipt; END IF;
+  RETURN '409'::jsonb;
+ END IF;
+ IF inventory.has_counted_lots(s.id) OR inventory.stock_in_delivery_custody(s.id) THEN RETURN '409'::jsonb; END IF;
+ SELECT max(id) INTO latest FROM inventory.movements WHERE stock_id=s.id;
+ IF latest IS DISTINCT FROM expected_movement THEN RETURN '409'::jsonb; END IF;
+ SELECT coalesce(sum(quantity::numeric),0) INTO held FROM inventory.reservations WHERE stock_id=s.id AND state='held';
+ remaining:=physical-held;
+ IF remaining NOT BETWEEN 0 AND 2147483647 OR EXISTS(
+  SELECT FROM catalog.store_items WHERE stock_id=s.id AND revision=9223372036854775807)
+ THEN RETURN '409'::jsonb; END IF;
+ PERFORM inventory.recount_available(s.id,s.unit,remaining::integer);
+ IF remaining<>s.available_qty THEN PERFORM catalog.bump_stock_offer_revisions(s.id); END IF;
+ receipt:=jsonb_build_object('requestId',request_key,'storeId',target_store,'itemId',target_offer,
+  'stockId',s.id,'expectedMovement',expected_movement::text,'unit',s.unit,'physicalQty',physical,
+  'heldQty',held::integer,'availableBefore',s.available_qty,'availableAfter',remaining::integer);
+ INSERT INTO inventory.central_counts(request_id,actor_id,store_id,offer_id,stock_id,expected_movement,physical_qty,receipt)
+ VALUES(request_key,actor,target_store,target_offer,s.id,expected_movement,physical,receipt);
+ RETURN receipt;
+END;
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION inventory.count_central_stock(subject uuid, target_store bigint, target_offer bigint, request_key uuid, target_stock uuid, expected_movement bigint, physical integer) FROM PUBLIC;
+
+-- +goose StatementBegin
+CREATE FUNCTION inventory.count_stock_lot(subject uuid, target_store bigint, target_offer bigint, request_key uuid, target_stock uuid, lot uuid, expected bigint, physical integer) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+DECLARE actor bigint; root uuid; s inventory.stock%ROWTYPE; prior inventory.lot_counts%ROWTYPE;
+ basis jsonb; available bigint; held bigint; next_available bigint; total bigint; latest bigint; receipt jsonb;
+BEGIN
+ actor:=inventory.purchase_actor(subject,target_store);
+ IF actor IS NULL THEN RETURN '404'::jsonb; END IF;
+ IF request_key IS NULL OR request_key='00000000-0000-0000-0000-000000000000'::uuid OR
+  target_stock IS NULL OR expected IS NULL OR expected<1 OR physical IS NULL OR physical<0 OR
+  lot='00000000-0000-0000-0000-000000000000'::uuid THEN RETURN '400'::jsonb; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('inventory.lot-count:'||request_key::text,0));
+ SELECT stock_id INTO root FROM catalog.store_items WHERE store_id=target_store AND id=target_offer;
+ IF NOT FOUND THEN RETURN '404'::jsonb; END IF;
+ PERFORM 1 FROM inventory.stock WHERE id=root FOR UPDATE;
+ SELECT * INTO s FROM inventory.stock WHERE id=target_stock AND (id=root OR parent_stock_id=root) FOR UPDATE;
+ IF NOT FOUND THEN RETURN '404'::jsonb; END IF;
+ SELECT * INTO prior FROM inventory.lot_counts WHERE request_id=request_key;
+ IF FOUND THEN
+  IF (prior.actor_id,prior.store_id,prior.offer_id,prior.stock_id,prior.lot_id,prior.expected_movement,prior.physical_qty)
+    IS NOT DISTINCT FROM (actor,target_store,target_offer,target_stock,lot,expected,physical)
+  THEN RETURN prior.receipt; END IF;
+  RETURN '409'::jsonb;
+ END IF;
+ IF lot IS NOT NULL AND NOT EXISTS(SELECT FROM inventory.stock_lots l JOIN inventory.stock_lot_balances b ON b.lot_id=l.id
+  WHERE l.id=lot AND l.root_stock_id=root AND l.unit=s.unit AND b.stock_id=s.id) THEN RETURN '404'::jsonb; END IF;
+ SELECT max(id) INTO latest FROM inventory.movements WHERE stock_id=s.id;
+ IF latest IS DISTINCT FROM expected OR inventory.stock_in_delivery_custody(s.id) OR
+  EXISTS(SELECT FROM catalog.store_items WHERE stock_id=root AND revision=9223372036854775807)
+ THEN RETURN '409'::jsonb; END IF;
+ basis:=inventory.count_lot_quantities(s.id,lot);
+ available:=(basis->>'available')::bigint; held:=(basis->>'held')::bigint;
+ next_available:=physical::bigint-held; total:=s.available_qty::bigint+next_available-available;
+ IF next_available NOT BETWEEN 0 AND 2147483647 OR total NOT BETWEEN 0 AND 2147483647 THEN RETURN '409'::jsonb; END IF;
+ IF lot IS NOT NULL THEN
+  UPDATE inventory.stock_lot_balances SET quantity=next_available WHERE stock_id=s.id AND lot_id=lot;
+ END IF;
+ UPDATE inventory.stock SET available_qty=total WHERE id=s.id;
+ -- A movement also fences an unchanged total or an unchanged count.
+ INSERT INTO inventory.movements(stock_id,kind,origin,previous_unit,unit,available_before,available_after)
+ VALUES(s.id,'recount','native',s.unit,s.unit,s.available_qty,total);
+ PERFORM catalog.bump_stock_offer_revisions(root);
+ receipt:=jsonb_build_object('requestId',request_key,'storeId',target_store,'itemId',target_offer,'stockId',s.id,
+  'lotId',lot,'expectedMovement',expected::text,'physicalQty',physical,'held',held,'availableBefore',available,
+  'availableAfter',next_available,'unit',s.unit);
+ INSERT INTO inventory.lot_counts VALUES(request_key,actor,target_store,target_offer,s.id,lot,expected,physical,receipt,clock_timestamp());
+ RETURN receipt;
+END;
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION inventory.count_stock_lot(subject uuid, target_store bigint, target_offer bigint, request_key uuid, target_stock uuid, lot uuid, expected bigint, physical integer) FROM PUBLIC;

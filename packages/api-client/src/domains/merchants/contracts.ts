@@ -1,0 +1,37 @@
+import type {components} from '../../generated/api.generated';
+import type {ActiveServiceArea} from '../geography/contracts';
+
+export type Store=components['schemas']['Store'];
+export type StoreDraft=components['schemas']['StoreDraftInput'];
+export type DraftProfile=components['schemas']['DraftProfile'];
+export type PublishedStore=Omit<components['schemas']['PublishedStore'],'serviceAreas'|'storeDeliveryEnabled'|'platformDeliveryEnabled'>&{serviceAreas:ActiveServiceArea[];storeDeliveryEnabled:boolean;platformDeliveryEnabled:boolean};
+export type StoreAvailability=Omit<components['schemas']['StoreAvailability'],'serviceAreas'|'storeDeliveryEnabled'|'platformDeliveryEnabled'>&{serviceAreas:ActiveServiceArea[];storeDeliveryEnabled:boolean;platformDeliveryEnabled:boolean};
+export type SetStoreAvailabilityInput=components['schemas']['SetStoreAvailabilityInput'];
+export type WeeklyHours=components['schemas']['WeeklyHours'];
+export type WeeklyHoursPeriod=components['schemas']['WeeklyHoursPeriod'];
+export type StoreScheduleClosureDates=components['schemas']['StoreScheduleClosureDates'];
+export type BranchPickupPreviewInput={branchId:string;serviceAreaId:number;enabled:boolean;pickupPublic:boolean};
+export type BranchPickupPreview={storePublished:boolean;pickupEnabled:boolean;areaActive:boolean;savedListed:boolean;proposedListed:boolean;revision:string};
+export type StoreAreaPreviewInput={serviceAreaId:number;serviceAreaIds:number[]};
+export type StoreAreaPreview={areaActive:boolean;savedCovered:boolean;proposedCovered:boolean;proposalValid:boolean;revision:string};
+export type StoreSchedulePreviewInput={scheduleEnabled:boolean;weeklyHours:WeeklyHours;closedDates:StoreScheduleClosureDates;instant:string};
+export type StoreSchedulePreview={savedOpen:boolean;proposedOpen:boolean;revision:string};
+export type StoreSubmission=components['schemas']['StoreSubmission'];
+export type StoreReviewDecision=components['schemas']['StoreReviewDecision'];
+export type StoreBranch=components['schemas']['StoreBranch'];
+export type StoreBranchInput=components['schemas']['StoreBranchInput'];
+export type PickupSelection=components['schemas']['PickupSelection'];
+export type CentralPickup=components['schemas']['CentralPickup'];
+export type PickupLocation=components['schemas']['PickupLocation'];
+export type DiscoveryCategory=Omit<components['schemas']['DiscoveryCategory'],'icon'>&{icon:DiscoveryCategoryIcon};
+export type BuiltinDiscoveryCategoryIcon=components['schemas']['DiscoveryCategoryIcon'];
+export type DiscoveryCategoryIcon=BuiltinDiscoveryCategoryIcon | `image:${string}`;
+export type DiscoveryCategoryCreate=Omit<components['schemas']['DiscoveryCategoryCreate'],'icon'>&{icon:DiscoveryCategoryIcon};
+export type DiscoveryCategoryUpdate=Omit<components['schemas']['DiscoveryCategoryUpdate'],'icon'>&{icon:DiscoveryCategoryIcon};
+export type DiscoveryCategoryOrder=components['schemas']['DiscoveryCategoryOrder'];
+export type StoreCategoryAssignment=components['schemas']['StoreCategoryAssignment'];
+export type DiscoveryDestination=components['schemas']['DiscoveryDestination'];
+
+export type StoreDiscoveryPoint=components['schemas']['StoreDiscoveryPoint'];
+export type StoreDiscoveryLocation=components['schemas']['StoreDiscoveryLocation'];
+export type StoreDiscoveryLocationInput=components['schemas']['StoreDiscoveryLocationInput'];

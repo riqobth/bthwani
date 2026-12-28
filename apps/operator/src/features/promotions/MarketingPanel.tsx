@@ -1,12 +1,14 @@
-import {useSearchParams} from 'react-router';
+import {useNavigate,useSearchParams} from 'react-router';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Empty,Popconfirm,Segmented,Space,Table,Tag,Typography} from 'antd';
+import {OperatorIcon} from '../../ui/OperatorIcon';
 import {ServiceError,formatMoney,type MarketingDays,type MarketingResults,type OperatorMarketingCampaign,type Session,type productClient} from '@bthwani/api-client';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;onUnauthorized:()=>void;onForbidden:()=>void};
 export function MarketingPanel({client,session,onUnauthorized,onForbidden,resultsOnly=false}:{resultsOnly?:boolean}&Props){
  const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
+ const navigate=useNavigate();
  const [params,setParams]=useSearchParams();
  const target=params.get('campaign');
  const state=params.get('state');
@@ -70,32 +72,38 @@ export function MarketingPanel({client,session,onUnauthorized,onForbidden,result
    if(currentGeneration===generation.current)await load();
   }finally{lock.current=false;setSaving(false)}
  }
- return <Card title={resultsOnly?'نتائج التسويق':'حملات المنصة'}>
+ return <Card className={resultsOnly?'operator-marketing-results':undefined} title={resultsOnly?'أداء الحملات':'حملات المنصة'}>
   <Space orientation="vertical" size="middle" style={{width:'100%'}}>
-   <Typography.Text type="secondary">{resultsOnly?
-    'الطلبات المكتملة حسب تاريخ إنشائها. ربط الرابط اختيار من العميل، ولا يثبت سبب الشراء.':
-    'يمكن تمييز الحملات التي سمح أصحاب المتاجر بعرضها في المنصة. سحب الإذن يزيل التمييز.'}</Typography.Text>
+   {resultsOnly?<div className="operator-results-toolbar">
+    <div>
+     <Typography.Text strong>الفترة</Typography.Text>
+     <div><Typography.Text type="secondary">حسب تاريخ إنشاء الطلبات المكتملة</Typography.Text></div>
+    </div>
+    <Segmented aria-label="فترة نتائج التسويق" value={days} options={[{label:'آخر 7 أيام',value:7},{label:'آخر 30 يومًا',value:30}]} onChange={v=>setDays(v as MarketingDays)}/>
+   </div>:<Typography.Text type="secondary">يمكن تمييز الحملات التي سمح أصحاب المتاجر بعرضها في المنصة. سحب الإذن يزيل التمييز.</Typography.Text>}
    {error?<Alert type="warning" showIcon title={error}/>:null}
    {namesError&&!error?<Alert type="warning" showIcon title="تعذّرت قراءة أسماء الحملات. تظهر الأرقام المتاحة بالمعرّفات."/>:null}
    {notice?<Alert type="info" showIcon title={notice}/>:null}
    {(target||state)&&!resultsOnly?<Button onClick={()=>setParams({})}>عرض كل الحملات</Button>:null}
    {!error&&(resultsOnly?<>
-    <Segmented value={days} options={[{label:'آخر 7 أيام',value:7},{label:'آخر 30 يومًا',value:30}]} onChange={v=>setDays(v as MarketingDays)}/>
-    <Typography.Text type="secondary">التسوية إجمالي الطلب المطابق قبل الاسترداد. إيراد المنصة صافي قيود العمولة والاسترداد لطلبات الكوبون. العميل العائد له طلب مكتمل سابق في المتجر.</Typography.Text>
-    <Table scroll={{x:900}} loading={loading} rowKey={r=>r.campaignId+'-'+r.currency} dataSource={results?.rows??[]} pagination={false}
+    {!loading&&results&&results.rows.length===0?<div className="operator-results-empty" role="status">
+     <span className="operator-results-empty-icon"><OperatorIcon name="analytics" size={28}/></span>
+     <Typography.Title level={4} style={{margin:0}}>لا توجد نتائج في هذه الفترة</Typography.Title>
+     <Typography.Text type="secondary">تظهر هنا الطلبات المكتملة المرتبطة بكوبونات الحملات. جرّب فترة أطول أو راجع الحملات.</Typography.Text>
+     <Button type="primary" onClick={()=>void navigate("/marketing-campaigns")}>عرض حملات المنصة</Button>
+    </div>:<Table scroll={{x:960}} loading={loading} rowKey={r=>r.campaignId+'-'+r.currency} dataSource={results?.rows??[]} pagination={{pageSize:10,hideOnSinglePage:true}}
      columns={[
-      {title:'الحملة',render:(_,r)=>rows?.find(c=>c.id===r.campaignId)?.title??'#'+r.campaignId},
-      {title:'المتجر',render:(_,r)=>rows?.find(c=>c.id===r.campaignId)?.storeName??'—'},
-      {title:'طلبات بالكوبون',dataIndex:'completedOrders'},
-      {title:'طلبات مرتبطة بالرابط',dataIndex:'linkedOrders'},
+      {title:'الحملة والمتجر',render:(_,r)=><div className="operator-result-cell"><Typography.Text strong>{rows?.find(c=>c.id===r.campaignId)?.title??'#'+r.campaignId}</Typography.Text><Typography.Text type="secondary">{rows?.find(c=>c.id===r.campaignId)?.storeName??'—'}</Typography.Text></div>},
+      {title:'الطلبات',render:(_,r)=><div className="operator-result-cell"><Typography.Text strong>{r.completedOrders} مكتمل</Typography.Text><Typography.Text type="secondary">{r.linkedOrders} مرتبط بالرابط</Typography.Text></div>},
       {title:'عملاء عائدون',dataIndex:'returningCustomers'},
-      {title:'قيمة الطلبات',render:(_,r)=>formatMoney(r.salesMinor,r.currency)},
-      {title:'خصم المتجر',render:(_,r)=>formatMoney(r.discountMinor,r.currency)},
-      {title:'تسويات مطابقة',render:(_,r)=>r.settledOrders+' طلب · '+formatMoney(r.settledMinor,r.currency)},
-      {title:'استردادات مسجلة',render:(_,r)=>r.refundedOrders+' طلب · '+formatMoney(r.refundMinor,r.currency)},
-      {title:'طلبات بلا تسوية',render:(_,r)=>r.completedOrders-r.settledOrders},
+      {title:'القيمة والخصم',render:(_,r)=><div className="operator-result-cell"><Typography.Text strong>{formatMoney(r.salesMinor,r.currency)}</Typography.Text><Typography.Text type="secondary">خصم {formatMoney(r.discountMinor,r.currency)}</Typography.Text></div>},
+      {title:'التسويات',render:(_,r)=><div className="operator-result-cell"><Typography.Text>{r.settledOrders} مطابق · {formatMoney(r.settledMinor,r.currency)}</Typography.Text><Typography.Text type="secondary">{r.completedOrders-r.settledOrders} بلا تسوية</Typography.Text></div>},
+      {title:'الاستردادات',render:(_,r)=><div className="operator-result-cell"><Typography.Text>{r.refundedOrders} مسجل</Typography.Text><Typography.Text type="secondary">{formatMoney(r.refundMinor,r.currency)}</Typography.Text></div>},
       {title:'صافي إيراد المنصة',render:(_,r)=>r.platformRevenueMinor===null?'غير متاح':formatMoney(r.platformRevenueMinor,r.currency)},
-     ]}/>
+     ]}/>}
+    <details className="operator-results-notes"><summary>كيف تُحسب النتائج؟</summary>
+     <Typography.Paragraph type="secondary" style={{marginBlock:'8px 0'}}>ربط الرابط اختيار من العميل، ولا يثبت سبب الشراء. التسوية إجمالي الطلب المطابق قبل الاسترداد. إيراد المنصة صافي قيود العمولة والاسترداد لطلبات الكوبون. العميل العائد له طلب مكتمل سابق في المتجر.</Typography.Paragraph>
+    </details>
    </>:<Table<OperatorMarketingCampaign> loading={loading} rowKey="id" dataSource={(rows??[]).filter(c=>{
     if(target&&String(c.id)!==target)return false;
     if(state==='active')return c.enabled&&Date.parse(c.startsAt)<=now&&now<Date.parse(c.endsAt);

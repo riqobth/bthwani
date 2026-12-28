@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {Avatar,Button,Divider,Popover,Radio,Space,Typography} from 'antd';
-import {controlMetrics,spacing,typography} from '@bthwani/design-tokens';
+import {controlMetrics,spacing,typography} from '@bthwani/design-system';
 import {ServiceError,type AccountProfile,type productClient,type Session} from '@bthwani/api-client';
 import {setColorPreference,useColorPreference,type ColorPreference} from '../../ui/color-preference';
 
@@ -48,6 +48,6 @@ export function OperatorProfileMenu({client,session,loggingOut,onSecurity,onLogo
    <Button style={{minHeight:controlMetrics.compactHeight}} onClick={()=>{setOpen(false);onSecurity()}}>أمان الحساب والجلسات</Button>
    <Button danger style={{minHeight:controlMetrics.compactHeight}} loading={loggingOut} disabled={loggingOut} onClick={()=>{setOpen(false);onLogout()}}>تسجيل الخروج</Button>
   </Space>}>
-  <Button className="operator-profile-trigger" style={{minHeight:controlMetrics.compactHeight}} aria-label="ملف المشغل" aria-expanded={open} icon={<Avatar size="small">م</Avatar>}><span className="operator-profile-label">حسابي</span></Button>
+  <Button className="operator-profile-trigger" aria-label="ملف المشغل" aria-expanded={open} icon={<Avatar size="small">م</Avatar>}><span className="operator-profile-label">حسابي</span></Button>
  </Popover>;
 }

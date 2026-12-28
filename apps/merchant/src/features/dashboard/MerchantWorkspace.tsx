@@ -1,14 +1,16 @@
-import { PwaInstall } from '@bthwani/ui-expo/pwa';
-import { WalletChangePanel } from '@bthwani/ui-expo/wallet-change';
-import { useDesignAppearance } from '@bthwani/ui-expo/theme';
+import { PwaInstall } from '@bthwani/ui/pwa';
+import { WalletChangePanel } from '@bthwani/ui/wallet-change';
+import { DevicePrivacyGate, DevicePrivacyProvider } from '@bthwani/ui/device-privacy';
+import { useDesignAppearance } from '@bthwani/ui/theme';
 import { productClient as merchantClient, ServiceError, type ActiveServiceArea, type CatalogItem, type Session, type Store } from '@bthwani/api-client';
-import { layout } from '@bthwani/design-tokens';
-import { Banner, Body, Button, Field, Loading, SectionTitle, Stack, Title } from '@bthwani/ui-expo/components';
-import { nativeDevelopmentSession } from '@bthwani/ui-expo/dev-session';
-import { EnrollmentPanel, performEnrollment, readAccount, type AccountState, type EnrollmentAction } from '@bthwani/ui-expo/enrollment';
-import { PushDeviceRegistration, unlinkPushDevice } from '@bthwani/ui-expo/push-devices';
-import { ForegroundAlertMonitor } from '@bthwani/ui-expo/foreground-alerts';
-import { OrderNotifications, clearOrderConversationDrafts } from '@bthwani/ui-expo/order-conversation';
+import { layout } from '@bthwani/design-system';
+import { Banner, Body, Button, Field, Loading, SectionTitle, Stack, Title } from '@bthwani/ui/components';
+import { nativeDevelopmentSession } from '@bthwani/ui/dev-session';
+import { EnrollmentPanel, performEnrollment, readAccount, type AccountState, type EnrollmentAction } from '@bthwani/ui/enrollment';
+import { PushDeviceRegistration, unlinkPushDevice } from '@bthwani/ui/push-devices';
+import { ForegroundAlertMonitor } from '@bthwani/ui/foreground-alerts';
+import { OrderNotifications, clearOrderConversationDrafts } from '@bthwani/ui/order-conversation';
+import { ReorderNotifications } from '@bthwani/ui/reorder-notifications';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router, useGlobalSearchParams, usePathname } from 'expo-router';
 import { AppState, Platform, ScrollView, useWindowDimensions } from 'react-native';
@@ -16,16 +18,16 @@ import { MerchantPayoutPanel } from '../agreements/MerchantPayoutPanel';
 import { useMerchantFinance } from '../agreements/useMerchantFinance';
 import { MerchantSignIn } from '../auth/MerchantSignIn';
 import { useMerchantSessionRestore } from '../auth/useMerchantSessionRestore';
-import { canRestoreCatalogAttempt, sameCatalogAttempt, type CatalogAttempt } from '../catalog/catalog-attempt';
-import type { StockReviewFilter } from '../catalog/catalog-list';
+import type { CatalogStockRequest } from '../catalog/catalog-list';
 import { useMerchantCatalog } from '../catalog/useMerchantCatalog';
 import type { StockInspection } from '../inventory/contracts';
 import { useMerchantOrders } from '../orders/useMerchantOrders';
-import { supportsMerchantRequestId } from '../request-id';
+import { supportsMerchantRequestId } from '../../commands/request-id';
 import { readStoreWorkspace } from '../stores/read-store-workspace';
+import { createStoreScopeFence } from '../stores/store-scope-fence';
 import { StoreList } from '../stores/StoreList';
-import { useStoreAvailability } from '../stores/useStoreAvailability';
-import { useStoreDraft, type DraftIntent } from '../stores/useStoreDraft';
+import { useStoreAvailability } from '../stores/availability/useStoreAvailability';
+import { useStoreDraft, type DraftIntent } from '../stores/settings/useStoreDraft';
 import { useStoreOperations, type ProfileEdit } from '../stores/useStoreOperations';
 import { MerchantAccountModals } from './MerchantAccountModals';
 import { MerchantHeader } from './MerchantHeader';
@@ -47,8 +49,6 @@ type ScreenProps = {
  remember: (session: Session | null) => void;
  unresolved: DraftIntent | null;
  retain: (intent: DraftIntent | null) => void;
- catalogueAttempt: CatalogAttempt | null;
- retainCatalogueAttempt: (attempt: CatalogAttempt | null) => void;
  retryLogout: boolean;
  markLogout: (pending: boolean) => void;
 };
@@ -60,7 +60,6 @@ export default function Merchant() {
  const generation = useRef(0);
  const [edit, setEdit] = useState<ProfileEdit | null>(null);
  const [intent, setIntent] = useState<DraftIntent | null>(null);
- const [catalogueAttempt, setCatalogueAttempt] = useState<CatalogAttempt | null>(null);
  const [retryLogout, setRetryLogout] = useState(false);
  const [nativeSession, setNativeSession] = useState<Session | null>(storedSession.read);
  useEffect(() => {
@@ -75,14 +74,18 @@ export default function Merchant() {
     window.removeEventListener('focus', resume);
    };
   }
-  const sub = AppState.addEventListener('change', state => state === 'active' ? resume() : hide());
+  let suspended = false;
+  const sub = AppState.addEventListener('change', state => {
+   if (state === 'background' && !suspended) {suspended = true; hide();}
+   else if (state === 'active' && suspended) {suspended = false; resume();}
+  });
   return () => sub.remove();
  }, []);
  // Remount on return so pending reads cannot repopulate a different account.
  function current<T>(update: (v: T) => void) {
   return (value: T) => {if (revision === generation.current) update(value);};
  }
- return visible ? (
+ return <DevicePrivacyProvider appRole="merchant" hasSession={!!nativeSession}>{visible ? (
   <MerchantScreen
    key={revision}
    edit={edit}
@@ -93,15 +96,13 @@ export default function Merchant() {
    remember={current<Session | null>(session => {storedSession.remember(session); setNativeSession(session);})}
    unresolved={intent}
    retain={current<DraftIntent | null>(setIntent)}
-   catalogueAttempt={catalogueAttempt}
-   retainCatalogueAttempt={current<CatalogAttempt | null>(setCatalogueAttempt)}
    retryLogout={retryLogout}
    markLogout={current<boolean>(setRetryLogout)}
   />
- ) : null;
+ ) : null}</DevicePrivacyProvider>;
 }
 
-function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial, remember, unresolved, retain, catalogueAttempt, retainCatalogueAttempt, retryLogout, markLogout}: ScreenProps) {
+function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial, remember, unresolved, retain, retryLogout, markLogout}: ScreenProps) {
  const {setPersonalAccent} = useDesignAppearance();
  const {width, height} = useWindowDimensions();
  const wide = width >= layout.workspace.breakpoint;
@@ -134,7 +135,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  const [items, setItems] = useState<CatalogItem[] | null>(null);
  const [stockDetail, setStockDetail] = useState<StockInspection | null>(null);
  const [notice, setNotice] = useState('');
- const [catalogStockRequest, setCatalogStockRequest] = useState<{scope: string; storeId: number; itemId: number | StockReviewFilter} | null>(null);
+ const [catalogStockRequest, setCatalogStockRequest] = useState<{scope: string; storeId: number; itemId: CatalogStockRequest} | null>(null);
  const [settingsSection, setSettingsSection] = useState<StoreSettingsSection>('details');
  const [securityOpen, setSecurityOpen] = useState(false);
  const [walletScope, setWalletScope] = useState<{client: ReturnType<typeof merchantClient>; session: Session; scope: string; view: 'wallet' | 'payout'}>();
@@ -145,20 +146,21 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  const [busy, setBusy] = useState(isWeb);
  const [error, setError] = useState('');
  const [logoutPending, setLocalLogout] = useState(retryLogout);
- const catalogueRef = useRef<CatalogAttempt | null>(catalogueAttempt);
+ const [storeScopeFence] = useState(createStoreScopeFence);
+ const selectionRead = useRef(0);
+ const mounted = useRef(true);
+ useEffect(() => {
+  mounted.current = true;
+  return () => {mounted.current = false;};
+ }, []);
+ const captureSelection = useCallback(() => {
+  const revision = selectionRead.current;
+  return () => mounted.current && revision === selectionRead.current;
+ }, []);
+ storeScopeFence.bind(client, session, selected?.id, logoutPending);
+ const storeScopeCurrent = storeScopeFence.capture();
+ const isCurrentStoreScope = () => mounted.current && storeScopeCurrent();
 
- function rememberCatalogue(attempt: CatalogAttempt | null) {
-  catalogueRef.current = attempt;
-  retainCatalogueAttempt(attempt);
- }
- function beginCatalogue(attempt: CatalogAttempt): boolean {
-  if (catalogueRef.current && !sameCatalogAttempt(catalogueRef.current, attempt)) {
-   setError('توجد محاولة إنشاء غير مؤكدة. أعد تأكيدها قبل طلب آخر.');
-   return false;
-  }
-  rememberCatalogue(attempt);
-  return true;
- }
  function setLogoutPending(value: boolean) {
   if (!isWeb) markLogout(value);
   setLocalLogout(value);
@@ -181,29 +183,31 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
   setItems(null); setStockDetail(null); setCatalogStockRequest(null);
  }, []);
 
- const finance = useMerchantFinance({client, session, selected, busy, logoutPending, setBusy, setError, setNotice, explain});
+ const finance = useMerchantFinance({client, session, selected, busy, logoutPending, isCurrentScope: isCurrentStoreScope, setBusy, setError, setNotice, explain});
  const availabilityOps = useStoreAvailability({
-  client, session, selected, activeServiceAreas, busy, logoutPending, setBusy, setError, setNotice,
+  client, session, selected, activeServiceAreas, busy, logoutPending, isCurrentScope: isCurrentStoreScope, setBusy, setError, setNotice,
   onSessionExpired: clearSession, onStoreDenied: clearData,
  });
  const storeOps = useStoreOperations({
-  client, session, selected, busy, logoutPending, edit, rememberEdit, setBusy, setError, setNotice, setQuery,
+  client, session, selected, busy, logoutPending, isCurrentScope: isCurrentStoreScope, edit, rememberEdit, setBusy, setError, setNotice, setQuery,
   setSelected, setStores, setActiveServiceAreas, setVerifiedAvailability: availabilityOps.setVerifiedAvailability,
   invalidateAvailability: availabilityOps.invalidateAvailability, clearCatalogAccess, clearData, explain,
  });
- const orderSummary = useStoreOrderSummary(client, session, selected?.id, !logoutPending);
+ const orderSummary = useStoreOrderSummary(client, session, selected?.id, !logoutPending,
+  isCurrentStoreScope, error => {if (isCurrentStoreScope()) setError(explain(error));});
  const orderOps = useMerchantOrders({
-  client, session, selected, busy, logoutPending, setBusy, setError, setNotice,
+  client, session, selected, busy, logoutPending, isCurrentScope: isCurrentStoreScope, setBusy, setError, setNotice,
   setAvailability: availabilityOps.setVerifiedAvailability,
   invalidateAvailability: availabilityOps.invalidateAvailability,
   clearStockDetail: () => setStockDetail(null), explain, readOrderStock, onOrderChanged: orderSummary.refresh,
  });
  const catalog = useMerchantCatalog({
-  client, session, selected, busy, logoutPending, isWeb, nativeApi, nativeIdentity, setBusy, setError, setNotice, setItems,
-  stockDetail, setStockDetail, beginCatalogue, rememberCatalogue, explain, clearData,
+  client, session, selected, busy, logoutPending, isCurrentScope: isCurrentStoreScope, isWeb, nativeApi, nativeIdentity, setBusy, setError, setNotice, setItems,
+  stockDetail, setStockDetail, explain,
  });
 
  function clearSelection(preserveSection = false, preserveEdit = false) {
+  storeScopeFence.invalidate(); selectionRead.current++;
   setWorkspaceIncomplete(false); setActiveServiceAreas(null); setCatalogStockRequest(null);
   if (!preserveSection) setSection('overview');
   if (!preserveEdit) rememberEdit(null);
@@ -214,15 +218,15 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  function clearData() {setStores([]); clearSelection();}
  function clearSession() {
   autoSelected.current = null; preferredStore.current = null; setPersonalOpen(false); setPersonalSaving(false);
-  setSecurityOpen(false); setWalletScope(undefined); rememberCatalogue(null); setAccount(undefined);
+  setSecurityOpen(false); setWalletScope(undefined); setAccount(undefined);
   draftOps.clearDraft(); remember(null); setSession(null); finance.clearWallets();
-  clearData(); setQuery(''); setLogoutPending(false);
+  clearData(); setQuery(''); setLogoutPending(false); setBusy(false);
  }
  function explain(e: unknown) {
   if (e instanceof ServiceError) {
    if (e.status === 401) {clearSession(); return 'انتهت الجلسة أو بيانات الدخول غير صحيحة.';}
-   if (e.status === 403) {rememberCatalogue(null); clearData(); finance.clearWallets(); setQuery(''); return 'الحساب غير مخوّل لإدارة المتاجر.';}
-   if (e.status === 404) {clearData(); return 'المتجر غير متاح لهذا الحساب. حدّث القائمة.';}
+   if (e.status === 403) { clearData(); finance.clearWallets(); setQuery(''); setBusy(false); return 'الحساب غير مخوّل لإدارة المتاجر.';}
+   if (e.status === 404) {clearData(); setBusy(false); return 'المتجر غير متاح لهذا الحساب. حدّث القائمة.';}
    if (e.status === 400) return 'تحقق من بيانات تسجيل الدخول ثم أعد المحاولة.';
   }
   return 'تعذر الاتصال بالخدمة. أعد المحاولة.';
@@ -249,37 +253,47 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
 
  const draftOps = useStoreDraft({
   client, session, account, busy, logoutPending, unresolved, retain, setBusy, setError, setQuery,
-  setStores, clearData, explain, setPreferredStore: id => {preferredStore.current = id;}, applyWorkspace,
+  setStores, clearData, captureSelection, explain, setPreferredStore: id => {preferredStore.current = id;}, applyWorkspace,
  });
 
  async function restoreWork(s: Session, rows: Store[]) {
+  const current = captureSelection();
   const scope = client?.context(s);
-  if (catalogueRef.current && !canRestoreCatalogAttempt(catalogueRef.current, scope, rows)) rememberCatalogue(null);
   if (edit && client) {
    const store = rows.find(row => row.id === edit.id);
    if (edit.scope !== scope || !store) rememberEdit(null);
    else {
-    applyWorkspace(await readStoreWorkspace(client, s, store.id), edit);
+    let workspace: Awaited<ReturnType<typeof readStoreWorkspace>>;
+    try {workspace = await readStoreWorkspace(client, s, store.id);}
+    catch (error) {if (current()) throw error; return;}
+    if (!current()) return;
+    applyWorkspace(workspace, edit);
     setSection('store'); setSettingsSection('details');
    }
   }
-  draftOps.restorePendingDraft(s);
+  if (current()) draftOps.restorePendingDraft(s);
  }
 
  const {restoreState, retryRestore} = useMerchantSessionRestore({
   client, isWeb, initial, retryLogout, setBusy, setError, setSession, setAccount,
-  setWallets: finance.setWallets, setStores, setSelected, setQuery, setIdentifier, refresh, restoreWork, explain, retain, rememberEdit, rememberCatalogue,
+  setWallets: finance.setWallets, setStores, setSelected, setQuery, setIdentifier, refresh, restoreWork, explain, retain, rememberEdit,
  });
 
  async function loadAccount(s: Session) {
   if (!client) return;
+  const current = captureSelection();
   setAccount(undefined); finance.clearWallets();
-  const nextAccount = await readAccount(client, s);
-  setAccount(nextAccount);
-  if (!nextAccount) return;
-  const rows = await client.list(s); setStores(rows);
-  await finance.loadWallets(client, s);
-  await restoreWork(s, rows);
+  try {
+   const nextAccount = await readAccount(client, s);
+   if (!current()) return;
+   setAccount(nextAccount);
+   if (!nextAccount) return;
+   const rows = await client.list(s);
+   if (!current()) return;
+   setStores(rows);
+   await finance.loadWallets(client, s);
+   if (current()) await restoreWork(s, rows);
+  } catch (error) {if (current()) throw error;}
  }
  async function signIn(register = false) {
   if (!client || busy) return;
@@ -309,9 +323,13 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
   if (!client || !session || busy || logoutPending) return;
   const savedEdit = edit?.id === id && edit.scope === client.context(session) ? edit : null;
   setBusy(true); setError(''); clearSelection(preserveSection, savedEdit !== null);
-  try {applyWorkspace(await readStoreWorkspace(client, session, id), savedEdit);}
-  catch (e) {setError(explain(e));}
-  finally {setBusy(false);}
+  const request = selectionRead.current;
+  try {
+   const workspace = await readStoreWorkspace(client, session, id);
+   if (mounted.current && request === selectionRead.current) applyWorkspace(workspace, savedEdit);
+  }
+  catch (e) {if (mounted.current && request === selectionRead.current) setError(explain(e));}
+  finally {if (mounted.current && request === selectionRead.current) setBusy(false);}
  }
  // biome-ignore lint/correctness/useExhaustiveDependencies: detail uses the current authenticated workspace
  useEffect(() => {
@@ -335,33 +353,43 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
   void detail(id);
  }
  async function readOrderStock(api: ReturnType<typeof merchantClient>, s: Session, storeId: number) {
-  try {setItems(await api.items(s, storeId));} catch {setItems(null);}
+  try {
+   const items = await api.items(s, storeId);
+   if (isCurrentStoreScope()) setItems(items);
+  } catch (error) {
+   if (!isCurrentStoreScope()) return;
+   setItems(null);
+   if (error instanceof ServiceError && [401, 403, 404].includes(error.status)) setError(explain(error));
+  }
  }
  async function refreshOrderStock() {
   if (!client || !session || !selected || busy || logoutPending) return;
   setBusy(true);
-  try {await readOrderStock(client, session, selected.id);} finally {setBusy(false);}
+  try {await readOrderStock(client, session, selected.id);} finally {if (isCurrentStoreScope()) setBusy(false);}
  }
- async function openCatalog(itemId: number | StockReviewFilter | null) {
+ async function openCatalog(itemId: CatalogStockRequest | null) {
   if (!client || !session || !selected || busy || logoutPending) return false;
   const scope = client.context(session);
   if (!scope) return false;
+  const origin = rawSectionRef.current;
   setBusy(true); setError('');
   try {
    const current = await client.items(session, selected.id);
-   if (rawSectionRef.current && rawSectionRef.current !== 'overview') return false;
+   if (!isCurrentStoreScope()) return false;
+   if (rawSectionRef.current !== origin) return false;
    setItems(current); setCatalogStockRequest(itemId === null ? null : {scope, storeId: selected.id, itemId}); setSection('catalog');
    return true;
   } catch (err) {
-   if (err instanceof ServiceError && [401, 403, 404].includes(err.status)) clearCatalogAccess();
-   if (!rawSectionRef.current || rawSectionRef.current === 'overview') setError('تعذر تحديث الكتالوج. أعد المحاولة قبل فتح المخزون.');
+   if (!isCurrentStoreScope()) return false;
+   if (err instanceof ServiceError && [401, 403, 404].includes(err.status)) setError(explain(err));
+   else if (rawSectionRef.current === origin) setError('تعذر تحديث الكتالوج. أعد المحاولة قبل فتح المخزون.');
    return false;
-  } finally {setBusy(false);}
+  } finally {if (isCurrentStoreScope()) setBusy(false);}
  }
  async function logout() {
   if (!client || !session || busy) return;
   setBusy(true); setError(''); clearData(); setQuery(''); setLogoutPending(true); draftOps.setPending(null);
-  rememberCatalogue(null); setAccount(undefined); finance.clearWallets();
+  setAccount(undefined); finance.clearWallets();
   clearOrderConversationDrafts(); storedSession.remember(null);
   try {await unlinkPushDevice(client, session, 'merchant'); await client.logout(session); clearSession();}
   catch {setError('تعذر تأكيد إبطال الجلسة. أعد محاولة تسجيل الخروج.');}
@@ -386,12 +414,17 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
    onWallet={account?.merchantState === 'active' && client ? () => void openWallet() : undefined}
    onPayout={account?.merchantState === 'active' && client ? () => void openWallet('payout') : undefined}
    onRefresh={refresh} onLogout={logout}
-   notifications={selected && client ? close => <OrderNotifications client={client} session={session} storeId={selected.id} busy={busy} onOpen={id => {close(); setSection('orders'); void orderOps.refreshOrders(orderOps.orderFilter, [], false, id);}} /> : undefined}
+   notifications={selected && client ? close => <>
+    <OrderNotifications client={client} session={session} storeId={selected.id} busy={busy} onOpen={id => {close(); setSection('orders'); void orderOps.refreshOrders(orderOps.orderFilter, [], false, id);}} />
+    <ReorderNotifications key={selected.id} client={client} session={session} storeId={selected.id} busy={busy}
+     onOpen={alert=>{close();void openCatalog({itemId:alert.itemId,stockId:alert.stockId,measured:alert.measured})}}/>
+   </> : undefined}
   />
  ) : null;
  const pendingOrderCount = orderSummary.summary ? orderSummary.summary.pending + orderSummary.summary.accepted + orderSummary.summary.ready : 0;
 
  return (
+  <DevicePrivacyGate onRecover={logout}>
   <Stack flex={1} background="canvas">
    {session && client && !logoutPending ? <PushDeviceRegistration appRole="merchant" client={client} session={session} /> : null}
    {session && client && selected && !logoutPending ? <ForegroundAlertMonitor appRole="merchant" client={client} session={session} storeId={selected.id} /> : null}
@@ -430,7 +463,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
              onSaveProfile={storeOps.saveProfile} activeServiceAreas={activeServiceAreas} onReloadAreas={storeOps.reloadActiveServiceAreas}
              availabilityOps={availabilityOps} onReadBranches={storeOps.readBranches} onSaveBranch={storeOps.saveBranch}
              items={items} catalogStockRequest={catalogStockRequest} onStockRequestHandled={() => setCatalogStockRequest(null)}
-             catalogueAttempt={catalogueAttempt} stockDetail={stockDetail} onCloseStock={() => setStockDetail(null)}
+             stockDetail={stockDetail} onCloseStock={() => setStockDetail(null)}
              catalog={catalog} orderSummary={orderSummary} orderOps={orderOps}
              onOpenCatalog={openCatalog} onClearCatalogAccess={clearCatalogAccess} onRefreshOrderStock={refreshOrderStock}
              onRefreshIntake={storeOps.refreshIntake} rawSectionIsOverview={() => !rawSectionRef.current || rawSectionRef.current === 'overview'}
@@ -459,5 +492,6 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
    </ScrollView>
    {selected && !wide && !logoutPending ? <WorkspaceNavigation section={section} onChange={next => {setWalletScope(undefined); setSection(next);}} wide={false} disabled={busy} pendingOrderCount={pendingOrderCount} /> : null}
   </Stack>
+  </DevicePrivacyGate>
  );
 }

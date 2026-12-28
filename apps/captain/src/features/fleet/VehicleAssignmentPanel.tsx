@@ -21,7 +21,7 @@ import {
   Row,
   SectionTitle,
   Stack,
-} from '@bthwani/ui-expo/components';
+} from '@bthwani/ui/components';
 
 const docTypeLabels: Record<AssignmentDocumentType, string> = {
   driver_license: 'رخصة القيادة',

@@ -1,9 +1,9 @@
 import {useState} from 'react';
 import type {Session} from '@bthwani/api-client';
-import {Button,Stack} from '@bthwani/ui-expo/components';
+import {Button,Stack} from '@bthwani/ui/components';
 import type { ProductClient as Client } from '@bthwani/api-client';
 import {WalletReceiptLookup} from './WalletReceiptLookup';
-import {WalletChangePanel} from '@bthwani/ui-expo/wallet-change';
+import {WalletChangePanel} from '@bthwani/ui/wallet-change';
 
 export function CustomerWalletTools({client,session,scope}:{client:Client;session:Session;scope:string}){
  const [tool,setTool]=useState<'receipt'|'change'|null>(null);

@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {AppState} from 'react-native';
-import {CustomerArrivalNotice} from '@bthwani/ui-expo/delivery-arrival';
+import {CustomerArrivalNotice} from '@bthwani/ui/delivery-arrival';
 import type {productClient,Session} from '@bthwani/api-client';
 
 type Client=ReturnType<typeof productClient>;

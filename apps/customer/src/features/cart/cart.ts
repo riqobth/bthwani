@@ -61,7 +61,7 @@ export function reviewCart(cart:Cart,offers:Offer[]){
   const qty=draftQuantity(line);
   if(!offer){errors[line.itemId]='missing';continue}
   if(!sameOffer(line,offer)){errors[line.itemId]='changed';continue}
-  if(qty===null||qty<1||qty>offer.stockQty){errors[line.itemId]='quantity';continue}
+  if(qty===null||qty<1){errors[line.itemId]='quantity';continue}
   items.push({itemId:line.itemId,quantity:qty,expected:line.expected});
  }
  const currency=items[0]?.expected.currency;
@@ -80,21 +80,10 @@ export function reviewCart(cart:Cart,offers:Offer[]){
 }
 
 
-export function shortageAtLocation(items:ReviewedCheckout['items'],offers:Offer[],branchId?:string):boolean{
- const byId=new Map(offers.map(offer=>[offer.id,offer]));
- return items.some(item=>{
-  const offer=byId.get(item.itemId);
-  if(!offer)return true;
-  const available=branchId===undefined?(offer.centralStockQty??offer.stockQty):
-   (offer.pickupStock?.find(branch=>branch.branchId===branchId)?.stockQty??0);
-  return item.quantity>available;
- });
-}
-
 // A bundle adds its actual offers in one draft update. Checkout still reviews
 // prices and reserves the aggregated physical stock under server locks.
 export function addBundleToCart(cart:Cart,bundle:import('@bthwani/api-client').PublicBundle):Cart|null{
- if(bundle.maxBundles<1||bundle.components.length<1)return null;
+ if(bundle.components.length<1)return null;
  let next={...cart};
  const currency=bundle.components[0]?.offer.currency;
  if(Object.values(cart).some(line=>line.expected.currency!==currency||draftQuantity(line)===null))return null;
@@ -104,7 +93,7 @@ export function addBundleToCart(cart:Cart,bundle:import('@bthwani/api-client').P
   const existing=previous?draftQuantity(previous):0;
   if(existing===null||quantity<1||!Number.isInteger(quantity))return null;
   const total=existing+quantity;
-  if(total>10000||total>offer.stockQty)return null;
+  if(total>10000)return null;
   next=editLine(next,offer,String(total));
  }
  return Object.keys(next).length<=50?next:null;

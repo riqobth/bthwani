@@ -12,15 +12,17 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import {captainUpdateNeedsReadback} from './captain-update-recovery';
 import {
   type CaptainAccount,
-  ServiceError,
+  isDefiniteWriteRejection, ServiceError,
   parseIntegerInput,
   type Session,
   type productClient,
 } from '@bthwani/api-client';
 import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
+import { StaleCaptainsPanel } from './StaleCaptainsPanel';
+import { CaptainShiftsPanel } from './CaptainShiftsPanel';
+import { CaptainJoiningPanel } from './CaptainJoiningPanel';
 
 type OperatorClient = ReturnType<typeof productClient>;
 
@@ -29,6 +31,8 @@ interface CaptainAdmissionPanelProps {
   session: Session;
   personId?: number;
   activeOnly?: boolean;
+  initialView?: 'accounts' | 'joining';
+  onViewChange?: (view: 'accounts' | 'joining') => void;
   onShowAll: () => void;
   onClearTarget: () => void;
   onUnauthorized: () => void;
@@ -40,11 +44,17 @@ export function CaptainAdmissionPanel({
   session,
   personId,
   activeOnly=false,
+  initialView='accounts',
+  onViewChange,
   onShowAll,
   onClearTarget,
   onUnauthorized,
   onForbidden,
 }: CaptainAdmissionPanelProps) {
+  const [section, setSection] = useState<'accounts' | 'joining'>(initialView);
+  useEffect(() => {
+    setSection(initialView);
+  }, [initialView]);
   const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [rows, setRows] = useState<CaptainAccount[]>([]);
   const [loading, setLoading] = useState(false);
@@ -109,7 +119,7 @@ export function CaptainAdmissionPanel({
         text: `تم تحديث حالة الكابتن للشخص رقم ${saved.personId} إلى ${saved.active ? 'نشط' : 'موقوف'}.${refreshed?'':' تعذر تحديث القائمة.'}`,
       });
     } catch (err) {
-      if (captainUpdateNeedsReadback(err instanceof ServiceError?err.status:undefined)) {
+      if (!isDefiniteWriteRejection(err)) {
         const refreshed=await loadCaptains();
         setNotice({type:'warning',text:refreshed
           ?'لم تتأكد نتيجة التحديث. راجع حالة الكابتن الحالية قبل إعادة المحاولة.'
@@ -162,6 +172,35 @@ export function CaptainAdmissionPanel({
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+      <Space wrap>
+        <Button
+          type={section === 'accounts' ? 'primary' : 'default'}
+          onClick={() => {
+            setSection('accounts');
+            onViewChange?.('accounts');
+          }}
+        >
+          حسابات الكباتن والمناوبات
+        </Button>
+        <Button
+          type={section === 'joining' ? 'primary' : 'default'}
+          onClick={() => {
+            setSection('joining');
+            onViewChange?.('joining');
+          }}
+        >
+          طلبات الانضمام
+        </Button>
+      </Space>
+      {section === 'joining' ? (
+        <CaptainJoiningPanel
+          client={client}
+          session={session}
+          onUnauthorized={onUnauthorized}
+          onForbidden={onForbidden}
+        />
+      ) : (
+      <>
       {notice ? <Alert type={notice.type} showIcon title={notice.text} /> : null}
       {activeOnly?<Card size="small" title="الكباتن النشطون"
         extra={<Button onClick={onShowAll}>عرض جميع الكباتن</Button>}>
@@ -175,8 +214,7 @@ export function CaptainAdmissionPanel({
           <Button onClick={()=>void loadCaptains()} loading={loading} disabled={busyKey!==null}>تحديث الكباتن</Button>
         </Space>
       </Card>:null}
-      {personId===undefined&&!activeOnly?<>
-      <Card size="small" title="قبول أو تحديث كابتن">
+      {personId===undefined&&!activeOnly?<Card size="small" title="قبول أو تحديث كابتن">
         <Form className="operator-form-grid" layout="vertical" onFinish={() => void handleFormSubmit()} style={{ rowGap: 12 }}>
           <Form.Item label="رقم الشخص" htmlFor="captain-person-id" required>
             <Input
@@ -209,8 +247,7 @@ export function CaptainAdmissionPanel({
             </Button>
           </Form.Item>
         </Form>
-      </Card>
-      </>:null}
+      </Card>:null}
       <Table<CaptainAccount>
         rowKey="personId"
         columns={columns}
@@ -222,6 +259,10 @@ export function CaptainAdmissionPanel({
           emptyText: <Typography.Text type="secondary">{loaded?'لا يوجد كباتن مطابقون.':'قائمة الكباتن غير متاحة.'}</Typography.Text>,
         }}
       />
+      <StaleCaptainsPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} />
+      <CaptainShiftsPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} />
+      </>
+      )}
     </Space>
   );
 }

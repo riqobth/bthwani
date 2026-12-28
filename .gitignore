@@ -19,14 +19,7 @@ apps/*/GoogleService-Info.plist
 apps/*/.native-dev.json
 .DS_Store
 
-/backend/tmp/
 /tools/locked-migrate/locked-migrate
-
-/backend/bthwani-api
-/backend/probe-api
-
-
-/backend/idstore-config-*/
 
 # Sonar local analysis metadata
 .scannerwork/

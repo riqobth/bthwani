@@ -1,6 +1,6 @@
 import {useEffect,useState,type Dispatch,type SetStateAction} from 'react';
 import type {productClient,Session,Store,WalletBalance} from '@bthwani/api-client';
-import {readAccount,type AccountState} from '@bthwani/ui-expo/enrollment';
+import {readAccount,type AccountState} from '@bthwani/ui/enrollment';
 import {restoreBrowserSession} from './browser-session';
 type Setter<T>=Dispatch<SetStateAction<T>>;
 type Options={
@@ -10,10 +10,9 @@ type Options={
  setQuery:Setter<string>;setIdentifier:(value:string)=>void;
  refresh:()=>Promise<void>;restoreWork:(session:Session,stores:Store[])=>Promise<void>;
  explain:(error:unknown)=>string;retain:(intent:null)=>void;rememberEdit:(edit:null)=>void;
- rememberCatalogue:(attempt:null)=>void;
 };
 export function useMerchantSessionRestore({client,isWeb,initial,retryLogout,setBusy,setError,setSession,setAccount,
- setWallets,setStores,setSelected,setQuery,setIdentifier,refresh,restoreWork,explain,retain,rememberEdit,rememberCatalogue}:Options){
+ setWallets,setStores,setSelected,setQuery,setIdentifier,refresh,restoreWork,explain,retain,rememberEdit}:Options){
  const [restoreState,setRestoreState]=useState<'checking'|'unavailable'|'done'>(isWeb?'checking':'done');
  const [restoreAttempt,setRestoreAttempt]=useState(0);
  // biome-ignore lint/correctness/useExhaustiveDependencies: restore session only on client/mode/attempt change
@@ -42,7 +41,7 @@ export function useMerchantSessionRestore({client,isWeb,initial,retryLogout,setB
      }
     }catch(e){if(active){setAccount(undefined);setError(explain(e))}}
    }
-   if(result.state==='signed-out'){retain(null);rememberEdit(null);rememberCatalogue(null)}
+   if(result.state==='signed-out'){retain(null);rememberEdit(null)}
    setRestoreState(result.state==='unavailable'?'unavailable':'done');
    setBusy(false);
   });

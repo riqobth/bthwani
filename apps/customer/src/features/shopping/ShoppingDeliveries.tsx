@@ -1,8 +1,8 @@
 import {uuid} from 'expo';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {ServiceError,type productClient,type Session,type ShoppingGroupDelivery,type ShoppingGroupConfirmInput} from '@bthwani/api-client';
-import {Body,Button,Card,Field,SectionTitle,Stack} from '@bthwani/ui-expo/components';
-import {clearShoppingGroupCommand,shoppingGroupCommand} from '@bthwani/ui-expo/shopping-group-command';
+import {Body,Button,Card,Field,SectionTitle,Stack} from '@bthwani/ui/components';
+import {clearShoppingGroupCommand,shoppingGroupCommand} from '@bthwani/ui/shopping-group-command';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;scope:string;onChanged:()=>Promise<unknown>};
 export function ShoppingDeliveries({client,session,scope,onChanged}:Props){
@@ -79,30 +79,4 @@ function Delivery({client,session,scope,item,onChanged}:{client:Props['client'];
     <Button variant="primary" disabled={busy||!!until||proof.length!==8} onPress={confirm}>تأكيد استلام الغرض</Button>}
   </>}
  </Card>;
-}
-
-export function LegacyDeliveryConfirmation({client,session,scope,id,revision,onChanged}:{
- client:Props['client'];session:Session;scope:string;id:number;revision:number;onChanged:()=>Promise<unknown>
-}){
- const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[uncertain,setUncertain]=useState(false);
- const writing=useRef(false);
- const purpose='legacy.'+id+'.'+revision;
- async function confirm(){
-  if(writing.current)return;
-  writing.current=true;setBusy(true);
-  try{
-   const commandId=shoppingGroupCommand(scope,purpose,()=>uuid.v4());
-   await client.confirmLegacyShoppingDelivery(session,id,{commandId,revision});
-   clearShoppingGroupCommand(scope,purpose);setUncertain(false);setNotice('تم تسجيل تأكيد الاستلام.');await onChanged();
-  }catch(e){
-   if(e instanceof ServiceError&&[400,403,404,409].includes(e.status)&&!(uncertain&&e.status===403)){
-    clearShoppingGroupCommand(scope,purpose);setUncertain(false);setNotice('تغيرت حالة الطلب. أعد التحقق منها.');await onChanged();
-   }else{setUncertain(true);setNotice('لم تتأكد نتيجة العملية. أعد محاولة التأكيد نفسه.')}
-  }finally{writing.current=false;setBusy(false)}
- }
- return <Stack gap="xs">
-  <Body color="muted">هذا تسليم سابق لا توجد له عهدة موثقة. أكد الاستلام فقط إذا استلمت الغرض بالفعل.</Body>
-  {notice?<Body color="muted">{notice}</Body>:null}
-  <Button variant="primary" disabled={busy} onPress={()=>void confirm()}>{uncertain?'إعادة محاولة التأكيد نفسه':'تأكيد استلام الطلب السابق'}</Button>
- </Stack>;
 }

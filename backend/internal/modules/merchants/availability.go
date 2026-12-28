@@ -11,7 +11,7 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
-func (a Merchants) GetStoreAvailability(w http.ResponseWriter, r *http.Request, id int64, params httpapi.GetStoreAvailabilityParams) {
+func (a Merchants) GetStoreAvailability(w http.ResponseWriter, r *http.Request, id int64) {
 	subject, ok := a.requireSubject(w, r)
 	if !ok {
 		return
@@ -35,7 +35,7 @@ func (a Merchants) GetStoreAvailability(w http.ResponseWriter, r *http.Request, 
 		httpapi.WriteError(w, 503)
 		return
 	}
-	response, ok := storeAvailabilityFromRow(row, params.IncludeServiceAreas, params.IncludeDeliverySources)
+	response, ok := storeAvailabilityFromRow(row)
 	if !ok {
 		httpapi.WriteError(w, 503)
 		return
@@ -43,7 +43,7 @@ func (a Merchants) GetStoreAvailability(w http.ResponseWriter, r *http.Request, 
 	httpapi.WriteJSON(w, 200, response)
 }
 
-func (a Merchants) SetStoreAvailability(w http.ResponseWriter, r *http.Request, id int64, params httpapi.SetStoreAvailabilityParams) {
+func (a Merchants) SetStoreAvailability(w http.ResponseWriter, r *http.Request, id int64) {
 	subject, ok := a.requireSubject(w, r)
 	if !ok {
 		return
@@ -145,7 +145,7 @@ func (a Merchants) SetStoreAvailability(w http.ResponseWriter, r *http.Request, 
 			httpapi.WriteError(w, 503)
 			return
 		}
-		response, ok := storeAvailabilityFromRow(row, params.IncludeServiceAreas, params.IncludeDeliverySources)
+		response, ok := storeAvailabilityFromRow(row)
 		if !ok {
 			httpapi.WriteError(w, 503)
 			return

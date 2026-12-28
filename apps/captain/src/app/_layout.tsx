@@ -1,17 +1,17 @@
-import {AccountRecovery,isAccountRecoveryPage} from '@bthwani/ui-expo/account-recovery';
-import {DeviceAppearancePreferences} from '@bthwani/ui-expo/device-appearance';
+import {AccountRecovery,isAccountRecoveryPage} from '@bthwani/ui/account-recovery';
+import {DeviceAppearancePreferences} from '@bthwani/ui/device-appearance';
 import {CaptainExperience} from '../features/delivery/CaptainExperience';
-import {isEmbeddedAppearancePreview} from '@bthwani/experience';
+import {isEmbeddedAppearancePreview} from '@bthwani/ui/shared/appearance-preview';
 import {useEffect} from 'react';
-import {registerPwa} from '@bthwani/ui-expo/pwa';
-import {PlatformDirection} from '@bthwani/ui-expo/direction';
-import '../features/delivery/live-location';
+import {registerPwa} from '@bthwani/ui/pwa';
+import {PlatformDirection} from '@bthwani/ui/direction';
+import '../features/delivery/navigation/live-location';
 import {useCalendars} from 'expo-localization';
-import {ProductTimeProvider} from '@bthwani/ui-expo/date-time';
+import {ProductTimeProvider} from '@bthwani/ui/date-time';
 import { Stack } from 'expo-router';
 import { Platform, StatusBar } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ThemeProvider, useDesignAppearance, useDesignTheme } from '@bthwani/ui-expo/theme';
+import { ThemeProvider, useDesignAppearance, useDesignTheme } from '@bthwani/ui/theme';
 
 
 

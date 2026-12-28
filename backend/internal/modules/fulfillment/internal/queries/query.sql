@@ -58,60 +58,9 @@ WHERE provider_subject=sqlc.arg(subject)::uuid
   AND (sqlc.narg(before)::bigint IS NULL OR order_id<sqlc.narg(before)::bigint)
 ORDER BY order_id DESC LIMIT 21;
 
--- name: GetCaptainVehicle :one
-SELECT fulfillment.get_captain_vehicle(sqlc.arg(subject)::uuid)::jsonb AS vehicle;
-
--- name: UpsertCaptainVehicle :one
-SELECT fulfillment.upsert_captain_vehicle(
-    sqlc.arg(subject)::uuid,
-    sqlc.arg(vehicle_type)::text,
-    sqlc.arg(plate_number)::text,
-    sqlc.arg(make_model)::text,
-    sqlc.arg(color)::text,
-    sqlc.arg(expected_revision)::bigint
-)::jsonb AS vehicle;
-
--- name: OperatorListVehicles :one
-SELECT fulfillment.operator_list_vehicles()::jsonb AS vehicles;
-
--- name: OperatorReviewVehicle :one
-SELECT fulfillment.operator_review_vehicle(
-    sqlc.arg(target_captain)::bigint,
-    sqlc.arg(expected_revision)::bigint,
-    sqlc.arg(next_state)::text,
-    sqlc.arg(note)::text
-)::jsonb AS vehicle;
-
--- name: ListCaptainVehicleDocuments :one
-SELECT fulfillment.list_captain_vehicle_documents(sqlc.arg(subject)::uuid)::jsonb AS documents;
-
--- name: UpsertCaptainVehicleDocument :one
-SELECT fulfillment.upsert_captain_vehicle_document(
-    sqlc.arg(subject)::uuid,
-    sqlc.arg(doc_type)::text,
-    sqlc.arg(document_number)::text,
-    sqlc.narg(expires_on)::date,
-    sqlc.arg(expected_revision)::bigint
-)::jsonb AS document;
-
--- name: OperatorListVehicleDocuments :one
-SELECT fulfillment.operator_list_vehicle_documents()::jsonb AS documents;
-
--- name: OperatorReviewVehicleDocument :one
-SELECT fulfillment.operator_review_vehicle_document(
-    sqlc.arg(target_captain)::bigint,
-    sqlc.arg(doc_type)::text,
-    sqlc.arg(expected_revision)::bigint,
-    sqlc.arg(next_state)::text,
-    sqlc.arg(note)::text
-)::jsonb AS document;
-
--- name: OperatorVehicleDocumentContexts :one
-SELECT fulfillment.operator_vehicle_document_contexts()::jsonb AS contexts;
-
 -- name: SubmitVehicleInspection :one
 SELECT fulfillment.submit_vehicle_inspection(
-    sqlc.arg(subject)::uuid, sqlc.arg(request_id)::uuid, sqlc.arg(vehicle_revision)::bigint,
+    sqlc.arg(subject)::uuid, sqlc.arg(request_id)::uuid, sqlc.arg(vehicle_id)::bigint, sqlc.arg(vehicle_revision)::bigint,
     sqlc.arg(findings)::text, sqlc.arg(notes)::text
 )::jsonb AS report;
 
@@ -129,7 +78,7 @@ SELECT fulfillment.operator_vehicle_inspections_before(sqlc.arg(subject)::uuid,s
 
 -- name: RecordVehicleFuel :one
 SELECT fulfillment.record_vehicle_fuel(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,sqlc.arg(captain)::bigint,
- sqlc.arg(vehicle_revision)::bigint,sqlc.arg(fuel)::text,sqlc.arg(volume)::bigint,sqlc.arg(odometer)::bigint,
+ sqlc.arg(vehicle_id)::bigint,sqlc.arg(vehicle_revision)::bigint,sqlc.arg(fuel)::text,sqlc.arg(volume)::bigint,sqlc.arg(odometer)::bigint,
  sqlc.arg(fueled_on)::date,sqlc.arg(reference)::text)::jsonb AS record;
 
 -- name: VehicleFuelPage :one
@@ -138,24 +87,6 @@ SELECT fulfillment.vehicle_fuel_page(sqlc.arg(subject)::uuid,sqlc.narg(before_id
 -- name: CaptainMaintenanceReminder :one
 SELECT fulfillment.captain_maintenance_reminder(sqlc.arg(subject)::uuid,sqlc.arg(write_reminder)::boolean,
  sqlc.narg(expected_revision)::bigint,sqlc.narg(next_due)::date)::jsonb AS reminder;
-
--- name: CaptainVehicleSafetyHolds :one
-SELECT fulfillment.captain_vehicle_safety_holds(sqlc.arg(subject)::uuid)::jsonb AS holds;
-
--- name: OperatorVehicleSafetyHolds :one
-SELECT fulfillment.operator_vehicle_safety_holds(sqlc.arg(subject)::uuid, sqlc.narg(captain)::bigint)::jsonb AS holds;
-
--- name: PlaceVehicleSafetyHold :one
-SELECT fulfillment.place_vehicle_safety_hold(
-    sqlc.arg(subject)::uuid, sqlc.arg(request_id)::uuid, sqlc.arg(captain)::bigint,
-    sqlc.arg(expected_revision)::bigint, sqlc.arg(reason)::text, sqlc.arg(return_conditions)::text
-)::jsonb AS hold;
-
--- name: ReleaseVehicleSafetyHold :one
-SELECT fulfillment.release_vehicle_safety_hold(
-    sqlc.arg(subject)::uuid, sqlc.arg(request_id)::uuid, sqlc.arg(hold_id)::bigint,
-    sqlc.arg(expected_revision)::bigint, sqlc.arg(release_note)::text
-)::jsonb AS hold;
 
 -- name: ListStoreBthwaniCandidates :one
 SELECT fulfillment.list_store_bthwani_candidates(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint)::jsonb AS candidates;
@@ -218,3 +149,81 @@ SELECT fulfillment.review_registered_vehicle(sqlc.arg(subject)::uuid,sqlc.arg(re
  sqlc.arg(vehicle_id)::bigint,sqlc.arg(expected_revision)::bigint,sqlc.arg(decision)::text,
  sqlc.arg(note)::text,sqlc.narg(identity_namespace)::text,sqlc.narg(identity_reference)::text,
  sqlc.narg(canonical_vehicle_id)::bigint)::jsonb AS result;
+
+-- name: ListOperatorPeakDispatchCandidates :one
+SELECT fulfillment.list_operator_peak_dispatch_candidates(
+    sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint
+)::jsonb AS result;
+
+-- name: AssignOperatorPeakDelivery :one
+SELECT fulfillment.operator_assign_peak_delivery(
+    sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint, sqlc.arg(expected)::bigint,
+    sqlc.arg(target_captain)::bigint, sqlc.arg(reason)::text
+)::jsonb AS result;
+
+-- name: RecordCaptainHeartbeat :one
+SELECT fulfillment.record_captain_heartbeat(
+    sqlc.arg(subject)::uuid, sqlc.arg(latitude)::double precision, sqlc.arg(longitude)::double precision
+)::jsonb AS result;
+
+-- name: GetCaptainFreshnessStatus :one
+SELECT fulfillment.get_captain_freshness_status(
+    sqlc.arg(subject)::uuid, sqlc.arg(threshold_minutes)::integer
+)::jsonb AS result;
+
+-- name: EvaluateStaleCaptains :one
+SELECT fulfillment.evaluate_stale_captains(
+    sqlc.narg(subject)::uuid, sqlc.arg(threshold_minutes)::integer
+)::jsonb AS result;
+
+-- name: ListStaleCaptains :one
+SELECT fulfillment.list_stale_captains(
+    sqlc.arg(subject)::uuid, sqlc.arg(threshold_minutes)::integer
+)::jsonb AS result;
+
+-- name: ScheduleCaptainShift :one
+SELECT fulfillment.schedule_captain_shift(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(captain_id)::bigint,
+    sqlc.arg(starts_at)::timestamptz,
+    sqlc.arg(ends_at)::timestamptz,
+    sqlc.narg(note)::text
+)::jsonb AS result;
+
+-- name: ListCaptainShifts :one
+SELECT fulfillment.list_captain_shifts(
+    sqlc.arg(subject)::uuid,
+    sqlc.narg(captain_id)::bigint,
+    sqlc.arg(limit_count)::integer
+)::jsonb AS result;
+
+-- name: ListMyCaptainShifts :one
+SELECT fulfillment.list_my_captain_shifts(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(limit_count)::integer
+)::jsonb AS result;
+
+-- name: TransitionCaptainShift :one
+SELECT fulfillment.transition_captain_shift(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(shift_id)::bigint,
+    sqlc.arg(expected_revision)::integer,
+    sqlc.arg(action)::text
+)::jsonb AS result;
+
+-- name: GetDispatchRadiusState :one
+SELECT fulfillment.get_dispatch_radius_state(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(order_id)::bigint
+)::jsonb AS result;
+
+-- name: ExpandDispatchRadius :one
+SELECT fulfillment.expand_dispatch_radius(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(order_id)::bigint,
+    sqlc.arg(origin_lat)::double precision,
+    sqlc.arg(origin_lng)::double precision,
+    sqlc.arg(base_radius_meters)::integer,
+    sqlc.arg(step_meters)::integer,
+    sqlc.arg(max_radius_meters)::integer
+)::jsonb AS result;

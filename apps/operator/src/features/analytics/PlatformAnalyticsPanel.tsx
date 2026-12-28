@@ -25,7 +25,7 @@ import {
   type productClient,
 } from "@bthwani/api-client";
 import { useOperatorScopedAccess } from "../session/useOperatorScopedAccess";
-import { spacing } from "@bthwani/design-tokens";
+import { spacing } from "@bthwani/design-system";
 import { OperatorIcon } from "../../ui/OperatorIcon";
 import type {OperatorSectionView} from "../../ui/operator-destination";
 
@@ -35,6 +35,13 @@ type Props = {
   onNavigate: (key: string, targetId?: number, storeId?: number, orderStatus?: OperatorOrderMonitorFilters['status'],view?:OperatorSectionView) => void;
   onUnauthorized: () => void;
   onForbidden: () => void;
+};
+
+const timeSlotLabels: Record<OperatorPlatformAnalytics["demandHeatmap"][number]["timeSlot"], string> = {
+  overnight: "الليل (00–06)",
+  morning: "الصباح (06–12)",
+  afternoon: "الظهيرة (12–18)",
+  evening: "المساء (18–24)",
 };
 
 const statusLabels: Record<keyof OperatorPlatformAnalytics["counts"], { label: string; color: string }> = {
@@ -60,6 +67,7 @@ export function PlatformAnalyticsPanel({
 }: Props) {
   const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [days, setDays] = useState<StorePerformanceDays>(7);
+  const [heatSlot, setHeatSlot] = useState<"all" | OperatorPlatformAnalytics["demandHeatmap"][number]["timeSlot"]>("all");
   const [snapshot, setSnapshot] = useState<{ days: StorePerformanceDays; client: Props["client"]; session: Session; data: OperatorPlatformAnalytics; receivedAt: string } | null>(null);
   const data = snapshot?.days === days && snapshot.client === client && snapshot.session === session ? snapshot.data : null;
   const request = useRef(0);
@@ -334,6 +342,63 @@ export function PlatformAnalyticsPanel({
           </Card>
         </Col>
       </Row>
+      <Card
+        data-testid="operator-demand-heatmap"
+        title="خريطة تجمعات الطلب (Demand Heatmap)"
+        extra={
+          <Segmented
+            size="small"
+            value={heatSlot}
+            onChange={(value) => setHeatSlot(value as typeof heatSlot)}
+            options={[
+              { label: "الكل", value: "all" },
+              { label: "الصباح", value: "morning" },
+              { label: "الظهيرة", value: "afternoon" },
+              { label: "المساء", value: "evening" },
+              { label: "الليل", value: "overnight" },
+            ]}
+          />
+        }
+      >
+        <Typography.Paragraph type="secondary">
+          كثافة طلبات التوصيل مجمّعة حسب المنطقة والوقت (بتوقيت عدن) خلال آخر {days} يومًا دون كشف مواقع عملاء فردية (القرار #278).
+        </Typography.Paragraph>
+        {loading && !data ? (
+          <Skeleton active paragraph={{ rows: 2 }} />
+        ) : data ? (() => {
+          const cells = heatSlot === "all"
+            ? data.demandHeatmap
+            : data.demandHeatmap.filter((cell) => cell.timeSlot === heatSlot);
+          if (cells.length === 0) {
+            return <Empty description="لا توجد تجمعات طلبات ضمن المنطقة والوقت المحددين" />;
+          }
+          const maxOrders = Math.max(1, ...cells.map((cell) => cell.orderCount));
+          return (
+            <Row gutter={[12, 12]}>
+              {cells.map((cell) => {
+                const intensity = Math.round((cell.orderCount / maxOrders) * 100);
+                return (
+                  <Col xs={24} sm={12} md={8} lg={6} key={`heat-${cell.serviceAreaId}-${cell.timeSlot}`}>
+                    <Card size="small" className="operator-volume-card">
+                      <Space orientation="vertical" size={2} style={{ width: "100%" }}>
+                        <Typography.Text strong>{cell.cityName} — {cell.areaName}</Typography.Text>
+                        <Space style={{ width: "100%", justifyContent: "space-between" }}>
+                          <Tag>{timeSlotLabels[cell.timeSlot]}</Tag>
+                          <Tag>{intensity}%</Tag>
+                        </Space>
+                        <Typography.Text type="secondary">
+                          {cell.orderCount} طلب · {cell.completedOrders} مكتمل
+                        </Typography.Text>
+                        <div className="operator-volume-track" aria-hidden="true"><span style={{ width: `${intensity}%` }} /></div>
+                      </Space>
+                    </Card>
+                  </Col>
+                );
+              })}
+            </Row>
+          );
+        })() : null}
+      </Card>
     </Space>
   );
 }

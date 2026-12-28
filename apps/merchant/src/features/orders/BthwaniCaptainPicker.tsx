@@ -15,7 +15,7 @@ import {
   Row,
   SkeletonCard,
   Stack,
-} from '@bthwani/ui-expo/components';
+} from '@bthwani/ui/components';
 
 const vehicleLabels = {
   bicycle: 'دراجة هوائية',

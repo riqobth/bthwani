@@ -36,12 +36,10 @@ func (a Finance) ListReturnPaymentEvidence(w http.ResponseWriter, r *http.Reques
 	beforeOrder, orderOK := returnPageCursor(r, "beforeOrder")
 	beforeItem, itemOK := returnPageCursor(r, "beforeItem")
 	if !orderOK || !itemOK || beforeOrder.Valid != beforeItem.Valid ||
-		len(r.URL.Query()["includeAttestation"]) > 1 || len(r.URL.Query()["includeCoupon"]) > 1 ||
-		len(r.URL.Query()["includeMeasured"]) > 1 {
+		len(r.URL.Query()["includeAttestation"]) > 1 || len(r.URL.Query()["includeCoupon"]) > 1 {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	includeMeasured := params.IncludeMeasured != nil && *params.IncludeMeasured
 	includeCoupon := params.IncludeCoupon != nil && *params.IncludeCoupon
 	includeAttestation := params.IncludeAttestation != nil && *params.IncludeAttestation
 	result := httpapi.ReturnPaymentEvidencePage{Items: []httpapi.ReturnPaymentEvidence{}}
@@ -53,75 +51,57 @@ func (a Finance) ListReturnPaymentEvidence(w http.ResponseWriter, r *http.Reques
 	if beforeOrder.Valid {
 		seen[[2]int64{beforeOrder.Int64, beforeItem.Int64}] = true
 	}
-	for {
-		var raw []byte
-		var err error
-		actor := pgtype.UUID{Bytes: subject, Valid: true}
-		if includeCoupon {
-			raw, err = a.queries.ReadReturnPaymentEvidenceWithCoupons(r.Context(), financequeries.ReadReturnPaymentEvidenceWithCouponsParams{
-				Subject: actor, BeforeOrder: beforeOrder, BeforeItem: beforeItem, IncludeAttestation: includeAttestation,
-			})
-		} else {
-			raw, err = a.queries.ReadReturnPaymentEvidence(r.Context(), financequeries.ReadReturnPaymentEvidenceParams{
-				Subject: actor, BeforeOrder: beforeOrder, BeforeItem: beforeItem, IncludeAttestation: includeAttestation,
-			})
-		}
-		if err != nil {
+	var raw []byte
+	var err error
+	actor := pgtype.UUID{Bytes: subject, Valid: true}
+	if includeCoupon {
+		raw, err = a.queries.ReadReturnPaymentEvidenceWithCoupons(r.Context(), financequeries.ReadReturnPaymentEvidenceWithCouponsParams{
+			Subject: actor, BeforeOrder: beforeOrder, BeforeItem: beforeItem, IncludeAttestation: includeAttestation,
+		})
+	} else {
+		raw, err = a.queries.ReadReturnPaymentEvidence(r.Context(), financequeries.ReadReturnPaymentEvidenceParams{
+			Subject: actor, BeforeOrder: beforeOrder, BeforeItem: beforeItem, IncludeAttestation: includeAttestation,
+		})
+	}
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	switch string(raw) {
+	case "400":
+		httpapi.WriteError(w, 400)
+		return
+	case "403":
+		httpapi.WriteError(w, 403)
+		return
+	case "404":
+		httpapi.WriteError(w, 404)
+		return
+	case "503":
+		httpapi.WriteError(w, 503)
+		return
+	}
+	page, valid := parseMeasuredReturnPage(raw, includeCoupon)
+	if !valid {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	for _, row := range page.Items {
+		key := [2]int64{row.OrderId, row.ItemId}
+		if seen[key] {
 			httpapi.WriteError(w, 503)
 			return
 		}
-		switch string(raw) {
-		case "400":
-			httpapi.WriteError(w, 400)
-			return
-		case "403":
-			httpapi.WriteError(w, 403)
-			return
-		case "404":
-			httpapi.WriteError(w, 404)
-			return
-		case "503":
-			httpapi.WriteError(w, 503)
-			return
-		}
-		page, valid := parseMeasuredReturnPage(raw, includeCoupon)
-		if !valid {
-			httpapi.WriteError(w, 503)
-			return
-		}
-		for _, row := range page.Items {
-			key := [2]int64{row.OrderId, row.ItemId}
-			if seen[key] {
-				httpapi.WriteError(w, 503)
-				return
-			}
-			seen[key] = true
-			if row.MeasuredQuantity != nil && !includeMeasured {
-				continue
-			}
-			if len(result.Items) == 20 {
-				result.More = true
-				httpapi.WriteJSON(w, 200, result)
-				return
-			}
-			if !includeMeasured {
-				row.MeasuredQuantity = nil
-			}
-			result.Items = append(result.Items, row)
-		}
-		if !page.More {
-			httpapi.WriteJSON(w, 200, result)
-			return
-		}
-		if includeMeasured {
+		seen[key] = true
+		if len(result.Items) == 20 {
 			result.More = true
 			httpapi.WriteJSON(w, 200, result)
 			return
 		}
-		last := page.Items[len(page.Items)-1]
-		beforeOrder = pgtype.Int8{Int64: last.OrderId, Valid: true}
-		beforeItem = pgtype.Int8{Int64: last.ItemId, Valid: true}
+		result.Items = append(result.Items, row)
 	}
+	result.More = page.More
+	httpapi.WriteJSON(w, 200, result)
 }
 
 // parseMeasuredReturnPage checks the physical snapshot before it can be displayed or used.
@@ -191,13 +171,10 @@ func (a Finance) AttestReturnPaymentEvidence(w http.ResponseWriter, r *http.Requ
 			Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetOrder: id, TargetItem: itemId,
 			ExpectedVersion: version, ReviewedQuantity: measurement,
 		})
-	} else if couponReviewed {
-		raw, err = a.queries.AttestReturnCouponEvidence(r.Context(), financequeries.AttestReturnCouponEvidenceParams{
-			Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetOrder: id, TargetItem: itemId, ExpectedVersion: version,
-		})
 	} else {
 		raw, err = a.queries.AttestReturnEvidence(r.Context(), financequeries.AttestReturnEvidenceParams{
-			Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetOrder: id, TargetItem: itemId, ExpectedVersion: version,
+			Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetOrder: id, TargetItem: itemId,
+			ExpectedVersion: version, CouponReviewed: couponReviewed,
 		})
 	}
 	if err != nil {

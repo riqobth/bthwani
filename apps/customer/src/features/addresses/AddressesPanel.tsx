@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Badge, Banner, Body, Button, Card, EmptyState, Field, ItemTitle, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
-import { AddressLocation } from '@bthwani/ui-expo/address-location';
+import { Badge, Banner, Body, Button, Card, EmptyState, Field, ItemTitle, Row, SectionTitle, Stack } from '@bthwani/ui/components';
+import { AddressLocation } from '@bthwani/ui/address-location';
 import { parseCoordinatePairInput, validDraftText, type ActiveServiceArea, type CustomerAddress } from '@bthwani/api-client';
 import { AddressBellPanel } from './AddressBellPanel';
 import type { ProductClient as Client } from '@bthwani/api-client';
 import type {Session} from '@bthwani/api-client';
-import { LocationPinPicker } from '@bthwani/ui-expo/location-pin-picker';
-import type { Commit } from '@bthwani/ui-expo/delivery-board';
+import { LocationPinPicker } from '@bthwani/ui/location-pin-picker';
+import type { Commit } from '@bthwani/ui/delivery-board';
 
 type Props = {
  client?:Client;

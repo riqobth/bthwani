@@ -2,6 +2,8 @@ import type {
   CountApprovalHistory,
   PurchaseBatch,
   PurchaseBatchInput,
+  PurchaseOrderCancellationInput,
+  PurchaseDeliveryRejectionInput,
   PurchaseDeliveryRejection,
   PurchaseLot,
   PurchaseOrderInput,
@@ -23,7 +25,10 @@ import type {
   StockReceipt,
   StockReceiptInput,
   StockReservationPage,
+  ReportStockShipmentDiscrepancyInput,
+  ReviewStockShipmentDiscrepancyInput,
   StockShipment,
+  StockShipmentDiscrepancy,
   StockShipmentEvent,
   StockShipmentInput,
   StockTransferInput,
@@ -149,6 +154,22 @@ export type ShipmentActions = {
     shipmentId: string,
     after?: string,
   ) => Promise<ShipmentLotPage>;
+  discrepancies: (
+    itemId: number,
+    shipmentId: string,
+    before?: string,
+  ) => Promise<StockShipmentDiscrepancy[]>;
+  reportDiscrepancy: (
+    itemId: number,
+    shipmentId: string,
+    input: ReportStockShipmentDiscrepancyInput,
+  ) => Promise<StockShipmentDiscrepancy>;
+  reviewDiscrepancy: (
+    itemId: number,
+    shipmentId: string,
+    discrepancyId: string,
+    input: ReviewStockShipmentDiscrepancyInput,
+  ) => Promise<StockShipmentDiscrepancy>;
   recovery: (
     itemId: number,
     stockId: string,
@@ -225,18 +246,12 @@ export type PurchaseCommand = {
   | {
       kind: "cancel";
       orderId: string;
-      input: { requestId: string; stockId: string; quantity: number };
+      input: PurchaseOrderCancellationInput;
     }
   | {
       kind: "reject";
       orderId: string;
-      input: {
-        requestId: string;
-        stockId: string;
-        quantity: number;
-        reference: string;
-        reason: string;
-      };
+      input: PurchaseDeliveryRejectionInput;
     }
   | { kind: "supplier"; input: SupplierInput }
   | { kind: "supplier-status"; input: SupplierStatusCommand }

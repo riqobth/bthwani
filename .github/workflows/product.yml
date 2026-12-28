@@ -8,7 +8,7 @@ on:
         type: choice
         required: true
         default: full
-        options: [full, tooling, backend, database, frontend, typecheck]
+        options: [full, tooling, backend, database, frontend, typecheck, contracts]
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
   push:
@@ -39,6 +39,7 @@ jobs:
       database: ${{ steps.select.outputs.run_database }}
       frontend: ${{ steps.select.outputs.run_frontend }}
       typecheck: ${{ steps.select.outputs.run_typecheck }}
+      contracts: ${{ steps.select.outputs.run_contracts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -49,7 +50,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_SCOPE: ${{ inputs.scope || 'full' }}
           PR_BASE: ${{ github.event.pull_request.base.sha || '' }}
-        run: python3 -B infra/dev/ci_scope.py >> "$GITHUB_OUTPUT"
+        run: python3 -B infra/ci/scope.py >> "$GITHUB_OUTPUT"
 
   tooling:
     needs: scope
@@ -62,9 +63,10 @@ jobs:
           persist-credentials: false
       - run: |
           python3 -B tools/check-docs.py
-          python3 -B -m unittest discover -s infra/dev -p 'test_ci_*.py'
+          python3 -B -m unittest discover -s infra/ci -p 'test_*.py'
+          python3 -B -m unittest discover -s infra/dev -p 'test_*.py'
           node --test infra/dev/check-fast.test.cjs
-          python3 -B -c 'import ast,pathlib; [ast.parse(p.read_text(), filename=str(p)) for p in pathlib.Path("infra/dev").glob("*.py")]'
+          python3 -B -c 'import ast,pathlib; [ast.parse(p.read_text(), filename=str(p)) for root in ("infra/dev", "infra/ci") for p in pathlib.Path(root).glob("*.py")]'
 
   backend:
     needs: scope
@@ -82,7 +84,14 @@ jobs:
             ~/.cache/go-build
           key: go-${{ runner.os }}-${{ runner.arch }}-go1.27.5-${{ hashFiles('backend/go.sum', 'tools/locked-migrate/go.sum') }}
           restore-keys: go-${{ runner.os }}-${{ runner.arch }}-go1.27.5-
-      - run: go build -o /dev/null infra/dev/gateway/main.go
+      - name: Verify Go tooling and migration runner
+        run: |
+          go build -o /dev/null infra/dev/gateway/main.go
+          go build -o /dev/null infra/dev/local-bridge/main.go
+          go build -o /dev/null infra/dev/identity/mail-sink.go
+          go -C tools/locked-migrate mod verify
+          go -C tools/locked-migrate vet -mod=readonly ./...
+          go -C tools/locked-migrate build -mod=readonly -o /dev/null .
       - working-directory: backend
         run: |
           go mod download
@@ -101,9 +110,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify migration manifest
-        run: PYTHONPATH=infra/dev python3 -B -c 'from build import check_schema; from pathlib import Path; check_schema(Path("backend"), Path("infra/dev/migrations.sha256"))'
+        run: PYTHONPATH=infra/dev python3 -B -c 'from sql_sources import check_schema; from pathlib import Path; check_schema(Path("backend"), Path("backend/database/migrations.sha256"))'
       - name: Verify migration application, replay and restore
         run: python3 -B tools/verify-database.py
+      - name: Verify synthetic market initialization and replay
+        run: python3 -B infra/dev/verify-market.py
       - name: Verify generated SQL bindings
         run: |
           curl -fsSL --proto '=https' --proto-redir '=https' https://github.com/sqlc-dev/sqlc/releases/download/v1.31.1/sqlc_1.31.1_linux_amd64.tar.gz -o "$RUNNER_TEMP/sqlc.tar.gz"
@@ -128,6 +139,18 @@ jobs:
           persist-credentials: false
           fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
       - uses: ./.github/actions/setup-node-pnpm
+      - name: Verify derived design brief for shared design changes
+        if: needs.scope.outputs.frontend == 'true'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || '' }}
+        run: |
+          if [ -n "$BASE" ] && git diff --quiet "$BASE" HEAD -- \
+            packages/design-system/ packages/ui/src/expo/components/ \
+            packages/ui/src/expo/theme/ packages/ui/src/expo/brand/ apps/operator/src/ui/theme.ts; then
+            echo "No shared design changes"
+          else
+            pnpm --filter @bthwani/design-system run check:design:brief
+          fi
       - if: needs.scope.outputs.frontend == 'true'
         run: |
           node infra/dev/check-workspace.cjs
@@ -139,9 +162,24 @@ jobs:
       - if: needs.scope.outputs.frontend == 'true' && github.event_name != 'pull_request'
         run: pnpm exec nx run-many -t build:web --parallel=2 --skip-nx-cache --outputStyle=static
 
+  contracts:
+    needs: scope
+    if: needs.scope.outputs.contracts == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-node-pnpm
+      - name: Verify generated OpenAPI bindings
+        run: |
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
+          OAPI="$RUNNER_TEMP/bin/oapi-codegen" TS_OPENAPI="$GITHUB_WORKSPACE/packages/api-client/node_modules/.bin/openapi-typescript" python3 -B tools/check-openapi-bindings.py
+
   product:
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' || inputs.scope == 'full')
-    needs: [scope, tooling, backend, database, frontend]
+    needs: [scope, tooling, backend, database, frontend, contracts]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -151,4 +189,4 @@ jobs:
       - name: Validate selected job results
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
-        run: python3 -B infra/dev/ci_gate.py
+        run: python3 -B infra/ci/gate.py

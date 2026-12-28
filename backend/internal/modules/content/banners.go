@@ -2,14 +2,12 @@ package content
 
 import (
 	"encoding/json"
-	"errors"
 	"github.com/jackc/pgx/v5/pgtype"
 	"net/http"
 	"regexp"
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/riqobth/bthwani/backend/internal/modules/content/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
@@ -28,14 +26,6 @@ func decodeBannerBody(w http.ResponseWriter, r *http.Request, dst any) bool {
 		return false
 	}
 	return true
-}
-
-func bannerPgCode(err error) string {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		return pgErr.Code
-	}
-	return ""
 }
 
 func validTargetRoute(route string) bool {
@@ -103,7 +93,7 @@ func (a Content) CreateOperatorBanner(w http.ResponseWriter, r *http.Request) {
 		SortOrder:   body.SortOrder,
 	})
 	if err != nil {
-		if bannerPgCode(err) == "22023" {
+		if httpapi.PGCode(err) == "22023" {
 			httpapi.WriteError(w, 400)
 			return
 		}
@@ -149,7 +139,7 @@ func (a Content) UpdateOperatorBanner(w http.ResponseWriter, r *http.Request, id
 		SortOrder:        body.SortOrder,
 	})
 	if err != nil {
-		switch bannerPgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "40001":
 			httpapi.WriteError(w, 409)
 		case "22023":
@@ -193,7 +183,7 @@ func (a Content) MoveOperatorBanner(w http.ResponseWriter, r *http.Request, id i
 		NeighborExpected: body.NeighborRevision, Direction: string(body.Direction),
 	})
 	if err != nil {
-		switch bannerPgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "40001":
 			httpapi.WriteError(w, 409)
 		case "22023":
@@ -248,7 +238,7 @@ func (a Content) ScheduleOperatorBanner(w http.ResponseWriter, r *http.Request, 
 		Target: id, Expected: body.Revision, Starts: timestamp(body.StartsAt), Ends: timestamp(body.EndsAt),
 	})
 	if err != nil {
-		switch bannerPgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "40001":
 			httpapi.WriteError(w, 409)
 		case "22023":

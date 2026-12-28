@@ -1,15 +1,16 @@
-import {AccountRecovery,isAccountRecoveryPage} from '@bthwani/ui-expo/account-recovery';
-import {isEmbeddedAppearancePreview} from '@bthwani/experience';
+import {AccountRecovery,isAccountRecoveryPage} from '@bthwani/ui/account-recovery';
+import {isEmbeddedAppearancePreview} from '@bthwani/ui/shared/appearance-preview';
 import {useEffect} from 'react';
-import {registerPwa} from '@bthwani/ui-expo/pwa';
-import {PlatformDirection} from '@bthwani/ui-expo/direction';
+import {registerPwa} from '@bthwani/ui/pwa';
+import {PlatformDirection} from '@bthwani/ui/direction';
 import {useCalendars} from 'expo-localization';
-import {ProductTimeProvider} from '@bthwani/ui-expo/date-time';
+import {ProductTimeProvider} from '@bthwani/ui/date-time';
 import { Stack } from 'expo-router';
 import { Platform, StatusBar, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ThemeProvider, useDesignAppearance, useDesignTheme } from '@bthwani/ui-expo/theme';
-import {DeviceAppearancePreferences} from '@bthwani/ui-expo/device-appearance';
+import { ThemeProvider, useDesignAppearance, useDesignTheme } from '@bthwani/ui/theme';
+import {CustomerDeviceActionProvider} from '@bthwani/ui/device-action';
+import {DeviceAppearancePreferences} from '@bthwani/ui/device-appearance';
 import Customer from '../features/home/CustomerHome';
 import {CustomerExperience} from '../features/stores/CustomerExperience';
 
@@ -39,5 +40,5 @@ function AppRoutes() {
 export default function Layout() {
   useEffect(() => { if(Platform.OS!=='web'||!isEmbeddedAppearancePreview())registerPwa(); }, []);
   const [calendar]=useCalendars();
-  return <PlatformDirection><ProductTimeProvider uses24HourClock={calendar.uses24hourClock??undefined}><ThemeProvider app="customer" initialAppearance={Platform.OS==='web'?'system':'light'}><AppRoutes /></ThemeProvider></ProductTimeProvider></PlatformDirection>;
+  return <PlatformDirection><ProductTimeProvider uses24HourClock={calendar.uses24hourClock??undefined}><ThemeProvider app="customer" initialAppearance={Platform.OS==='web'?'system':'light'}><CustomerDeviceActionProvider><AppRoutes /></CustomerDeviceActionProvider></ThemeProvider></ProductTimeProvider></PlatformDirection>;
 }

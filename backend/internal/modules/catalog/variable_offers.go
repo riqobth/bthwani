@@ -24,6 +24,19 @@ func variableListResponse(w http.ResponseWriter, raw []byte, err error) {
 	}
 	httpapi.WriteJSON(w, 200, json.RawMessage(raw))
 }
+func publicVariableListResponse(w http.ResponseWriter, raw []byte, err error) {
+	w.Header().Set("Cache-Control", "no-store")
+	var rows []measuredStockSnapshot
+	if err != nil || json.Unmarshal(raw, &rows) != nil || rows == nil || len(rows) > 24 {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	out := make([]httpapi.VariableOffer, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, row.public())
+	}
+	httpapi.WriteJSON(w, 200, out)
+}
 func (a Catalog) ListPublicVariableOffers(w http.ResponseWriter, r *http.Request, id int64, p httpapi.ListPublicVariableOffersParams) {
 	if !httpapi.ValidSafeID(id) || !variablePage(p.After) || len(r.URL.Query()["gtin"]) > 1 ||
 		p.Gtin != nil && !validGTIN(*p.Gtin) {
@@ -35,15 +48,15 @@ func (a Catalog) ListPublicVariableOffers(w http.ResponseWriter, r *http.Request
 		code = pgtype.Text{String: *p.Gtin, Valid: true}
 	}
 	raw, err := a.queries.PublicVariableOffers(r.Context(), queries.PublicVariableOffersParams{TargetStore: id, AfterID: p.After, Code: code})
-	variableListResponse(w, raw, err)
+	publicVariableListResponse(w, raw, err)
 }
-func (a Catalog) SearchMarketplaceVariableBarcode(w http.ResponseWriter, r *http.Request, p httpapi.SearchMarketplaceVariableBarcodeParams) {
+func (a Catalog) SearchDiscoveryVariableBarcode(w http.ResponseWriter, r *http.Request, p httpapi.SearchDiscoveryVariableBarcodeParams) {
 	if !validGTIN(p.Gtin) || !variablePage(p.After) || len(r.URL.Query()["gtin"]) != 1 {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	raw, err := a.queries.MarketplaceVariableBarcodeOffers(r.Context(), queries.MarketplaceVariableBarcodeOffersParams{Code: p.Gtin, AfterID: p.After})
-	variableListResponse(w, raw, err)
+	raw, err := a.queries.DiscoveryVariableBarcodeOffers(r.Context(), queries.DiscoveryVariableBarcodeOffersParams{Code: p.Gtin, AfterID: p.After})
+	publicVariableListResponse(w, raw, err)
 }
 func (a Catalog) ListOwnerVariableOffers(w http.ResponseWriter, r *http.Request, id int64, p httpapi.ListOwnerVariableOffersParams) {
 	subject, ok := a.requireLinkedSubject(w, r)
@@ -81,7 +94,7 @@ func (a Catalog) CreateVariableOffer(w http.ResponseWriter, r *http.Request, id 
 	key, k := stockVariableRequest(f["requestId"])
 	variant, v := httpapi.ParseStrictInt64(f["variantId"], 1, 9007199254740991)
 	kind, t := variableKind(f["kind"])
-	rate, p := httpapi.ParseStrictInt64(f["rateMinor"], 0, 9007199254740991)
+	rate, p := httpapi.ParseStrictInt64(f["rateMinor"], 1, 9007199254740991)
 	currency, c := f["currency"].(string)
 	base, b := httpapi.ParseStrictInt32(f["availableBase"], 0, 2147483647)
 	available, av := f["available"].(bool)
@@ -96,9 +109,7 @@ func (a Catalog) CreateVariableOffer(w http.ResponseWriter, r *http.Request, id 
 	variableCommandResponse(w, raw, err)
 }
 func stockVariableRequest(v any) (uuid.UUID, bool) {
-	s, ok := v.(string)
-	id, err := uuid.Parse(s)
-	return id, ok && err == nil && len(s) == 36 && id != uuid.Nil
+	return httpapi.ParseNonNilUUID(v)
 }
 func (a Catalog) UpdateVariableOffer(w http.ResponseWriter, r *http.Request, id, itemID int64) {
 	subject, ok := a.requireLinkedSubject(w, r)
@@ -111,9 +122,9 @@ func (a Catalog) UpdateVariableOffer(w http.ResponseWriter, r *http.Request, id,
 	}
 	f, ok := httpapi.DecodeObjectFields(r.Body, 4096, "requestId", "revision", "kind", "rateMinor", "currency", "available")
 	key, k := stockVariableRequest(f["requestId"])
-	revision, v := sharedRevision(f["revision"])
+	revision, v := parseCatalogueRevision(f["revision"])
 	kind, t := variableKind(f["kind"])
-	rate, p := httpapi.ParseStrictInt64(f["rateMinor"], 0, 9007199254740991)
+	rate, p := httpapi.ParseStrictInt64(f["rateMinor"], 1, 9007199254740991)
 	currency, c := f["currency"].(string)
 	available, av := f["available"].(bool)
 	if !ok || !k || !v || !t || !p || !c || !httpapi.ValidCurrencyCodeSyntax(currency) || !av {

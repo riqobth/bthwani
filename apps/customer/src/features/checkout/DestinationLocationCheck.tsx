@@ -1,8 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
-import {Body,Button,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,Stack} from '@bthwani/ui/components';
 import {getDeviceLocation} from './device-location';
 import {assessDestinationLocation,type DestinationAssessment,type DestinationPoint} from './destination-distance';
-import {localSimulation} from '@bthwani/ui-expo/local-simulation';
+import {localSimulation} from '@bthwani/ui/local-simulation';
 
 type CheckState=Extract<DestinationAssessment,{meters:number}>|{kind:'confirmed';meters:number};
 

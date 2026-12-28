@@ -1,0 +1,28 @@
+{
+  "name": "@bthwani/design-system",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "design:brief": "node tools/export-design-brief.mjs",
+    "check:design:brief": "node tools/check-design-brief.mjs",
+    "check:unit": "node --test src/appearance/*.test.mjs tools/*.test.mjs"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./fonts/regular.ttf": "./src/brand/fonts/ReadexPro_400Regular.ttf",
+    "./fonts/semibold.ttf": "./src/brand/fonts/ReadexPro_600SemiBold.ttf",
+    "./fonts/bold.ttf": "./src/brand/fonts/ReadexPro_700Bold.ttf",
+    "./fonts/cairo/regular.ttf": "./src/brand/fonts/Cairo_400Regular.ttf",
+    "./fonts/cairo/semibold.ttf": "./src/brand/fonts/Cairo_600SemiBold.ttf",
+    "./fonts/cairo/bold.ttf": "./src/brand/fonts/Cairo_700Bold.ttf",
+    "./fonts/ibm-plex/regular.ttf": "./src/brand/fonts/IBMPlexSansArabic_400Regular.ttf",
+    "./fonts/ibm-plex/semibold.ttf": "./src/brand/fonts/IBMPlexSansArabic_600SemiBold.ttf",
+    "./fonts/ibm-plex/bold.ttf": "./src/brand/fonts/IBMPlexSansArabic_700Bold.ttf",
+    "./native-fonts": "./src/brand/native-fonts.ts",
+    "./fonts.css": "./src/brand/fonts.css"
+  },
+  "type": "module",
+  "devDependencies": {
+    "@google/design.md": "0.5.0"
+  }
+}

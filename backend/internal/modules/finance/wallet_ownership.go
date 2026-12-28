@@ -3,7 +3,6 @@ package finance
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -12,7 +11,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	financequeries "github.com/riqobth/bthwani/backend/internal/modules/finance/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -28,20 +26,14 @@ type walletOwnershipProof struct {
 	ExpiresAt       string `json:"expiresAt"`
 }
 
-func canonicalWalletID(s string) (uuid.UUID, bool) {
-	id, err := uuid.Parse(s)
-	return id, err == nil && id != uuid.Nil && id.String() == s
-}
-
 func validWalletReviewReason(reason string) bool {
 	return reason != "" && reason == strings.TrimSpace(reason) && utf8.RuneCountInString(reason) <= 500 &&
 		!strings.ContainsFunc(reason, unicode.IsControl)
 }
 
 func writeWalletOwnershipError(w http.ResponseWriter, err error) {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		switch pgErr.Code {
+	if code, ok := httpapi.PGErrorCode(err); ok {
+		switch code {
 		case "42501":
 			httpapi.WriteError(w, 403)
 			return
@@ -81,8 +73,8 @@ func decodeWalletChangeRequest(w http.ResponseWriter, r *http.Request) (uuid.UUI
 	request, s1 := fields["requestId"].(string)
 	provider, s2 := fields["provider"].(string)
 	wallet, s3 := fields["walletReference"].(string)
-	req, validReq := canonicalWalletID(request)
-	wid, validWallet := canonicalWalletID(wallet)
+	req, validReq := httpapi.ParseCanonicalUUID(request)
+	wid, validWallet := httpapi.ParseCanonicalUUID(wallet)
 	if !s1 || !s2 || !s3 || !validReq || !validWallet || (provider != "synthetic-a" && provider != "synthetic-b") {
 		httpapi.WriteError(w, 400)
 		return uuid.Nil, "", uuid.Nil, false
@@ -167,9 +159,9 @@ func (a Finance) readWalletOwnershipProof(ctx context.Context, requestID uuid.UU
 	if dec.Decode(&proof) != nil || dec.Decode(new(any)) != io.EOF {
 		return proof, 503
 	}
-	_, walletOK := canonicalWalletID(proof.WalletReference)
-	_, subjectOK := canonicalWalletID(proof.OwnerSubject)
-	_, proofOK := canonicalWalletID(proof.ProofID)
+	_, walletOK := httpapi.ParseCanonicalUUID(proof.WalletReference)
+	_, subjectOK := httpapi.ParseCanonicalUUID(proof.OwnerSubject)
+	_, proofOK := httpapi.ParseCanonicalUUID(proof.ProofID)
 	_, expiryErr := time.Parse(time.RFC3339Nano, proof.ExpiresAt)
 	if proof.RequestID != requestID.String() || !walletOK || !subjectOK || !proofOK ||
 		(proof.Provider != "synthetic-a" && proof.Provider != "synthetic-b") ||
@@ -247,9 +239,9 @@ func (a Finance) reviewWalletChange(w http.ResponseWriter, r *http.Request, requ
 			httpapi.WriteError(w, status)
 			return
 		}
-		proofID, _ := canonicalWalletID(proof.ProofID)
-		proofSubject, _ := canonicalWalletID(proof.OwnerSubject)
-		wallet, _ := canonicalWalletID(proof.WalletReference)
+		proofID, _ := httpapi.ParseCanonicalUUID(proof.ProofID)
+		proofSubject, _ := httpapi.ParseCanonicalUUID(proof.OwnerSubject)
+		wallet, _ := httpapi.ParseCanonicalUUID(proof.WalletReference)
 		expires, _ := time.Parse(time.RFC3339Nano, proof.ExpiresAt)
 		args.ProofID = pgtype.UUID{Bytes: proofID, Valid: true}
 		args.ProofSubject = pgtype.UUID{Bytes: proofSubject, Valid: true}

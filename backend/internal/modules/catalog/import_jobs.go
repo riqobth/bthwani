@@ -3,9 +3,7 @@ package catalog
 import (
 	"encoding/json"
 	"net/http"
-	"strings"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -36,8 +34,8 @@ func (a Catalog) catalogueImport(w http.ResponseWriter, r *http.Request, store i
 			return
 		}
 		key, valid := body["requestId"].(string)
-		id, err := uuid.Parse(key)
-		if !valid || err != nil || id == uuid.Nil || len(key) != 36 || strings.ToLower(key) != key {
+		id, validID := httpapi.ParseCanonicalUUID(key)
+		if !valid || !validID {
 			httpapi.WriteError(w, 400)
 			return
 		}
@@ -48,11 +46,12 @@ func (a Catalog) catalogueImport(w http.ResponseWriter, r *http.Request, store i
 				httpapi.WriteError(w, 400)
 				return
 			}
-			params.Commands, err = json.Marshal(commands)
+			raw, err := json.Marshal(commands)
 			if err != nil {
 				httpapi.WriteError(w, 400)
 				return
 			}
+			params.Commands = raw
 		} else {
 			index, valid := httpapi.ParseStrictInt32(body["index"], 0, 100)
 			if !valid {
@@ -63,7 +62,7 @@ func (a Catalog) catalogueImport(w http.ResponseWriter, r *http.Request, store i
 		}
 	}
 	data, err := a.queries.CatalogueImportJob(r.Context(), params)
-	sharedCatalogueResponse(w, data, err)
+	catalogueResponse(w, data, err)
 }
 
 func (a Catalog) GetStoreCatalogueImport(w http.ResponseWriter, r *http.Request, id int64) {

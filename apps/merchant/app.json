@@ -2,17 +2,18 @@
   "expo": {
     "name": "BTHWANI Merchant",
     "slug": "bthwani-merchant-qualification",
-    "icon": "../../packages/brand/assets/native-icon.png",
+    "icon": "../../packages/design-system/src/brand/assets/native-icon.png",
     "scheme": "bthwani-merchant-qualification",
     "experiments": { "reactCompiler": true },
     "platforms": ["ios","android","web"],
     "plugins": [
       "expo-router",
+      ["expo-local-authentication", { "faceIDPermission": "يسمح Face ID بفتح حساب بثواني على هذا الجهاز." }],
       ["expo-splash-screen", {
-        "image": "../../packages/brand/assets/splash-mark.png",
+        "image": "../../packages/design-system/src/brand/assets/splash-mark.png",
         "imageWidth": 200,
         "resizeMode": "contain",
-        "backgroundColor": "#103C2D"
+        "backgroundColor": "#123B65"
       }],
       ["expo-dev-client", { "launchMode": "most-recent", "android": { "defaultLaunchURL": "http://127.0.0.1:61101" } }],
       ["expo-audio", {
@@ -39,7 +40,7 @@
       }],
       "expo-notifications"
     ],
-    "android": { "adaptiveIcon": { "foregroundImage": "../../packages/brand/assets/adaptive-foreground.png", "backgroundColor": "#103C2D" }, "package": "com.bthwani.merchant.dev" },
+    "android": { "adaptiveIcon": { "foregroundImage": "../../packages/design-system/src/brand/assets/adaptive-foreground.png", "backgroundColor": "#123B65" }, "package": "com.bthwani.merchant.dev" },
     "ios": { "bundleIdentifier": "com.bthwani.merchant.dev" },
     "owner": "sambasam",
     "extra": { "eas": { "projectId": "f08c1bcf-143b-4a31-975e-c89fb9dc7da9" } },

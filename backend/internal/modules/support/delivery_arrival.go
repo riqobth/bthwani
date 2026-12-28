@@ -3,7 +3,6 @@ package support
 import (
 	"net/http"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riqobth/bthwani/backend/internal/modules/support/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -17,9 +16,8 @@ func (s Support) ContactDeliveryArrival(w http.ResponseWriter, r *http.Request, 
 	fields, valid := httpapi.DecodeObjectFields(r.Body, 4096, "requestId", "message")
 	key, keyOK := fields["requestId"].(string)
 	message, messageOK := fields["message"].(string)
-	request, err := uuid.Parse(key)
-	if !httpapi.ValidSafeID(id) || !httpapi.ValidJSONContentType(r) || !valid || !keyOK || err != nil || request == uuid.Nil ||
-		request.String() != key || !messageOK || message == "" || !httpapi.ValidTextField(message, 1000) {
+	request, validRequest := httpapi.ParseCanonicalUUID(key)
+	if !httpapi.ValidSafeID(id) || !httpapi.ValidJSONContentType(r) || !valid || !keyOK || !validRequest || !messageOK || message == "" || !httpapi.ValidTextField(message, 1000) {
 		httpapi.WriteError(w, 400)
 		return
 	}

@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Verify market initialization and replay in a disposable PostgreSQL container."""
+import json
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import tempfile
+import time
+from uuid import NAMESPACE_URL, uuid4, uuid5
+
+from synthetic_accounts import provision_accounts
+
+ROOT = Path(__file__).resolve().parents[2]
+IMAGE = "postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+
+
+def run(*args, **kwargs):
+    return subprocess.run(args, check=True, capture_output=True, text=True, **kwargs).stdout.strip()
+
+
+def main():
+    name = "bthwani-market-check-" + uuid4().hex
+    password = secrets.token_hex(24)
+    started = False
+    with tempfile.TemporaryDirectory(prefix="bthwani-market-check-") as temporary:
+        executor = str(Path(temporary) / "migrate")
+        run("go", "build", "-mod=readonly", "-o", executor, ".", cwd=ROOT / "tools/locked-migrate")
+        try:
+            run("docker", "run", "--detach", "--rm", "--name", name, "--tmpfs", "/var/lib/postgresql",
+                "--publish", "127.0.0.1::5432", "--env", "POSTGRES_DB=stores",
+                "--env", "POSTGRES_PASSWORD=" + password, IMAGE)
+            started = True
+            deadline = time.monotonic() + 90
+            while True:
+                try:
+                    run("docker", "exec", name, "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "stores")
+                    break
+                except subprocess.CalledProcessError:
+                    if time.monotonic() >= deadline:
+                        raise RuntimeError("Isolated PostgreSQL did not become ready") from None
+                    time.sleep(1)
+            port = run("docker", "port", name, "5432/tcp")
+            if not port.startswith("127.0.0.1:") or not port.removeprefix("127.0.0.1:").isdigit():
+                raise RuntimeError("Unexpected PostgreSQL binding")
+
+            def sql(statement):
+                try:
+                    return run("docker", "exec", "-i", name, "psql", "-X", "-qAt", "-v", "ON_ERROR_STOP=1",
+                               "-U", "postgres", "-d", "stores", input=statement)
+                except subprocess.CalledProcessError as error:
+                    raise RuntimeError(error.stderr) from None
+
+            sql("CREATE ROLE scope_runtime LOGIN; CREATE ROLE identity_runtime LOGIN; "
+                "REVOKE CONNECT ON DATABASE stores FROM PUBLIC; GRANT CONNECT ON DATABASE stores TO scope_runtime;")
+            run(executor, str(ROOT / "backend/database/migrations"), "up",
+                env={**os.environ, "BTHWANI_MIGRATION_DSN": f"postgres://postgres:{password}@{port}/stores?sslmode=disable"})
+            subjects = provision_accounts(
+                {"customer", "merchant", "captain", "operator"}, Path(temporary), "synthetic-test-password",
+                lambda email, _password: uuid5(NAMESPACE_URL, email), sql)
+            delivery = (ROOT / "infra/dev/demo/delivery.sql").read_text()
+            for role, subject in subjects.items():
+                delivery = delivery.replace("@" + role, str(subject))
+            market = (ROOT / "infra/dev/demo/market.sql").read_text()
+            sql(delivery)
+            sql(market)
+
+            def snapshot():
+                return json.loads(sql("""SELECT json_build_object(
+                  'stores',(SELECT count(*) FROM merchants.stores),
+                  'published',(SELECT count(*) FROM merchants.published_stores),
+                  'products',(SELECT count(*) FROM catalog.products),
+                  'orders',(SELECT count(*) FROM commerce.orders),
+                  'entries',(SELECT count(*) FROM finance.journal_entries));"""))
+
+            before = snapshot()
+            balance = sql("""SELECT coalesce(sum(balance_minor),0) FROM finance.accounts
+              WHERE owner_type='customer' AND owner_id=7101 AND account_kind='available';""")
+            if balance != "10000":
+                raise AssertionError(f"Unexpected available customer balance: {balance}")
+            if before["published"] != 2 or before["products"] != 2 or before["orders"] != 1:
+                raise AssertionError(f"Unexpected initial market: {before}")
+            merchant = subjects["merchant"]
+            sql(f"""DO $$ DECLARE s bigint; i bigint; r bigint; BEGIN
+              SELECT store_id INTO STRICT s FROM merchants.store_drafts
+                WHERE request_id='00000000-0000-4000-8000-00000000d002';
+              SELECT id,revision INTO STRICT i,r FROM catalog.store_items WHERE store_id=s;
+              IF catalog.update_item('{merchant}',s,i,r,777,'YER',true) <> r+1 THEN RAISE EXCEPTION 'price edit failed'; END IF;
+              SELECT consent_revision INTO r FROM merchants.store_drafts WHERE store_id=s;
+              IF merchants.set_marketplace_consent('{merchant}',s,r,false)<=0 THEN RAISE EXCEPTION 'consent edit failed'; END IF;
+              SELECT search_indexing_revision INTO r FROM merchants.store_drafts WHERE store_id=s;
+              IF merchants.set_store_search_indexing('{merchant}',s,r,false)<=0 THEN RAISE EXCEPTION 'index edit failed'; END IF;
+            END $$;""")
+            sql(delivery)
+            sql(market)
+            if snapshot() != before:
+                raise AssertionError("Replay duplicated market records")
+            result = sql("""SELECT i.price_minor=777 AND NOT d.marketplace_consent AND NOT d.search_indexing_enabled
+              FROM merchants.store_drafts d JOIN catalog.store_items i ON i.store_id=d.store_id
+              WHERE d.request_id='00000000-0000-4000-8000-00000000d002';""")
+            if result != "t":
+                raise AssertionError("Replay overwrote market edits")
+            # The original delivery scenario must also preserve revoked consent.
+            sql(f"""DO $$ DECLARE s bigint; r bigint; BEGIN
+              SELECT store_id,consent_revision INTO STRICT s,r FROM merchants.store_drafts
+                WHERE original_name='مخبز التجربة';
+              IF merchants.set_marketplace_consent('{merchant}',s,r,false)<=0 THEN RAISE EXCEPTION 'consent edit failed'; END IF;
+            END $$;""")
+            sql(delivery)
+            if sql("SELECT marketplace_consent FROM merchants.store_drafts WHERE original_name='مخبز التجربة';") != "f":
+                raise AssertionError("Delivery replay restored revoked consent")
+            tips = (ROOT / "infra/dev/demo/captain-tip.sql").read_text()
+            sql(tips)
+            sql(tips)
+            ratings = (ROOT / "infra/dev/demo/ride-rating-appeal.sql").read_text()
+            sql(ratings)
+            sql(ratings)
+            if sql("SELECT rating FROM mobility.rides WHERE customer_person_id=7101 AND status='completed';") != "4":
+                raise AssertionError("Ride rating replay changed the recorded score")
+            if sql("SELECT count(*) FROM mobility.rides WHERE customer_person_id=7101 AND status='completed';") != "1":
+                raise AssertionError("Tip scenario did not retain one completed ride")
+            fares = (ROOT / "infra/dev/demo/ride-offers.sql").read_text()
+            sql(fares)
+            sql(fares)
+            if sql("SELECT count(*) FROM mobility.rides WHERE request_id='00000000-0000-4000-8000-00000000d005';") != "1":
+                raise AssertionError("Fare scenario replay duplicated the ride")
+            shifts = (ROOT / "infra/dev/demo/captain-shift.sql").read_text()
+            sql(shifts)
+            sql(f"""DO $$ DECLARE s bigint; r integer; BEGIN
+              SELECT id,revision INTO STRICT s,r FROM fulfillment.captain_shifts
+                WHERE captain_person_id=7102 AND note='مناوبة التجربة المحلية';
+              IF fulfillment.transition_captain_shift('{subjects["captain"]}',s,r,'complete')->>'state'<>'completed'
+                THEN RAISE EXCEPTION 'Synthetic shift completion failed'; END IF;
+            END $$;""")
+            sql(shifts)
+            if sql("SELECT state FROM fulfillment.captain_shifts WHERE captain_person_id=7102 AND note='مناوبة التجربة المحلية';") != "completed":
+                raise AssertionError("Shift replay overwrote completion")
+            print("PASS isolated market creation, replay, price and consent preservation", before)
+        finally:
+            if started:
+                subprocess.run(["docker", "stop", name], check=True, capture_output=True)
+
+
+if __name__ == "__main__":
+    main()

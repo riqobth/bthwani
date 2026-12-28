@@ -35,21 +35,21 @@ FROM operators.reviewable_stores WHERE id = $1;
 SELECT merchants.review_submission(sqlc.arg(operator_subject)::uuid, sqlc.arg(target)::bigint,
  sqlc.arg(expected)::bigint, sqlc.arg(decision)::text, sqlc.arg(note)::text)::bigint AS revision;
 
--- name: ListPublishedStores :many
+-- name: ListDiscoverableStores :many
 SELECT p.id, p.name, p.city, p.address, p.activity, p.accepting_orders, p.pause_reason, p.pickup_enabled, p.delivery_enabled, p.schedule_enabled, p.open_now, p.time_zone, p.weekly_hours, p.service_areas::text AS service_areas, p.store_delivery_enabled, p.platform_delivery_enabled,
 discovery.store_rating(p.id)::text AS rating_json,p.category_id,dates.published_at,location.latitude,location.longitude
-FROM merchants.published_stores p JOIN merchants.public_store_publication_dates dates ON dates.id=p.id
+FROM merchants.discoverable_stores p JOIN merchants.public_store_publication_dates dates ON dates.id=p.id
 LEFT JOIN merchants.public_store_discovery_locations location ON location.id=p.id ORDER BY p.id;
 
 -- name: GetPublishedStore :one
-SELECT direct.id, direct.name, direct.city, direct.address, direct.activity, direct.accepting_orders, direct.pause_reason, direct.pickup_enabled, direct.delivery_enabled, direct.schedule_enabled, direct.open_now, direct.time_zone, direct.weekly_hours, direct.service_areas::text AS service_areas, direct.store_delivery_enabled, direct.platform_delivery_enabled,
+SELECT store.id, store.name, store.city, store.address, store.activity, store.accepting_orders, store.pause_reason, store.pickup_enabled, store.delivery_enabled, store.schedule_enabled, store.open_now, store.time_zone, store.weekly_hours, store.service_areas::text AS service_areas, store.store_delivery_enabled, store.platform_delivery_enabled,
 CASE WHEN sqlc.arg(include_next_opening)::boolean THEN
- coalesce(to_char(merchants.next_store_opening(direct.id, statement_timestamp()) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '')
+ coalesce(to_char(merchants.next_store_opening(store.id, statement_timestamp()) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '')
  ELSE '' END::text AS next_opening_at,
-EXISTS(SELECT FROM merchants.search_indexable_stores indexed WHERE indexed.id=direct.id) AS indexable,
-discovery.store_rating(direct.id)::text AS rating_json,direct.category_id,dates.published_at,location.latitude,location.longitude
-FROM merchants.direct_stores direct JOIN merchants.public_store_publication_dates dates ON dates.id=direct.id
-LEFT JOIN merchants.public_store_discovery_locations location ON location.id=direct.id WHERE direct.id = $1;
+EXISTS(SELECT FROM merchants.search_indexable_stores indexed WHERE indexed.id=store.id) AS indexable,
+discovery.store_rating(store.id)::text AS rating_json,store.category_id,dates.published_at,location.latitude,location.longitude
+FROM merchants.published_stores store JOIN merchants.public_store_publication_dates dates ON dates.id=store.id
+LEFT JOIN merchants.public_store_discovery_locations location ON location.id=store.id WHERE store.id = $1;
 
 -- name: GetOwnerAvailability :one
 SELECT accepting_orders, pause_reason, revision, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, closed_dates::text, service_areas::text, store_delivery_enabled, platform_delivery_enabled, platform_city_id, outside_platform_hours_policy
@@ -158,10 +158,22 @@ SELECT merchants.public_store_media_image(sqlc.arg(target)::bigint,sqlc.arg(kind
 SELECT merchants.store_media_revision(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(revision)::bigint)::jsonb AS result;
 
 -- name: GetStoreDiscoveryLocation :one
-SELECT city,address,profile_revision,revision,latitude,longitude
+SELECT city,address,profile_revision,revision,latitude,longitude,pending_latitude,pending_longitude
 FROM merchants.owner_store_discovery_locations WHERE provider_subject=sqlc.arg(subject)::uuid AND store_id=sqlc.arg(target)::bigint;
 
 -- name: SetStoreDiscoveryLocation :one
 SELECT merchants.set_store_discovery_location(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
  sqlc.arg(expected)::bigint,sqlc.arg(profile)::bigint,sqlc.narg(latitude)::double precision,
  sqlc.narg(longitude)::double precision)::bigint AS revision;
+
+-- name: ReviewStoreDiscoveryLocation :one
+SELECT merchants.review_store_discovery_location(sqlc.arg(operator_subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(expected)::bigint,sqlc.arg(approve)::boolean)::bigint AS revision;
+
+-- name: GetOperatorStoreDiscoveryLocation :one
+SELECT d.city,d.address,d.revision AS profile_revision,
+ COALESCE(p.revision,0)::bigint AS revision,p.latitude,p.longitude,
+ p.pending_latitude,p.pending_longitude
+FROM merchants.store_drafts d
+LEFT JOIN merchants.store_discovery_locations p ON p.store_id=d.store_id AND p.profile_revision=d.revision
+WHERE d.store_id=sqlc.arg(target)::bigint AND d.stage='published';

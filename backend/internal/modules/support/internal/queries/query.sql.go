@@ -60,7 +60,7 @@ func (q *Queries) ContactDeliveryArrival(ctx context.Context, arg ContactDeliver
 
 const createCase = `-- name: CreateCase :one
 SELECT support.create_case($1::uuid,$2::bigint,$3::uuid,
- $4::text,$5::text)::jsonb AS result
+ $4::text,$5::text,$6::bigint)::jsonb AS result
 `
 
 type CreateCaseParams struct {
@@ -69,12 +69,66 @@ type CreateCaseParams struct {
 	RequestKey  pgtype.UUID
 	Title       string
 	Message     string
+	Item        pgtype.Int8
 }
 
 func (q *Queries) CreateCase(ctx context.Context, arg CreateCaseParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, createCase,
 		arg.Subject,
 		arg.TargetOrder,
+		arg.RequestKey,
+		arg.Title,
+		arg.Message,
+		arg.Item,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const createProductReport = `-- name: CreateProductReport :one
+SELECT support.create_product_report($1::uuid,$2::bigint,
+ $3::uuid,$4::text,$5::text)::jsonb AS result
+`
+
+type CreateProductReportParams struct {
+	Subject    pgtype.UUID
+	Offer      int64
+	RequestKey pgtype.UUID
+	Version    string
+	Message    string
+}
+
+func (q *Queries) CreateProductReport(ctx context.Context, arg CreateProductReportParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, createProductReport,
+		arg.Subject,
+		arg.Offer,
+		arg.RequestKey,
+		arg.Version,
+		arg.Message,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const createRideCase = `-- name: CreateRideCase :one
+SELECT support.create_ride_case($1::uuid,$2::bigint,$3::uuid,
+ $4::text,$5::text)::jsonb AS result
+`
+
+type CreateRideCaseParams struct {
+	Subject    pgtype.UUID
+	TargetRide int64
+	RequestKey pgtype.UUID
+	Title      string
+	Message    string
+}
+
+func (q *Queries) CreateRideCase(ctx context.Context, arg CreateRideCaseParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, createRideCase,
+		arg.Subject,
+		arg.TargetRide,
 		arg.RequestKey,
 		arg.Title,
 		arg.Message,
@@ -107,18 +161,34 @@ func (q *Queries) Escalate(ctx context.Context, arg EscalateParams) ([]byte, err
 	return result, err
 }
 
-const listCases = `-- name: ListCases :one
-SELECT support.list_cases($1::uuid,$2::boolean,$3::bigint)::jsonb AS result
+const listCaptainAppeals = `-- name: ListCaptainAppeals :one
+SELECT support.list_captain_appeals($1::uuid, $2::bigint)::jsonb AS result
 `
 
-type ListCasesParams struct {
-	Subject    pgtype.UUID
-	AsOperator bool
-	BeforeID   pgtype.Int8
+type ListCaptainAppealsParams struct {
+	Subject  pgtype.UUID
+	BeforeID pgtype.Int8
 }
 
-func (q *Queries) ListCases(ctx context.Context, arg ListCasesParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, listCases, arg.Subject, arg.AsOperator, arg.BeforeID)
+func (q *Queries) ListCaptainAppeals(ctx context.Context, arg ListCaptainAppealsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listCaptainAppeals, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const listCustomerCases = `-- name: ListCustomerCases :one
+SELECT support.customer_cases($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
+`
+
+type ListCustomerCasesParams struct {
+	Subject     pgtype.UUID
+	BeforeID    pgtype.Int8
+	TargetOrder pgtype.Int8
+}
+
+func (q *Queries) ListCustomerCases(ctx context.Context, arg ListCustomerCasesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listCustomerCases, arg.Subject, arg.BeforeID, arg.TargetOrder)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -135,6 +205,27 @@ type NotificationHistoryParams struct {
 
 func (q *Queries) NotificationHistory(ctx context.Context, arg NotificationHistoryParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, notificationHistory, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const operatorListCaptainAppeals = `-- name: OperatorListCaptainAppeals :one
+SELECT support.operator_list_captain_appeals(
+    $1::uuid,
+    $2::bigint,
+    $3::text
+)::jsonb AS result
+`
+
+type OperatorListCaptainAppealsParams struct {
+	Subject     pgtype.UUID
+	BeforeID    pgtype.Int8
+	FilterState pgtype.Text
+}
+
+func (q *Queries) OperatorListCaptainAppeals(ctx context.Context, arg OperatorListCaptainAppealsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorListCaptainAppeals, arg.Subject, arg.BeforeID, arg.FilterState)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -176,6 +267,66 @@ type OperatorQueueParams struct {
 
 func (q *Queries) OperatorQueue(ctx context.Context, arg OperatorQueueParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, operatorQueue, arg.Subject, arg.BeforeID, arg.FilterState)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const operatorReviewCaptainAppeal = `-- name: OperatorReviewCaptainAppeal :one
+SELECT support.operator_review_captain_appeal(
+    $1::uuid,
+    $2::bigint,
+    $3::text,
+    $4::text
+)::jsonb AS result
+`
+
+type OperatorReviewCaptainAppealParams struct {
+	Subject     pgtype.UUID
+	AppealID    int64
+	NextState   string
+	OutcomeNote pgtype.Text
+}
+
+func (q *Queries) OperatorReviewCaptainAppeal(ctx context.Context, arg OperatorReviewCaptainAppealParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorReviewCaptainAppeal,
+		arg.Subject,
+		arg.AppealID,
+		arg.NextState,
+		arg.OutcomeNote,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const prepareProductReport = `-- name: PrepareProductReport :one
+SELECT support.prepare_product_report($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type PrepareProductReportParams struct {
+	Subject pgtype.UUID
+	Offer   int64
+}
+
+func (q *Queries) PrepareProductReport(ctx context.Context, arg PrepareProductReportParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, prepareProductReport, arg.Subject, arg.Offer)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const productReportByRequest = `-- name: ProductReportByRequest :one
+SELECT support.product_report_by_request($1::uuid,$2::uuid)::jsonb AS result
+`
+
+type ProductReportByRequestParams struct {
+	Subject    pgtype.UUID
+	RequestKey pgtype.UUID
+}
+
+func (q *Queries) ProductReportByRequest(ctx context.Context, arg ProductReportByRequestParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, productReportByRequest, arg.Subject, arg.RequestKey)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -253,6 +404,23 @@ func (q *Queries) ReadNotification(ctx context.Context, arg ReadNotificationPara
 	return result, err
 }
 
+const readResponsibility = `-- name: ReadResponsibility :one
+SELECT support.read_responsibility($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
+`
+
+type ReadResponsibilityParams struct {
+	Subject        pgtype.UUID
+	Target         int64
+	BeforeRevision pgtype.Int8
+}
+
+func (q *Queries) ReadResponsibility(ctx context.Context, arg ReadResponsibilityParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readResponsibility, arg.Subject, arg.Target, arg.BeforeRevision)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const replyCase = `-- name: ReplyCase :one
 SELECT support.reply($1::uuid,$2::boolean,$3::bigint,
  $4::uuid,$5::text)::jsonb AS result
@@ -296,6 +464,56 @@ func (q *Queries) ResolveCase(ctx context.Context, arg ResolveCaseParams) ([]byt
 	return result, err
 }
 
+const responsibilityQueue = `-- name: ResponsibilityQueue :one
+SELECT support.responsibility_queue($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ResponsibilityQueueParams struct {
+	Subject  pgtype.UUID
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) ResponsibilityQueue(ctx context.Context, arg ResponsibilityQueueParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, responsibilityQueue, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const submitCaptainAppeal = `-- name: SubmitCaptainAppeal :one
+SELECT support.submit_captain_appeal(
+    $1::uuid,
+    $2::uuid,
+    $3::text,
+    $4::text,
+    $5::text,
+    $6::text
+)::jsonb AS result
+`
+
+type SubmitCaptainAppealParams struct {
+	Subject          pgtype.UUID
+	RequestKey       pgtype.UUID
+	TargetType       string
+	TargetRef        string
+	OriginalDecision string
+	Reason           string
+}
+
+func (q *Queries) SubmitCaptainAppeal(ctx context.Context, arg SubmitCaptainAppealParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, submitCaptainAppeal,
+		arg.Subject,
+		arg.RequestKey,
+		arg.TargetType,
+		arg.TargetRef,
+		arg.OriginalDecision,
+		arg.Reason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const unreadNotifications = `-- name: UnreadNotifications :one
 SELECT support.unread_notifications($1::uuid,$2::bigint)::jsonb AS result
 `
@@ -307,6 +525,38 @@ type UnreadNotificationsParams struct {
 
 func (q *Queries) UnreadNotifications(ctx context.Context, arg UnreadNotificationsParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, unreadNotifications, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const writeResponsibility = `-- name: WriteResponsibility :one
+SELECT support.write_responsibility($1::uuid,$2::bigint,$3::uuid,
+ $4::bigint,$5::text,$6::text,$7::text,$8::boolean)::jsonb AS result
+`
+
+type WriteResponsibilityParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	RequestKey pgtype.UUID
+	Expected   int64
+	Version    string
+	Proposal   string
+	Reason     string
+	Referred   bool
+}
+
+func (q *Queries) WriteResponsibility(ctx context.Context, arg WriteResponsibilityParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, writeResponsibility,
+		arg.Subject,
+		arg.Target,
+		arg.RequestKey,
+		arg.Expected,
+		arg.Version,
+		arg.Proposal,
+		arg.Reason,
+		arg.Referred,
+	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

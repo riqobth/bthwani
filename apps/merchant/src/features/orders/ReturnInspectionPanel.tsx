@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {parseIntegerInput,type Order,type ReturnCondition,type ReturnInspectionInput} from '@bthwani/api-client';
-import {Badge,Body,Button,Card,Field,Row,Stack} from '@bthwani/ui-expo/components';
+import {Badge,Body,Button,Card,Field,Row,Stack} from '@bthwani/ui/components';
 
 const conditions:Record<ReturnCondition,string>={
  damaged:'تالف',different_item:'صنف مختلف',apparently_intact:'سليم ظاهريًا',inconclusive:'تعذّر تحديد الحالة',

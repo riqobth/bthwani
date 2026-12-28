@@ -36,3 +36,50 @@ func TestDecodeStrictObjectFieldsWithOptional(t *testing.T) {
 		})
 	}
 }
+
+func TestDecodeStringFields(t *testing.T) {
+	for _, tc := range []struct {
+		body string
+		ok   bool
+	}{
+		{`{"action":"save","revision":"1"}`, true},
+		{`{"action":"save"}`, false},
+		{`{"action":"save","action":"delete","revision":"1"}`, false},
+		{`{"action":"save","revision":1}`, false},
+		{`{"action":"save","revision":null}`, false},
+		{`{"action":"save","revision":"1","extra":"x"}`, false},
+		{`{"action":"save","revision":"1"}{}`, false},
+		{"{\"action\":\"\xff\"}", false},
+	} {
+		_, ok := DecodeStringFields(strings.NewReader(tc.body), 100, "action", "revision")
+		if ok != tc.ok {
+			t.Errorf("DecodeStringFields(%q) = %v, want %v", tc.body, ok, tc.ok)
+		}
+	}
+	fields, ok := DecodeAllowedStringFields(strings.NewReader(`{"action":"save"}`), 100, "action", "revision")
+	if !ok || fields["action"] != "save" {
+		t.Fatalf("optional fields: %v, %v", fields, ok)
+	}
+}
+
+func TestParseStrictInt32Boundaries(t *testing.T) {
+	for _, tc := range []struct {
+		value string
+		want  int32
+		ok    bool
+	}{
+		{"0", 0, false},
+		{"1", 1, true},
+		{"2000000000", 2000000000, true},
+		{"2000000001", 0, false},
+		{"2147483648", 0, false},
+		{"999999999999999999999", 0, false},
+		{"01", 0, false},
+		{"1.0", 0, false},
+	} {
+		got, ok := ParseStrictInt32(json.Number(tc.value), 1, 2000000000)
+		if got != tc.want || ok != tc.ok {
+			t.Errorf("ParseStrictInt32(%q) = %d, %v; want %d, %v", tc.value, got, ok, tc.want, tc.ok)
+		}
+	}
+}

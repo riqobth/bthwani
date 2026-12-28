@@ -9,7 +9,7 @@ INPUTS = (
     "apps", "packages", "backend", "infra/dev/identity", "infra/dev/gateway",
     "infra/dev/expo-native-config.cjs",
     "infra/dev/check-workspace.cjs",
-    "infra/dev/build.py", "infra/dev/sql_sources.py", "infra/dev/sqlc_schema.py",
+    "infra/dev/build.py", "infra/dev/sql_sources.py",
     "tools/locked-migrate", "tools/generate-sqlc.py",
 )
 

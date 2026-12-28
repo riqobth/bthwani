@@ -1,4 +1,4 @@
-import {isEmbeddedAppearancePreview} from '@bthwani/experience';
+import {isEmbeddedAppearancePreview} from '@bthwani/ui/shared/appearance-preview';
 import {OperatorExperience} from './features/appearance/OperatorExperience';
 
 import { StrictMode } from 'react';

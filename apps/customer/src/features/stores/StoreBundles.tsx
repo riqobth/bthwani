@@ -1,8 +1,8 @@
 import {useEffect,useState} from 'react';
 import {AppState} from 'react-native';
 import {formatMoney,type PublicBundle,type productClient} from '@bthwani/api-client';
-import {StoreBundleSurface} from '@bthwani/ui-expo/store-sections';
-import {Banner,Body,Button,ItemTitle,Stack} from '@bthwani/ui-expo/components';
+import {StoreBundleSurface} from '@bthwani/ui/store-sections';
+import {Banner,Body,Button,ItemTitle,Stack} from '@bthwani/ui/components';
 
 export function StoreBundles({api,storeId,disabled,onAdd}:{api:ReturnType<typeof productClient>;storeId:number;disabled:boolean;onAdd:(bundle:PublicBundle)=>boolean}){
  const [pages,setPages]=useState(1);

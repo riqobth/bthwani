@@ -1,10 +1,10 @@
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Popconfirm,Select,Space,Switch,Typography} from 'antd';
-import {defaultApplicationAccent,validApplicationAccent,appearanceFonts,fontFamilies,type AppearanceFont} from '@bthwani/design-tokens';
+import {applicationTheme,colorContrast,appearanceAccentPresets,defaultApplicationAccent,validApplicationAccent,appearanceFonts,fontFamilies,type AppearanceFont} from '@bthwani/design-system';
 import {ServiceError,type AppearanceApp,type ApplicationAppearance,type ApplicationAppearanceState,type productClient,type Session} from '@bthwani/api-client';
 import {ApplicationPreview} from './ApplicationPreview';
 import {BannerPreviewEditor} from './BannerPreviewEditor';
-import type {PreviewBanner} from '@bthwani/experience';
+import type {PreviewBanner} from '@bthwani/ui/shared/appearance-preview';
 import './appearance.css';
 import {AccentField} from './AccentField';
 import {PersonalizationComparison} from './PersonalizationComparison';
@@ -101,8 +101,17 @@ function Editor({app,client,session,onUnauthorized,onForbidden}:{app:AppearanceA
   {data?<div className="appearance-workspace">
    <div className="appearance-controls"><Space orientation="vertical" size="middle" style={{width:'100%'}}>
    <Typography.Text>الإصدار المنشور {data.publishedRevision??'الافتراضي'}</Typography.Text>
+   <Space orientation="vertical" size="small">
+    <Typography.Text strong>قوالب ألوان المظهر</Typography.Text>
+    <Typography.Text type="secondary">اختر لون قالب ثم خصصه. تبقى سياسة حساب التاجر مستقلة عن القالب.</Typography.Text>
+    <Space wrap>
+     {appearanceAccentPresets.map(preset=><Button key={preset.hex} disabled={locked}
+      aria-pressed={draft.accent===preset.hex} type={draft.accent===preset.hex?'primary':'default'}
+      onClick={()=>setDraft({...draft,accent:preset.hex})}>{preset.label}</Button>)}
+    </Space>
+   </Space>
    <AccentField id="app-appearance-hex" value={draft.accent} valid={valid} disabled={locked}
-    onChange={accent=>setDraft({...draft,accent})} showDefaultButton/>
+    onChange={accent=>setDraft({...draft,accent})} showDefaultButton hidePresets/>
    <Space orientation="vertical" size="small" style={{width:'100%'}}>
     <Typography.Text strong>نوع الخط</Typography.Text>
     <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
@@ -111,6 +120,8 @@ function Editor({app,client,session,onUnauthorized,onForbidden}:{app:AppearanceA
       style={{fontFamily:fontFamilies[font].family+', sans-serif'}}>نص تجريبي · {fontFamilies[font].label}</Button>)}
     </div>
    </Space>
+   {valid?<AppearanceContrast accent={draft.accent}/>:null}
+   <Button disabled={locked} onClick={()=>setDraft({...draft,accent:defaultApplicationAccent,font:'readex'})}>استعادة هوية بثواني الافتراضية</Button>
    {app==='merchant'?<Space><Switch aria-label="السماح للتاجر بتخصيص تطبيقه" checked={draft.personalAllowed} disabled={locked} onChange={personalAllowed=>setDraft({...draft,personalAllowed})}/><span>السماح للتاجر بتخصيص تطبيقه</span></Space>:null}
    {app==='merchant'?<PersonalizationComparison data={data} draft={draft}/>:null}
    {!valid?<Alert type="error" title="أدخل لونًا بصيغة HEX صحيحة."/>:null}
@@ -142,4 +153,18 @@ function Editor({app,client,session,onUnauthorized,onForbidden}:{app:AppearanceA
   </div>:null}
   <Button disabled={busy} onClick={reloadCurrent}>إعادة التحميل</Button>
  </Space></Card>;
+}
+
+function AppearanceContrast({accent}:{accent:string}){
+ return <Space orientation="vertical" size="small">
+  <Typography.Text strong>تباين الألوان</Typography.Text>
+  {(['light','dark'] as const).map(mode=>{
+   const t=applicationTheme(mode,accent);
+   const ratio=colorContrast(t.onAction,t.action);
+   const brandRatio=colorContrast(t.onBrand,t.brand);
+   return <Typography.Text key={mode} type={Math.min(ratio,brandRatio)>=4.5?'secondary':'warning'}>
+    {mode==='light'?'فاتح':'داكن'} · تباين الزر {ratio.toFixed(1)}:1 · الهوية {brandRatio.toFixed(1)}:1
+   </Typography.Text>;
+  })}
+ </Space>;
 }

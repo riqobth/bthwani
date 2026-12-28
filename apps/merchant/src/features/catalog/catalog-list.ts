@@ -23,6 +23,8 @@ export function catalogPage(items:readonly CatalogItem[],page:number,selectedId?
 
 // The catalog owner supplies the stock signal with the current offer.
 export type StockReviewFilter='all'|'empty'|'low';
+export type ReorderNavigation={itemId:number;stockId:string;measured:boolean};
+export type CatalogStockRequest=number|StockReviewFilter|ReorderNavigation;
 export function catalogNeedingStockReview(items:readonly CatalogItem[],filter:StockReviewFilter='all'){
  return items.filter(item=>item.stockAttention!==undefined&&(filter==='all'||item.stockAttention===filter));
 }
@@ -30,6 +32,18 @@ export function stockReviewCounts(items:readonly CatalogItem[]){
  const counts={empty:0,low:0};
  for(const item of items)if(item.stockAttention)counts[item.stockAttention]++;
  return counts;
+}
+
+export type CatalogStatusFilter='all'|'active'|'inactive';
+export function filterCatalogByStatus(items:readonly CatalogItem[],status:CatalogStatusFilter){
+ if(status==='active')return items.filter(item=>item.available);
+ if(status==='inactive')return items.filter(item=>!item.available);
+ return [...items];
+}
+export function catalogStatusCounts(items:readonly CatalogItem[]){
+ let active=0,inactive=0;
+ for(const item of items){if(item.available)active++;else inactive++;}
+ return {all:items.length,active,inactive};
 }
 
 export type CatalogOrder='original'|'name'|'quantity';

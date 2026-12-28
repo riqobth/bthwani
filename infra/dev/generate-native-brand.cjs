@@ -2,9 +2,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
-const { brandMark } = require('../../packages/design-tokens/src/brand-mark.ts');
-const { themes } = require('../../packages/design-tokens/src/colors.ts');
-const directory = path.resolve(__dirname, '../../packages/brand/assets');
+const { brandMark } = require('../../packages/design-system/src/brand/mark.ts');
+const { themes } = require('../../packages/design-system/src/tokens/colors.ts');
+const directory = path.resolve(__dirname, '../../packages/design-system/src/brand/assets');
 const rgb = hex => [1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16));
 const colors = { background: rgb(themes.light.brand), foreground: rgb(themes.light.onBrand),
   accent: rgb(themes.light.brandHighlight) };
@@ -64,4 +64,15 @@ for (const [name, size, transparent, scale] of [
   if (process.argv.includes('--check')) {
     if (!fs.existsSync(file) || !fs.readFileSync(file).equals(output)) throw new Error(`Stale asset: ${name}`);
   } else fs.writeFileSync(file, output);
+}
+
+// PWA icons use the same mark and palette as the native launch assets.
+for (const app of ['customer','merchant','captain','operator']) {
+  const pwa = path.resolve(__dirname, '../../apps', app, 'public/pwa');
+  for (const size of [192,512]) {
+    const file = path.join(pwa, `icon-${size}.png`), output = render(size,false,0.85);
+    if (process.argv.includes('--check')) {
+      if (!fs.existsSync(file) || !fs.readFileSync(file).equals(output)) throw new Error(`Stale asset: ${file}`);
+    } else fs.writeFileSync(file,output);
+  }
 }

@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {Alert,Button,Card,Space,Typography} from 'antd';
-import {formatProductDateTime} from '@bthwani/experience';
+import {formatProductDateTime} from '@bthwani/ui/shared/product-date-time';
 import {ServiceError,type productClient,type OperatorExpiredOfferAttention,type Session} from '@bthwani/api-client';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 import type {OperatorSectionView} from '../../ui/operator-destination';

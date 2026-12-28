@@ -113,8 +113,8 @@ func decodeCreateRequest(r *http.Request) (createRequestInput, bool) {
 	if !ok {
 		return out, false
 	}
-	key, err := uuid.Parse(raw)
-	if err != nil || key == uuid.Nil || key.String() != raw {
+	key, validKey := httpapi.ParseCanonicalUUID(raw)
+	if !validKey {
 		return out, false
 	}
 	out.RequestID = key
@@ -140,7 +140,7 @@ func decodeCreateRequest(r *http.Request) (createRequestInput, bool) {
 	if !ok {
 		return out, false
 	}
-	_, err = validateCreation(out.ProductURL, out.OptionsText, out.Quantity)
+	_, err := validateCreation(out.ProductURL, out.OptionsText, out.Quantity)
 	return out, err == nil
 }
 

@@ -12,10 +12,6 @@ type Props = {
   holdConditions: string;
   releaseNote: string;
   holds: RegisteredVehicleHold[];
-  legacyHoldId: string;
-  legacyVehicleId: string;
-  legacyIdentityRev: string;
-  legacyNote: string;
   onVehicleIdInputChange: (value: string) => void;
   onLookupHolds: () => void;
   onHoldIdentityRevChange: (value: string) => void;
@@ -24,11 +20,6 @@ type Props = {
   onPlaceHold: () => void;
   onReleaseNoteChange: (value: string) => void;
   onReleaseHold: (hold: RegisteredVehicleHold) => void;
-  onLegacyHoldIdChange: (value: string) => void;
-  onLegacyVehicleIdChange: (value: string) => void;
-  onLegacyIdentityRevChange: (value: string) => void;
-  onLegacyNoteChange: (value: string) => void;
-  onReconcileLegacy: () => void;
 };
 
 export function AssignmentHoldsSection({
@@ -42,10 +33,6 @@ export function AssignmentHoldsSection({
   holdConditions,
   releaseNote,
   holds,
-  legacyHoldId,
-  legacyVehicleId,
-  legacyIdentityRev,
-  legacyNote,
   onVehicleIdInputChange,
   onLookupHolds,
   onHoldIdentityRevChange,
@@ -54,11 +41,6 @@ export function AssignmentHoldsSection({
   onPlaceHold,
   onReleaseNoteChange,
   onReleaseHold,
-  onLegacyHoldIdChange,
-  onLegacyVehicleIdChange,
-  onLegacyIdentityRevChange,
-  onLegacyNoteChange,
-  onReconcileLegacy,
 }: Props) {
   return (
     <>
@@ -118,18 +100,6 @@ export function AssignmentHoldsSection({
           ))}
         </Space>
       </Card>
-
-      {safetyAccess ? (
-        <Card type="inner" size="small" title="مصالحة إيقاف قديم بمركبة مسجلة">
-          <Space wrap>
-            <Input placeholder="معرّف الإيقاف القديم" value={legacyHoldId} onChange={(e) => onLegacyHoldIdChange(e.target.value)} style={{ width: 160 }} />
-            <Input placeholder="معرّف المركبة" value={legacyVehicleId} onChange={(e) => onLegacyVehicleIdChange(e.target.value)} style={{ width: 140 }} />
-            <Input placeholder="إصدار الهوية" value={legacyIdentityRev} onChange={(e) => onLegacyIdentityRevChange(e.target.value)} style={{ width: 120 }} />
-            <Input placeholder="ملاحظة المصالحة" value={legacyNote} onChange={(e) => onLegacyNoteChange(e.target.value)} style={{ width: 220 }} />
-            <Button disabled={busy} onClick={onReconcileLegacy}>ربط المصالحة</Button>
-          </Space>
-        </Card>
-      ) : null}
     </>
   );
 }

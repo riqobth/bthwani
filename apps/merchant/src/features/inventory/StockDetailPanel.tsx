@@ -1,24 +1,26 @@
 import type { StockInspection, ReadStockHistory, StockLocationActions, StockCountActions, ShipmentActions, PurchaseActions, StockReceivingActions } from './contracts';
-import { LotCountPanel } from './LotCountPanel';
-import { StockLotPanel } from './StockLotPanel';
+import { LotCountPanel } from './counts/LotCountPanel';
+import { StockLotPanel } from './lots/StockLotPanel';
 import type { StockDetail } from '@bthwani/api-client';
-import { Banner, Body, Button, Card, MetricTile, Row, SectionTitle } from '@bthwani/ui-expo/components';
+import type { GTINAccess } from '../catalog/identity/GTINLookup';
+import { ReorderSettings } from './reorder/ReorderSettings';
+import { Banner, Body, Button, Card, MetricTile, Row, SectionTitle } from '@bthwani/ui/components';
 import { useRef, useState } from 'react';
-import { StockTransferPanel } from './StockTransferPanel';
+import { StockTransferPanel } from './locations/StockTransferPanel';
 
-import { CountApprovalHistoryPanel } from './CountApprovalHistoryPanel';
-import { StockCountPanel } from './StockCountPanel';
+import { CountApprovalHistoryPanel } from './counts/CountApprovalHistoryPanel';
+import { StockCountPanel } from './counts/StockCountPanel';
 
-import { StockShipmentsPanel } from './StockShipmentsPanel';
+import { StockShipmentsPanel } from './locations/StockShipmentsPanel';
 
-import { PurchaseOrdersPanel } from './PurchaseOrdersPanel';
+import { PurchaseOrdersPanel } from './purchases/PurchaseOrdersPanel';
 
-import { StockReceivingPanel } from './StockReceivingPanel';
+import { StockReceivingPanel } from './receiving/StockReceivingPanel';
 
 const kinds={opening:'رصيد افتتاحي',recount:'جرد الكمية',unit_recount:'جرد بوحدة جديدة',reserve:'حجز',release:'تحرير',consume:'استهلاك',transfer_in:'وارد من نقل',transfer_out:'صادر في نقل',receive:'استلام مخزون'};
 const states={held:'محجوز',released:'محرر',consumed:'مستهلك'};
 
-export function StockDetailPanel({result,busy,onReload,onClose,history,locations,counts,receiving,purchases,shipments}:{result:StockInspection['result'];busy:boolean;onReload:()=>void;onClose:()=>void;history:ReadStockHistory;locations:StockLocationActions;counts:StockCountActions;receiving:StockReceivingActions;purchases:PurchaseActions;shipments:ShipmentActions}){
+export function StockDetailPanel({result,busy,onReload,onClose,history,locations,counts,receiving,purchases,shipments,access,focusStock}:{result:StockInspection['result'];busy:boolean;onReload:()=>void;onClose:()=>void;history:ReadStockHistory;locations:StockLocationActions;counts:StockCountActions;receiving:StockReceivingActions;purchases:PurchaseActions;shipments:ShipmentActions;access:GTINAccess;focusStock?:string}){
  const detail=typeof result==='object'?result:null;
  const identity=detail?`${detail.storeId}:${detail.itemId}:${detail.stockId}`:'';
  return <Card gap="sm" padding="md">
@@ -27,6 +29,7 @@ export function StockDetailPanel({result,busy,onReload,onClose,history,locations
   {result==='unavailable'?<Banner tone="warning" role="alert">تعذّر عرض تفاصيل المخزون. أعد المحاولة.</Banner>:null}
   <Button disabled={busy} onPress={onReload}>تحديث تفاصيل المخزون</Button>
   {detail?<>
+   <ReorderSettings key={`reorder-${identity}-${focusStock??""}`} access={access} itemId={detail.itemId} focusStock={focusStock}/>
    <StockTransferPanel key={identity} itemId={detail.itemId} stockId={detail.stockId} actions={locations} counts={counts} receiving={receiving} busy={busy} onReloadDetail={onReload}/>
    <StockCountPanel key={`count-${identity}`} detail={{...detail,expectedMovement:detail.recentMovements[0]?.id}} actions={counts} busy={busy} onReload={onReload}/>
    <CountApprovalHistoryPanel key={`approval-${identity}`} itemId={detail.itemId} stockId={detail.stockId} read={counts.history} busy={busy}/>
@@ -73,13 +76,13 @@ function StockSnapshot({detail,busy,history}:{detail:StockDetail;busy:boolean;hi
   <Body>هذه قراءة للرصيد المتاح والالتزامات المسجلة، وليست جردًا فعليًا للمستودع.</Body>
   <Body>{reservation.page?'الحجوزات الأقدم':'أحدث الحجوزات'}</Body>
   {reservations.length===0?<Body>لا توجد حجوزات مسجلة.</Body>:reservations.map(r=>
-   <Body key={r.orderId}>طلب {r.orderId} · {states[r.state]} · {r.quantity} {r.unit}{r.origin==='legacy_snapshot'?' · التزام سابق':''}</Body>)}
+   <Body key={r.orderId}>طلب {r.orderId} · {states[r.state]} · {r.quantity} {r.unit}</Body>)}
   {reservation.failed?<Body role="alert" color="warning">تعذّر عرض الحجوزات الأقدم. أعد المحاولة.</Body>:null}
   {(reservation.page?.more??detail.moreReservations)&&reservationTail?<Button disabled={busy} onPress={()=>reservation.load(reservationTail)}>عرض حجوزات أقدم</Button>:null}
   {reservation.page?<Button disabled={busy} onPress={reservation.reset}>العودة إلى أحدث الحجوزات</Button>:null}
   <Body>{movement.page?'حركات المخزون الأقدم':'أحدث حركات المخزون'}</Body>
   {movements.map(m=><Body key={m.id}>
-   {kinds[m.kind]} · {m.kind==='unit_recount'?'السابق: '+m.availableBefore+' '+m.previousUnit+' · الحالي: '+m.availableAfter+' '+m.unit:(m.availableBefore===null?'':m.availableBefore+' ← ')+m.availableAfter+' '+m.unit}{m.orderId===null?'':' · طلب '+m.orderId}{m.origin==='legacy_baseline'?' · رصيد عند الترحيل':''}
+   {kinds[m.kind]} · {m.kind==='unit_recount'?'السابق: '+m.availableBefore+' '+m.previousUnit+' · الحالي: '+m.availableAfter+' '+m.unit:(m.availableBefore===null?'':m.availableBefore+' ← ')+m.availableAfter+' '+m.unit}{m.orderId===null?'':' · طلب '+m.orderId}
   </Body>)}
   {movement.failed?<Body role="alert" color="warning">تعذّر عرض الحركات الأقدم. أعد المحاولة.</Body>:null}
   {(movement.page?.more??detail.moreMovements)&&movementTail?<Button disabled={busy} onPress={()=>movement.load(movementTail)}>عرض حركات أقدم</Button>:null}

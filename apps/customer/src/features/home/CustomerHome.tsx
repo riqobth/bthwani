@@ -1,3 +1,4 @@
+import {CustomerOfferAlerts} from '../discovery/CustomerOfferAlerts';
 import type {
 ActiveServiceArea,
 CustomerAddress,
@@ -6,24 +7,25 @@ Session,
 WalletBalance,
 } from "@bthwani/api-client";
 import { formatMoney,ServiceError } from "@bthwani/api-client";
-import { Body,Button,SectionTitle,Stack } from "@bthwani/ui-expo/components";
-import { DeliveryBoard,partialBoardRead,type Client } from "@bthwani/ui-expo/delivery-board";
+import { Body,Button,SectionTitle,Stack } from "@bthwani/ui/components";
+import { DeliveryBoard,partialBoardRead,type Client } from "@bthwani/ui/delivery-board";
 import { router,useGlobalSearchParams,usePathname } from "expo-router";
 import { useState } from "react";
 import {CustomerMobileNavigation} from "./CustomerNavigation";
 import {CustomerCartDock,CustomerCartDockProvider} from './CustomerCartDock';
 import {CustomerBrowsingHeader} from './CustomerBrowsingLocation';
 import {visibleBrowsingLocation,type BrowsingLocation} from './browsing-location';
-import {AccountAppearanceRow} from '@bthwani/ui-expo/device-appearance';
+import {AccountAppearanceRow} from '@bthwani/ui/device-appearance';
 import {CustomerAccountLinks,type AccountDestination} from "../account/CustomerAccountLinks";
-import {CustomerDeliverySubscriptions} from "../account/CustomerDeliverySubscriptions";
+import {CustomerDeliverySubscriptions} from "../feasibility/delivery/CustomerDeliverySubscriptions";
 import {OrderQualificationPanel} from "../account/OrderQualificationPanel";
 import {CustomerWalletTools} from "../account/CustomerWalletTools";
 import { AddressesPanel } from "../addresses/AddressesPanel";
 import { useCartDraftBook } from "../cart/useCartDraftBook";
-import { Market } from "../discovery/Market";
+import { StoreWorkspace } from "../discovery/StoreWorkspace";
 
 import { CustomerOrderReceipt,openOrderReceipt } from "../orders/CustomerOrderReceipt";
+import { DraftOrderReview } from "../orders/DraftOrderReview";
 import { CustomerConversation } from "../orders/CustomerConversation";
 import { CustomerSupportPage } from "../support/CustomerSupportPage";
 import {clearCustomerSupportDrafts} from "../support/CustomerSupport";
@@ -51,7 +53,7 @@ async function loadVerifiedWorkspace(): Promise<null[]> {
 async function loadCustomer(
   client: Client,
   session: Session,
-): Promise<Account[] | import("@bthwani/ui-expo/delivery-board").PartialBoardRead<Account>> {
+): Promise<Account[] | import("@bthwani/ui/delivery-board").PartialBoardRead<Account>> {
   const [wallet, attempts, journey, journeyHistory, addresses, serviceAreas] = await Promise.allSettled([
     client.wallet(session),
     client.listCheckoutAttempts(session),
@@ -94,8 +96,10 @@ export default function Customer() {
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
   const [orderPages, setOrderPages] = useState<{scope:string; cursors:number[]}|null>(null);
   const pathname = usePathname();
-  const routeSegment = pathname.split('/').filter(Boolean)[0];
-  const { order,fromBasket,orders:qOrders,subscriptions:qSubscriptions,cart:qCart,browse,search:qSearch,favorites,account:qAccount,accountSection,conversation,supportOrder,support:qSupport,parcels:qParcels,rides:qRides,shopping,from,id,shop } = useGlobalSearchParams<{order?:string;fromBasket?:string;orders?:string;subscriptions?:string;cart?:string;browse?:string;search?:string;favorites?:string;account?:string;accountSection?:string;conversation?:string;supportOrder?:string;support?:string;parcels?:string;rides?:string;shopping?:string;from?:string;id?:string;shop?:string}>();
+  const routeParts = pathname.split('/').filter(Boolean);
+  const routeSegment = routeParts[0];
+  const { order,fromBasket,orders:qOrders,subscriptions:qSubscriptions,cart:qCart,browse,search:qSearch,favorites,account:qAccount,accountSection,conversation,supportOrder,supportRide,warrantyItem,supportStore,supportOffer,support:qSupport,parcels:qParcels,rides:qRides,shopping,from,id,savedLists,token:qToken } = useGlobalSearchParams<{order?:string;fromBasket?:string;orders?:string;subscriptions?:string;cart?:string;browse?:string;search?:string;favorites?:string;account?:string;accountSection?:string;conversation?:string;supportOrder?:string;supportRide?:string;warrantyItem?:string;supportStore?:string;supportOffer?:string;support?:string;parcels?:string;rides?:string;shopping?:string;from?:string;id?:string;savedLists?:string;token?:string}>();
+  const draftOrderToken = routeSegment === 'draft-orders' ? (qToken ?? routeParts[1]) : undefined;
   const orders = qOrders ?? (routeSegment === 'orders' ? '1' : undefined);
   const subscriptions = qSubscriptions ?? (routeSegment === 'subscriptions' ? '1' : undefined);
   const searchMode = qSearch === '1';
@@ -105,21 +109,33 @@ export default function Customer() {
   const parcels = qParcels ?? (routeSegment === 'parcels' ? '1' : undefined);
   const rides = qRides ?? (routeSegment === 'rides' ? '1' : undefined);
   const cartCount=Object.values(draftBook.drafts.stores).filter(items=>Object.keys(items).length>0).length;
-  const page=id!==undefined||shop!==undefined?'browse':account==='1'?'account':orders==='1'?'orders':subscriptions==='1'?'subscriptions':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'market';
+  const page=id!==undefined?'browse':savedLists==='1'?(from==='cart'?'cart':'account'):account==='1'?'account':orders==='1'?'orders':subscriptions==='1'?'subscriptions':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'home';
   const showOrders=page==='orders';
   const showSubscriptions=page==='subscriptions';
-  const accountPanel=page==='account'&&(accountSection==='addresses'||accountSection==='wallet'||accountSection==='security')?accountSection:null;
+  const accountPanel=page==='account'&&(accountSection==='addresses'||accountSection==='wallet'||accountSection==='security'||accountSection==='offerAlerts')?accountSection:null;
   function openAccountDestination(destination:AccountDestination){
     if(destination==='orders')router.push({pathname:'/',params:{orders:'1'}});
     else if(destination==='subscriptions')router.push({pathname:'/',params:{subscriptions:'1'}});
-    else if(destination==='favorites')router.push({pathname:'/',params:{favorites:'1',from:'more'}});
+    else if(destination==='favorites'||destination==='savedLists')router.push({pathname:'/',params:{[destination]:'1',from:'more'}});
     else if(destination==='support'||destination==='parcels'||destination==='rides'||destination==='shopping')router.push({pathname:'/',params:{[destination]:'1',from:'more'}});
     else router.push({pathname:'/',params:{account:'1',accountSection:destination}});
   }
-  const storeRoute=id!==undefined||shop!==undefined;
+  const storeRoute=id!==undefined;
   const onLogout=()=>{setBrowsingLocation(null);clearCustomerSupportDrafts();draftBook.forget();setOrderFilter("all");setOrderPages(null);};
   if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout} book={draftBook} fromBasket={fromBasket==='1'}/>;
+  if(draftOrderToken!==undefined)return <DraftOrderReview key={String(draftOrderToken)} token={String(draftOrderToken)} onLogout={onLogout}/>;
   if(conversation!==undefined)return <CustomerConversation key={String(conversation)} rawID={conversation} onLogout={onLogout}/>;
+  if(supportOffer!==undefined||supportStore!==undefined){
+    const offer=supportOffer&&/^[1-9][0-9]*$/.test(supportOffer)?Number(supportOffer):NaN;
+    const store=supportStore&&/^[1-9][0-9]*$/.test(supportStore)?Number(supportStore):NaN;
+    if(!Number.isSafeInteger(offer)||!Number.isSafeInteger(store))return <Body role="alert">رابط بلاغ المنتج غير صالح.</Body>;
+    return <CustomerSupportPage key={String(store)+':'+String(offer)} productOffer={{storeId:store,offerId:offer}} onLogout={onLogout}/>;
+  }
+  if(supportRide!==undefined){
+    const rideId=/^[1-9][0-9]*$/.test(supportRide)?Number(supportRide):Number.NaN;
+    if(!Number.isSafeInteger(rideId))return <Body role="alert">رابط دعم الرحلة غير صالح.</Body>;
+    return <CustomerSupportPage key={String(rideId)} rideId={rideId} onLogout={onLogout}/>;
+  }
   if(supportOrder!==undefined){
     const id=typeof supportOrder==='string'&&/^[1-9][0-9]*$/.test(supportOrder)?Number(supportOrder):Number.NaN;
     if(!Number.isSafeInteger(id))return (
@@ -130,7 +146,9 @@ export default function Customer() {
         </Stack>
       </Stack>
     );
-    return <CustomerSupportPage key={String(id)} orderId={id} onLogout={onLogout}/>;
+    const item=warrantyItem===undefined?undefined:/^[1-9][0-9]*$/.test(warrantyItem)?Number(warrantyItem):Number.NaN;
+    if(item!==undefined&&!Number.isSafeInteger(item))return <Body role="alert">رابط الضمان غير صالح.</Body>;
+    return <CustomerSupportPage key={String(id)+':'+String(item)} orderId={id} warrantyItemId={item} onLogout={onLogout}/>;
   }
   if(support!==undefined)return <CustomerSupportPage onLogout={onLogout} fromMore={from==='more'}/>;
   if(shopping==='1')return <CustomerShoppingPage onLogout={onLogout} fromMore={from==='more'}/>;
@@ -142,14 +160,15 @@ export default function Customer() {
       workspaceNotices={(client,session)=><CustomerArrivalInbox key={client.context(session)} client={client} session={session} onOpen={openOrderReceipt}/>}
       workspaceHeader={(client,session,scope)=>storeRoute||searchMode?null:<CustomerBrowsingHeader client={client} session={session} scope={scope} page={page} cartCount={cartCount}
        location={browsingLocation} onChange={setBrowsingLocation} accountSectionOpen={!!accountPanel}/>}
+      floatingFooter={!storeRoute}
       workspaceFooter={<><CustomerCartDock/>{storeRoute?null:<CustomerMobileNavigation page={page} cartCount={cartCount}/>}</>}
       workspacePage={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||!!accountPanel} workspaceAccount={account==='1'&&(!accountPanel||accountPanel==='security')}
       enrollmentRole="customer"
       title={showOrders?'طلباتي':showSubscriptions?'الاشتراكات':'المتاجر'}
       subtitle={showOrders?'تابع الطلبات واستلم الإيصالات وتواصل بشأنها.':showSubscriptions?'تفاصيل الباقات والعروض عند تفعيلها.':'اختر منتجاتك وتابع طلبك حتى الاستلام.'}
       empty="لا توجد طلبات بعد."
-      market={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session, retryRead) => showOrders||showSubscriptions||account==='1'||parcels!==undefined||rides!==undefined?null:(
-        <Market
+      renderWorkspace={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session, retryRead) => showOrders||showSubscriptions||account==='1'||parcels!==undefined||rides!==undefined?null:(
+        <StoreWorkspace
           page={page}
           searchMode={searchMode}
           pending={scope ? (rows?.[0]?.attempts ?? []) : []}
@@ -169,10 +188,10 @@ export default function Customer() {
           savedAddresses={scope ? (rows?.[0]?.addresses ?? []) : []}
         />
       )}
-      load={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||(account==='1'&&accountPanel!=='addresses'&&accountPanel!=='wallet')?loadVerifiedWorkspace:loadCustomer}
+      load={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||(account==='1'&&accountPanel!=='addresses'&&accountPanel!=='wallet'&&accountPanel!=='offerAlerts')?loadVerifiedWorkspace:loadCustomer}
       onLogout={onLogout}
       render={(rows, send, busy, commit, reader) =>
-        showSubscriptions?<CustomerDeliverySubscriptions key={reader.scope??"guest"} session={reader.scope?reader.session:undefined}/>:parcels!==undefined||rides!==undefined?(
+        showSubscriptions?<CustomerDeliverySubscriptions key={reader.scope??"guest"} client={reader.client} session={reader.scope?reader.session:undefined}/>:parcels!==undefined||rides!==undefined?(
           <Stack gap="lg">
             <SectionTitle>{parcels!==undefined?'وصل لي':'نقل الركاب'}</SectionTitle>
             <Button variant="ghost" onPress={()=>router.replace(from==='more'?{pathname:'/',params:{account:'1'}}:'/')}>{from==='more'?'العودة إلى إدارة الحساب':'العودة إلى المتاجر'}</Button>
@@ -187,6 +206,7 @@ export default function Customer() {
             return {scope:reader.scope??'',cursors:typeof update==='function'?update(cursors):update};
           })}
           onReceipt={openOrderReceipt} send={send} busy={busy} book={draftBook} scope={reader.scope}/><OrderQualificationPanel key={'qualification:'+reader.scope} client={reader.client} session={reader.session}/></Stack>:null):
+        accountPanel==='offerAlerts'?(reader.scope?<CustomerOfferAlerts key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope}/>:null):
         account!=='1'?null:!accountPanel?(
           <CustomerAccountLinks onOpen={openAccountDestination} appearanceContent={<AccountAppearanceRow/>}/>
         ):(

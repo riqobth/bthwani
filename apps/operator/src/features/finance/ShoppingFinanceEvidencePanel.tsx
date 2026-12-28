@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Divider,Space,Typography} from 'antd';
 import {formatMoney,type productClient,type Session,type ShoppingFinanceEvidencePage} from '@bthwani/api-client';
-import {formatProductDateTime} from '@bthwani/experience';
+import {formatProductDateTime} from '@bthwani/ui/shared/product-date-time';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 import {Link} from 'react-router';
 

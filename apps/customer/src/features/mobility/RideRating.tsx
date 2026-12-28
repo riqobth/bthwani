@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { ServiceError, type ProductClient as Client, type Ride, type Session } from '@bthwani/api-client';
-import { Body, Button, Row, Stack } from '@bthwani/ui-expo/components';
+import { Body, Button, Row, Stack } from '@bthwani/ui/components';
 
 export function RideRating({
   ride,

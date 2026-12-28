@@ -29,22 +29,6 @@ func (q *Queries) AckAfterDeliveryReview(ctx context.Context, arg AckAfterDelive
 	return review, err
 }
 
-const activeCheckoutAttempt = `-- name: ActiveCheckoutAttempt :one
-SELECT commerce.active_checkout_attempt($1::uuid, $2::boolean)::jsonb AS attempt
-`
-
-type ActiveCheckoutAttemptParams struct {
-	Subject         pgtype.UUID
-	IncludeHandover bool
-}
-
-func (q *Queries) ActiveCheckoutAttempt(ctx context.Context, arg ActiveCheckoutAttemptParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, activeCheckoutAttempt, arg.Subject, arg.IncludeHandover)
-	var attempt []byte
-	err := row.Scan(&attempt)
-	return attempt, err
-}
-
 const cancelCustomerOrder = `-- name: CancelCustomerOrder :one
 SELECT commerce.cancel_customer_order($1::uuid, $2::bigint,
  $3::bigint)::bigint AS revision
@@ -63,6 +47,32 @@ func (q *Queries) CancelCustomerOrder(ctx context.Context, arg CancelCustomerOrd
 	return revision, err
 }
 
+const cancelStoreDraftOrder = `-- name: CancelStoreDraftOrder :one
+SELECT commerce.cancel_store_draft_order(
+    $1::uuid, $2::bigint,
+    $3::bigint, $4::bigint
+)::jsonb AS result
+`
+
+type CancelStoreDraftOrderParams struct {
+	Subject          pgtype.UUID
+	TargetStore      int64
+	DraftID          int64
+	ExpectedRevision int64
+}
+
+func (q *Queries) CancelStoreDraftOrder(ctx context.Context, arg CancelStoreDraftOrderParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, cancelStoreDraftOrder,
+		arg.Subject,
+		arg.TargetStore,
+		arg.DraftID,
+		arg.ExpectedRevision,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const closeCheckoutAttempt = `-- name: CloseCheckoutAttempt :one
 SELECT commerce.close_checkout_attempt($1::uuid, $2::uuid)::bigint AS result
 `
@@ -75,6 +85,42 @@ type CloseCheckoutAttemptParams struct {
 func (q *Queries) CloseCheckoutAttempt(ctx context.Context, arg CloseCheckoutAttemptParams) (int64, error) {
 	row := q.db.QueryRow(ctx, closeCheckoutAttempt, arg.Subject, arg.RequestKey)
 	var result int64
+	err := row.Scan(&result)
+	return result, err
+}
+
+const confirmDraftOrder = `-- name: ConfirmDraftOrder :one
+SELECT commerce.confirm_draft_order(
+    $1::uuid, $2::uuid, $3::uuid,
+    $4::text, $5::bigint,
+    $6::text, $7::text,
+    $8::text
+)::jsonb AS result
+`
+
+type ConfirmDraftOrderParams struct {
+	Subject         pgtype.UUID
+	Token           pgtype.UUID
+	RequestKey      pgtype.UUID
+	HandoverMethod  string
+	ServiceAreaID   pgtype.Int8
+	DeliveryAddress pgtype.Text
+	RecipientName   pgtype.Text
+	DeliverySource  pgtype.Text
+}
+
+func (q *Queries) ConfirmDraftOrder(ctx context.Context, arg ConfirmDraftOrderParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, confirmDraftOrder,
+		arg.Subject,
+		arg.Token,
+		arg.RequestKey,
+		arg.HandoverMethod,
+		arg.ServiceAreaID,
+		arg.DeliveryAddress,
+		arg.RecipientName,
+		arg.DeliverySource,
+	)
+	var result []byte
 	err := row.Scan(&result)
 	return result, err
 }
@@ -235,6 +281,37 @@ func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (int64
 	return order_id, err
 }
 
+const createStoreDraftOrder = `-- name: CreateStoreDraftOrder :one
+SELECT commerce.create_store_draft_order(
+    $1::uuid, $2::bigint,
+    $3::bigint[], $4::integer[],
+    $5::text, $6::integer
+)::jsonb AS result
+`
+
+type CreateStoreDraftOrderParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	ItemIds     []int64
+	Quantities  []int32
+	Note        pgtype.Text
+	TtlHours    int32
+}
+
+func (q *Queries) CreateStoreDraftOrder(ctx context.Context, arg CreateStoreDraftOrderParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, createStoreDraftOrder,
+		arg.Subject,
+		arg.TargetStore,
+		arg.ItemIds,
+		arg.Quantities,
+		arg.Note,
+		arg.TtlHours,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const customerOrderQualification = `-- name: CustomerOrderQualification :one
 SELECT commerce.customer_order_qualification($1::uuid)::jsonb AS result
 `
@@ -260,6 +337,17 @@ func (q *Queries) GetCustomerOrderRequestID(ctx context.Context, arg GetCustomer
 	var order_id int64
 	err := row.Scan(&order_id)
 	return order_id, err
+}
+
+const getDraftOrderByToken = `-- name: GetDraftOrderByToken :one
+SELECT commerce.get_draft_order_by_token($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) GetDraftOrderByToken(ctx context.Context, token pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getDraftOrderByToken, token)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const guardCheckoutAttempt = `-- name: GuardCheckoutAttempt :one
@@ -306,6 +394,24 @@ func (q *Queries) ListCheckoutJourneys(ctx context.Context, arg ListCheckoutJour
 	var journeys []byte
 	err := row.Scan(&journeys)
 	return journeys, err
+}
+
+const listStoreDraftOrders = `-- name: ListStoreDraftOrders :one
+SELECT commerce.list_store_draft_orders(
+    $1::uuid, $2::bigint
+)::jsonb AS result
+`
+
+type ListStoreDraftOrdersParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+}
+
+func (q *Queries) ListStoreDraftOrders(ctx context.Context, arg ListStoreDraftOrdersParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listStoreDraftOrders, arg.Subject, arg.TargetStore)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const markOrderMessagesRead = `-- name: MarkOrderMessagesRead :one
@@ -485,11 +591,11 @@ WITH search AS MATERIALIZED (
       'أإآٱ٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹ـًٌٍَُِّْٰ','اااا01234567890123456789')),'') AS value
 ), page AS MATERIALIZED (
     SELECT CASE WHEN $6::text='' AND $7::text='' THEN
-      commerce.customer_order_page_ids($3::uuid,$5::text,
+      commerce.customer_order_page_ids($4::uuid,$5::text,
         $8::bigint)
     ELSE ARRAY(
       SELECT candidate.id FROM commerce.customer_orders candidate CROSS JOIN search s
-      WHERE candidate.provider_subject=$3::uuid
+      WHERE candidate.provider_subject=$4::uuid
         AND ($7::text='' OR candidate.handover_method::text=$7::text)
         AND ($6::text='' OR s.value IS NOT NULL)
         AND ($8::bigint IS NULL OR candidate.id<$8::bigint)
@@ -516,7 +622,8 @@ SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, coales
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.delivery_latitude, o.delivery_longitude, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items,
        promotions.order_redemption_for_customer(o.provider_subject, o.id)::jsonb AS applied_coupon,
-       finance.order_tender_for_party(o.provider_subject,o.id,NULL)::jsonb AS payment_split, lines.items
+       finance.order_tender_for_party(o.provider_subject,o.id,NULL)::jsonb AS payment_split,
+       CASE WHEN $3::bigint IS NOT NULL THEN commerce.customer_order_store_policies(o.provider_subject,o.id) END::jsonb AS store_policies, lines.items
 FROM commerce.customer_orders o
 CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -526,8 +633,8 @@ CROSS JOIN LATERAL (
     FROM commerce.customer_order_items
     WHERE provider_subject = o.provider_subject AND order_id = o.id
 ) lines
-WHERE o.provider_subject = $3::uuid
-  AND ($4::bigint IS NULL OR o.id = $4::bigint)
+WHERE o.provider_subject = $4::uuid
+  AND ($3::bigint IS NULL OR o.id = $3::bigint)
   AND ($5::text='' OR o.id=ANY(coalesce((SELECT order_ids FROM page),'{}'::bigint[])))
 ORDER BY o.id
 `
@@ -535,8 +642,8 @@ ORDER BY o.id
 type ReadCustomerOrdersParams struct {
 	IncludeReview   bool
 	IncludeReturns  bool
-	ProviderSubject pgtype.UUID
 	OrderID         pgtype.Int8
+	ProviderSubject pgtype.UUID
 	PageState       string
 	SearchText      string
 	HandoverMethod  string
@@ -567,6 +674,7 @@ type ReadCustomerOrdersRow struct {
 	ReturnedItems           []byte
 	AppliedCoupon           []byte
 	PaymentSplit            []byte
+	StorePolicies           []byte
 	Items                   []byte
 }
 
@@ -574,8 +682,8 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 	rows, err := q.db.Query(ctx, readCustomerOrders,
 		arg.IncludeReview,
 		arg.IncludeReturns,
-		arg.ProviderSubject,
 		arg.OrderID,
+		arg.ProviderSubject,
 		arg.PageState,
 		arg.SearchText,
 		arg.HandoverMethod,
@@ -612,6 +720,7 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 			&i.ReturnedItems,
 			&i.AppliedCoupon,
 			&i.PaymentSplit,
+			&i.StorePolicies,
 			&i.Items,
 		); err != nil {
 			return nil, err
@@ -1085,33 +1194,6 @@ func (q *Queries) StorePerformance(ctx context.Context, arg StorePerformancePara
 	var performance []byte
 	err := row.Scan(&performance)
 	return performance, err
-}
-
-const storeStockPriorities = `-- name: StoreStockPriorities :one
-WITH performance AS MATERIALIZED (
- SELECT commerce.store_performance($1::uuid,$2::bigint,
-                                   $3::integer) AS data
-)
-SELECT jsonb_build_object('performance',p.data,'stock',coalesce((
- SELECT jsonb_agg(jsonb_build_object('id',i.id,'title',i.title,'unit',i.unit,
-                                    'stockQty',i.stock_qty,'available',i.available) ORDER BY i.id)
- FROM catalog.owner_items i
- WHERE i.provider_subject=$1::uuid AND i.store_id=$2::bigint
-   AND i.id IN (SELECT (t->>'itemId')::bigint FROM jsonb_array_elements(p.data->'topItems') t)
-),'[]'::jsonb))::jsonb AS result FROM performance p
-`
-
-type StoreStockPrioritiesParams struct {
-	Subject    pgtype.UUID
-	StoreID    int64
-	WindowDays int32
-}
-
-func (q *Queries) StoreStockPriorities(ctx context.Context, arg StoreStockPrioritiesParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, storeStockPriorities, arg.Subject, arg.StoreID, arg.WindowDays)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
 }
 
 const transitionStoreOrder = `-- name: TransitionStoreOrder :one

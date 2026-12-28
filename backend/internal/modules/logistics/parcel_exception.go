@@ -52,7 +52,7 @@ func (a Logistics) ReportCaptainParcelException(w http.ResponseWriter, r *http.R
 		Note:             note,
 	})
 	if err != nil {
-		switch parcelPgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "42501":
 			httpapi.WriteError(w, 403)
 		case "40001":
@@ -103,7 +103,7 @@ func (a Logistics) ResolveOperatorParcelException(w http.ResponseWriter, r *http
 		Note:             note,
 	})
 	if err != nil {
-		switch parcelPgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "42501":
 			httpapi.WriteError(w, 403)
 		case "40001":

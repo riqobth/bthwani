@@ -61,3 +61,15 @@ SELECT content.operator_category_icon(sqlc.arg(subject)::uuid,sqlc.arg(version):
 
 -- name: PublicCategoryIcon :one
 SELECT content.public_category_icon(sqlc.arg(version)::text)::bytea AS image;
+
+-- name: StorePages :one
+SELECT content.store_pages(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(public_only)::boolean)::jsonb AS pages;
+
+-- name: StorePageHistory :one
+SELECT content.store_page_history(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(kind)::text,sqlc.arg(before_revision)::bigint)::jsonb AS pages;
+
+-- name: ChangeStorePage :one
+SELECT content.change_store_page(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(kind)::text,
+ sqlc.arg(expected)::bigint,sqlc.arg(request_id)::uuid,sqlc.arg(status)::text,
+ sqlc.arg(arabic)::text,sqlc.arg(english)::text)::jsonb AS page;

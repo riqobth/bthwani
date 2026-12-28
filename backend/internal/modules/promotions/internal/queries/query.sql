@@ -46,9 +46,10 @@ SELECT promotions.set_store_coupon_schedule(sqlc.arg(subject)::uuid,sqlc.arg(tar
 SELECT promotions.store_campaigns(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint)::jsonb AS result;
 
 -- name: CreateCampaign :one
-SELECT promotions.create_campaign(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
+SELECT promotions.create_campaign_with_budget(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
     sqlc.arg(coupon_id)::bigint,sqlc.arg(title)::text,sqlc.arg(starts_at)::timestamptz,
-    sqlc.arg(ends_at)::timestamptz,sqlc.arg(opt_in)::boolean)::jsonb AS result;
+    sqlc.arg(ends_at)::timestamptz,sqlc.arg(opt_in)::boolean,
+    sqlc.narg(budget_cap_minor)::bigint,sqlc.narg(budget_currency)::text)::jsonb AS result;
 
 -- name: UpdateStoreCampaign :one
 SELECT promotions.update_store_campaign(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,

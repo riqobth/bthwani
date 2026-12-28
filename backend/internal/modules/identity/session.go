@@ -93,8 +93,7 @@ func (a Identity) RequirePersonID(w http.ResponseWriter, r *http.Request) (int64
 
 // RequireLinkedPersonID resolves a previously authenticated subject to a product person.
 func (a Identity) RequireLinkedPersonID(w http.ResponseWriter, r *http.Request, id uuid.UUID) (int64, bool) {
-	var person int64
-	err := a.db.QueryRow(r.Context(), "SELECT person_id FROM identity.identity_links WHERE provider_subject=$1", id.String()).Scan(&person)
+	person, err := a.queries.GetLinkedPersonID(r.Context(), pgtype.UUID{Bytes: id, Valid: true})
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpapi.WriteError(w, 403)
 		return 0, false

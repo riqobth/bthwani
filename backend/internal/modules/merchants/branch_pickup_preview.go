@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riqobth/bthwani/backend/internal/modules/merchants/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -21,11 +20,11 @@ func (a Merchants) PreviewBranchPickup(w http.ResponseWriter, r *http.Request, s
 	}
 	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 4096, []string{"branchId", "serviceAreaId", "enabled", "pickupPublic"}, nil)
 	branchText, branchOK := fields["branchId"].(string)
-	branch, err := uuid.Parse(branchText)
+	branch, validBranch := httpapi.ParseCanonicalUUID(branchText)
 	area, areaOK := httpapi.ParseStrictInt64(fields["serviceAreaId"], 1, 9007199254740991)
 	enabled, enabledOK := fields["enabled"].(bool)
 	public, publicOK := fields["pickupPublic"].(bool)
-	if !ok || !branchOK || err != nil || branch == uuid.Nil || branch.String() != branchText || !areaOK || !enabledOK || !publicOK {
+	if !ok || !branchOK || !validBranch || !areaOK || !enabledOK || !publicOK {
 		httpapi.WriteError(w, 400)
 		return
 	}

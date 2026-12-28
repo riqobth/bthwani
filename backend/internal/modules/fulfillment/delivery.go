@@ -10,7 +10,6 @@ import (
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	fulfillmentqueries "github.com/riqobth/bthwani/backend/internal/modules/fulfillment/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -113,18 +112,12 @@ func (a Fulfillment) ListCaptainTasks(w http.ResponseWriter, r *http.Request, pa
 		httpapi.WriteError(w, 503)
 		return
 	}
-	w.Header().Add("Vary", "X-BTHWANI-Delivery-Pin")
-	pins := r.Header.Values("X-BTHWANI-Delivery-Pin")
-	includePin := len(pins) == 1 && pins[0] == "v1"
-	w.Header().Add("Vary", "X-BTHWANI-Mixed-Tender")
-	tenders := r.Header.Values("X-BTHWANI-Mixed-Tender")
-	includeTender := len(tenders) == 1 && tenders[0] == "v1"
 	tasks := make([]httpapi.CaptainTask, 0, len(rows))
 	includeSource := params.IncludeDeliverySource != nil && *params.IncludeDeliverySource
 	includePickup := params.IncludePickupLocation != nil && *params.IncludePickupLocation
 	for _, row := range rows {
 		task := buildCaptainTask(row, includeSource, includePickup)
-		if includeTender && len(row.CashDue) > 0 && string(row.CashDue) != "null" {
+		if len(row.CashDue) > 0 && string(row.CashDue) != "null" {
 			var due httpapi.OrderCashDue
 			if json.Unmarshal(row.CashDue, &due) != nil || !httpapi.ValidSafeID(due.AmountMinor) ||
 				!httpapi.ValidCurrencyCodeSyntax(due.Currency) {
@@ -139,7 +132,7 @@ func (a Fulfillment) ListCaptainTasks(w http.ResponseWriter, r *http.Request, pa
 			httpapi.WriteError(w, 503)
 			return
 		}
-		if includePin && task.DeliveryDestination != nil && len(row.DeliveryPin) > 0 && string(row.DeliveryPin) != "null" {
+		if task.DeliveryDestination != nil && len(row.DeliveryPin) > 0 && string(row.DeliveryPin) != "null" {
 			var pin struct {
 				Latitude  *float64 `json:"latitude"`
 				Longitude *float64 `json:"longitude"`
@@ -223,8 +216,7 @@ func (a Fulfillment) TransitionDelivery(w http.ResponseWriter, r *http.Request, 
 			Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetOrder: id, Expected: rev, Action: string(action), Proof: code,
 		})
 	}
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && (pgErr.Code == "P0421" || pgErr.Code == "40001") {
+	if code, ok := httpapi.PGErrorCode(err); ok && (code == "P0421" || code == "40001") {
 		httpapi.WriteError(w, 409)
 		return
 	}

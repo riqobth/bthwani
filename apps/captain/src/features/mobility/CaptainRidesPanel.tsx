@@ -1,6 +1,8 @@
 import Feather from '@expo/vector-icons/Feather';
-import { DirectionsButton } from '../delivery/DirectionsButton';
-import { rideDestination } from '../delivery/transport-directions';
+import {RideRatingAppeal} from '../support/RideRatingAppeal';
+import {CaptainRideFareOffer} from './CaptainRideFareOffer';
+import { DirectionsButton } from '../delivery/navigation/DirectionsButton';
+import { rideDestination } from '../delivery/navigation/transport-directions';
 import {
   formatMoney,
   type CaptainRide,
@@ -10,8 +12,8 @@ import {
   type Session,
   type productClient,
 } from '@bthwani/api-client';
+import {AssignedVehicleLabel} from '@bthwani/ui/assigned-vehicle';
 import {
-  AssignedVehicleLabel,
   Badge,
   Body,
   Button,
@@ -22,10 +24,10 @@ import {
   Row,
   SectionTitle,
   Stack,
-} from '@bthwani/ui-expo/components';
+} from '@bthwani/ui/components';
 import {selectionReady,useAssignmentSelection,VehicleConfirmation} from '../fleet/AssignmentBinding';
-import type {Commit} from '@bthwani/ui-expo/delivery-board';
-import { useDesignTheme } from '@bthwani/ui-expo/theme';
+import type {Commit} from '@bthwani/ui/delivery-board';
+import { useDesignTheme } from '@bthwani/ui/theme';
 
 const classLabels: Record<RideVehicleClass, string> = {
   economy: 'اقتصادية',
@@ -43,7 +45,6 @@ const statusMeta: Record<RideStatus, { label: string; tone: 'warning' | 'accent'
 };
 
 const nextAction: Partial<Record<RideStatus, { action: TransitionCaptainRideInput['action']; label: string }>> = {
-  requested: { action: 'accept', label: 'قبول الرحلة' },
   assigned: { action: 'arrive', label: 'وصلت لنقطة الانطلاق' },
   arrived: { action: 'start', label: 'بدء الرحلة' },
   in_progress: { action: 'complete', label: 'إكمال الرحلة' },
@@ -65,13 +66,10 @@ export function CaptainRidesPanel({rides, busy, commit, client, session}: Props)
   const history = rides.filter(r => r.status === 'completed' || r.status === 'cancelled');
 
   function transition(ride: CaptainRide, action: TransitionCaptainRideInput['action']) {
-    if(action==='accept'&&!selectionReady(selection))return;
-    const binding=action==='accept'&&selection.status==='ready'?selection.binding:undefined;
     commit(async (client, session) => {
       const updated = await client.transitionCaptainRide(session, ride.id, {
         revision: ride.revision,
         action,
-        ...(binding ?? {}),
       }).catch((error:unknown)=>{refresh();throw error;});
       return `تم تحديث حالة الرحلة #${updated.id} إلى «${statusMeta[updated.status].label}».`;
     }, 'تغيّرت حالة الرحلة أو المركبة المختارة. راجع القائمة المحدّثة وتأكد من اختيار مركبة موثقة.');
@@ -107,8 +105,13 @@ export function CaptainRidesPanel({rides, busy, commit, client, session}: Props)
         {'fareMinor' in ride && ride.fareMinor != null && ride.fareCurrency ? (
           <Body emphasis="strong">{`الأجرة: ${formatMoney(ride.fareMinor, ride.fareCurrency)}`}</Body>
         ) : null}
+        {ride.status==='completed'&&'rating' in ride&&ride.rating!=null?
+          <RideRatingAppeal key={ride.id+':rating'} rideId={ride.id} score={ride.rating} client={client} session={session}/>:null}
         {destination ? <DirectionsButton context={`ride:${ride.id}:${ride.status}:${destination}`}
           destination={destination} busy={busy} label={`الاتجاهات إلى ${ride.status === 'assigned' || ride.status === 'arrived' ? 'نقطة الانطلاق' : 'الوجهة'}`} /> : null}
+        {ride.status==='requested'&&'offerEstimateMinor' in ride?
+          <CaptainRideFareOffer key={ride.id} ride={ride} busy={busy} ready={selectionReady(selection)}
+           binding={selection.status==='ready'?selection.binding:undefined} commit={commit} refresh={refresh}/>:null}
         {step ? (
           <Button
             compact

@@ -1,10 +1,13 @@
 import {AccountReconciliationPanel} from './AccountReconciliationPanel';
+import {AccountingPeriodsPanel} from './AccountingPeriodsPanel';
+import {ProviderReconciliationPanel} from './ProviderReconciliationPanel';
+import {SubscriptionEntitlementsPanel} from './SubscriptionEntitlementsPanel';
 import {EntryReconciliationPanel} from './EntryReconciliationPanel';
 import {LedgerTables} from './LedgerTables';
 import {CodCustodyPanel} from './CodCustodyPanel';
 import {settlementAttention} from './settlement-attention';
-import {matchesOperatorSearch} from '../../ui/navigation-search';
-import {formatProductDateTime} from '@bthwani/experience';
+import {matchesSearch} from '@bthwani/ui/shared/search-text';
+import {formatProductDateTime} from '@bthwani/ui/shared/product-date-time';
 import {AgreementPreviewPanel} from './AgreementPreviewPanel';
 import {ShoppingFinanceEvidencePanel} from './ShoppingFinanceEvidencePanel';
 import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
@@ -12,10 +15,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Card, Input, Popconfirm, Space, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { Link } from 'react-router';
+import { operatorDestination } from '../../ui/operator-destination';
 import {
   type LedgerAccount,
   type LedgerEntrySummary,
-  formatMoney,ServiceError,
+  formatMoney,isDefiniteWriteRejection, ServiceError,
   type Session,
   type StoreCommission,
   type UnsettledOrder,
@@ -73,7 +77,7 @@ export function LedgerOverviewPanel({
     if(active){setQueueQuery(orderId===undefined?'':String(orderId));setExactOrderId(orderId);setMissingOnly(false)}
   },[active,orderId]);
   const {missing,visible}=settlementAttention(unsettled,missingOnly,exactOrderId);
-  const visibleUnsettled=visible.filter(row=>!queueQuery.trim()||matchesOperatorSearch(queueQuery,[row.orderId,row.storeId,row.currency]));
+  const visibleUnsettled=visible.filter(row=>!queueQuery.trim()||matchesSearch(queueQuery,[row.orderId,row.storeId,row.currency]));
   const [loading, setLoading] = useState(false);
   const [ledgerReady, setLedgerReady] = useState(false);
   const ledgerRead=useRef(0);
@@ -223,7 +227,7 @@ export function LedgerOverviewPanel({
     try {
       await confirmReceipt(orderId, await client.settleOperatorOrder(session, orderId));
     } catch (err) {
-      if (err instanceof ServiceError && [400,401,403,404,409].includes(err.status)) {
+      if (isDefiniteWriteRejection(err)) {
         handleServiceError(err, 'رُفضت تسوية الطلب.');
       } else {
         setUnknownSettlements(rows => rows.includes(orderId) ? rows : [...rows, orderId]);
@@ -265,6 +269,9 @@ export function LedgerOverviewPanel({
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+      <Link to={operatorDestination('ledger', undefined, storeId, undefined, 'commissions')}>
+        إدارة عمولات المتاجر
+      </Link>
       <ShoppingFinanceEvidencePanel key={shoppingEvidenceId??'all'} client={client} session={session} active={active}
        evidenceId={shoppingEvidenceId} focusKey={focusShopping}
        onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
@@ -306,10 +313,10 @@ export function LedgerOverviewPanel({
       </Card></div>
       <AgreementPreviewPanel client={client} session={session} stores={commissions}
         onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
-      <Link to={storeId === undefined ? '/policies' : `/policies?storeId=${storeId}`}>
-        إدارة سياسة العمولة
-      </Link>
       <CodCustodyPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+      <AccountingPeriodsPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+      <ProviderReconciliationPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+      <SubscriptionEntitlementsPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
       {reconciliationId!==null?<AccountReconciliationPanel key={reconciliationId} id={reconciliationId}
         client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}
         onClose={()=>{

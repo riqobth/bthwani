@@ -1,0 +1,21 @@
+import type {components,operations} from '../../generated/api.generated';
+
+export type Availability=components['schemas']['CaptainAvailability'];
+export type DeliveryAreaSnapshot=components['schemas']['DeliveryAreaSnapshot'];
+export type AssignedVehicle=components['schemas']['AssignedVehicle'];
+export type CaptainTask=components['schemas']['CaptainTask'];
+export type CaptainMissionHistoryPage=operations['ListCaptainMissionHistory']['responses'][200]['content']['application/json'];
+export type DeliveryInput=components['schemas']['DeliveryInput'];
+export type StoreCaptain=components['schemas']['StoreCaptain'];
+export type SetStoreCaptainInput=components['schemas']['SetStoreCaptainInput'];
+export type CaptainVehicleType=components['schemas']['RegisteredVehicle']['vehicleType'];
+export type VehicleInspectionReport=components['schemas']['VehicleInspectionReport'];
+export type VehicleInspectionFindings=components['schemas']['VehicleInspectionFindings'];
+export type SubmitVehicleInspectionInput=components['schemas']['SubmitVehicleInspectionInput'];
+export type VehicleFuelReport=components['schemas']['VehicleFuelReport'];
+export type RecordVehicleFuelInput=components['schemas']['RecordVehicleFuelInput'];
+export type CaptainMaintenanceReminder=components['schemas']['CaptainMaintenanceReminder'];
+export type UpdateCaptainMaintenanceReminderInput=components['schemas']['UpdateCaptainMaintenanceReminderInput'];
+export type StoreBthwaniCaptainCandidate=components['schemas']['StoreBthwaniCaptainCandidate'];
+export type OfferOrderCaptainInput=components['schemas']['OfferOrderCaptainInput'];
+export type ReofferOrderAutomaticInput=components['schemas']['ReofferOrderAutomaticInput'];

@@ -11,7 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
 var ErrConflict = errors.New("shopping: revision conflict or invalid state")
@@ -60,17 +60,10 @@ type Writer interface {
 	RecordHubReceipt(ctx context.Context, subject uuid.UUID, id, revision int64, note string) (int64, error)
 }
 
-// GroupSiteStore abstracts authorized shopping group and site database queries for HTTP handlers.
-type GroupSiteStore interface {
-	ListSites(ctx context.Context, subject any, operator bool) ([]byte, error)
-	SaveSite(ctx context.Context, subject uuid.UUID, id int64, key, revision any, name, domain string, active bool) ([]byte, error)
-	QueryGroupJSON(ctx context.Context, query string, args ...any) ([]byte, error)
-}
-
 // Handler serves Customer assisted global shopping read and write endpoints.
 type Handler struct {
 	reader          Reader
-	groups          GroupSiteStore
+	sites           SiteStore
 	writer          Writer
 	requireCustomer func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
 	requireOperator func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
@@ -91,12 +84,12 @@ func (h *Handler) WithOperator(require func(http.ResponseWriter, *http.Request) 
 }
 
 func writeFailure(w http.ResponseWriter, err error) {
-	var pgErr *pgconn.PgError
-	if errors.Is(err, ErrConflict) || (errors.As(err, &pgErr) && (pgErr.Code == "PT409" || pgErr.Code == "40001")) {
+	code, ok := httpapi.PGErrorCode(err)
+	if errors.Is(err, ErrConflict) || (ok && (code == "PT409" || code == "40001")) {
 		http.Error(w, "conflict", http.StatusConflict)
-	} else if errors.As(err, &pgErr) && pgErr.Code == "22023" {
+	} else if ok && code == "22023" {
 		http.Error(w, "invalid request", http.StatusBadRequest)
-	} else if errors.As(err, &pgErr) && pgErr.Code == "42501" {
+	} else if ok && code == "42501" {
 		http.Error(w, "forbidden", http.StatusForbidden)
 	} else {
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
@@ -247,12 +240,7 @@ func (h *Handler) HandleCancelRequest(w http.ResponseWriter, r *http.Request, re
 	}
 	nextRev, err := h.writer.CancelRequest(r.Context(), subject, requestID, req.Revision)
 	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.Is(err, ErrConflict) || (errors.As(err, &pgErr) && (pgErr.Code == "PT409" || pgErr.Code == "40001")) {
-			http.Error(w, "conflict", http.StatusConflict)
-			return
-		}
-		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		writeFailure(w, err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

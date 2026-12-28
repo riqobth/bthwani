@@ -2,9 +2,9 @@ import {uuid} from 'expo';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {ServiceError,type productClient,type Session,type ShoppingGroup,type ShoppingGroupDeliveryDetails} from '@bthwani/api-client';
 import Feather from '@expo/vector-icons/Feather';
-import {Banner,Body,Button,Card,EmptyState,SectionTitle,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
-import {clearShoppingGroupCommand,shoppingGroupCommand} from '@bthwani/ui-expo/shopping-group-command';
+import {Banner,Body,Button,Card,EmptyState,SectionTitle,SkeletonCard,Stack} from '@bthwani/ui/components';
+import {useDesignTheme} from '@bthwani/ui/theme';
+import {clearShoppingGroupCommand,shoppingGroupCommand} from '@bthwani/ui/shopping-group-command';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;scope:string};
 type Action='accept'|'decline'|'acknowledge'|'return';

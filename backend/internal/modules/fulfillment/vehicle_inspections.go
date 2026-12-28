@@ -2,7 +2,6 @@ package fulfillment
 
 import (
 	"encoding/json"
-	"io"
 	"net/http"
 	"strings"
 	"unicode/utf8"
@@ -84,10 +83,8 @@ func (a Fulfillment) SubmitCaptainVehicleInspection(w http.ResponseWriter, r *ht
 		return
 	}
 	var body httpapi.SubmitVehicleInspectionInput
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
-	dec.DisallowUnknownFields()
-	if dec.Decode(&body) != nil || dec.Decode(&struct{}{}) != io.EOF ||
-		uuid.UUID(body.RequestId) == uuid.Nil || !httpapi.ValidSafeID(body.VehicleRevision) ||
+	if !httpapi.DecodeJSONBody(r, 4096, &body) ||
+		uuid.UUID(body.RequestId) == uuid.Nil || !httpapi.ValidSafeID(body.VehicleId) || !httpapi.ValidSafeID(body.VehicleRevision) ||
 		!body.Findings.Valid() || utf8.RuneCountInString(body.Notes) > 500 {
 		httpapi.WriteError(w, 400)
 		return
@@ -100,10 +97,11 @@ func (a Fulfillment) SubmitCaptainVehicleInspection(w http.ResponseWriter, r *ht
 	raw, err := a.queries.SubmitVehicleInspection(r.Context(), queries.SubmitVehicleInspectionParams{
 		Subject:         pgtype.UUID{Bytes: subject, Valid: true},
 		RequestID:       pgtype.UUID{Bytes: [16]byte(body.RequestId), Valid: true},
+		VehicleID:       body.VehicleId,
 		VehicleRevision: body.VehicleRevision, Findings: string(body.Findings), Notes: notes,
 	})
 	if err != nil {
-		switch vehiclePgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "22023":
 			httpapi.WriteError(w, 400)
 		case "40001":

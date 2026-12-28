@@ -1,0 +1,633 @@
+{
+  "info": {
+    "name": "BTHWANI product information reports",
+    "description": "Local synthetic Customer and Operator accounts, and an existing public Offer. Supply loopback apiUrl and identityUrl, loginIdentifier, loginPassword, operatorIdentifier, operatorPassword and offerId. Creates a report and an internal Catalogue review. Run with --report-events=false.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for(const key of ['apiUrl','identityUrl']){",
+          "  if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get(key)||'')){",
+          "    pm.execution.skipRequest();throw new Error('Loopback origins required');",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Start local login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic customer",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{loginIdentifier}}\",\"password\":\"{{loginPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('sessionToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bind customer account",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Account scope present',()=>pm.expect(pm.response.headers.get('X-Merchant-Context')).to.match(/^[a-f0-9]{64}$/));",
+              "pm.collectionVariables.set('accountScope',pm.response.headers.get('X-Merchant-Context'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject anonymous preparation",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/support/product-reports/offers/{{offerId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401',()=>pm.response.to.have.status(401));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Prepare current public offer",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/support/product-reports/offers/{{offerId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "const p=pm.response.json();pm.test('Bound public identity',()=>{pm.expect(p.report.offerId).to.eql(Number(pm.variables.get('offerId')));pm.expect(p.version).to.match(/^[a-f0-9]{64}$/);});",
+              "const c={offerId:Number(pm.variables.get('offerId')),version:p.version,requestId:pm.variables.replaceIn('{{$guid}}'),body:'Synthetic incorrect unit'};",
+              "pm.collectionVariables.set('command',JSON.stringify(c));pm.collectionVariables.set('changed',JSON.stringify({...c,body:'Changed report'}));",
+              "pm.collectionVariables.set('reportRequestId',c.requestId);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create shared Support case",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/me/support/product-reports",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{command}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "const p=pm.response.json();pm.test('Product subject',()=>{pm.expect(p.orderId).to.eql(null);pm.expect(p.productReport.offerId).to.eql(Number(pm.variables.get('offerId')));});",
+              "pm.collectionVariables.set('caseId',p.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recover owned report by request identity",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/support/product-reports/requests/{{reportRequestId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.test('Same owned case',()=>pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('caseId'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay report",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/me/support/product-reports",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{command}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.test('Same case',()=>pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('caseId'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject changed report identity",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/me/support/product-reports",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{changed}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409',()=>pm.response.to.have.status(409));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read owned shared case",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/support/cases/{{caseId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.test('Original message and report',()=>{const p=pm.response.json();pm.expect(p.case.productReport.offerId).to.eql(Number(pm.variables.get('offerId')));pm.expect(p.items[0].body).to.eql('Synthetic incorrect unit');});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Deny Customer access to Catalogue queue",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/operator/catalogue/product-reports",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403',()=>pm.response.to.have.status(403));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Start Operator login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic Operator",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{operatorIdentifier}}\",\"password\":\"{{operatorPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('operatorToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bind Operator account",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{operatorToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Account scope present',()=>pm.expect(pm.response.headers.get('X-Merchant-Context')).to.match(/^[a-f0-9]{64}$/));",
+              "pm.collectionVariables.set('operatorScope',pm.response.headers.get('X-Merchant-Context'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Deny another account access to report recovery",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/support/product-reports/requests/{{reportRequestId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{operatorToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{operatorScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Other account cannot recover report',()=>pm.expect(pm.response.code).to.be.oneOf([403,404]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read Catalogue handoff",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/operator/catalogue/product-reports",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{operatorToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{operatorScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "const row=pm.response.json().items.find(x=>x.caseId===Number(pm.collectionVariables.get('caseId')));",
+              "pm.test('Report bound to case',()=>{pm.expect(row).to.exist;pm.expect(row.report.offerId).to.eql(Number(pm.variables.get('offerId')));});",
+              "const c={requestId:pm.variables.replaceIn('{{$guid}}'),version:row.version,decision:'confirmed',reason:'Synthetic review'};",
+              "pm.collectionVariables.set('review',JSON.stringify(c));pm.collectionVariables.set('changedReview',JSON.stringify({...c,decision:'no_change'}));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Record Catalogue review",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/operator/catalogue/product-reports/{{caseId}}/decision",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{operatorToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{operatorScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{review}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.test('Attributable decision',()=>{const p=pm.response.json();pm.expect(p.caseId).to.eql(Number(pm.collectionVariables.get('caseId')));pm.expect(p.decision).to.eql('confirmed');});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay Catalogue review",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/operator/catalogue/product-reports/{{caseId}}/decision",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{operatorToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{operatorScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{review}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject changed review identity",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/operator/catalogue/product-reports/{{caseId}}/decision",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{operatorToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{operatorScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{changedReview}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409',()=>pm.response.to.have.status(409));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read recorded decision",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/operator/catalogue/product-reports",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{operatorToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{operatorScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.test('Review retained',()=>{const r=pm.response.json().items.find(x=>x.caseId===Number(pm.collectionVariables.get('caseId')));pm.expect(r.review.decision).to.eql('confirmed');});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

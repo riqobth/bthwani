@@ -1,7 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {formatMoney,isNonNilUuid,parseMoneyInput,ServiceError,type productClient,type Session} from '@bthwani/api-client';
 import {Alert,Button,Card,Form,Input,Modal,Space,Table,Typography} from 'antd';
-import {CaptainLegacyPayPanel} from './CaptainLegacyPayPanel';
 import {CaptainOrderLookup} from './CaptainOrderLookup';
 
 type Client=ReturnType<typeof productClient>;
@@ -162,7 +161,6 @@ function PayWorkspace({client,session,onUnauthorized,scope,personId}:Props&{scop
      {title:'وقت الاعتماد',dataIndex:'approvedAt'},
     ]}/>
   </Card>
-  {ready?<CaptainLegacyPayPanel client={client} session={session} scope={scope} policies={policies} personId={personId} onUnauthorized={onUnauthorized}/>:null}
   <Card title="قيود أرباح الكباتن">
    <CaptainOrderLookup title="البحث عن قيد برقم الطلب" onUnauthorized={onUnauthorized}
     load={id=>client.operatorCaptainEarning(session,id)} render={row=><Typography.Text>الطلب {row.orderId} · الكابتن {row.captainId} · {formatMoney(row.amountMinor,row.currency)} · السياسة {row.policyVersion} · القيد {row.entryId}</Typography.Text>}/>

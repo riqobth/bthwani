@@ -1,10 +1,11 @@
+import {useOfferAlertUnread} from '../discovery/useOfferAlertUnread';
 import {useEffect,useState} from 'react';
 import {Modal,ScrollView,View} from 'react-native';
 import {router} from 'expo-router';
 import type {ActiveServiceArea,CustomerAddress,Session} from '@bthwani/api-client';
 import type { ProductClient as Client } from '@bthwani/api-client';
-import {Body,Button,SectionTitle,} from '@bthwani/ui-expo/components';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {Body,Button,SectionTitle,} from '@bthwani/ui/components';
+import {useDesignTheme} from '@bthwani/ui/theme';
 import {CustomerNavigation,type CustomerPage} from './CustomerNavigation';
 import {serviceCities,visibleBrowsingLocation,type BrowsingLocation} from './browsing-location';
 
@@ -18,6 +19,7 @@ export function CustomerBrowsingHeader({client,session,scope,page,cartCount,loca
  location:BrowsingLocation|null;onChange:(location:BrowsingLocation|null)=>void;accountSectionOpen?:boolean;
 }){
  const theme=useDesignTheme();
+ const notificationCount=useOfferAlertUnread(client,session,scope);
  const selected=visibleBrowsingLocation(location,scope);
  const [open,setOpen]=useState(false);
  const [attempt,setAttempt]=useState(0);
@@ -58,7 +60,7 @@ export function CustomerBrowsingHeader({client,session,scope,page,cartCount,loca
    selected.address?`${selected.address.label} · ${selected.area.cityName}`:
     `${selected.area.cityName} · ${selected.area.serviceAreaName}`:'اختر الموقع';
  return <>
-  <CustomerNavigation page={page} cartCount={cartCount} locationLabel={label} accountSectionOpen={accountSectionOpen}
+  <CustomerNavigation page={page} cartCount={cartCount} notificationCount={notificationCount} locationLabel={label} accountSectionOpen={accountSectionOpen}
    onOpenLocation={()=>{setNotice('');setAttempt(n=>n+1);setOpen(true)}}/>
   <Modal visible={open} transparent animationType="fade" onRequestClose={()=>setOpen(false)}>
    <View style={{flex:1,backgroundColor:theme.overlay,alignItems:'center',justifyContent:'center',padding:16}}>
@@ -82,7 +84,7 @@ export function CustomerBrowsingHeader({client,session,scope,page,cartCount,loca
         </Button>
        }):null}
        {!scope?<Button variant="ghost" onPress={()=>{setOpen(false);router.replace({pathname:'/',params:{account:'1'}})}}>الدخول لاستخدام العناوين المحفوظة</Button>:null}
-       {!!current.areas?.length?<SectionTitle>مدن التوصيل</SectionTitle>:null}
+       {current.areas?.length?<SectionTitle>مدن التوصيل</SectionTitle>:null}
        {current.areas?serviceCities(current.areas).map(city=><Button key={city.cityId} variant="secondary"
         selected={selected?.city?.cityId===city.cityId} onPress={()=>choose({city})}>{city.cityName}</Button>):null}
        {current.areas?<SectionTitle>مناطق التوصيل</SectionTitle>:null}

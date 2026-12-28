@@ -62,17 +62,17 @@ func parseMeasuredPurchase(raw []byte) (measuredPurchaseCommand, bool) {
 	if measuredStockUnit(c.kind) == "" {
 		return c, false
 	}
-	if c.request, ok = stockUUID(f["requestId"]); !ok {
+	if c.request, ok = httpapi.ParseCanonicalUUID(f["requestId"]); !ok {
 		return c, false
 	}
-	if c.stock, ok = stockUUID(f["stockId"]); !ok {
+	if c.stock, ok = httpapi.ParseCanonicalUUID(f["stockId"]); !ok {
 		return c, false
 	}
 	if c.quantity, ok = httpapi.ParseStrictInt32(f["quantity"], 1, math.MaxInt32); !ok {
 		return c, false
 	}
 	if c.action == "create" {
-		if c.supplier, ok = stockUUID(f["supplierId"]); !ok {
+		if c.supplier, ok = httpapi.ParseCanonicalUUID(f["supplierId"]); !ok {
 			return c, false
 		}
 		if c.supplierName, ok = purchaseText(f["supplier"], 120); !ok {
@@ -83,7 +83,7 @@ func parseMeasuredPurchase(raw []byte) (measuredPurchaseCommand, bool) {
 		c.epoch, err = strconv.ParseInt(epoch, 10, 64)
 		return c, valid && replenishmentCount.MatchString(epoch) && err == nil && c.epoch >= 0
 	}
-	if c.order, ok = stockUUID(f["orderId"]); !ok {
+	if c.order, ok = httpapi.ParseCanonicalUUID(f["orderId"]); !ok {
 		return c, false
 	}
 	if c.action == "receive" || c.action == "receive_lot" || c.action == "reject" {
@@ -97,7 +97,7 @@ func parseMeasuredPurchase(raw []byte) (measuredPurchaseCommand, bool) {
 		}
 	}
 	if value := f["branchId"]; value != nil {
-		if c.branch, ok = stockUUID(value); !ok {
+		if c.branch, ok = httpapi.ParseCanonicalUUID(value); !ok {
 			return c, false
 		}
 	}

@@ -43,7 +43,8 @@ SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, coales
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.delivery_latitude, o.delivery_longitude, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN sqlc.arg(include_review)::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN sqlc.arg(include_returns)::boolean THEN o.returned_items END::jsonb AS returned_items,
        promotions.order_redemption_for_customer(o.provider_subject, o.id)::jsonb AS applied_coupon,
-       finance.order_tender_for_party(o.provider_subject,o.id,NULL)::jsonb AS payment_split, lines.items
+       finance.order_tender_for_party(o.provider_subject,o.id,NULL)::jsonb AS payment_split,
+       CASE WHEN sqlc.narg(order_id)::bigint IS NOT NULL THEN commerce.customer_order_store_policies(o.provider_subject,o.id) END::jsonb AS store_policies, lines.items
 FROM commerce.customer_orders o
 CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -98,9 +99,6 @@ SELECT commerce.transition_store_order(sqlc.arg(subject)::uuid, sqlc.arg(target_
 
 -- name: SaveCheckoutAttempt :one
 SELECT commerce.save_checkout_attempt(sqlc.arg(subject)::uuid, sqlc.arg(request_key)::uuid, sqlc.arg(reviewed)::jsonb)::bigint AS result;
-
--- name: ActiveCheckoutAttempt :one
-SELECT commerce.active_checkout_attempt(sqlc.arg(subject)::uuid, sqlc.arg(include_handover)::boolean)::jsonb AS attempt;
 
 -- name: GuardCheckoutAttempt :one
 SELECT commerce.guard_checkout_attempt(sqlc.arg(subject)::uuid, sqlc.arg(request_key)::uuid, sqlc.arg(reviewed)::jsonb)::bigint AS result;
@@ -251,19 +249,6 @@ SELECT commerce.create_order_with_mixed_tender(sqlc.arg(subject)::uuid,sqlc.arg(
  sqlc.narg(latitude)::double precision,sqlc.narg(longitude)::double precision,
  sqlc.narg(saved_address_id)::bigint,sqlc.arg(wallet_minor)::bigint)::bigint AS order_id;
 
--- name: StoreStockPriorities :one
-WITH performance AS MATERIALIZED (
- SELECT commerce.store_performance(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
-                                   sqlc.arg(window_days)::integer) AS data
-)
-SELECT jsonb_build_object('performance',p.data,'stock',coalesce((
- SELECT jsonb_agg(jsonb_build_object('id',i.id,'title',i.title,'unit',i.unit,
-                                    'stockQty',i.stock_qty,'available',i.available) ORDER BY i.id)
- FROM catalog.owner_items i
- WHERE i.provider_subject=sqlc.arg(subject)::uuid AND i.store_id=sqlc.arg(store_id)::bigint
-   AND i.id IN (SELECT (t->>'itemId')::bigint FROM jsonb_array_elements(p.data->'topItems') t)
-),'[]'::jsonb))::jsonb AS result FROM performance p;
-
 -- name: OperatorExpiredOfferAttention :one
 WITH candidates AS (
  SELECT m.id,m.store_id,m.store_name,m.created_at
@@ -277,3 +262,32 @@ SELECT jsonb_build_object('asOf',statement_timestamp(),
  'items',coalesce(jsonb_agg(jsonb_build_object('id',id,'storeId',store_id,
   'storeName',store_name,'createdAt',created_at) ORDER BY created_at,id) FILTER (WHERE n<=5),'[]'::jsonb),
  'more',count(*)>5)::jsonb AS attention FROM ranked;
+
+-- name: CreateStoreDraftOrder :one
+SELECT commerce.create_store_draft_order(
+    sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
+    sqlc.arg(item_ids)::bigint[], sqlc.arg(quantities)::integer[],
+    sqlc.narg(note)::text, sqlc.arg(ttl_hours)::integer
+)::jsonb AS result;
+
+-- name: ListStoreDraftOrders :one
+SELECT commerce.list_store_draft_orders(
+    sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint
+)::jsonb AS result;
+
+-- name: CancelStoreDraftOrder :one
+SELECT commerce.cancel_store_draft_order(
+    sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
+    sqlc.arg(draft_id)::bigint, sqlc.arg(expected_revision)::bigint
+)::jsonb AS result;
+
+-- name: GetDraftOrderByToken :one
+SELECT commerce.get_draft_order_by_token(sqlc.arg(token)::uuid)::jsonb AS result;
+
+-- name: ConfirmDraftOrder :one
+SELECT commerce.confirm_draft_order(
+    sqlc.arg(subject)::uuid, sqlc.arg(token)::uuid, sqlc.arg(request_key)::uuid,
+    sqlc.arg(handover_method)::text, sqlc.narg(service_area_id)::bigint,
+    sqlc.narg(delivery_address)::text, sqlc.narg(recipient_name)::text,
+    sqlc.narg(delivery_source)::text
+)::jsonb AS result;

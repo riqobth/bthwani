@@ -1,5 +1,5 @@
 import {Button,ColorPicker,Input,Space,Typography} from 'antd';
-import {appearanceAccentPresets,appearanceSwatches,defaultApplicationAccent} from '@bthwani/design-tokens';
+import {appearanceAccentPresets,appearanceSwatches,defaultApplicationAccent} from '@bthwani/design-system';
 
 type AccentFieldProps={
  value:string;
@@ -8,9 +8,10 @@ type AccentFieldProps={
  onChange:(next:string)=>void;
  id?:string;
  showDefaultButton?:boolean;
+ hidePresets?:boolean;
 };
 
-export function AccentField({value,valid,disabled,onChange,id='appearance-accent-hex',showDefaultButton}:AccentFieldProps){
+export function AccentField({value,valid,disabled,onChange,id='appearance-accent-hex',showDefaultButton,hidePresets}:AccentFieldProps){
  const normalized=value.toUpperCase();
  return <Space orientation="vertical" size="small" style={{width:'100%',maxWidth:560}}>
   <label htmlFor={id}><Typography.Text strong>اللون بصيغة HEX</Typography.Text></label>
@@ -26,7 +27,7 @@ export function AccentField({value,valid,disabled,onChange,id='appearance-accent
     prefix={<span aria-hidden="true" style={{display:'inline-block',width:14,height:14,borderRadius:4,border:'1px solid currentColor',background:valid?value:'transparent'}}/>}/>
    {showDefaultButton?<Button disabled={disabled} onClick={()=>onChange(defaultApplicationAccent)}>اللون الافتراضي</Button>:null}
   </Space>
-  <Space wrap size="small" aria-label="ألوان جاهزة متوافقة">
+  {hidePresets?null:<Space wrap size="small" aria-label="ألوان جاهزة متوافقة">
    {appearanceAccentPresets.map(preset=>{
     const selected=normalized===preset.hex;
     return <Button key={preset.hex} size="small" disabled={disabled} aria-pressed={selected}
@@ -35,6 +36,6 @@ export function AccentField({value,valid,disabled,onChange,id='appearance-accent
      {preset.label}
     </Button>;
    })}
-  </Space>
+  </Space>}
  </Space>;
 }

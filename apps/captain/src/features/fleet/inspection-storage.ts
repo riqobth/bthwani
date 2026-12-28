@@ -17,7 +17,9 @@ export async function readInspectionDraft(captainId: number): Promise<SubmitVehi
   } catch {
     throw new InvalidInspectionDraft();
   }
-  if (!value || typeof value !== 'object' || !isNonNilUuid(value.requestId) || !Number.isSafeInteger(value.vehicleRevision) ||
+  if (!value || typeof value !== 'object' || !isNonNilUuid(value.requestId) ||
+      !Number.isSafeInteger(value.vehicleId) || (value.vehicleId ?? 0) < 1 ||
+      !Number.isSafeInteger(value.vehicleRevision) ||
       (value.vehicleRevision ?? 0) < 1 || (value.findings !== 'none' && value.findings !== 'reported') ||
       typeof value.notes !== 'string' || Array.from(value.notes).length > 500) throw new InvalidInspectionDraft();
   return value as SubmitVehicleInspectionInput;

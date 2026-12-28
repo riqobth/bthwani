@@ -1,0 +1,346 @@
+{
+  "info": {
+    "name": "BTHWANI Store offer allergen declarations",
+    "description": "Synthetic local Merchant, owned Store and public Offer. Saves, replays and clears a declaration. Run with --report-events=false.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for(const key of ['apiUrl','identityUrl']){",
+          "  if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get(key)||'')){",
+          "    pm.execution.skipRequest();throw new Error('Loopback origins required');",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Start local login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic Merchant",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{merchantIdentifier}}\",\"password\":\"{{merchantPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('merchantToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bind Merchant Store context",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/stores",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Store owned',()=>pm.expect(pm.response.json().some(s=>s.id===Number(pm.variables.get('storeId')))).to.eql(true));",
+              "pm.collectionVariables.set('merchantScope',pm.response.headers.get('X-Merchant-Context'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject anonymous owner read",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/stores/{{storeId}}/items/{{offerId}}/allergens",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401',()=>pm.response.to.have.status(401));",
+              "pm.test('Uncached',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read owner state",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/stores/{{storeId}}/items/{{offerId}}/allergens",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "const s=pm.response.json();pm.test('Bound identity',()=>{pm.expect(s.storeId).to.eql(Number(pm.variables.get('storeId')));pm.expect(s.itemId).to.eql(Number(pm.variables.get('offerId')));});",
+              "const command={requestId:pm.variables.replaceIn('{{$guid}}'),expectedRevision:s.revision,identityVersion:s.identityVersion,declaration:{contains:['Milk'],mayContain:['Nuts']}};",
+              "pm.collectionVariables.set('save',JSON.stringify(command));pm.collectionVariables.set('changed',JSON.stringify({...command,declaration:null}));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Save declaration",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/items/{{offerId}}/allergens",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{save}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "const s=pm.response.json();pm.test('Saved declaration',()=>pm.expect(s.declaration).to.eql({contains:['Milk'],mayContain:['Nuts']}));",
+              "pm.collectionVariables.set('savedRevision',s.revision);",
+              "pm.collectionVariables.set('clear',JSON.stringify({requestId:pm.variables.replaceIn('{{$guid}}'),expectedRevision:s.revision,identityVersion:s.identityVersion,declaration:null}));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay identical declaration",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/items/{{offerId}}/allergens",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{save}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.test('Same revision',()=>pm.expect(pm.response.json().revision).to.eql(Number(pm.collectionVariables.get('savedRevision'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject changed command identity",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/items/{{offerId}}/allergens",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{changed}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409',()=>pm.response.to.have.status(409));",
+              "pm.test('Uncached',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read public projection",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/public/stores/{{storeId}}/items/{{offerId}}/allergens",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "const s=pm.response.json();pm.test('Public data only',()=>{pm.expect(Object.keys(s).sort()).to.eql(['declaration','kind','offer']);pm.expect(s.offer).not.to.have.property('stockQty');pm.expect(s.offer).not.to.have.property('pickupStock');pm.expect(s.declaration.contains).to.eql(['Milk']);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clear declaration",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/items/{{offerId}}/allergens",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{clear}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.test('Cleared',()=>pm.expect(pm.response.json().declaration).to.eql(null));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read unknown publicly",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/public/stores/{{storeId}}/items/{{offerId}}/allergens",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.test('Unknown',()=>pm.expect(pm.response.json().declaration).to.eql(null));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

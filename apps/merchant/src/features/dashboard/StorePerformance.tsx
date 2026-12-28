@@ -1,8 +1,8 @@
 import {useEffect,useState} from 'react';
 import {AppState,useWindowDimensions} from 'react-native';
 import {formatMoney,type productClient,type Session,type StoreStockPriorities,type StorePerformanceDays} from '@bthwani/api-client';
-import {Banner,Body,Button,Card,MetricTile,Row,SectionTitle,Skeleton,Stack} from '@bthwani/ui-expo/components';
-import {useProductDateTime} from '@bthwani/ui-expo/date-time';
+import {Banner,Body,Button,Card,MetricTile,Row,SectionTitle,Skeleton,Stack} from '@bthwani/ui/components';
+import {useProductDateTime} from '@bthwani/ui/date-time';
 
 const labels={pending:'بانتظار القبول',accepted:'قيد التحضير',ready:'جاهز للتسليم',
  completed:'مكتمل',cancelled:'ملغي',rejected:'مرفوض'} as const;
@@ -108,11 +108,17 @@ export function StorePerformance({client,session,storeId,onOpenStock,onOpenOrder
      <SectionTitle>الطلبات حسب الحالة</SectionTitle>
      {statusRows.map(row=>
       <Stack key={row.join('-')} flexDirection="row" gap="sm">
-       {row.map(key=>
-        <Stack key={key} flex={1} testID={`performance-status-${key}`} background="canvas" borderWidth={1} borderColor="border" radius="control" padding="md" gap="xs">
+       {row.map(key=>{
+        const count=data.counts[key];
+        const share=totalOrders>0?Math.round((count/totalOrders)*100):null;
+        return <Stack key={key} flex={1} testID={`performance-status-${key}`} background="canvas" borderWidth={1} borderColor="border" radius="control" padding="md" gap="xs">
          <Body size="caption" color="muted">{labels[key]}</Body>
-         <SectionTitle>{data.counts[key]}</SectionTitle>
-        </Stack>)}
+         <Row alignItems="center" justifyContent="space-between" gap="xs">
+          <SectionTitle>{count}</SectionTitle>
+          {share!==null?<Body size="caption" color="muted">{share}%</Body>:null}
+         </Row>
+        </Stack>;
+       })}
       </Stack>)}
      <Body size="caption" color="muted">التصنيف حسب الحالة الحالية للطلبات المنشأة خلال الفترة.</Body>
      <Body size="caption" color="muted">تفتح قوائم الطلبات لجميع التواريخ.</Body>

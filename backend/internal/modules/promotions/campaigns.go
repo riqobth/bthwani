@@ -12,7 +12,7 @@ import (
 
 func writeMarketing[T any](w http.ResponseWriter, raw []byte, err error, status int) {
 	if err != nil {
-		switch pgErrCode(err) {
+		switch httpapi.PGCode(err) {
 		case "22023", "23514":
 			httpapi.WriteError(w, 400)
 		case "23505", "40001":
@@ -65,9 +65,31 @@ func (a Promotions) CreateStoreMarketingCampaign(w http.ResponseWriter, r *http.
 		httpapi.WriteError(w, 400)
 		return
 	}
+	var budgetCap pgtype.Int8
+	var budgetCurrency pgtype.Text
+	if (body.BudgetCapMinor == nil) != (body.BudgetCurrency == nil) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	if body.BudgetCapMinor != nil && body.BudgetCurrency != nil {
+		curr := strings.ToUpper(strings.TrimSpace(*body.BudgetCurrency))
+		if !httpapi.ValidSafeID(*body.BudgetCapMinor) || len(curr) != 3 {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		for _, ch := range curr {
+			if ch < 'A' || ch > 'Z' {
+				httpapi.WriteError(w, 400)
+				return
+			}
+		}
+		budgetCap = pgtype.Int8{Int64: *body.BudgetCapMinor, Valid: true}
+		budgetCurrency = pgtype.Text{String: curr, Valid: true}
+	}
 	raw, err := a.queries.CreateCampaign(r.Context(), queries.CreateCampaignParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, StoreID: id, CouponID: body.CouponId, Title: title,
 		StartsAt: pgtype.Timestamptz{Time: body.StartsAt, Valid: true}, EndsAt: pgtype.Timestamptz{Time: body.EndsAt, Valid: true}, OptIn: body.PlatformOptIn,
+		BudgetCapMinor: budgetCap, BudgetCurrency: budgetCurrency,
 	})
 	writeMarketing[httpapi.StoreMarketingCampaign](w, raw, err, 201)
 }

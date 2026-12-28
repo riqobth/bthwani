@@ -1,6 +1,6 @@
 import * as Location from 'expo-location';
 import type {DeviceLocationResult} from './destination-distance';
-import {localSimulation,syntheticLocation} from '@bthwani/ui-expo/local-simulation';
+import {localSimulation,syntheticLocation} from '@bthwani/ui/local-simulation';
 
 export async function getDeviceLocation():Promise<DeviceLocationResult> {
  if(localSimulation)return {status:'located',point:syntheticLocation,accuracy:10};

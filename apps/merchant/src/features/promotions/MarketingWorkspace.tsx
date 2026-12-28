@@ -1,14 +1,14 @@
-import {StoreShare} from '@bthwani/ui-expo/store-share';
+import {StoreShare} from '@bthwani/ui/store-share';
 import {ServiceError} from '@bthwani/api-client';
 import {couponLimitLabel,discountLabel} from './coupon-display';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import {formatMoney,type MarketingDays,type MarketingResults,type Session,type StoreStockPriorities,type StoreCoupon,type StoreMarketingCampaign,type productClient} from '@bthwani/api-client';
-import {Banner,Body,Button,Card,EmptyState,Field,SectionTitle,Stack} from '@bthwani/ui-expo/components';
-import {StoreCampaignSurface,StoreCampaignTerms} from '@bthwani/ui-expo/store-sections';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {Banner,Body,Button,Card,EmptyState,Field,SectionTitle,Stack} from '@bthwani/ui/components';
+import {StoreCampaignSurface,StoreCampaignTerms} from '@bthwani/ui/store-sections';
+import {useDesignTheme} from '@bthwani/ui/theme';
 import {CouponsPanel} from './CouponsPanel';
-import {MerchantDeliveryStudyPlans} from './DeliveryStudyPlans';
+import {MerchantDeliveryStudyPlans} from '../feasibility/delivery/DeliveryStudyPlans';
 import {couponScheduleState,couponDateAfter,couponDateInstant,couponScheduleLabel} from './coupon-schedule';
 
 type Client=ReturnType<typeof productClient>;
@@ -23,7 +23,7 @@ export function MarketingWorkspace(props:Props){
    {([['coupons','العروض والكوبونات'],['campaigns','الحملات'],['delivery','اشتراكات التوصيل'],['results','النتائج'],['share','مشاركة المتجر']] as const).map(([key,label])=>
     <Button key={key} compact selected={tab===key} variant={tab===key?'tonal':'ghost'} onPress={()=>setTab(key)}>{label}</Button>)}
   </Stack>
-  {tab==='share'?(props.active?<PublishedLink {...props}/>:null):tab==='coupons'?<CouponsPanel {...props}/>:tab==='campaigns'?<Campaigns {...props}/>:tab==='delivery'?<MerchantDeliveryStudyPlans session={props.session}/>:<Results {...props}/>}
+  {tab==='share'?(props.active?<PublishedLink {...props}/>:null):tab==='coupons'?<CouponsPanel {...props}/>:tab==='campaigns'?<Campaigns {...props}/>:tab==='delivery'?<MerchantDeliveryStudyPlans client={props.client} session={props.session}/>:<Results {...props}/>}
  </Stack>;
 }
 
@@ -34,7 +34,7 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
  const [couponsError,setCouponsError]=useState(false);
  const [error,setError]=useState(''),[busy,setBusy]=useState(false),[form,setForm]=useState(false);
  const [selected,setSelected]=useState<number|null>(null),[title,setTitle]=useState('');
- const [start,setStart]=useState(''),[end,setEnd]=useState(''),[optIn,setOptIn]=useState(false),[review,setReview]=useState(false);
+ const [start,setStart]=useState(''),[end,setEnd]=useState(''),[optIn,setOptIn]=useState(false),[budgetCap,setBudgetCap]=useState(''),[review,setReview]=useState(false);
  const [change,setChange]=useState<{id:number;revision:number;enabled:boolean;platformOptIn:boolean;kind:'visibility'|'platform'}|null>(null);
  const generation=useRef(0),lock=useRef(false),live=useRef(active),pendingCreate=useRef<number|null>(null);
  live.current=active;
@@ -70,7 +70,7 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
   return null;
  },[client,session,storeId]);
  useEffect(()=>{if(active)void load();return ()=>{generation.current++}},[active,load]);
- function resetForm(){setForm(false);setReview(false);setSelected(null);setTitle('');setOptIn(false)}
+ function resetForm(){setForm(false);setReview(false);setSelected(null);setTitle('');setOptIn(false);setBudgetCap('')}
  async function mutate(action:()=>Promise<unknown>,createCouponId?:number){
   if(lock.current||disabled)return;
   lock.current=true;setBusy(true);setError('');
@@ -94,11 +94,14 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
  const windowStart=selectedCoupon?.startsAt&&startAt&&Date.parse(selectedCoupon.startsAt)>Date.parse(startAt)?selectedCoupon.startsAt:startAt;
  const windowEnd=selectedCoupon?.expiresAt&&endsAt&&Date.parse(selectedCoupon.expiresAt)<Date.parse(endsAt)?selectedCoupon.expiresAt:endsAt;
  const usable=!!windowStart&&!!windowEnd&&Date.parse(windowEnd)>Math.max(Date.now(),Date.parse(windowStart));
- const valid=!!selectedCoupon&&!!title.trim()&&usable;
+ const parsedBudget=budgetCap.trim()===''?null:/^[1-9][0-9]*$/.test(budgetCap.trim())&&Number.isSafeInteger(Number(budgetCap.trim()))?Number(budgetCap.trim()):'invalid';
+ const budgetCurrency=selectedCoupon?.currency??'YER';
+ const valid=!!selectedCoupon&&!!title.trim()&&usable&&parsedBudget!=='invalid';
  function submit(){
-  if(!selected||!startAt||!endsAt||!valid||!windowEnd||Date.parse(windowEnd)<=Date.now()){setReview(false);setError('راجع فترة العرض وصلاحية الكوبون.');return}
+  if(!selected||!startAt||!endsAt||!valid||!windowEnd||Date.parse(windowEnd)<=Date.now()){setReview(false);setError('راجع فترة العرض وصلاحية الكوبون والميزانية.');return}
   void mutate(()=>client.createStoreCampaign(session,storeId,{
-   couponId:selected,title:title.trim(),startsAt:startAt,endsAt,platformOptIn:optIn
+   couponId:selected,title:title.trim(),startsAt:startAt,endsAt,platformOptIn:optIn,
+   ...(parsedBudget!==null?{budgetCapMinor:parsedBudget,budgetCurrency}:{}),
   }),selected);
  }
  const [previewOpen,setPreviewOpen]=useState(false);
@@ -120,6 +123,7 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
     <Field label="عنوان الحملة" value={title} maxLength={80} onChangeText={v=>{setTitle(v);setReview(false)}} disabled={busy}/>
     <Field label="بداية العرض بتوقيت عدن" hint="سنة-شهر-يوم" value={start} onChangeText={v=>{setStart(v);setReview(false)}} disabled={busy}/>
     <Field label="نهاية العرض بتوقيت عدن" hint="يبدأ الإيقاف عند منتصف الليل في هذا اليوم" value={end} onChangeText={v=>{setEnd(v);setReview(false)}} disabled={busy}/>
+    <Field label={`سقف الميزانية الكلي بالوحدة الصغرى (${budgetCurrency}) — اختياري`} hint="تتوقف الحملة تلقائيًا عند استنفاد الميزانية" keyboardType="numeric" value={budgetCap} onChangeText={v=>{setBudgetCap(v);setReview(false)}} disabled={busy}/>
     <Button variant={optIn?'tonal':'ghost'} selected={optIn} disabled={busy} onPress={()=>{setOptIn(!optIn);setReview(false)}}>
      {optIn?'مسموح عرضه في المنصة':'السماح بعرض الحملة في المنصة'}
     </Button>
@@ -155,10 +159,12 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
      </Stack>:<Body color="muted">شروط الكوبون غير متاحة. حدّث الحملات للمراجعة.</Body>}
      <Body color="muted">بداية العرض {couponScheduleLabel(c.startsAt)}</Body>
      <Body color="muted">نهاية العرض {couponScheduleLabel(c.endsAt)}</Body>
-     <Body color="muted">{!c.enabled?'متوقفة':Date.parse(c.endsAt)<=Date.now()?'انتهت':Date.parse(c.startsAt)>Date.now()?'مجدولة':'ضمن فترة العرض'} · {c.featured?'مميزة في المنصة':c.platformOptIn?'مسموح للمنصة':'للمتجر فقط'}</Body>
+     {c.budgetCapMinor!=null&&c.budgetCurrency?<Body color="muted">الميزانية المصروفة {formatMoney(c.spentMinor,c.budgetCurrency)} من {formatMoney(c.budgetCapMinor,c.budgetCurrency)}</Body>:null}
+     {c.budgetExhaustedAt?<Banner tone="warning" role="status">متوقفة تلقائيًا لاستنفاد الميزانية في {couponScheduleLabel(c.budgetExhaustedAt)}</Banner>:null}
+     <Body color="muted">{!c.enabled?(c.budgetExhaustedAt?'متوقفة لاستنفاد الميزانية':'متوقفة'):Date.parse(c.endsAt)<=Date.now()?'انتهت':Date.parse(c.startsAt)>Date.now()?'مجدولة':'ضمن فترة العرض'} · {c.featured?'مميزة في المنصة':c.platformOptIn?'مسموح للمنصة':'للمتجر فقط'}</Body>
      {c.enabled&&Date.parse(c.startsAt)<=Date.now()&&Date.now()<Date.parse(c.endsAt)?
       <CampaignShare key={c.id+':'+c.revision} client={client} storeId={storeId} campaignId={c.id}/>:null}
-     <Button compact variant="ghost" disabled={busy||disabled} onPress={()=>setChange({id:c.id,revision:c.revision,enabled:!c.enabled,platformOptIn:c.platformOptIn,kind:'visibility'})}>
+     <Button compact variant="ghost" disabled={busy||disabled||(!c.enabled&&c.budgetCapMinor!=null&&c.spentMinor>=c.budgetCapMinor)} onPress={()=>setChange({id:c.id,revision:c.revision,enabled:!c.enabled,platformOptIn:c.platformOptIn,kind:'visibility'})}>
       {c.enabled?'إيقاف ظهور الحملة':'استئناف ظهور الحملة'}
      </Button>
      <Button compact variant="ghost" disabled={busy||disabled} onPress={()=>setChange({id:c.id,revision:c.revision,enabled:c.enabled,platformOptIn:!c.platformOptIn,kind:'platform'})}>

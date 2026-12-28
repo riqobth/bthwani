@@ -1,12 +1,11 @@
 import {useEffect,useState} from 'react';
-import {Badge,Menu} from 'antd';
-import {spacing,themes} from '@bthwani/design-tokens';
 import {OperatorIcon} from './OperatorIcon';
 import {navigationGroups,operatorGroupFor} from './navigation-groups';
 import {OperatorBrand} from './OperatorBrand';
 
 const sections=new Set<string>(navigationGroups.flatMap(g=>g.items.map(([key])=>key)));
 const storageKey='bthwani.operator.pinned-sections.v1';
+const groupIcons:Record<string,string>={stores:'stores',marketing:'marketing',operations:'geography',finance:'ledger',platform:'security'};
 
 export function readOperatorPins():string[]{
  try{
@@ -30,40 +29,43 @@ export function useOperatorPins(){
 export function OperatorNavigation({active,pins,submissions,openSupportCount,openSupportMore,supportCountReady,onNavigate}:{
  active:string;pins:string[];submissions:number;openSupportCount:number;openSupportMore:boolean;supportCountReady:boolean;onNavigate:(key:string)=>void;
 }){
- const [open,setOpen]=useState<string[]>(()=>['group:'+(operatorGroupFor(active)??'workspace')]);
+ const [open,setOpen]=useState<string[]>(()=>[operatorGroupFor(active)??'workspace']);
  useEffect(()=>{
   const group=operatorGroupFor(active);
-  if(group)setOpen(previous=>previous.includes('group:'+group)?previous:[...previous,'group:'+group]);
+  if(group)setOpen(previous=>previous.includes(group)?previous:[...previous,group]);
  },[active]);
  const all=navigationGroups.flatMap(g=>g.items);
- function label(key:string,text:string){
-  if(key==='support'&&(!supportCountReady||openSupportCount>0)){
-   const value=supportCountReady?(openSupportMore?openSupportCount+'+':openSupportCount):'—';
-   return <span style={{display:'inline-flex',alignItems:'center',gap:8}}>{text}
-    <span aria-hidden="true" title={supportCountReady?'حالات الدعم المفتوحة':'عدد حالات الدعم غير متاح'}><Badge count={value} size="small"/></span>
-   </span>;
-  }
-  const count=key==='stores'?submissions:0;
-  return count>0?<span style={{display:'inline-flex',alignItems:'center',gap:8}}>{text}<span aria-hidden="true"><Badge count={count} overflowCount={99} size="small"/></span></span>:text;
+ function destination([key,label,icon]:[string,string,string],pinned=false){
+  const count=key==='stores'?submissions:key==='support'&&supportCountReady?openSupportCount:0;
+  return <button key={(pinned?'pin:':'')+key} type="button" className={'operator-nav-link'+(active===key&&!pinned?' is-current':'')+(pinned?' is-pinned':'')}
+   aria-current={active===key&&!pinned?'page':undefined} onClick={()=>onNavigate(key)}>
+   <OperatorIcon name={icon} size={18}/><span className="operator-nav-label">{label}</span>
+   {count>0?<span className="operator-nav-count">{key==='support'&&openSupportMore?count+'+':count}</span>:null}
+  </button>;
  }
- function item([key,text,icon]:[string,string,string],pinned=false){
-  return {key:pinned?'pin:'+key:key,label:label(key,text),icon:<OperatorIcon name={icon}/>};
- }
- const items=[
-  ...navigationGroups.slice(0,1).flatMap(g=>g.items.map(x=>item(x))),
-  ...(pins.length?[{key:'pinned',type:'group' as const,label:'المثبتة',children:pins.flatMap(key=>{const row=all.find(([id])=>id===key);return row?[item(row,true)]:[]})}]:[]),
-  ...navigationGroups.slice(1).map(group=>{
-   const only=group.items.length===1?group.items[0]:undefined;
-   return only?item([only[0],group.label,only[2]]):{key:'group:'+group.key,label:group.label,children:group.items.map(x=>item(x))};
-  }),
- ];
- return <div style={{display:'flex',flexDirection:'column',height:'100%',background:'var(--operator-brand, '+themes.light.brand+')'}}>
-  <div style={{padding:spacing.xl,color:themes.light.onBrand}}>
-   <OperatorBrand/>
-  </div>
-  <Menu mode="inline" theme="dark" selectedKeys={[pins.includes(active)?'pin:'+active:active]} openKeys={open} onOpenChange={keys=>setOpen(keys)}
-   onClick={({key})=>onNavigate(key.startsWith('pin:')?key.slice(4):key)}
-   style={{background:'transparent',color:themes.light.onBrand,border:0,flex:1,paddingInline:spacing.sm}}
-   items={items}/>
+ return <div className="operator-navigation">
+  <div className="operator-nav-brand"><OperatorBrand/></div>
+  <nav aria-label="التنقل الرئيسي" className="operator-nav-body">
+   {navigationGroups[0]?.items.map(row=>destination(row))}
+   {pins.length?<div className="operator-nav-pins"><div className="operator-nav-caption">المثبتة</div>
+    {pins.flatMap(key=>{const row=all.find(([id])=>id===key);return row?[destination(row,true)]:[]})}
+   </div>:null}
+   <div className="operator-nav-caption">مساحات العمل</div>
+   {navigationGroups.slice(1).map(group=>{
+    const only=group.items.length===1?group.items[0]:undefined;
+    if(only)return destination([only[0],group.label,only[2]]);
+    const expanded=open.includes(group.key);
+    const selected=operatorGroupFor(active)===group.key;
+    return <div key={group.key} className="operator-nav-group">
+     <button type="button" className={'operator-nav-link operator-nav-group-toggle'+(selected?' has-current':'')}
+      aria-expanded={expanded} aria-controls={'operator-group-'+group.key}
+      onClick={()=>setOpen(previous=>expanded?previous.filter(key=>key!==group.key):[...previous,group.key])}>
+      <OperatorIcon name={groupIcons[group.key]??'overview'} size={18}/><span className="operator-nav-label">{group.label}</span>
+      <svg className={'operator-nav-chevron'+(expanded?' is-expanded':'')} aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg>
+     </button>
+     <div id={'operator-group-'+group.key} className="operator-nav-children" hidden={!expanded}>{group.items.map(row=>destination(row))}</div>
+    </div>;
+   })}
+  </nav>
  </div>;
 }

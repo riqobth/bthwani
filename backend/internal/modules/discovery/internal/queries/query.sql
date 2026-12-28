@@ -25,3 +25,6 @@ SELECT discovery.select_offer_favorites(sqlc.arg(subject)::uuid,sqlc.narg(before
  sqlc.narg(offer_ids)::bigint[],sqlc.narg(store_id)::bigint)::jsonb AS result;
 -- name: PopularOffers :one
 SELECT discovery.popular_offers(sqlc.arg(store_id)::bigint)::jsonb AS result;
+
+-- name: ShoppingLists :one
+SELECT discovery.shopping_lists(sqlc.arg(subject)::uuid,sqlc.narg(expected)::bigint,sqlc.narg(desired)::jsonb)::jsonb AS result;

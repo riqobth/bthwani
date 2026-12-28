@@ -1,12 +1,15 @@
-import {formatProductDateTime} from '@bthwani/experience';
+import {formatProductDateTime} from '@bthwani/ui/shared/product-date-time';
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Input,Space,Typography,Popconfirm,Tag} from 'antd';
-import {ServiceError,parseIntegerInput,validOrderMessageBody,type productClient,type Session,type SupportCaseList,type SupportCasePage} from '@bthwani/api-client';
+import {isDefiniteWriteRejection, ServiceError,parseIntegerInput,validOrderMessageBody,type productClient,type Session,type SupportCaseList,type SupportCasePage,type SupportResponsibilityCommand} from '@bthwani/api-client';
 
 import {EscalationPanel} from './EscalationPanel';
 import {MessageValidation} from './MessageValidation';
 import {InternalNotes} from './InternalNotes';
-import {matchesOperatorSearch} from '../../ui/navigation-search';
+import {ResponsibilityPanel} from './ResponsibilityPanel';
+import {ResponsibilityQueue} from './ResponsibilityQueue';
+import {CaptainAppealsPanel} from './CaptainAppealsPanel';
+import {matchesSearch} from '@bthwani/ui/shared/search-text';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Client=ReturnType<typeof productClient>;
@@ -28,6 +31,7 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
  const [busy,setBusy]=useState(false);
  const pending=useRef(new Map<number,{requestId:string;body:string}>());
  const escalations=useRef(new Map<number,{requestId:string;reason:string}>());
+ const responsibilityPending=useRef(new Map<number,SupportResponsibilityCommand>());
  const notePending=useRef(new Map<number,{requestId:string;body:string}>());
  const [locked,setLocked]=useState(false);
  const writing=useRef(false);
@@ -85,7 +89,7 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
    await client.replySupportCase(session,selected,true,command.requestId,command.body);
    pending.current.delete(selected);setLocked(false);setBody('');setBefore(undefined);setBack([]);setVersion(v=>v+1);setNotice('سُجّل الرد.');
   }catch(e){
-   if(e instanceof ServiceError&&[400,401,403,404,409].includes(e.status)){
+   if(isDefiniteWriteRejection(e)){
     pending.current.delete(selected);setLocked(false);setNotice('تعذّر إرسال الرد. حدّث الحالة.');
     if(e.status===401||e.status===403)failure(e);
    }else setNotice('لم يتأكد الإرسال. أعد محاولة الرد نفسه.');
@@ -100,7 +104,7 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
    await client.resolveSupportCase(session,selected,note);
    setResolutionLocked(false);setExplanation('');setVersion(v=>v+1);setNotice('حُلّت الحالة.');
   }catch(e){
-   if(e instanceof ServiceError&&[400,401,403,404,409].includes(e.status))setResolutionLocked(false);
+   if(isDefiniteWriteRejection(e))setResolutionLocked(false);
    setVersion(v=>v+1);setNotice('تحقق من الحالة المحدّثة قبل إعادة المحاولة.');
    if(e instanceof ServiceError&&[401,403].includes(e.status)){refreshCounts=false;failure(e)}
   }finally{
@@ -111,8 +115,8 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
  }
  const lookupId=parseIntegerInput(lookup,1,Number.MAX_SAFE_INTEGER);
  const page=detail??list;const tail=page?.items.at(-1);
- const visibleCases=list?.items.filter(c=>!query.trim()||matchesOperatorSearch(query,[
-  c.id,c.orderId,c.subject,c.state==='open'?'مفتوحة':'محلولة',
+ const visibleCases=list?.items.filter(c=>!query.trim()||matchesSearch(query,[
+  c.id,c.orderId??'',c.rideId??'',c.productReport?.title??'',c.subject,c.state==='open'?'مفتوحة':'محلولة',
  ]));
  return <Card title={selected?"تفاصيل حالة الدعم":"حالات الدعم"}><Space orientation="vertical" size="middle" style={{width:'100%'}}>
   <Space wrap>{selected?<Button disabled={busy} onClick={()=>select()}>العودة إلى الحالات</Button>:null}
@@ -126,20 +130,31 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
   </Space>:null}
   {!selected?<Space wrap><Input placeholder="رقم حالة الدعم" inputMode="numeric" aria-label="رقم حالة الدعم" value={lookup} onChange={e=>setLookup(e.target.value)}/>
    <Button disabled={busy||lookupId===null} onClick={()=>{if(lookupId!==null)select(lookupId)}}>فتح الحالة بالرقم</Button></Space>:null}
-  {!selected?<Input.Search aria-label="البحث في حالات الصفحة" placeholder="البحث في حالات الصفحة بالعنوان أو رقم الطلب" allowClear
+  {!selected?<Input.Search aria-label="البحث في حالات الصفحة" placeholder="البحث بالعنوان أو رقم الطلب أو الرحلة" allowClear
    value={query} onChange={e=>setQuery(e.target.value)}/>:null}
   {!selected&&lookup.trim()&&lookupId===null?<Typography.Text type="danger" role="alert">أدخل رقم حالة صحيحًا أكبر من صفر.</Typography.Text>:null}
   {error?<Alert type="error" title={error}/>:null}
   {notice?<Typography.Text role="status">{notice}</Typography.Text>:null}
-  {selected?detail?<><Typography.Title level={4}>{detail.case.subject} · طلب {detail.case.orderId}</Typography.Title>
-   <Button disabled={busy||locked||resolutionLocked||!!body.trim()||!!explanation.trim()}
-    onClick={()=>onOpenOrder(detail.case.orderId)}>عرض الطلب #{detail.case.orderId}</Button>
+  {selected?detail?<><Typography.Title level={4}>{detail.case.subject} · {detail.case.orderId!==null?'طلب '+detail.case.orderId:detail.case.rideId!==undefined?'رحلة '+detail.case.rideId:'بلاغ منتج'}</Typography.Title>
+   {detail.case.warrantyItemId!==undefined?<Typography.Text type="secondary">
+    طلب ضمان للصنف #{detail.case.warrantyItemId} · {detail.case.warrantyPolicyRevision?('نسخة الضمان '+detail.case.warrantyPolicyRevision):'لا توجد نسخة ضمان محفوظة'}
+   </Typography.Text>:null}
+   {detail.warrantyPolicy?<Card size="small" title="شروط الضمان المحفوظة">
+    <Typography.Text>{detail.warrantyPolicy.arabic}</Typography.Text>
+   </Card>:null}
+   {detail.case.orderId!==null?<Button disabled={busy||locked||resolutionLocked||!!body.trim()||!!explanation.trim()}
+    onClick={()=>{const id=detail.case.orderId;if(id!==null)onOpenOrder(id)}}>عرض الطلب #{detail.case.orderId}</Button>:null}
+   {detail.case.rideId!==undefined?<Typography.Text>{`الرحلة #${detail.case.rideId}`}</Typography.Text>:null}
+   {detail.case.productReport?<Typography.Text>بلاغ المنتج · {detail.case.productReport.title} · {detail.case.productReport.label}</Typography.Text>:null}
    {body.trim()||explanation.trim()?<Typography.Text type="secondary">احفظ الرد أو امسح النص قبل فتح الطلب.</Typography.Text>:null}
    <Typography.Text>{detail.case.state==='open'?'مفتوحة':'محلولة'}</Typography.Text>
    {detail.case.state==='resolved'?<Typography.Text>سبب الحل · {detail.case.resolution??'غير مسجل'}</Typography.Text>:null}
    {[...detail.items].reverse().map(m=><Card className="operator-message" size="small" key={m.id} title={m.role==='customer'?'العميل':'المشغل'} extra={<Typography.Text type="secondary">{formatProductDateTime(m.createdAt)}</Typography.Text>}>{m.body}</Card>)}
    <EscalationPanel key={'escalation-'+detail.case.id} client={client} session={session} id={detail.case.id} open={detail.case.state==='open'}
     pending={escalations.current} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+   {detail.case.orderId!==null?<ResponsibilityPanel key={'responsibility-'+detail.case.id} client={client} session={session} id={detail.case.id}
+    orderId={detail.case.orderId} itemId={detail.case.warrantyItemId??null} pending={responsibilityPending.current}
+    onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:null}
    <InternalNotes key={detail.case.id} client={client} session={session} id={detail.case.id} open={detail.case.state==='open'}
     pending={notePending.current} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
    {detail.case.state==='open'?<><Input.TextArea aria-label="الرد" value={body} disabled={busy||locked||resolutionLocked} onChange={e=>setBody(e.target.value)}/>
@@ -152,13 +167,14 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
     <MessageValidation value={explanation}/>
     <Popconfirm title="حل الحالة وإيقاف الردود؟" onConfirm={()=>void resolve()}><Button disabled={busy||locked||!validOrderMessageBody(explanation.trim())}>{resolutionLocked?'إعادة محاولة الحل':'حل الحالة'}</Button></Popconfirm></>:null}
   </>:!error?'جارٍ التحميل…':null:
-  list?visibleCases?.length?<div className="operator-case-list">
+  <><ResponsibilityQueue client={client} session={session} onOpenCase={select} onUnauthorized={onUnauthorized}/><CaptainAppealsPanel client={client} session={session} onUnauthorized={onUnauthorized}/>
+  {list?visibleCases?.length?<div className="operator-case-list">
    <div className="operator-case-head"><span>الحالة</span><span>الطلب</span><span>الإجراء</span></div>
    {visibleCases.map(c=><div className="operator-case-row" key={c.id}>
     <div><Typography.Text strong>{c.subject}</Typography.Text><div><Typography.Text type="secondary">حالة #{c.id}</Typography.Text></div></div>
-    <div><Button type="link" onClick={()=>onOpenOrder(c.orderId)}>طلب #{c.orderId}</Button><div><Tag color={c.state==='open'?'warning':'success'}>{c.state==='open'?'مفتوحة':'محلولة'}</Tag></div></div>
+    <div>{c.orderId!==null?<Button type="link" onClick={()=>{if(c.orderId!==null)onOpenOrder(c.orderId)}}>طلب #{c.orderId}</Button>:c.rideId!==undefined?<Typography.Text>{`الرحلة #${c.rideId}`}</Typography.Text>:<Typography.Text>منتج · {c.productReport?.title}</Typography.Text>}<div><Tag color={c.state==='open'?'warning':'success'}>{c.state==='open'?'مفتوحة':'محلولة'}</Tag></div></div>
     <Button disabled={busy} onClick={()=>select(c.id)}>عرض التفاصيل</Button>
    </div>)}
-  </div>:<Typography.Text type="secondary">{query.trim()?'لا توجد حالات مطابقة في هذه الصفحة.':'لا توجد حالات دعم ضمن هذا التصنيف.'}</Typography.Text>:!error?'جارٍ التحميل…':null}
+  </div>:<Typography.Text type="secondary">{query.trim()?'لا توجد حالات مطابقة في هذه الصفحة.':'لا توجد حالات دعم ضمن هذا التصنيف.'}</Typography.Text>:!error?'جارٍ التحميل…':null}</>}
  </Space></Card>;
 }

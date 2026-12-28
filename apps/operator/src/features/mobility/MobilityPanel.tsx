@@ -1,12 +1,10 @@
 import { RouteMapPreview } from '../geography/RouteMapPreview';
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Button, Card, Empty, Form, Input, Modal, Segmented, Space, Table, Tag, Typography } from "antd";
+import { Alert, Button, Card, Empty, Segmented, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
   ServiceError,
   formatMoney,
-  moneyInputText,
-  parseMoneyInput,
   type Ride,
   type RideStatus,
   type RideVehicleClass,
@@ -46,12 +44,6 @@ export function MobilityPanel({ active, client, session, onUnauthorized, onForbi
   const [error, setError] = useState<string | null>(null);
 
   const [refresh, setRefresh] = useState(0);
-  const [quote, setQuote] = useState<Ride | null>(null);
-  const [amount, setAmount] = useState("");
-  const [currency, setCurrency] = useState("YER");
-  const [saving, setSaving] = useState(false);
-  const [quoteError, setQuoteError] = useState("");
-
   // biome-ignore lint/correctness/useExhaustiveDependencies: Manual refresh restarts and fences the current read cycle.
   useEffect(() => {
     let stopped = false;
@@ -103,35 +95,6 @@ export function MobilityPanel({ active, client, session, onUnauthorized, onForbi
   function reload() {
     setLoading(true);
     setRefresh(value => value + 1);
-  }
-
-  function openQuote(row: Ride) {
-    const curr = row.fareCurrency ?? "YER";
-    setCurrency(curr);
-    setAmount(row.fareMinor == null ? "" : moneyInputText(row.fareMinor, curr) ?? "");
-    setQuoteError("");
-    setQuote(row);
-  }
-
-  async function saveQuote() {
-    if (!quote || saving) return;
-    const minor = parseMoneyInput(amount, currency);
-    if (minor == null) {
-      setQuoteError("أدخل مبلغًا صالحًا ورمز عملة معتمدًا.");
-      return;
-    }
-    setSaving(true);
-    try {
-      await client.quoteOperatorRide(session, quote.id, quote.revision, minor, currency);
-      setQuote(null);
-      setError(null);
-    } catch {
-      setQuote(null);
-      setError("لم يتأكد تحديث الأجرة. راجع بيانات الرحلة المحدّثة قبل المحاولة.");
-    } finally {
-      setSaving(false);
-      reload();
-    }
   }
 
   const counts = useMemo(() => {
@@ -206,7 +169,6 @@ export function MobilityPanel({ active, client, session, onUnauthorized, onForbi
         <Space orientation="vertical" size={0}>
           <Typography.Text>{row.fareMinor != null && row.fareCurrency ? formatMoney(row.fareMinor, row.fareCurrency) : "لم تحدد"}</Typography.Text>
           {row.status === "requested" && row.fareApproved ? <Tag color="success">وافق العميل</Tag> : null}
-          {row.status === "requested" ? <Button size="small" onClick={() => openQuote(row)}>تحديد الأجرة</Button> : null}
         </Space>
       ),
     },
@@ -230,7 +192,7 @@ export function MobilityPanel({ active, client, session, onUnauthorized, onForbi
         <Alert
           type="info"
           showIcon
-          title="الأسعار التقديرية والنهائية غير مفعّلة في هذه المرحلة الأولية حتى اعتماد التعرفة التجارية."
+          title="يقدّم الكابتن عرض الأجرة ويختاره الراكب. تظهر الأجرة المتفق عليها بعد الاختيار."
         />
         {error ? <Alert type="warning" showIcon title={error} /> : null}
         <Segmented
@@ -244,21 +206,6 @@ export function MobilityPanel({ active, client, session, onUnauthorized, onForbi
             { value: "cancelled", label: `ملغاة (${counts.cancelled})` },
           ]}
         />
-        <Modal title={quote ? `أجرة الرحلة #${quote.id}` : "أجرة الرحلة"} open={quote !== null}
-        onCancel={() => { if (!saving) setQuote(null); }} onOk={() => void saveQuote()}
-        okText="إرسال عرض الأجرة" cancelText="رجوع" confirmLoading={saving}>
-        <Form layout="vertical">
-          <Form.Item label="رمز العملة" htmlFor="ride-fare-currency">
-            <Input id="ride-fare-currency" value={currency} maxLength={3} disabled={saving}
-              onChange={event => setCurrency(event.target.value.toUpperCase())} />
-          </Form.Item>
-          <Form.Item label="المبلغ" htmlFor="ride-fare-amount">
-            <Input id="ride-fare-amount" value={amount} inputMode="decimal" disabled={saving} onChange={event => setAmount(event.target.value)} />
-          </Form.Item>
-          {quoteError ? <Alert type="warning" role="alert" message={quoteError} /> : null}
-          <Typography.Text type="secondary">تتطلب الأجرة الجديدة موافقة العميل قبل إسناد الرحلة.</Typography.Text>
-        </Form>
-      </Modal>
       <Table
           rowKey="id"
           columns={columns}

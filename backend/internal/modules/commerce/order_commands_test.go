@@ -87,3 +87,45 @@ func TestReviewedCheckoutUsesDiscountedPayableForDeliveryAndMixedTender(t *testi
 		t.Fatal("zero payable delivery accepted")
 	}
 }
+
+func TestStorePoliciesRequireExactPublishedRevisions(t *testing.T) {
+	pages := []httpapi.StorePage{
+		{Kind: httpapi.Returns, Revision: 3},
+		{Kind: httpapi.Warranty, Revision: 1},
+	}
+	expected := httpapi.StorePolicyRevisions{Returns: 3, Warranty: 1}
+	if !matchesStorePolicies(&expected, &pages) || matchesStorePolicies(nil, &pages) {
+		t.Fatal("published policies must be reviewed")
+	}
+	changed := expected
+	changed.Warranty++
+	if matchesStorePolicies(&changed, &pages) || matchesStorePolicies(&expected, nil) {
+		t.Fatal("changed or unavailable historical policies accepted")
+	}
+	empty := []httpapi.StorePage{}
+	if !matchesStorePolicies(nil, &empty) || !matchesStorePolicies(nil, nil) {
+		t.Fatal("legacy checkout without published policies rejected")
+	}
+}
+
+func TestDecodeStorePolicyRevisions(t *testing.T) {
+	base := `{"requestId":"00000000-0000-4000-8000-000000000001","storeId":1,"expectedTotalMinor":200,"items":[{"itemId":2,"quantity":2,"expected":{"title":"Item","unit":"unit","currency":"USD","priceMinor":100}}]`
+	for _, value := range []string{
+		`{"returns":1,"warranty":0,"privacy":0,"terms":2}`,
+		`{"returns":0,"warranty":0,"privacy":0,"terms":0}`,
+	} {
+		input, _, _, ok := decodeCreateOrder(strings.NewReader(base + `,"storePolicyRevisions":` + value + `}`))
+		if !ok || input.StorePolicyRevisions == nil {
+			t.Fatalf("valid revisions rejected: %s", value)
+		}
+	}
+	for _, value := range []string{
+		`null`, `{}`, `{"returns":1,"warranty":0,"privacy":0,"terms":-1}`,
+		`{"returns":1,"warranty":0,"privacy":0,"terms":1.1}`,
+		`{"returns":1,"warranty":0,"privacy":0,"terms":0,"extra":0}`,
+	} {
+		if _, _, _, ok := decodeCreateOrder(strings.NewReader(base + `,"storePolicyRevisions":` + value + `}`)); ok {
+			t.Fatalf("invalid revisions accepted: %s", value)
+		}
+	}
+}

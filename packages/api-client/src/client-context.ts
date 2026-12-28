@@ -1,15 +1,16 @@
 import createClient from "openapi-fetch";
-import type { Session,Store } from "./contracts";
+import type {Session} from './domains/identity/contracts';
+import type {Store} from './domains/merchants/contracts';
 import type { paths } from "./generated/api.generated";
 import { ServiceError } from "./service-error";
-import { nativeSessionFromToken } from "./validation/identity";
+import { nativeSessionFromToken } from "./domains/identity/identity-validation";
 import {
 record,
 serviceOrigin,
 storeId,
 validToken,
 } from "./validation/primitives";
-import { parseStore,parseStores } from "./validation/stores";
+import { parseStore,parseStores } from "./domains/merchants/stores-validation";
 export function createClientContext(
   apiUrl: string,
   identityUrl: string,
@@ -51,15 +52,13 @@ export function createClientContext(
     return {
       ...(s.mode === "native" ? { "X-Session-Token": s.token } : {}),
       ...(scope ? { "X-Merchant-Context": scope } : {}),
-      "X-BTHWANI-Mixed-Tender": "v1",
     };
   };
   function writeHeaders(s: Session) {
     return headers(s);
   }
   function customerOrderHeaders(s: Session) {
-    return { ...writeHeaders(s), "X-BTHWANI-Order-Payment": "cash-coverage-v1", "X-BTHWANI-Delivery-Pin":"v1",
-      "X-BTHWANI-Measured-Quantity":"v1", "X-BTHWANI-Campaign-Source":"v1" };
+    return { ...writeHeaders(s) };
   }
   async function bounded<T>(
     run: (signal: AbortSignal) => Promise<T>,

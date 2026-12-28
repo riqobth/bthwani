@@ -1,0 +1,90 @@
+// Canonical BTHWANI semantic colors. Published appearance overrides are resolved
+// in application-appearance.ts; status roles remain independent of brand.
+const brand = {
+  brand: '#123B65',
+  brandActive: '#28679C',
+  brandHighlight: '#F76B3C',
+  onBrand: '#FFFFFF',
+  onBrandMuted: '#DCECF8',
+} as const;
+
+const light = {
+  ...brand,
+  highlight: '#A3DCEB',
+  onHighlight: '#172F49',
+  canvas: '#F8FAFD',
+  surface: '#FFFFFF',
+  elevated: '#FFFFFF',
+  glassSurface: 'rgba(255,255,255,0.84)',
+  glassBorder: 'rgba(255,255,255,0.92)',
+  glassShadow: 'rgba(18,59,101,0.08)',
+  tint: '#EDF4FB',
+  text: '#172F49',
+  muted: '#52657A',
+  accent: '#28679C',
+  action: '#B9431C',
+  actionPressed: '#973516',
+  onAction: '#FFFFFF',
+  control: '#EDF4FB',
+  border: '#D5E2EF',
+  controlBorder: '#70849A',
+  focus: '#28679C',
+  focusOnAction: '#FFFFFF',
+  disabled: '#E3EAF2',
+  disabledText: '#52657A',
+  success: '#126B34',
+  successSurface: '#E8F6EC',
+  warning: '#8F5200',
+  warningSurface: '#FFF4E0',
+  danger: '#9B1222',
+  dangerSurface: '#FDF0F1',
+  info: '#174CA8',
+  infoSurface: '#EAF1FD',
+  overlay: 'rgba(0,0,0,0.46)',
+  skeleton: '#E0EAF4',
+  skeletonHighlight: '#EDF4FB',
+} as const;
+
+type ColorRoles = { readonly [K in keyof typeof light]: string };
+
+const dark = {
+  ...brand,
+  highlight: '#A3DCEB',
+  onHighlight: '#172F49',
+  canvas: '#101F32',
+  surface: '#192D44',
+  elevated: '#213B56',
+  glassSurface: 'rgba(25,45,68,0.88)',
+  glassBorder: 'rgba(129,155,181,0.42)',
+  glassShadow: 'rgba(0,0,0,0.32)',
+  tint: '#213B56',
+  text: '#F0F6F5',
+  muted: '#ABC3CB',
+  accent: '#A3DCEB',
+  action: '#B9431C',
+  actionPressed: '#973516',
+  onAction: '#FFFFFF',
+  control: '#213B56',
+  border: '#344E68',
+  controlBorder: '#819BB5',
+  focus: '#A3DCEB',
+  focusOnAction: '#FFFFFF',
+  disabled: '#213B56',
+  disabledText: '#ABC3CB',
+  success: '#4ADE80',
+  successSurface: '#17392E',
+  warning: '#FBBF24',
+  warningSurface: '#392D17',
+  danger: '#F87171',
+  dangerSurface: '#3B2433',
+  info: '#A3DCEB',
+  infoSurface: '#213B56',
+  overlay: 'rgba(0,0,0,0.72)',
+  skeleton: '#213B56',
+  skeletonHighlight: '#344E68',
+} as const satisfies ColorRoles;
+
+export const themes = { light, dark } as const;
+export type ThemeName = keyof typeof themes;
+export type ThemeColorRole = keyof ColorRoles;
+export type DesignTheme = ColorRoles;

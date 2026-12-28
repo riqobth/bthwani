@@ -1,10 +1,11 @@
 import { Modal, ScrollView, View } from 'react-native';
 import type { Session, productClient as merchantClient } from '@bthwani/api-client';
-import { Body, Button, SectionTitle, Stack } from '@bthwani/ui-expo/components';
-import { PasswordPanel } from '@bthwani/ui-expo/account-security';
-import { ForegroundAlertSettings } from '@bthwani/ui-expo/foreground-alerts';
-import { PushDeviceSettings } from '@bthwani/ui-expo/push-devices';
-import { useDesignTheme } from '@bthwani/ui-expo/theme';
+import { Body, Button, SectionTitle, Stack } from '@bthwani/ui/components';
+import { PasswordPanel } from '@bthwani/ui/account-security';
+import { DevicePrivacySetting } from '@bthwani/ui/device-privacy';
+import { ForegroundAlertSettings } from '@bthwani/ui/foreground-alerts';
+import { PushDeviceSettings } from '@bthwani/ui/push-devices';
+import { useDesignTheme } from '@bthwani/ui/theme';
 import { PersonalAppearanceEditor } from '../appearance/PersonalAppearanceEditor';
 
 type MerchantClient = ReturnType<typeof merchantClient>;
@@ -72,6 +73,7 @@ export function MerchantAccountModals({
                 </Button>
                 <PushDeviceSettings appRole="merchant" client={client} session={session} />
                 <ForegroundAlertSettings appRole="merchant" />
+                <DevicePrivacySetting />
                 <PasswordPanel key={client.context(session)} client={client} session={session} />
               </Stack>
             </ScrollView>

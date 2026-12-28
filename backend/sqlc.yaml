@@ -29,7 +29,7 @@ sql:
         omit_unused_structs: true
   - engine: postgresql
     schema: database/migrations
-    queries: internal/modules/inventory/internal/queries/query.sql
+    queries: [internal/modules/inventory/internal/queries/query.sql, internal/modules/inventory/internal/queries/stock_priorities.sql]
     gen:
       go:
         package: queries
@@ -56,7 +56,7 @@ sql:
         omit_unused_structs: true
   - engine: postgresql
     schema: database/migrations
-    queries: [internal/modules/fulfillment/internal/queries/query.sql, internal/modules/fulfillment/internal/queries/vehicle_assignment.sql]
+    queries: [internal/modules/fulfillment/internal/queries/query.sql, internal/modules/fulfillment/internal/queries/vehicle_assignment.sql, internal/modules/fulfillment/internal/queries/shopping_groups.sql, internal/modules/fulfillment/internal/queries/captain_join.sql]
     gen:
       go:
         package: queries
@@ -128,7 +128,7 @@ sql:
         omit_unused_structs: true
   - engine: postgresql
     schema: database/migrations
-    queries: [internal/modules/mobility/internal/queries/query.sql, internal/modules/mobility/internal/queries/vehicle_assignment.sql]
+    queries: internal/modules/mobility/internal/queries/query.sql
     gen:
       go:
         package: queries
@@ -137,10 +137,28 @@ sql:
         omit_unused_structs: true
   - engine: postgresql
     schema: database/migrations
-    queries: internal/modules/content/internal/queries/query.sql
+    queries: [internal/modules/content/internal/queries/query.sql, internal/modules/content/internal/queries/reels.sql]
     gen:
       go:
         package: queries
         out: internal/modules/content/internal/queries
+        sql_package: pgx/v5
+        omit_unused_structs: true
+  - engine: postgresql
+    schema: database/migrations
+    queries: internal/modules/developer/internal/queries/query.sql
+    gen:
+      go:
+        package: queries
+        out: internal/modules/developer/internal/queries
+        sql_package: pgx/v5
+        omit_unused_structs: true
+  - engine: postgresql
+    schema: database/migrations
+    queries: internal/modules/shopping/internal/queries/query.sql
+    gen:
+      go:
+        package: queries
+        out: internal/modules/shopping/internal/queries
         sql_package: pgx/v5
         omit_unused_structs: true

@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useState} from 'react';
 import {AppState} from 'react-native';
 import {ServiceError,type ProductClient as Client,type Session,type StoreOrderAttention,type StoreOrderAttentionReason} from '@bthwani/api-client';
-import {Body,Button,Card,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,Card,Stack} from '@bthwani/ui/components';
 
 const labels:Record<StoreOrderAttentionReason,string>={
  accept:'مراجعة قبول الطلب',

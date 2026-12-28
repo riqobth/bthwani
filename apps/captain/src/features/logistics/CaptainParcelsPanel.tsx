@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
-import { DirectionsButton } from '../delivery/DirectionsButton';
-import { parcelDestination } from '../delivery/transport-directions';
+import { DirectionsButton } from '../delivery/navigation/DirectionsButton';
+import { parcelDestination } from '../delivery/navigation/transport-directions';
 import {
   formatMoney,
   parcelQuoteExpired,
@@ -17,8 +17,8 @@ import {
   type productClient,
 } from '@bthwani/api-client';
 import {useEffect,useState} from 'react';
+import {AssignedVehicleLabel} from '@bthwani/ui/assigned-vehicle';
 import {
-  AssignedVehicleLabel,
   Badge,
   Body,
   Button,
@@ -30,10 +30,10 @@ import {
   Row,
   SectionTitle,
   Stack,
-} from '@bthwani/ui-expo/components';
+} from '@bthwani/ui/components';
 import {selectionReady,useAssignmentSelection,VehicleConfirmation} from '../fleet/AssignmentBinding';
-import type {Commit} from '@bthwani/ui-expo/delivery-board';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import type {Commit} from '@bthwani/ui/delivery-board';
+import {useDesignTheme} from '@bthwani/ui/theme';
 
 const statusMeta: Record<ParcelStatus, {label: string; tone: 'warning' | 'accent' | 'success' | 'neutral'}> = {
   requested: {label: 'بانتظار قبول', tone: 'warning'},

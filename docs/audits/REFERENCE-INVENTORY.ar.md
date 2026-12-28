@@ -2,6 +2,41 @@
 
 مرجع بحثي مؤرخ للمقارنات ومصادرها، وتُحفظ القرارات المعتمدة في [سجل قرارات المنتج](../BTHWANI-PRODUCT-AUDIT.ar.md). لا تمثل الملاحظات حالة قبول حالية. أرقام القضايا أدناه روابط تاريخية للمسؤوليات، وتُراجع حالتها في GitHub عند العمل.
 
+## إعادة مطابقة الجولة الختامية · 2026-12-28
+
+أُعيد التحقق من رؤوس Fleetbase العامة عند المراجعة، ومقارنتها بالنسخ المعزولة.
+بقيت النسخ التالية مطابقة للرؤوس وقت الفحص. استُخدمت الأدلة لفهم السلوك فقط.
+
+| المرجع | دليل السلوك وحدود الاستفادة |
+|---|---|
+| [FleetOps](https://github.com/fleetbase/fleetops/tree/2a3f4214c397ed9978c8714888b3044866ced628) | [ServiceArea](https://github.com/fleetbase/fleetops/blob/2a3f4214c397ed9978c8714888b3044866ced628/server/src/Models/ServiceArea.php) يمثل حدود المنطقة، و[DriverDutyPeriod](https://github.com/fleetbase/fleetops/blob/2a3f4214c397ed9978c8714888b3044866ced628/server/src/Models/DriverDutyPeriod.php) نموذج لفترات عمل السائق. يتحدد نطاق بثواني بالقرارات 271–277. |
+| [Pallet](https://github.com/fleetbase/pallet/tree/5a982211e29f7acde6b532437967fdf418f15386) | [CycleCount](https://github.com/fleetbase/pallet/blob/5a982211e29f7acde6b532437967fdf418f15386/server/src/Models/CycleCount.php) و[Discrepancy](https://github.com/fleetbase/pallet/blob/5a982211e29f7acde6b532437967fdf418f15386/server/src/Models/Discrepancy.php) يوضحان الجرد والفروقات. تبقى إدارة الرفوف متعددة المستويات وبوابة الموردين خارج النطاق وفق 283–284. |
+| [Storefront](https://github.com/fleetbase/storefront/tree/e7e6c706c73aa7b460a9a6dc21f01c883d3b157d) | [PromotionEngine](https://github.com/fleetbase/storefront/blob/e7e6c706c73aa7b460a9a6dc21f01c883d3b157d/server/src/Promotions/PromotionEngine.php) يفحص حدود الميزانية والاستخدام. يتطلب تطبيق 286 في بثواني حماية التزامن ومطابقة التمويل لدى مالكه. |
+| [Ledger](https://github.com/fleetbase/ledger/tree/d1e30f194250758d9f5f0388e726211f227b7368) | [Journal](https://github.com/fleetbase/ledger/blob/d1e30f194250758d9f5f0388e726211f227b7368/server/src/Models/Journal.php) و[CreditNote](https://github.com/fleetbase/ledger/blob/d1e30f194250758d9f5f0388e726211f227b7368/server/src/Models/CreditNote.php) مرجعان للقيود والتصحيحات. يملك دفتر بثواني قواعد الفترة والمطابقة. |
+
+توضح [وثائق ERPNext للتتبع](https://docs.frappe.io/erpnext/serial-and-batch-traceability-report)
+حدود تتبع الدفعات والأرقام التسلسلية، وتوضح [Shopify معالجة المرتجعات](https://help.shopify.com/en/manual/fulfillment/managing-orders/returns/processing-returns)
+الفصل بين استلام المرتجع ورد المال والتبديل. تُطبق قرارات بثواني في
+[سجل المالك](../BTHWANI-PRODUCT-AUDIT.ar.md) على هذه المقارنات. لم تُشغّل
+تطبيقات المنافسين أو تُفحص أنظمتها الداخلية في هذه المتابعة.
+
+راجعت المتابعة أيضًا الصفحات العامة لـ[شوالك للتاجر](https://play.google.com/store/apps/details?id=com.shewalak.merchant)
+و[إيلين](https://elleen.app/) و[توصيل ون](https://play.google.com/store/apps/details?id=com.smartapps.tawseel)
+و[كيو](https://qeu.app/) و[وصلني](https://waslny.net/). تصف هذه الصفحات
+القدرات المعلنة ولا تثبت تنفيذها الداخلي. يذكر شوالك قفل التطبيق ببصمة الجهاز،
+وهو مرشح خصوصية اختياري للمراجعة في [#53](https://github.com/riqobth/bthwani/issues/53)
+وفق [إرشادات OWASP](https://mas.owasp.org/MASWE/MASVS-AUTH/MASWE-0020/).
+لا يغيّر هذا المرشح صلاحيات الخادم أو قرارات المنتج المعتمدة، ولا يوقف التطوير.
+
+## نسخة الأرشيف المرجعية
+
+تطابقت ملفات `docs.zip` المرفق، وعددها 29، مع ملفات `docs` في
+[الالتزام 6797676](https://github.com/riqobth/bthwani/tree/679767628ad08313a0ef29ff2d823364137b8f7d/docs)
+بمقارنة بصمات محتوى Git لكل ملف. البصمة SHA-256 للأرشيف
+`de764947d399616d3193a9f576172ba51f4b8a4f20471cce49239ec6019d621e`.
+الالتزام ضمن تاريخ `main` البعيد. يمكن قراءة الملفات منه دون إرفاق الأرشيف
+مجدداً. تبقى وثائق المنتج وسجل القرارات الحاليان مرجع الاعتماد.
+
 
 ## النطاق والأدلة
 
@@ -25,7 +60,7 @@
 
 | القدرة والمصدر | مقابل بثواني والقرار | ما يبقى للتحقق |
 |---|---|---|
-| رأس المتجر وبطاقاته في `services/dsh/frontend/app-client/store/StoreHero.tsx` و`StoreCardPremium.tsx` في suite | تكييف الغلاف والشعار والبحث والسلة في `packages/ui-expo/src/storefront-header.tsx` وواجهة العميل | صور منشورة وفشل التحميل، أحجام الشاشة، الوصولية ومعاينة التاجر |
+| رأس المتجر وبطاقاته في `services/dsh/frontend/app-client/store/StoreHero.tsx` و`StoreCardPremium.tsx` في suite | تكييف الغلاف والشعار والبحث والسلة في `packages/ui/src/expo/storefront/storefront-header.tsx` وواجهة العميل | صور منشورة وفشل التحميل، أحجام الشاشة، الوصولية ومعاينة التاجر |
 | اكتشاف المنتجات في Samrim المؤرشف `apps/app-client/src/features/store-discovery/home-product-feed.tsx` و`store-product-sheet.tsx` | تكييف البطاقة والتفاصيل والخيارات عبر كتالوج بثواني العام و`StoreExperience` | المقارنة والبحث والكمية والخيارات مع تغير السعر والمخزون |
 | حركة البنرات في `apps/app-client/src/features/store-discovery/looping-hero-banner.tsx` | إبقاء نشر اللافتات ووجهاتها عند مالك المحتوى. تكييف التنقل اليدوي والصور من دون افتراض حركة تلقائية | تقليل الحركة، التركيز، صلاحية النشر والوجهة |
 | عزل الحساب والسلة في `apps/app-client/src/features/access/client-session-scope.ts` و`cart-checkout/cart-session-scope.ts` | إعادة استخدام عزل بثواني في `apps/customer/src/features/cart/cart.ts` و`cart-checkpoint.ts` | تبديل الحساب أثناء القراءة والحفظ، واستعادة المحاولة |
@@ -152,3 +187,100 @@
 - [Medusa](https://github.com/medusajs/medusa/blob/3cc37a33724dda477ab13bfe7c950c5c4ba949a1/packages/modules/promotion/src/models/campaign-budget.ts) يربط ميزانية الحملة بحد الاستخدام؛ تُراجع استثناءات الترخيص قبل أي اقتباس.
 
 توضح المقارنة الحدود والحسابات فقط. لا تعني اختيار مزود فوترة أو اعتماد أسعار أو شروط أو تفعيل حملة.
+
+### مقارنة القدرات للجولة 121–130 · 2026-12-28
+
+راجعنا الأرشيف المرفق مع سجل القرارات الحالي. النسخة المرفقة تسبق قرارات
+الجولات الأخيرة. قورنت مسارات محددة، وتظل القرارات المقترحة بحاجة لاعتماد
+المالك قبل تعديل نطاق المنتج.
+
+- في نسخة Fleetbase Storefront المحلية
+  `1b6c0b07a850e8253ec6609632b9af8165a0c3f5`، يعرض
+  `server/src/Models/Promotion.php` نوع الشراء والحصول على منتج وشرط الطلب
+  الأول، وتوضح `server/src/Promotions/PromotionCalculator.php` حساب العرض.
+  يربط `server/src/Models/PromotionCode.php` الكود بعميل اختياريًا.
+- يربط `server/src/Models/Review.php` الصور والفيديو بالتقييم. توضح
+  [وثائق WooCommerce](https://woocommerce.com/document/product-reviews/)
+  الرد على التقييم، وتعرض [وثائق Shopify](https://help.shopify.com/en/manual/discounts/discount-types/buy-x-get-y)
+  مثالًا لعروض الشراء والحصول. تشرح [وثائق ملاحظات الطلب](https://help.shopify.com/en/manual/online-store/themes/customizing-themes/common-customizations/add-order-notes)
+  الفرق بين ملاحظة الطلب ومعلومات الصنف.
+- تذكر [وثائق Shopify](https://help.shopify.com/en/manual/online-sales-channels/shop/setup/)
+  الإرجاع في المتجر عند تفعيله. تعرض [مساعدة Uber](https://help.uber.com/en/riders/article/forgot-something-in-an-uber?nodeId=feab9beb-9eac-47a2-b63a-6915d8821e1d)
+  مثالًا لاسترجاع غرض من رحلة سابقة، ولا تُعتمد شروطها لبثواني.
+- يذكر [مشروع Open Food Facts](https://github.com/openfoodfacts/openfoodfacts-server/blob/main/html/data-fields.txt)
+  حقول مسببات الحساسية ضمن بيانات الغذاء. يراجع أي استخدام للبيانات وحقوقها
+  ودقتها على حدة. الرد على التقييم معتمد أصلًا في القرار 30.
+- في بثواني تظهر معالجة التقييم النصي للمتجر في
+  `backend/internal/modules/discovery/store_reviews.go`، وإنشاء قسائم
+  المبلغ والنسبة في `backend/internal/modules/promotions/coupons.go`.
+  توجد مسارات لإغلاق المتجر في تواريخ محددة وتقييم الرحلة في
+  `backend/internal/modules/merchants/availability_input.go` و
+  `backend/internal/modules/mobility/ride_rating.go`. لا تثبت قراءة هذه
+  الملفات وحدها قبول الرحلات المتكاملة. تبقى الوظائف المعتمدة سابقًا في
+  القضايا المالكة للتحقق، دون إعادة طلب موافقة عليها.
+
+المقارنة انتقائية على مستوى المسارات والوثائق. لم نشغّل الأنظمة المرجعية
+أو نراجع كل نسخة تاريخية، ولا تمنح المقارنة إذنًا بنقل الشيفرة أو تفعيل
+شروط مالية أو مزود خارجي.
+
+### متابعة مراجعة القدرات للجولة 131–140 · 2026-12-28
+
+قورنت نسخة الأرشيف المرفقة بسجل القرارات الحالي، وراجعت مسارات مختارة من
+Fleetbase Storefront عند `1b6c0b07a850e8253ec6609632b9af8165a0c3f5`.
+تعرض نماذج `ProductHour` و`CatalogHour` و`StoreHour` جداول مستقلة،
+ويضم `Review` علاقة بالطلب والوسائط، ويعرض `Vote` تصويتًا عامًا دون
+إثبات تجربة تصويت محددة. قرارا ساعات الأصناف وفصل التقييمات معتمدان
+في #11 و#30. أُحيل التحقق إلى #24 و#52 و#54 و#55 و#58.
+تظهر معالجة تقييم المتجر في `backend/internal/modules/discovery/store_reviews.go`.
+لم يظهر في البحث الموجّه مسار باسم جداول ساعات الأصناف في مجال الكتالوج،
+وتظل قراءة المصدر وحدها غير كافية للحكم على القبول المتكامل.
+
+توضح [وثائق Shopify للإرجاع والاستبدال](https://help.shopify.com/en/manual/fulfillment/managing-orders/returns/creating-returns)
+أثر فرق السعر والمخزون على الاستبدال. وتوضح
+[وثائق WooCommerce للمنتجات المرتبطة](https://woocommerce.com/document/related-products-up-sells-and-cross-sells/)
+التمييز بين البدائل والمكملات، بينما يتيح محرر المنتج
+[حد القطعة الواحدة لكل طلب](https://woocommerce.com/document/managing-products/product-editor-settings/).
+تعرض [وثائق Uber للطلب الجماعي](https://help.uber.com/en-GB/ubereats/restaurants/article/com-puc-fer-una-comanda-de-grup-?nodeId=886fdace-3cee-4658-9d3c-7cadfbec5280)
+الدفع الجماعي أو دفع المشاركين. وتوضح
+[وثائق Shopify لخصم بطاقات الهدايا](https://help.shopify.com/en/manual/products/gift-card-products/discounted-gift-cards)
+الفرق بين قيمة البطاقة وما يدفعه المشتري.
+
+هذه أمثلة للمقارنة، وتشمل بعض الوثائق قدرات إضافية مدفوعة لا نختارها
+أو نفعلها. تُعرض الخيارات الجديدة للمالك قبل اعتمادها. لم تُشغّل الأنظمة
+المرجعية ولم يُختبر المنتج كاملًا في هذه المراجعة.
+
+### متابعة القدرات بعد اعتماد 131–140 · 2026-12-28
+
+قورنت القرارات المعتمدة بمسارات مختارة من المصدر الحالي والمراجع. بقيت
+الخيارات الجديدة في الجولة 141–150 مقترحات إلى أن يعتمدها المالك.
+
+- في Fleetbase-derived Pallet عند
+  `d1b07c89564fca3616e258a9166c5d008cf1a851` يميز
+  `server/src/Models/Product.php` بين تتبع الرقم التسلسلي والدفعة، وتعرض
+  `server/src/Models/Batch.php` الدفعات. توضح
+  [وثائق ERPNext](https://docs.frappe.io/erpnext/serial-and-batch-traceability-report)
+  التتبع الأمامي للدفعة، وتوضح [وثائق التقييم](https://docs.frappe.io/erpnext/fifo-and-moving-average)
+  مقدار التعقيد المحاسبي في تقييم المخزون. تُدرس فائدة التكلفة التقديرية
+  والتتبع والاستدعاء بصورة مستقلة. إدارة الموردين وتسوياتهم خارج النطاق.
+- توضح [Shopify نقل الملكية](https://help.shopify.com/en/manual/your-account/manage-orgs-and-stores/change-transfer-ownership)
+  وتبعات الصلاحيات والفوترة، وتعرض
+  [جدولة الأسعار](https://help.shopify.com/en/manual/promoting-marketing/create-marketing/launchpad/index)
+  تغييرات مؤقتة مرتبطة بالوقت. لا يعني ذلك اعتماد نقل ملكية آلي أو خدمة
+  حملات مستقلة.
+- تعرض [مساعدة Uber للإكرامية](https://help.uber.com/en/riders/article/hogyan-adhatsz-borraval%C3%B3t-a-sof%C5%91rnek?nodeId=8459a496-5ed2-4f9d-b15c-d8afd9ccf34f)
+  و[الدفع في Courier](https://help.uber.com/en-GB/riders/article/c%C3%B3mo-funciona-el-pago-para-uber-env%C3%ADos?nodeId=bcfc175b-1e7e-4568-9d7c-e6bef31fc090)
+  خيار الإكرامية واختيار دافع أجرة النقل. تعرض
+  [Shopify طلبات الإرجاع](https://help.shopify.com/en/manual/fulfillment/managing-orders/returns/self-serve-returns)
+  ترتيبات إعادة الشحن، وتوضح
+  [Lyft](https://help.lyft.com/hc/en-us/all/articles/115013079948) تجنب المطابقة
+  مع كابتن محدد. توضح [Shopify صرف بطاقات الهدايا](https://help.shopify.com/en/manual/sell-in-person/shopify-pos/payment-management/gift-cards/cashing-out)
+  أن صرف الرصيد خيار ذو صلاحيات خاصة في سياق البيع الحضوري.
+- روجعت أفكار Samrim عند `0fae2b0300eb9985a23e04b254f9110962b75fb9`
+  وSambthwani عند `3c6f448ee0bc214c45ce6133f71e6f1e41a216cb` بوصفها
+  أفكارًا فقط. لم تُنقل أصولها. تبقى شروط المال والخصوصية والتفعيل الفعلي
+  بحاجة إلى اعتماد مستقل.
+
+شُغلت عشرة اختبارات وحدات مختارة للطلب والمالية وإلغاء الرحلة والمفضلة
+على أرشيف معزول للمراجعة `48c276d5` ونجحت. تختبر القواعد الموجودة في تلك
+المراجعة فقط. لم تختبر الرحلات المتكاملة أو القرارات 131–140 الجديدة أو
+التعديلات المحلية المتزامنة. تبقى أدلة القبول لدى القضايا المالكة.

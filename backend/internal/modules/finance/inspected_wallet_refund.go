@@ -69,7 +69,7 @@ func (a Finance) RecordInspectedWalletRefund(w http.ResponseWriter, r *http.Requ
 		httpapi.WriteError(w, 400)
 		return
 	}
-	request, idOK := canonicalWalletID(fields["requestId"])
+	request, idOK := httpapi.ParseCanonicalUUID(fields["requestId"])
 	if !idOK || !inspectedRefundVersion.MatchString(fields["version"]) || fields["reason"] != "full_return_verified" {
 		httpapi.WriteError(w, 400)
 		return

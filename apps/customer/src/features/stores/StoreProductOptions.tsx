@@ -1,7 +1,9 @@
+import {OptionAllergens} from './OfferAllergens';
+import {ProductReportButton} from '../support/ProductReportButton';
 import {useEffect,useRef,useState} from 'react';
 import {View} from 'react-native';
 import {formatMoney,ServiceError,type Offer,type productClient} from '@bthwani/api-client';
-import {Body,Button,Row,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,Row,Stack} from '@bthwani/ui/components';
 import {draftQuantity,sameOffer,type Cart} from '../cart/cart';
 
 type Props={
@@ -50,12 +52,12 @@ export function StoreProductOptions({api,storeId,anchor,cart,busy,locked,selecti
    const line=cart[offer.id],quantity=line?draftQuantity(line):0;
    const changed=!!line&&!sameOffer(line,offer);
    const limit=!line&&Object.keys(cart).length>=50;
-   const disabled=busy||locked||status!=='ready'||quantity===null||quantity>=Math.min(offer.stockQty,10000)||changed||limit;
+   const disabled=busy||locked||status!=='ready'||quantity===null||quantity>=10000||changed||limit;
    const price=<Body key="price" color="accent" background="tint" radius="control" padding="xs">{formatMoney(offer.priceMinor,offer.currency)}</Body>;
    const description=<View key="description" style={{flex:1,minWidth:selectionSheet?64:110,flexBasis:selectionSheet?0:150}}><Stack gap="xs">
     {grouped||selectionSheet?<Body emphasis="strong">{offer.optionLabel??offer.title}</Body>:null}
     {!selectionSheet?price:null}
-    <Body size="caption" color="muted">{offer.unit} · المتاح {offer.stockQty}</Body>
+    <Body size="caption" color="muted">{offer.unit}</Body>
     {changed&&line?<Body color="warning">تغير العرض المحفوظ. السابق {line.expected.title} · {line.expected.unit} · {formatMoney(line.expected.priceMinor,line.expected.currency)}</Body>:null}
    </Stack></View>;
    const actions=<Stack key="actions" gap="xs">
@@ -66,6 +68,8 @@ export function StoreProductOptions({api,storeId,anchor,cart,busy,locked,selecti
      <Button compact touchTarget variant="tonal" aria-label={`إنقاص ${offer.title} من التفاصيل`} disabled={busy||locked||status!=='ready'||quantity===null||quantity===0||changed} onPress={()=>onChange(offer,-1)}>−</Button>
     </Row>:<Button compact variant="primary" disabled={disabled} onPress={()=>onChange(offer,1)}>إضافة للسلة</Button>}
     {line?<Button compact variant="ghost" disabled={busy||locked} onPress={()=>onRemove(offer.id)}>إزالة من السلة</Button>:null}
+    {selectionSheet||offer.id!==anchor.id?<ProductReportButton storeId={storeId} offerId={offer.id}/>:null}
+    {(selectionSheet||offer.id!==anchor.id)?<OptionAllergens api={api} store={storeId} offer={offer} onReload={()=>void load(0)}/>:null}
    </Stack>;
    return selectionSheet?
     <Row key={offer.id} testID={`store-product-option-${offer.id}`} alignItems="center" flexWrap="wrap" gap="sm" padding="sm" borderTopWidth={1} borderColor="border">

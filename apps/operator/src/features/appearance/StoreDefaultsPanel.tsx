@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Popconfirm,Select,Space,Typography} from 'antd';
 import {defaultStoreAppearance,moveStoreSection,sameStoreAppearance,storeSections,validStoreAppearance,ServiceError,
  type StoreAppearance,type StoreDefaultsState,type productClient,type Session} from '@bthwani/api-client';
-import {defaultApplicationAccent} from '@bthwani/design-tokens';
+import {defaultApplicationAccent} from '@bthwani/design-system';
 import {AccentField} from './AccentField';
 import {ApplicationPreview} from './ApplicationPreview';
 import {OperatorWriteScope} from '../session/OperatorWriteScope';

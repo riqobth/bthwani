@@ -12,19 +12,22 @@ import (
 )
 
 const createCampaign = `-- name: CreateCampaign :one
-SELECT promotions.create_campaign($1::uuid,$2::bigint,
+SELECT promotions.create_campaign_with_budget($1::uuid,$2::bigint,
     $3::bigint,$4::text,$5::timestamptz,
-    $6::timestamptz,$7::boolean)::jsonb AS result
+    $6::timestamptz,$7::boolean,
+    $8::bigint,$9::text)::jsonb AS result
 `
 
 type CreateCampaignParams struct {
-	Subject  pgtype.UUID
-	StoreID  int64
-	CouponID int64
-	Title    string
-	StartsAt pgtype.Timestamptz
-	EndsAt   pgtype.Timestamptz
-	OptIn    bool
+	Subject        pgtype.UUID
+	StoreID        int64
+	CouponID       int64
+	Title          string
+	StartsAt       pgtype.Timestamptz
+	EndsAt         pgtype.Timestamptz
+	OptIn          bool
+	BudgetCapMinor pgtype.Int8
+	BudgetCurrency pgtype.Text
 }
 
 func (q *Queries) CreateCampaign(ctx context.Context, arg CreateCampaignParams) ([]byte, error) {
@@ -36,6 +39,8 @@ func (q *Queries) CreateCampaign(ctx context.Context, arg CreateCampaignParams) 
 		arg.StartsAt,
 		arg.EndsAt,
 		arg.OptIn,
+		arg.BudgetCapMinor,
+		arg.BudgetCurrency,
 	)
 	var result []byte
 	err := row.Scan(&result)

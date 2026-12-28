@@ -16,9 +16,7 @@ type Props={client:ReturnType<typeof productClient>;session:Session;active:boole
 type Draft={row:ShoppingRequest;currency:string;product:string;shipping:string;fees:string;local:string;expiry:string;estimate:string;reviewed:boolean};
 const labels:Record<string,string>={draft:'بانتظار المراجعة',quoted:'بانتظار العميل',accepted:'مقبول',
  purchasing:'جارٍ الشراء',purchase_unknown:'نتيجة غير محسومة',purchased:'تم الشراء',received_hub:'وصل للمركز',
- grouped_assigned:'أُسند للتوصيل',delivered:'تم التسليم',delivery_unverified:'تسليم سابق غير موثق',
- group_assignment_unverified:'إسناد سابق غير موثق',legacy_delivery_confirmed:'أكد العميل التسليم السابق',
- legacy_hub_unverified:'عهدة المركز مؤكدة، بيانات الطلب تحتاج مراجعة',cancelled:'ملغي'};
+ grouped_assigned:'أُسند للتوصيل',delivered:'تم التسليم',cancelled:'ملغي'};
 function initial(row:ShoppingRequest):Draft {
  const q=row.quote;
  const amount=(n:number|undefined)=>q&&n!==undefined?moneyInputText(n,q.currency)??'':'';
@@ -153,9 +151,6 @@ function Workspace({client,session,active,onUnauthorized,onForbidden,scope}:Prop
     {row.siteName?<Typography.Text>{row.siteName}</Typography.Text>:null}
     <Typography.Text copyable>{row.productUrl}</Typography.Text>
     <Typography.Text>{`الكمية ${row.quantity} · ${row.optionsText}`}</Typography.Text>
-    {row.state==='legacy_hub_unverified'?<Alert type="warning" showIcon
-     title="العهدة مؤكدة وتحتاج بيانات الطلب للمراجعة"
-     description="راجع العرض المقبول وإثبات الشراء والوجهة في السجلات الأصلية قبل السماح بالإسناد."/>:null}
     {row.destination?<Typography.Text>{`منطقة التسليم · ${row.destination.cityName} — ${row.destination.serviceAreaName}`}</Typography.Text>:
      <Alert type="warning" title="يلزم أن يحدد العميل وجهة التسليم قبل إصدار العرض"/>}
     {row.quote?<Typography.Text>{`العرض الحالي · ${formatMoney(row.quote.productMinor+row.quote.internationalShipMinor+

@@ -58,9 +58,9 @@ func decodeBudgetPreview(r *http.Request) (httpapi.BudgetPreviewInput, bool) {
 
 // Preview only current merchandise prices. Checkout separately revalidates
 // eligibility, location, fees, discounts and stock at commitment.
-func budgetPreview(input httpapi.BudgetPreviewInput, storeID int64, offers []httpapi.PublicCatalogItem) (httpapi.BudgetPreview, bool) {
+func budgetPreview(input httpapi.BudgetPreviewInput, storeID int64, offers []stockSnapshotOffer) (httpapi.BudgetPreview, bool) {
 	out := httpapi.BudgetPreview{Currency: input.Currency, Items: make([]httpapi.BudgetPreviewItem, 0, len(input.Items))}
-	byID := make(map[int64]httpapi.PublicCatalogItem, len(offers))
+	byID := make(map[int64]stockSnapshotOffer, len(offers))
 	for _, offer := range offers {
 		if offer.StoreId != storeID || !httpapi.ValidSafeID(offer.Id) {
 			return out, false
@@ -115,7 +115,7 @@ func (a Catalog) PreviewStoreBasketBudget(w http.ResponseWriter, r *http.Request
 	raw, err := a.queries.PublicCatalogueLookup(r.Context(), queries.PublicCatalogueLookupParams{
 		TargetStore: id, Items: ids,
 	})
-	var offers []httpapi.PublicCatalogItem
+	var offers []stockSnapshotOffer
 	if err != nil || json.Unmarshal(raw, &offers) != nil || offers == nil {
 		httpapi.WriteError(w, 503)
 		return

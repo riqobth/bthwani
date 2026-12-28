@@ -68,12 +68,11 @@ func (a Commerce) ListCustomerOrderPage(w http.ResponseWriter, r *http.Request, 
 	}
 	rows, err := a.readCustomerOrderRows(r.Context(), commercequeries.ReadCustomerOrdersParams{
 		ProviderSubject: pgtype.UUID{Bytes: subject, Valid: true}, PageState: filter, BeforeID: before, SearchText: search, HandoverMethod: handover,
-	}, customerPaymentCapabilities(r))
+	})
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return
 	}
-	w.Header().Add("Vary", "X-BTHWANI-Order-Payment")
 	writeOrderPage(w, rows, r)
 }
 
@@ -124,7 +123,7 @@ func (a Commerce) GetStoreOrder(w http.ResponseWriter, r *http.Request, id, orde
 	case err != nil:
 		httpapi.WriteError(w, 503)
 	default:
-		writePackOrderJSON(w, out, r)
+		httpapi.WriteJSON(w, 200, out)
 	}
 }
 
@@ -154,5 +153,5 @@ func writeOrderPage(w http.ResponseWriter, rows []httpapi.Order, requests ...*ht
 	if more {
 		rows = rows[:orderPageSize]
 	}
-	writePackOrderJSON(w, httpapi.OrderPage{Items: rows, More: more}, requests...)
+	httpapi.WriteJSON(w, 200, httpapi.OrderPage{Items: rows, More: more})
 }

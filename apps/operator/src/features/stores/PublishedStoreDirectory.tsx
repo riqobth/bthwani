@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import {Alert,Button,Input,Modal,Space,Table,Typography} from 'antd';
 import type {ColumnsType} from 'antd/es/table';
 import {ServiceError,type productClient,type Session,type StoreSubmission} from '@bthwani/api-client';
-import {matchesOperatorSearch} from '../../ui/navigation-search';
+import {matchesSearch} from '@bthwani/ui/shared/search-text';
 import {StoreAppearanceEditor} from './StoreAppearanceEditor';
 import {StoreDiscoveryLocationRead} from './StoreDiscoveryLocationRead';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
@@ -51,12 +51,12 @@ export function PublishedStoreDirectory({client,session,onUnauthorized,onForbidd
   {rows===null?<Alert type="warning" showIcon title="تعذّر تحميل المتاجر المنشورة."
    action={<Button onClick={()=>setRevision(n=>n+1)}>إعادة المحاولة</Button>}/>:null}
   <Table<StoreSubmission> rowKey="id" columns={columns} loading={!current} scroll={{x:'max-content'}}
-   dataSource={(rows??[]).filter(row=>!query.trim()||matchesOperatorSearch(query,[row.id,row.name,row.city,row.activity,row.address]))}
+   dataSource={(rows??[]).filter(row=>!query.trim()||matchesSearch(query,[row.id,row.name,row.city,row.activity,row.address]))}
    locale={{emptyText:'لا توجد متاجر منشورة مطابقة.'}}/>
   <Modal open={selected!==null&&!!rows} title="مراجعة مظهر المتجر" footer={null} width={720} destroyOnHidden
    onCancel={()=>setAppearance(null)}>
    {selected&&rows?<Space orientation="vertical" size="middle" style={{width:'100%'}}>
-    <StoreDiscoveryLocationRead key={'location-'+selected.id} client={client} id={selected.id}/>
+    <StoreDiscoveryLocationRead key={'location-'+selected.id} client={client} session={session} id={selected.id}/>
     <StoreAppearanceEditor key={selected.id} id={selected.id} name={selected.name}
      client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
    </Space>:null}

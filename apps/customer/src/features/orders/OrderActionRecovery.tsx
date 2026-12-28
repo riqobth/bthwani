@@ -1,5 +1,5 @@
 import { formatMoney } from '@bthwani/api-client';
-import { Banner, Body, Button, Card, Row, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, Card, Row, Stack } from '@bthwani/ui/components';
 import { useState } from 'react';
 import type { OrderActions } from './useOrderActions';
 

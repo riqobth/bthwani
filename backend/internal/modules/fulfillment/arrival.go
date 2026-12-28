@@ -44,7 +44,7 @@ func (a Fulfillment) RecordDeliveryArrival(w http.ResponseWriter, r *http.Reques
 	fields, valid := httpapi.DecodeObjectFields(r.Body, 1024, "latitude", "longitude", "challengeId")
 	lat, latOK := locationNumber(fields["latitude"], 90)
 	lon, lonOK := locationNumber(fields["longitude"], 180)
-	challenge, challengeOK := locationSession(fields["challengeId"])
+	challenge, challengeOK := httpapi.ParseCanonicalUUID(fields["challengeId"])
 	if !httpapi.ValidSafeID(id) || !httpapi.ValidJSONContentType(r) || !valid || !latOK || !lonOK || !challengeOK {
 		httpapi.WriteError(w, 400)
 		return

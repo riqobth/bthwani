@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import type {ActiveServiceArea,CustomerAddress,ShoppingDestinationInput} from '@bthwani/api-client';
-import {AddressLocation} from '@bthwani/ui-expo/address-location';
-import {Body,Button,Field,Row,Stack} from '@bthwani/ui-expo/components';
+import {AddressLocation} from '@bthwani/ui/address-location';
+import {Body,Button,Field,Row,Stack} from '@bthwani/ui/components';
 
 export function ShoppingDestinationPicker({addresses,areas,value,onChange,disabled}:{
  addresses:CustomerAddress[];areas:ActiveServiceArea[];value?:ShoppingDestinationInput;

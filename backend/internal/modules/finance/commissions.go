@@ -123,7 +123,7 @@ func (a Finance) SetStoreCommissionPolicy(w http.ResponseWriter, r *http.Request
 	bps, bpsOK := httpapi.ParseStrictInt32(fields["commissionBps"], 0, 5000)
 	revision, revisionOK := httpapi.ParseStrictInt64(fields["revision"], 0, 9007199254740991)
 	request, requestOK := fields["requestId"].(string)
-	requestID, idOK := canonicalWalletID(request)
+	requestID, idOK := httpapi.ParseCanonicalUUID(request)
 	if !bpsOK || !revisionOK || !requestOK || !idOK {
 		httpapi.WriteError(w, 400)
 		return

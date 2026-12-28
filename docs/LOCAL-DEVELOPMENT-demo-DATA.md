@@ -1,0 +1,67 @@
+# BTHWANI local synthetic data
+
+## Scope
+
+This policy owns the lifecycle of synthetic data in the local development market. Product requirements remain in [PRODUCT](PRODUCT.md), domain ownership in [ARCHITECTURE](ARCHITECTURE.md), engineering acceptance and migration procedures in [DEVELOPMENT](DEVELOPMENT.md), and security obligations in [SECURITY](../SECURITY.md).
+
+## Scenario files
+
+Keep local market scenario SQL in [`infra/dev/demo/`](../infra/dev/demo/). Name each file for its scenario and connect it to the local runner and verification as needed. The runner controls when scenarios execute. Domain operations remain responsible for business rules and authorization. Database migrations remain in `backend/database/migrations/`, and domain test fixtures stay with their owners.
+
+## Daily market
+
+Initialize a small, useful market in the daily local profile. Include published stores, offers, stock and authorized accounts sufficient to exercise the available Customer, Merchant, Captain and Operator journeys. Use configurable synthetic examples and add scenarios as needed. Exact names, prices and counts are development inputs.
+
+Use the owning domain operations for business changes, including publication, consent, inventory, orders and financial records. Use the local identity and payment providers. Keep orchestration in local development tooling. Applications read persisted data through their authorized contracts and allow normal authorized edits.
+
+Ordinary restarts preserve data, user edits, revoked consent and completed operations. Repeated initialization must not duplicate records or overwrite edits. Detect conflicts and expose partial failures with a safe retry path. The local profile records successful initialization. Later starts leave the market alone, even when the seed source changes. A scoped reset recreates it from the current source. Additional scenarios are explicit and bounded. Automated market activity is optional and must not alter the daily market unexpectedly.
+
+## Development alongside product changes
+
+When a feature needs data to exercise its behavior, the implementer owns the
+affected synthetic scenarios as part of the same development work. Identify
+the required starting states during design, update the scenarios with the
+domain and schema changes, and make them available while the feature is being
+developed. Include relevant success, failure and recovery states according to
+the feature's impact. Document why no scenario change is needed when existing
+data already covers the affected journey or the change has no user-facing
+effect.
+
+Verify the scenario through the affected applications and owning operations
+before accepting the feature. Check persisted results and applicable permission,
+financial and custody invariants. Record the evidence or the specific remaining
+gap in the owning issue under [engineering acceptance](DEVELOPMENT.md#work-and-acceptance).
+
+Keep scenario definitions compatible with the current product. Existing daily
+data remains intact during ordinary refresh and restart. Provide an explicit,
+scoped way to prepare newly needed scenarios in an existing local profile, or
+use an isolated profile or an explicit reset when appropriate. Do not create
+orders on every source save or silently reset a developer's market.
+
+## Schema changes and reset
+
+Synthetic data may be deleted and recreated without owner approval in the confirmed disposable local profile. Update affected scenarios alongside domain or schema changes. A compatible migration may retain local data. An incompatible applied history requires a scoped reset and recreation under the [migration policy](DEVELOPMENT.md#development-and-test-data). Do not retain obsolete schemas or compatibility paths solely for synthetic records.
+
+Reset is explicit and scoped to the selected owned profile. A failed seed must not silently erase the database. Persistent environments with real data or consumers require their authorized migration and recovery procedures.
+
+## Isolation and verification
+
+Keep credentials and generated state outside public source control. Provision only the owned local target. Use local simulated payment, mail and notification behavior. No production credentials, real transfers or external delivery are permitted. Synthetic actors retain normal authorization and financial constraints.
+
+Verify a fresh market, repeated startup, preserved edits and consent, safe retry, scoped reset and reconstruction after schema changes. Check visible data and affected journeys in the applications, including durable results and applicable failure cases. Health checks alone do not establish journey acceptance. Isolated tests may start without the daily market.
+
+## Local commands
+
+Run `./dev live up all` to initialize the daily development market and start the four applications. Role-specific starts share the same market. Login files are printed by the command and remain outside Git.
+
+Use `./dev live up all --no-market` to skip initialization without deleting existing data. Explicit test profiles omit the daily market by default. Use `./dev live up all --profile market-test --market` to initialize one in an isolated profile. Profiles share ports, so stop the active profile first.
+
+Use `./dev live reset` to delete the owned daily profile. Start it again to rebuild the market. For a named profile, pass the same `--profile NAME` to reset and start. The optional `--delivery-demo` and `--wallet-demo` scenarios remain available.
+
+Use `./dev live up all --shift-demo` to prepare an active synthetic Captain shift and the delivery scenario. Repeating it preserves the Captain's subsequent shift decisions. The shift expires after eight hours. Reset the isolated profile to recreate its initial state.
+
+Use `./dev live up all --profile tip-test --tip-demo` in a fresh isolated profile to complete a synthetic delivery and passenger ride through their owning operations. The Customer can then voluntarily tip either journey. The completed ride also has a recorded rating that the Captain can appeal from ride history. Replays preserve completed journeys and tips. A conflicting shift or edited journey can require a fresh isolated profile.
+
+Run `python3 -B infra/dev/verify-market.py` to verify initialization and replay in a disposable PostgreSQL container. This check uses synthetic identities without starting the application or identity provider. Verify affected browser journeys separately.
+
+Use `./dev live up all --profile fare-test --fare-demo` to prepare a requested synthetic ride. The Captain submits an offer in ride history and the Customer selects it or explicitly enables a ceiling for new offers. Replaying the scenario preserves the existing request.

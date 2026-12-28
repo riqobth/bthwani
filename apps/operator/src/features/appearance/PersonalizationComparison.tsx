@@ -9,7 +9,7 @@ function Scenario({ title, value }: { title: string; value: ApplicationAppearanc
       <Tag color={value.personalAllowed ? 'success' : 'default'}>
         {value.personalAllowed ? 'التخصيص مسموح' : 'التخصيص موقوف'}
       </Tag>
-      <div>تاجر لديه لون شخصي #176344: <Typography.Text code>{value.personalAllowed ? '#176344' : value.accent}</Typography.Text></div>
+      <div>تاجر لديه لون شخصي #28679C: <Typography.Text code>{value.personalAllowed ? '#28679C' : value.accent}</Typography.Text></div>
       <div>تاجر دون لون شخصي: <Typography.Text code>{value.accent}</Typography.Text></div>
     </div>
   );

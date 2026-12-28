@@ -2,7 +2,6 @@ package fulfillment
 
 import (
 	"encoding/json"
-	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -59,10 +58,8 @@ func (a Fulfillment) RecordVehicleFuel(w http.ResponseWriter, r *http.Request) {
 		httpapi.RecordVehicleFuelInput
 		OdometerKm *int64 `json:"odometerKm"`
 	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
-	dec.DisallowUnknownFields()
-	if dec.Decode(&body) != nil || dec.Decode(&struct{}{}) != io.EOF || uuid.UUID(body.RequestId) == uuid.Nil ||
-		!httpapi.ValidSafeID(body.CaptainPersonId) || !httpapi.ValidSafeID(body.VehicleRevision) || !body.FuelType.Valid() ||
+	if !httpapi.DecodeJSONBody(r, 4096, &body) || uuid.UUID(body.RequestId) == uuid.Nil ||
+		!httpapi.ValidSafeID(body.CaptainPersonId) || !httpapi.ValidSafeID(body.VehicleId) || !httpapi.ValidSafeID(body.VehicleRevision) || !body.FuelType.Valid() ||
 		body.VolumeMl < 1 || body.VolumeMl > 1000000000 || body.OdometerKm == nil || *body.OdometerKm < 0 || *body.OdometerKm > 10000000 {
 		httpapi.WriteError(w, 400)
 		return
@@ -76,10 +73,10 @@ func (a Fulfillment) RecordVehicleFuel(w http.ResponseWriter, r *http.Request) {
 	}
 	raw, err := a.queries.RecordVehicleFuel(r.Context(), queries.RecordVehicleFuelParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, RequestID: pgtype.UUID{Bytes: [16]byte(body.RequestId), Valid: true},
-		Captain: body.CaptainPersonId, VehicleRevision: body.VehicleRevision, Fuel: string(body.FuelType),
+		Captain: body.CaptainPersonId, VehicleID: body.VehicleId, VehicleRevision: body.VehicleRevision, Fuel: string(body.FuelType),
 		Volume: body.VolumeMl, Odometer: *body.OdometerKm, FueledOn: pgtype.Date{Time: date, Valid: true}, Reference: ref})
 	if err != nil {
-		switch vehiclePgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "22023":
 			httpapi.WriteError(w, 400)
 		case "40001":

@@ -55,6 +55,25 @@ func (a Catalog) GetOwnerGTIN(w http.ResponseWriter, r *http.Request, id, item i
 	httpapi.WriteJSON(w, 200, httpapi.OwnerGTIN{Gtin: code})
 }
 
+func (a Catalog) GetOwnerBarcodeLabel(w http.ResponseWriter, r *http.Request, id, item int64) {
+	w.Header().Set("Cache-Control", "no-store")
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) || !httpapi.ValidSafeID(item) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.OwnerBarcodeLabel(r.Context(), queries.OwnerBarcodeLabelParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: id, TargetItem: item,
+	})
+	reportResponse(w, raw, err, func(label httpapi.OwnerBarcodeLabel) bool {
+		return label.StoreId == id && label.ItemId == item && validCatalogOfferIdentity(label.Identity) &&
+			(label.Gtin == "" || validGTIN(label.Gtin))
+	})
+}
+
 func (a Catalog) FindOwnerGTIN(w http.ResponseWriter, r *http.Request, id int64, code string) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {

@@ -3,8 +3,8 @@ import {
   type StockCountInput,
   type StockReceiptInput,
 } from "@bthwani/api-client";
-import { CommandStorageError, nativeCommandEnvironment } from "../command-slot";
-import { nativeCommandStorage, webCommandStorage } from "../command-storage";
+import { CommandStorageError, nativeCommandEnvironment } from "../../commands/command-slot";
+import { nativeCommandStorage, webCommandStorage } from "../../commands/command-storage";
 import type {
   ReadStockHistory,
   StockLocationActions,
@@ -14,13 +14,14 @@ import type {
 } from "./contracts";
 import type { MerchantInventoryOptions } from "./merchant-inventory-context";
 import { readBackMerchantStock } from "./merchant-stock-readback";
-import { createMerchantPurchaseActions } from "./merchant-purchase-actions";
+import { createMerchantPurchaseActions } from "./purchases/merchant-purchase-actions";
 
-import { stockTransferSlot } from "./stock-transfer-slot";
-import { stockCountSlot } from "./stock-count-slot";
-import { stockReceiptSlot } from "./stock-receipt-slot";
-
-import { shipmentSlot } from "./shipment-slot";
+import {
+  shipmentSlot,
+  stockCountSlot,
+  stockReceiptSlot,
+  stockTransferSlot,
+} from "./commands/stock-command-slots";
 
 export function createMerchantInventoryActions(
   options: MerchantInventoryOptions,
@@ -179,6 +180,54 @@ export function createMerchantInventoryActions(
       if (!client || !session || !selected || logoutPending)
         throw new ServiceError(403);
       return client.stockShipments(session, selected.id, itemId, before);
+    },
+    discrepancies: async (itemId, shipmentId, before) => {
+      if (!client || !session || !selected || logoutPending)
+        throw new ServiceError(403);
+      return client.listStockShipmentDiscrepancies(
+        session,
+        selected.id,
+        itemId,
+        shipmentId,
+        before,
+      );
+    },
+    reportDiscrepancy: async (itemId, shipmentId, input) => {
+      if (!client || !session || !selected || busy || logoutPending)
+        throw new ServiceError(403);
+      setBusy(true);
+      try {
+        return await client.reportStockShipmentDiscrepancy(
+          session,
+          selected.id,
+          itemId,
+          shipmentId,
+          input,
+        );
+      } finally {
+        setBusy(false);
+      }
+    },
+    reviewDiscrepancy: async (itemId, shipmentId, discrepancyId, input) => {
+      if (!client || !session || !selected || busy || logoutPending)
+        throw new ServiceError(403);
+      setBusy(true);
+      try {
+        const result = await client.reviewStockShipmentDiscrepancy(
+          session,
+          selected.id,
+          itemId,
+          shipmentId,
+          discrepancyId,
+          input,
+        );
+        if (input.decision === "approve") {
+          await readBackMerchantStock(options, selected.id, itemId);
+        }
+        return result;
+      } finally {
+        setBusy(false);
+      }
     },
     recovery: (itemId, stockId) => {
       const slot = stockShipmentSlot(stockId);

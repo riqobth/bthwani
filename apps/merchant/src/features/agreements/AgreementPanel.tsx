@@ -1,5 +1,5 @@
 import type { MerchantAgreementVersion } from '@bthwani/api-client';
-import { Badge,Body,Button,Card,EmptyState,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
+import { Badge,Body,Button,Card,EmptyState,Row,SectionTitle,Stack } from '@bthwani/ui/components';
 import { useState } from 'react';
 
 function dateLabel(value:string){

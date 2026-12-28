@@ -8,13 +8,13 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "build:web": "vite build --sourcemap"
+    "build:web": "vite build --sourcemap",
+    "check:unit": "node --experimental-transform-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"src/**/*.test.mjs\""
   },
   "dependencies": {
     "@bthwani/api-client": "workspace:*",
-    "@bthwani/brand": "workspace:*",
-    "@bthwani/design-tokens": "workspace:*",
-    "@bthwani/experience": "workspace:*",
+    "@bthwani/design-system": "workspace:*",
+    "@bthwani/ui": "workspace:*",
     "antd": "6.7.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",

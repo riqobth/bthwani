@@ -1,18 +1,20 @@
 import { router } from 'expo-router';
 import { useCallback,useState } from 'react';
 import { ServiceError, type Order,type AfterDeliveryReason,type ReturnCondition } from '@bthwani/api-client';
-import { Badge, Banner, Body, Button, Card, Stack } from '@bthwani/ui-expo/components';
-import { DeliveryBoard, partialBoardRead, type Client,type Commit } from '@bthwani/ui-expo/delivery-board';
+import { Badge, Banner, Body, Button, Card, Stack } from '@bthwani/ui/components';
+import { DeliveryBoard, partialBoardRead, type Client,type Commit } from '@bthwani/ui/delivery-board';
 import { OrderStoreRatingPanel } from '../stores/StoreRating';
 import {ReorderButton} from './ReorderReview';
 import type {CartDraftBook} from '../cart/useCartDraftBook';
 import { CustomerOrderSummary } from './CustomerOrder';
-import {OrderConversation} from '@bthwani/ui-expo/order-conversation';
-import {CustomerArrivalNotice} from '@bthwani/ui-expo/delivery-arrival';
+import {CustomerCaptainTip} from '../finance/CustomerCaptainTip';
+import {OrderConversation} from '@bthwani/ui/order-conversation';
+import {CustomerArrivalNotice} from '@bthwani/ui/delivery-arrival';
 import {LiveDeliveryLocation} from './LiveDeliveryLocation';
 import {shareOrderReceipt} from './share-order-receipt';
-import {InspectedRefundReadback} from '@bthwani/ui-expo/inspected-refund';
-import {localSimulation} from '@bthwani/ui-expo/local-simulation';
+import {InspectedRefundReadback} from '@bthwani/ui/inspected-refund';
+import {localSimulation} from '@bthwani/ui/local-simulation';
+import {StorePageContent,storePageLabels} from '@bthwani/ui/store-page-content';
 import {orderReceiptText} from './order-receipt-text';
 
 type Receipt = Order | 'missing' | 'unavailable';
@@ -64,29 +66,52 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,book}:{raw
 
  return <DeliveryBoard<Receipt> enrollmentRole="customer" title="إيصال الطلب"
   subtitle="ملخص الطلب المسجّل وحالته الحالية."
-  empty="هذا الطلب غير متاح لهذا الحساب." market={()=> <OrdersLink fromBasket={fromBasket}/>}
+  empty="هذا الطلب غير متاح لهذا الحساب." renderWorkspace={()=> <OrdersLink fromBasket={fromBasket}/>}
   load={load} onLogout={onLogout}
   render={([entry],_send,busy,commit,reader)=> <Card testID="customer-order-receipt" gap="md">
    {entry==='unavailable'?<Banner tone="warning" role="status">تعذّر تحميل الإيصال. حاول التحديث.</Banner>:
     !entry||entry==='missing'?<Banner tone="info" role="status">هذا الطلب غير متاح لهذا الحساب.</Banner>:
     <>
      <CustomerOrderSummary order={entry} showPrices/>
+     {reader.scope&&entry.status==='completed'&&entry.deliveryStatus==='delivered'?
+      <CustomerCaptainTip key={reader.scope+':delivery:'+entry.id} client={reader.client} session={reader.session} scope={reader.scope} kind="delivery" id={entry.id}/>:null}
      {entry.status==='ready'&&entry.deliveryStatus==='picked_up'?
       <CustomerArrivalNotice client={reader.client} session={reader.session} id={entry.id}/>:null}
      <ReceiptDownload order={entry}/>
+     <ReceiptPolicies order={entry}/>
+     {entry.status==='completed'?<Stack gap="xs">
+      <Body emphasis="strong">طلب مراجعة الضمان</Body>
+      <Body color="muted">يراجع الدعم أهلية الصنف. إرسال الطلب لا يوافق على استبدال أو استرداد.</Body>
+      {entry.items.map(item=><Button key={item.itemId} variant="secondary" onPress={()=>router.replace({
+       pathname:'/',params:{supportOrder:String(entry.id),warrantyItem:String(item.itemId)}
+      })}>{'طلب ضمان · '+item.title}</Button>)}
+     </Stack>:null}
      {reader.scope?<ReorderButton order={entry} client={reader.client} scope={reader.scope} book={book} busy={busy}/>:null}
      {entry.status==='ready'&&['authorized','picked_up'].includes(entry.deliveryStatus??'')?
       <LiveDeliveryLocation client={reader.client} session={reader.session} id={entry.id}/>:null}
      <OrderConversation client={reader.client} session={reader.session} orderId={entry.id}
       canSend={['pending','accepted','ready'].includes(entry.status)}/>
      <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{supportOrder:String(entry.id)}})}>التواصل مع دعم الطلب</Button>
-     {entry.status==='completed'?<OrderStoreRatingPanel key={entry.id} client={reader.client} session={reader.session} id={entry.id}/>:null}
-     {entry.status==='completed'?<InspectedRefundReadback key={entry.id} readFull={reader.client.customerInspectedWalletRefund} readPartial={reader.client.customerPartialInspectedWalletRefund} session={reader.session} order={entry}/>:null}
-     {entry.status==='completed'?<AfterDeliveryPanel key={entry.id} order={entry} busy={busy} commit={commit}/>:null}
+     {entry.status==='completed'?<OrderStoreRatingPanel client={reader.client} session={reader.session} id={entry.id}/>:null}
+     {entry.status==='completed'?<InspectedRefundReadback readFull={reader.client.customerInspectedWalletRefund} readPartial={reader.client.customerPartialInspectedWalletRefund} session={reader.session} order={entry}/>:null}
+     {entry.status==='completed'?<AfterDeliveryPanel order={entry} busy={busy} commit={commit}/>:null}
     </>}
   </Card>}/>;
 }
 
+
+function ReceiptPolicies({order}:{order:Order}){
+ const [open,setOpen]=useState<string>();
+ if(order.storePolicies===undefined)return <Body color="muted">لا تتوفر نسخة محفوظة من شروط المتجر لهذا الطلب القديم.</Body>;
+ if(!order.storePolicies.length)return <Body color="muted">لم تكن هناك صفحات شروط منشورة عند تأكيد الطلب.</Body>;
+ return <Stack gap="xs">
+  <Body emphasis="strong">شروط المتجر عند تأكيد الطلب</Body>
+  {order.storePolicies.map(page=><Stack key={page.kind} gap="xs">
+   <Button variant="secondary" expanded={open===page.kind} onPress={()=>setOpen(open===page.kind?undefined:page.kind)}>{storePageLabels[page.kind]}</Button>
+   {open===page.kind?<StorePageContent page={page}/>:null}
+  </Stack>)}
+ </Stack>;
+}
 
 const reasonLabel:Record<AfterDeliveryReason,string>={
  missing_item:'صنف ناقص',wrong_item:'صنف مختلف',damaged_item:'صنف تالف',

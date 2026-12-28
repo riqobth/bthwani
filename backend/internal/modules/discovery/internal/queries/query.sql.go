@@ -187,6 +187,23 @@ func (q *Queries) SelectOfferFavorites(ctx context.Context, arg SelectOfferFavor
 	return result, err
 }
 
+const shoppingLists = `-- name: ShoppingLists :one
+SELECT discovery.shopping_lists($1::uuid,$2::bigint,$3::jsonb)::jsonb AS result
+`
+
+type ShoppingListsParams struct {
+	Subject  pgtype.UUID
+	Expected pgtype.Int8
+	Desired  []byte
+}
+
+func (q *Queries) ShoppingLists(ctx context.Context, arg ShoppingListsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, shoppingLists, arg.Subject, arg.Expected, arg.Desired)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const storeRating = `-- name: StoreRating :one
 SELECT discovery.store_rating($1::bigint)::jsonb AS result
 `

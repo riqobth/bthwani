@@ -85,3 +85,20 @@ SELECT logistics.operator_resolve_parcel_exception(
     sqlc.arg(next_status)::text,
     sqlc.arg(note)::text
 )::jsonb AS parcel;
+
+-- name: GetParcelPolicy :one
+SELECT logistics.get_parcel_policy(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(is_operator)::boolean
+)::jsonb AS policy;
+
+-- name: PublishParcelPolicy :one
+SELECT logistics.publish_parcel_policy(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(request_id)::uuid,
+    sqlc.arg(expected_version)::bigint,
+    sqlc.arg(allowed_item_types)::text[],
+    sqlc.arg(allowed_size_classes)::text[],
+    sqlc.arg(max_weight_grams)::integer,
+    sqlc.arg(return_reasons)::text[]
+)::jsonb AS policy;

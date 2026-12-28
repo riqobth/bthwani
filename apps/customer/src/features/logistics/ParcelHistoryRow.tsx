@@ -10,8 +10,8 @@ import {
   type ParcelSizeClass,
   type ParcelStatus,
 } from '@bthwani/api-client';
+import {AssignedVehicleLabel} from '@bthwani/ui/assigned-vehicle';
 import {
-  AssignedVehicleLabel,
   Badge,
   Body,
   Button,
@@ -19,7 +19,7 @@ import {
   ItemTitle,
   Row,
   Stack,
-} from '@bthwani/ui-expo/components';
+} from '@bthwani/ui/components';
 
 const statusMeta: Record<ParcelStatus, { label: string; tone: 'warning' | 'accent' | 'success' | 'neutral' }> = {
   requested: { label: 'طلب جديد', tone: 'warning' },

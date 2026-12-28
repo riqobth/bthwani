@@ -1,6 +1,6 @@
-import type { OperatorCaptainVehicle } from "@bthwani/api-client";
+import type { RegisteredVehicle } from "@bthwani/api-client";
 
-export const vehicleTypeLabels: Record<OperatorCaptainVehicle["vehicleType"], string> = {
+export const vehicleTypeLabels: Record<RegisteredVehicle["vehicleType"], string> = {
   bicycle: "دراجة هوائية",
   motorcycle: "دراجة نارية",
   car: "سيارة",
