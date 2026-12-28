@@ -139,6 +139,18 @@ jobs:
           persist-credentials: false
           fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
       - uses: ./.github/actions/setup-node-pnpm
+      - name: Verify derived design brief for shared design changes
+        if: needs.scope.outputs.frontend == 'true'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || '' }}
+        run: |
+          if [ -n "$BASE" ] && git diff --quiet "$BASE" HEAD -- \
+            packages/design-system/ packages/ui/src/expo/components/ \
+            packages/ui/src/expo/theme/ packages/ui/src/expo/brand/ apps/operator/src/ui/theme.ts; then
+            echo "No shared design changes"
+          else
+            pnpm --filter @bthwani/design-system run check:design:brief
+          fi
       - if: needs.scope.outputs.frontend == 'true'
         run: |
           node infra/dev/check-workspace.cjs

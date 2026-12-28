@@ -692,16 +692,20 @@ projects the default light and dark tokens, typography, spacing, radii and
 motion durations. Published appearance overrides and component behavior remain
 owned by the application resolver and renderer sources.
 
-The optional local `pnpm --filter @bthwani/design-system check:design:brief`
-uses the qualified `designmd` CLI 0.5.0 from PATH or `DESIGNMD`. Install the
-public `@google/design.md@0.5.0` package in an isolated tool directory with
-scripts disabled. For example, use `npm install --prefix "$HOME/.local/share/bthwani/toolchain/google-design-md-0.5.0" --ignore-scripts --no-audit --no-fund --save-exact @google/design.md@0.5.0` and set
-`DESIGNMD` to that directory's `node_modules/.bin/designmd`. The check creates and removes a temporary brief and fails
-on lint errors or warnings. The format is alpha, so requalify changes before
-upgrading. The projection intentionally omits component specifications.
+Run `pnpm --filter @bthwani/design-system run check:design:brief` whenever
+shared design tokens, design-system code or shared renderer mappings change.
+The check generates and removes a temporary brief using the locked
+`@google/design.md` 0.5.0 development dependency and fails on lint errors
+or warnings. Product CI runs the check for changes to `packages/design-system`,
+the shared Expo components, theme and brand mappings, and the Operator theme.
+It also runs on full frontend verification without a PR base. Individual
+feature screen changes can use the check when helpful.
+
+The format is alpha, so requalify changes before upgrading. The projection
+intentionally omits component specifications.
 Its lint does not establish rendered contrast, accessibility or journey quality.
 The package's `check:unit` tests the projection against the canonical tokens
-without requiring the external CLI.
+without invoking the CLI.
 
 ## Engineering toolchain and skills
 

@@ -2,12 +2,13 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { renderDesignBrief } from './export-design-brief.mjs';
 
-const cli = process.env.DESIGNMD || 'designmd';
-const version = spawnSync(cli, ['--version'], { encoding: 'utf8' });
+const cli = fileURLToPath(import.meta.resolve('@google/design.md'));
+const version = spawnSync(process.execPath, [cli, '--version'], { encoding: 'utf8' });
 if (version.status !== 0 || version.stdout.trim() !== '0.5.0') {
-  console.error('Install the qualified designmd 0.5.0 CLI or set DESIGNMD to its executable.');
+  console.error('Install the locked designmd 0.5.0 workspace dependency.');
   process.exit(1);
 }
 
@@ -15,7 +16,7 @@ const directory = mkdtempSync(join(tmpdir(), 'bthwani-design-'));
 try {
   const file = join(directory, 'DESIGN.md');
   writeFileSync(file, renderDesignBrief());
-  const result = spawnSync(cli, ['lint', file], { encoding: 'utf8', timeout: 30000 });
+  const result = spawnSync(process.execPath, [cli, 'lint', file], { encoding: 'utf8', timeout: 30000 });
   if (result.status !== 0) {
     console.error(result.stderr || result.error || result.stdout || 'designmd lint failed');
     process.exitCode = 1;
