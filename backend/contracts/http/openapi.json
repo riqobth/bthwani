@@ -68893,7 +68893,8 @@
           "counts",
           "completedSales",
           "topStores",
-          "platform"
+          "platform",
+          "demandHeatmap"
         ],
         "properties": {
           "days": {
@@ -69077,6 +69078,13 @@
                 "maximum": 9007199254740991
               }
             }
+          },
+          "demandHeatmap": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DemandHeatmapCell"
+            },
+            "maxItems": 60
           }
         }
       },
@@ -85291,6 +85299,60 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 240
+          }
+        }
+      },
+      "DemandHeatmapTimeSlot": {
+        "type": "string",
+        "enum": [
+          "overnight",
+          "morning",
+          "afternoon",
+          "evening"
+        ]
+      },
+      "DemandHeatmapCell": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "serviceAreaId",
+          "cityName",
+          "areaName",
+          "timeSlot",
+          "orderCount",
+          "completedOrders"
+        ],
+        "properties": {
+          "serviceAreaId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "cityName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "areaName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "timeSlot": {
+            "$ref": "#/components/schemas/DemandHeatmapTimeSlot"
+          },
+          "orderCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "completedOrders": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
           }
         }
       }

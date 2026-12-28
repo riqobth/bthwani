@@ -37,6 +37,13 @@ type Props = {
   onForbidden: () => void;
 };
 
+const timeSlotLabels: Record<OperatorPlatformAnalytics["demandHeatmap"][number]["timeSlot"], string> = {
+  overnight: "الليل (00–06)",
+  morning: "الصباح (06–12)",
+  afternoon: "الظهيرة (12–18)",
+  evening: "المساء (18–24)",
+};
+
 const statusLabels: Record<keyof OperatorPlatformAnalytics["counts"], { label: string; color: string }> = {
   pending: { label: "بانتظار القبول", color: "warning" },
   accepted: { label: "قيد التحضير", color: "processing" },
@@ -60,6 +67,7 @@ export function PlatformAnalyticsPanel({
 }: Props) {
   const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [days, setDays] = useState<StorePerformanceDays>(7);
+  const [heatSlot, setHeatSlot] = useState<"all" | OperatorPlatformAnalytics["demandHeatmap"][number]["timeSlot"]>("all");
   const [snapshot, setSnapshot] = useState<{ days: StorePerformanceDays; client: Props["client"]; session: Session; data: OperatorPlatformAnalytics; receivedAt: string } | null>(null);
   const data = snapshot?.days === days && snapshot.client === client && snapshot.session === session ? snapshot.data : null;
   const request = useRef(0);
@@ -337,33 +345,51 @@ export function PlatformAnalyticsPanel({
       <Card
         data-testid="operator-demand-heatmap"
         title="خريطة تجمعات الطلب (Demand Heatmap)"
+        extra={
+          <Segmented
+            size="small"
+            value={heatSlot}
+            onChange={(value) => setHeatSlot(value as typeof heatSlot)}
+            options={[
+              { label: "الكل", value: "all" },
+              { label: "الصباح", value: "morning" },
+              { label: "الظهيرة", value: "afternoon" },
+              { label: "المساء", value: "evening" },
+              { label: "الليل", value: "overnight" },
+            ]}
+          />
+        }
       >
         <Typography.Paragraph type="secondary">
-          كثافة الطلبات المكتملة مجمّعة حسب المتجر خلال آخر {days} يومًا دون كشف أي مواقع عملاء فردية (القرار #278).
+          كثافة طلبات التوصيل مجمّعة حسب المنطقة والوقت (بتوقيت عدن) خلال آخر {days} يومًا دون كشف مواقع عملاء فردية (القرار #278).
         </Typography.Paragraph>
         {loading && !data ? (
           <Skeleton active paragraph={{ rows: 2 }} />
-        ) : data && data.topStores.length > 0 ? (() => {
-          const maxOrders = Math.max(1, ...data.topStores.map((row) => row.completedOrders));
+        ) : data ? (() => {
+          const cells = heatSlot === "all"
+            ? data.demandHeatmap
+            : data.demandHeatmap.filter((cell) => cell.timeSlot === heatSlot);
+          if (cells.length === 0) {
+            return <Empty description="لا توجد تجمعات طلبات ضمن المنطقة والوقت المحددين" />;
+          }
+          const maxOrders = Math.max(1, ...cells.map((cell) => cell.orderCount));
           return (
             <Row gutter={[12, 12]}>
-              {data.topStores.map((row) => {
-                const ratio = row.completedOrders / maxOrders;
-                const intensity = Math.round(ratio * 100);
+              {cells.map((cell) => {
+                const intensity = Math.round((cell.orderCount / maxOrders) * 100);
                 return (
-                  <Col xs={24} sm={12} md={8} lg={6} key={`heat-${row.storeId}-${row.currency}`}>
-                    <Card
-                      size="small"
-                      className="operator-volume-card"
-                    >
+                  <Col xs={24} sm={12} md={8} lg={6} key={`heat-${cell.serviceAreaId}-${cell.timeSlot}`}>
+                    <Card size="small" className="operator-volume-card">
                       <Space orientation="vertical" size={2} style={{ width: "100%" }}>
-                        <Button type="link" className="operator-volume-link"
-                          onClick={() => onNavigate("order-monitor", undefined, row.storeId, "completed")}>{row.storeName}</Button>
+                        <Typography.Text strong>{cell.cityName} — {cell.areaName}</Typography.Text>
                         <Space style={{ width: "100%", justifyContent: "space-between" }}>
-                          <Typography.Text type="secondary">{row.completedOrders} طلب مكتمل</Typography.Text>
+                          <Tag>{timeSlotLabels[cell.timeSlot]}</Tag>
                           <Tag>{intensity}%</Tag>
                         </Space>
-                        <div className="operator-volume-track" aria-hidden="true"><span style={{width: `${intensity}%`}}/></div>
+                        <Typography.Text type="secondary">
+                          {cell.orderCount} طلب · {cell.completedOrders} مكتمل
+                        </Typography.Text>
+                        <div className="operator-volume-track" aria-hidden="true"><span style={{ width: `${intensity}%` }} /></div>
                       </Space>
                     </Card>
                   </Col>
@@ -371,9 +397,7 @@ export function PlatformAnalyticsPanel({
               })}
             </Row>
           );
-        })() : data ? (
-          <Empty description="لا توجد تجمعات طلبات مكتملة خلال الفترة المحددة" />
-        ) : null}
+        })() : null}
       </Card>
     </Space>
   );

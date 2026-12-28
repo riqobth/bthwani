@@ -425,6 +425,7 @@ def main():
             sql((ROOT / "backend/internal/modules/inventory/testdata/shipment_discrepancies_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/promotions/testdata/campaign_budget_cap_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/accounting_periods_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/demand_heatmap_verify.sql").read_text(), "refund_check")
 
             # Independent connections race to lock the same accounting period.
             sql("CREATE DATABASE period_lock_check TEMPLATE refund_check;")

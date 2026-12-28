@@ -9393,6 +9393,7 @@ export interface components {
                 /** Format: int64 */
                 unsettledOrders: number;
             };
+            demandHeatmap: components["schemas"]["DemandHeatmapCell"][];
         };
         StoreCoupon: {
             /** Format: int64 */
@@ -13543,6 +13544,19 @@ export interface components {
             /** Format: int64 */
             amountMinor: number;
             reason: string;
+        };
+        /** @enum {string} */
+        DemandHeatmapTimeSlot: "overnight" | "morning" | "afternoon" | "evening";
+        DemandHeatmapCell: {
+            /** Format: int64 */
+            serviceAreaId: number;
+            cityName: string;
+            areaName: string;
+            timeSlot: components["schemas"]["DemandHeatmapTimeSlot"];
+            /** Format: int64 */
+            orderCount: number;
+            /** Format: int64 */
+            completedOrders: number;
         };
     };
     responses: never;

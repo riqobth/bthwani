@@ -41,8 +41,9 @@ export function parseStorePerformance(value:unknown,id:number,days:StorePerforma
 }
 
 const platformSnapshotKeys=['publishedStores','pendingStores','activeCaptains','openSupportCases','unsettledOrders'] as const;
+const demandHeatmapSlots=new Set(['overnight','morning','afternoon','evening']);
 export function parseOperatorPlatformAnalytics(value:unknown,days:StorePerformanceDays):import('./platform-analytics').OperatorPlatformAnalytics {
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==7||
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==8||
     value.days!==days||
     typeof value.from!=='string'||!Number.isFinite(Date.parse(value.from))||
     typeof value.until!=='string'||!Number.isFinite(Date.parse(value.until))||
@@ -87,6 +88,20 @@ export function parseOperatorPlatformAnalytics(value:unknown,days:StorePerforman
  for(const key of platformSnapshotKeys){
   const count=value.platform[key];
   if(typeof count!=='number'||!Number.isSafeInteger(count)||count<0)throw new ServiceError(503);
+ }
+ if(!Array.isArray(value.demandHeatmap)||value.demandHeatmap.length>60)throw new ServiceError(503);
+ const heatKeys=new Set<string>();
+ for(const cell of value.demandHeatmap){
+  if(!record(cell)||Array.isArray(cell)||Object.keys(cell).length!==6||
+     !storeId(cell.serviceAreaId)||typeof cell.timeSlot!=='string'||!demandHeatmapSlots.has(cell.timeSlot)||
+     typeof cell.orderCount!=='number'||!Number.isSafeInteger(cell.orderCount)||cell.orderCount<1||
+     typeof cell.completedOrders!=='number'||!Number.isSafeInteger(cell.completedOrders)||
+     cell.completedOrders<0||cell.completedOrders>cell.orderCount)throw new ServiceError(503);
+  trimmedText(cell.cityName,120,503);
+  trimmedText(cell.areaName,120,503);
+  const hKey=`${cell.serviceAreaId}:${cell.timeSlot}`;
+  if(heatKeys.has(hKey))throw new ServiceError(503);
+  heatKeys.add(hKey);
  }
  return value as unknown as import('./platform-analytics').OperatorPlatformAnalytics;
 }
