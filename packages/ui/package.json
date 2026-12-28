@@ -38,6 +38,7 @@
     "./catalog-preview": "./src/expo/features/catalog-preview/catalog-session.ts",
     "./assigned-vehicle": "./src/expo/features/assigned-vehicle/AssignedVehicleLabel.tsx",
     "./qr": "./src/expo/components/QR.tsx",
+    "./store-link": "./src/expo/storefront/store-link.ts",
     "./store-share": "./src/expo/storefront/store-share.tsx",
     "./account-recovery": "./src/expo/features/account-recovery/AccountRecovery.tsx",
     "./account-security": "./src/expo/features/account-security/index.ts",

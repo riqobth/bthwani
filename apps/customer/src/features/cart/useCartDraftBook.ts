@@ -1,7 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import { useCallback,useRef,useState } from 'react';
 import { Platform } from 'react-native';
-import { updateDraft,type Cart,type CartDrafts } from './cart';
+import { updateDraft,type Cart,type CartDrafts,type StoreCarts } from './cart';
 import { restoreCartCheckpoint,saveCartCheckpoint } from './cart-checkpoint';
 
 const key='bthwani.customer.cart.v1';
@@ -48,12 +48,25 @@ export function useCartDraftBook(){
   setMemoryOnly(result!=='saved');
   return result!=='blocked';
  },[replace]);
+ // Apply a multi-Store edit as one checkpoint, so a blocked save cannot leave a partial list.
+ const editMany=useCallback((owner:string|undefined,update:(stores:StoreCarts)=>StoreCarts|null)=>{
+  if(current.current.owner!==owner)return false;
+  const stores=update(current.current.stores);
+  if(!stores)return false;
+  const next={owner,stores};
+  if(owner){
+   const result=saveCartCheckpoint(slot,next,partition);
+   setMemoryOnly(result!=='saved');
+   if(result==='blocked')return false;
+  }
+  replace(next);return true;
+ },[replace]);
  const forget=useCallback(()=>{
   const state=empty();
   replace(state);
   setMemoryOnly(saveCartCheckpoint(slot,state,partition)==='blocked');
  },[replace]);
- return {drafts,memoryOnly,sync,edit,forget};
+ return {drafts,memoryOnly,sync,edit,editMany,forget};
 }
 
 export type CartDraftBook=ReturnType<typeof useCartDraftBook>;
