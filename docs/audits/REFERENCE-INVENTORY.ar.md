@@ -20,6 +20,14 @@
 [سجل المالك](../BTHWANI-PRODUCT-AUDIT.ar.md) على هذه المقارنات. لم تُشغّل
 تطبيقات المنافسين أو تُفحص أنظمتها الداخلية في هذه المتابعة.
 
+راجعت المتابعة أيضًا الصفحات العامة لـ[شوالك للتاجر](https://play.google.com/store/apps/details?id=com.shewalak.merchant)
+و[إيلين](https://elleen.app/) و[توصيل ون](https://play.google.com/store/apps/details?id=com.smartapps.tawseel)
+و[كيو](https://qeu.app/) و[وصلني](https://waslny.net/). تصف هذه الصفحات
+القدرات المعلنة ولا تثبت تنفيذها الداخلي. يذكر شوالك قفل التطبيق ببصمة الجهاز،
+وهو مرشح خصوصية اختياري للمراجعة في [#53](https://github.com/riqobth/bthwani/issues/53)
+وفق [إرشادات OWASP](https://mas.owasp.org/MASWE/MASVS-AUTH/MASWE-0020/).
+لا يغيّر هذا المرشح صلاحيات الخادم أو قرارات المنتج المعتمدة، ولا يوقف التطوير.
+
 ## نسخة الأرشيف المرجعية
 
 تطابقت ملفات `docs.zip` المرفق، وعددها 29، مع ملفات `docs` في
