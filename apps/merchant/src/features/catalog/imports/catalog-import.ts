@@ -68,7 +68,7 @@ export function mapOfferRows(table:ImportTable,mapping:ImportMapping):ImportRow[
   if(kind||sizeText||rateText){
    const packKind=kind==='mass'||kind==='volume'||kind==='length'?kind:null;
    const size=parseIntegerInput(sizeText,1,Number.MAX_SAFE_INTEGER);
-   const rate=parseIntegerInput(rateText,0,Number.MAX_SAFE_INTEGER);
+   const rate=parseIntegerInput(rateText,1,Number.MAX_SAFE_INTEGER);
    if(!packKind||size===null||rate===null||stockQty===null||priceMinor===null)invalidPack=true;
    else {
     const total=BigInt(size)*BigInt(stockQty);

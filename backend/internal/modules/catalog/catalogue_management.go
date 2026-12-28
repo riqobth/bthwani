@@ -29,7 +29,7 @@ func parseOfferMeasurement(raw []byte) (offerMeasurement, bool) {
 	kind, k := fields["kind"].(string)
 	base, b := httpapi.ParseStrictInt64(fields["baseAmount"], 1, 9007199254740991)
 	available, a := httpapi.ParseStrictInt64(fields["availableBase"], 0, 9007199254740991)
-	rate, r := httpapi.ParseStrictInt64(fields["rateMinor"], 0, 9007199254740991)
+	rate, r := httpapi.ParseStrictInt64(fields["rateMinor"], 1, 9007199254740991)
 	return offerMeasurement{kind, base, available, rate}, k && (kind == "mass" || kind == "volume" || kind == "length") && b && a && r
 }
 

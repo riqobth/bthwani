@@ -151,7 +151,7 @@ export function MeasuredOfferManager({
     recoveryRow && !rows?.some((row) => row.itemId === recoveryRow.itemId)
       ? [...(rows ?? []), recoveryRow]
       : rows;
-  const rateMinor = parseIntegerInput(rate, 0, Number.MAX_SAFE_INTEGER);
+  const rateMinor = parseIntegerInput(rate, 1, Number.MAX_SAFE_INTEGER);
   const availableBase = measurementBase(stock, unit);
   const valid =
     rateMinor !== null &&

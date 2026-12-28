@@ -46,7 +46,7 @@ test("measured offers use the API contract and preserve the existing storage key
   );
   assert.equal(slot.write(create), false);
   slot.remove(requestId);
-  const update = {
+  const zeroRate = {
     action: "update",
     itemId: 3,
     input: {
@@ -57,6 +57,11 @@ test("measured offers use the API contract and preserve the existing storage key
       currency: "YER",
       available: false,
     },
+  };
+  assert.equal(slot.write(zeroRate), false);
+  const update = {
+    ...zeroRate,
+    input: { ...zeroRate.input, rateMinor: 10 },
   };
   assert.equal(slot.write(update), true);
   assert.deepEqual(slot.read(), update);

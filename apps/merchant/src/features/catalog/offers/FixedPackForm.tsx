@@ -59,7 +59,7 @@ export function FixedPackForm({busy,currency,onApply,onClose}:{busy:boolean;curr
    <Body>سعر العبوة: {formatMoney(result.pack.priceMinor,currency)}</Body>
   </Stack>:touched?<Banner tone="warning" role="alert">{errors[result.reason]}</Banner>:null}
   <Button variant="primary" disabled={busy||!result.ok} onPress={()=>{
-   const baseAmount=measurementBase(size,unit),availableBase=measurementBase(available,unit),rateMinor=parseIntegerInput(rate,0,Number.MAX_SAFE_INTEGER);
+   const baseAmount=measurementBase(size,unit),availableBase=measurementBase(available,unit),rateMinor=parseIntegerInput(rate,1,Number.MAX_SAFE_INTEGER);
    if(result.ok&&baseAmount!==null&&availableBase!==null&&rateMinor!==null)onApply(result.pack,{kind,baseAmount,availableBase,rateMinor});
   }}>اعتماد بيانات العبوة</Button>
   <Button disabled={busy} onPress={onClose}>إغلاق حساب العبوات</Button>

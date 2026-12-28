@@ -32,7 +32,7 @@ export function validCatalogueOffer(v:CatalogueOfferInput){
  if(!record(m)||(m.kind!=='mass'&&m.kind!=='volume'&&m.kind!=='length')||
   !Number.isSafeInteger(m.baseAmount)||Number(m.baseAmount)<=0||
   !Number.isSafeInteger(m.availableBase)||Number(m.availableBase)<0||
-  !Number.isSafeInteger(m.rateMinor)||Number(m.rateMinor)<0)return false;
+  !Number.isSafeInteger(m.rateMinor)||Number(m.rateMinor)<1)return false;
  const size=BigInt(Number(m.baseAmount)),available=BigInt(Number(m.availableBase));
  const suffix=m.kind==='mass'?'غ':m.kind==='volume'?'مل':'مم';
  return v.unit===`عبوة ${size} ${suffix}`&&available===BigInt(v.stockQty)*size&&measuredPriceMinor(Number(m.rateMinor),Number(m.baseAmount))===v.priceMinor;

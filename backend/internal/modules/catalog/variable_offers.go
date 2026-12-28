@@ -94,7 +94,7 @@ func (a Catalog) CreateVariableOffer(w http.ResponseWriter, r *http.Request, id 
 	key, k := stockVariableRequest(f["requestId"])
 	variant, v := httpapi.ParseStrictInt64(f["variantId"], 1, 9007199254740991)
 	kind, t := variableKind(f["kind"])
-	rate, p := httpapi.ParseStrictInt64(f["rateMinor"], 0, 9007199254740991)
+	rate, p := httpapi.ParseStrictInt64(f["rateMinor"], 1, 9007199254740991)
 	currency, c := f["currency"].(string)
 	base, b := httpapi.ParseStrictInt32(f["availableBase"], 0, 2147483647)
 	available, av := f["available"].(bool)
@@ -124,7 +124,7 @@ func (a Catalog) UpdateVariableOffer(w http.ResponseWriter, r *http.Request, id,
 	key, k := stockVariableRequest(f["requestId"])
 	revision, v := parseCatalogueRevision(f["revision"])
 	kind, t := variableKind(f["kind"])
-	rate, p := httpapi.ParseStrictInt64(f["rateMinor"], 0, 9007199254740991)
+	rate, p := httpapi.ParseStrictInt64(f["rateMinor"], 1, 9007199254740991)
 	currency, c := f["currency"].(string)
 	available, av := f["available"].(bool)
 	if !ok || !k || !v || !t || !p || !c || !httpapi.ValidCurrencyCodeSyntax(currency) || !av {

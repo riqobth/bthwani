@@ -8,7 +8,7 @@ type Result={ok:true;pack:FixedPack}|{ok:false;reason:'invalid'|'stock_remainder
 export function fixedPack(kind:PackKind,size:string,available:string,rate:string,unit:MeasureUnit='base'):Result{
  const sizeValue=measurementBase(size,unit);
  const availableValue=measurementBase(available,unit);
- const rateValue=parseIntegerInput(rate,0,Number.MAX_SAFE_INTEGER);
+ const rateValue=parseIntegerInput(rate,1,Number.MAX_SAFE_INTEGER);
  if(sizeValue===null||sizeValue===0||availableValue===null||rateValue===null)return {ok:false,reason:'invalid'};
  const sizeBase=BigInt(sizeValue),stockBase=BigInt(availableValue);
  if(stockBase%sizeBase!==0n)return {ok:false,reason:'stock_remainder'};

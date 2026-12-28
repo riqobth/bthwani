@@ -9,7 +9,7 @@ import {isNonNilUuid,nonnegativeMinor,record,storeId,validCurrencyCode} from '..
 
 export function validVariableOfferInput(value:unknown,update=false):boolean{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==(update?6:7)||
-  !isNonNilUuid(value.requestId)||!validMeasurementKind(value.kind)||!nonnegativeMinor(value.rateMinor)||
+  !isNonNilUuid(value.requestId)||!validMeasurementKind(value.kind)||!nonnegativeMinor(value.rateMinor)||value.rateMinor<1||
   !validCurrencyCode(value.currency)||typeof value.available!=='boolean')return false;
  return update?validOfferRevision(value.revision):storeId(value.variantId)&&validBaseAmount(value.availableBase,true);
 }

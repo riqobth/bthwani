@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import {Pressable,View} from 'react-native';
 import {spacing} from '@bthwani/design-system';
-import {Body,Stack} from '@bthwani/ui/components';
+import {Body,Field,Stack} from '@bthwani/ui/components';
 import {useDesignTheme} from '@bthwani/ui/theme';
 import {NavigationDirectory} from '@bthwani/ui/navigation-directory';
 import {BrandSignature} from '@bthwani/ui/brand-signature';
@@ -17,6 +17,7 @@ export type WorkspaceSection=typeof workspaceSections[number][0];
 export function WorkspaceNavigation({section,onChange,wide,disabled,pendingOrderCount=0}:{section:WorkspaceSection;onChange:(section:WorkspaceSection)=>void;wide:boolean;disabled:boolean;pendingOrderCount?:number}){
  const t=useDesignTheme();
  const [more,setMore]=useState(false);
+ const [navQuery,setNavQuery]=useState('');
  useEffect(()=>{if(wide)setMore(false)},[wide]);
  const secondaryActive=workspaceSections.slice(3).some(([id])=>id===section);
  const groups=[
@@ -55,13 +56,21 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,pendingOrder
    <Body emphasis={section===id?'strong':undefined} color={brand?'onBrand':section===id?'accent':undefined}>{label}</Body>}
   {countPill(id,mobile,brand)}
  </Pressable>;
- if(wide)return <Stack width={220} background="brand" radius="control" padding="sm" gap="xs">
-  <Stack padding="md" flexDirection="row" alignItems="center" gap="sm">
-   <BrandSignature appRole="merchant" inverse/>
-  </Stack>
-  <View style={{height:1,backgroundColor:t.brandActive,marginHorizontal:spacing.md,marginBottom:spacing.sm}}/>
-  {workspaceSections.map(item=>link(item,false,true))}
- </Stack>;
+ if(wide){
+  const q=navQuery.trim().toLowerCase();
+  const visibleSections=q?workspaceSections.filter(([,label])=>label.toLowerCase().includes(q)):workspaceSections;
+  return <Stack width={220} background="brand" radius="control" padding="sm" gap="xs">
+   <Stack padding="md" flexDirection="row" alignItems="center" gap="sm">
+    <BrandSignature appRole="merchant" inverse/>
+   </Stack>
+   <View style={{height:1,backgroundColor:t.brandActive,marginHorizontal:spacing.md,marginBottom:spacing.sm}}/>
+   <Stack padding="xs">
+    <Field aria-label="البحث في أقسام التاجر" placeholder="ابحث في الأقسام…" value={navQuery} onChangeText={setNavQuery}/>
+   </Stack>
+   {visibleSections.length?visibleSections.map(item=>link(item,false,true)):
+    <Stack padding="md"><Body size="caption" color="onBrandMuted">لا توجد أقسام مطابقة.</Body></Stack>}
+  </Stack>;
+ }
  return <View style={{backgroundColor:t.surface,borderTopWidth:1,borderColor:t.border}}>
   <NavigationDirectory visible={more} groups={groups} current={section} disabled={disabled}
    onClose={()=>setMore(false)} onSelect={id=>{onChange(id);setMore(false)}}/>
