@@ -27,7 +27,7 @@ function Links({page,mobile,cartCount,onNavigate}:{page:CustomerPage;mobile:bool
  </Stack>;
 }
 type Utility='notifications'|'support';
-export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,locationLabel,onOpenLocation,accountSectionOpen=false,onAccountBack}:{page:CustomerPage;cartCount:number;onNavigate?:(p:CustomerPage)=>void;onOpenUtility?:(p:Utility)=>void;locationLabel?:string;onOpenLocation?:()=>void;accountSectionOpen?:boolean;onAccountBack?:()=>void}){
+export function CustomerNavigation({page,cartCount,notificationCount=0,onNavigate,onOpenUtility,locationLabel,onOpenLocation,accountSectionOpen=false,onAccountBack}:{page:CustomerPage;cartCount:number;notificationCount?:number;onNavigate?:(p:CustomerPage)=>void;onOpenUtility?:(p:Utility)=>void;locationLabel?:string;onOpenLocation?:()=>void;accountSectionOpen?:boolean;onAccountBack?:()=>void}){
  const t=useDesignTheme();
  const typeStyle=useDesignTypography();
  const {width}=useWindowDimensions();
@@ -37,13 +37,17 @@ export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,loca
  function utility(destination:Utility){
   if(onOpenUtility){onOpenUtility(destination);return}
   if(onNavigate){onNavigate(destination==='notifications'?'orders':'account');return}
-  router.replace({pathname:'/',params:destination==='notifications'?{orders:'1'}:{support:'1'}});
+  router.replace({pathname:'/',params:destination==='notifications'?{account:'1',accountSection:'offerAlerts'}:{support:'1'}});
  }
  const utilities=<Stack flexDirection="row" alignItems="center" gap="xs">
-  {([['notifications','إشعارات الطلبات','bell'],['support','الدعم','message-circle']] as const).map(([id,label,icon])=>
-   <Pressable key={id} accessibilityRole="button" accessibilityLabel={label} hitSlop={4} onPress={()=>utility(id)}
+  {([['notifications','الإشعارات','bell'],['support','الدعم','message-circle']] as const).map(([id,label,icon])=>
+   <Pressable key={id} accessibilityRole="button" accessibilityLabel={id==='notifications'&&notificationCount>0?`الإشعارات (${notificationCount} غير مقروءة)`:label} hitSlop={4} onPress={()=>utility(id)}
     style={({pressed})=>({width:36,height:36,borderRadius:18,backgroundColor:pressed?t.tint:t.control,alignItems:'center',justifyContent:'center'})}>
     <Feather name={icon} size={18} color={t.text}/>
+    {id==='notifications'&&notificationCount>0?<View style={{position:'absolute',top:-3,end:-3,minWidth:17,height:17,borderRadius:9,
+     backgroundColor:t.accent,alignItems:'center',justifyContent:'center',paddingHorizontal:3}}>
+     <Text style={[typeStyle('caption'),{color:t.surface,fontSize:10,lineHeight:12,fontWeight:'700'}]}>{notificationCount>99?'99+':notificationCount}</Text>
+    </View>:null}
    </Pressable>)}
  </Stack>;
  const searchButton=<Pressable accessibilityRole="button" accessibilityLabel="البحث في المتاجر والمنتجات"

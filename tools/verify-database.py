@@ -392,6 +392,242 @@ def main():
             sql((ROOT / "backend/internal/modules/merchants/testdata/store_visibility_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/public_store_offers_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/discovery/testdata/shopping_lists_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/notifications/testdata/offer_alerts_verify.sql").read_text(), "refund_check")
+            alert_barrier = Barrier(2)
+
+            def compete_for_offer_alert(_):
+                alert_barrier.wait(timeout=15)
+                return sql("SET ROLE scope_runtime; SELECT notifications.offer_alert("
+                           "'00000000-0000-4000-8000-000000902001',902002,true,false)::text;", "refund_check")
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                alert_results = list(pool.map(compete_for_offer_alert, (1, 2)))
+            if alert_results[0] != alert_results[1] or sql(
+                    "SELECT count(*) FROM notifications.offer_alerts WHERE customer_id=902001;", "refund_check") != "1":
+                raise RuntimeError("Concurrent offer subscriptions were not idempotent")
+            if sql("SELECT has_table_privilege('scope_runtime','notifications.offer_alerts','SELECT'),"
+                   "has_function_privilege('scope_runtime','notifications.record_offer_alert(bigint)','EXECUTE');",
+                   "refund_check") != "f|f":
+                raise RuntimeError("Private offer alert internals are exposed")
+            sql("DELETE FROM notifications.offer_alerts WHERE customer_id=902001;", "refund_check")
+            # An alert save racing a catalogue withdrawal must recheck publication
+            # after the Store edit releases its row lock.
+            alert_lock = Barrier(2)
+
+            def withdraw_offer():
+                alert_lock.wait(timeout=15)
+                return sql("BEGIN; SELECT id FROM catalog.store_items WHERE id=902002 FOR UPDATE; "
+                           "SELECT pg_advisory_xact_lock(910052); SELECT pg_sleep(1); "
+                           "UPDATE catalog.store_items SET available=false WHERE id=902002; COMMIT;", "refund_check")
+
+            def subscribe_during_withdrawal():
+                alert_lock.wait(timeout=15)
+                deadline = time.monotonic() + 10
+                while sql("SELECT pg_try_advisory_xact_lock(910052);", "refund_check") != "f":
+                    if time.monotonic() >= deadline:
+                        raise RuntimeError("Catalogue edit did not acquire its lock")
+                    time.sleep(0.02)
+                return sql("SET lock_timeout='5s'; SET ROLE scope_runtime; SELECT notifications.offer_alert("
+                           "'00000000-0000-4000-8000-000000902001',902002,true,false);", "refund_check")
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                edit = pool.submit(withdraw_offer)
+                subscribe = pool.submit(subscribe_during_withdrawal)
+                edit.result()
+                if subscribe.result() != "404":
+                    raise RuntimeError("A withdrawn offer was subscribed concurrently")
+            sql("UPDATE catalog.store_items SET available=true WHERE id=902002; "
+                "DELETE FROM notifications.offer_alert_events;", "refund_check")
+
+            sql("SELECT notifications.offer_alert('00000000-0000-4000-8000-000000902001',902002,true,false); "
+                "UPDATE notifications.offer_alerts SET armed=true WHERE customer_id=902001; "
+                "SELECT notifications.record_offer_alert(902002);", "refund_check")
+            event_id = int(sql("SELECT id FROM notifications.offer_alert_events WHERE item_id=902002;", "refund_check"))
+            worker_barrier = Barrier(2)
+
+            def process_alert(_):
+                worker_barrier.wait(timeout=15)
+                return sql(f"SET ROLE scope_runtime; SELECT notifications.process_offer_alert_event({event_id});",
+                           "refund_check")
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                processed = list(pool.map(process_alert, (1, 2)))
+            if sorted(processed) != ["f", "t"] or sql(
+                    "SELECT notified_at IS NOT NULL FROM notifications.offer_alerts WHERE customer_id=902001;",
+                    "refund_check") != "t":
+                raise RuntimeError("Concurrent alert workers did not process exactly once")
+            sql("DELETE FROM notifications.offer_alerts WHERE customer_id=902001;", "refund_check")
+
+            # Separate committed changes must survive a delayed worker.
+            sql("SELECT notifications.offer_alert('00000000-0000-4000-8000-000000902001',902002,true,false);",
+                "refund_check")
+            sql("UPDATE inventory.stock SET available_qty=0 WHERE id='00000000-0000-4000-8000-000000902006';",
+                "refund_check")
+            sql("UPDATE inventory.stock SET available_qty=10 WHERE id='00000000-0000-4000-8000-000000902006';",
+                "refund_check")
+            if sql("SELECT string_agg(in_stock::text,',' ORDER BY id) FROM notifications.offer_alert_events "
+                   "WHERE item_id=902002;", "refund_check") != "false,true":
+                raise RuntimeError("Committed stock transitions were lost or reordered")
+            drain_alerts = ("DO $$ DECLARE e bigint; BEGIN LOOP "
+                            "SELECT id INTO e FROM notifications.next_offer_alert_events() id LIMIT 1; "
+                            "EXIT WHEN e IS NULL; PERFORM notifications.process_offer_alert_event(e); END LOOP; END $$;")
+            sql(drain_alerts, "refund_check")
+            if sql("SELECT notified_at IS NOT NULL FROM notifications.offer_alerts WHERE customer_id=902001;",
+                   "refund_check") != "t":
+                raise RuntimeError("Delayed worker missed a committed restock")
+            sql("DELETE FROM notifications.offer_alerts WHERE customer_id=902001;", "refund_check")
+
+            # Independent branch writers must observe each other's committed stock
+            # before recording the final offer state.
+            sql("BEGIN; SET LOCAL session_replication_role=replica; "
+                "DELETE FROM inventory.stock_lot_balances WHERE stock_id='00000000-0000-4000-8000-000000902006'; "
+                "UPDATE inventory.stock SET available_qty=0 WHERE id='00000000-0000-4000-8000-000000902006'; "
+                "INSERT INTO merchants.store_branches(store_id,id,name,address,service_area_id,enabled,pickup_public) "
+                "VALUES (902002,'00000000-0000-4000-8000-000000930010','A','A',902002,true,true),"
+                "(902002,'00000000-0000-4000-8000-000000930011','B','B',902002,true,true); "
+                "INSERT INTO inventory.stock(id,sku_id,unit,available_qty,parent_stock_id,branch_store_id,branch_id) "
+                "VALUES ('00000000-0000-4000-8000-000000930012','00000000-0000-4000-8000-000000902005','unit',1,"
+                "'00000000-0000-4000-8000-000000902006',902002,'00000000-0000-4000-8000-000000930010'),"
+                "('00000000-0000-4000-8000-000000930013','00000000-0000-4000-8000-000000902005','unit',0,"
+                "'00000000-0000-4000-8000-000000902006',902002,'00000000-0000-4000-8000-000000930011'); COMMIT;",
+                "refund_check")
+            sql("SELECT notifications.offer_alert('00000000-0000-4000-8000-000000902001',902002,true,false);",
+                "refund_check")
+
+            def empty_first_branch():
+                return sql("BEGIN; UPDATE inventory.stock SET available_qty=0 "
+                           "WHERE id='00000000-0000-4000-8000-000000930012'; "
+                           "SELECT pg_advisory_xact_lock(910053); SELECT pg_sleep(1); COMMIT;", "refund_check")
+
+            def fill_second_branch():
+                deadline = time.monotonic() + 10
+                while sql("SELECT pg_try_advisory_xact_lock(910053);", "refund_check") != "f":
+                    if time.monotonic() >= deadline:
+                        raise RuntimeError("Branch writer did not acquire its lock")
+                    time.sleep(0.02)
+                return sql("SET lock_timeout='5s'; UPDATE inventory.stock SET available_qty=1 "
+                           "WHERE id='00000000-0000-4000-8000-000000930013';", "refund_check")
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                first = pool.submit(empty_first_branch)
+                second = pool.submit(fill_second_branch)
+                first.result()
+                second.result()
+            if sql("SELECT string_agg(in_stock::text,',' ORDER BY id) FROM notifications.offer_alert_events "
+                   "WHERE item_id=902002;", "refund_check") != "true,true":
+                raise RuntimeError("Concurrent branch updates produced a false stock transition")
+            sql(drain_alerts, "refund_check")
+            if sql("SELECT armed OR notified_at IS NOT NULL FROM notifications.offer_alerts WHERE customer_id=902001;",
+                   "refund_check") != "f":
+                raise RuntimeError("Concurrent branch updates sent an incorrect availability alert")
+            # Hiding and showing a stocked pickup branch is not a restock.
+            sql("UPDATE merchants.store_branches SET pickup_public=false WHERE id='00000000-0000-4000-8000-000000930011'; "
+                "SELECT notifications.reconcile_offer_alert(902002);", "refund_check")
+            sql(drain_alerts, "refund_check")
+            sql("UPDATE merchants.store_branches SET pickup_public=true WHERE id='00000000-0000-4000-8000-000000930011'; "
+                "SELECT notifications.reconcile_offer_alert(902002);", "refund_check")
+            sql(drain_alerts, "refund_check")
+            if sql("SELECT armed OR notified_at IS NOT NULL FROM notifications.offer_alerts WHERE customer_id=902001;",
+                   "refund_check") != "f":
+                raise RuntimeError("Branch visibility was treated as a stock loss")
+            # Private branch stock must not mask a public branch's real restock.
+            sql("BEGIN; INSERT INTO merchants.store_branches(store_id,id,name,address,service_area_id,enabled,pickup_public) "
+                "VALUES (902002,'00000000-0000-4000-8000-000000930014','Private','Private',902002,true,false); "
+                "INSERT INTO inventory.stock(id,sku_id,unit,available_qty,parent_stock_id,branch_store_id,branch_id) "
+                "VALUES ('00000000-0000-4000-8000-000000930015','00000000-0000-4000-8000-000000902005','unit',5,"
+                "'00000000-0000-4000-8000-000000902006',902002,'00000000-0000-4000-8000-000000930014'); COMMIT;",
+                "refund_check")
+            sql(drain_alerts, "refund_check")
+            # A hidden branch retains its stock history until its stock changes.
+            sql("UPDATE merchants.store_branches SET pickup_public=false WHERE id='00000000-0000-4000-8000-000000930011'; "
+                "SELECT notifications.reconcile_offer_alert(902002);", "refund_check")
+            sql("UPDATE inventory.stock SET available_qty=4 WHERE id='00000000-0000-4000-8000-000000930015';",
+                "refund_check")
+            sql(drain_alerts, "refund_check")
+            sql("UPDATE inventory.stock SET available_qty=0 WHERE id='00000000-0000-4000-8000-000000930013';",
+                "refund_check")
+            sql(drain_alerts, "refund_check")
+            sql("UPDATE merchants.store_branches SET pickup_public=true WHERE id='00000000-0000-4000-8000-000000930011'; "
+                "SELECT notifications.reconcile_offer_alert(902002);", "refund_check")
+            sql(drain_alerts, "refund_check")
+            sql("UPDATE inventory.stock SET available_qty=1 WHERE id='00000000-0000-4000-8000-000000930013';",
+                "refund_check")
+            sql(drain_alerts, "refund_check")
+            if sql("SELECT notified_at IS NOT NULL FROM notifications.offer_alerts WHERE customer_id=902001;",
+                   "refund_check") != "t":
+                raise RuntimeError("A hidden branch's stock loss was forgotten")
+            sql("SELECT notifications.offer_alert('00000000-0000-4000-8000-000000902001',902002,false,false); "
+                "SELECT notifications.offer_alert('00000000-0000-4000-8000-000000902001',902002,true,false);",
+                "refund_check")
+            # A source that becomes public is observed before a later depletion.
+            sql("BEGIN; UPDATE merchants.store_branches SET pickup_public=false "
+                "WHERE id='00000000-0000-4000-8000-000000930011'; "
+                "UPDATE merchants.store_branches SET pickup_public=true WHERE id='00000000-0000-4000-8000-000000930014'; "
+                "UPDATE inventory.stock SET available_qty=0 WHERE id='00000000-0000-4000-8000-000000930015'; COMMIT;",
+                "refund_check")
+            sql(drain_alerts, "refund_check")
+            if sql("SELECT armed OR notified_at IS NOT NULL FROM notifications.offer_alerts WHERE customer_id=902001;",
+                   "refund_check") != "f":
+                raise RuntimeError("Stock depleted before publication armed an alert")
+            sql("BEGIN; UPDATE merchants.store_branches SET pickup_public=true "
+                "WHERE id='00000000-0000-4000-8000-000000930011'; "
+                "UPDATE merchants.store_branches SET pickup_public=false WHERE id='00000000-0000-4000-8000-000000930014'; "
+                "UPDATE inventory.stock SET available_qty=5 WHERE id='00000000-0000-4000-8000-000000930015'; COMMIT;",
+                "refund_check")
+            sql(drain_alerts, "refund_check")
+            sql("BEGIN; UPDATE merchants.store_branches SET pickup_public=false "
+                "WHERE id='00000000-0000-4000-8000-000000930011'; "
+                "UPDATE merchants.store_branches SET pickup_public=true WHERE id='00000000-0000-4000-8000-000000930014'; COMMIT;",
+                "refund_check")
+            sql("UPDATE inventory.stock SET available_qty=0 WHERE id='00000000-0000-4000-8000-000000930015';",
+                "refund_check")
+            sql(drain_alerts, "refund_check")
+            if sql("SELECT armed FROM notifications.offer_alerts WHERE customer_id=902001;", "refund_check") != "t":
+                raise RuntimeError("A newly public branch's depletion was missed")
+            sql("UPDATE inventory.stock SET available_qty=5 WHERE id='00000000-0000-4000-8000-000000930015';",
+                "refund_check")
+            sql(drain_alerts, "refund_check")
+            if sql("SELECT notified_at IS NOT NULL FROM notifications.offer_alerts WHERE customer_id=902001;",
+                   "refund_check") != "t":
+                raise RuntimeError("A newly public branch's restock was missed")
+            sql("BEGIN; UPDATE merchants.store_branches SET pickup_public=true "
+                "WHERE id='00000000-0000-4000-8000-000000930011'; "
+                "UPDATE merchants.store_branches SET pickup_public=false WHERE id='00000000-0000-4000-8000-000000930014'; "
+                "SELECT notifications.offer_alert('00000000-0000-4000-8000-000000902001',902002,false,false); "
+                "SELECT notifications.offer_alert('00000000-0000-4000-8000-000000902001',902002,true,false); COMMIT;",
+                "refund_check")
+            # Depleting a private branch alone must not arm a public alert.
+            sql("UPDATE inventory.stock SET available_qty=0 WHERE id='00000000-0000-4000-8000-000000930015';",
+                "refund_check")
+            sql(drain_alerts, "refund_check")
+            if sql("SELECT armed OR notified_at IS NOT NULL FROM notifications.offer_alerts WHERE customer_id=902001;",
+                   "refund_check") != "f":
+                raise RuntimeError("Private stock armed a public alert")
+            sql("UPDATE inventory.stock SET available_qty=4 WHERE id='00000000-0000-4000-8000-000000930015';",
+                "refund_check")
+            sql(drain_alerts, "refund_check")
+            sql("UPDATE inventory.stock SET available_qty=0 WHERE id='00000000-0000-4000-8000-000000930013';",
+                "refund_check")
+            sql(drain_alerts, "refund_check")
+            if sql("SELECT armed FROM notifications.offer_alerts WHERE customer_id=902001;", "refund_check") != "t":
+                raise RuntimeError("Private stock masked public depletion")
+            sql("UPDATE inventory.stock SET available_qty=1 WHERE id='00000000-0000-4000-8000-000000930013';",
+                "refund_check")
+            sql(drain_alerts, "refund_check")
+            if sql("SELECT notified_at IS NOT NULL FROM notifications.offer_alerts WHERE customer_id=902001;",
+                   "refund_check") != "t":
+                raise RuntimeError("Private stock masked public restock")
+            sql("BEGIN; SET LOCAL session_replication_role=replica; "
+                "DELETE FROM notifications.offer_alerts WHERE customer_id=902001; "
+                "DELETE FROM inventory.stock WHERE id IN ('00000000-0000-4000-8000-000000930012',"
+                "'00000000-0000-4000-8000-000000930013','00000000-0000-4000-8000-000000930015'); "
+                "DELETE FROM merchants.store_branches WHERE store_id=902002; "
+                "UPDATE inventory.stock SET available_qty=10 WHERE id='00000000-0000-4000-8000-000000902006'; "
+                "INSERT INTO inventory.stock_lot_balances(stock_id,lot_id,quantity) VALUES "
+                "('00000000-0000-4000-8000-000000902006','00000000-0000-4000-8000-000000902008',7),"
+                "('00000000-0000-4000-8000-000000902006','00000000-0000-4000-8000-000000902009',3); COMMIT;",
+                "refund_check")
+
             list_barrier = Barrier(2)
 
             def compete_for_shopping_lists(index):

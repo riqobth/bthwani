@@ -16,3 +16,25 @@ SELECT notifications.customer_address_bell(sqlc.arg(subject)::uuid,sqlc.arg(targ
 -- name: SetCustomerAddressBell :one
 SELECT notifications.set_customer_address_bell(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
  sqlc.arg(expected)::bigint,sqlc.arg(mode)::text,sqlc.narg(quiet_start)::integer,sqlc.narg(quiet_end)::integer)::jsonb AS result;
+
+-- name: OfferAlert :one
+SELECT notifications.offer_alert(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.narg(desired)::boolean,sqlc.arg(mark_read)::boolean)::jsonb AS result;
+
+-- name: OfferAlertList :one
+SELECT notifications.offer_alert_list(sqlc.arg(subject)::uuid)::jsonb AS result;
+
+-- name: NextOfferAlertItems :many
+SELECT notifications.next_offer_alert_items(sqlc.arg(after_item)::bigint)::bigint AS item_id;
+
+-- name: ReconcileOfferAlert :exec
+SELECT notifications.reconcile_offer_alert(sqlc.arg(item_id)::bigint);
+
+-- name: NextOfferAlertEvents :many
+SELECT notifications.next_offer_alert_events()::bigint AS event_id;
+
+-- name: ProcessOfferAlertEvent :one
+SELECT notifications.process_offer_alert_event(sqlc.arg(event_id)::bigint)::boolean AS processed;
+
+-- name: DeferOfferAlertEvent :exec
+SELECT notifications.defer_offer_alert_event(sqlc.arg(event_id)::bigint);

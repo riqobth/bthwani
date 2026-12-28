@@ -1,3 +1,4 @@
+import {useOfferAlertUnread} from '../discovery/useOfferAlertUnread';
 import {useEffect,useState} from 'react';
 import {Modal,ScrollView,View} from 'react-native';
 import {router} from 'expo-router';
@@ -18,6 +19,7 @@ export function CustomerBrowsingHeader({client,session,scope,page,cartCount,loca
  location:BrowsingLocation|null;onChange:(location:BrowsingLocation|null)=>void;accountSectionOpen?:boolean;
 }){
  const theme=useDesignTheme();
+ const notificationCount=useOfferAlertUnread(client,session,scope);
  const selected=visibleBrowsingLocation(location,scope);
  const [open,setOpen]=useState(false);
  const [attempt,setAttempt]=useState(0);
@@ -58,7 +60,7 @@ export function CustomerBrowsingHeader({client,session,scope,page,cartCount,loca
    selected.address?`${selected.address.label} · ${selected.area.cityName}`:
     `${selected.area.cityName} · ${selected.area.serviceAreaName}`:'اختر الموقع';
  return <>
-  <CustomerNavigation page={page} cartCount={cartCount} locationLabel={label} accountSectionOpen={accountSectionOpen}
+  <CustomerNavigation page={page} cartCount={cartCount} notificationCount={notificationCount} locationLabel={label} accountSectionOpen={accountSectionOpen}
    onOpenLocation={()=>{setNotice('');setAttempt(n=>n+1);setOpen(true)}}/>
   <Modal visible={open} transparent animationType="fade" onRequestClose={()=>setOpen(false)}>
    <View style={{flex:1,backgroundColor:theme.overlay,alignItems:'center',justifyContent:'center',padding:16}}>

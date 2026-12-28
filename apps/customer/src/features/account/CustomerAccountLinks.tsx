@@ -1,7 +1,7 @@
 import type {ReactNode} from 'react';
 import {AccountMenuRow,Body,Stack} from '@bthwani/ui/components';
 
-export type AccountDestination='orders'|'subscriptions'|'addresses'|'wallet'|'support'|'appearance'|'security'|'favorites'|'savedLists'|'parcels'|'rides'|'shopping';
+export type AccountDestination='orders'|'subscriptions'|'addresses'|'wallet'|'support'|'appearance'|'security'|'favorites'|'savedLists'|'parcels'|'rides'|'shopping'|'offerAlerts';
 
 const groups=[
  {label:'الطلبات والخدمات',items:[
@@ -14,6 +14,7 @@ const groups=[
  {label:'التسوق',items:[
   {id:'favorites',label:'المفضلة',icon:'heart'},
   {id:'savedLists',label:'قوائم التسوق',icon:'list'},
+  {id:'offerAlerts',label:'تنبيهات المنتجات',icon:'bell'},
   {id:'wallet',label:'رصيدي',icon:'credit-card'},
   {id:'addresses',label:'إدارة العناوين',icon:'map-pin'},
  ]},

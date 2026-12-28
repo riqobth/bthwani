@@ -42,6 +42,16 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 	client := &http.Client{Transport: transport, Timeout: 2 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	a := newAPI(db, config.identity.String(), client)
+	alertsCtx, stopAlerts := context.WithCancel(stop)
+	alertsDone := make(chan struct{})
+	go func() {
+		defer close(alertsDone)
+		a.Notifications.RunOfferAlertReconciliation(alertsCtx)
+	}()
+	defer func() {
+		stopAlerts()
+		<-alertsDone
+	}()
 	if config.paymentProvider != nil {
 		a.Finance.ConfigureSyntheticPaymentProvider(config.paymentProvider.String(), config.paymentToken, client)
 		a.Finance.ConfigureSyntheticPayoutToken(config.payoutToken)

@@ -333,13 +333,14 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
  function returnToDiscovery(){
   if(fromProductSearch&&router.canGoBack())router.back();
   else if(from==='discovery'&&openedDiscoveryStore===Number(shop)&&router.canGoBack())router.back();
+  else if(from==='offer-alerts')router.replace({pathname:'/',params:{account:'1',accountSection:'offerAlerts'}});
   else if(from==='saved-carts')router.canGoBack()?router.back():router.replace({pathname:'/',params:{cart:'1'}});
   else if(from==='discovery')router.replace({pathname:'/',params:{browse:'1'}});
   else if(from==='banner-offers')router.replace({pathname:'/',params:{bannerOffers:'1',...(bannerPageCursor?{bannerCursor:String(bannerPageCursor)}:{})}});
   else if(from==='campaigns')router.replace({pathname:'/',params:{campaigns:'1',...(cursor?{campaignCursor:String(cursor)}:{})}});
   else router.replace('/');
  }
- const storeBackLabel=from==='saved-carts'?'العودة إلى سلاتي':fromProductSearch?'العودة إلى نتائج المنتجات':from==='discovery'?'العودة إلى المتاجر':from==='banner-offers'?'العودة إلى اللافتات':from==='campaigns'?'العودة إلى العروض':currentReview?'العودة إلى مراجعة السلال':'كل المتاجر';
+ const storeBackLabel=from==='offer-alerts'?'العودة إلى تنبيهات المنتجات':from==='saved-carts'?'العودة إلى سلاتي':fromProductSearch?'العودة إلى نتائج المنتجات':from==='discovery'?'العودة إلى المتاجر':from==='banner-offers'?'العودة إلى اللافتات':from==='campaigns'?'العودة إلى العروض':currentReview?'العودة إلى مراجعة السلال':'كل المتاجر';
  function continueReview(id:number){
   setReviewFlow(value=>value&&value.owner===scope?{...value,selectedStore:id}:value);
   openCanonicalStore(id);

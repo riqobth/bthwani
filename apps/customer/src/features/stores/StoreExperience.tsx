@@ -1,3 +1,4 @@
+import {OfferAlertControl} from '../discovery/OfferAlertControl';
 import {InvoiceFooter,InvoiceFooterContext,type InvoiceAction} from '../checkout/InvoiceFooter';
 import {StoreShare} from '@bthwani/ui/store-share';
 import {MeasuredOffers} from './MeasuredOffers';
@@ -186,7 +187,7 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
  const sectionTitle=collection==='favorites'?'المفضلة':collection==='popular'?'الأكثر طلبًا':
   productCategories.find(({category})=>category.id===categoryId)?.path??'المنتجات المتاحة';
  const storeAppearance=appearance?.id===store.id?appearance.value:undefined;
- const measuredOffers=<MeasuredOffers api={api} store={store} initialCode={initialQuery} initialItem={initialMeasuredItem} busy={busy||locked} canCheckout={canCheckout} signedIn={signedIn} onSubmit={onMeasuredCheckout} onRecover={onMeasuredRecovery}/>;
+ const measuredOffers=<MeasuredOffers api={api} store={store} initialCode={initialQuery} initialItem={initialMeasuredItem} renderOfferAlert={itemId=><OfferAlertControl key={`${String(scope)}:${itemId}`} client={api} session={session} scope={scope} storeId={store.id} itemId={itemId}/>} busy={busy||locked} canCheckout={canCheckout} signedIn={signedIn} onSubmit={onMeasuredCheckout} onRecover={onMeasuredRecovery}/>;
  const visibleImageIds=results.items.map(item=>item.id).join(',');
  useEffect(()=>{
   let live=true;
@@ -266,6 +267,7 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
   {needsLookup&&!inspectedOffer?<Stack gap="xs">
    <Body role="status">{shared==='missing'?'المنتج غير متاح حاليًا.':shared==='failed'?'تعذر تحميل المنتج.':'جارٍ تحميل المنتج…'}</Body>
    {shared==='failed'?<Button onPress={()=>setShared(undefined)}>إعادة تحميل المنتج</Button>:null}
+   {shared==='missing'&&sharedId!==undefined?<OfferAlertControl key={`${String(scope)}:${sharedId}`} client={api} session={session} scope={scope} storeId={store.id} itemId={sharedId}/>:null}
   </Stack>:null}
   {!store.acceptingOrders?<Stack background="warningSurface" radius="card" padding="lg" gap="xs" borderWidth={1} borderColor="border">
    <Body role="alert" color="warning" emphasis="strong">المتجر لا يستقبل طلبات جديدة حاليًا</Body>
@@ -435,6 +437,7 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
         <Button compact variant="secondary" disabled={!!session&&!!scope&&(!offerFavorites.saved||offerFavorites.isPending(inspectedOffer.id))}
          onPress={()=>void toggleFavorite(inspectedOffer.id)}>{offerFavorites.saved?.has(inspectedOffer.id)?'إزالة من المفضلة':'حفظ في المفضلة'}</Button>
        </Row>
+       <OfferAlertControl key={`${String(scope)}:${inspectedOffer.id}`} client={api} session={session} scope={scope} storeId={store.id} itemId={inspectedOffer.id}/>
        </>}
        <StoreProductOptions key={inspectedOffer.id} api={api} storeId={store.id} anchor={inspectedOffer}
         selectionSheet={optionsMode} cart={cart} busy={busy} locked={locked} onChange={onChange} onReview={onReview} onRemove={onRemove}/>

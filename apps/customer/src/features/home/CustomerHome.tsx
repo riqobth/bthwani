@@ -1,3 +1,4 @@
+import {CustomerOfferAlerts} from '../discovery/CustomerOfferAlerts';
 import type {
 ActiveServiceArea,
 CustomerAddress,
@@ -108,7 +109,7 @@ export default function Customer() {
   const page=id!==undefined?'browse':savedLists==='1'?(from==='cart'?'cart':'account'):account==='1'?'account':orders==='1'?'orders':subscriptions==='1'?'subscriptions':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'home';
   const showOrders=page==='orders';
   const showSubscriptions=page==='subscriptions';
-  const accountPanel=page==='account'&&(accountSection==='addresses'||accountSection==='wallet'||accountSection==='security')?accountSection:null;
+  const accountPanel=page==='account'&&(accountSection==='addresses'||accountSection==='wallet'||accountSection==='security'||accountSection==='offerAlerts')?accountSection:null;
   function openAccountDestination(destination:AccountDestination){
     if(destination==='orders')router.push({pathname:'/',params:{orders:'1'}});
     else if(destination==='subscriptions')router.push({pathname:'/',params:{subscriptions:'1'}});
@@ -170,7 +171,7 @@ export default function Customer() {
           savedAddresses={scope ? (rows?.[0]?.addresses ?? []) : []}
         />
       )}
-      load={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||(account==='1'&&accountPanel!=='addresses'&&accountPanel!=='wallet')?loadVerifiedWorkspace:loadCustomer}
+      load={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||(account==='1'&&accountPanel!=='addresses'&&accountPanel!=='wallet'&&accountPanel!=='offerAlerts')?loadVerifiedWorkspace:loadCustomer}
       onLogout={onLogout}
       render={(rows, send, busy, commit, reader) =>
         showSubscriptions?<CustomerDeliverySubscriptions key={reader.scope??"guest"} client={reader.client} session={reader.scope?reader.session:undefined}/>:parcels!==undefined||rides!==undefined?(
@@ -188,6 +189,7 @@ export default function Customer() {
             return {scope:reader.scope??'',cursors:typeof update==='function'?update(cursors):update};
           })}
           onReceipt={openOrderReceipt} send={send} busy={busy} book={draftBook} scope={reader.scope}/><OrderQualificationPanel key={'qualification:'+reader.scope} client={reader.client} session={reader.session}/></Stack>:null):
+        accountPanel==='offerAlerts'?(reader.scope?<CustomerOfferAlerts key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope}/>:null):
         account!=='1'?null:!accountPanel?(
           <CustomerAccountLinks onOpen={openAccountDestination} appearanceContent={<AccountAppearanceRow/>}/>
         ):(

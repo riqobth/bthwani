@@ -4,7 +4,7 @@ import {
 } from '@bthwani/api-client';
 import {Banner,Body,Button,Field,Row,Stack} from '@bthwani/ui/components';
 import {uuid} from 'expo';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {appendMeasuredPage,hasNextMeasuredPage} from '../discovery/products/measured-pagination';
 import {acceptsOrders} from '../discovery/stores/store-search';
 import {centralMeasuredPickup,currentMeasuredPickup,defaultMeasuredPickup,measuredPickupSelection,type MeasuredPickup} from './measured-pickup';
@@ -16,8 +16,8 @@ type Reader={
 
 // Measured requests use their own reviewed pickup. They never enter a cart
 // whose quantities describe discrete items.
-export function MeasuredOffers({api,store,initialCode,initialItem,busy,canCheckout,signedIn,onSubmit,onRecover}:{
- api:Reader;store:PublishedStore;initialCode?:string;initialItem?:number;busy:boolean;canCheckout:boolean;signedIn:boolean;
+export function MeasuredOffers({api,store,initialCode,initialItem,busy,canCheckout,signedIn,onSubmit,onRecover,renderOfferAlert}:{
+ api:Reader;store:PublishedStore;initialCode?:string;initialItem?:number;renderOfferAlert?:(itemId:number)=>ReactNode;busy:boolean;canCheckout:boolean;signedIn:boolean;
  onSubmit:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string)=>boolean;
  onRecover:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string)=>void;
 }){
@@ -114,12 +114,14 @@ export function MeasuredOffers({api,store,initialCode,initialItem,busy,canChecko
     <Button variant="secondary" disabled={busy} onPress={()=>rows?.length?void more():setRetry(v=>v+1)}>إعادة تحميل العروض</Button>
    </Banner>:null}
    {rows?.length===0?<Body color="muted">لا توجد عروض بالقياس المتغير حاليًا.</Body>:null}
+   {initialItem&&rows?.length===0&&!failed?renderOfferAlert?.(initialItem):null}
    {rows?.map(row=><Button key={row.itemId} selected={selected===row.itemId}
     variant={selected===row.itemId?'tonal':'ghost'} disabled={busy||!!submitted}
     onPress={()=>choose(row.itemId)}>{row.title} · {formatMoney(row.rateMinor,row.currency)} لكل 1 {row.kind==='mass'?'كغ':row.kind==='volume'?'لتر':'متر'}</Button>)}
    {!initialItem&&rows&&hasMore?<Button variant="secondary" disabled={loading||busy||!!submitted} onPress={()=>void more()}>تحميل المزيد</Button>:null}
    {offer?<Stack gap="sm">
     <Body emphasis="strong">{offer.title}</Body>
+    {renderOfferAlert?.(offer.itemId)}
     <Body color="muted">اختر موقع الاستلام والمقدار المطلوب. يُحسب السعر دون تقريب.</Body>
     <Row gap="sm" flexWrap="wrap">
      <Button selected={pickup?.type==='central'&&pickupCurrent} variant={pickup?.type==='central'&&pickupCurrent?'tonal':'secondary'} disabled={busy||!!submitted||!offer.centralPickup}
