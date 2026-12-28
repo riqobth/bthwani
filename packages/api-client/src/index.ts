@@ -91,6 +91,8 @@ import { marketingOperations } from "./domains/promotions/marketing";
 import { storeReviewOperations } from "./domains/discovery/store-reviews";
 import { storeStaffOperations } from "./domains/identity/store-staff";
 import { supportOperations } from "./domains/support/support";
+import {supportResponsibilityOperations} from "./domains/support/responsibility";
+export type {SupportResponsibilityEvidence,SupportResponsibilityReview,SupportResponsibilityPage,SupportResponsibilityCommand,SupportResponsibilityQueue,ResponsibilityProposal} from "./domains/support/responsibility";
 import { storesOperations } from "./domains/merchants/stores";
 import { applicationAppearanceOperations } from "./domains/appearance/application-appearance";
 export type {AppearanceApp,ApplicationAppearance,ApplicationAppearanceState,PersonalAppearance,StoreDefaultsState,StoreDefaultsChange} from "./domains/appearance/application-appearance";
@@ -168,6 +170,7 @@ export function productClient(
     ...gtinOperations(context),
     ...catalogImageOperations(context),
     ...supportOperations(context),
+    ...supportResponsibilityOperations(context),
     ...storeReviewOperations(context),
     ...storeStaffOperations(context),
     ...checkoutOperations(context),

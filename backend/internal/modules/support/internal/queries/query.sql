@@ -39,3 +39,11 @@ SELECT support.operator_order_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id)
 -- name: ContactDeliveryArrival :one
 SELECT support.contact_delivery_arrival(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
  sqlc.arg(request_id)::uuid,sqlc.arg(message)::text)::jsonb AS result;
+
+-- name: ReadResponsibility :one
+SELECT support.read_responsibility(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.narg(before_revision)::bigint)::jsonb AS result;
+-- name: WriteResponsibility :one
+SELECT support.write_responsibility(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(request_key)::uuid,
+ sqlc.arg(expected)::bigint,sqlc.arg(version)::text,sqlc.arg(proposal)::text,sqlc.arg(reason)::text,sqlc.arg(referred)::boolean)::jsonb AS result;
+-- name: ResponsibilityQueue :one
+SELECT support.responsibility_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS result;

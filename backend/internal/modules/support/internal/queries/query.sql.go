@@ -255,6 +255,23 @@ func (q *Queries) ReadNotification(ctx context.Context, arg ReadNotificationPara
 	return result, err
 }
 
+const readResponsibility = `-- name: ReadResponsibility :one
+SELECT support.read_responsibility($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
+`
+
+type ReadResponsibilityParams struct {
+	Subject        pgtype.UUID
+	Target         int64
+	BeforeRevision pgtype.Int8
+}
+
+func (q *Queries) ReadResponsibility(ctx context.Context, arg ReadResponsibilityParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readResponsibility, arg.Subject, arg.Target, arg.BeforeRevision)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const replyCase = `-- name: ReplyCase :one
 SELECT support.reply($1::uuid,$2::boolean,$3::bigint,
  $4::uuid,$5::text)::jsonb AS result
@@ -298,6 +315,22 @@ func (q *Queries) ResolveCase(ctx context.Context, arg ResolveCaseParams) ([]byt
 	return result, err
 }
 
+const responsibilityQueue = `-- name: ResponsibilityQueue :one
+SELECT support.responsibility_queue($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ResponsibilityQueueParams struct {
+	Subject  pgtype.UUID
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) ResponsibilityQueue(ctx context.Context, arg ResponsibilityQueueParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, responsibilityQueue, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const unreadNotifications = `-- name: UnreadNotifications :one
 SELECT support.unread_notifications($1::uuid,$2::bigint)::jsonb AS result
 `
@@ -309,6 +342,38 @@ type UnreadNotificationsParams struct {
 
 func (q *Queries) UnreadNotifications(ctx context.Context, arg UnreadNotificationsParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, unreadNotifications, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const writeResponsibility = `-- name: WriteResponsibility :one
+SELECT support.write_responsibility($1::uuid,$2::bigint,$3::uuid,
+ $4::bigint,$5::text,$6::text,$7::text,$8::boolean)::jsonb AS result
+`
+
+type WriteResponsibilityParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	RequestKey pgtype.UUID
+	Expected   int64
+	Version    string
+	Proposal   string
+	Reason     string
+	Referred   bool
+}
+
+func (q *Queries) WriteResponsibility(ctx context.Context, arg WriteResponsibilityParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, writeResponsibility,
+		arg.Subject,
+		arg.Target,
+		arg.RequestKey,
+		arg.Expected,
+		arg.Version,
+		arg.Proposal,
+		arg.Reason,
+		arg.Referred,
+	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

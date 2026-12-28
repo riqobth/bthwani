@@ -1,0 +1,365 @@
+{
+  "info": {
+    "name": "BTHWANI Support responsibility review",
+    "description": "Local synthetic Operator with the Finance preview approver grant and an existing case. Supply loopback apiUrl and identityUrl, loginIdentifier, loginPassword and caseId. Records an internal review. Run with --report-events=false.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for(const key of ['apiUrl','identityUrl']){",
+          "  if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get(key)||'')){",
+          "    pm.execution.skipRequest();throw new Error('Loopback origins required');",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Start local login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic Operator",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{loginIdentifier}}\",\"password\":\"{{loginPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('sessionToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bind Operator account",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Account scope present',()=>pm.expect(pm.response.headers.get('X-Merchant-Context')).to.match(/^[a-f0-9]{64}$/));",
+              "pm.collectionVariables.set('accountScope',pm.response.headers.get('X-Merchant-Context'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject anonymous review",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/operator/support/cases/{{caseId}}/responsibility",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401',()=>pm.response.to.have.status(401));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read current evidence",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/operator/support/cases/{{caseId}}/responsibility",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "const p=pm.response.json();",
+              "pm.test('Scoped evidence',()=>{pm.expect(p.caseId).to.eql(Number(pm.variables.get('caseId')));pm.expect(p.evidenceVersion).to.match(/^[a-f0-9]{64}$/);pm.expect(p.evidence.commerce.order.id).to.eql(p.orderId);pm.expect(JSON.stringify(p.evidence)).not.to.include('handoff_code');});",
+              "const c={requestId:pm.variables.replaceIn('{{$guid}}'),expectedRevision:p.currentRevision,evidenceVersion:p.evidenceVersion,proposal:'unresolved',reason:'Synthetic evidence review',referred:true};",
+              "pm.collectionVariables.set('command',JSON.stringify(c));pm.collectionVariables.set('expected',c.expectedRevision);",
+              "pm.collectionVariables.set('changed',JSON.stringify({...c,reason:'Changed request'}));",
+              "pm.collectionVariables.set('stale',JSON.stringify({...c,requestId:pm.variables.replaceIn('{{$guid}}')}));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Record internal review",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/operator/support/cases/{{caseId}}/responsibility",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{command}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "const p=pm.response.json();pm.test('Recorded revision',()=>{pm.expect(p.revision).to.eql(Number(pm.collectionVariables.get('expected'))+1);pm.expect(p.referred).to.eql(true);});",
+              "pm.collectionVariables.set('reviewId',p.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay recorded review",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/operator/support/cases/{{caseId}}/responsibility",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{command}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.test('Same review',()=>pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('reviewId'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject changed request identity",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/operator/support/cases/{{caseId}}/responsibility",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{changed}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409',()=>pm.response.to.have.status(409));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject stale revision",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/operator/support/cases/{{caseId}}/responsibility",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{stale}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409',()=>pm.response.to.have.status(409));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read authorized Finance handoff",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/operator/support/responsibility-queue",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.test('Referral present without private reason',()=>{const p=pm.response.json();pm.expect(p.items.some(x=>x.id===Number(pm.collectionVariables.get('reviewId')))).to.eql(true);pm.expect(p.items.every(x=>!Object.hasOwn(x,'reason'))).to.eql(true);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read review history",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/operator/support/cases/{{caseId}}/responsibility",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.test('Latest review retained',()=>pm.expect(pm.response.json().items[0].id).to.eql(Number(pm.collectionVariables.get('reviewId'))));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

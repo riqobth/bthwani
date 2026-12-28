@@ -1,11 +1,13 @@
 import {formatProductDateTime} from '@bthwani/ui/shared/product-date-time';
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Input,Space,Typography,Popconfirm,Tag} from 'antd';
-import {isDefiniteWriteRejection, ServiceError,parseIntegerInput,validOrderMessageBody,type productClient,type Session,type SupportCaseList,type SupportCasePage} from '@bthwani/api-client';
+import {isDefiniteWriteRejection, ServiceError,parseIntegerInput,validOrderMessageBody,type productClient,type Session,type SupportCaseList,type SupportCasePage,type SupportResponsibilityCommand} from '@bthwani/api-client';
 
 import {EscalationPanel} from './EscalationPanel';
 import {MessageValidation} from './MessageValidation';
 import {InternalNotes} from './InternalNotes';
+import {ResponsibilityPanel} from './ResponsibilityPanel';
+import {ResponsibilityQueue} from './ResponsibilityQueue';
 import {matchesSearch} from '@bthwani/ui/shared/search-text';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
@@ -28,6 +30,7 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
  const [busy,setBusy]=useState(false);
  const pending=useRef(new Map<number,{requestId:string;body:string}>());
  const escalations=useRef(new Map<number,{requestId:string;reason:string}>());
+ const responsibilityPending=useRef(new Map<number,SupportResponsibilityCommand>());
  const notePending=useRef(new Map<number,{requestId:string;body:string}>());
  const [locked,setLocked]=useState(false);
  const writing=useRef(false);
@@ -146,6 +149,9 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
    {[...detail.items].reverse().map(m=><Card className="operator-message" size="small" key={m.id} title={m.role==='customer'?'العميل':'المشغل'} extra={<Typography.Text type="secondary">{formatProductDateTime(m.createdAt)}</Typography.Text>}>{m.body}</Card>)}
    <EscalationPanel key={'escalation-'+detail.case.id} client={client} session={session} id={detail.case.id} open={detail.case.state==='open'}
     pending={escalations.current} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+   <ResponsibilityPanel key={'responsibility-'+detail.case.id} client={client} session={session} id={detail.case.id}
+    orderId={detail.case.orderId} itemId={detail.case.warrantyItemId??null} pending={responsibilityPending.current}
+    onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
    <InternalNotes key={detail.case.id} client={client} session={session} id={detail.case.id} open={detail.case.state==='open'}
     pending={notePending.current} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
    {detail.case.state==='open'?<><Input.TextArea aria-label="الرد" value={body} disabled={busy||locked||resolutionLocked} onChange={e=>setBody(e.target.value)}/>
@@ -158,13 +164,14 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
     <MessageValidation value={explanation}/>
     <Popconfirm title="حل الحالة وإيقاف الردود؟" onConfirm={()=>void resolve()}><Button disabled={busy||locked||!validOrderMessageBody(explanation.trim())}>{resolutionLocked?'إعادة محاولة الحل':'حل الحالة'}</Button></Popconfirm></>:null}
   </>:!error?'جارٍ التحميل…':null:
-  list?visibleCases?.length?<div className="operator-case-list">
+  <><ResponsibilityQueue client={client} session={session} onOpenCase={select} onUnauthorized={onUnauthorized}/>
+  {list?visibleCases?.length?<div className="operator-case-list">
    <div className="operator-case-head"><span>الحالة</span><span>الطلب</span><span>الإجراء</span></div>
    {visibleCases.map(c=><div className="operator-case-row" key={c.id}>
     <div><Typography.Text strong>{c.subject}</Typography.Text><div><Typography.Text type="secondary">حالة #{c.id}</Typography.Text></div></div>
     <div><Button type="link" onClick={()=>onOpenOrder(c.orderId)}>طلب #{c.orderId}</Button><div><Tag color={c.state==='open'?'warning':'success'}>{c.state==='open'?'مفتوحة':'محلولة'}</Tag></div></div>
     <Button disabled={busy} onClick={()=>select(c.id)}>عرض التفاصيل</Button>
    </div>)}
-  </div>:<Typography.Text type="secondary">{query.trim()?'لا توجد حالات مطابقة في هذه الصفحة.':'لا توجد حالات دعم ضمن هذا التصنيف.'}</Typography.Text>:!error?'جارٍ التحميل…':null}
+  </div>:<Typography.Text type="secondary">{query.trim()?'لا توجد حالات مطابقة في هذه الصفحة.':'لا توجد حالات دعم ضمن هذا التصنيف.'}</Typography.Text>:!error?'جارٍ التحميل…':null}</>}
  </Space></Card>;
 }

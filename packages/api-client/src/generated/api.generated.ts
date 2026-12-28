@@ -4,6 +4,38 @@
  */
 
 export interface paths {
+    "/operator/support/cases/{id}/responsibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReadOperatorSupportResponsibility"];
+        put?: never;
+        post: operations["RecordOperatorSupportResponsibility"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/support/responsibility-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOperatorSupportResponsibilityQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stores/{id}/catalogue/variants/{variantId}/image": {
         parameters: {
             query?: never;
@@ -6968,6 +7000,135 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        SupportResponsibilityOrder: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            storeId: number;
+            /** @enum {string} */
+            status: "pending" | "accepted" | "ready" | "completed" | "cancelled" | "rejected";
+            method: string | null;
+            source: string | null;
+            /** Format: int64 */
+            revision: number;
+        };
+        SupportResponsibilityReport: {
+            /** @enum {string} */
+            reason: "missing_item" | "wrong_item" | "damaged_item";
+            /** Format: date-time */
+            submittedAt: string;
+            /** Format: date-time */
+            acknowledgedAt: string | null;
+        } | null;
+        SupportResponsibilityReturn: {
+            /** Format: int64 */
+            itemId: number;
+            /** Format: int64 */
+            quantity: number;
+            /** Format: date-time */
+            receivedAt: string;
+            /** Format: int64 */
+            receivedBy: number;
+            condition: string | null;
+            /** Format: date-time */
+            inspectedAt: string | null;
+            /** Format: int64 */
+            inspectedBy: number | null;
+        };
+        SupportResponsibilityCommerce: {
+            order: components["schemas"]["SupportResponsibilityOrder"];
+            report: components["schemas"]["SupportResponsibilityReport"];
+            returns: components["schemas"]["SupportResponsibilityReturn"][];
+            returnsTruncated: boolean;
+        };
+        SupportResponsibilityEvent: {
+            /** Format: int64 */
+            revision: number;
+            /** Format: int64 */
+            actorId: number;
+            action: string;
+            /** Format: date-time */
+            recordedAt: string;
+        };
+        SupportResponsibilityFulfillment: {
+            stage: string | null;
+            /** Format: int64 */
+            captainId: number | null;
+            events: components["schemas"]["SupportResponsibilityEvent"][];
+            eventsTruncated: boolean;
+        };
+        SupportResponsibilityCommission: {
+            /** @enum {string} */
+            source: "missing" | "preview_default" | "preview_configured" | "preview_agreement";
+            /** Format: uuid */
+            agreementId: string | null;
+        };
+        SupportResponsibilityEvidence: {
+            commerce: components["schemas"]["SupportResponsibilityCommerce"];
+            fulfillment: components["schemas"]["SupportResponsibilityFulfillment"];
+            commission: components["schemas"]["SupportResponsibilityCommission"];
+        };
+        SupportResponsibilityReview: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            caseId: number;
+            /** Format: int64 */
+            revision: number;
+            /** Format: int64 */
+            actorId: number;
+            /** @enum {string} */
+            proposal: "unresolved" | "store" | "captain" | "platform";
+            reason: string;
+            referred: boolean;
+            evidenceVersion: string;
+            evidence: components["schemas"]["SupportResponsibilityEvidence"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SupportResponsibilityPage: {
+            /** Format: int64 */
+            caseId: number;
+            /** Format: int64 */
+            orderId: number;
+            /** Format: int64 */
+            itemId: number | null;
+            evidenceVersion: string;
+            evidence: components["schemas"]["SupportResponsibilityEvidence"];
+            /** Format: int64 */
+            currentRevision: number;
+            items: components["schemas"]["SupportResponsibilityReview"][];
+            more: boolean;
+        };
+        SupportResponsibilityCommand: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            expectedRevision: number;
+            evidenceVersion: string;
+            /** @enum {string} */
+            proposal: "unresolved" | "store" | "captain" | "platform";
+            reason: string;
+            referred: boolean;
+        };
+        SupportResponsibilityQueueItem: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            caseId: number;
+            /** Format: int64 */
+            orderId: number;
+            /** Format: int64 */
+            revision: number;
+            /** @enum {string} */
+            proposal: "unresolved" | "store" | "captain" | "platform";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SupportResponsibilityQueue: {
+            items: components["schemas"]["SupportResponsibilityQueueItem"][];
+            more: boolean;
+        };
         OrderQualification: {
             verifiedSuccessfulOrderCount: number;
             requiresReview: boolean;
@@ -12805,6 +12966,261 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    ReadOperatorSupportResponsibility: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Support result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportResponsibilityPage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    RecordOperatorSupportResponsibility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportResponsibilityCommand"];
+            };
+        };
+        responses: {
+            /** @description Support result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportResponsibilityReview"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListOperatorSupportResponsibilityQueue: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Support result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportResponsibilityQueue"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     GetStorePrivateVariantImage: {
         parameters: {
             query?: never;

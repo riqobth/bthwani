@@ -974,6 +974,66 @@ def main():
             sql((FINANCE_TESTS / "mixed_return_evidence_verify.sql").read_text(), "refund_check")
             sql((FINANCE_TESTS / "discounted_refund_seed.sql").read_text(), "refund_check")
             sql((FINANCE_TESTS / "discounted_refund_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/support/testdata/responsibility_verify.sql").read_text(), "refund_check")
+
+            # A repeated review replays once, and competing revisions cannot both commit.
+            support_op = "00000000-0000-4000-8000-000000000101"
+            support_customer = "00000000-0000-4000-8000-000000000102"
+            case_id = int(sql(f"SET ROLE scope_runtime; SELECT support.create_case('{support_customer}',900101,"
+                              "'00000000-0000-4000-8000-000000000410','Concurrent review','Synthetic case',900101)->>'id';",
+                              "refund_check"))
+            evidence_version = sql(f"SET ROLE scope_runtime; SELECT support.read_responsibility('{support_op}',{case_id},NULL)"
+                                   "->>'evidenceVersion';", "refund_check")
+            entries_before = sql("SELECT count(*) FROM finance.journal_entries;", "refund_check")
+
+            def review_request(key, revision):
+                return sql(f"SET ROLE scope_runtime; SELECT support.write_responsibility('{support_op}',{case_id},"
+                           f"'00000000-0000-4000-8000-{key:012}',{revision},'{evidence_version}',"
+                           "'unresolved','Concurrent evidence review',true);", "refund_check")
+
+            review_barrier = Barrier(2)
+
+            def repeat_review(_):
+                review_barrier.wait(timeout=15)
+                return review_request(411, 0)
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                repeated = list(pool.map(repeat_review, range(2)))
+            if repeated[0] != repeated[1] or json.loads(repeated[0])["revision"] != 1:
+                raise RuntimeError("Concurrent support review did not replay")
+            review_barrier = Barrier(2)
+
+            def compete_review(key):
+                review_barrier.wait(timeout=15)
+                return review_request(key, 1)
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                competing = list(pool.map(compete_review, (412, 413)))
+            if competing.count("409") != 1 or json.loads(next(v for v in competing if v != "409"))["revision"] != 2:
+                raise RuntimeError("Concurrent support reviews accepted the same revision")
+            if sql("SELECT count(*) FROM finance.journal_entries;", "refund_check") != entries_before:
+                raise RuntimeError("Support review changed the financial ledger")
+
+            # A source change committed while the review waits must invalidate its evidence.
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                writer = pool.submit(sql, "BEGIN; SET LOCAL application_name='bthwani-review-evidence'; "
+                                     "SELECT id FROM commerce.orders WHERE id=900101 FOR UPDATE; "
+                                     "UPDATE commerce.return_inspections SET condition='inconclusive' "
+                                     "WHERE order_id=900101 AND item_id=900101; SELECT pg_sleep(1.5); COMMIT;",
+                                     "refund_check")
+                deadline = time.monotonic() + 10
+                while sql("SELECT EXISTS(SELECT FROM pg_stat_activity WHERE application_name="
+                          "'bthwani-review-evidence' AND wait_event='PgSleep');", "refund_check") != "t":
+                    if writer.done():
+                        writer.result()
+                        raise RuntimeError("Evidence writer did not retain its lock")
+                    if time.monotonic() >= deadline:
+                        raise RuntimeError("Evidence writer did not acquire its lock")
+                    time.sleep(0.02)
+                stale = review_request(414, 2)
+                writer.result()
+                if stale != "409":
+                    raise RuntimeError("Review accepted evidence changed by a concurrent source writer")
 
             dump = run(["docker", "exec", container, "pg_dump", "-U", "postgres", "-d", "stores", "-Fc"],
                        capture_output=True).stdout

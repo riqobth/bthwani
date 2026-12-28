@@ -40,6 +40,9 @@ func respond[T any](w http.ResponseWriter, raw []byte, err error, valid func(T) 
 	case "400":
 		httpapi.WriteError(w, 400)
 		return
+	case "403":
+		httpapi.WriteError(w, 403)
+		return
 	case "404":
 		httpapi.WriteError(w, 404)
 		return
