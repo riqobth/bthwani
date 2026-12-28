@@ -434,6 +434,7 @@ def main():
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_location_freshness_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_shifts_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/dispatch_radius_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/mobility/testdata/ride_fare_estimate_verify.sql").read_text(), "refund_check")
 
             # Independent connections race to expand the same delivery search ring.
             sql("CREATE DATABASE ring_check TEMPLATE refund_check;")

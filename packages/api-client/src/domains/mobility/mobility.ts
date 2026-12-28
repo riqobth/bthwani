@@ -1,4 +1,5 @@
-import {validAccessAndPins} from '../geography/access-location-validation';
+import { validAccessAndPins } from '../geography/access-location-validation';
+import { rideFareEstimateOperations } from './fare-estimate';
 import { parseAssignedVehicle } from '../fulfillment/assigned-vehicle-validation';
 import { parseServiceHistory, validateHistoryQuery, type HistoryQuery } from "../../validation/service-history";
 import type { ClientContext } from "../../client-context";
@@ -184,5 +185,6 @@ export function mobilityOperations(context: ClientContext) {
         if (!Array.isArray(r.data)) throw new ServiceError(503);
         return r.data.map(parseRide);
       }),
+    ...rideFareEstimateOperations(context),
   };
 }

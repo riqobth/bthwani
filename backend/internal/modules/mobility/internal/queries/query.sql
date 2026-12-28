@@ -56,3 +56,12 @@ SELECT mobility.approve_customer_ride_fare(sqlc.arg(subject)::uuid,sqlc.arg(targ
 -- name: RateCustomerRide :one
 SELECT mobility.rate_customer_ride(sqlc.arg(subject)::uuid,sqlc.arg(target_id)::bigint,
  sqlc.arg(score)::bigint)::jsonb AS ride;
+
+-- name: EstimateRideFare :one
+SELECT mobility.estimate_ride_fare(
+    sqlc.arg(pickup_lat)::double precision,
+    sqlc.arg(pickup_lng)::double precision,
+    sqlc.arg(dropoff_lat)::double precision,
+    sqlc.arg(dropoff_lng)::double precision,
+    sqlc.arg(vehicle_class)::text
+)::jsonb AS result;

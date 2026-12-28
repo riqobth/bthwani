@@ -106,6 +106,37 @@ func (q *Queries) CustomerRideHistory(ctx context.Context, arg CustomerRideHisto
 	return page, err
 }
 
+const estimateRideFare = `-- name: EstimateRideFare :one
+SELECT mobility.estimate_ride_fare(
+    $1::double precision,
+    $2::double precision,
+    $3::double precision,
+    $4::double precision,
+    $5::text
+)::jsonb AS result
+`
+
+type EstimateRideFareParams struct {
+	PickupLat    float64
+	PickupLng    float64
+	DropoffLat   float64
+	DropoffLng   float64
+	VehicleClass string
+}
+
+func (q *Queries) EstimateRideFare(ctx context.Context, arg EstimateRideFareParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, estimateRideFare,
+		arg.PickupLat,
+		arg.PickupLng,
+		arg.DropoffLat,
+		arg.DropoffLng,
+		arg.VehicleClass,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const getRideSubmission = `-- name: GetRideSubmission :one
 SELECT mobility.get_ride_submission($1::uuid,$2::uuid)::jsonb AS ride
 `

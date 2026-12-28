@@ -7636,6 +7636,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rides/fare-estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["EstimateRideFare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -14277,6 +14293,26 @@ export interface components {
             revision: number;
             matchedCaptainCount: number;
             candidates: components["schemas"]["DispatchRadiusCandidate"][];
+        };
+        RideFareEstimate: {
+            /** @enum {string} */
+            vehicleClass: "economy" | "comfort" | "motorcycle";
+            currency: string;
+            distanceKm: number;
+            /** Format: int64 */
+            baseFareMinor: number;
+            /** Format: int64 */
+            perKmRateMinor: number;
+            /** Format: int64 */
+            distanceFareMinor: number;
+            /** Format: int64 */
+            minimumFareMinor: number;
+            minimumApplied: boolean;
+            /** Format: int64 */
+            estimatedTotalMinor: number;
+            isEstimate: boolean;
+            basisSummary: string;
+            disclaimer: string;
         };
     };
     responses: never;
@@ -54294,6 +54330,68 @@ export interface operations {
             };
             /** @description Order not offered or max radius reached */
             409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    EstimateRideFare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    pickupLatitude: number;
+                    pickupLongitude: number;
+                    dropoffLatitude: number;
+                    dropoffLongitude: number;
+                    /** @enum {string} */
+                    vehicleClass?: "economy" | "comfort" | "motorcycle";
+                };
+            };
+        };
+        responses: {
+            /** @description Transparent ride fare estimate breakdown */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RideFareEstimate"];
+                };
+            };
+            /** @description Invalid coordinates or vehicle class */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
                 headers: {
                     "Cache-Control"?: "no-store";
                     [name: string]: unknown;

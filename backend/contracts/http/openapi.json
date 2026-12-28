@@ -64811,6 +64811,140 @@
           }
         }
       }
+    },
+    "/rides/fare-estimate": {
+      "post": {
+        "operationId": "EstimateRideFare",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "pickupLatitude",
+                  "pickupLongitude",
+                  "dropoffLatitude",
+                  "dropoffLongitude"
+                ],
+                "properties": {
+                  "pickupLatitude": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "pickupLongitude": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "dropoffLatitude": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "dropoffLongitude": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "vehicleClass": {
+                    "type": "string",
+                    "enum": [
+                      "economy",
+                      "comfort",
+                      "motorcycle"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Transparent ride fare estimate breakdown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RideFareEstimate"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid coordinates or vehicle class",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -90798,6 +90932,79 @@
             "items": {
               "$ref": "#/components/schemas/DispatchRadiusCandidate"
             }
+          }
+        }
+      },
+      "RideFareEstimate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "vehicleClass",
+          "currency",
+          "distanceKm",
+          "baseFareMinor",
+          "perKmRateMinor",
+          "distanceFareMinor",
+          "minimumFareMinor",
+          "minimumApplied",
+          "estimatedTotalMinor",
+          "isEstimate",
+          "basisSummary",
+          "disclaimer"
+        ],
+        "properties": {
+          "vehicleClass": {
+            "type": "string",
+            "enum": [
+              "economy",
+              "comfort",
+              "motorcycle"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "distanceKm": {
+            "type": "number",
+            "minimum": 0
+          },
+          "baseFareMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "perKmRateMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "distanceFareMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "minimumFareMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "minimumApplied": {
+            "type": "boolean"
+          },
+          "estimatedTotalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "isEstimate": {
+            "type": "boolean"
+          },
+          "basisSummary": {
+            "type": "string"
+          },
+          "disclaimer": {
+            "type": "string"
           }
         }
       }

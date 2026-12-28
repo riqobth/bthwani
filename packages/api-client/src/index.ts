@@ -342,6 +342,12 @@ export type {
   ExpandDispatchRadiusInput,
 } from './domains/fulfillment/dispatch-radius';
 
+export { parseRideFareEstimate } from './domains/mobility/fare-estimate';
+export type {
+  RideFareEstimate,
+  EstimateRideFareInput,
+} from './domains/mobility/fare-estimate';
+
 export {
   parseDraftOrder,
   parseConfirmDraftOrderResult,
