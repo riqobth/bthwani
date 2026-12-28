@@ -419,6 +419,7 @@ def main():
             sql((ROOT / "backend/internal/modules/commerce/testdata/store_policy_snapshot_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/support/testdata/order_cases_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/support/testdata/product_reports_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/catalog/testdata/offer_allergens_verify.sql").read_text(), "refund_check")
 
             # Independent connections compete for the same report and review.
             sql("CREATE DATABASE product_report_check TEMPLATE refund_check;")
@@ -463,6 +464,50 @@ def main():
                 "VALUES ('00000000-0000-4000-8000-000000902002',902002); "
                 "INSERT INTO identity.store_access_grants(person_id,store_id) VALUES (902002,902002);",
                 "refund_check")
+            sql("CREATE DATABASE allergen_check TEMPLATE refund_check;")
+            allergen_actor = "00000000-0000-4000-8000-000000902002"
+            allergen_version = sql(
+                f"SELECT catalog.owner_offer_allergens('{allergen_actor}',902002,902002)->>'identityVersion';",
+                "allergen_check")
+            allergen_value = '{"contains":["Milk"],"mayContain":["Nuts"]}'
+            def save_allergen(key, expected):
+                return json.loads(sql(
+                    f"SELECT catalog.save_offer_allergens('{allergen_actor}',902002,902002,'{key}',"
+                    f"{expected},'{allergen_version}','{allergen_value}');", "allergen_check"))
+            allergen_barrier = Barrier(2)
+            def replay_allergen(_):
+                allergen_barrier.wait(timeout=15)
+                return save_allergen("00000000-0000-4000-8000-000000983001", 0)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                allergen_replays = list(pool.map(replay_allergen, [0, 1]))
+            if allergen_replays[0] != allergen_replays[1] or not isinstance(allergen_replays[0], dict):
+                raise RuntimeError("Concurrent allergen replay failed")
+            allergen_barrier = Barrier(2)
+            def compete_allergen(index):
+                allergen_barrier.wait(timeout=15)
+                return save_allergen(f"00000000-0000-4000-8000-{983010 + index:012d}", 1)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                allergen_results = list(pool.map(compete_allergen, [0, 1]))
+            if sum(isinstance(result, dict) for result in allergen_results) != 1 or 409 not in allergen_results:
+                raise RuntimeError("Concurrent allergen edits did not conflict")
+            if sql("SELECT count(*) FROM catalog.offer_allergen_declarations;", "allergen_check") != "2":
+                raise RuntimeError("Concurrent allergen edits duplicated history")
+            def change_allergen_identity():
+                sql("BEGIN; UPDATE catalog.products SET title='Concurrent item',revision=revision+1 WHERE id=902003; "
+                    "SELECT pg_advisory_lock(910399); SELECT pg_sleep(2); COMMIT;", "allergen_check")
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                writer = pool.submit(change_allergen_identity)
+                deadline = time.monotonic() + 12
+                while sql("SELECT pg_try_advisory_xact_lock(910399);", "allergen_check") != "f":
+                    if time.monotonic() >= deadline:
+                        raise RuntimeError("Allergen identity writer did not acquire its lock")
+                    time.sleep(0.05)
+                if save_allergen("00000000-0000-4000-8000-000000983020", 2) != 409:
+                    raise RuntimeError("Allergen save ignored an in-flight identity change")
+                writer.result(timeout=15)
+            if sql("SELECT catalog.public_offer_allergens(902002,902002)->'declaration';", "allergen_check") != "null":
+                raise RuntimeError("Changed allergen identity remained public")
+            sql("DROP DATABASE allergen_check;")
             # Checkout waits for an in-flight publication before capturing its version.
             def wait_for_policy_writer():
                 deadline = time.monotonic() + 12

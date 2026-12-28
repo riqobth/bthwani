@@ -357,6 +357,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/items/{itemId}/allergens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStoreOfferAllergens"];
+        put: operations["SaveStoreOfferAllergens"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stores/{id}/items/{itemId}": {
         parameters: {
             query?: never;
@@ -2042,6 +2058,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["ListPublicCatalogImages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/stores/{id}/items/{itemId}/allergens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPublicOfferAllergens"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8679,6 +8711,68 @@ export interface components {
             items: components["schemas"]["ProductReportEntry"][];
             more: boolean;
         };
+        AllergenDeclaration: {
+            contains: string[];
+            mayContain: string[];
+        };
+        OfferAllergenReceipt: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            identityVersion: string;
+            /** Format: int64 */
+            revision: number;
+            declaration: components["schemas"]["AllergenDeclaration"] | null;
+        };
+        OfferAllergenIdentity: {
+            /** Format: int64 */
+            productId: number;
+            /** Format: int64 */
+            variantId: number;
+            title: string;
+            label: string;
+            unit: string;
+        };
+        OfferAllergenState: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            identityVersion: string;
+            /** Format: int64 */
+            revision: number;
+            declaration: components["schemas"]["AllergenDeclaration"] | null;
+            stale: boolean;
+            identity: components["schemas"]["OfferAllergenIdentity"];
+        };
+        SaveOfferAllergensInput: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            expectedRevision: number;
+            identityVersion: string;
+            declaration: components["schemas"]["AllergenDeclaration"] | null;
+        };
+        FixedOfferAllergenDetail: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "fixed";
+            offer: components["schemas"]["PublicCatalogItem"];
+            declaration: components["schemas"]["AllergenDeclaration"] | null;
+        };
+        MeasuredOfferAllergenDetail: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "measured";
+            offer: components["schemas"]["VariableOffer"];
+            declaration: components["schemas"]["AllergenDeclaration"] | null;
+        };
+        PublicOfferAllergenDetail: components["schemas"]["FixedOfferAllergenDetail"] | components["schemas"]["MeasuredOfferAllergenDetail"];
         ProductReportCreate: {
             /** Format: int64 */
             offerId: number;
@@ -14985,6 +15079,174 @@ export interface operations {
                 };
             };
             /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetStoreOfferAllergens: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Opaque identity context for matching in-memory requests after focus changes. Never authorizes access. */
+                "X-Merchant-Context"?: string;
+            };
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferAllergenState"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Identity is not linked or the session context is invalid */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    SaveStoreOfferAllergens: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Opaque identity context for matching in-memory requests after focus changes. Never authorizes access. */
+                "X-Merchant-Context"?: string;
+            };
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveOfferAllergensInput"];
+            };
+        };
+        responses: {
+            /** @description Result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferAllergenReceipt"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Identity is not linked or the session context is invalid */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
             503: {
                 headers: {
                     "Cache-Control"?: "no-store";
@@ -24015,6 +24277,60 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    GetPublicOfferAllergens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicOfferAllergenDetail"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
         };
     };

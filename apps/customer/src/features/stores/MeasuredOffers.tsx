@@ -1,3 +1,4 @@
+import {AllergenDisclosure,AllergenReadStatus,useOfferAllergens} from './OfferAllergens';
 import {ProductReportButton} from '../support/ProductReportButton';
 import {
  formatMoney,measurementBase,measurementInput,measurementUnit,reviewedMeasurement,
@@ -53,7 +54,9 @@ export function MeasuredOffers({policies,api,store,initialCode,initialItem,busy,
   });
   return ()=>{generation.current++};
  },[api,store.id,initialCode,initialItem,open,retry]);
- const offer=rows?.find(row=>row.itemId===selected);
+ const listedOffer=rows?.find(row=>row.itemId===selected);
+ const allergenRead=useOfferAllergens(api,store.id,open&&listedOffer?listedOffer.itemId:null);
+ const offer=allergenRead.detail?.kind==='measured'?allergenRead.detail.offer:listedOffer;
  const paymentKey=offer?store.id+':'+offer.currency:null;
  // biome-ignore lint/correctness/useExhaustiveDependencies: paymentRetry explicitly repeats a failed read.
  useEffect(()=>{
@@ -120,6 +123,9 @@ export function MeasuredOffers({policies,api,store,initialCode,initialItem,busy,
    {!initialItem&&rows&&hasMore?<Button variant="secondary" disabled={loading||busy||!!submitted} onPress={()=>void more()}>تحميل المزيد</Button>:null}
    {offer?<Stack gap="sm">
     <Body emphasis="strong">{offer.title}</Body>
+    {allergenRead.detail?.kind==='measured'?<AllergenDisclosure declaration={allergenRead.detail.declaration}/>:
+     allergenRead.detail?<Body role="alert" color="warning">تغيّر نوع العرض. أعد تحميل العروض.</Body>:
+     <AllergenReadStatus failed={allergenRead.failed} retry={allergenRead.retry}/>}
     {renderOfferAlert?.(offer.itemId)}
     <ProductReportButton storeId={store.id} offerId={offer.itemId}/>
     <Body color="muted">اختر موقع الاستلام والمقدار المطلوب. يُحسب السعر دون تقريب.</Body>

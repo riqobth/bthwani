@@ -1,3 +1,4 @@
+import {OptionAllergens} from './OfferAllergens';
 import {ProductReportButton} from '../support/ProductReportButton';
 import {useEffect,useRef,useState} from 'react';
 import {View} from 'react-native';
@@ -68,6 +69,7 @@ export function StoreProductOptions({api,storeId,anchor,cart,busy,locked,selecti
     </Row>:<Button compact variant="primary" disabled={disabled} onPress={()=>onChange(offer,1)}>إضافة للسلة</Button>}
     {line?<Button compact variant="ghost" disabled={busy||locked} onPress={()=>onRemove(offer.id)}>إزالة من السلة</Button>:null}
     {selectionSheet||offer.id!==anchor.id?<ProductReportButton storeId={storeId} offerId={offer.id}/>:null}
+    {(selectionSheet||offer.id!==anchor.id)?<OptionAllergens api={api} store={storeId} offer={offer} onReload={()=>void load(0)}/>:null}
    </Stack>;
    return selectionSheet?
     <Row key={offer.id} testID={`store-product-option-${offer.id}`} alignItems="center" flexWrap="wrap" gap="sm" padding="sm" borderTopWidth={1} borderColor="border">

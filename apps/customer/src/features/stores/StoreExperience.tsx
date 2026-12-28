@@ -1,3 +1,4 @@
+import {AllergenDisclosure,AllergenReadStatus,useOfferAllergens} from './OfferAllergens';
 import {ProductReportButton} from '../support/ProductReportButton';
 import type {useStorePolicyReview} from '../checkout/StorePolicyReview';
 import {OfferAlertControl} from '../discovery/OfferAlertControl';
@@ -92,7 +93,9 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
  const [failedModalImage,setFailedModalImage]=useState<string>();
  const [imageExpanded,setImageExpanded]=useState(false);
  const [searchResult,setSearchResult]=useState<{storeId:number;query:string;rows:Offer[]}|null>(null);
- const inspectedOffer=inspectedId!==null?(offers.find(o=>o.id===inspectedId)??searchResult?.rows.find(o=>o.id===inspectedId)??collectionRead.rows.find(o=>o.id===inspectedId)??(typeof shared==='object'&&shared.id===inspectedId?shared:undefined)):undefined;
+ const listedOffer=inspectedId!==null?(offers.find(o=>o.id===inspectedId)??searchResult?.rows.find(o=>o.id===inspectedId)??collectionRead.rows.find(o=>o.id===inspectedId)??(typeof shared==='object'&&shared.id===inspectedId?shared:undefined)):undefined;
+ const allergenRead=useOfferAllergens(api,store.id,listedOffer&&!optionsMode&&!searchOpen?listedOffer.id:null);
+ const inspectedOffer=allergenRead.detail?.kind==='fixed'?allergenRead.detail.offer:listedOffer;
  const [pageBusy,setPageBusy]=useState(false);
  const [pageFailure,setPageFailure]=useState<{kind:'next'}|{kind:'order';value:OfferOrder}|{kind:'category';id:number}|null>(null);
  useEffect(()=>{
@@ -436,6 +439,9 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
          {inspectedOffer.comparisonPrice?<Body color="muted">{formatComparisonPrice(inspectedOffer.comparisonPrice,inspectedOffer.currency)}</Body>:null}
         </Stack>
        </Stack>
+       {allergenRead.detail?.kind==='fixed'?<AllergenDisclosure declaration={allergenRead.detail.declaration}/>:
+        allergenRead.detail?<Body role="alert" color="warning">تغيّر نوع العرض. أغلق التفاصيل وافتح العرض الحالي.</Body>:
+        <AllergenReadStatus failed={allergenRead.failed} retry={allergenRead.retry}/>}
        <Row gap="sm" flexWrap="wrap">
         <StoreShare key={inspectedOffer.id} storeId={store.id} itemId={inspectedOffer.id}/>
         <Button compact variant="secondary" disabled={!!session&&!!scope&&(!offerFavorites.saved||offerFavorites.isPending(inspectedOffer.id))}

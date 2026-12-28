@@ -621,6 +621,23 @@ func (q *Queries) OperatorVariantImage(ctx context.Context, arg OperatorVariantI
 	return result, err
 }
 
+const ownerOfferAllergens = `-- name: OwnerOfferAllergens :one
+SELECT catalog.owner_offer_allergens($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
+`
+
+type OwnerOfferAllergensParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Target      int64
+}
+
+func (q *Queries) OwnerOfferAllergens(ctx context.Context, arg OwnerOfferAllergensParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerOfferAllergens, arg.Subject, arg.TargetStore, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const ownerVariableOffers = `-- name: OwnerVariableOffers :one
 SELECT catalog.owner_variable_offers($1::uuid,$2::bigint,
  $3::bigint)::jsonb AS result
@@ -839,6 +856,22 @@ func (q *Queries) PublicItemImagesFor(ctx context.Context, arg PublicItemImagesF
 	var images []byte
 	err := row.Scan(&images)
 	return images, err
+}
+
+const publicOfferAllergens = `-- name: PublicOfferAllergens :one
+SELECT catalog.public_offer_allergens($1::bigint,$2::bigint)::jsonb AS result
+`
+
+type PublicOfferAllergensParams struct {
+	TargetStore int64
+	Target      int64
+}
+
+func (q *Queries) PublicOfferAllergens(ctx context.Context, arg PublicOfferAllergensParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicOfferAllergens, arg.TargetStore, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const publicOfferOptionIDs = `-- name: PublicOfferOptionIDs :one
@@ -1080,6 +1113,36 @@ func (q *Queries) SaveBundleRecipe(ctx context.Context, arg SaveBundleRecipePara
 		arg.RecipeName,
 		arg.Items,
 		arg.Units,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const saveOfferAllergens = `-- name: SaveOfferAllergens :one
+SELECT catalog.save_offer_allergens($1::uuid,$2::bigint,$3::bigint,
+ $4::uuid,$5::bigint,$6::text,$7::jsonb)::jsonb AS result
+`
+
+type SaveOfferAllergensParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Target      int64
+	RequestKey  pgtype.UUID
+	Expected    int64
+	Version     string
+	Declaration []byte
+}
+
+func (q *Queries) SaveOfferAllergens(ctx context.Context, arg SaveOfferAllergensParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, saveOfferAllergens,
+		arg.Subject,
+		arg.TargetStore,
+		arg.Target,
+		arg.RequestKey,
+		arg.Expected,
+		arg.Version,
+		arg.Declaration,
 	)
 	var result []byte
 	err := row.Scan(&result)

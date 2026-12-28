@@ -224,3 +224,11 @@ SELECT catalog.product_report_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id)
 -- name: ReviewProductReport :one
 SELECT catalog.review_product_report(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
  sqlc.arg(request_key)::uuid,sqlc.arg(version)::text,sqlc.arg(decision)::text,sqlc.arg(reason)::text)::jsonb AS result;
+
+-- name: OwnerOfferAllergens :one
+SELECT catalog.owner_offer_allergens(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target)::bigint)::jsonb AS result;
+-- name: SaveOfferAllergens :one
+SELECT catalog.save_offer_allergens(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(expected)::bigint,sqlc.arg(version)::text,sqlc.narg(declaration)::jsonb)::jsonb AS result;
+-- name: PublicOfferAllergens :one
+SELECT catalog.public_offer_allergens(sqlc.arg(target_store)::bigint,sqlc.arg(target)::bigint)::jsonb AS result;

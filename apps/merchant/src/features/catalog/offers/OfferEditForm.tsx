@@ -1,3 +1,4 @@
+import {OfferAllergenEditor} from './OfferAllergenEditor';
 import {CatalogExperience} from './CatalogExperience';
 import { useRef, useState } from 'react';
 import { Badge, Banner, Button, Card, ItemTitle, Field, Body, Row, Stack } from '@bthwani/ui/components';
@@ -66,6 +67,7 @@ export function OfferEditForm({item,access,busy,onSave,onClose}:Props){
    <Body>{base.title}</Body>
    <Body color="muted">تُدار هوية المنتج من لوحة المشغّل.</Body>
   </Stack>
+  <OfferAllergenEditor key={item.id} access={access} item={item.id} displayTitle={item.title} blocked={busy||submitting||!!attempt||stale}/>
   <PrivateVariantImageEditor access={access} itemId={item.id} blocked={busy||submitting||!!attempt||stale} onPendingChange={setImagePending}/>
   <Stack gap="xs">
    <Body emphasis="strong">السعر والتوفر</Body>

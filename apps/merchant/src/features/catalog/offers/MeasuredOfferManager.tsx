@@ -1,3 +1,4 @@
+import {OfferAllergenEditor} from './OfferAllergenEditor';
 import {
   formatMoney,
   measurementBase,
@@ -389,6 +390,7 @@ export function MeasuredOfferManager({
                 {standardUnit[row.kind]} · {row.centralAvailableBase}{" "}
                 {row.baseUnit} مركزي · {row.available ? "متاح" : "متوقف"}
               </Body>
+              <OfferAllergenEditor access={access} item={row.itemId} displayTitle={row.title} blocked={disabled}/>
               <Button
                 variant="secondary"
                 disabled={disabled}

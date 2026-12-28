@@ -1,3 +1,5 @@
+import {offerAllergenOperations} from './domains/catalog/offer-allergens';
+export {validAllergenDeclaration,validAllergenVersion,validSaveOfferAllergensInput,type AllergenDeclaration,type OfferAllergenIdentity,type OfferAllergenReceipt,type OfferAllergenState,type SaveOfferAllergensInput,type PublicOfferAllergenDetail} from './domains/catalog/offer-allergens';
 import {productReportOperations} from './domains/catalog/product-reports';
 export type {ProductReportSnapshot,ProductReportDecision,ProductReportReview,ProductReportEntry,ProductReportPage} from './domains/catalog/product-report-contract';
 import {shoppingGroupOperations} from './domains/shopping/shopping-groups';
@@ -153,6 +155,7 @@ export function productClient(
     ...bundleRecipeOperations(context),
     ...catalogueOperations(context),
     ...productReportOperations(context),
+    ...offerAllergenOperations(context),
     ...categoryIconOperations(context),
     ...productCategoryOperations(context),
     ...discoveryCategoryOperations(context),
