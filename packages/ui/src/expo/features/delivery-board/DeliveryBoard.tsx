@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import {useEffect,type ReactNode} from 'react';
 import { layout,spacing } from '@bthwani/design-system';
 import { ScrollView,View } from 'react-native';
 import { useDesignTheme } from '../../theme/provider';
@@ -8,6 +8,7 @@ import { PushDeviceRegistration, PushDeviceSettings } from '../push-devices/Push
 import { ForegroundAlertMonitor, ForegroundAlertSettings } from '../foreground-alerts/ForegroundAlerts';
 import {RecoveryEntry} from '../account-recovery/AccountRecovery';
 import { PasswordPanel } from '../account-security';
+import {DevicePrivacyGate,DevicePrivacyProvider,DevicePrivacySetting} from '../device-privacy/DevicePrivacy';
 import { EnrollmentPanel } from '../enrollment/EnrollmentPanel';
 import type { EnrollmentRole } from '../enrollment/account-enrollment';
 import { useDeliveryBoard,type Client,type Send,type Commit } from './useDeliveryBoard';
@@ -20,6 +21,7 @@ type Props<T> = {
  empty:string;
  onLogout?:()=>void;
  beforeLogout?:()=>Promise<void>;
+ onBoardRead?:(items:T[],session:Session)=>void;
  showAccountSecurity?:boolean;
  showLogout?:boolean;
  workspaceHeader?:ReactNode|((client:Client,session:Session|undefined,scope:string|undefined)=>ReactNode);
@@ -35,14 +37,16 @@ type Props<T> = {
  render:(items:T[],send:Send,busy:boolean,commit:Commit,reader:{client:Client;session:Session;scope:string|undefined})=>ReactNode;
 };
 
-export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,renderWorkspace,onLogout,beforeLogout,showAccountSecurity,showLogout=true,workspaceHeader,workspaceNotices,workspaceSidebar,compactRefresh=true,showRefresh=true,workspaceFooter,workspacePage=false,workspaceAccount=false}:Props<T>){
+export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,renderWorkspace,onLogout,beforeLogout,onBoardRead,showAccountSecurity,showLogout=true,workspaceHeader,workspaceNotices,workspaceSidebar,compactRefresh=true,showRefresh=true,workspaceFooter,workspacePage=false,workspaceAccount=false}:Props<T>){
  const {client,session,verifiedScope,visible,email,setEmail,password,setPassword,rows,account,message,messageTone,readFailure,busy,logoutPending,
   act,enroll,commit,send,refreshNow,retryRead}=useDeliveryBoard(role,load,beforeLogout);
  const theme=useDesignTheme();
- if(!visible)return null;
+ useEffect(()=>{
+  if(visible&&session&&rows)onBoardRead?.(rows,session);
+ },[visible,session,rows,onBoardRead]);
  const showWorkspaceChrome=!!session||!!renderWorkspace;
  const hasWorkspaceHeader=showWorkspaceChrome&&!!workspaceHeader;
- return <View style={{flex:1,flexDirection:showWorkspaceChrome&&workspaceSidebar?"row":"column"}}>{session&&client&&!logoutPending?<PushDeviceRegistration appRole={role} client={client} session={session}/>:null}{session&&client&&!logoutPending?<ForegroundAlertMonitor appRole={role} client={client} session={session}/>:null}{showWorkspaceChrome?workspaceSidebar:null}<View style={{flex:1}}><ScrollView style={{flex:1,backgroundColor:theme.canvas}} keyboardShouldPersistTaps="handled"
+ const board=<View style={{flex:1,flexDirection:showWorkspaceChrome&&workspaceSidebar?"row":"column"}}>{session&&client&&!logoutPending?<PushDeviceRegistration appRole={role} client={client} session={session}/>:null}{session&&client&&!logoutPending?<ForegroundAlertMonitor appRole={role} client={client} session={session}/>:null}{showWorkspaceChrome?workspaceSidebar:null}<View style={{flex:1}}><ScrollView style={{flex:1,backgroundColor:theme.canvas}} keyboardShouldPersistTaps="handled"
   contentContainerStyle={{paddingHorizontal:spacing.lg,paddingTop:hasWorkspaceHeader?spacing.lg:spacing.xxl,paddingBottom:spacing.page}}>
   <Stack width="100%" maxWidth={hasWorkspaceHeader?1440:layout.mobile.maxContent} alignSelf="center" gap="lg">
    {hasWorkspaceHeader?(typeof workspaceHeader==='function'?(client?workspaceHeader(client,logoutPending?undefined:session??undefined,logoutPending?undefined:verifiedScope):null):workspaceHeader):<Stack background="brand" radius="panel" padding="xl" gap="sm">
@@ -77,10 +81,14 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
        <Body background="surface" radius="medium" padding="lg">{empty}</Body>}
       {showAccountSecurity&&(!workspaceHeader||workspaceAccount)?<PushDeviceSettings appRole={role} client={client} session={session}/>:null}
       {showAccountSecurity&&(!workspaceHeader||workspaceAccount)?<ForegroundAlertSettings appRole={role}/>:null}
-      {showAccountSecurity&&(!workspaceHeader||workspaceAccount)?<PasswordPanel key={'password:'+client.context(session)} client={client} session={session}/>:null}
+      {role==='captain'&&showAccountSecurity&&(!workspaceHeader||workspaceAccount)?<DevicePrivacySetting/>:null}
+      {showAccountSecurity&&(!workspaceHeader||workspaceAccount)?<PasswordPanel key={`password:${client.context(session)}`} client={client} session={session}/>:null}
      </Stack>:null}
      {showLogout&&(!workspaceHeader||workspaceAccount)?<Button disabled={busy} onPress={()=>{onLogout?.();void act('logout')}}>تسجيل الخروج</Button>:null}
     </>}
   </Stack>
  </ScrollView>{workspaceFooter}</View></View>;
+ return role==='captain'?<DevicePrivacyProvider appRole="captain" hasSession={!!session}>
+  {visible?<DevicePrivacyGate onRecover={async()=>{onLogout?.();await act('logout');}}>{board}</DevicePrivacyGate>:null}
+ </DevicePrivacyProvider>:visible?board:null;
 }

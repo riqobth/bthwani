@@ -1,5 +1,6 @@
 import { PwaInstall } from '@bthwani/ui/pwa';
 import { WalletChangePanel } from '@bthwani/ui/wallet-change';
+import { DevicePrivacyGate, DevicePrivacyProvider } from '@bthwani/ui/device-privacy';
 import { useDesignAppearance } from '@bthwani/ui/theme';
 import { productClient as merchantClient, ServiceError, type ActiveServiceArea, type CatalogItem, type Session, type Store } from '@bthwani/api-client';
 import { layout } from '@bthwani/design-system';
@@ -71,14 +72,18 @@ export default function Merchant() {
     window.removeEventListener('focus', resume);
    };
   }
-  const sub = AppState.addEventListener('change', state => state === 'active' ? resume() : hide());
+  let suspended = false;
+  const sub = AppState.addEventListener('change', state => {
+   if (state === 'background' && !suspended) {suspended = true; hide();}
+   else if (state === 'active' && suspended) {suspended = false; resume();}
+  });
   return () => sub.remove();
  }, []);
  // Remount on return so pending reads cannot repopulate a different account.
  function current<T>(update: (v: T) => void) {
   return (value: T) => {if (revision === generation.current) update(value);};
  }
- return visible ? (
+ return <DevicePrivacyProvider appRole="merchant" hasSession={!!nativeSession}>{visible ? (
   <MerchantScreen
    key={revision}
    edit={edit}
@@ -92,7 +97,7 @@ export default function Merchant() {
    retryLogout={retryLogout}
    markLogout={current<boolean>(setRetryLogout)}
   />
- ) : null;
+ ) : null}</DevicePrivacyProvider>;
 }
 
 function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial, remember, unresolved, retain, retryLogout, markLogout}: ScreenProps) {
@@ -372,6 +377,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  const pendingOrderCount = orderSummary.summary ? orderSummary.summary.pending + orderSummary.summary.accepted + orderSummary.summary.ready : 0;
 
  return (
+  <DevicePrivacyGate onRecover={logout}>
   <Stack flex={1} background="canvas">
    {session && client && !logoutPending ? <PushDeviceRegistration appRole="merchant" client={client} session={session} /> : null}
    {session && client && selected && !logoutPending ? <ForegroundAlertMonitor appRole="merchant" client={client} session={session} storeId={selected.id} /> : null}
@@ -439,5 +445,6 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
    </ScrollView>
    {selected && !wide && !logoutPending ? <WorkspaceNavigation section={section} onChange={next => {setWalletScope(undefined); setSection(next);}} wide={false} disabled={busy} pendingOrderCount={pendingOrderCount} /> : null}
   </Stack>
+  </DevicePrivacyGate>
  );
 }

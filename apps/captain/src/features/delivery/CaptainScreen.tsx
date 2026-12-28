@@ -34,9 +34,6 @@ function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:Disp
  client:ReturnType<typeof import('@bthwani/api-client').productClient>;onReminder:()=>void}){
  const taskList=board.tasksState.status==='ready'?board.tasksState.tasks:[];
  const availabilityReady=board.availability.status==='ready'?board.availability:undefined;
- useEffect(()=>{
-  void reconcileTracking(taskList.filter(t=>t.stage==='authorized'||t.stage==='picked_up').map(t=>t.orderId),session.mode==='native'?session.token:undefined).catch(()=>{});
- },[taskList,session]);
  const expires=availabilityReady?.expires??0;
  const start=availabilityReady?.start??0;
  const [now,setNow]=useState(()=>performance.now());
@@ -102,6 +99,12 @@ function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:Disp
 export default function Captain(){
  const [openReminder,setOpenReminder]=useState(false);
  const [accountSection,setAccountSection]=useState<AccountSection|null>(null);
+ const reconcileBoardTracking=useCallback((rows:Board[],session:Session)=>{
+  const board=rows.find(row=>row.kind==='mission');
+  if(board?.tasksState.status!=='ready')return;
+  const ids=board.tasksState.tasks.filter(task=>task.stage==='authorized'||task.stage==='picked_up').map(task=>task.orderId);
+  void reconcileTracking(ids,session.mode==='native'?session.token:undefined).catch(()=>{});
+ },[]);
  const pathname=usePathname();
  const pathPage=pathname.split('/').filter(Boolean)[0];
  const {page:queryPage}=useGlobalSearchParams<{page?:string}>();
@@ -135,7 +138,7 @@ export default function Captain(){
  const wide=useWindowDimensions().width>=840;
  const nav=<CaptainNavigation page={page} onPage={setPage}/>;
  return <DeliveryBoard<Board> compactRefresh showAccountSecurity={page==='account'&&accountSection==='security'} showRefresh={page!=='account'} showLogout={!accountSection}
-  enrollmentRole="captain" beforeLogout={stopTrackingForLogout} onLogout={()=>setAccountSection(null)} title="مهام التوصيل" subtitle="مهامك وعروض التوصيل" empty="لا توجد مهام متاحة حاليًا."
+  enrollmentRole="captain" beforeLogout={stopTrackingForLogout} onBoardRead={reconcileBoardTracking} onLogout={()=>setAccountSection(null)} title="مهام التوصيل" subtitle="مهامك وعروض التوصيل" empty="لا توجد مهام متاحة حاليًا."
   workspaceHeader={<Stack gap="lg">{!wide&&page!=='account'?nav:null}
    <CaptainHeading page={page} accountSectionOpen={!!accountSection} onAccountBack={()=>accountSection?setAccountSection(null):setPage('mission')}/>
    {page!=='account'?<PwaInstall label="تثبيت بثواني للكابتن"/>:null}</Stack>}

@@ -8,6 +8,7 @@
     "platforms": ["ios","android","web"],
     "plugins": [
       "expo-router",
+      ["expo-local-authentication", { "faceIDPermission": "يسمح Face ID بفتح حساب بثواني على هذا الجهاز." }],
       ["expo-splash-screen", {
         "image": "../../packages/design-system/src/brand/assets/splash-mark.png",
         "imageWidth": 200,
