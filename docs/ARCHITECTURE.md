@@ -379,14 +379,14 @@ without acquiring write authority over the underlying records.
 | `merchants` | Merchant and Store ownership, publication, branches, market consent, discovery categories, search-indexing preference and Store operating settings. |
 | `geography` | Cities, service areas, city schedules and Customer addresses. Store selection and service eligibility use these facts. |
 | `catalog` | Product and Variant identities, taxonomy, images, Store Offers, bundle recipes, catalogue import and price/measurement basis. |
-| `inventory` | Physical Store stock, locations, reservations, movements, lots, counts, transfers, stock receipts and bundle assembly. Supplier and purchase-order workflows are outside product scope. |
-| `commerce` | Store checkout attempts, independent Store Orders, captured order terms, transitions, returns, order conversations and their scoped read models. |
-| `fulfillment` | Store delivery offers, assignment, custody, proof and arrival; grouped local distribution of shopping requests. Vehicle registry, documents, inspections, safety decisions, fuel and private Captain reminders currently live here. |
+| `inventory` | Physical Store stock, locations, reservations, movements, lots, counts, transfers, stock receipts, bundle assembly, and internal supplier and purchase-order records. |
+| `commerce` | Store checkout attempts, independent Store Orders, captured order terms, transitions, returns, Store inquiries, order conversations and their scoped read models. |
+| `fulfillment` | Store delivery offers, assignment, custody, proof and arrival, including eligible Merchant requests for externally sold goods; grouped local distribution of shopping requests. Vehicle registry, documents, inspections, safety decisions, fuel and private Captain reminders currently live here. |
 | `logistics` | وصل لي requests, quotes, assignment and delivery evidence for point-to-point item transport. |
 | `mobility` | Passenger ride booking, matching, fare decisions, trip state and ratings. |
 | `shopping` | Assisted global-shopping requests, quotes, purchase evidence and hub receipt. Fulfillment owns distribution groups and individual custody; Finance owns settlement. |
 | `finance` | Agreements, wallets, ledger postings, holds, payment allocations, cash coverage and collection, refunds, settlement and payout. It owns the financial effects of the other domains' events. |
-| `promotions` | Coupon and campaign eligibility, funding, redemption, reversal and budget limits. Finance owns resulting postings. |
+| `promotions` | Coupon and campaign eligibility, funding, redemption and reversal, plus shared loyalty program rules and points. Finance owns resulting monetary postings. |
 | `content` | Platform banners, category icons, placement and their rights-recorded media. Product and Store media remain with their owners. |
 | `appearance` | Application and Store visual settings, drafts, review, publication and restoration. |
 | `discovery` | Authorized discovery preferences and favorites. Catalogue and Merchants remain the owners of offer and Store facts. |
@@ -404,7 +404,7 @@ Catalogue owns one Product and Variant model. Visibility belongs to the Product 
 
 Commerce preserves the requested quantity and accepted price and terms on the order. When fulfillment changes a measured quantity, obtain any required Customer consent through Commerce, coordinate physical stock through Inventory and record financial effects through Finance. Preserve the original references and reconcile uncertain writes before retrying.
 
-The Go `inventory` module (`backend/internal/modules/inventory`) owns Store stock, locations, counts, lots, transfers, expiry review, stock receipts, order stock review, bundle availability previews, and prepacked bundle assembly, backed by its own `sqlc` queries against the `inventory` SQL schema. The current implementation also contains supplier and purchase-order paths outside the approved product scope. Reconcile those paths under #24 without treating them as required capabilities. The Go `catalog` module (`backend/internal/modules/catalog`) owns product identities, variants, GTINs, images, search, proposals, Store Offers, and bundle recipes/publication against the `catalog` SQL schema. Fleet vehicle and inspection operations currently live in Fulfillment. Personal Captain maintenance reminders are scoped to the authenticated Captain in Fulfillment. They have no Operator workflow or dispatch authority. Inspection records are observations tied to the submitted vehicle revision, not roadworthiness or dispatch authorization. Communication projections currently include Commerce order messages. Allocate further communication or fleet responsibilities by their actual lifecycle and permissions before extracting modules.
+The Go `inventory` module (`backend/internal/modules/inventory`) owns Store stock, locations, counts, lots, transfers, expiry review, stock receipts, order stock review, bundle availability previews, and prepacked bundle assembly, backed by its own `sqlc` queries against the `inventory` SQL schema. Inventory also owns Store-scoped supplier records and purchase orders used for internal tracking. Record actual receipts against stock once and track the remaining quantities. Supplier communication, negotiation and settlement are outside scope. Verify the existing paths under #24. The Go `catalog` module (`backend/internal/modules/catalog`) owns product identities, variants, GTINs, images, search, proposals, Store Offers, and bundle recipes/publication against the `catalog` SQL schema. Fleet vehicle and inspection operations currently live in Fulfillment. Personal Captain maintenance reminders are scoped to the authenticated Captain in Fulfillment. They have no Operator workflow or dispatch authority. Inspection records are observations tied to the submitted vehicle revision, not roadworthiness or dispatch authorization. Communication projections currently include Commerce order messages. Allocate further communication or fleet responsibilities by their actual lifecycle and permissions before extracting modules.
 
 Fulfillment must enforce vehicle eligibility at assignment using the current
 authorized safety decision and vehicle revision. A maintenance or inspection
@@ -464,7 +464,7 @@ identifiers. Session projections exclude tokens and network addresses.
 Use the provider's actual pagination semantics and verify complete, bounded
 readback across pages.
 
-Commerce owns the order message journal and per-role read positions.
+Commerce owns order obligations and supplies authorized order context. Commerce owns the shared message journal and per-role read positions for Store inquiries and order conversations, with separate participant scopes.
 Authorize each read and write against the current order and Store grant.
 Serialize writes with order closure and grant revocation. Message identities
 make identical retries safe and conflicting reuse fails. Use exclusive
