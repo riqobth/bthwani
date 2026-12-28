@@ -84,6 +84,8 @@ class ProductScopeTests(unittest.TestCase):
         self.assertIn("database", select_scopes("pull_request", "", ["backend/internal/modules/finance/internal/queries/query.sql"]))
         self.assertIn("database", select_scopes("pull_request", "", ["backend/internal/modules/finance/testdata/return_evidence_verify.sql"]))
         self.assertIn("database", select_scopes("pull_request", "", ["infra/dev/build.py"]))
+        for path in ("infra/dev/market-demo.sql", "infra/dev/verify-market.py", "infra/dev/synthetic_accounts.py"):
+            self.assertIn("database", select_scopes("pull_request", "", [path]))
         self.assertEqual(select_scopes("pull_request", "", ["infra/dev/delivery-demo.sql"]),
                          {"tooling", "database"})
 

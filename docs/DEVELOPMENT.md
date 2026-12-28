@@ -89,6 +89,8 @@ owner decisions and host restrictions remain in force.
 
 ## Local development
 
+The [local synthetic data policy](LOCAL-DEVELOPMENT-demo-DATA.md) owns market initialization, scenario replay and reset behavior.
+
 ### Local performance checks
 
 With the synthetic payment simulator running, use
@@ -590,7 +592,7 @@ behavior and recovery verified. A disposable fixture or successful prototype
 does not establish acceptance of the integrated product. Local data resets do
 not authorize deleting user changes, GitHub records, secrets or external data.
 
-All development and test data are treated as fictional and disposable. This
+The [local synthetic data policy](LOCAL-DEVELOPMENT-demo-DATA.md) defines how disposable data is initialized and used. All development and test data are treated as fictional and disposable. This
 includes accounts, orders, inventory, classifications, transactions, fixtures,
 generated data and copies of development and test data, regardless of format.
 When correcting the product structure, replace or regenerate these data as

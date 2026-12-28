@@ -113,6 +113,8 @@ jobs:
         run: PYTHONPATH=infra/dev python3 -B -c 'from sql_sources import check_schema; from pathlib import Path; check_schema(Path("backend"), Path("backend/database/migrations.sha256"))'
       - name: Verify migration application, replay and restore
         run: python3 -B tools/verify-database.py
+      - name: Verify synthetic market initialization and replay
+        run: python3 -B infra/dev/verify-market.py
       - name: Verify generated SQL bindings
         run: |
           curl -fsSL --proto '=https' --proto-redir '=https' https://github.com/sqlc-dev/sqlc/releases/download/v1.31.1/sqlc_1.31.1_linux_amd64.tar.gz -o "$RUNNER_TEMP/sqlc.tar.gz"

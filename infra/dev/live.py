@@ -502,14 +502,20 @@ def ensure_shared(selected_roles):
         else:
             run(*compose, "up", "-d", "--pull", "never", "mail-sink")
     identity_record.write_bytes(identity_version)
+    market_marker = state / "market.initialized"
+    initialize_market = market_enabled and not market_marker.exists()
     account_roles = set(selected_roles)
-    if args.delivery_demo:
+    if args.delivery_demo or initialize_market:
         account_roles.update(("merchant", "customer", "captain"))
+    if initialize_market:
+        account_roles.add("operator")
     if args.wallet_demo:
         account_roles.add("operator")
     subjects = provision_accounts(account_roles, state, keys["password"], register, execute_seed_sql)
-    if args.delivery_demo:
+    if args.delivery_demo or initialize_market:
         delivery_demo({role: subjects[role] for role in ("customer", "captain")})
+    if initialize_market:
+        execute_seed_sql(Path("infra/dev/market-demo.sql").read_text())
     payment_tokens = json.loads((state / "synthetic-payment-tokens.json").read_text())
     payment_version = hashlib.sha256(artifact_identity(state / "synthetic-payment-provider") +
                                      (state / "synthetic-payment-tokens.json").read_bytes()).digest()
@@ -521,6 +527,21 @@ def ensure_shared(selected_roles):
            "SYNTHETIC_ADMIN_TOKEN": payment_tokens["admin"], "SYNTHETIC_PAYOUT_TOKEN": payment_tokens["payout"],
            "SYNTHETIC_PAYOUT_STATE": str(state / "synthetic-payouts.json")})
     payment_record.write_bytes(payment_version)
+    if initialize_market:
+        # Register the seeded top-ups with the local provider as well as the ledger.
+        raw = sp.check_output([*compose, "exec", "-T", "db", "psql", "-XqAt", "-v", "ON_ERROR_STOP=1",
+            "-U", "postgres", "-d", "stores", "-c", """SELECT coalesce(jsonb_agg(jsonb_build_object(
+              'provider',provider,'reference',transfer_ref,'walletReference',wallet_ref,'status',status,
+              'currency',currency,'grossMinor',gross,'feeMinor',fee,'netMinor',net)), '[]'::jsonb)
+              FROM finance.synthetic_topups WHERE person_id=7101 AND provider='synthetic-a'"""], text=True)
+        for transfer in json.loads(raw):
+            request = urllib.request.Request("http://127.0.0.1:60283/admin/transfers",
+                json.dumps(transfer).encode(), {"Content-Type": "application/json",
+                "Authorization": "Bearer " + payment_tokens["admin"]})
+            with http.open(request, timeout=5) as response:
+                if response.status != 200:
+                    raise RuntimeError("Local market payment fixture failed")
+        market_marker.write_text("initialized\n")
     if args.wallet_demo:
         wallet_demo(payment_tokens["admin"], subjects["operator"])
     tools = {k: env["BTHWANI_" + k] for k in ("SQLC", "OAPI", "TS_OPENAPI")}
@@ -622,6 +643,9 @@ parser = argparse.ArgumentParser()
 parser.add_argument("action", choices=["up", "stop", "status", "logs", "check", "reset"])
 parser.add_argument("services", nargs="*", choices=[*services, "all"])
 parser.add_argument("--profile", help="Explicit isolated synthetic data profile for tests; defaults to development")
+market_options = parser.add_mutually_exclusive_group()
+market_options.add_argument("--market", action="store_true", help="Initialize the daily synthetic market in this profile")
+market_options.add_argument("--no-market", action="store_true", help="Skip market initialization without deleting existing data")
 parser.add_argument("--wallet-demo", action="store_true", help="Seed local synthetic Customer wallet transfers")
 parser.add_argument("--delivery-demo", action="store_true", help="Seed a synthetic paid order for the Customer and Captain previews")
 args = parser.parse_args()
@@ -629,6 +653,8 @@ if args.action == "reset" and args.services:
     parser.error("reset accepts a profile, without service names")
 if args.action == "check" and any(name not in (*roles, "all") for name in args.services):
     parser.error("check accepts customer, merchant, captain, operator or all")
+if (args.market or args.no_market) and args.action != "up":
+    parser.error("market options require up")
 if args.wallet_demo and args.action != "up":
     parser.error("--wallet-demo requires up")
 if args.delivery_demo and args.action != "up":
@@ -650,6 +676,7 @@ if args.action == "up":
                 parser.error("select merchant, customer, captain, operator or all")
 os.umask(0o077)
 profile = args.profile if args.profile is not None else "development"
+market_enabled = args.market or (profile == "development" and not args.no_market)
 if not re.fullmatch(r"[a-z][a-z0-9-]{0,23}", profile):
     parser.error("invalid local profile name")
 state = base_state if profile == "default" else base_state.with_name(base_state.name + "-" + profile)

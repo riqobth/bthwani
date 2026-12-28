@@ -67,7 +67,8 @@ def select_scopes(event, requested, paths):
             selected.add("tooling")
             if path.startswith(("infra/dev/gateway/", "infra/dev/local-bridge/")) or path == "infra/dev/identity/mail-sink.go":
                 selected.add("backend")
-            if path in {"infra/dev/build.py", "infra/dev/delivery-demo.sql"}:
+            if path in {"infra/dev/build.py", "infra/dev/delivery-demo.sql", "infra/dev/market-demo.sql",
+                        "infra/dev/synthetic_accounts.py", "infra/dev/live.py", "infra/dev/verify-market.py"}:
                 selected.add("database")
             if path == "infra/dev/check-workspace.cjs":
                 selected.add("frontend")

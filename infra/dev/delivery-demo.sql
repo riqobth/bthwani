@@ -1,4 +1,4 @@
--- Explicit opt-in only on the synthetic Compose database. On conflict with
+-- Local synthetic market or explicit delivery scenario. On conflict with
 -- other fixtures abort the transaction rather than attaching to their people.
 DO $$
 DECLARE
@@ -31,10 +31,6 @@ BEGIN
                        WHERE l.person_id=7103) THEN
             RAISE EXCEPTION 'Conflicting demo reviewer';
         END IF;
-        SELECT s.id INTO STRICT shop FROM merchants.published_stores s
-          JOIN merchants.store_owners o ON o.store_id=s.id
-          JOIN merchants.merchants m ON m.id=o.merchant_id AND m.person_id=1
-          WHERE s.name='مخبز التجربة';
     ELSE
         INSERT INTO identity.people VALUES (7103);
         INSERT INTO identity.identity_links VALUES (reviewer,7103);
@@ -93,7 +89,7 @@ BEGIN
         INSERT INTO finance.synthetic_wallet_bindings(provider,wallet_ref,role,person_id,merchant_id)
         VALUES ('synthetic-a',wallet_ref,'customer',7101,NULL);
         receipt := finance.reconcile_synthetic_topup(reviewer,'synthetic-a',transfer_ref,wallet_ref,
-            'confirmed','YER',600,0,600);
+            'confirmed','YER',10600,0,10600);
         IF purchase <= 0 OR receipt->>'status' <> 'confirmed' THEN
             RAISE EXCEPTION 'Demo order creation failed';
         END IF;
@@ -107,12 +103,12 @@ BEGIN
         IF commerce.transition_store_order(merchant,shop,purchase,2,'mark_ready') <> 3 THEN
             RAISE EXCEPTION 'Demo preparation failed';
         END IF;
+        -- Initial consent is recorded once. Replays must preserve later edits.
+        SELECT d.consent_revision,d.search_indexing_revision INTO STRICT consent_revision,indexing_revision
+          FROM merchants.store_drafts d WHERE d.store_id=shop;
+        IF merchants.set_marketplace_consent(merchant,shop,consent_revision,true)<=0
+          OR merchants.set_store_search_indexing(merchant,shop,indexing_revision,true)<=0
+        THEN RAISE EXCEPTION 'Demo discovery consent failed'; END IF;
     END IF;
-    -- The demo merchant explicitly opts into marketplace discovery.
-    SELECT d.consent_revision,d.search_indexing_revision INTO STRICT consent_revision,indexing_revision
-      FROM merchants.store_drafts d WHERE d.store_id=shop;
-    IF merchants.set_marketplace_consent(merchant,shop,consent_revision,true)<=0
-      OR merchants.set_store_search_indexing(merchant,shop,indexing_revision,true)<=0
-    THEN RAISE EXCEPTION 'Demo discovery consent failed'; END IF;
 END;
 $$;

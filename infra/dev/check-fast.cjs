@@ -326,6 +326,15 @@ function planChecks(files, options = {}) {
   const databaseContractChanged = files.some(file => dbMigrationFile(file) ||
     file === 'backend/database/migrations.sha256' || file === 'tools/verify-database.py' ||
     lockedMigrateFile(file) || databaseFixtureFile(file));
+  const marketChanged = databaseContractChanged || files.some(file =>
+    ["infra/dev/market-demo.sql", "infra/dev/delivery-demo.sql", "infra/dev/synthetic_accounts.py",
+      "infra/dev/live.py", "infra/dev/verify-market.py"].includes(file));
+  if (marketChanged) {
+    steps.push({
+      id: 'market-integration', label: 'Isolated synthetic market initialization and replay',
+      cmd: 'python3', args: ['-B', 'infra/dev/verify-market.py'],
+    });
+  }
   if (databaseContractChanged) {
     steps.push({
       id: 'database-integration', label: 'Isolated PostgreSQL migration and contract verification',

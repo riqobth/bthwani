@@ -56,6 +56,13 @@ test("database changes run their local integration and generated binding checks"
   assert.ok(!ids(["backend/internal/modules/finance/testdata/payment_readback_verify.sql"]).includes("workspace"));
 });
 
+test("market and schema changes verify isolated market initialization", () => {
+  for (const file of ["infra/dev/market-demo.sql", "infra/dev/delivery-demo.sql",
+    "infra/dev/synthetic_accounts.py", "infra/dev/live.py", "infra/dev/verify-market.py",
+    "backend/database/migrations/99999_example.sql"])
+    assert.ok(ids([file]).includes("market-integration"), file);
+});
+
 test("documentation changes do not run workspace unit tests", () => {
   assert.deepEqual(ids(["docs/PRODUCT.md"]), ["docs"]);
 });

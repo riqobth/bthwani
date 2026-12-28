@@ -187,7 +187,6 @@ backend/
       domains/             # split only when useful
   database/
     migrations/
-    seeds/development/     # synthetic reproducible data only
   go.mod
   go.sum
   sqlc.yaml                 # when typed SQL is implemented
@@ -337,6 +336,8 @@ evaluations only when their owners can demonstrate meaningful results.
 Use JSON for every product OpenAPI source, including any referenced fragments. Keep one canonical entry point at `backend/contracts/http/openapi.json`. Split into `domains/` only when useful. Both Go and TypeScript generators consume JSON directly and the Go parity test compares the embedded specification using the standard JSON decoder. YAML offers comments and less punctuation, but switching would require changing that verification path without a demonstrated maintenance gain. Keep a single format. Revisit only for demonstrated engineering benefit and migrate all affected sources, checks and consumers together.
 
 Event/realtime sources stay explicitly owned under backend/contracts/ when needed. Generate Go transport bindings at their consumers and TypeScript API types/client under packages/api-client/src/generated/ when qualified; do not manually duplicate wire types or mistake internal domain types for transport types.
+
+Local market orchestration belongs to the existing development tooling in `infra/dev/`. Domain operations retain validation, authorization and business writes. Development scenarios use the current schema and domain operations. Follow the [local synthetic data policy](LOCAL-DEVELOPMENT-demo-DATA.md).
 
 One database migration stream lives in backend/database/migrations/ with versioned, domain-attributed SQL changes. Use schemas only when useful, not as presumed security isolation. Place SQL queries, repository adapters, their generated bindings and integration tests at the domain owner (for example inventory/internal/postgres/). Do not create a manually maintained second schema. Keep synthetic development seeds separate from persistent state and protected data. Use the selected database, query and migration tooling after exact dependency and runtime qualification.
 
