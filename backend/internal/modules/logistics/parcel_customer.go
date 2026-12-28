@@ -105,14 +105,11 @@ func (a Logistics) CreateParcelRequest(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	var requestID pgtype.UUID
-	if body.RequestId != nil {
-		if *body.RequestId == uuid.Nil {
-			httpapi.WriteError(w, 400)
-			return
-		}
-		requestID = pgtype.UUID{Bytes: *body.RequestId, Valid: true}
+	if body.RequestId == uuid.Nil {
+		httpapi.WriteError(w, 400)
+		return
 	}
+	requestID := pgtype.UUID{Bytes: body.RequestId, Valid: true}
 	var itemType pgtype.Text
 	if body.ItemType != nil {
 		if !body.ItemType.Valid() {

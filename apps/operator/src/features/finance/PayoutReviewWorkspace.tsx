@@ -40,20 +40,6 @@ function readIntent(key:string):Intent|undefined{
  return {requestId:v.requestId,action:'review',review:{decision:r.decision,reason:r.reason}};
 }
 function readFirstCheckpoint(base:string,tabId:string):Checkpoint|undefined{
- // Transfer checkpoints from the previous browser format before deleting them.
- const legacy=readIntent(base);
- const oldPrefix=`${base}.request.`,oldKeys:string[]=[];
- for(let i=0;i<localStorage.length;i++){
-  const key=localStorage.key(i);
-  if(key?.startsWith(oldPrefix))oldKeys.push(key);
- }
- if(legacy)oldKeys.unshift(base);
- for(const key of oldKeys){
-  const intent=readIntent(key);
-  if(!intent)continue;
-  const owned=newCheckpointKey(base,intent,tabId);
-  localStorage.setItem(owned,JSON.stringify(intent));localStorage.removeItem(key);
- }
  const prefix=`${base}.tab.${tabId}.request.`,keys:string[]=[];
  for(let i=0;i<localStorage.length;i++){
   const key=localStorage.key(i);

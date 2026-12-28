@@ -8860,9 +8860,9 @@ export interface components {
             parcelDescription: string;
             /**
              * Format: uuid
-             * @description Optional for legacy clients. Reuse the same nonzero ID with the same parcel details when retrying an uncertain submission.
+             * @description Nonzero idempotency key. Reuse the same ID with the same request details when retrying an uncertain submission.
              */
-            requestId?: string;
+            requestId: string;
             itemType?: components["schemas"]["ParcelItemType"] | null;
             sizeClass?: components["schemas"]["ParcelSizeClass"] | null;
             weightGrams?: number | null;

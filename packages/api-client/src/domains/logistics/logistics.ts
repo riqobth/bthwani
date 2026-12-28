@@ -146,7 +146,7 @@ export function logisticsOperations(context: ClientContext) {
         if (!storeId(body.pickupAreaId) || !storeId(body.dropoffAreaId) ||
           !validPayloadAttributes(body as unknown as Record<string, unknown>) ||
           !validAccessAndPins(body as unknown as Record<string, unknown>, true) ||
-          (body.requestId !== undefined && !isNonNilUuid(body.requestId))) {
+          !isNonNilUuid(body.requestId)) {
           throw new ServiceError(400);
         }
         const r = await api.POST("/logistics/parcels", {

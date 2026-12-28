@@ -43,7 +43,7 @@ function requiredParcelPin(latitude: string, longitude: string): { lat: number; 
     : { lat: pair.lat, lng: pair.lng };
 }
 
-type PendingParcel = CreateParcelRequestInput & { requestId: string };
+type PendingParcel = CreateParcelRequestInput;
 export function ParcelsContent({ client, session, scope }: { client: Client; session: Session; scope: string }) {
   const [pending, setPending] = useState<PendingParcel>();
   const [checkpointId, setCheckpointId] = useState<string>();

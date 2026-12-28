@@ -36,23 +36,9 @@ function requestKey(base:string,requestId:string,tabId:string){
  return web?`${base}.tab.${tabId}.request.${requestId}`:base;
 }
 function readFirstCheckpoint(base:string,tabId:string):Checkpoint|undefined{
- const legacy=readIntent(base);
- if(!web)return legacy?{key:base,intent:legacy}:undefined;
- // Adopt old browser checkpoints into this tab before removing their old keys.
- const legacyKeys:string[]=[];
- const oldPrefix=`${base}.request.`;
- for(let i=0;i<localStorage.length;i++){
-  const key=localStorage.key(i);
-  if(key?.startsWith(oldPrefix))legacyKeys.push(key);
- }
- if(legacy)legacyKeys.unshift(base);
- for(const key of legacyKeys){
-  const intent=readIntent(key);
-  if(!intent)continue;
-  if(key!==base&&key!==`${oldPrefix}${intent.requestId}`)throw new Error('Invalid payout checkpoint key');
-  const owned=requestKey(base,intent.requestId,tabId);
-  if(!readIntent(owned))saveIntent(owned,intent);
-  saveIntent(key);
+ if(!web){
+  const intent=readIntent(base);
+  return intent?{key:base,intent}:undefined;
  }
  const prefix=`${base}.tab.${tabId}.request.`,keys:string[]=[];
  for(let i=0;i<localStorage.length;i++){
