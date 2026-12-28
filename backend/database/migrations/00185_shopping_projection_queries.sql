@@ -58,9 +58,9 @@ BEGIN
  IF NOT (sourcing OR receiving OR assigning) THEN
   RAISE EXCEPTION 'Shopping access denied' USING ERRCODE='42501'; END IF;
  RETURN QUERY SELECT p.* FROM shopping.request_projection p WHERE (before_id IS NULL OR p.id<before_id) AND (
-  (sourcing AND p.state IN ('draft','quoted','accepted','purchasing','purchase_unknown','purchased','legacy_hub_unverified'))
-  OR (receiving AND p.state IN ('purchased','received_hub','legacy_hub_unverified'))
-  OR (assigning AND p.state IN ('received_hub','grouped_assigned','delivered','legacy_hub_unverified'))
+  (sourcing AND p.state IN ('draft','quoted','accepted','purchasing','purchase_unknown','purchased'))
+  OR (receiving AND p.state IN ('purchased','received_hub'))
+  OR (assigning AND p.state IN ('received_hub','grouped_assigned','delivered'))
  ) ORDER BY p.id DESC LIMIT 50;
 END;
 $$;

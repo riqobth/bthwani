@@ -2,8 +2,8 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Checkbox,Input,Select,Space,Tag,Typography} from 'antd';
 import {
  ServiceError,type productClient,type Session,type ShoppingGroup,type ShoppingGroupCandidate,type ShoppingGroupReadyRequest,
- type ShoppingLegacyGroup,type CreateShoppingGroupInput,type ShoppingGroupItemActionInput,
- type ShoppingGroupActionInput,type ShoppingLegacyResolveInput,
+ type CreateShoppingGroupInput,type ShoppingGroupItemActionInput,
+ type ShoppingGroupActionInput,
 } from '@bthwani/api-client';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;scope:string;active:boolean;
@@ -11,8 +11,7 @@ type Props={client:ReturnType<typeof productClient>;session:Session;scope:string
 type Pending=
  |{kind:'create';body:CreateShoppingGroupInput}
  |{kind:'cancel';id:number;body:ShoppingGroupActionInput}
- |{kind:'cancel_item';id:number;request:number;body:ShoppingGroupItemActionInput}
- |{kind:'resolve';id:number;body:ShoppingLegacyResolveInput};
+ |{kind:'cancel_item';id:number;request:number;body:ShoppingGroupItemActionInput};
 const labels:Record<string,string>={
  offered:'بانتظار الكابتن',accepted:'مقبولة',closed:'مغلقة',cancelled:'ملغاة',declined:'مرفوضة',
  at_hub:'في المركز',release_pending:'بانتظار تأكيد الاستلام',in_transit:'في عهدة الكابتن',
@@ -27,13 +26,13 @@ function read(scope:string):Pending|undefined {
  const raw=localStorage.getItem(storage(scope));
  if(!raw)return;
  const p=JSON.parse(raw) as Pending;
- if(!p||!['create','cancel','cancel_item','resolve'].includes(p.kind)||
+ if(!p||!['create','cancel','cancel_item'].includes(p.kind)||
   !p.body||typeof p.body.commandId!=='string'||!/^[0-9a-f-]{36}$/.test(p.body.commandId))throw new Error('Invalid checkpoint');
  return p;
 }
 export function ShoppingGroups({client,session,scope,active,capture,handle,version,onChanged}:Props){
  const [ready,setReady]=useState<ShoppingGroupReadyRequest[]>([]),[candidates,setCandidates]=useState<ShoppingGroupCandidate[]>([]);
- const [groups,setGroups]=useState<ShoppingGroup[]>([]),[legacy,setLegacy]=useState<ShoppingLegacyGroup[]>([]);
+ const [groups,setGroups]=useState<ShoppingGroup[]>([]);
  const [readyNext,setReadyNext]=useState<number|null>(null),[candidateNext,setCandidateNext]=useState<number|null>(null);
  const [groupNext,setGroupNext]=useState<number|null>(null),[readyBefore,setReadyBefore]=useState<number>();
  const [candidateBefore,setCandidateBefore]=useState<number>(),[groupBefore,setGroupBefore]=useState<number>();
@@ -45,14 +44,13 @@ export function ShoppingGroups({client,session,scope,active,capture,handle,versi
   const current=capture(),n=++generation.current;
   const results=await Promise.allSettled([
    client.operatorShoppingGroupReadyRequests(session,readyBefore),client.operatorShoppingGroupCandidates(session,candidateBefore),
-   client.operatorShoppingGroups(session,groupBefore),client.operatorShoppingLegacyGroups(session),
+   client.operatorShoppingGroups(session,groupBefore),
   ]);
   if(!current()||n!==generation.current)return;
-  const [r,c,g,l]=results;const failed:string[]=[];
+  const [r,c,g]=results;const failed:string[]=[];
   if(r.status==='fulfilled'){setReady(r.value.items);setReadyNext(r.value.next)}else{setReady([]);setReadyNext(null);failed.push('الطلبات');handle(r.reason)}
   if(c.status==='fulfilled'){setCandidates(c.value.items);setCandidateNext(c.value.next)}else{setCandidates([]);setCandidateNext(null);failed.push('الكباتن');handle(c.reason)}
   if(g.status==='fulfilled'){setAllowed(true);setGroups(g.value.items);setGroupNext(g.value.next)}else{setGroups([]);setGroupNext(null);if(g.reason instanceof ServiceError&&g.reason.status===403)setAllowed(false);else failed.push('المجموعات');handle(g.reason)}
-  if(l.status==='fulfilled')setLegacy(l.value);else{setLegacy([]);if(!(l.reason instanceof ServiceError&&l.reason.status===403))failed.push('العهدة السابقة');handle(l.reason)}
   setFailures(failed);
  },[client,session,readyBefore,candidateBefore,groupBefore,capture,handle]);
  useEffect(()=>{
@@ -72,7 +70,6 @@ export function ShoppingGroups({client,session,scope,active,capture,handle,versi
     case 'create':await client.createShoppingGroup(session,p.body);break;
     case 'cancel':await client.cancelShoppingGroup(session,p.id,p.body);break;
     case 'cancel_item':await client.cancelShoppingGroupItem(session,p.id,p.request,p.body);break;
-    case 'resolve':await client.resolveShoppingLegacyGroup(session,p.id,p.body);break;
    }
    if(!current())return;
    localStorage.removeItem(storage(scope));setPending(undefined);setSelected([]);setNotes({});
@@ -144,16 +141,5 @@ export function ShoppingGroups({client,session,scope,active,capture,handle,versi
   </Card>)}
   <Space><Button disabled={disabled||groupBefore===undefined} onClick={()=>setGroupBefore(undefined)}>أول المجموعات</Button>
    <Button disabled={disabled||!groupNext} onClick={()=>setGroupBefore(groupNext??undefined)}>مجموعات أقدم</Button></Space>
-  {legacy.map(r=><Card key={r.requestId} title={'عهدة سابقة للطلب '+r.requestId}>
-   <Space orientation="vertical">
-    <Typography.Text>{'الحالة السابقة: '+(r.oldState==='delivered'?'تسليم غير موثق':'إسناد غير محسوم')+' · المجموعة: '+(r.oldGroup??'غير معروفة')+' · الشخص: '+(r.personId??'غير معروف')}</Typography.Text>
-    <Input aria-label={'دليل حيازة الطلب '+r.requestId} placeholder="دليل التحقق من وجود الغرض في المركز" maxLength={500}
-     value={notes['legacy:'+r.requestId]??''} onChange={e=>setNotes(v=>({...v,['legacy:'+r.requestId]:e.target.value}))}/>
-    <Button disabled={disabled||!notes['legacy:'+r.requestId]?.trim()} onClick={()=>{
-     const body={commandId:key(),revision:r.revision,conditionNote:(notes['legacy:'+r.requestId]??'').trim()};
-     void send({kind:'resolve',id:r.requestId,body});
-    }}>تأكيد الحيازة الفعلية</Button>
-   </Space>
-  </Card>)}
  </Space>;
 }

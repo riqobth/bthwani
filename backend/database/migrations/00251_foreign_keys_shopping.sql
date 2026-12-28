@@ -20,18 +20,6 @@ ALTER TABLE ONLY shopping.hub_receipts
 ALTER TABLE ONLY shopping.hub_receipts
     ADD CONSTRAINT hub_receipts_request_id_fkey FOREIGN KEY (request_id) REFERENCES shopping.requests(id);
 
-ALTER TABLE ONLY shopping.legacy_hub_attestations
-    ADD CONSTRAINT legacy_hub_attestations_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES identity.people(id);
-
-ALTER TABLE ONLY shopping.legacy_hub_attestations
-    ADD CONSTRAINT legacy_hub_attestations_hub_receipt_id_fkey FOREIGN KEY (hub_receipt_id) REFERENCES shopping.hub_receipts(id);
-
-ALTER TABLE ONLY shopping.legacy_hub_attestations
-    ADD CONSTRAINT legacy_hub_attestations_purchase_attempt_id_fkey FOREIGN KEY (purchase_attempt_id) REFERENCES shopping.purchase_attempts(id);
-
-ALTER TABLE ONLY shopping.legacy_hub_attestations
-    ADD CONSTRAINT legacy_hub_attestations_request_id_fkey FOREIGN KEY (request_id) REFERENCES shopping.requests(id);
-
 ALTER TABLE ONLY shopping.purchase_attempts
     ADD CONSTRAINT purchase_attempts_created_by_fkey FOREIGN KEY (created_by) REFERENCES identity.people(id);
 

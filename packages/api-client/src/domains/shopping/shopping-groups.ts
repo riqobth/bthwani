@@ -12,13 +12,11 @@ export type ShoppingGroup=S['ShoppingGroup'];
 export type ShoppingGroupItem=S['ShoppingGroupItem'];
 export type ShoppingGroupDelivery=S['ShoppingGroupDelivery'];
 export type ShoppingGroupDeliveryDetails=S['ShoppingGroupDeliveryDetails'];
-export type ShoppingLegacyGroup=S['ShoppingLegacyGroup'];
 export type CreateShoppingGroupInput=S['CreateShoppingGroupInput'];
 export type ShoppingGroupActionInput=S['ShoppingGroupActionInput'];
 export type ShoppingGroupItemActionInput=S['ShoppingGroupItemActionInput'];
 export type ShoppingGroupCustodyInput=S['ShoppingGroupCustodyInput'];
 export type ShoppingGroupConfirmInput=S['ShoppingGroupConfirmInput'];
-export type ShoppingLegacyResolveInput=S['ShoppingLegacyResolveInput'];
 export type ShoppingGroupMutation=S['ShoppingGroupMutation'];
 export type ShoppingGroupConfirmation=S['ShoppingGroupConfirmation'];
 
@@ -147,22 +145,6 @@ export function shoppingGroupOperations({api,headers,writeHeaders,bounded}:Clien
    if(record(v)&&keys(v,['proofRejected','retryAfterSeconds'])&&v.proofRejected===true&&storeId(v.retryAfterSeconds))
     return v as ShoppingGroupConfirmation;
    return mutation(v,id);
-  }),
-  operatorShoppingLegacyGroups:(s:Session)=>bounded(async signal=>{
-   const v=result(await api.GET('/operator/shopping/legacy-groups',{signal,headers:headers(s)}));
-   if(!Array.isArray(v)||v.length>50)return unavailable();
-   for(const i of v)if(!record(i)||!keys(i,['requestId','oldGroup','personId','revision','oldState'])||!storeId(i.requestId)||!storeId(i.revision)||
-    (i.oldGroup!==null&&typeof i.oldGroup!=='string')||(i.personId!==null&&!storeId(i.personId))||
-    (i.oldState!=='grouped_assigned'&&i.oldState!=='delivered'))return unavailable();
-   return v as ShoppingLegacyGroup[];
-  }),
-  confirmLegacyShoppingDelivery:(s:Session,id:number,b:ShoppingGroupActionInput)=>bounded(async signal=>{
-   positive(id);action(b);
-   return mutation(result(await api.POST('/shopping/requests/{id}/confirm-legacy-delivery',{signal,headers:writeHeaders(s),params:{path:{id}},body:b})),id);
-  }),
-  resolveShoppingLegacyGroup:(s:Session,id:number,b:ShoppingLegacyResolveInput)=>bounded(async signal=>{
-   positive(id);action(b);if(!note(b.conditionNote))invalid();
-   return mutation(result(await api.POST('/operator/shopping/legacy-groups/{id}/resolve',{signal,headers:writeHeaders(s),params:{path:{id}},body:b})),id);
   }),
  };
 }

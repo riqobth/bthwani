@@ -59,12 +59,6 @@ func (s *Fulfillment) ListCustomerShoppingDeliveryItems(w http.ResponseWriter, r
 	result, err := s.groups.groups.CustomerGroupDeliveries(r.Context(), subject, before)
 	writeGroupResult(w, result, err)
 }
-func (s *Fulfillment) ListOperatorShoppingLegacyGroups(w http.ResponseWriter, r *http.Request) {
-	s.groups.legacyGroups(w, r)
-}
-func (s *Fulfillment) ResolveOperatorShoppingLegacyGroup(w http.ResponseWriter, r *http.Request, id int64) {
-	s.groups.resolveLegacy(w, r, id)
-}
 
 func (s *Fulfillment) ListOperatorShoppingGroupReadyRequests(w http.ResponseWriter, r *http.Request, _ httpapi.ListOperatorShoppingGroupReadyRequestsParams) {
 	s.groups.listGroups(w, r, "ready")
@@ -83,6 +77,3 @@ func (s *Fulfillment) ListOperatorShoppingGroupHubItems(w http.ResponseWriter, r
 	writeGroupResult(w, result, err)
 }
 
-func (s *Fulfillment) ConfirmCustomerLegacyShoppingDelivery(w http.ResponseWriter, r *http.Request, id int64) {
-	s.groups.confirmLegacy(w, r, id)
-}

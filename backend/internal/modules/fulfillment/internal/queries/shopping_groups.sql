@@ -87,25 +87,3 @@ SELECT fulfillment.list_group_hub_items(
     sqlc.arg(subject)::uuid,
     sqlc.narg(before_id)::bigint
 )::jsonb AS result;
-
--- name: ListLegacyGroups :one
-SELECT fulfillment.list_legacy_groups(
-    sqlc.arg(subject)::uuid
-)::jsonb AS result;
-
--- name: ResolveLegacyGroup :one
-SELECT fulfillment.resolve_legacy_group(
-    sqlc.arg(subject)::uuid,
-    sqlc.arg(target_key)::uuid,
-    sqlc.arg(target)::bigint,
-    sqlc.arg(expected)::bigint,
-    sqlc.arg(note)::text
-)::jsonb AS result;
-
--- name: ConfirmLegacyDelivery :one
-SELECT fulfillment.confirm_legacy_delivery(
-    sqlc.arg(subject)::uuid,
-    sqlc.arg(target_key)::uuid,
-    sqlc.arg(target)::bigint,
-    sqlc.arg(expected)::bigint
-)::jsonb AS result;

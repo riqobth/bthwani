@@ -235,52 +235,6 @@ func (h *groupHandler) confirmGroup(w http.ResponseWriter, r *http.Request, id, 
 	result, err := h.groups.ConfirmGroupDelivery(r.Context(), subject, key, id, request, item, proof)
 	writeGroupResult(w, result, err)
 }
-func (h *groupHandler) legacyGroups(w http.ResponseWriter, r *http.Request) {
-	subject, ok := h.groupSubject(w, r, true)
-	if !ok {
-		return
-	}
-	result, err := h.groups.ListLegacyGroups(r.Context(), subject)
-	writeGroupResult(w, result, err)
-}
-func (h *groupHandler) resolveLegacy(w http.ResponseWriter, r *http.Request, id int64) {
-	subject, ok := h.groupSubject(w, r, true)
-	if !ok || !validGroupIDs(w, id) {
-		return
-	}
-	data, ok := groupFields(w, r, "commandId", "revision", "conditionNote")
-	if !ok {
-		return
-	}
-	key, k := httpapi.ParseCanonicalUUID(data["commandId"])
-	revision, v := groupRevision(data["revision"])
-	note, n := groupNote(data["conditionNote"])
-	if !k || !v || !n {
-		badGroup(w)
-		return
-	}
-	result, err := h.groups.ResolveLegacyGroup(r.Context(), subject, key, id, revision, note)
-	writeGroupResult(w, result, err)
-}
-
-func (h *groupHandler) confirmLegacy(w http.ResponseWriter, r *http.Request, id int64) {
-	subject, ok := h.groupSubject(w, r, false)
-	if !ok || !validGroupIDs(w, id) {
-		return
-	}
-	data, ok := groupFields(w, r, "commandId", "revision")
-	if !ok {
-		return
-	}
-	key, k := httpapi.ParseCanonicalUUID(data["commandId"])
-	revision, v := groupRevision(data["revision"])
-	if !k || !v {
-		badGroup(w)
-		return
-	}
-	result, err := h.groups.ConfirmLegacyDelivery(r.Context(), subject, key, id, revision)
-	writeGroupResult(w, result, err)
-}
 
 func writeGroupFailure(w http.ResponseWriter, err error) {
 	code, ok := httpapi.PGErrorCode(err)

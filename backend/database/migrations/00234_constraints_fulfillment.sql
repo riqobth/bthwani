@@ -20,9 +20,6 @@ ALTER TABLE ONLY fulfillment.delivery_arrivals
 ALTER TABLE ONLY fulfillment.events
     ADD CONSTRAINT events_pkey PRIMARY KEY (order_id, revision);
 
-ALTER TABLE ONLY fulfillment.legacy_active_task_inventory
-    ADD CONSTRAINT legacy_active_task_inventory_pkey PRIMARY KEY (kind, task_id);
-
 ALTER TABLE ONLY fulfillment.live_locations
     ADD CONSTRAINT live_locations_pkey PRIMARY KEY (order_id);
 
@@ -70,9 +67,6 @@ ALTER TABLE ONLY fulfillment.shopping_groups
 
 ALTER TABLE ONLY fulfillment.shopping_groups
     ADD CONSTRAINT shopping_groups_reservation_id_key UNIQUE (reservation_id);
-
-ALTER TABLE ONLY fulfillment.shopping_legacy_custody
-    ADD CONSTRAINT shopping_legacy_custody_pkey PRIMARY KEY (request_id);
 
 ALTER TABLE ONLY fulfillment.vehicle_assignment_activation
     ADD CONSTRAINT vehicle_assignment_activation_pkey PRIMARY KEY (id);

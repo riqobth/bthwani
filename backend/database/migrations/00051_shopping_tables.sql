@@ -67,7 +67,7 @@ CREATE TABLE shopping.requests (
     CONSTRAINT requests_purchase_ref_check CHECK (((purchase_ref IS NULL) OR (char_length(purchase_ref) <= 128))),
     CONSTRAINT requests_quantity_check CHECK ((quantity >= 1)),
     CONSTRAINT requests_revision_check CHECK ((revision >= 1)),
-    CONSTRAINT requests_state_check CHECK ((state = ANY (ARRAY['draft'::text, 'quoted'::text, 'accepted'::text, 'purchasing'::text, 'purchase_unknown'::text, 'purchased'::text, 'received_hub'::text, 'grouped_assigned'::text, 'delivered'::text, 'group_assignment_unverified'::text, 'delivery_unverified'::text, 'legacy_delivery_confirmed'::text, 'legacy_hub_unverified'::text, 'cancelled'::text]))),
+    CONSTRAINT requests_state_check CHECK ((state = ANY (ARRAY['draft'::text, 'quoted'::text, 'accepted'::text, 'purchasing'::text, 'purchase_unknown'::text, 'purchased'::text, 'received_hub'::text, 'grouped_assigned'::text, 'delivered'::text, 'cancelled'::text]))),
     CONSTRAINT shopping_request_creation_key_nonzero CHECK (((creation_key IS NULL) OR (creation_key <> '00000000-0000-0000-0000-000000000000'::uuid)))
 );
 
@@ -125,16 +125,6 @@ CREATE TABLE shopping.grants (
     granted_at timestamp with time zone DEFAULT now() NOT NULL,
     revoked_at timestamp with time zone,
     CONSTRAINT grants_capability_check CHECK ((capability = ANY (ARRAY['sourcing_manage'::text, 'hub_receive'::text, 'group_assign'::text])))
-);
-
-CREATE TABLE shopping.legacy_hub_attestations (
-    request_id bigint NOT NULL,
-    purchase_attempt_id bigint NOT NULL,
-    hub_receipt_id bigint NOT NULL,
-    actor_id bigint NOT NULL,
-    condition_note text NOT NULL,
-    previous_receipt jsonb,
-    recorded_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL
 );
 
 CREATE TABLE shopping.site_publishers (

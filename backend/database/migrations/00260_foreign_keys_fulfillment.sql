@@ -53,9 +53,6 @@ ALTER TABLE ONLY fulfillment.events
 ALTER TABLE ONLY fulfillment.events
     ADD CONSTRAINT events_order_id_fkey FOREIGN KEY (order_id) REFERENCES fulfillment.deliveries(order_id);
 
-ALTER TABLE ONLY fulfillment.legacy_active_task_inventory
-    ADD CONSTRAINT legacy_active_task_inventory_captain_person_id_fkey FOREIGN KEY (captain_person_id) REFERENCES fulfillment.captains(person_id);
-
 ALTER TABLE ONLY fulfillment.live_locations
     ADD CONSTRAINT live_locations_captain_id_fkey FOREIGN KEY (captain_id) REFERENCES fulfillment.captains(person_id);
 
@@ -139,15 +136,6 @@ ALTER TABLE ONLY fulfillment.shopping_groups
 
 ALTER TABLE ONLY fulfillment.shopping_groups
     ADD CONSTRAINT shopping_groups_vehicle_id_fkey FOREIGN KEY (vehicle_id) REFERENCES fulfillment.registered_vehicles(id);
-
-ALTER TABLE ONLY fulfillment.shopping_legacy_custody
-    ADD CONSTRAINT shopping_legacy_custody_person_id_fkey FOREIGN KEY (person_id) REFERENCES identity.people(id);
-
-ALTER TABLE ONLY fulfillment.shopping_legacy_custody
-    ADD CONSTRAINT shopping_legacy_custody_request_id_fkey FOREIGN KEY (request_id) REFERENCES shopping.requests(id);
-
-ALTER TABLE ONLY fulfillment.shopping_legacy_custody
-    ADD CONSTRAINT shopping_legacy_custody_resolved_by_fkey FOREIGN KEY (resolved_by) REFERENCES identity.people(id);
 
 ALTER TABLE ONLY fulfillment.vehicle_assignment_activation
     ADD CONSTRAINT vehicle_assignment_activation_activated_by_fkey FOREIGN KEY (activated_by) REFERENCES identity.people(id);

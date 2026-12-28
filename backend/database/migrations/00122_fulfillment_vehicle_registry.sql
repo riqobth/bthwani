@@ -16,7 +16,6 @@ BEGIN
     SELECT * INTO v FROM fulfillment.registered_vehicles WHERE id = sel.vehicle_id;
     IF NOT FOUND OR v.captain_person_id <> p_captain OR v.verification_state <> 'verified' THEN RETURN; END IF;
     IF EXISTS (SELECT FROM fulfillment.registered_vehicle_holds h WHERE h.vehicle_id = v.id AND h.released_at IS NULL)
-       OR EXISTS (SELECT FROM fulfillment.legacy_active_task_inventory i WHERE i.captain_person_id = p_captain AND i.resolved_at IS NULL)
        OR EXISTS (SELECT FROM fulfillment.vehicle_assignment_reservations r WHERE r.captain_person_id = p_captain AND r.released_at IS NULL)
     THEN RETURN; END IF;
     BEGIN

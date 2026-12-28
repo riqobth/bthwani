@@ -23,16 +23,6 @@ CREATE TABLE fulfillment.vehicle_assignment_reservations (
     CONSTRAINT vehicle_assignment_reservations_task_id_check CHECK ((task_id > 0))
 );
 
-CREATE TABLE fulfillment.legacy_active_task_inventory (
-    kind text NOT NULL,
-    task_id bigint NOT NULL,
-    captain_person_id bigint NOT NULL,
-    recorded_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    resolved_at timestamp with time zone,
-    CONSTRAINT legacy_active_task_inventory_kind_check CHECK ((kind = ANY (ARRAY['store'::text, 'ride'::text, 'parcel'::text]))),
-    CONSTRAINT legacy_active_task_inventory_task_id_check CHECK ((task_id > 0))
-);
-
 CREATE TABLE fulfillment.vehicle_assignment_activation (
     id smallint NOT NULL,
     active boolean DEFAULT false NOT NULL,

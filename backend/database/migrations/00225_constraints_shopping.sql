@@ -11,9 +11,6 @@ ALTER TABLE ONLY shopping.hub_receipts
 ALTER TABLE ONLY shopping.hub_receipts
     ADD CONSTRAINT hub_receipts_request_id_key UNIQUE (request_id);
 
-ALTER TABLE ONLY shopping.legacy_hub_attestations
-    ADD CONSTRAINT legacy_hub_attestations_pkey PRIMARY KEY (request_id);
-
 ALTER TABLE ONLY shopping.purchase_attempts
     ADD CONSTRAINT purchase_attempts_command_id_key UNIQUE (command_id);
 

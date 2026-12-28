@@ -1,7 +1,7 @@
 import {shoppingGroupOperations} from './domains/shopping/shopping-groups';
-export type {ShoppingGroupHubItem,ShoppingGroupReadyRequest,ShoppingGroupCandidate,ShoppingGroup,ShoppingGroupItem,ShoppingGroupDelivery,ShoppingGroupDeliveryDetails,ShoppingLegacyGroup,
+export type {ShoppingGroupHubItem,ShoppingGroupReadyRequest,ShoppingGroupCandidate,ShoppingGroup,ShoppingGroupItem,ShoppingGroupDelivery,ShoppingGroupDeliveryDetails,
  CreateShoppingGroupInput,ShoppingGroupActionInput,ShoppingGroupItemActionInput,ShoppingGroupCustodyInput,ShoppingGroupConfirmInput,
- ShoppingLegacyResolveInput,ShoppingGroupMutation,ShoppingGroupConfirmation} from './domains/shopping/shopping-groups';
+ ShoppingGroupMutation,ShoppingGroupConfirmation} from './domains/shopping/shopping-groups';
 import {shoppingOperations} from "./domains/shopping/shopping";
 export type {ShoppingRequest,ShoppingQuote,CreateShoppingRequestInput,IssueShoppingQuoteInput,AcceptShoppingQuoteInput,ShoppingRequestMutation,
  ShoppingPurchaseRecord,ShoppingPurchaseIntentInput,ShoppingPurchaseOutcomeInput,ShoppingDestinationInput,ShoppingDestination,AttachShoppingDestinationInput,

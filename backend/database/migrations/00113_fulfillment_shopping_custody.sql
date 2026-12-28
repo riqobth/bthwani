@@ -38,17 +38,9 @@ BEGIN
  IF NEW.state='delivered' AND NOT EXISTS (
   SELECT FROM fulfillment.shopping_group_items i WHERE i.request_id=NEW.id AND i.state='delivered'
  ) THEN RAISE EXCEPTION 'Verified delivery required' USING ERRCODE='40001'; END IF;
- IF NEW.state='legacy_delivery_confirmed' AND NOT EXISTS (SELECT FROM fulfillment.shopping_legacy_custody l WHERE l.request_id=NEW.id
-  AND l.old_state='delivered' AND l.resolution_kind='customer' AND l.resolved_at IS NOT NULL)
- THEN RAISE EXCEPTION 'Customer attestation required' USING ERRCODE='40001'; END IF;
- IF NEW.state='legacy_hub_unverified' AND NOT EXISTS (SELECT FROM fulfillment.shopping_legacy_custody l
-  WHERE l.request_id=NEW.id AND l.resolution_kind='hub' AND l.resolved_at IS NOT NULL)
- THEN RAISE EXCEPTION 'Hub attestation required' USING ERRCODE='40001'; END IF;
- IF OLD.state IN ('grouped_assigned','group_assignment_unverified','delivery_unverified') AND NEW.state='received_hub' AND NOT EXISTS (
+ IF OLD.state='grouped_assigned' AND NEW.state='received_hub' AND NOT EXISTS (
   SELECT FROM fulfillment.shopping_group_items i WHERE i.request_id=NEW.id AND i.state IN ('cancelled','returned')
     AND i.request_revision+2=NEW.revision
- ) AND NOT EXISTS (
-  SELECT FROM fulfillment.shopping_legacy_custody l WHERE l.request_id=NEW.id AND l.resolution_kind='hub' AND l.resolved_at IS NOT NULL
  ) THEN RAISE EXCEPTION 'Physical possession required' USING ERRCODE='40001'; END IF;
  RETURN NEW;
 END;
@@ -146,8 +138,6 @@ BEGIN
  SELECT * INTO v FROM fulfillment.registered_vehicles WHERE id=sel.vehicle_id;
  IF NOT FOUND OR v.captain_person_id<>captain OR v.verification_state<>'verified' THEN RETURN NULL; END IF;
  IF EXISTS (SELECT FROM fulfillment.registered_vehicle_holds WHERE vehicle_id=v.id AND released_at IS NULL)
- OR EXISTS (SELECT FROM fulfillment.legacy_active_task_inventory WHERE captain_person_id=captain AND resolved_at IS NULL)
- OR EXISTS (SELECT FROM fulfillment.shopping_legacy_custody WHERE person_id=captain AND old_state IN ('grouped_assigned','delivered') AND resolved_at IS NULL)
  OR EXISTS (SELECT FROM fulfillment.vehicle_assignment_reservations WHERE captain_person_id=captain AND released_at IS NULL
   AND id IS DISTINCT FROM own_reservation)
  OR (own_reservation IS NOT NULL AND NOT EXISTS (SELECT FROM fulfillment.vehicle_assignment_reservations

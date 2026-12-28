@@ -6019,38 +6019,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/operator/shopping/legacy-groups": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["ListOperatorShoppingLegacyGroups"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/operator/shopping/legacy-groups/{id}/resolve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["ResolveOperatorShoppingLegacyGroup"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/operator/shopping/group-ready-requests": {
         parameters: {
             query?: never;
@@ -6077,22 +6045,6 @@ export interface paths {
         get: operations["ListOperatorShoppingGroupHubItems"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/shopping/requests/{id}/confirm-legacy-delivery": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["ConfirmCustomerLegacyShoppingDelivery"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11778,24 +11730,6 @@ export interface components {
             retryAfterSeconds: number;
         };
         ShoppingGroupConfirmation: components["schemas"]["ShoppingGroupMutation"] | components["schemas"]["ShoppingGroupProofRejected"];
-        ShoppingLegacyGroup: {
-            /** Format: int64 */
-            requestId: number;
-            oldGroup: string | null;
-            /** Format: int64 */
-            personId: number | null;
-            /** Format: int64 */
-            revision: number;
-            /** @enum {string} */
-            oldState: "grouped_assigned" | "delivered";
-        };
-        ShoppingLegacyResolveInput: {
-            /** Format: uuid */
-            commandId: string;
-            /** Format: int64 */
-            revision: number;
-            conditionNote: string;
-        };
         ShoppingGroupReadyRequest: {
             /** Format: int64 */
             id: number;
@@ -43352,136 +43286,6 @@ export interface operations {
             };
         };
     };
-    ListOperatorShoppingLegacyGroups: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Authorized shopping result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShoppingLegacyGroup"][];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description State changed */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    ResolveOperatorShoppingLegacyGroup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ShoppingLegacyResolveInput"];
-            };
-        };
-        responses: {
-            /** @description Authorized shopping result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShoppingGroupMutation"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description State changed */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     ListOperatorShoppingGroupReadyRequests: {
         parameters: {
             query?: {
@@ -43564,74 +43368,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShoppingGroupHubPage"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description State changed */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    ConfirmCustomerLegacyShoppingDelivery: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ShoppingGroupActionInput"];
-            };
-        };
-        responses: {
-            /** @description Authorized shopping result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShoppingGroupMutation"];
                 };
             };
             /** @description Invalid input */

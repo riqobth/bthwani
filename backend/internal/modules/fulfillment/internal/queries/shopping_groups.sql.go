@@ -140,34 +140,6 @@ func (q *Queries) ConfirmGroupDelivery(ctx context.Context, arg ConfirmGroupDeli
 	return result, err
 }
 
-const confirmLegacyDelivery = `-- name: ConfirmLegacyDelivery :one
-SELECT fulfillment.confirm_legacy_delivery(
-    $1::uuid,
-    $2::uuid,
-    $3::bigint,
-    $4::bigint
-)::jsonb AS result
-`
-
-type ConfirmLegacyDeliveryParams struct {
-	Subject   pgtype.UUID
-	TargetKey pgtype.UUID
-	Target    int64
-	Expected  int64
-}
-
-func (q *Queries) ConfirmLegacyDelivery(ctx context.Context, arg ConfirmLegacyDeliveryParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, confirmLegacyDelivery,
-		arg.Subject,
-		arg.TargetKey,
-		arg.Target,
-		arg.Expected,
-	)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
 const createGroup = `-- name: CreateGroup :one
 SELECT fulfillment.create_group(
     $1::uuid,
@@ -297,50 +269,6 @@ type ListGroupsParams struct {
 
 func (q *Queries) ListGroups(ctx context.Context, arg ListGroupsParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, listGroups, arg.Subject, arg.Audience, arg.BeforeID)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
-const listLegacyGroups = `-- name: ListLegacyGroups :one
-SELECT fulfillment.list_legacy_groups(
-    $1::uuid
-)::jsonb AS result
-`
-
-func (q *Queries) ListLegacyGroups(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
-	row := q.db.QueryRow(ctx, listLegacyGroups, subject)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
-const resolveLegacyGroup = `-- name: ResolveLegacyGroup :one
-SELECT fulfillment.resolve_legacy_group(
-    $1::uuid,
-    $2::uuid,
-    $3::bigint,
-    $4::bigint,
-    $5::text
-)::jsonb AS result
-`
-
-type ResolveLegacyGroupParams struct {
-	Subject   pgtype.UUID
-	TargetKey pgtype.UUID
-	Target    int64
-	Expected  int64
-	Note      string
-}
-
-func (q *Queries) ResolveLegacyGroup(ctx context.Context, arg ResolveLegacyGroupParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, resolveLegacyGroup,
-		arg.Subject,
-		arg.TargetKey,
-		arg.Target,
-		arg.Expected,
-		arg.Note,
-	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

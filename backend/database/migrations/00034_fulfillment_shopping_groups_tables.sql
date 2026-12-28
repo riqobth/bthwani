@@ -69,23 +69,6 @@ CREATE TABLE fulfillment.shopping_group_proofs (
     CONSTRAINT shopping_group_proofs_code_check CHECK (((code IS NULL) OR (code ~ '^[0-9A-F]{8}$'::text)))
 );
 
-CREATE TABLE fulfillment.shopping_legacy_custody (
-    request_id bigint NOT NULL,
-    old_group text,
-    person_id bigint,
-    old_state text NOT NULL,
-    old_revision bigint NOT NULL,
-    recorded_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    resolved_by bigint,
-    resolution_note text,
-    resolution_kind text,
-    resolved_at timestamp with time zone,
-    CONSTRAINT shopping_legacy_custody_check CHECK ((((resolved_at IS NULL) = (resolved_by IS NULL)) AND ((resolved_at IS NULL) = (resolution_note IS NULL)) AND ((resolved_at IS NULL) = (resolution_kind IS NULL)))),
-    CONSTRAINT shopping_legacy_custody_old_revision_check CHECK ((old_revision > 0)),
-    CONSTRAINT shopping_legacy_custody_old_state_check CHECK ((old_state = ANY (ARRAY['grouped_assigned'::text, 'delivered'::text]))),
-    CONSTRAINT shopping_legacy_custody_resolution_kind_check CHECK ((resolution_kind = ANY (ARRAY['hub'::text, 'customer'::text])))
-);
-
 ALTER TABLE fulfillment.shopping_group_events ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME fulfillment.shopping_group_events_id_seq
     START WITH 1

@@ -107,26 +107,3 @@ func (s *Fulfillment) ListGroupHubItems(ctx context.Context, subject uuid.UUID, 
 		BeforeID: groupOptionalInt8(beforeID),
 	})
 }
-
-func (s *Fulfillment) ListLegacyGroups(ctx context.Context, subject uuid.UUID) ([]byte, error) {
-	return s.queries.ListLegacyGroups(ctx, groupUUID(subject))
-}
-
-func (s *Fulfillment) ResolveLegacyGroup(ctx context.Context, subject, key uuid.UUID, id, expectedRev int64, note string) ([]byte, error) {
-	return s.queries.ResolveLegacyGroup(ctx, queries.ResolveLegacyGroupParams{
-		Subject:   groupUUID(subject),
-		TargetKey: groupUUID(key),
-		Target:    id,
-		Expected:  expectedRev,
-		Note:      note,
-	})
-}
-
-func (s *Fulfillment) ConfirmLegacyDelivery(ctx context.Context, subject, key uuid.UUID, id, expectedRev int64) ([]byte, error) {
-	return s.queries.ConfirmLegacyDelivery(ctx, queries.ConfirmLegacyDeliveryParams{
-		Subject:   groupUUID(subject),
-		TargetKey: groupUUID(key),
-		Target:    id,
-		Expected:  expectedRev,
-	})
-}

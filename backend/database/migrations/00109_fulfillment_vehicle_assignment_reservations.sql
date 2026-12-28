@@ -40,25 +40,6 @@ BEGIN
         RAISE EXCEPTION 'all service policies must be published before activation' USING ERRCODE = '40001';
     END IF;
 
-    -- Inventory active legacy tasks without taking task locks.
-    INSERT INTO fulfillment.legacy_active_task_inventory(kind, task_id, captain_person_id)
-    SELECT 'store', d.order_id, d.captain_id
-    FROM fulfillment.deliveries d
-    WHERE d.captain_id IS NOT NULL AND d.stage IN ('assigned', 'authorized', 'picked_up') AND d.reservation_id IS NULL
-    ON CONFLICT (kind, task_id) DO NOTHING;
-
-    INSERT INTO fulfillment.legacy_active_task_inventory(kind, task_id, captain_person_id)
-    SELECT 'ride', r.id, r.captain_person_id
-    FROM mobility.rides r
-    WHERE r.captain_person_id IS NOT NULL AND r.status IN ('assigned', 'arrived', 'in_progress') AND r.reservation_id IS NULL
-    ON CONFLICT (kind, task_id) DO NOTHING;
-
-    INSERT INTO fulfillment.legacy_active_task_inventory(kind, task_id, captain_person_id)
-    SELECT 'parcel', p.id, p.captain_person_id
-    FROM logistics.parcel_requests p
-    WHERE p.captain_person_id IS NOT NULL AND p.status IN ('accepted', 'in_transit', 'exception') AND p.reservation_id IS NULL
-    ON CONFLICT (kind, task_id) DO NOTHING;
-
     UPDATE fulfillment.vehicle_assignment_activation
     SET active = true,
         revision = revision + 1,
@@ -123,14 +104,6 @@ BEGIN
             'identityRevision', existing.identity_revision,
             'policyVersion', existing.policy_version
         );
-    END IF;
-
-    -- Block new assignment if Captain has any unresolved legacy active task from cutover inventory.
-    IF EXISTS (
-        SELECT 1 FROM fulfillment.legacy_active_task_inventory li
-        WHERE li.captain_person_id = p_captain AND li.resolved_at IS NULL
-    ) THEN
-        RAISE EXCEPTION 'captain has unresolved legacy active task' USING ERRCODE = '40001';
     END IF;
 
     -- Shared registry lock.

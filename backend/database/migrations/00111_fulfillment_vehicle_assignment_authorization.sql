@@ -72,10 +72,6 @@ BEGIN
     IF v_is_active AND v_captain IS NOT NULL AND
        (NOT v_was_active OR v_captain IS DISTINCT FROM v_previous_captain) THEN
         PERFORM pg_advisory_xact_lock(hashtextextended('fulfillment.captain_assignment:'||v_captain::text,0));
-        IF EXISTS (SELECT FROM fulfillment.shopping_legacy_custody
-            WHERE person_id=v_captain AND old_state IN ('grouped_assigned','delivered') AND resolved_at IS NULL) THEN
-            RAISE EXCEPTION 'Captain has unresolved shopping custody' USING ERRCODE='40001';
-        END IF;
     END IF;
     SELECT active INTO v_gate_active FROM fulfillment.vehicle_assignment_activation WHERE id = 1 FOR SHARE;
     IF NOT v_gate_active THEN RETURN NEW; END IF;
@@ -90,17 +86,9 @@ BEGIN
                       AND r.captain_person_id = v_previous_captain AND r.released_at IS NOT NULL) THEN
                     RAISE EXCEPTION 'assignment must be released before leaving custody' USING ERRCODE = '40001';
                 END IF;
-            ELSIF NOT EXISTS (SELECT FROM fulfillment.legacy_active_task_inventory i
-                WHERE i.kind = v_task_kind AND i.task_id = v_task_id
-                  AND i.captain_person_id = v_previous_captain AND i.resolved_at IS NOT NULL) THEN
-                RAISE EXCEPTION 'legacy assignment must be resolved' USING ERRCODE = '40001';
             END IF;
             RETURN NEW;
         END IF;
-        IF v_previous_reservation IS NULL AND EXISTS (
-            SELECT FROM fulfillment.legacy_active_task_inventory i WHERE i.kind = v_task_kind
-              AND i.task_id = v_task_id AND i.captain_person_id = v_captain AND i.resolved_at IS NULL
-        ) THEN RETURN NEW; END IF;
     ELSIF NOT v_is_active THEN
         RETURN NEW;
     END IF;

@@ -11,10 +11,6 @@ DECLARE
     norm_outcome text := btrim(coalesce(p_outcome, ''));
 BEGIN
     IF p_reservation_id IS NULL THEN
-        -- Legacy task without reservation: mark inventory resolved if present.
-        UPDATE fulfillment.legacy_active_task_inventory
-        SET resolved_at = clock_timestamp()
-        WHERE kind = task_kind AND task_id = p_task_id AND resolved_at IS NULL;
         RETURN;
     END IF;
     IF char_length(norm_outcome) NOT BETWEEN 1 AND 64 THEN

@@ -74,10 +74,7 @@ CREATE FUNCTION shopping.transition_group_request(target bigint, previous_state 
     AS $$
 BEGIN
  IF NOT ((previous_state='grouped_assigned' AND next_state IN ('received_hub','delivered'))
-  OR (previous_state='received_hub' AND next_state='grouped_assigned')
-  OR (previous_state='delivery_unverified' AND next_state='legacy_delivery_confirmed')
-  OR (previous_state IN ('group_assignment_unverified','delivery_unverified')
-      AND next_state IN ('received_hub','legacy_hub_unverified'))) THEN
+  OR (previous_state='received_hub' AND next_state='grouped_assigned')) THEN
   RAISE EXCEPTION 'Invalid shopping request transition' USING ERRCODE='22023';
  END IF;
  UPDATE shopping.requests SET state=next_state,revision=revision+1,updated_at=clock_timestamp()
@@ -87,38 +84,3 @@ END;
 $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION shopping.transition_group_request(target bigint, previous_state text, next_state text, expected bigint) FROM PUBLIC;
-
--- +goose StatementBegin
-CREATE FUNCTION shopping.reconcile_legacy_hub_receipt(target bigint, actor bigint, clean text) RETURNS boolean
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE req shopping.requests; verified_attempt bigint; matches bigint;
- old_receipt shopping.hub_receipts; receipt_id bigint; previous_receipt jsonb;
-BEGIN
- SELECT * INTO STRICT req FROM shopping.requests WHERE id=target FOR UPDATE;
- -- A physical count cannot establish a missing quote, purchase, or destination.
- SELECT min(p.id),count(*) INTO verified_attempt,matches
-  FROM shopping.quotes q JOIN shopping.confirmed_hub_purchases p ON p.request_id=q.request_id
-  JOIN shopping.delivery_destinations d ON d.request_id=q.request_id
-  WHERE q.request_id=target AND q.revision=req.accepted_quote_revision AND q.accepted_at IS NOT NULL;
- IF matches=1 THEN
-  SELECT * INTO old_receipt FROM shopping.hub_receipts WHERE request_id=target FOR UPDATE;
-  IF FOUND THEN
-   previous_receipt:=to_jsonb(old_receipt);
-   UPDATE shopping.hub_receipts SET purchase_attempt_id=verified_attempt,from_revision=req.revision,
-    received_by=actor,condition_note=clean,received_at=clock_timestamp()
-    WHERE request_id=target RETURNING id INTO receipt_id;
-  ELSE
-   INSERT INTO shopping.hub_receipts(request_id,purchase_attempt_id,from_revision,received_by,condition_note)
-    VALUES(target,verified_attempt,req.revision,actor,clean) RETURNING id INTO receipt_id;
-  END IF;
-  INSERT INTO shopping.legacy_hub_attestations(request_id,purchase_attempt_id,hub_receipt_id,actor_id,condition_note,previous_receipt)
-   VALUES(target,verified_attempt,receipt_id,actor,clean,previous_receipt);
- END IF;
-
- RETURN matches=1;
-END;
-$$;
--- +goose StatementEnd
-REVOKE ALL ON FUNCTION shopping.reconcile_legacy_hub_receipt(target bigint, actor bigint, clean text) FROM PUBLIC;
