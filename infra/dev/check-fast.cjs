@@ -293,6 +293,12 @@ function planChecks(files, options = {}) {
       id: `${toolName}-build`, label: `Development ${toolName} build`, cmd: 'go',
       args: ['build', '-o', '/dev/null', target],
     });
+    if (toolName === 'gateway') {
+      steps.push({
+        id: 'gateway-tests', label: 'Development gateway routing tests', cmd: 'go',
+        args: ['test', 'infra/dev/gateway/main.go', 'infra/dev/gateway/main_test.go'],
+      });
+    }
   }
   if (files.some(file => ['infra/dev/sql_sources.py', 'infra/dev/test_sql_sources.py',
     'infra/dev/build.py', 'infra/dev/build_artifacts.py', 'infra/dev/test_build_artifacts.py',

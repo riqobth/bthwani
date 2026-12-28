@@ -202,7 +202,7 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 	mux.Handle("/customer/", ap)
 	mux.Handle("/merchant/", ap)
 	mux.Handle("/operator/", ap)
-	mux.Handle("/rides/", ap)
+	mux.Handle("POST /rides/fare-estimate", ap)
 	mux.Handle("/service-areas/", ap)
 	mux.Handle("/shopping/", ap)
 	mux.Handle("/me", ap)

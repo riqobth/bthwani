@@ -1,5 +1,5 @@
 import {useDeviceActionVerification} from '@bthwani/ui/device-action';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { uuid } from 'expo';
 import {
   ServiceError,
@@ -67,6 +67,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
   const [recoveryMessage, setRecoveryMessage] = useState('');
   const sending = useRef(false);
   const loadGeneration = useRef(0);
+  const fareGeneration = useRef(0);
   const hasActiveRide = !!rows?.some(ride => ['requested','assigned','arrived','in_progress'].includes(ride.status));
   const fetchPage = useCallback((query?: {before?:number;id?:number}) => client.customerRideHistory(session,query), [client, session]);
   const history = useServiceHistory<Ride>(fetchPage,rows,setRows);
@@ -335,15 +336,19 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
     dropoffCoords.lat !== null &&
     dropoffCoords.lng !== null;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    void scope;
     void vehicleClass;
     void pickupLat;
     void pickupLng;
     void dropoffLat;
     void dropoffLng;
+    fareGeneration.current++;
     setFareEstimate(null);
     setFareEstimateError('');
-  }, [vehicleClass, pickupLat, pickupLng, dropoffLat, dropoffLng]);
+    setFareEstimateBusy(false);
+    return () => { fareGeneration.current++; };
+  }, [scope, vehicleClass, pickupLat, pickupLng, dropoffLat, dropoffLng]);
 
   async function requestFareEstimate() {
     if (
@@ -357,6 +362,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
       setFareEstimateError('أدخل إحداثيات الانطلاق والوصول لحساب التقدير.');
       return;
     }
+    const generation = ++fareGeneration.current;
     setFareEstimateBusy(true);
     setFareEstimateError('');
     try {
@@ -367,12 +373,13 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
         dropoffLongitude: dropoffCoords.lng,
         vehicleClass,
       });
-      setFareEstimate(estimate);
+      if (generation === fareGeneration.current) setFareEstimate(estimate);
     } catch {
+      if (generation !== fareGeneration.current) return;
       setFareEstimate(null);
       setFareEstimateError('تعذّر حساب تقدير الأجرة حاليًا. يمكنك متابعة طلب الرحلة.');
     } finally {
-      setFareEstimateBusy(false);
+      if (generation === fareGeneration.current) setFareEstimateBusy(false);
     }
   }
 

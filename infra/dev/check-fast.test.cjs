@@ -96,7 +96,7 @@ test("filename convention rejects camelCase outside use* hooks", () => {
 });
 
 test("dev Go tooling and locked-migrate changes select their real Go build checks", () => {
-  assert.deepEqual(ids(["infra/dev/gateway/main.go"]), ["gateway-build"]);
+  assert.deepEqual(ids(["infra/dev/gateway/main.go"]), ["gateway-build", "gateway-tests"]);
   assert.deepEqual(ids(["infra/dev/local-bridge/main.go"]), ["local-bridge-build"]);
   assert.deepEqual(ids(["infra/dev/identity/mail-sink.go"]), ["mail-sink-build"]);
   const migrateIds = ids(["tools/locked-migrate/main.go"]);
