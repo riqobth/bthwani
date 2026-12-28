@@ -18,9 +18,9 @@ BEGIN
      OR measured->'measuredQuantity' IS NULL OR measured->>'returnedQuantity' IS DISTINCT FROM '1'
   THEN RAISE EXCEPTION 'incorrect physical projection: %, %',plain,measured; END IF;
   version:=plain->'attestation'->>'version';
-  receipt:=finance.attest_return_evidence(subject,900001,900001,version);
+  receipt:=finance.attest_return_coupon_evidence(subject,900001,900001,version,false);
   IF receipt->>'state' IS DISTINCT FROM 'recorded' OR
-     finance.attest_return_evidence(subject,900001,900001,version) IS DISTINCT FROM receipt
+     finance.attest_return_coupon_evidence(subject,900001,900001,version,false) IS DISTINCT FROM receipt
   THEN RAISE EXCEPTION 'partial return replay failed'; END IF;
   version:=measured->'attestation'->>'version';
   measurement:=measured->'measuredQuantity';

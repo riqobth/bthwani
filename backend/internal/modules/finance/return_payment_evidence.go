@@ -191,13 +191,10 @@ func (a Finance) AttestReturnPaymentEvidence(w http.ResponseWriter, r *http.Requ
 			Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetOrder: id, TargetItem: itemId,
 			ExpectedVersion: version, ReviewedQuantity: measurement,
 		})
-	} else if couponReviewed {
-		raw, err = a.queries.AttestReturnCouponEvidence(r.Context(), financequeries.AttestReturnCouponEvidenceParams{
-			Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetOrder: id, TargetItem: itemId, ExpectedVersion: version,
-		})
 	} else {
 		raw, err = a.queries.AttestReturnEvidence(r.Context(), financequeries.AttestReturnEvidenceParams{
-			Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetOrder: id, TargetItem: itemId, ExpectedVersion: version,
+			Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetOrder: id, TargetItem: itemId,
+			ExpectedVersion: version, CouponReviewed: couponReviewed,
 		})
 	}
 	if err != nil {

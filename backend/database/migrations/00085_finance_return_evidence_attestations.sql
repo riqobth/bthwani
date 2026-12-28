@@ -38,7 +38,7 @@ BEGIN
     -- Payment hold, release and settlement serialize on this same order.
     PERFORM 1 FROM commerce.orders WHERE id=target_order FOR UPDATE;
     IF NOT FOUND THEN RETURN '404'::jsonb; END IF;
-    -- The legacy writer cannot attest coupon terms it did not display.
+    -- The attestation must match the current coupon evidence.
     IF (EXISTS (SELECT FROM promotions.order_redemptions WHERE order_id=target_order))
        IS DISTINCT FROM coupon_reviewed THEN RETURN '409'::jsonb; END IF;
     PERFORM 1 FROM promotions.order_redemptions WHERE order_id=target_order FOR SHARE;
@@ -55,17 +55,6 @@ END;
 $_$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION finance.record_return_coupon_attestation(subject uuid, target_order bigint, target_item bigint, expected_version text, coupon_reviewed boolean) FROM PUBLIC;
-
--- +goose StatementBegin
-CREATE FUNCTION finance.attest_return_evidence(subject uuid, target_order bigint, target_item bigint, expected_version text) RETURNS jsonb
-    LANGUAGE sql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
-    AS $$
-    SELECT finance.attest_return_coupon_evidence(subject,target_order,target_item,expected_version,false);
-$$;
--- +goose StatementEnd
-REVOKE ALL ON FUNCTION finance.attest_return_evidence(subject uuid, target_order bigint, target_item bigint, expected_version text) FROM PUBLIC;
-GRANT ALL ON FUNCTION finance.attest_return_evidence(subject uuid, target_order bigint, target_item bigint, expected_version text) TO scope_runtime;
 
 -- +goose StatementBegin
 CREATE FUNCTION finance.attest_return_measured_evidence(subject uuid, target_order bigint, target_item bigint, expected_version text, reviewed_quantity jsonb) RETURNS jsonb

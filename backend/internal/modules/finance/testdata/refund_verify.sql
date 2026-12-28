@@ -12,7 +12,7 @@ BEGIN
      WHERE value->>'orderId'=order_id::text;
    version:=snapshot->'attestation'->>'version';
    IF version IS NULL THEN RAISE EXCEPTION 'missing evidence for %',order_id; END IF;
-   receipt:=finance.attest_return_evidence(subject,order_id,order_id,version);
+   receipt:=finance.attest_return_coupon_evidence(subject,order_id,order_id,version,false);
    IF receipt->>'state' IS DISTINCT FROM 'recorded' THEN RAISE EXCEPTION 'attestation failed: %',receipt; END IF;
    IF order_id=900101 THEN
      version:=finance.read_partial_inspected_wallet_refund(subject,order_id,order_id)->>'evidenceVersion';

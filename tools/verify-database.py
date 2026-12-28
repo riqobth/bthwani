@@ -251,7 +251,7 @@ def main():
             if not re.fullmatch(r"[a-f0-9]{64}", version):
                 raise RuntimeError("Missing concurrent refund evidence")
             attestation = sql(
-                f"SELECT finance.attest_return_evidence('{subject}',900103,900103,'{version}')->>'state';",
+                f"SELECT finance.attest_return_coupon_evidence('{subject}',900103,900103,'{version}',false)->>'state';",
                 "refund_check",
             )
             if attestation != "recorded":
@@ -290,7 +290,7 @@ def main():
             )
             if not re.fullmatch(r"[a-f0-9]{64}", version):
                 raise RuntimeError("Missing retry refund evidence")
-            if sql(f"SELECT finance.attest_return_evidence('{subject}',900104,900104,'{version}')->>'state';",
+            if sql(f"SELECT finance.attest_return_coupon_evidence('{subject}',900104,900104,'{version}',false)->>'state';",
                    "refund_check") != "recorded":
                 raise RuntimeError("Retry refund attestation failed")
             version = sql(f"SELECT finance.read_partial_inspected_wallet_refund('{subject}',900104,900104)"

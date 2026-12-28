@@ -36,7 +36,7 @@ BEGIN
    finance.read_return_payment_evidence_page(subject,NULL,NULL,true)->'items')
    WHERE value->>'orderId'='900108' AND value->>'itemId'='900108';
  version:=evidence->'attestation'->>'version';
- IF finance.attest_return_evidence(subject,900108,900108,version)->>'state' IS DISTINCT FROM 'recorded'
+ IF finance.attest_return_coupon_evidence(subject,900108,900108,version,false)->>'state' IS DISTINCT FROM 'recorded'
  THEN RAISE EXCEPTION 'Mixed return attestation failed'; END IF;
 END $$;
 RESET ROLE;

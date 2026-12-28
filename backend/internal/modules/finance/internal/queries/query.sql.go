@@ -101,33 +101,9 @@ func (q *Queries) ApproveCaptainPayPolicy(ctx context.Context, arg ApproveCaptai
 	return receipt, err
 }
 
-const attestReturnCouponEvidence = `-- name: AttestReturnCouponEvidence :one
-SELECT finance.attest_return_coupon_evidence($1::uuid,$2::bigint,
- $3::bigint,$4::text,true)::jsonb AS receipt
-`
-
-type AttestReturnCouponEvidenceParams struct {
-	Subject         pgtype.UUID
-	TargetOrder     int64
-	TargetItem      int64
-	ExpectedVersion string
-}
-
-func (q *Queries) AttestReturnCouponEvidence(ctx context.Context, arg AttestReturnCouponEvidenceParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, attestReturnCouponEvidence,
-		arg.Subject,
-		arg.TargetOrder,
-		arg.TargetItem,
-		arg.ExpectedVersion,
-	)
-	var receipt []byte
-	err := row.Scan(&receipt)
-	return receipt, err
-}
-
 const attestReturnEvidence = `-- name: AttestReturnEvidence :one
-SELECT finance.attest_return_evidence($1::uuid,$2::bigint,
- $3::bigint,$4::text)::jsonb AS receipt
+SELECT finance.attest_return_coupon_evidence($1::uuid,$2::bigint,
+ $3::bigint,$4::text,$5::boolean)::jsonb AS receipt
 `
 
 type AttestReturnEvidenceParams struct {
@@ -135,6 +111,7 @@ type AttestReturnEvidenceParams struct {
 	TargetOrder     int64
 	TargetItem      int64
 	ExpectedVersion string
+	CouponReviewed  bool
 }
 
 func (q *Queries) AttestReturnEvidence(ctx context.Context, arg AttestReturnEvidenceParams) ([]byte, error) {
@@ -143,6 +120,7 @@ func (q *Queries) AttestReturnEvidence(ctx context.Context, arg AttestReturnEvid
 		arg.TargetOrder,
 		arg.TargetItem,
 		arg.ExpectedVersion,
+		arg.CouponReviewed,
 	)
 	var receipt []byte
 	err := row.Scan(&receipt)
