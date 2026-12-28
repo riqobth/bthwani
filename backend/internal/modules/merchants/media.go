@@ -9,8 +9,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/riqobth/bthwani/backend/internal/mediaimage"
 	"github.com/riqobth/bthwani/backend/internal/modules/merchants/internal/queries"
+	"github.com/riqobth/bthwani/backend/internal/platform/mediaimage"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 

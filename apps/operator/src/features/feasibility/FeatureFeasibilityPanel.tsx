@@ -1,10 +1,10 @@
 import {useState} from 'react';
 import {useNavigate} from 'react-router';
 import {Alert,Button,Radio,Space} from 'antd';
-import {grid} from '../../ui/StudyFields';
-import {WheelStudy} from '../prize-wheel/WheelStudy';
-import {ClassifiedStudy} from '../classified-listings/ClassifiedStudy';
-import {IntelligenceStudy} from '../intelligence/IntelligenceStudy';
+import {grid} from './StudyFields';
+import {WheelStudy} from './prize-wheel/WheelStudy';
+import {ClassifiedStudy} from './classified-listings/ClassifiedStudy';
+import {IntelligenceStudy} from './intelligence/IntelligenceStudy';
 
 export function FeatureFeasibilityPanel() {
   const navigate=useNavigate();

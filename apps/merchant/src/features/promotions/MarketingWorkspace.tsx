@@ -8,7 +8,7 @@ import {Banner,Body,Button,Card,EmptyState,Field,SectionTitle,Stack} from '@bthw
 import {StoreCampaignSurface,StoreCampaignTerms} from '@bthwani/ui/store-sections';
 import {useDesignTheme} from '@bthwani/ui/theme';
 import {CouponsPanel} from './CouponsPanel';
-import {MerchantDeliveryStudyPlans} from './DeliveryStudyPlans';
+import {MerchantDeliveryStudyPlans} from '../feasibility/delivery/DeliveryStudyPlans';
 import {couponScheduleState,couponDateAfter,couponDateInstant,couponScheduleLabel} from './coupon-schedule';
 
 type Client=ReturnType<typeof productClient>;
@@ -23,7 +23,7 @@ export function MarketingWorkspace(props:Props){
    {([['coupons','العروض والكوبونات'],['campaigns','الحملات'],['delivery','اشتراكات التوصيل'],['results','النتائج'],['share','مشاركة المتجر']] as const).map(([key,label])=>
     <Button key={key} compact selected={tab===key} variant={tab===key?'tonal':'ghost'} onPress={()=>setTab(key)}>{label}</Button>)}
   </Stack>
-  {tab==='share'?(props.active?<PublishedLink {...props}/>:null):tab==='coupons'?<CouponsPanel {...props}/>:tab==='campaigns'?<Campaigns {...props}/>:tab==='delivery'?<MerchantDeliveryStudyPlans session={props.session}/>:<Results {...props}/>}
+  {tab==='share'?(props.active?<PublishedLink {...props}/>:null):tab==='coupons'?<CouponsPanel {...props}/>:tab==='campaigns'?<Campaigns {...props}/>:tab==='delivery'?<MerchantDeliveryStudyPlans client={props.client} session={props.session}/>:<Results {...props}/>}
  </Stack>;
 }
 

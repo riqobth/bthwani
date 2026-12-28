@@ -1,4 +1,4 @@
-import {integer} from '../feasibility/study-integer.ts';
+import {integer} from '../integer.ts';
 
 export const wheelPrizes = [
   { until: 7000, amount: 0 },

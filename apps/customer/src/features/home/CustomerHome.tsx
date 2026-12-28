@@ -16,7 +16,7 @@ import {CustomerBrowsingHeader} from './CustomerBrowsingLocation';
 import {visibleBrowsingLocation,type BrowsingLocation} from './browsing-location';
 import {AccountAppearanceRow} from '@bthwani/ui/device-appearance';
 import {CustomerAccountLinks,type AccountDestination} from "../account/CustomerAccountLinks";
-import {CustomerDeliverySubscriptions} from "../account/CustomerDeliverySubscriptions";
+import {CustomerDeliverySubscriptions} from "../feasibility/delivery/CustomerDeliverySubscriptions";
 import {OrderQualificationPanel} from "../account/OrderQualificationPanel";
 import {CustomerWalletTools} from "../account/CustomerWalletTools";
 import { AddressesPanel } from "../addresses/AddressesPanel";
@@ -172,7 +172,7 @@ export default function Customer() {
       load={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||(account==='1'&&accountPanel!=='addresses'&&accountPanel!=='wallet')?loadVerifiedWorkspace:loadCustomer}
       onLogout={onLogout}
       render={(rows, send, busy, commit, reader) =>
-        showSubscriptions?<CustomerDeliverySubscriptions key={reader.scope??"guest"} session={reader.scope?reader.session:undefined}/>:parcels!==undefined||rides!==undefined?(
+        showSubscriptions?<CustomerDeliverySubscriptions key={reader.scope??"guest"} client={reader.client} session={reader.scope?reader.session:undefined}/>:parcels!==undefined||rides!==undefined?(
           <Stack gap="lg">
             <SectionTitle>{parcels!==undefined?'وصل لي':'نقل الركاب'}</SectionTitle>
             <Button variant="ghost" onPress={()=>router.replace(from==='more'?{pathname:'/',params:{account:'1'}}:'/')}>{from==='more'?'العودة إلى إدارة الحساب':'العودة إلى المتاجر'}</Button>

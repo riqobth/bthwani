@@ -37,6 +37,7 @@ import { productCategoryOperations } from "./domains/catalog/product-categories"
 import { catalogueOperations } from "./domains/catalog/catalogue-operations";
 export { validCatalogueOffer } from "./domains/catalog/catalogue-operations";
 import { checkoutOperations } from "./domains/commerce/checkout";
+import { deliveryStudyOperations } from './domains/feasibility/delivery-study';
 import { contentOperations } from "./domains/content/content";
 import {basketComparisonOperations} from './domains/commerce/basket-comparison';
 import { discoveryOperations } from "./domains/discovery/discovery";
@@ -161,6 +162,7 @@ export function productClient(
     ...storeReviewOperations(context),
     ...storeStaffOperations(context),
     ...checkoutOperations(context),
+    ...deliveryStudyOperations(context),
     ...variableOfferOperations(context),
     ...measuredStockOperations(context),
     ...measuredPurchaseOperations(context),
@@ -227,6 +229,7 @@ export type {CategoryIconAsset,CategoryIconUpload} from './domains/content/contr
 
 export {storeFulfillment,availableHandover} from './domains/fulfillment/store-fulfillment';
 
-export {deliveryStudyRequest,type DeliveryStudyPlan,type DeliveryStudySubscription} from "./development/delivery-study";
+export type {DeliveryStudyPlan,DeliveryStudyOffer,DeliveryStudyStore,DeliveryStudySubscription,DeliveryStudyAction,
+ DeliveryStudyScenario,DeliveryStudyScenarioResult} from './domains/feasibility/delivery-study';
 
 export type ProductClient = ReturnType<typeof productClient>;

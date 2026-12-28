@@ -55699,6 +55699,348 @@
           }
         }
       }
+    },
+    "/development/delivery-study/stores": {
+      "get": {
+        "operationId": "ListDeliveryStudyStores",
+        "description": "Local synthetic feasibility study only.",
+        "responses": {
+          "200": {
+            "description": "Study result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeliveryStudyStore"
+                  },
+                  "minItems": 1,
+                  "maxItems": 30
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Not authorized"
+          },
+          "404": {
+            "description": "Study record not found"
+          },
+          "409": {
+            "description": "Revision or lifecycle conflict"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/development/delivery-study": {
+      "get": {
+        "operationId": "ListDeliveryStudyPlans",
+        "description": "Local synthetic feasibility study only.",
+        "responses": {
+          "200": {
+            "description": "Study result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeliveryStudyOffer"
+                  },
+                  "minItems": 0,
+                  "maxItems": 30
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Not authorized"
+          },
+          "404": {
+            "description": "Study record not found"
+          },
+          "409": {
+            "description": "Revision or lifecycle conflict"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/development/delivery-study/operator": {
+      "get": {
+        "operationId": "ListOperatorDeliveryStudyPlans",
+        "description": "Local synthetic feasibility study only.",
+        "responses": {
+          "200": {
+            "description": "Study result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeliveryStudyPlan"
+                  },
+                  "minItems": 0,
+                  "maxItems": 30
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Not authorized"
+          },
+          "404": {
+            "description": "Study record not found"
+          },
+          "409": {
+            "description": "Revision or lifecycle conflict"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/development/delivery-study/operator/{id}": {
+      "put": {
+        "operationId": "UpdateDeliveryStudyPlan",
+        "description": "Local synthetic feasibility study only.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,31}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryStudyPlanUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Study result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryStudyPlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Not authorized"
+          },
+          "404": {
+            "description": "Study record not found"
+          },
+          "409": {
+            "description": "Revision or lifecycle conflict"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/development/delivery-study/subscription": {
+      "get": {
+        "operationId": "GetDeliveryStudySubscription",
+        "description": "Local synthetic feasibility study only.",
+        "responses": {
+          "200": {
+            "description": "Study result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryStudySubscription"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Not authorized"
+          },
+          "404": {
+            "description": "Study record not found"
+          },
+          "409": {
+            "description": "Revision or lifecycle conflict"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "StartDeliveryStudySubscription",
+        "description": "Local synthetic feasibility study only.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryStudySubscribe"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Study result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryStudySubscription"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Not authorized"
+          },
+          "404": {
+            "description": "Study record not found"
+          },
+          "409": {
+            "description": "Revision or lifecycle conflict"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/development/delivery-study/cancel": {
+      "post": {
+        "operationId": "CancelDeliveryStudySubscription",
+        "description": "Local synthetic feasibility study only.",
+        "responses": {
+          "200": {
+            "description": "Study result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryStudySubscription"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Not authorized"
+          },
+          "404": {
+            "description": "Study record not found"
+          },
+          "409": {
+            "description": "Revision or lifecycle conflict"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/development/delivery-study/operator/scenario": {
+      "post": {
+        "operationId": "EvaluateDeliveryStudyScenario",
+        "description": "Local synthetic feasibility study only.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryStudyScenario"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Study result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryStudyScenarioResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Not authorized"
+          },
+          "404": {
+            "description": "Study record not found"
+          },
+          "409": {
+            "description": "Revision or lifecycle conflict"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -78176,6 +78518,445 @@
           "expectedRevision": {
             "type": "string",
             "pattern": "^[1-9][0-9]*$"
+          }
+        }
+      },
+      "DeliveryStudyStore": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "DeliveryStudyPlan": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "price",
+          "deliveries",
+          "days",
+          "minimum",
+          "fee",
+          "cost",
+          "storeIds",
+          "published",
+          "revision"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "price": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "deliveries": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "minimum": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "fee": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "cost": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "storeIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,31}$"
+            },
+            "minItems": 1,
+            "maxItems": 30,
+            "uniqueItems": true
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "DeliveryStudyOffer": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "price",
+          "deliveries",
+          "days",
+          "minimum",
+          "storeIds",
+          "published",
+          "revision"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "price": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "deliveries": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "minimum": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "storeIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,31}$"
+            },
+            "minItems": 1,
+            "maxItems": 30,
+            "uniqueItems": true
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "DeliveryStudyPlanUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "price",
+          "deliveries",
+          "days",
+          "minimum",
+          "fee",
+          "cost",
+          "storeIds",
+          "published",
+          "revision"
+        ],
+        "properties": {
+          "price": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "deliveries": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "minimum": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "fee": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "cost": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "storeIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,31}$"
+            },
+            "minItems": 1,
+            "maxItems": 30,
+            "uniqueItems": true
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "DeliveryStudySubscribe": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "planId",
+          "revision",
+          "consent"
+        ],
+        "properties": {
+          "planId": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "consent": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DeliveryStudySubscription": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "plan",
+          "started",
+          "ends",
+          "cancelled"
+        ],
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/DeliveryStudyOffer"
+          },
+          "started": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ends": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cancelled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DeliveryStudyAction": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "day"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "start",
+              "use",
+              "cancel",
+              "renew"
+            ]
+          },
+          "day": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 36500
+          },
+          "consent": {
+            "type": "boolean"
+          },
+          "renewalConsent": {
+            "type": "boolean"
+          },
+          "orderId": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$"
+          },
+          "storeId": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$"
+          },
+          "subtotal": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "eligible": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DeliveryStudyScenario": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "planId",
+          "revision",
+          "used",
+          "actions"
+        ],
+        "properties": {
+          "planId": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "used": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryStudyAction"
+            },
+            "minItems": 0,
+            "maxItems": 1002
+          }
+        }
+      },
+      "DeliveryStudyEstimate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "covered",
+          "savings",
+          "margin",
+          "maximumCost",
+          "savingsAtZero",
+          "savingsAtCapacity",
+          "breakEven"
+        ],
+        "properties": {
+          "covered": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "savings": {
+            "type": "integer"
+          },
+          "margin": {
+            "type": "integer"
+          },
+          "maximumCost": {
+            "type": "integer"
+          },
+          "savingsAtZero": {
+            "type": "integer"
+          },
+          "savingsAtCapacity": {
+            "type": "integer"
+          },
+          "breakEven": {
+            "type": "integer",
+            "nullable": true
+          }
+        }
+      },
+      "DeliveryStudyScenarioSubscription": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "startsDay",
+          "endsDay",
+          "cancelled",
+          "renewalConsent",
+          "orders"
+        ],
+        "properties": {
+          "startsDay": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 36500
+          },
+          "endsDay": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 36865
+          },
+          "cancelled": {
+            "type": "boolean"
+          },
+          "renewalConsent": {
+            "type": "boolean"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,31}$"
+            },
+            "minItems": 0,
+            "maxItems": 1000
+          }
+        }
+      },
+      "DeliveryStudyScenarioResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "estimate"
+        ],
+        "properties": {
+          "estimate": {
+            "$ref": "#/components/schemas/DeliveryStudyEstimate"
+          },
+          "subscription": {
+            "$ref": "#/components/schemas/DeliveryStudyScenarioSubscription"
           }
         }
       }

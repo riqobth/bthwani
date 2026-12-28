@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/riqobth/bthwani/backend/internal/deliverystudy"
 	"github.com/riqobth/bthwani/backend/internal/transport/browser"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 	"github.com/riqobth/bthwani/backend/internal/web"
@@ -62,7 +61,6 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 	if err := a.Identity.RegisterBrowserRoutes(mux, product, origins); err != nil {
 		return err
 	}
-	deliverystudy.New().Register(mux, a.Identity)
 	// OpenAPI owns product routing. More specific browser and web routes take
 	// precedence, and unknown product paths are rejected by the generated mux.
 	mux.Handle("/", product)

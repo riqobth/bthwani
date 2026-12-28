@@ -1,4 +1,4 @@
-import {integer} from '../feasibility/study-integer.ts';
+import {integer} from '../integer.ts';
 
 export const listingCategories = ['goods', 'vehicles', 'property', 'services'] as const;
 export type ListingCategory = typeof listingCategories[number];

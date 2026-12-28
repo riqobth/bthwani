@@ -390,6 +390,7 @@ without acquiring write authority over the underlying records.
 | `content` | Platform banners, category icons, placement and their rights-recorded media. Product and Store media remain with their owners. |
 | `appearance` | Application and Store visual settings, drafts, review, publication and restoration. |
 | `discovery` | Authorized discovery preferences and favorites. Catalogue and Merchants remain the owners of offer and Store facts. |
+| `feasibility` | Local synthetic studies with no production payments, fulfillment or entitlements. The delivery study shares its plan and lifecycle through the product contract. |
 | `notifications` | Notification delivery, device registration and preferences. Commerce owns order conversation content. |
 | `support` | Scoped support cases, investigation, escalation and resolution. Financial and custody changes remain with their owners. |
 | `developer` | Integration credentials, webhook configuration, delivery attempts and authorized diagnostics. Domain owners produce the underlying events. |
@@ -493,6 +494,12 @@ Separate platform rules from Merchant Store settings and daily commands. A local
 Expose editing and experiments from the relevant Operator or Merchant workspace when authorized. Reuse the shared experience state, presentation controls and actual product components where their semantics match. Each domain owns its editable values, validation, simulation calculations, permissions and commit operations. A shared experience must not become a second policy, pricing, inventory or financial authority.
 
 Use local synthetic state or authorized read-only evaluation for previews. Multi-step simulations must isolate persistence and external effects. Recheck permissions, current data and revisions at commitment. Offer comparison, reset and accessible reordering where useful, with bounded element types and domain validation. Do not promise exact predictions for external or future events. Routine changes may save directly where the owner permits it.
+
+The local delivery-subscription feasibility study lives in
+`backend/internal/modules/feasibility/delivery`. Its shared plan and lifecycle serve the
+Operator, Merchant and Customer study views through the canonical OpenAPI
+contract. Scenario evaluation uses the same lifecycle and never activates payment
+or fulfillment. Study state resets when the local API restarts.
 
 ## Data, contracts and integrity
 

@@ -1,4 +1,4 @@
-import {integer} from '../feasibility/study-integer.ts';
+import {integer} from '../integer.ts';
 
 type BudgetRequest = { id: string; reserved: number; state: 'reserved' | 'unknown' | 'settled'; actual?: number };
 export type Budget = { limit: number; stopped: boolean; requests: BudgetRequest[] };

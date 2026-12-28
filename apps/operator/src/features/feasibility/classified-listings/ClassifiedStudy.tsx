@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {Alert,Button,Card,Input,Select,Space,Typography} from 'antd';
-import {Field,attempt,grid} from '../../ui/StudyFields';
+import {Field,attempt,grid} from '../StudyFields';
 import {changeListing,createListing,listingCategories,type Listing,type ListingAction,type ListingCategory} from './classified-listing-study';
 
 const categoryLabels: Record<ListingCategory, string> = {

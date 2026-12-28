@@ -1,11 +1,10 @@
-import {useCallback,useEffect,useMemo,useState} from 'react';
-import {deliveryStudyRequest,type DeliveryStudyPlan,type Session} from '@bthwani/api-client';
+import {useCallback,useEffect,useState} from 'react';
+import type {DeliveryStudyOffer,ProductClient,Session} from '@bthwani/api-client';
 import {Banner,Body,Button,SectionTitle,Stack} from '@bthwani/ui/components';
 
-export function MerchantDeliveryStudyPlans({session}:{session:Session}){
- const api=useMemo(()=>deliveryStudyRequest(session,process.env.EXPO_PUBLIC_API_URL),[session]);
- const [plans,setPlans]=useState<DeliveryStudyPlan[]|null>(null),[error,setError]=useState('');
- const load=useCallback(async()=>{setPlans(await api.plans());setError('')},[api]);
+export function MerchantDeliveryStudyPlans({client,session}:{client:ProductClient;session:Session}){
+ const [plans,setPlans]=useState<DeliveryStudyOffer[]|null>(null),[error,setError]=useState('');
+ const load=useCallback(async()=>{setPlans(await client.deliveryStudyPlans(session));setError('')},[client,session]);
  useEffect(()=>{if(!__DEV__)return;void load().catch(()=>setError('تعذر تحميل الباقات التجريبية.'))},[load]);
  return <Stack gap="md">
   <SectionTitle>اشتراكات التوصيل</SectionTitle>

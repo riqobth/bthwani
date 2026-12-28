@@ -10,6 +10,7 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/modules/content"
 	"github.com/riqobth/bthwani/backend/internal/modules/developer"
 	"github.com/riqobth/bthwani/backend/internal/modules/discovery"
+	"github.com/riqobth/bthwani/backend/internal/modules/feasibility/delivery"
 	"github.com/riqobth/bthwani/backend/internal/modules/finance"
 	"github.com/riqobth/bthwani/backend/internal/modules/fulfillment"
 	"github.com/riqobth/bthwani/backend/internal/modules/geography"
@@ -45,6 +46,7 @@ type api struct {
 	*shopping.Shopping
 	*support.Support
 	*discovery.Discovery
+	*delivery.Study
 }
 
 var _ httpapi.ServerInterface = api{}
@@ -53,6 +55,7 @@ func newAPI(db *pgxpool.Pool, identityURL string, client *http.Client) api {
 	i := identity.New(db, identityURL, client)
 	m := merchants.New(db, i.RequireSubject, i.RequireOperator, i.RequirePersonID, i.RequireLinkedPersonID)
 	return api{Appearance: appearance.New(db, i.RequireSubject, i.RequireOperator), Identity: i, Notifications: notifications.New(db, i.RequireLinkedSubject), Merchants: m, Support: support.New(db, i.RequireLinkedSubject, i.RequireOperator), Discovery: discovery.New(db, i.RequireLinkedSubject, i.RequireOperator),
+		Study:       delivery.New(i),
 		Catalog:     catalog.New(db, i.RequireLinkedSubject, m.OwnsStore, m.IsPublishedStore),
 		Inventory:   inventory.New(db, i.RequireLinkedSubject),
 		Commerce:    commerce.New(db, i.RequireLinkedSubject, i.RequireOperator, m.OwnsStore),

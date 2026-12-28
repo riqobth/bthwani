@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {Alert,Button,Card,Input,Space,Statistic,Typography} from 'antd';
-import {Field,NumberField,attempt,grid,units} from '../../ui/StudyFields';
+import {Field,NumberField,attempt,grid,units} from '../StudyFields';
 import {budgetUsed,createBudget,estimateIntelligencePlan,markUnknown,reserveBudget,settleBudget,stopBudget,type Budget} from './intelligence-study';
 
 export function IntelligenceStudy() {
