@@ -139,6 +139,33 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
   </Stack>
   <StoreOrderAttentionPanel client={client} session={session} storeId={storeId}
    revision={attentionRevision} active busy={busy} onLookup={onOrder}/>
+  {(()=>{
+   const tasks:{key:string;label:string;detail:string;count?:number;tone:'warning'|'danger'|'accent';action:()=>void}[]=[];
+   if(summary&&pendingCount>0)tasks.push({key:'pending-orders',label:'طلبات جديدة بانتظار القبول',detail:'راجع الطلبات واقبلها أو اعتذر عنها',count:pendingCount,tone:'accent',action:onPendingOrders});
+   if(stockReview&&stockReview.empty>0)tasks.push({key:'empty-stock',label:'أصناف نفد مخزونها',detail:'حدّث الكمية لتعود للبيع',count:stockReview.empty,tone:'danger',action:()=>openCatalog('empty')});
+   if(stockReview&&stockReview.low>0)tasks.push({key:'low-stock',label:'أصناف منخفضة المخزون',detail:'راجع الرصيد قبل نفاده',count:stockReview.low,tone:'warning',action:()=>openCatalog('low')});
+   if(currentStock?.hasEnabledOffer===false)tasks.push({key:'no-offers',label:'لا توجد عروض مفعّلة',detail:'فعّل عرضًا واحدًا على الأقل لاستقبال الطلبات',tone:'warning',action:()=>openCatalog(null)});
+   const firstIntake=intake.actions.find(a=>a!=='review');
+   if(firstIntake)tasks.push({key:`intake-${firstIntake}`,label:intakeLabels[firstIntake],detail:intakeLinks[firstIntake],count:intake.actions.length,tone:'warning',action:()=>openSettings(firstIntake)});
+   if(tasks.length===0)return null;
+   return <Card testID="merchant-open-tasks" padding="lg" gap="sm">
+    <Row alignItems="center" justifyContent="space-between" gap="sm">
+     <SectionTitle>المهام المفتوحة</SectionTitle>
+     <Badge tone="accent">{tasks.length}</Badge>
+    </Row>
+    {tasks.map(task=><Pressable key={task.key} accessibilityRole="button" accessibilityLabel={task.label} disabled={busy}
+     onPress={task.action} style={({pressed})=>({minHeight:controlMetrics.minWidth,paddingVertical:10,paddingHorizontal:8,
+      borderTopWidth:1,borderTopColor:t.border,backgroundColor:pressed?t.tint:'transparent',
+      flexDirection:'row',alignItems:'center',gap:10})}>
+     <Stack flex={1} gap="xs">
+      <Body emphasis="strong">{task.label}</Body>
+      <Body size="caption" color="muted">{task.detail}</Body>
+     </Stack>
+     {task.count!==undefined?<Badge tone={task.tone}>{task.count}</Badge>:null}
+     <Feather name="chevron-left" size={18} color={t.muted}/>
+    </Pressable>)}
+   </Card>;
+  })()}
   <Button variant="secondary" expanded={showDetails} onPress={()=>setShowDetails(v=>!v)}>
    {showDetails?'إخفاء تفاصيل المتجر':'تفاصيل المتجر والمخزون والإحصاءات'}</Button>
   {showDetails?<Card gap="sm">
