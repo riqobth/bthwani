@@ -987,6 +987,29 @@ promotion is implied. These studies do not authorize billing or publication.
 
 Design for intermittent and slow connectivity and modest devices: bounded payloads, progressive rendering, meaningful offline states, safe resumption of interrupted requests and secure recoverable drafts where justified. Distinguish locally queued from committed effects; never imply offline financial or stock commitment without authoritative confirmation. Verify representative devices, connection loss and constrained networks; quantify latency, resources and availability targets per admitted journey rather than invent global numbers. Define purpose, minimum data, retention, authorized export/deletion and recovery subject to legal and financial obligations, and access/revocation across devices. Do not destroy committed financial history on account deletion. Actual retention, commercial thresholds and data-use policies remain owner decisions; see [SECURITY](../SECURITY.md).
 
+## Unified editing and simulation
+
+Provide a single editing and simulation experience, accessible from relevant
+Operator and Merchant workspaces. Open the complete affected application with
+its normal navigation and the selected Store or context. Show editing tools
+for the selected element or policy according to the actor's permissions.
+Merchants may edit their authorized Store settings and permitted personal
+appearance. Platform policy authority remains with authorized Operators.
+
+Allow users to try appearance changes and proposed policies before approval,
+compare current and proposed outcomes, and explicitly save or submit changes
+through the owning workflow. Trials must not place real orders, move money,
+change stock or send real notifications. Indicate which scenarios are supported
+and which results depend on changing or unavailable data.
+
+Deliver this capability when the affected application journeys, appearance
+publication and policy rules have verified owners and contracts. Begin with
+one complete Store appearance and policy scenario once those prerequisites
+are met. Extend to other domains as their rules and safe evaluation become
+available. Continue existing Store editing and policy work meanwhile.
+See the [owner decision](BTHWANI-PRODUCT-AUDIT.ar.md#unified-editing-and-simulation)
+and [architecture boundaries](ARCHITECTURE.md#unified-editing-and-simulation).
+
 ## Deferred scope and continuous evolution
 
 - **FieldMarketer (deferred until the product is stable and the owner authorizes activation):** a separate role-focused smartphone experience for independent field marketers, without compulsory hours or salary under the intended model (subject to legal approval). Recruit merchants, vehicle owners and taxi drivers through referral links, codes, QR and approved onboarding offers. Region/campaign-specific rewards may accrue in stages on verified activation, real eligible sales or trips and continued activity. Provide transparent referral attribution, entitlement, balance and payout-request views; reject duplicate, self-dealing, collusive, fictitious or otherwise ineligible activity. No recruitment-chain or pyramid rewards. Keep pending eligibility distinct from financial entitlement and settlement; use verified owning operational events and existing financial authority, not FieldMarketer assertions. Reward rates, eligibility thresholds, legal terms and actual payouts require owner approval. Evaluate existing promotion, invitation and ledger capabilities and suitable external referral/attribution/fraud/offline components before building new ones.

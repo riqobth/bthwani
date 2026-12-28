@@ -281,7 +281,7 @@ Keep navigation, native permissions, safe areas, keyboard/system interactions an
 
 Define semantic tokens (surface, text, action, border, focus, status and domain meaning), common typography with Arabic legibility, logical spacing, icon policy, density, responsive breakpoints and reduced motion. Map canonical tokens into the BTHWANI Expo theme and Ant Design ConfigProvider theme/direction/locale; do not maintain independent palettes or duplicate token values in features. Library-derived tokens are not separate sources of truth. Use Arabic/RTL-first, shared terminology and localization, local number/currency/unit formats, and explicit bidi handling for mixed Arabic, Latin, IDs and amounts. Do not blindly mirror map geometry or nondirectional icons. Preserve the same product identity and task semantics, not identical pixels across every form factor. Customer emphasizes discovery and purchase; Merchant emphasizes store management; Captain emphasizes safe glanceable task and navigation flows; Operator emphasizes information density, keyboard access and authorized operations.
 
-Build the coherent experience through typography, semantic color roles, iconography, imagery, responsive layouts, navigation and interaction. Compare historical palettes and other qualified candidates on real screens; neither the initial green nor one-color styling is mandatory. Use one semantic color system, including brand, service, neutral and status colors and real light/dark behavior. Standardize only proven reusable patterns: navigation, forms/validation, feedback, dialogs/sheets, search/filter, lists/tables, cards, statuses and loading/empty/error/denied/offline/retry states. Keep transaction correctness and authoritative permissions at backend owners. Distinguish compiled product design tokens from authorized Store appearance/content data. Merchant and Operator editing surfaces preview the actual Customer rendering contract using validated constrained templates and token overrides, scoped permissions, versioned draft/review/publication, and rollback; no arbitrary executable code, remote CSS or second storefront renderer. Do not invent a general page-builder or design editor before a real admitted need.
+Build the coherent experience through typography, semantic color roles, iconography, imagery, responsive layouts, navigation and interaction. Compare historical palettes and other qualified candidates on real screens; neither the initial green nor one-color styling is mandatory. Use one semantic color system, including brand, service, neutral and status colors and real light/dark behavior. Standardize only proven reusable patterns: navigation, forms/validation, feedback, dialogs/sheets, search/filter, lists/tables, cards, statuses and loading/empty/error/denied/offline/retry states. Keep transaction correctness and authoritative permissions at backend owners. Distinguish compiled product design tokens from authorized Store appearance/content data. Merchant and Operator editing surfaces preview the actual Customer rendering contract using validated constrained templates and token overrides, scoped permissions, versioned draft/review/publication, and rollback; no arbitrary executable code, remote CSS or second storefront renderer. The unified editing and simulation direction below defines the admitted need and delivery conditions.
 
 Motion is a first-class design responsibility in the same system: purposeful transitions, micro-interactions, gestures, layout changes, loading/status feedback, haptics, interactive illustrations and data visualization. Depth, gradients, translucency, scroll-linked effects and 3D are options, not required everywhere. Define reusable timing, easing, spring and reduced-motion semantics when useful. Prefer qualified existing platform/component capabilities; compare Reanimated, Gesture Handler, Expo Haptics, Motion, Skia, Rive and Lottie by actual responsibility, compatibility, rights and measured benefit, not as an installation checklist. Avoid gratuitous or blocking motion, preserve authoritative feedback, accessible alternatives, modest-device performance, intermittent connectivity and Captain safety. Context-aware presentation and intelligent suggestions use actual owner-backed capabilities under PRODUCT, without fabricated content or AI-dependent core behavior.
 
@@ -304,6 +304,29 @@ adjacent Arabic text supplies its name.
 Application appearance is published as validated data at the appearance owner. Operator manages the Customer, Merchant, Captain and Operator defaults independently. The shared token resolver maps the published accent to semantic roles in both renderers, derives readable foregrounds and preserves status colors. Application publications may select a qualified font family from the canonical design tokens. Font assets and web/native registrations belong to `packages/design-system/src/brand`; the Expo renderer loads the selected family and Operator maps it into Ant Design. Older publications without a font use Readex Pro. Merchant may set an account-scoped Merchant app accent only while the Operator's published Merchant policy permits it. The server enforces this policy on every write. Personal preferences never change another account or a Store.
 
 The Operator application appearance editor opens isolated experience surfaces in the web applications. Expo owns transient catalog preview state. Shared UI owns validated, origin-checked appearance messages. The surfaces reuse product navigation, offer cards, Store headers and mission presentation with synthetic data. They do not mount authenticated workspaces or execute domain commands. Feature owners retain all writes and publication. Store appearance review is reached from Store review, using its existing search. Merchants edit their Store appearance in Store settings. Global Store publication remains available at the owning API. A global Store publication supersedes earlier individual publications. A subsequent individual publication overrides that global version for its Store. Restoring either scope creates a new publication. Store appearance remains scoped to the Customer Store experience. Public application appearance is cached as validated data for offline startup. Account-specific appearance is loaded only with the authenticated account.
+
+### Unified editing and simulation
+
+Use one editor shell with the actual application renderer and navigation.
+Launch it with the authorized application, entity and editing context from
+Operator or Merchant workspaces. Share editing controls and preview transport
+where appropriate across renderers. The selected domain supplies its supported
+fields, validation, permissions and publication workflow. Keep policy
+management separate from daily operations and appearance permissions.
+
+Keep proposed values isolated from live state. Evaluate supported scenarios
+through the owning domain's calculation rules with explicit proposed values
+and controlled inputs. Prevent external effects and production writes during
+simulation. Preserve authorization, revision checks, audit and domain-specific
+review on actual changes. Revalidate against current state before approval.
+Do not introduce a second storefront renderer, duplicate financial rules or
+a universal policy interpreter.
+
+Start implementation when the chosen journey has reliable domain contracts,
+a faithful application preview and a safe evaluation path. Verify a complete
+Operator and Merchant editing journey within their respective permissions,
+including denied access, stale revisions and cancellation. Add further policy
+evaluations only when their owners can demonstrate meaningful results.
 
 ### Contracts, data, tests and runtime placement
 
