@@ -6,7 +6,7 @@ import {Modal,Platform,Pressable,View} from 'react-native';
 import {Image} from 'expo-image';
 import {useDesignTheme} from '@bthwani/ui/theme';
 
-export function MarketplaceBanner({banner,onOpen,imageUri,imageAlt}:{banner:PreviewBanner;onOpen:()=>void;imageUri?:string;imageAlt?:string}){
+export function DiscoveryBanner({banner,onOpen,imageUri,imageAlt}:{banner:PreviewBanner;onOpen:()=>void;imageUri?:string;imageAlt?:string}){
   const theme=useDesignTheme();
   const bg=banner.tone==='highlight'?'highlight':banner.tone==='success'?'successSurface':banner.tone==='info'?'infoSurface':'tint';
   const fg=banner.tone==='highlight'?'onHighlight':banner.tone==='success'?'success':banner.tone==='info'?'info':'accent';
@@ -53,7 +53,7 @@ export function MarketplaceBanner({banner,onOpen,imageUri,imageAlt}:{banner:Prev
   </View>;
 }
 
-export function openMarketplaceBanner(banner:PreviewBanner,onOpenStore:(id:number)=>void){
+export function openDiscoveryBanner(banner:PreviewBanner,onOpenStore:(id:number)=>void){
  if(banner.targetRoute==='browse')router.replace({pathname:'/',params:{browse:'1'}});
  else if(banner.targetRoute==='parcels')router.replace({pathname:'/',params:{parcels:'1'}});
  else if(banner.targetRoute==='rides')router.replace({pathname:'/',params:{rides:'1'}});

@@ -23,11 +23,11 @@ import { StoreExperience } from '../stores/StoreExperience';
 import { RecoveryPickup } from '../stores/RecoveryPickup';
 import { FavoriteButton,FavoriteStores } from './FavoriteStores';
 import {FavoriteOffers} from './FavoriteOffers';
-import { MarketplaceResults } from './MarketplaceResults';
-import {useMarketplaceProductSearch} from './MarketplaceProductSearch';
+import { StoreDiscoveryResults } from './StoreDiscoveryResults';
+import {useDiscoveryProductSearch} from './DiscoveryProductSearch';
 import { acceptsOrders,searchPublishedStores,type StoreFilters,type StoreOrder } from './store-search';
 import {usePublishedStoreRefresh} from './usePublishedStoreRefresh';
-import {useMarketplaceFavoriteIds} from './useMarketplaceFavoriteIds';
+import {useDiscoveryFavoriteIds} from './useDiscoveryFavoriteIds';
 import {measuredCheckoutBody,useMarketCheckout} from './useMarketCheckout';
 import type {NearbyOrigin} from './nearby-stores';
 
@@ -49,12 +49,12 @@ export function Market({searchMode=false,page,api,session,scope,busy,commit,pend
  const [serviceAreasRefresh,setServiceAreasRefresh]=useState(0);
  const [query,setQuery]=useState('');
  const [productSearchOpen,setProductSearchOpen]=useState(false);
- const productSearch=useMarketplaceProductSearch(api);
+ const productSearch=useDiscoveryProductSearch(api);
  const [openedProduct,setOpenedProduct]=useState<{storeId:number;itemId:number}>();
  const [otherFilters,setFilters]=useState<StoreFilters>({});
  const [favoriteScope,setFavoriteScope]=useState<string>();
  const favoriteOnly=!!scope&&!!session&&favoriteScope===scope;
- const favoriteStores=useMarketplaceFavoriteIds(api,session,scope,favoriteOnly&&shop===undefined);
+ const favoriteStores=useDiscoveryFavoriteIds(api,session,scope,favoriteOnly&&shop===undefined);
  // A selection belongs to the account that made it.
  useEffect(()=>{setFavoriteScope(value=>value===scope?value:undefined)},[scope]);
  const filters:StoreFilters={...otherFilters,serviceAreaId:browsingLocation?.area?.serviceAreaId,cityId:browsingLocation?.city?.cityId};
@@ -133,7 +133,7 @@ export function Market({searchMode=false,page,api,session,scope,busy,commit,pend
    if(active)setRead({api,shop,refresh,data});
   }
   async function load(){
-   if(shop===undefined)return api.marketplace();
+   if(shop===undefined)return api.discoverStores();
    if(typeof shop!=='string'||!/^[1-9][0-9]*$/.test(shop))throw new Error();
    const result=await api.shop(Number(shop),true);
    return {...result,complete:result.offers.length<24};
@@ -453,7 +453,7 @@ export function Market({searchMode=false,page,api,session,scope,busy,commit,pend
      <Button disabled={busy} onPress={()=>setDiscard(undefined)}>تراجع</Button>
     </Stack>:<Button variant="ghost" disabled={busy} onPress={()=>setDiscard({owner,id:unavailableId})}>إفراغ سلة المتجر غير المتاح</Button>)}
    </Stack>:
-   shop===undefined&&matches?<MarketplaceResults searchMode={searchMode} api={api} session={session} scope={scope} filtersOpen={location==='1'} onToggleFilters={()=>router.setParams({location:location==='1'?'0':'1'})} browseOnly={browse==='1'} onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} serviceAreasState={serviceAreasState} onRetryServiceAreas={()=>setServiceAreasRefresh(n=>n+1)} campaigns={campaigns} banners={banners} carts={storesForScope} query={query} busy={busy}
+   shop===undefined&&matches?<StoreDiscoveryResults searchMode={searchMode} api={api} session={session} scope={scope} filtersOpen={location==='1'} onToggleFilters={()=>router.setParams({location:location==='1'?'0':'1'})} browseOnly={browse==='1'} onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} serviceAreasState={serviceAreasState} onRetryServiceAreas={()=>setServiceAreasRefresh(n=>n+1)} campaigns={campaigns} banners={banners} carts={storesForScope} query={query} busy={busy}
     filters={filters} onFilters={changeFilters} favoriteOnly={favoriteOnly} favoriteStatus={favoriteStores.status}
     onFavoriteOnly={value=>setFavoriteScope(value?scope:undefined)} onFavoriteRefresh={favoriteStores.refresh}
     onClearFilters={()=>{changeFilters({});setFavoriteScope(undefined)}} onQuery={setQuery} onOpen={openStore} onOpenCard={openMarketplaceStore} onOpenCampaign={openCampaign} productSearch={productSearch}

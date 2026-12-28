@@ -11,12 +11,12 @@ BEGIN
  SELECT person_id INTO actor FROM identity.identity_links WHERE provider_subject=subject FOR SHARE;
  IF actor IS NULL THEN RETURN '404'::jsonb; END IF;
  IF desired IS TRUE THEN
-  IF NOT EXISTS(SELECT 1 FROM merchants.direct_stores WHERE id=target) THEN RETURN '404'::jsonb; END IF;
+  IF NOT EXISTS(SELECT 1 FROM merchants.published_stores WHERE id=target) THEN RETURN '404'::jsonb; END IF;
   INSERT INTO discovery.store_favorites(customer_id,store_id) VALUES(actor,target) ON CONFLICT DO NOTHING;
  ELSIF desired IS FALSE THEN
   DELETE FROM discovery.store_favorites WHERE customer_id=actor AND store_id=target;
  ELSE
-  IF NOT EXISTS(SELECT 1 FROM merchants.direct_stores WHERE id=target) THEN RETURN '404'::jsonb; END IF;
+  IF NOT EXISTS(SELECT 1 FROM merchants.published_stores WHERE id=target) THEN RETURN '404'::jsonb; END IF;
  END IF;
  SELECT EXISTS(SELECT 1 FROM discovery.store_favorites WHERE customer_id=actor AND store_id=target) INTO saved;
  RETURN jsonb_build_object('storeId',target,'saved',saved);
@@ -58,7 +58,7 @@ CREATE FUNCTION discovery.popular_offers(target_store bigint) RETURNS jsonb
     AS $$
 DECLARE result jsonb;
 BEGIN
- IF NOT EXISTS(SELECT FROM merchants.direct_stores WHERE id=target_store) THEN RETURN '404'::jsonb; END IF;
+ IF NOT EXISTS(SELECT FROM merchants.published_stores WHERE id=target_store) THEN RETURN '404'::jsonb; END IF;
  SELECT coalesce(jsonb_agg(item_id ORDER BY orders_count DESC,item_id),'[]'::jsonb) INTO result
  FROM (
   SELECT i.item_id,count(*) AS orders_count FROM commerce.orders o
@@ -89,7 +89,7 @@ BEGIN
   RETURN '400'::jsonb;
  END IF;
  WITH page AS MATERIALIZED (
-  SELECT f.store_id,s.name FROM discovery.store_favorites f JOIN merchants.direct_stores s ON s.id=f.store_id
+  SELECT f.store_id,s.name FROM discovery.store_favorites f JOIN merchants.published_stores s ON s.id=f.store_id
   WHERE f.customer_id=actor AND (before_id IS NULL OR f.store_id<before_id)
    AND (wanted IS NULL OR f.store_id=ANY(wanted)) ORDER BY f.store_id DESC LIMIT 51
  )

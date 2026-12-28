@@ -2,7 +2,7 @@ import type {productClient} from '@bthwani/api-client';
 import {Body,Button,SectionTitle,Stack} from '@bthwani/ui/components';
 import {router} from 'expo-router';
 import {useCallback,useState} from 'react';
-import {MarketplaceBanner,openMarketplaceBanner} from './MarketplaceBanner';
+import {DiscoveryBanner,openDiscoveryBanner} from './DiscoveryBanner';
 import {usePublicContentPage} from './usePublicContentFeed';
 
 export function PublicBannerBrowser({api,cursor,onOpen}:{api:ReturnType<typeof productClient>;cursor?:number;onOpen:(id:number)=>void}){
@@ -19,9 +19,9 @@ export function PublicBannerBrowser({api,cursor,onOpen}:{api:ReturnType<typeof p
   {state==='failed'?<Stack gap="xs"><Body role="alert">تعذّر تحديث اللافتات.</Body>
    <Button onPress={()=>setAttempt(n=>n+1)}>إعادة المحاولة</Button></Stack>:null}
   {state==='ready'&&!rows.length?<Body>لا توجد لافتات مصوّرة متاحة حاليًا.</Body>:null}
-  {rows.map(banner=><MarketplaceBanner key={banner.id} banner={banner}
+  {rows.map(banner=><DiscoveryBanner key={banner.id} banner={banner}
    imageUri={banner.image?api.publicBannerImageUri(banner.id,banner.image.digest):undefined} imageAlt={banner.image?.alt}
-   onOpen={()=>openMarketplaceBanner(banner,onOpen)}/>)}
+   onOpen={()=>openDiscoveryBanner(banner,onOpen)}/>)}
   {cursor!==undefined?<Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{bannerOffers:'1'}})}>العودة إلى أول اللافتات</Button>:null}
   {next!==null?<Button onPress={()=>router.replace({pathname:'/',params:{bannerOffers:'1',bannerCursor:String(next)}})}>اللافتات التالية</Button>:null}
  </Stack>;

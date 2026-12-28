@@ -6,7 +6,7 @@ import type {WeeklyHours} from '../merchants/contracts';
 import {canonicalGtin} from "../catalog/gtin-validation";
 import { ServiceError } from "../../service-error";
 import { parseOffer } from "../catalog/catalog-validation";
-import {parseMarketplaceBasketReview} from "../commerce/marketplace-basket-review-validation";
+import {parseMarketplaceBasketReview} from "../commerce/basket-review-validation";
 import {
 boundedText,
 exactRecord,
@@ -95,7 +95,7 @@ export function discoveryOperations(context: ClientContext) {
       if(offers.some((offer,index)=>offer.id<=(offers[index-1]?.id??afterId)))throw new ServiceError(503);
       return offers;
     }),
-    marketplace: () =>
+    discoverStores: () =>
       bounded(async (signal) => {
         const r = await api.GET("/public/stores", {
           signal,

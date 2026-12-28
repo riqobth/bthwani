@@ -81,7 +81,7 @@ CREATE FUNCTION merchants.public_appearance(target bigint) RETURNS jsonb
  SELECT coalesce((SELECT p.appearance FROM merchants.store_appearance a
   JOIN merchants.store_appearance_publications p ON p.store_id=a.store_id AND p.revision=a.published_revision
   WHERE a.store_id=target AND p.global_revision=(SELECT coalesce(published_revision,0) FROM appearance.applications WHERE app='stores')),appearance.public_value('stores'))
- WHERE EXISTS(SELECT FROM merchants.direct_stores WHERE id=target);
+ WHERE EXISTS(SELECT FROM merchants.published_stores WHERE id=target);
 $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION merchants.public_appearance(target bigint) FROM PUBLIC;

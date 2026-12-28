@@ -10,7 +10,7 @@ CREATE FUNCTION catalog.marketplace_category_offers(category bigint, page_offset
   SELECT id FROM catalog.product_categories WHERE id=category AND active
   UNION ALL SELECT c.id FROM catalog.product_categories c JOIN subtree t ON c.parent_id=t.id WHERE c.active
  ), matches AS MATERIALIZED (
-  SELECT i.id,i.store_id FROM merchants.published_stores store
+  SELECT i.id,i.store_id FROM merchants.discoverable_stores store
   JOIN catalog.store_items i ON i.store_id=store.id AND i.available
   JOIN catalog.store_skus k ON k.id=i.sku_id AND k.store_id=i.store_id
   JOIN catalog.variants v ON v.id=k.variant_id AND v.store_id=k.store_id

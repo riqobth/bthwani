@@ -41,7 +41,7 @@ CREATE FUNCTION catalog.public_catalogue_selection(target bigint, after_id bigin
         'stockQty',greatest(inventory.saleable_lot_qty(s.id,s.available_qty),b.max_qty),'centralStockQty',inventory.saleable_lot_qty(s.id,s.available_qty),
         'pickupStock',coalesce(b.balances,'[]'::jsonb)) || jsonb_strip_nulls(jsonb_build_object('category',catalog.public_offer_category(p.shared_variant_id),
             'comparisonPrice',catalog.fixed_pack_comparison(i.stock_id,i.price_minor))) AS item
-      FROM merchants.direct_stores store
+      FROM merchants.published_stores store
       JOIN catalog.store_items i ON i.store_id=store.id AND i.available AND NOT EXISTS (SELECT FROM inventory.variable_sale_units measured WHERE measured.stock_id=i.stock_id)
       JOIN catalog.store_skus k ON k.id=i.sku_id AND k.store_id=i.store_id
       JOIN catalog.variants v ON v.id=k.variant_id AND v.store_id=k.store_id
@@ -72,7 +72,7 @@ CREATE FUNCTION catalog.public_catalogue_with_pickup(target bigint) RETURNS json
         'stockQty',greatest(inventory.saleable_lot_qty(s.id,s.available_qty),b.max_qty),'centralStockQty',inventory.saleable_lot_qty(s.id,s.available_qty),
         'pickupStock',coalesce(b.balances,'[]'::jsonb)) || jsonb_strip_nulls(jsonb_build_object('category',catalog.public_offer_category(p.shared_variant_id),
             'comparisonPrice',catalog.fixed_pack_comparison(i.stock_id,i.price_minor))) ORDER BY i.id),'[]'::jsonb)
-    FROM merchants.direct_stores store
+    FROM merchants.published_stores store
     JOIN catalog.store_items i ON i.store_id=store.id AND i.available AND NOT EXISTS (SELECT FROM inventory.variable_sale_units measured WHERE measured.stock_id=i.stock_id)
     JOIN catalog.store_skus k ON k.id=i.sku_id AND k.store_id=i.store_id
     JOIN catalog.variants v ON v.id=k.variant_id AND v.store_id=k.store_id
@@ -120,7 +120,7 @@ CREATE FUNCTION catalog.public_related_catalogue(target bigint, anchor_id bigint
     AS $$
  WITH anchor AS MATERIALIZED (
    SELECT i.id, sv.product_id
-   FROM merchants.direct_stores store
+   FROM merchants.published_stores store
    JOIN catalog.store_items i ON i.store_id=store.id AND i.id=anchor_id AND i.available
    JOIN catalog.store_skus k ON k.id=i.sku_id AND k.store_id=i.store_id
    JOIN catalog.variants v ON v.id=k.variant_id AND v.store_id=k.store_id

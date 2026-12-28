@@ -12,7 +12,7 @@ CREATE FUNCTION catalog.marketplace_barcode_offers(code text, after_id bigint) R
    FROM (
      SELECT DISTINCT g.store_id
      FROM catalog.effective_sku_gtins g
-     JOIN merchants.published_stores store ON store.id=g.store_id
+     JOIN merchants.discoverable_stores store ON store.id=g.store_id
      WHERE g.gtin=code AND catalog.valid_gtin(code)
    ) matched
    CROSS JOIN LATERAL jsonb_array_elements(catalog.public_gtin_catalogue(matched.store_id,code,true)) entry(offer)
@@ -108,7 +108,7 @@ CREATE FUNCTION catalog.public_gtin_catalogue(target bigint, code text, include_
     FROM catalog.effective_sku_gtins g
     JOIN catalog.store_skus k ON k.id=g.sku_id AND k.store_id=g.store_id
     JOIN catalog.store_items i ON i.sku_id=k.id AND i.store_id=k.store_id AND i.available AND NOT EXISTS (SELECT FROM inventory.variable_sale_units measured WHERE measured.stock_id=i.stock_id)
-    JOIN merchants.direct_stores store ON store.id=i.store_id
+    JOIN merchants.published_stores store ON store.id=i.store_id
     JOIN catalog.variants v ON v.id=k.variant_id AND v.store_id=k.store_id
     JOIN catalog.effective_products p ON p.id=v.product_id AND p.store_id=v.store_id
     JOIN inventory.stock s ON s.id=i.stock_id

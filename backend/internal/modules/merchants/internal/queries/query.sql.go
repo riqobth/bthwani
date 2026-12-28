@@ -230,7 +230,7 @@ CASE WHEN $2::boolean THEN
  ELSE '' END::text AS next_opening_at,
 EXISTS(SELECT FROM merchants.search_indexable_stores indexed WHERE indexed.id=direct.id) AS indexable,
 discovery.store_rating(direct.id)::text AS rating_json,direct.category_id,dates.published_at,location.latitude,location.longitude
-FROM merchants.direct_stores direct JOIN merchants.public_store_publication_dates dates ON dates.id=direct.id
+FROM merchants.published_stores direct JOIN merchants.public_store_publication_dates dates ON dates.id=direct.id
 LEFT JOIN merchants.public_store_discovery_locations location ON location.id=direct.id WHERE direct.id = $1
 `
 
@@ -435,6 +435,79 @@ func (q *Queries) ListAccessibleStores(ctx context.Context, personID int64) ([]M
 	return items, nil
 }
 
+const listDiscoverableStores = `-- name: ListDiscoverableStores :many
+SELECT p.id, p.name, p.city, p.address, p.activity, p.accepting_orders, p.pause_reason, p.pickup_enabled, p.delivery_enabled, p.schedule_enabled, p.open_now, p.time_zone, p.weekly_hours, p.service_areas::text AS service_areas, p.store_delivery_enabled, p.platform_delivery_enabled,
+discovery.store_rating(p.id)::text AS rating_json,p.category_id,dates.published_at,location.latitude,location.longitude
+FROM merchants.discoverable_stores p JOIN merchants.public_store_publication_dates dates ON dates.id=p.id
+LEFT JOIN merchants.public_store_discovery_locations location ON location.id=p.id ORDER BY p.id
+`
+
+type ListDiscoverableStoresRow struct {
+	ID                      int64
+	Name                    string
+	City                    string
+	Address                 string
+	Activity                string
+	AcceptingOrders         bool
+	PauseReason             string
+	PickupEnabled           bool
+	DeliveryEnabled         bool
+	ScheduleEnabled         bool
+	OpenNow                 bool
+	TimeZone                string
+	WeeklyHours             []byte
+	ServiceAreas            string
+	StoreDeliveryEnabled    bool
+	PlatformDeliveryEnabled bool
+	RatingJson              string
+	CategoryID              pgtype.Int8
+	PublishedAt             pgtype.Timestamptz
+	Latitude                pgtype.Float8
+	Longitude               pgtype.Float8
+}
+
+func (q *Queries) ListDiscoverableStores(ctx context.Context) ([]ListDiscoverableStoresRow, error) {
+	rows, err := q.db.Query(ctx, listDiscoverableStores)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDiscoverableStoresRow
+	for rows.Next() {
+		var i ListDiscoverableStoresRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.City,
+			&i.Address,
+			&i.Activity,
+			&i.AcceptingOrders,
+			&i.PauseReason,
+			&i.PickupEnabled,
+			&i.DeliveryEnabled,
+			&i.ScheduleEnabled,
+			&i.OpenNow,
+			&i.TimeZone,
+			&i.WeeklyHours,
+			&i.ServiceAreas,
+			&i.StoreDeliveryEnabled,
+			&i.PlatformDeliveryEnabled,
+			&i.RatingJson,
+			&i.CategoryID,
+			&i.PublishedAt,
+			&i.Latitude,
+			&i.Longitude,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOperatorPublishedStores = `-- name: ListOperatorPublishedStores :many
 SELECT r.id, r.name, r.city, r.address, r.activity::text AS activity, r.stage, r.revision, r.review_note, r.category_id
 FROM operators.reviewable_stores r
@@ -473,79 +546,6 @@ func (q *Queries) ListOperatorPublishedStores(ctx context.Context) ([]ListOperat
 			&i.Revision,
 			&i.ReviewNote,
 			&i.CategoryID,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listPublishedStores = `-- name: ListPublishedStores :many
-SELECT p.id, p.name, p.city, p.address, p.activity, p.accepting_orders, p.pause_reason, p.pickup_enabled, p.delivery_enabled, p.schedule_enabled, p.open_now, p.time_zone, p.weekly_hours, p.service_areas::text AS service_areas, p.store_delivery_enabled, p.platform_delivery_enabled,
-discovery.store_rating(p.id)::text AS rating_json,p.category_id,dates.published_at,location.latitude,location.longitude
-FROM merchants.published_stores p JOIN merchants.public_store_publication_dates dates ON dates.id=p.id
-LEFT JOIN merchants.public_store_discovery_locations location ON location.id=p.id ORDER BY p.id
-`
-
-type ListPublishedStoresRow struct {
-	ID                      int64
-	Name                    string
-	City                    string
-	Address                 string
-	Activity                string
-	AcceptingOrders         bool
-	PauseReason             string
-	PickupEnabled           bool
-	DeliveryEnabled         bool
-	ScheduleEnabled         bool
-	OpenNow                 bool
-	TimeZone                string
-	WeeklyHours             []byte
-	ServiceAreas            string
-	StoreDeliveryEnabled    bool
-	PlatformDeliveryEnabled bool
-	RatingJson              string
-	CategoryID              pgtype.Int8
-	PublishedAt             pgtype.Timestamptz
-	Latitude                pgtype.Float8
-	Longitude               pgtype.Float8
-}
-
-func (q *Queries) ListPublishedStores(ctx context.Context) ([]ListPublishedStoresRow, error) {
-	rows, err := q.db.Query(ctx, listPublishedStores)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListPublishedStoresRow
-	for rows.Next() {
-		var i ListPublishedStoresRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Name,
-			&i.City,
-			&i.Address,
-			&i.Activity,
-			&i.AcceptingOrders,
-			&i.PauseReason,
-			&i.PickupEnabled,
-			&i.DeliveryEnabled,
-			&i.ScheduleEnabled,
-			&i.OpenNow,
-			&i.TimeZone,
-			&i.WeeklyHours,
-			&i.ServiceAreas,
-			&i.StoreDeliveryEnabled,
-			&i.PlatformDeliveryEnabled,
-			&i.RatingJson,
-			&i.CategoryID,
-			&i.PublishedAt,
-			&i.Latitude,
-			&i.Longitude,
 		); err != nil {
 			return nil, err
 		}

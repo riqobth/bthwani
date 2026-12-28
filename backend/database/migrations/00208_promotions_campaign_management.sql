@@ -72,7 +72,7 @@ CREATE FUNCTION promotions.operator_campaigns() RETURNS jsonb
     AS $$
     SELECT coalesce(jsonb_agg(promotions.campaign_json(c)||jsonb_build_object('storeName',s.name,
         'eligibleNow',c.platform_opt_in AND EXISTS (
-            SELECT FROM promotions.public_campaigns p JOIN merchants.published_stores m ON m.id=p.store_id
+            SELECT FROM promotions.public_campaigns p JOIN merchants.discoverable_stores m ON m.id=p.store_id
             WHERE p.id=c.id))
         ORDER BY c.id DESC),'[]'::jsonb)
     FROM promotions.campaigns c JOIN merchants.stores s ON s.id=c.store_id;

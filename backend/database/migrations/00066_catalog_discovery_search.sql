@@ -9,7 +9,7 @@ CREATE FUNCTION catalog.marketplace_search_offers(query text, page_offset bigint
  WITH matches AS MATERIALIZED (
   SELECT i.id,i.store_id,score.rank
   FROM catalog.public_offer_search_query(query) q
-  JOIN merchants.published_stores store ON q.needle<>''
+  JOIN merchants.discoverable_stores store ON q.needle<>''
   JOIN catalog.store_items i ON i.store_id=store.id AND i.available
   JOIN catalog.store_skus k ON k.id=i.sku_id AND k.store_id=i.store_id
   JOIN catalog.variants v ON v.id=k.variant_id AND v.store_id=k.store_id

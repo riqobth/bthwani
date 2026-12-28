@@ -15,7 +15,7 @@ import { acceptsOrders } from "../discovery/store-search";
 import {storeFulfillment} from "@bthwani/api-client";
 import { CouponPreview,type AppliedCouponPreview } from '@bthwani/ui/coupon-preview';
 import {BudgetPreview} from './BudgetPreview';
-import {MarketplaceBasketComparison} from './MarketplaceBasketComparison';
+import {BasketComparison} from './BasketComparison';
 import {cashConfirmationKey} from './cash-confirmation';
 import {NextOpening} from '../stores/NextOpening';
 import {savedDestinationAvailable} from './saved-destination';
@@ -243,7 +243,7 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
   <Stack borderTopWidth={1} borderColor="border" gap="md" padding="md">
    {review.valid&&review.total!==null?<ReviewedTotal total={appliedCoupon?appliedCoupon.finalSubtotalMinor:review.total} currency={review.currency}/>:<Body role="alert" color="warning">راجع كميات السلة والعروض قبل التأكيد.</Body>}
    {api&&review.valid&&review.currency?<Row gap="xs" flexWrap="wrap" alignItems="center">
-    <MarketplaceBasketComparison api={api} storeId={store.id} review={review} disabled={busy||locked}/>
+    <BasketComparison api={api} storeId={store.id} review={review} disabled={busy||locked}/>
     <BudgetPreview key={store.id+':'+review.currency} api={api} storeId={store.id} review={review} disabled={busy||locked} onApply={onApplyBudget}/>
    </Row>:null}
    {api&&review.valid&&review.total!==null&&review.total>0&&review.currency?<CouponPreview api={api} storeId={store.id} subtotalMinor={review.total} currency={review.currency} disabled={busy||locked} onApplied={coupon=>setCouponState(coupon?{scope:couponScope,coupon}:null)}/>:null}

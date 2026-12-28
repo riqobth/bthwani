@@ -31,7 +31,7 @@ BEGIN
                        WHERE l.person_id=7103) THEN
             RAISE EXCEPTION 'Conflicting demo reviewer';
         END IF;
-        SELECT s.id INTO STRICT shop FROM merchants.direct_stores s
+        SELECT s.id INTO STRICT shop FROM merchants.published_stores s
           JOIN merchants.store_owners o ON o.store_id=s.id
           JOIN merchants.merchants m ON m.id=o.merchant_id AND m.person_id=1
           WHERE s.name='مخبز التجربة';

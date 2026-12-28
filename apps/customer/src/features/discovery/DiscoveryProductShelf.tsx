@@ -9,7 +9,7 @@ import {useSearchProductImages} from './SearchProductImages';
 
 // Browse published offers from a real category. Opening an offer uses the same
 // Store route and eligibility checks as marketplace search.
-export function MarketplaceProductShelf({api,categories,stores,disabled,onOpen,onCategory}:{
+export function DiscoveryProductShelf({api,categories,stores,disabled,onOpen,onCategory}:{
  api:ReturnType<typeof productClient>;categories:PublicProductCategory[];stores:PublishedStore[];
  disabled:boolean;onOpen:(storeId:number,itemId:number)=>void;onCategory:(category:PublicProductCategory)=>void;
 }){

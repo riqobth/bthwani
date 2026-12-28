@@ -194,7 +194,7 @@ BEGIN
  IF EXISTS(SELECT FROM promotions.coupons p WHERE p.store_id=target_store AND p.code=preview_store_coupon.code) THEN
   RETURN '409'::jsonb;
  END IF;
- IF NOT EXISTS(SELECT FROM merchants.direct_stores WHERE id=target_store) THEN
+ IF NOT EXISTS(SELECT FROM merchants.published_stores WHERE id=target_store) THEN
   RETURN jsonb_build_object('valid',false,'reason','store_unavailable','discountMinor',0,'finalSubtotalMinor',subtotal);
  END IF;
  c.code:=code; c.title:=title; c.discount_type:=kind; c.discount_value:=value; c.currency:=currency;
@@ -296,7 +296,7 @@ BEGIN
  IF subtotal_minor IS NULL OR subtotal_minor<0 OR upper(btrim(coalesce(order_currency,''))) !~ '^[A-Z]{3}$' THEN
   RETURN jsonb_build_object('valid',false,'reason','invalid_subtotal','discountMinor',0,'finalSubtotalMinor',coalesce(subtotal_minor,0));
  END IF;
- IF NOT EXISTS(SELECT FROM merchants.direct_stores WHERE id=target_store) THEN
+ IF NOT EXISTS(SELECT FROM merchants.published_stores WHERE id=target_store) THEN
   RETURN jsonb_build_object('valid',false,'reason','store_unavailable','discountMinor',0,'finalSubtotalMinor',subtotal_minor);
  END IF;
  SELECT * INTO c FROM promotions.coupons WHERE store_id=target_store AND code=upper(btrim(coalesce(coupon_code,'')));

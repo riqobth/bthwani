@@ -9,7 +9,7 @@ CREATE FUNCTION fulfillment.capture_pickup_location() RETURNS trigger
 BEGIN
     INSERT INTO fulfillment.pickup_locations(order_id,store_name,city,address)
     SELECT NEW.order_id,s.name,s.city,s.address
-    FROM commerce.orders o JOIN merchants.direct_stores s ON s.id=o.store_id
+    FROM commerce.orders o JOIN merchants.published_stores s ON s.id=o.store_id
     WHERE o.id=NEW.order_id AND char_length(s.name) BETWEEN 1 AND 100
       AND char_length(s.city) BETWEEN 1 AND 100 AND char_length(s.address) BETWEEN 1 AND 240
       AND s.name=btrim(s.name) AND s.city=btrim(s.city) AND s.address=btrim(s.address)

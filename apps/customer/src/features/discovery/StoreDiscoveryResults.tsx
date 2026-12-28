@@ -1,9 +1,9 @@
-import {MarketplaceBarcode} from './MarketplaceBarcode';
-import {MarketplaceProductSearch,type useMarketplaceProductSearch} from './MarketplaceProductSearch';
-import {MarketplaceProductShelf} from './MarketplaceProductShelf';
+import {DiscoveryBarcode} from './DiscoveryBarcode';
+import {DiscoveryProductSearch,type useDiscoveryProductSearch} from './DiscoveryProductSearch';
+import {DiscoveryProductShelf} from './DiscoveryProductShelf';
 import {MarketingCampaigns} from './MarketingCampaigns';
-import {openMarketplaceBanner} from './MarketplaceBanner';
-import {MarketplaceBannerRail} from './MarketplaceBannerRail';
+import {openDiscoveryBanner} from './DiscoveryBanner';
+import {DiscoveryBannerRail} from './DiscoveryBannerRail';
 import {useMarketplaceFavoritePage} from './FavoriteStores';
 import {useStoreMedia} from './useStoreMedia';
 import {useEffect,useState} from 'react';
@@ -86,14 +86,14 @@ function CategoryTile({category,onPress,imageUri,tile=false}:{category:{id:numbe
  </Pressable>;
 }
 
-export function MarketplaceResults({searchMode=false,api,session,scope,allStores,stores,serviceAreas,serviceAreasState='ready',onRetryServiceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onOpenCard,onOpenCampaign,productSearch,productSearchOpen,setProductSearchOpen,onOpenProduct,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters,order,onOrder,nearby,onNearby,requestedPage,onPage,favoriteOnly,favoriteStatus,onFavoriteOnly,onFavoriteRefresh,onClearFilters}:{
+export function StoreDiscoveryResults({searchMode=false,api,session,scope,allStores,stores,serviceAreas,serviceAreasState='ready',onRetryServiceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onOpenCard,onOpenCampaign,productSearch,productSearchOpen,setProductSearchOpen,onOpenProduct,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters,order,onOrder,nearby,onNearby,requestedPage,onPage,favoriteOnly,favoriteStatus,onFavoriteOnly,onFavoriteRefresh,onClearFilters}:{
  searchMode?:boolean;api:ReturnType<typeof productClient>;filtersOpen:boolean;onToggleFilters:()=>void;browseOnly:boolean;onRefresh:()=>void;refreshing:boolean;allStores:PublishedStore[];filters:StoreFilters;onFilters:(filters:StoreFilters)=>void;
  favoriteOnly:boolean;favoriteStatus:'idle'|'loading'|'ready'|'error';onFavoriteOnly:(value:boolean)=>void;onFavoriteRefresh:()=>void;onClearFilters:()=>void;
  session?:Session;scope?:string;
  order:StoreOrder;onOrder:(order:StoreOrder)=>void;nearby:NearbyOrigin|null;onNearby:(origin:NearbyOrigin|null)=>void;requestedPage:number;onPage:(page:number)=>void;
  stores:PublishedStore[];serviceAreas:ActiveServiceArea[];serviceAreasState?:'loading'|'ready'|'error';onRetryServiceAreas?:()=>void;banners?:MerchandisingBanner[];campaigns?:FeaturedMarketingCampaign[];carts:StoreCarts;query:string;busy:boolean;
  onQuery:(value:string)=>void;onOpen:(id:number,gtin?:string,quantity?:number)=>void;onOpenCard:(id:number)=>void;onOpenCampaign:(id:number,campaignId:number)=>void;
- productSearch:ReturnType<typeof useMarketplaceProductSearch>;productSearchOpen:boolean;setProductSearchOpen:(open:boolean)=>void;onOpenProduct:(storeId:number,itemId:number)=>void;
+ productSearch:ReturnType<typeof useDiscoveryProductSearch>;productSearchOpen:boolean;setProductSearchOpen:(open:boolean)=>void;onOpenProduct:(storeId:number,itemId:number)=>void;
 }){
  const {width}=useWindowDimensions();
  const wide=width>=850;
@@ -236,10 +236,10 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
    <Body color="muted">سجّل الدخول لعرض متاجرك المفضلة.</Body>
    <Button compact variant="secondary" onPress={()=>router.replace({pathname:'/',params:{account:'1'}})}>تسجيل الدخول</Button>
   </Stack>:null}
-  {productSearchOpen?<MarketplaceProductSearch api={api} search={productSearch} stores={allStores} busy={busy} onOpen={onOpenProduct}/>:null}
+  {productSearchOpen?<DiscoveryProductSearch api={api} search={productSearch} stores={allStores} busy={busy} onOpen={onOpenProduct}/>:null}
   {searchMode&&!barcodeOpen&&!productSearchOpen?<Button compact touchTarget variant="ghost" onPress={()=>setBarcodeOpen(true)}>البحث بالباركود</Button>:null}
   {barcodeOpen?<Stack gap="sm"><Button compact touchTarget variant="ghost" onPress={()=>setBarcodeOpen(false)}>العودة إلى البحث</Button>
-   <MarketplaceBarcode api={api} stores={allStores} onOpen={onOpen} busy={busy}/></Stack>:null}
+   <DiscoveryBarcode api={api} stores={allStores} onOpen={onOpen} busy={busy}/></Stack>:null}
   {!barcodeOpen&&!productSearchOpen?<>
   {!browseOnly&&!searching&&!filtersOpen?<Stack gap="xs">
    {discoveryCategories===undefined?<Body role="status">جارٍ تحميل التصنيفات…</Body>:discoveryCategories===null?
@@ -283,7 +283,7 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
     </ScrollView>}
   </Stack>:null}
   {!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen&&banners.length>0?<Stack gap="xs">
-   <MarketplaceBannerRail banners={banners} imageUri={api.publicBannerImageUri} onOpen={banner=>openMarketplaceBanner(banner,onOpen)}/>
+   <DiscoveryBannerRail banners={banners} imageUri={api.publicBannerImageUri} onOpen={banner=>openDiscoveryBanner(banner,onOpen)}/>
    <Button compact variant="ghost" onPress={()=>router.replace({pathname:'/',params:{bannerOffers:'1'}})}>جميع اللافتات المصوّرة</Button>
   </Stack>:null}
   {filtersOpen?<Stack gap="sm">
@@ -441,7 +441,7 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
    </Row>:null}
   </Stack>
   {!searchMode&&!browseOnly&&!searching&&!hasFilters&&!filtersOpen&&!barcodeOpen&&categoryRead.items.length>0?
-   <MarketplaceProductShelf api={api} categories={productCategories} stores={allStores} disabled={busy}
+   <DiscoveryProductShelf api={api} categories={productCategories} stores={allStores} disabled={busy}
     onOpen={onOpenProduct} onCategory={openCategory}/>:null}
   </>:null}
  </Stack>;

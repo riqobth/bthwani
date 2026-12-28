@@ -2,11 +2,11 @@ import type {MerchandisingBanner} from '@bthwani/api-client';
 import {useEffect,useRef,useState} from 'react';
 import {AccessibilityInfo,Platform,Pressable,View,type ViewStyle} from 'react-native';
 import {useDesignTheme} from '@bthwani/ui/theme';
-import {MarketplaceBanner} from './MarketplaceBanner';
+import {DiscoveryBanner} from './DiscoveryBanner';
 
 const webTouchStyle={touchAction:'pan-y'} as unknown as ViewStyle;
 
-export function MarketplaceBannerRail({banners,onOpen,imageUri}:{banners:MerchandisingBanner[];onOpen:(banner:MerchandisingBanner)=>void;imageUri?:(id:number,digest:string)=>string}){
+export function DiscoveryBannerRail({banners,onOpen,imageUri}:{banners:MerchandisingBanner[];onOpen:(banner:MerchandisingBanner)=>void;imageUri?:(id:number,digest:string)=>string}){
  const theme=useDesignTheme();
  const [selected,setSelected]=useState<number>();
  const [paused,setPaused]=useState(false);
@@ -49,7 +49,7 @@ export function MarketplaceBannerRail({banners,onOpen,imageUri}:{banners:Merchan
     const dx=point.pageX-start.x,dy=point.pageY-start.y;
     if(Math.abs(dx)>=60&&Math.abs(dx)>Math.abs(dy))move(dx>0?1:-1);
    }} onTouchCancel={()=>{touch.current=undefined;setPaused(false)}}>
-   <MarketplaceBanner banner={banner} onOpen={()=>onOpen(banner)}
+   <DiscoveryBanner banner={banner} onOpen={()=>onOpen(banner)}
     imageUri={banner.image&&imageUri?imageUri(banner.id,banner.image.digest):undefined} imageAlt={banner.image?.alt}/>
   </View>
   {banners.length>1?<View accessibilityRole="tablist" style={{flexDirection:'row',justifyContent:'center',alignItems:'center',gap:6}}>

@@ -35,7 +35,7 @@ CREATE FUNCTION finance.customer_checkout_payment_readiness(target_store bigint,
     AS $_$
     SELECT CASE
       WHEN curr IS NULL OR curr !~ '^[A-Z]{3}$' OR NOT EXISTS (
-        SELECT FROM merchants.direct_stores WHERE id=target_store
+        SELECT FROM merchants.published_stores WHERE id=target_store
       ) THEN NULL
       ELSE coalesce((SELECT payment_mode FROM finance.checkout_agreement_at(
         target_store,curr,statement_timestamp()
@@ -69,7 +69,7 @@ CREATE FUNCTION finance.merchant_store_payment_readiness(subject uuid, target_st
       JOIN identity.store_access_grants g ON g.person_id=m.person_id
         AND g.store_id=o.store_id AND g.revoked_at IS NULL
       WHERE o.store_id=target_store
-    ) AND EXISTS (SELECT FROM merchants.direct_stores WHERE id=target_store);
+    ) AND EXISTS (SELECT FROM merchants.published_stores WHERE id=target_store);
 $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION finance.merchant_store_payment_readiness(subject uuid, target_store bigint) FROM PUBLIC;

@@ -9,7 +9,7 @@ import {router} from 'expo-router';
 type SearchResults={offset:number;items:Offer[]};
 type ProductSearchPage={status:'loading'|'error';offset:number;previous?:SearchResults}|({status:'ready'}&SearchResults);
 
-export function useMarketplaceProductSearch(api:ReturnType<typeof productClient>){
+export function useDiscoveryProductSearch(api:ReturnType<typeof productClient>){
  const [term,setTerm]=useState('');
  const [category,setCategory]=useState<{id:number;name:string}|null>(null);
  const [page,setPage]=useState<ProductSearchPage>();
@@ -40,9 +40,9 @@ export function useMarketplaceProductSearch(api:ReturnType<typeof productClient>
  return {term,category,page,valid,change,run,openCategory};
 }
 
-export function MarketplaceProductSearch({api,search,stores,busy,onOpen}:{
+export function DiscoveryProductSearch({api,search,stores,busy,onOpen}:{
  api:ReturnType<typeof productClient>;
- search:ReturnType<typeof useMarketplaceProductSearch>;
+ search:ReturnType<typeof useDiscoveryProductSearch>;
  stores:PublishedStore[];
  busy:boolean;
  onOpen:(storeId:number,itemId:number)=>void;

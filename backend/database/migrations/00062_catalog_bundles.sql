@@ -75,7 +75,7 @@ CREATE FUNCTION catalog.public_bundle_recipe(target uuid, target_store bigint) R
     AS $$
 DECLARE result jsonb; capacity bigint; n integer; currencies integer; total numeric;
 BEGIN
- IF NOT EXISTS(SELECT FROM merchants.direct_stores WHERE id=target_store) THEN RETURN NULL; END IF;
+ IF NOT EXISTS(SELECT FROM merchants.published_stores WHERE id=target_store) THEN RETURN NULL; END IF;
  IF NOT EXISTS(SELECT FROM catalog.bundle_recipes r JOIN catalog.bundle_publications b ON b.recipe_id=r.id
   WHERE r.id=target AND r.store_id=target_store AND b.published) THEN RETURN NULL; END IF;
  WITH lines AS MATERIALIZED (

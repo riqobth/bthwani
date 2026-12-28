@@ -14,10 +14,10 @@ CREATE VIEW promotions.public_campaigns AS
     GREATEST(c.starts_at, k.starts_at) AS starts_at,
     LEAST(c.ends_at, k.expires_at) AS ends_at,
     (c.platform_opt_in AND c.featured AND (EXISTS ( SELECT
-           FROM merchants.published_stores m
+           FROM merchants.discoverable_stores m
           WHERE (m.id = c.store_id)))) AS marketplace
    FROM ((promotions.campaigns c
-     JOIN merchants.direct_stores s ON ((s.id = c.store_id)))
+     JOIN merchants.published_stores s ON ((s.id = c.store_id)))
      JOIN promotions.coupons k ON (((k.id = c.coupon_id) AND (k.store_id = c.store_id))))
   WHERE (c.enabled AND (c.starts_at <= statement_timestamp()) AND (c.ends_at > statement_timestamp()) AND k.active AND ((k.starts_at IS NULL) OR (k.starts_at <= statement_timestamp())) AND ((k.expires_at IS NULL) OR (k.expires_at > statement_timestamp())) AND ((k.max_redemptions IS NULL) OR (k.redeemed_count < k.max_redemptions)));
 

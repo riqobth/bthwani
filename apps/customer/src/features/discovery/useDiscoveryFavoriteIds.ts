@@ -5,7 +5,7 @@ import {readFavoriteStoreIds} from './favorite-store-ids';
 
 type Read={client:Client;session:Session;scope:string;revision:number;ids:Set<number>|null};
 
-export function useMarketplaceFavoriteIds(client:Client,session:Session|undefined,scope:string|undefined,enabled:boolean){
+export function useDiscoveryFavoriteIds(client:Client,session:Session|undefined,scope:string|undefined,enabled:boolean){
  const [read,setRead]=useState<Read>();
  const [revision,setRevision]=useState(0);
  const refresh=useCallback(()=>setRevision(value=>value+1),[]);

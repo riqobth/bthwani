@@ -85,7 +85,7 @@ CREATE FUNCTION discovery.public_reviews(target bigint, before_id bigint) RETURN
     AS $$
 DECLARE result jsonb;
 BEGIN
- IF NOT EXISTS(SELECT 1 FROM merchants.direct_stores WHERE id=target) THEN RETURN '404'::jsonb; END IF;
+ IF NOT EXISTS(SELECT 1 FROM merchants.published_stores WHERE id=target) THEN RETURN '404'::jsonb; END IF;
  WITH page AS MATERIALIZED (SELECT v.* FROM discovery.store_reviews v JOIN discovery.store_ratings r ON r.order_id=v.order_id
  WHERE r.store_id=target AND v.state='published' AND (before_id IS NULL OR v.id<before_id) ORDER BY v.id DESC LIMIT 21)
  SELECT jsonb_build_object('items',coalesce((SELECT jsonb_agg(discovery.review_json(p,'public') ORDER BY p.id DESC)
@@ -149,7 +149,7 @@ CREATE FUNCTION discovery.store_rating(target bigint) RETURNS jsonb
     AS $$
 DECLARE result jsonb;
 BEGIN
- IF NOT EXISTS(SELECT 1 FROM merchants.direct_stores WHERE id=target) THEN RETURN '404'::jsonb; END IF;
+ IF NOT EXISTS(SELECT 1 FROM merchants.published_stores WHERE id=target) THEN RETURN '404'::jsonb; END IF;
  SELECT jsonb_build_object('storeId',target,'count',count(*),'total',coalesce(sum(score),0),
   'counts',jsonb_build_array(count(*) FILTER (WHERE score=1),count(*) FILTER (WHERE score=2),
    count(*) FILTER (WHERE score=3),count(*) FILTER (WHERE score=4),count(*) FILTER (WHERE score=5)))

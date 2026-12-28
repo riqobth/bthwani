@@ -84,7 +84,7 @@ CREATE FUNCTION merchants.public_store_media(targets bigint[]) RETURNS jsonb
   'cover',CASE WHEN p.media->'cover'='null'::jsonb THEN NULL ELSE (p.media->'cover')-'rightsReference' END) ORDER BY m.store_id),'[]'::jsonb)
  FROM merchants.store_media m JOIN merchants.store_media_publications p
   ON p.store_id=m.store_id AND p.revision=m.published_revision
- JOIN merchants.direct_stores s ON s.id=m.store_id
+ JOIN merchants.published_stores s ON s.id=m.store_id
  WHERE m.store_id=ANY(targets) AND cardinality(targets) BETWEEN 1 AND 50
 $$;
 -- +goose StatementEnd
@@ -99,7 +99,7 @@ CREATE FUNCTION merchants.public_store_media_image(target bigint, kind text, dig
  SELECT a.image FROM merchants.store_media_assets a
  JOIN merchants.store_media m ON m.store_id=a.store_id
  JOIN merchants.store_media_publications p ON p.store_id=m.store_id AND p.revision=m.published_revision
- JOIN merchants.direct_stores s ON s.id=m.store_id
+ JOIN merchants.published_stores s ON s.id=m.store_id
  WHERE a.store_id=$1 AND a.kind=$2 AND a.digest=$3 AND p.media->$2->>'digest'=$3
 $_$;
 -- +goose StatementEnd

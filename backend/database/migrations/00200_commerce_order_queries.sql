@@ -89,7 +89,7 @@ BEGIN
             ) t
         ),
         'platform',jsonb_build_object(
-            'publishedStores',(SELECT count(*)::bigint FROM merchants.direct_stores),
+            'publishedStores',(SELECT count(*)::bigint FROM merchants.published_stores),
             'pendingStores',(SELECT count(*)::bigint FROM operators.submitted_stores),
             'activeCaptains',(SELECT count(*)::bigint FROM fulfillment.captains WHERE active),
             'openSupportCases',(SELECT count(*)::bigint FROM support.cases WHERE state='open'),

@@ -35,10 +35,10 @@ FROM operators.reviewable_stores WHERE id = $1;
 SELECT merchants.review_submission(sqlc.arg(operator_subject)::uuid, sqlc.arg(target)::bigint,
  sqlc.arg(expected)::bigint, sqlc.arg(decision)::text, sqlc.arg(note)::text)::bigint AS revision;
 
--- name: ListPublishedStores :many
+-- name: ListDiscoverableStores :many
 SELECT p.id, p.name, p.city, p.address, p.activity, p.accepting_orders, p.pause_reason, p.pickup_enabled, p.delivery_enabled, p.schedule_enabled, p.open_now, p.time_zone, p.weekly_hours, p.service_areas::text AS service_areas, p.store_delivery_enabled, p.platform_delivery_enabled,
 discovery.store_rating(p.id)::text AS rating_json,p.category_id,dates.published_at,location.latitude,location.longitude
-FROM merchants.published_stores p JOIN merchants.public_store_publication_dates dates ON dates.id=p.id
+FROM merchants.discoverable_stores p JOIN merchants.public_store_publication_dates dates ON dates.id=p.id
 LEFT JOIN merchants.public_store_discovery_locations location ON location.id=p.id ORDER BY p.id;
 
 -- name: GetPublishedStore :one
@@ -48,7 +48,7 @@ CASE WHEN sqlc.arg(include_next_opening)::boolean THEN
  ELSE '' END::text AS next_opening_at,
 EXISTS(SELECT FROM merchants.search_indexable_stores indexed WHERE indexed.id=direct.id) AS indexable,
 discovery.store_rating(direct.id)::text AS rating_json,direct.category_id,dates.published_at,location.latitude,location.longitude
-FROM merchants.direct_stores direct JOIN merchants.public_store_publication_dates dates ON dates.id=direct.id
+FROM merchants.published_stores direct JOIN merchants.public_store_publication_dates dates ON dates.id=direct.id
 LEFT JOIN merchants.public_store_discovery_locations location ON location.id=direct.id WHERE direct.id = $1;
 
 -- name: GetOwnerAvailability :one

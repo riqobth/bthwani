@@ -1,5 +1,5 @@
 -- +goose Up
-CREATE VIEW merchants.direct_stores AS
+CREATE VIEW merchants.published_stores AS
  SELECT s.id,
     s.name,
     d.city,
@@ -28,9 +28,9 @@ CREATE VIEW merchants.direct_stores AS
      JOIN merchants.store_availability a ON ((a.store_id = s.id)))
      LEFT JOIN merchants.discovery_categories sc ON ((sc.id = d.category_id)))
   WHERE (d.stage = 'published'::text);
-GRANT SELECT ON TABLE merchants.direct_stores TO scope_runtime;
+GRANT SELECT ON TABLE merchants.published_stores TO scope_runtime;
 
-CREATE VIEW merchants.published_stores AS
+CREATE VIEW merchants.discoverable_stores AS
  SELECT p.id,
     p.name,
     p.city,
@@ -48,10 +48,10 @@ CREATE VIEW merchants.published_stores AS
     p.store_delivery_enabled,
     p.platform_delivery_enabled,
     p.category_id
-   FROM (merchants.direct_stores p
+   FROM (merchants.published_stores p
      JOIN merchants.store_drafts d ON ((d.store_id = p.id)))
   WHERE (d.marketplace_consent IS TRUE);
-GRANT SELECT ON TABLE merchants.published_stores TO scope_runtime;
+GRANT SELECT ON TABLE merchants.discoverable_stores TO scope_runtime;
 
 CREATE VIEW merchants.available_pickup_branches AS
  SELECT b.store_id,
@@ -169,7 +169,7 @@ CREATE VIEW merchants.public_store_discovery_locations AS
  SELECT s.id,
     p.latitude,
     p.longitude
-   FROM ((merchants.direct_stores s
+   FROM ((merchants.published_stores s
      JOIN merchants.store_drafts d ON ((d.store_id = s.id)))
      JOIN merchants.store_discovery_locations p ON (((p.store_id = s.id) AND (p.profile_revision = d.revision))))
   WHERE ((p.latitude IS NOT NULL) AND (p.longitude IS NOT NULL));
@@ -178,14 +178,14 @@ GRANT SELECT ON TABLE merchants.public_store_discovery_locations TO scope_runtim
 CREATE VIEW merchants.public_store_publication_dates AS
  SELECT p.id,
     d.published_at
-   FROM (merchants.direct_stores p
+   FROM (merchants.published_stores p
      JOIN merchants.store_drafts d ON ((d.store_id = p.id)))
   WHERE (d.stage = 'published'::text);
 GRANT SELECT ON TABLE merchants.public_store_publication_dates TO scope_runtime;
 
 CREATE VIEW merchants.search_indexable_stores AS
  SELECT p.id
-   FROM (merchants.direct_stores p
+   FROM (merchants.published_stores p
      JOIN merchants.store_drafts d ON ((d.store_id = p.id)))
   WHERE d.search_indexing_enabled;
 GRANT SELECT ON TABLE merchants.search_indexable_stores TO scope_runtime;

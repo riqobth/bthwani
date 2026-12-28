@@ -22,7 +22,7 @@ CREATE FUNCTION catalog.marketplace_variable_barcode_offers(code text, after_id 
  SELECT coalesce(jsonb_agg(page.offer ORDER BY page.id),'[]'::jsonb)
  FROM (SELECT i.id,catalog.public_variable_offer(i.store_id,i.id) AS offer
   FROM catalog.effective_sku_gtins g
-  JOIN merchants.published_stores store ON store.id=g.store_id
+  JOIN merchants.discoverable_stores store ON store.id=g.store_id
   JOIN catalog.store_items i ON i.store_id=g.store_id AND i.sku_id=g.sku_id
   JOIN inventory.variable_sale_units v ON v.stock_id=i.stock_id
   WHERE g.gtin=code AND catalog.valid_gtin(code) AND i.id>after_id
@@ -89,7 +89,7 @@ CREATE FUNCTION catalog.public_variable_offer(target_store bigint, target_item b
   'availableBase',greatest(inventory.saleable_lot_qty(s.id,s.available_qty),b.max_qty),
   'centralAvailableBase',inventory.saleable_lot_qty(s.id,s.available_qty),
   'pickupStock',coalesce(b.balances,'[]'::jsonb))
- FROM merchants.direct_stores store
+ FROM merchants.published_stores store
  JOIN catalog.store_items i ON i.store_id=store.id AND i.available
  JOIN catalog.store_skus k ON k.id=i.sku_id AND k.store_id=i.store_id
  JOIN catalog.variants variant ON variant.id=k.variant_id AND variant.store_id=k.store_id

@@ -4,7 +4,7 @@ import {useEffect,useState} from 'react';
 import {lowestBarcodePrices} from './barcode-comparison';
 import {MeasuredBarcodeResults} from './MeasuredBarcodeResults';
 
-export function MarketplaceBarcode({api,stores,onOpen,busy}:{
+export function DiscoveryBarcode({api,stores,onOpen,busy}:{
  api:ReturnType<typeof productClient>;stores:PublishedStore[];onOpen:(id:number,gtin?:string,quantity?:number)=>void;busy:boolean
 }){
  const [raw,setRaw]=useState('');

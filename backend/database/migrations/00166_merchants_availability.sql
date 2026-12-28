@@ -24,7 +24,7 @@ CREATE FUNCTION merchants.next_store_opening(target bigint, instant timestamp wi
 DECLARE schedule jsonb; candidate timestamptz;
 BEGIN
  SELECT a.weekly_hours INTO schedule
- FROM merchants.store_availability a JOIN merchants.direct_stores s ON s.id=a.store_id
+ FROM merchants.store_availability a JOIN merchants.published_stores s ON s.id=a.store_id
  WHERE a.store_id=target AND a.accepting_orders AND a.schedule_enabled;
  IF NOT FOUND OR instant IS NULL OR merchants.store_schedule_open(target,instant) THEN RETURN NULL; END IF;
  IF NOT EXISTS(SELECT FROM jsonb_array_elements(schedule) d WHERE jsonb_array_length(d)>0) THEN RETURN NULL; END IF;

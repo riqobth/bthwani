@@ -251,7 +251,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["ListPublishedStores"];
+        get: operations["ListDiscoverableStores"];
         put?: never;
         post?: never;
         delete?: never;
@@ -14038,7 +14038,7 @@ export interface operations {
             };
         };
     };
-    ListPublishedStores: {
+    ListDiscoverableStores: {
         parameters: {
             query?: {
                 /** @description Opt in to the current Store publication time; omission preserves the legacy response. */

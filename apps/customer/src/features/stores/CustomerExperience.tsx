@@ -7,7 +7,7 @@ import {StorefrontHeader,StorefrontSurface} from '@bthwani/ui/storefront-header'
 import {StoreCategoryNavigation,type StoreOfferCollection} from '@bthwani/ui/storefront-categories';
 import {StorefrontRatingButton,StorefrontRatingDialog} from '@bthwani/ui/storefront-rating';
 import {useDesignTheme} from '@bthwani/ui/theme';
-import {MarketplaceBanner} from '../discovery/MarketplaceBanner';
+import {DiscoveryBanner} from '../discovery/DiscoveryBanner';
 import {DiscoveryHero} from '../discovery/DiscoveryHero';
 import {StoreSections,StoreSectionSample} from '@bthwani/ui/store-sections';
 import {StoreOverview} from '@bthwani/ui/storefront-overview';
@@ -69,7 +69,7 @@ export function CustomerExperience(){
     <Button variant="ghost" onPress={()=>navigate('account')}>العودة إلى إدارة الحساب</Button></Card>:null}
    {!extra[state.screen]&&(page==='market'||page==='browse'||page==='favorites')&&!store?<>
     {page==='market'?<DiscoveryHero onBrowse={()=>navigate('browse')}/>:<Title>{page==='favorites'?'المفضلة':'المتاجر'}</Title>}
-    {page==='market'&&preview?.banner?<MarketplaceBanner banner={preview.banner} onOpen={()=>{
+    {page==='market'&&preview?.banner?<DiscoveryBanner banner={preview.banner} onOpen={()=>{
      if(preview.banner?.targetRoute.startsWith('store:')){setStore(true);dispatch({type:'navigate',screen:'browse'})}
      else if(preview.banner?.targetRoute==='browse')navigate('browse');
      else dispatch({type:'navigate',screen:preview.banner?.targetRoute??'market'});

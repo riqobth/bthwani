@@ -130,8 +130,8 @@ func ratingProjection(raw string, storeID int64) *struct {
 	}{Count: parsed.Count, Total: parsed.Total}
 }
 
-func (a Merchants) ListPublishedStores(w http.ResponseWriter, r *http.Request, params httpapi.ListPublishedStoresParams) {
-	rows, err := a.queries.ListPublishedStores(r.Context())
+func (a Merchants) ListDiscoverableStores(w http.ResponseWriter, r *http.Request, params httpapi.ListDiscoverableStoresParams) {
+	rows, err := a.queries.ListDiscoverableStores(r.Context())
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return

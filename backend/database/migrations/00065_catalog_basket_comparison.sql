@@ -74,7 +74,7 @@ BEGIN
  -- Cursor candidates must have a public, saleable, participating offer.
  FOR candidate IN
   SELECT DISTINCT g.store_id FROM catalog.effective_sku_gtins g
-  JOIN merchants.published_stores s ON s.id=g.store_id
+  JOIN merchants.discoverable_stores s ON s.id=g.store_id
   JOIN catalog.store_items i ON i.sku_id=g.sku_id AND i.store_id=g.store_id
   WHERE g.store_id<>source_store AND g.store_id>after_store
    AND g.gtin IN (SELECT value FROM jsonb_each_text(codes))
@@ -106,7 +106,7 @@ BEGIN
    IF state<>'matched' THEN selected_offer:=NULL; END IF;
    lines:=lines||jsonb_build_array(jsonb_build_object('sourceId',source_id,'status',state,'offer',selected_offer));
   END LOOP;
-  SELECT s.name INTO candidate_name FROM merchants.published_stores s WHERE s.id=candidate;
+  SELECT s.name INTO candidate_name FROM merchants.discoverable_stores s WHERE s.id=candidate;
   result:=result||jsonb_build_array(jsonb_build_object('storeId',candidate,'storeName',candidate_name,'items',lines));
  END LOOP;
  RETURN jsonb_build_object('source',source_offers,'unidentifiedSourceIds',unidentified,

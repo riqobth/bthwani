@@ -12,7 +12,7 @@ const reasons={
  insufficient:'الكمية المتاحة أقل من المطلوبة'
 } as const;
 
-export function MarketplaceBasketComparison({api,storeId,review,disabled}:{
+export function BasketComparison({api,storeId,review,disabled}:{
  api:ReturnType<typeof productClient>;storeId:number;review:Review;disabled:boolean
 }){
  const [open,setOpen]=useState(false);

@@ -41,7 +41,7 @@ BEGIN
  IF branch IS NULL OR branch='00000000-0000-0000-0000-000000000000'::uuid
   OR area IS NULL OR area<1 OR area>9007199254740991 OR enabled IS NULL OR public_address IS NULL
  THEN RETURN '400'::jsonb; END IF;
- SELECT EXISTS(SELECT FROM merchants.direct_stores WHERE id=target) INTO published;
+ SELECT EXISTS(SELECT FROM merchants.published_stores WHERE id=target) INTO published;
  SELECT EXISTS(SELECT FROM geography.active_service_areas WHERE service_area_id=area) INTO active;
  SELECT b.revision INTO revision FROM merchants.store_branches b WHERE b.store_id=target AND b.id=branch;
  SELECT EXISTS(SELECT FROM merchants.available_pickup_branches b
@@ -62,7 +62,7 @@ CREATE FUNCTION merchants.public_pickup_locations(target bigint) RETURNS jsonb
     AS $$
  SELECT coalesce(jsonb_agg(p.location ORDER BY p.location->>'name',p.id),'[]'::jsonb)
  FROM merchants.available_pickup_branches p
- JOIN merchants.direct_stores s ON s.id=p.store_id AND s.pickup_enabled
+ JOIN merchants.published_stores s ON s.id=p.store_id AND s.pickup_enabled
  WHERE p.store_id=target;
 $$;
 -- +goose StatementEnd

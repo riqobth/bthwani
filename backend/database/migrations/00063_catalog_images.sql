@@ -98,7 +98,7 @@ CREATE FUNCTION catalog.public_image_visible(target_store bigint, target_item bi
     AS $$
  SELECT EXISTS(
   SELECT FROM catalog.store_items i
-  JOIN merchants.direct_stores store ON store.id=i.store_id
+  JOIN merchants.published_stores store ON store.id=i.store_id
   JOIN inventory.stock s ON s.id=i.stock_id
   WHERE i.store_id=target_store AND i.id=target_item AND i.available AND
    (s.available_qty>0 OR (store.pickup_enabled AND EXISTS(

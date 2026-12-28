@@ -2030,7 +2030,7 @@
     },
     "/public/stores": {
       "get": {
-        "operationId": "ListPublishedStores",
+        "operationId": "ListDiscoverableStores",
         "security": [],
         "parameters": [
           {

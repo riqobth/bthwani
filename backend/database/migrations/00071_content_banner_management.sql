@@ -25,7 +25,7 @@ CREATE FUNCTION content.eligible_published_banners() RETURNS SETOF content.banne
   AND (b.starts_at IS NULL OR b.starts_at<=statement_timestamp())
   AND (b.ends_at IS NULL OR b.ends_at>statement_timestamp())
   AND (b.target_route !~ '^store:' OR EXISTS (
-   SELECT FROM merchants.published_stores s WHERE b.target_route='store:'||s.id::text));
+   SELECT FROM merchants.discoverable_stores s WHERE b.target_route='store:'||s.id::text));
 $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION content.eligible_published_banners() FROM PUBLIC;
