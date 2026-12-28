@@ -173,6 +173,40 @@ For interactive previews and simulations, verify the affected real consumer with
 
 For stateful financial journeys, verify collection, any required handover and beneficiary posting separately using eligible captured terms. Test platform Captain cash retention and wallet replenishment without physical handover, and qualify other collector models independently. Test replay, conflicting intent and durable role-specific readback. A fixture that omits terms cannot establish whether settlement works with valid terms. Run historical SQL fixtures at their matching schema versions and current fixtures at the current version.
 
+### Decision quality and market evidence
+
+For material work, record the user problem, expected benefit, responsible
+domain, relevant alternatives, risks and observable acceptance in the owning
+issue before implementation. Reuse valid product decisions and reference
+comparisons. Scale the review to impact. Routine changes need focused checks
+and do not require a new market study. Apply the existing security, financial,
+structural and [user-effort](#verification-of-user-effort) requirements.
+
+Trace consequential journeys through success, denial, stale data, concurrency,
+unknown outcomes and recovery as applicable. Verify the real affected
+consumers and durable results. Investigate contradictory rules, redundant
+steps, stale responses and checks that accept wrong behavior. Correct proven
+root causes at their owners and retain evidence of the replacement. Missing
+applicable mandatory evidence blocks acceptance of the affected scope.
+
+For material competitive or commercial claims, record the compared journey,
+source, date, baseline, measurement method and limitations. For market
+experiments, record the hypothesis, segment, metrics and denominators, guardrails,
+authorized budget and duration, and decision criteria under
+[product direction](PRODUCT.md#competitive-outcomes-and-market-validation).
+Use scoped, privacy-preserving evidence. Separate observed results from
+assumptions and incremental effects from associations. Record the decision to
+continue, adjust, stop or expand and its owner. If evidence is inconclusive,
+state what remains unknown. Do not authorize spending or release through an
+engineering acceptance result.
+
+Reuse the owning issue and existing domain analytics. Track implementation,
+verified behavior, integrated acceptance and field evidence separately.
+Field evidence is required for claims or expansion decisions that depend on it.
+It does not block independent synthetic development or routine engineering
+acceptance. Reassess priorities by user impact, risk, dependencies and measured
+value, including operating costs when relevant.
+
 ### Product audit verification
 
 When resuming audit work, reconcile each affected finding against current

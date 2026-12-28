@@ -1037,6 +1037,37 @@ Do not scaffold FieldMarketer apps or FieldMarketer referral, reward and payout 
 - **Open classifieds marketplace (future):** real estate, vehicles, goods and services within the customer experience. Evaluate existing commerce assets and specialized alternatives; listings, publication/moderation, location, category attributes, inquiry/negotiation, expiry, abuse and optional paid promotion have different lifecycles from stock and checkout. Do not force classifieds into an incompatible inventory/order model.
 - **Future capabilities:** discover and evaluate new opportunities beyond the above list. Do not scaffold speculative services or create an app for every customer activity. Shared identity, authorization, finance, maps, media, notifications and design should reuse proven owners where appropriate; separate responsibilities where necessary.
 
+## Competitive outcomes and market validation
+
+BTHWANI aims to earn repeat use through reliable, low-effort journeys and
+sustainable value for Customers, Merchants, Captains and the platform. For
+material capabilities, state the user problem, expected outcome and how it can
+be measured. Treat a competitive advantage as a hypothesis until supported by
+comparable evidence. No governance process guarantees market leadership.
+
+Assess differentiation in the affected journey, including completion time,
+errors, trust, service reliability and costs where relevant. Compare equivalent
+tasks with available alternatives using lawful, current evidence. Record the
+scope and limitations of comparisons. Feature counts and promotional claims
+alone do not establish superiority.
+
+For material commercial experiments, define the target segment and area,
+hypothesis, success and guardrail measures, duration, cost limits and stopping
+or expansion conditions before running them. Use appropriate comparison groups
+where feasible. Measure completed orders, repeat use, merchant outcomes and
+platform contribution after variable costs where relevant. Distinguish sales
+from settled funds and correlation from incremental impact. Account for
+incentives, seasonality and missing data. Protect consent and minimize data.
+
+Expansion requires evidence proportionate to the decision and explicit
+authorization for actual spending, commercial terms, providers and launch.
+When evidence is insufficient, record uncertainty and propose a bounded
+experiment or defer expansion. Keep protected decisions separate from local
+synthetic development. The [market study](audits/STORE-DISCOVERY-STRATEGY.ar.md)
+contains hypotheses and example economics, not verified market share or
+approved commercial terms. Follow [development acceptance](DEVELOPMENT.md#decision-quality-and-market-evidence)
+for evidence and decision records.
+
 ## Delivery and acceptance
 
 Describe material domain work in terms of a usable outcome across the affected
