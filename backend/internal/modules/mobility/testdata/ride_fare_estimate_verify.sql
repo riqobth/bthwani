@@ -1,4 +1,5 @@
 BEGIN;
+SET LOCAL ROLE scope_runtime;
 
 DO $$
 DECLARE

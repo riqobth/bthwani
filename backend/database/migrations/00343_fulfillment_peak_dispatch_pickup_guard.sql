@@ -97,3 +97,5 @@ BEGIN
 END;
 $$;
 -- +goose StatementEnd
+REVOKE ALL ON FUNCTION fulfillment.list_operator_peak_dispatch_candidates(subject uuid, target_order bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION fulfillment.list_operator_peak_dispatch_candidates(subject uuid, target_order bigint) TO scope_runtime;

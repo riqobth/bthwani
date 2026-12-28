@@ -44,6 +44,10 @@ INSERT INTO commerce.orders(
     (911103, '00000000-0000-4000-8000-000000911103', 911003, 911002, 'ready', 'YER', 1200, 1, 'delivery', 'bthwani', 911091, 'Sanaa', 'Sabeen', 'Peak Addr 3', 'Cust 3'),
     (911104, '00000000-0000-4000-8000-000000911104', 911003, 911002, 'ready', 'YER', 1300, 1, 'delivery', 'bthwani', 911091, 'Sanaa', 'Sabeen', 'Peak Addr 4', 'Cust 4');
 
+INSERT INTO commerce.orders(id, request_id, customer_person_id, store_id, status, currency, total_minor, revision, handover_method)
+OVERRIDING SYSTEM VALUE VALUES
+    (911105, '00000000-0000-4000-8000-000000911105', 911003, 911002, 'ready', 'YER', 1000, 1, 'pickup');
+
 INSERT INTO finance.journal_entries(id, idempotency_key, reference_type, reference_id, currency, amount_minor) VALUES
     (911101, 'order_hold:911101', 'order_hold', 911101, 'YER', 1000),
     (911102, 'order_hold:911102', 'order_hold', 911102, 'YER', 1100),
@@ -68,6 +72,8 @@ BEGIN
     -- Non-operator rejected
     res := fulfillment.list_operator_peak_dispatch_candidates('00000000-0000-4000-8000-000000911003', 911101);
     IF res <> '403'::jsonb THEN RAISE EXCEPTION 'Expected 403 for non-operator candidates, got %', res; END IF;
+    res := fulfillment.list_operator_peak_dispatch_candidates('00000000-0000-4000-8000-000000911001', 911105);
+    IF res <> '409'::jsonb THEN RAISE EXCEPTION 'Expected 409 for pickup candidates, got %', res; END IF;
     res := fulfillment.operator_assign_peak_delivery('00000000-0000-4000-8000-000000911003', 911101, 1, 911004, 'peak load');
     IF res <> '403'::jsonb THEN RAISE EXCEPTION 'Expected 403 for non-operator assign, got %', res; END IF;
 
