@@ -139,10 +139,26 @@ availability, and respect cancellation and notification preferences.
 
 Use the shared product and Store links for sharing. Store and platform loyalty programs use one loyalty capability with scoped rules, rewards and funding. Show customers their earned points and eligible redemption choices. Record earning, redemption and return adjustments consistently. Points remain separate from wallet money. Merchants configure their programs through the same capability.
 
+Show Merchant-declared food allergen information from the current Catalogue
+and Store Offer where supplied. Mark missing information as unknown. Never
+infer or guarantee that a product is allergen-free from missing data.
+
+Allow a Store to schedule when its Offers can be ordered, independently of
+Store opening hours and delivery coverage. For example, a breakfast item may
+be orderable only during the Store's breakfast hours. Check the applicable
+schedule at display and confirmation without exposing stock quantities.
+
 - A Customer may review a genuinely delivered order even after a full refund. Apply the usual review eligibility and moderation rules.
+
+Allow an optional photo on an eligible review through the existing media and
+moderation process. Publish only approved photos. Review video is deferred.
 
 - An authorized Merchant can reply to a review or report abusive content for
   moderation. The Merchant cannot remove the Customer's review.
+
+Keep product, Store and delivery ratings distinct and tied to the eligible
+completed experience. A rating of one subject must not be presented as a
+rating of another.
 
 - When a published review is edited, retain the last approved version until the edit is reviewed. The Customer may withdraw the review, and authorized moderation may remove violating content at any time.
 
@@ -255,6 +271,14 @@ Automatically apply the best eligible public discount under the existing
 combination and funding rules. Show the applied discount before confirmation.
 Private codes remain explicitly entered or selected by the Customer.
 
+Support buy-X-get-Y promotions and partial or full delivery-fee discounts
+through the same promotion capability. Show qualifying items, the reward and
+the final charge before confirmation. Record the funding allocation through
+Finance and preserve the Captain's agreed earnings. First-order eligibility
+follows the sponsor's scope, with a Store's first purchase distinct from a
+platform-wide first purchase. Permit customer-bound coupons alongside shared
+codes and enforce the bound customer at redemption.
+
 Within platform policy, a Merchant may set an optional minimum purchase amount
 for delivery. Show the requirement before confirmation. It does not apply to
 pickup.
@@ -288,6 +312,12 @@ Support product gifts with a separate payer and recipient, and gift credit paid 
 A Merchant may buy from their own Store through the Customer app as an ordinary Customer. Use the same checkout, payment and order rules as for other Customers.
 
 - When an item becomes unavailable after confirmation, ask the Customer about a replacement at that time. Do not require a replacement choice during checkout. If the Customer does not respond, wait for the applicable response window, then refer the case to authorized support under the order policy. Do not substitute without consent or automatically cancel the whole Store Order. Preserve unaffected orders.
+- Where the Merchant permits it, allow an optional preparation note on a food
+  item. A note cannot change the item's price or authorize additional charges.
+- Where the captured return policy allows it, the Customer may return an
+  eligible item directly to the original Store. Record receipt through the
+  existing return and support process. Receipt alone does not authorize a
+  refund, which remains subject to the Finance and return rules.
 - For a gift or other order sent to another recipient, let the recipient confirm receipt and report a problem. Cancellation and changes to commitments belong to the purchaser or an explicitly authorized delegate. Changes to payment require the payer's authorization.
 
 - For variable-measure goods, keep the requested quantity and price basis on the original order. The Merchant can propose a measured quantity before delivery is offered or custody begins. Show the authorized payer the original and proposed quantities, item amounts, discounts, payment allocation and total. Require explicit acceptance of the exact revision before changing obligations. A rejection or expired proposal leaves the original order intact and offers the applicable cancellation path. Show both the original and accepted quantities in the receipt. Never charge, release stock or change an assignment on an unconfirmed proposal. Where the payment, discount, return or stock allocation cannot be reconciled exactly, explain the limitation and retain the existing order.
@@ -347,6 +377,9 @@ authorizes scheduling.
 Do not automatically add a waiting fee to a passenger's accepted fare in the
 initial scope. A future waiting-fee policy requires separate approval and
 disclosure before the Customer accepts the fare.
+
+Do not automatically charge a passenger cancellation fee in the initial scope.
+Any future fee requires a separately approved policy disclosed before booking.
 
 During a passenger ride, the passenger may request a destination change when
 safe and eligible. The Captain proposes the revised fare. Show the change to
@@ -585,6 +618,10 @@ to fulfill or support a specific order.
 - An authorized Merchant may grant a support worker temporary read-only access to specified Store information for a support case. Show scope and expiry, allow revocation and record access.
 
 Provide one conversation capability and a Merchant inbox. Customers can open a Store conversation from the Store or a product, with the product attached as context. Order conversations retain their order-specific participants and permissions, including any authorized delivery participant. The inbox shows context and routes to the correct conversation without exposing private Store inquiries to delivery participants. External WhatsApp inbox integration remains optional for later qualification.
+
+Provide a lost-item support entry from passenger trip history. Route it through
+the existing support process with the trip reference and protect personal
+contact details from unnecessary disclosure.
 
 A Customer may open a warranty request for an eligible purchased item from
 its receipt. Use the existing support case and published Store warranty terms

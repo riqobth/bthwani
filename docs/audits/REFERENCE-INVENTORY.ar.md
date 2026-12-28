@@ -187,3 +187,29 @@
 المقارنة انتقائية على مستوى المسارات والوثائق. لم نشغّل الأنظمة المرجعية
 أو نراجع كل نسخة تاريخية، ولا تمنح المقارنة إذنًا بنقل الشيفرة أو تفعيل
 شروط مالية أو مزود خارجي.
+
+### متابعة مراجعة القدرات للجولة 131–140 · 2026-12-28
+
+قورنت نسخة الأرشيف المرفقة بسجل القرارات الحالي، وراجعت مسارات مختارة من
+Fleetbase Storefront عند `1b6c0b07a850e8253ec6609632b9af8165a0c3f5`.
+تعرض نماذج `ProductHour` و`CatalogHour` و`StoreHour` جداول مستقلة،
+ويضم `Review` علاقة بالطلب والوسائط، ويعرض `Vote` تصويتًا عامًا دون
+إثبات تجربة تصويت محددة. قرارا ساعات الأصناف وفصل التقييمات معتمدان
+في #11 و#30. أُحيل التحقق إلى #24 و#52 و#54 و#55 و#58.
+تظهر معالجة تقييم المتجر في `backend/internal/modules/discovery/store_reviews.go`.
+لم يظهر في البحث الموجّه مسار باسم جداول ساعات الأصناف في مجال الكتالوج،
+وتظل قراءة المصدر وحدها غير كافية للحكم على القبول المتكامل.
+
+توضح [وثائق Shopify للإرجاع والاستبدال](https://help.shopify.com/en/manual/fulfillment/managing-orders/returns/creating-returns)
+أثر فرق السعر والمخزون على الاستبدال. وتوضح
+[وثائق WooCommerce للمنتجات المرتبطة](https://woocommerce.com/document/related-products-up-sells-and-cross-sells/)
+التمييز بين البدائل والمكملات، بينما يتيح محرر المنتج
+[حد القطعة الواحدة لكل طلب](https://woocommerce.com/document/managing-products/product-editor-settings/).
+تعرض [وثائق Uber للطلب الجماعي](https://help.uber.com/en-GB/ubereats/restaurants/article/com-puc-fer-una-comanda-de-grup-?nodeId=886fdace-3cee-4658-9d3c-7cadfbec5280)
+الدفع الجماعي أو دفع المشاركين. وتوضح
+[وثائق Shopify لخصم بطاقات الهدايا](https://help.shopify.com/en/manual/products/gift-card-products/discounted-gift-cards)
+الفرق بين قيمة البطاقة وما يدفعه المشتري.
+
+هذه أمثلة للمقارنة، وتشمل بعض الوثائق قدرات إضافية مدفوعة لا نختارها
+أو نفعلها. تُعرض الخيارات الجديدة للمالك قبل اعتمادها. لم تُشغّل الأنظمة
+المرجعية ولم يُختبر المنتج كاملًا في هذه المراجعة.
