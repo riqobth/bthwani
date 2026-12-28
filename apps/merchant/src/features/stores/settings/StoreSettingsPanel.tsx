@@ -21,6 +21,7 @@ import { DraftEditor } from './DraftEditor';
 import { StoreAppearanceEditor } from '../appearance/StoreAppearanceEditor';
 import { StoreMediaEditor } from '../appearance/StoreMediaEditor';
 import { StoreInfoPagesEditor } from './StoreInfoPagesEditor';
+import { StoreReelsPanel } from '../appearance/StoreReelsPanel';
 
 type MerchantClient = ReturnType<typeof merchantClient>;
 
@@ -151,7 +152,10 @@ export function StoreSettingsPanel({
       </SectionContent>
       <SectionContent active={settingsSection === 'pages'}>
         {settingsSection === 'pages' && client && session ? (
-          <StoreInfoPagesEditor client={client} session={session} storeId={store.id} busy={busy} />
+          <>
+            <StoreInfoPagesEditor client={client} session={session} storeId={store.id} busy={busy} />
+            <StoreReelsPanel client={client} session={session} storeId={store.id} />
+          </>
         ) : null}
       </SectionContent>
     </Stack>

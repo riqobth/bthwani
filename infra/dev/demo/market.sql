@@ -79,5 +79,30 @@ BEGIN
             RAISE EXCEPTION 'Market captain join request failed';
         END IF;
     END IF;
+    IF NOT EXISTS (SELECT FROM content.discovery_reels
+      WHERE request_id='00000000-0000-4000-8000-00000000d101') THEN
+        receipt := content.operator_create_reel(
+          reviewer,
+          '00000000-0000-4000-8000-00000000d101',
+          shop,
+          'store',
+          shop,
+          'جولة في سوق الحي التجريبي',
+          'منتجات طازجة متاحة الآن للطلب المباشر.',
+          E'\\x000000186674797069736f6d0000020069736f6d69736f32'::bytea,
+          encode(sha256(E'\\x000000186674797069736f6d0000020069736f6d69736f32'::bytea), 'hex'),
+          NULL,
+          NULL,
+          'local-synthetic-market-reel',
+          true,
+          10,
+          NULL,
+          NULL,
+          true
+        );
+        IF jsonb_typeof(receipt) IS DISTINCT FROM 'object' THEN
+            RAISE EXCEPTION 'Market discovery reel failed';
+        END IF;
+    END IF;
 END;
 $$;

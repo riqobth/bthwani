@@ -4,6 +4,7 @@ import type {Session} from '../identity/contracts';
 import { ServiceError } from "../../service-error";
 import { validCatalogBase64 } from "../catalog/catalog-images";
 import { storeId } from "../../validation/primitives";
+import { reelOperations } from "./reels";
 
 const digestPattern=/^[0-9a-f]{64}$/;
 const tones = new Set(["accent", "highlight", "success", "info"]);
@@ -63,6 +64,7 @@ function validBannerInput(
 export function contentOperations(context: ClientContext) {
   const { api, apiUrl, headers, writeHeaders, bounded } = context;
   return {
+    ...reelOperations(context),
     publicBannerPage:(before?:number)=>bounded(async signal=>{
       if(before!==undefined&&!storeId(before))throw new ServiceError(400);
       const r=await api.GET("/content/banners/page",{signal,params:{query:{before}}});

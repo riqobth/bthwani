@@ -66360,6 +66360,557 @@
           }
         }
       }
+    },
+    "/content/reels": {
+      "get": {
+        "operationId": "ListPublishedReels",
+        "security": [],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published eligible Discovery Reels",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PublicDiscoveryReel"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid limit"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/content/reels/{id}/video/{digest}": {
+      "get": {
+        "operationId": "GetPublishedReelVideo",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "digest",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published reel MP4 video",
+            "content": {
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters"
+          },
+          "404": {
+            "description": "Not found or ineligible"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/content/reels/{id}/cover/{digest}": {
+      "get": {
+        "operationId": "GetPublishedReelCover",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "digest",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published reel cover image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters"
+          },
+          "404": {
+            "description": "Not found or ineligible"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/operator/content/reels": {
+      "get": {
+        "operationId": "ListOperatorReels",
+        "security": [
+          {
+            "NativeSession": []
+          },
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DiscoveryReelStatus"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Managed Discovery Reels",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ManagedDiscoveryReel"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filter"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "CreateOperatorReel",
+        "security": [
+          {
+            "NativeSession": []
+          },
+          {
+            "BrowserSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOperatorReelBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Created Discovery Reel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedDiscoveryReel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or media"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Store not found"
+          },
+          "409": {
+            "description": "Conflict or ineligible destination"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/operator/content/reels/{id}/review": {
+      "post": {
+        "operationId": "ReviewOperatorReel",
+        "security": [
+          {
+            "NativeSession": []
+          },
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewOperatorReelBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated Discovery Reel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedDiscoveryReel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing rejection note"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Stale revision or ineligible destination"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/operator/content/reels/{id}/video/{digest}": {
+      "get": {
+        "operationId": "GetOperatorReelVideo",
+        "security": [
+          {
+            "NativeSession": []
+          },
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "digest",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private operator preview MP4 video",
+            "content": {
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/operator/content/reels/{id}/cover/{digest}": {
+      "get": {
+        "operationId": "GetOperatorReelCover",
+        "security": [
+          {
+            "NativeSession": []
+          },
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "digest",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private operator preview cover image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/stores/{id}/reels": {
+      "get": {
+        "operationId": "ListStoreReels",
+        "security": [
+          {
+            "NativeSession": []
+          },
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Store Discovery Reels",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ManagedDiscoveryReel"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid store id"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "SubmitStoreReel",
+        "security": [
+          {
+            "NativeSession": []
+          },
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitStoreReelBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Submitted Discovery Reel pending review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedDiscoveryReel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or media"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -93388,6 +93939,444 @@
           "note": {
             "type": "string",
             "maxLength": 500
+          }
+        }
+      },
+      "DiscoveryReelOrigin": {
+        "type": "string",
+        "enum": [
+          "operator",
+          "merchant"
+        ]
+      },
+      "DiscoveryReelTargetType": {
+        "type": "string",
+        "enum": [
+          "store",
+          "product",
+          "offer"
+        ]
+      },
+      "DiscoveryReelStatus": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "pending_review",
+          "published",
+          "rejected",
+          "taken_down"
+        ]
+      },
+      "DiscoveryReelReviewAction": {
+        "type": "string",
+        "enum": [
+          "publish",
+          "reject",
+          "take_down",
+          "update_placement"
+        ]
+      },
+      "PublicDiscoveryReel": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "origin",
+          "storeId",
+          "storeName",
+          "targetType",
+          "targetId",
+          "title",
+          "description",
+          "videoSha256",
+          "coverSha256",
+          "status",
+          "sortOrder",
+          "startsAt",
+          "endsAt",
+          "publishedAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "origin": {
+            "$ref": "#/components/schemas/DiscoveryReelOrigin"
+          },
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "storeName": {
+            "type": "string"
+          },
+          "targetType": {
+            "$ref": "#/components/schemas/DiscoveryReelTargetType"
+          },
+          "targetId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "videoSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "coverSha256": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DiscoveryReelStatus"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ManagedDiscoveryReel": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "origin",
+          "storeId",
+          "storeName",
+          "targetType",
+          "targetId",
+          "title",
+          "description",
+          "videoSha256",
+          "coverSha256",
+          "status",
+          "sortOrder",
+          "startsAt",
+          "endsAt",
+          "publishedAt",
+          "createdAt",
+          "updatedAt",
+          "rightsReference",
+          "rightsConfirmed",
+          "submittedByPersonId",
+          "reviewedByPersonId",
+          "reviewedAt",
+          "reviewNote",
+          "revision",
+          "destinationEligible"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "origin": {
+            "$ref": "#/components/schemas/DiscoveryReelOrigin"
+          },
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "storeName": {
+            "type": "string"
+          },
+          "targetType": {
+            "$ref": "#/components/schemas/DiscoveryReelTargetType"
+          },
+          "targetId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "videoSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "coverSha256": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DiscoveryReelStatus"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rightsReference": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 200
+          },
+          "rightsConfirmed": {
+            "type": "boolean"
+          },
+          "submittedByPersonId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "reviewedByPersonId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "minimum": 1
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "reviewNote": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "destinationEligible": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CreateOperatorReelBody": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "storeId",
+          "targetType",
+          "targetId",
+          "title",
+          "videoBase64",
+          "rightsReference",
+          "rightsConfirmed",
+          "sortOrder",
+          "publish"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "targetType": {
+            "$ref": "#/components/schemas/DiscoveryReelTargetType"
+          },
+          "targetId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "videoBase64": {
+            "type": "string"
+          },
+          "coverBase64": {
+            "type": "string"
+          },
+          "rightsReference": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 200
+          },
+          "rightsConfirmed": {
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "publish": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ReviewOperatorReelBody": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedRevision",
+          "action"
+        ],
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "action": {
+            "$ref": "#/components/schemas/DiscoveryReelReviewAction"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "sortOrder": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "SubmitStoreReelBody": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "targetType",
+          "targetId",
+          "title",
+          "videoBase64",
+          "rightsReference",
+          "rightsConfirmed"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetType": {
+            "$ref": "#/components/schemas/DiscoveryReelTargetType"
+          },
+          "targetId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "videoBase64": {
+            "type": "string"
+          },
+          "coverBase64": {
+            "type": "string"
+          },
+          "rightsReference": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 200
+          },
+          "rightsConfirmed": {
+            "type": "boolean"
           }
         }
       }

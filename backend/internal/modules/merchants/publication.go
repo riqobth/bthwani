@@ -25,7 +25,7 @@ func decodeReviewDecision(body io.Reader) (httpapi.StoreReviewDecision, int64, b
 	note := f["note"]
 	if err != nil || revision < 1 || strconv.FormatInt(revision, 10) != f["revision"] ||
 		!decision.Valid() || !httpapi.ValidTextField(note, 240) ||
-		(decision == httpapi.ReturnToDraft && note == "") {
+		(decision == httpapi.StoreReviewDecisionDecisionReturnToDraft && note == "") {
 		return out, 0, false
 	}
 	return httpapi.StoreReviewDecision{

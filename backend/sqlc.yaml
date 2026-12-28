@@ -137,7 +137,7 @@ sql:
         omit_unused_structs: true
   - engine: postgresql
     schema: database/migrations
-    queries: internal/modules/content/internal/queries/query.sql
+    queries: [internal/modules/content/internal/queries/query.sql, internal/modules/content/internal/queries/reels.sql]
     gen:
       go:
         package: queries

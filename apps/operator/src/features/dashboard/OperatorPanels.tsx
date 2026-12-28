@@ -18,6 +18,7 @@ const AppearanceEditor = lazy(() => import("../appearance/AppearanceEditor").the
 const BannersPanel = lazy(() => import("../content/BannersPanel").then(module => ({ default: module.BannersPanel })));
 const PlatformAnalyticsPanel = lazy(() => import("../analytics/PlatformAnalyticsPanel").then(module => ({ default: module.PlatformAnalyticsPanel })));
 const MarketingPanel = lazy(() => import("../promotions/MarketingPanel").then(module => ({ default: module.MarketingPanel })));
+const ReelsPanel = lazy(() => import("../content/ReelsPanel").then(module => ({ default: module.ReelsPanel })));
 const MarketingOverview = lazy(() => import("../promotions/MarketingOverview").then(module => ({ default: module.MarketingOverview })));
 const OrderMonitor = lazy(() => import("../orders/OrderMonitor").then(module => ({default:module.OrderMonitor})));
 const PromotionsPanel = lazy(() => import("../promotions/PromotionsPanel").then(module => ({ default: module.PromotionsPanel })));
@@ -83,6 +84,7 @@ export const sectionDescriptions: Record<string,string> = {
  promotions:"متابعة كوبونات المتاجر المفعّلة بتمويل التاجر للقراءة فقط.",
   security:"إدارة كلمة المرور والجلسات النشطة لحسابك.",
   "content-banners":"إدارة لافتات الواجهة المنشورة في الصفحة الرئيسية لتطبيق العميل.",
+  "content-reels":"إنشاء ومراجعة ونشر فيديوهات ريلز الاكتشاف المرتبطة بالمتاجر والمنتجات والعروض.",
   "content-reviews":"راجع النصوص المقدمة قبل إتاحتها لزوار المتاجر.",
   support:"تابع حالات الدعم واقرأ تفاصيل الطلب قبل الرد أو التصعيد.",
   stores:"راجع طلبات نشر المتاجر وحدد طريقة ظهورها أو أعدها للتعديل.",
@@ -168,6 +170,7 @@ export function OperatorPanels({
           {key:"promotions",label:"العروض والكوبونات",children:<PromotionsPanel client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"security",label:"أمان الحساب",children:<PasswordPanel client={client} session={session}/>},
           {key:"content-banners",label:"لافتات الواجهة",children:<BannersPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"content-reels",label:"ريلز الاكتشاف",children:<ReelsPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"content-reviews",label:"تقييمات المتاجر",children:<StoreReviewModeration client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"support",label:"دعم الطلبات",children:<SupportPanel openViewKey={sectionView==="open"&&activeKey==="support"?sectionNavigationKey:undefined} initialCaseId={supportTarget} client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} onSupportChanged={loadQueue} onOpenOrder={id=>onNavigate('order-monitor',id)}/>},
           {

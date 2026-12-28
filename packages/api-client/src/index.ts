@@ -387,3 +387,19 @@ export type {
 } from './domains/commerce/draft-orders';
 
 export type {RideFareOffer,RideFareOffers} from './domains/mobility/ride-offers';
+
+export {
+  parseManagedDiscoveryReel,
+  parsePublicDiscoveryReel,
+} from './domains/content/reels';
+export type {
+  CreateOperatorReelInput,
+  DiscoveryReelOrigin,
+  DiscoveryReelReviewAction,
+  DiscoveryReelStatus,
+  DiscoveryReelTargetType,
+  ManagedDiscoveryReel,
+  PublicDiscoveryReel,
+  ReviewOperatorReelInput,
+  SubmitStoreReelInput,
+} from './domains/content/reels';

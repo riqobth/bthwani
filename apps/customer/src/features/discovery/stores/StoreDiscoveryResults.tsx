@@ -4,6 +4,7 @@ import {DiscoveryProductShelf} from '../products/DiscoveryProductShelf';
 import {MarketingCampaigns} from '../content/MarketingCampaigns';
 import {openDiscoveryBanner} from '../content/DiscoveryBanner';
 import {DiscoveryBannerRail} from '../content/DiscoveryBannerRail';
+import {DiscoveryReelsRail} from '../content/DiscoveryReelsRail';
 import {useDiscoveryFavoritePage} from '../favorites/FavoriteStores';
 import {useStoreMedia} from '../useStoreMedia';
 import {useEffect,useState} from 'react';
@@ -289,6 +290,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
    <DiscoveryBannerRail banners={banners} imageUri={api.publicBannerImageUri} onOpen={banner=>openDiscoveryBanner(banner,onOpen)}/>
    <Button compact variant="ghost" onPress={()=>router.replace({pathname:'/',params:{bannerOffers:'1'}})}>جميع اللافتات المصوّرة</Button>
   </Stack>:null}
+  {!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen?<DiscoveryReelsRail api={api} onOpenStore={(storeId)=>onOpen(storeId)}/>:null}
   {filtersOpen?<Stack gap="sm">
    <Body emphasis="strong">تصفية حسب الخدمة</Body>
    <Row gap="sm" flexWrap="wrap">
