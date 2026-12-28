@@ -27,3 +27,8 @@ export const classes: { value: RideClass; label: string }[] = [
   { value: "comfort", label: "مريحة" },
   { value: "motorcycle", label: "دراجة نارية" },
 ];
+
+// Ride eligibility requires both the service and class to allow the vehicle.
+export function allowedRideClassVehicles(rules: VehicleServicePolicyRules, rideClass: RideClass) {
+  return (rules.rideClasses?.[rideClass] ?? []).filter(type => rules.vehicleTypes.includes(type));
+}

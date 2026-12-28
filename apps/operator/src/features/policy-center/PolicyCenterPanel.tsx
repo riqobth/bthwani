@@ -10,7 +10,7 @@ import {operatorDestination} from '../../ui/operator-destination';
 import {OperatorIcon} from '../../ui/OperatorIcon';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 import {ParcelPolicySummary} from '../logistics/ParcelPolicySummary';
-import {documents, expiryOptions, vehicleServiceLabels, vehicleServices, vehicles} from '../fleet/vehicle-policy-options';
+import {allowedRideClassVehicles, classes, documents, expiryOptions, vehicleServiceLabels, vehicleServices, vehicles} from '../fleet/vehicle-policy-options';
 import {latestPoliciesByCurrency} from './current-policies';
 
 type Props = {
@@ -155,6 +155,7 @@ function VehicleReference({service, label, client, session, refresh, onUnauthori
   const {handle} = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const read = useMemo(() => () => client.operatorVehicleServicePolicy(session, service), [client, session, service]);
   const result = usePolicyReadback(read, refresh, handle);
+  const policy = result.state === 'ready' ? result.value.policy : null;
   return <Card title={`شروط المركبات · ${label}`} extra={<Tag>الأسطول</Tag>}>
     <Space orientation="vertical" size="middle" style={{width: '100%'}}>
       <Typography.Text type="secondary">نطاق القاعدة · أهلية المركبات والوثائق للخدمة.</Typography.Text>
@@ -163,15 +164,21 @@ function VehicleReference({service, label, client, session, refresh, onUnauthori
         {result.value.publishedAt ? <Typography.Text type="secondary">
           نُشر في {formatProductDateTime(result.value.publishedAt)}
         </Typography.Text> : null}
-        {result.value.policy ? <>
-          <Typography.Text>المركبات المسموحة · {result.value.policy.vehicleTypes.map(type =>
-            <Tag key={type}>{vehicles.find(option => option.value === type)?.label}</Tag>)}</Typography.Text>
-          <Typography.Text>الوثائق · {result.value.policy.documents.length
-            ? result.value.policy.documents.map(doc => <Tag key={doc.type}>
+        {policy ? <>
+          <Typography.Text>المركبات المسموحة · {policy.vehicleTypes.length ? policy.vehicleTypes.map(type =>
+            <Tag key={type}>{vehicles.find(option => option.value === type)?.label}</Tag>) : 'لا توجد مركبات مسموحة'}</Typography.Text>
+          {service === 'ride' ? classes.map(rideClass => {
+            const allowed = allowedRideClassVehicles(policy, rideClass.value);
+            return <Typography.Text key={rideClass.value}>فئة {rideClass.label} · {allowed.length
+              ? allowed.map(type => <Tag key={type}>{vehicles.find(option => option.value === type)?.label}</Tag>)
+              : 'لا توجد مركبات مسموحة'}</Typography.Text>;
+          }) : null}
+          <Typography.Text>الوثائق · {policy.documents.length
+            ? policy.documents.map(doc => <Tag key={doc.type}>
                 {documents.find(option => option.value === doc.type)?.label} · {expiryOptions.find(option => option.value === doc.expiry)?.label}
               </Tag>)
             : 'لا توجد وثائق مطلوبة في هذا الإصدار'}</Typography.Text>
-          <Typography.Text type="secondary">المنطقة الزمنية · {result.value.policy.timeZone}</Typography.Text>
+          <Typography.Text type="secondary">المنطقة الزمنية · {policy.timeZone}</Typography.Text>
         </> : null}
         <OwnerLink to={`${operatorDestination('fleet')}?policyService=${service}`}>فتح شروط المركبات في الأسطول</OwnerLink>
       </>}
