@@ -4,7 +4,7 @@ import {AppState,Pressable,ScrollView,Text,View} from 'react-native';
 import {Image} from 'expo-image';
 import Feather from '@expo/vector-icons/Feather';
 import {type DiscoveryOffer,type PublicProductCategory,type PublishedStore,type productClient} from '@bthwani/api-client';
-import {Body,Button,SectionTitle,Stack} from '@bthwani/ui/components';
+import {Body,Button,Row,SectionTitle,Stack} from '@bthwani/ui/components';
 import {useDesignTheme,useDesignTypography} from '@bthwani/ui/theme';
 import {useSearchProductImages} from './SearchProductImages';
 
@@ -52,7 +52,10 @@ export function DiscoveryProductShelf({api,categories,stores,disabled,onOpen,onC
  const [failed,setFailed]=useState<Set<string>>(new Set());
  if(!category)return null;
  return <Stack gap="sm" testID="discovery-product-shelf">
-  <SectionTitle>تصفح المنتجات</SectionTitle>
+  <Row alignItems="center" justifyContent="space-between" gap="sm">
+   <SectionTitle>استكشف الأقسام والمنتجات</SectionTitle>
+   <Button compact variant="ghost" disabled={disabled} onPress={()=>onCategory(category)}>عرض الكل</Button>
+  </Row>
   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8}}>
    {roots.map(c=><Button key={c.id} compact touchTarget selected={c.id===category.id}
     variant={c.id===category.id?'tonal':'ghost'} onPress={()=>setSelected(c.id)}>{c.nameAr}</Button>)}

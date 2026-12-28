@@ -410,26 +410,28 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
          </View>
         </Pressable>
         <Row gap="xs" alignItems="center" flexWrap="wrap">
-         <View style={{flexDirection:'row',alignItems:'center',gap:4,backgroundColor:isOpen?t.tint:t.control,borderRadius:999,paddingHorizontal:9,paddingVertical:3}}>
-          <View style={{width:6,height:6,borderRadius:3,backgroundColor:isOpen?t.accent:t.muted}}/>
-          <Text style={[typeStyle('caption'),{color:isOpen?t.accent:t.muted,fontWeight:'700'}]}>
-           {isOpen?'مفتوح للطلبات':!store.acceptingOrders?'مغلق':store.scheduleEnabled&&!store.openNow?'مغلق':'غير متاح'}
-          </Text>
-         </View>
          {store.pickupEnabled?<Badge tone="neutral">استلام</Badge>:null}
          {supportsDelivery(store)?<Badge tone="neutral">توصيل</Badge>:null}
          {cartItemsCount>0?<Badge tone="accent">{`في السلة (${cartItemsCount})`}</Badge>:null}
          {activeCampaign?<Badge tone="accent">{activeCampaign.code}</Badge>:null}
-         {saved!==undefined?<Pressable accessibilityRole="button" accessibilityState={{selected:saved,disabled:busy||favorites.isPending(store.id)}}
-          accessibilityLabel={saved?`إزالة ${store.name} من المفضلة`:`حفظ ${store.name} في المفضلة`}
-          disabled={busy||favorites.isPending(store.id)} onPress={()=>void favorites.toggle(store.id)}
-          style={{width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center'}}>
-          <Feather name="heart" size={20} color={saved?t.accent:t.muted}/>
-         </Pressable>:null}
         </Row>
        </View>
        {cover?<StoreCover uri={api.storeMediaImageUri(store.id,'cover',cover.digest)} alt={store.name}
         disabled={busy} onPress={()=>onOpenCard(store.id)}/>:null}
+       <View style={{alignItems:'flex-end',justifyContent:'space-between',gap:4}}>
+        <View style={{flexDirection:'row',alignItems:'center',gap:4,backgroundColor:isOpen?t.tint:t.control,borderRadius:999,paddingHorizontal:9,paddingVertical:3}}>
+         <View style={{width:6,height:6,borderRadius:3,backgroundColor:isOpen?t.accent:t.muted}}/>
+         <Text style={[typeStyle('caption'),{color:isOpen?t.accent:t.muted,fontWeight:'700'}]}>
+          {isOpen?'مفتوح':!store.acceptingOrders?'مغلق':store.scheduleEnabled&&!store.openNow?'مغلق':'غير متاح'}
+         </Text>
+        </View>
+        {saved!==undefined?<Pressable accessibilityRole="button" accessibilityState={{selected:saved,disabled:busy||favorites.isPending(store.id)}}
+         accessibilityLabel={saved?`إزالة ${store.name} من المفضلة`:`حفظ ${store.name} في المفضلة`}
+         disabled={busy||favorites.isPending(store.id)} onPress={()=>void favorites.toggle(store.id)}
+         style={{width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center'}}>
+         <Feather name="heart" size={20} color={saved?t.accent:t.muted}/>
+        </Pressable>:null}
+       </View>
       </View>
      </View>;
     })}
