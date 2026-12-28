@@ -55,6 +55,18 @@ export function storesOperations(context: ClientContext) {
        (result.revision!==body.revision&&result.revision!==String(BigInt(body.revision)+BigInt(1))))throw new ServiceError(503);
       return result;
     }),
+    operatorStoreDiscoveryLocation:(s:Session,id:number)=>bounded(async signal=>{
+      if(!storeId(id))throw new ServiceError(400);
+      const r=await api.GET('/operator/stores/{id}/discovery-location',{signal,headers:writeHeaders(s),params:{path:{id}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseStoreDiscoveryLocation(r.data);
+    }),
+    reviewOperatorStoreDiscoveryLocation:(s:Session,id:number,body:{revision:string;approve:boolean})=>bounded(async signal=>{
+      if(!storeId(id)||!/^[1-9][0-9]*$/.test(body.revision)||typeof body.approve!=='boolean')throw new ServiceError(400);
+      const r=await api.POST('/operator/stores/{id}/discovery-location/review',{signal,headers:writeHeaders(s),params:{path:{id}},body});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseStoreDiscoveryLocation(r.data);
+    }),
     marketplaceConsent: (s: Session, id: number) =>
       bounded(async (signal) => {
         if (!storeId(id)) throw new ServiceError(400);

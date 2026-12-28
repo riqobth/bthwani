@@ -172,6 +172,42 @@ func (q *Queries) GetMarketplaceConsent(ctx context.Context, arg GetMarketplaceC
 	return i, err
 }
 
+const getOperatorStoreDiscoveryLocation = `-- name: GetOperatorStoreDiscoveryLocation :one
+SELECT d.city,d.address,d.revision AS profile_revision,
+ COALESCE(p.revision,0)::bigint AS revision,p.latitude,p.longitude,
+ p.pending_latitude,p.pending_longitude
+FROM merchants.store_drafts d
+LEFT JOIN merchants.store_discovery_locations p ON p.store_id=d.store_id AND p.profile_revision=d.revision
+WHERE d.store_id=$1::bigint AND d.stage='published'
+`
+
+type GetOperatorStoreDiscoveryLocationRow struct {
+	City             string
+	Address          string
+	ProfileRevision  int64
+	Revision         int64
+	Latitude         pgtype.Float8
+	Longitude        pgtype.Float8
+	PendingLatitude  pgtype.Float8
+	PendingLongitude pgtype.Float8
+}
+
+func (q *Queries) GetOperatorStoreDiscoveryLocation(ctx context.Context, target int64) (GetOperatorStoreDiscoveryLocationRow, error) {
+	row := q.db.QueryRow(ctx, getOperatorStoreDiscoveryLocation, target)
+	var i GetOperatorStoreDiscoveryLocationRow
+	err := row.Scan(
+		&i.City,
+		&i.Address,
+		&i.ProfileRevision,
+		&i.Revision,
+		&i.Latitude,
+		&i.Longitude,
+		&i.PendingLatitude,
+		&i.PendingLongitude,
+	)
+	return i, err
+}
+
 const getOwnerAvailability = `-- name: GetOwnerAvailability :one
 SELECT accepting_orders, pause_reason, revision, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, closed_dates::text, service_areas::text, store_delivery_enabled, platform_delivery_enabled, platform_city_id, outside_platform_hours_policy
 FROM merchants.owner_availability WHERE provider_subject = $1 AND store_id = $2

@@ -56,7 +56,7 @@ export function PublishedStoreDirectory({client,session,onUnauthorized,onForbidd
   <Modal open={selected!==null&&!!rows} title="مراجعة مظهر المتجر" footer={null} width={720} destroyOnHidden
    onCancel={()=>setAppearance(null)}>
    {selected&&rows?<Space orientation="vertical" size="middle" style={{width:'100%'}}>
-    <StoreDiscoveryLocationRead key={'location-'+selected.id} client={client} id={selected.id}/>
+    <StoreDiscoveryLocationRead key={'location-'+selected.id} client={client} session={session} id={selected.id}/>
     <StoreAppearanceEditor key={selected.id} id={selected.id} name={selected.name}
      client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
    </Space>:null}

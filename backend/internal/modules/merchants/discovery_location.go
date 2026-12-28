@@ -133,3 +133,76 @@ func (a Merchants) SaveStoreDiscoveryLocation(w http.ResponseWriter, r *http.Req
 		a.GetStoreDiscoveryLocation(w, r, id)
 	}
 }
+
+func (a Merchants) GetOperatorStoreDiscoveryLocation(w http.ResponseWriter, r *http.Request, id int64) {
+	if _, ok := a.requireOperator(w, r); !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	row, err := a.queries.GetOperatorStoreDiscoveryLocation(r.Context(), id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		httpapi.WriteError(w, 404)
+		return
+	}
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	point, valid := discoveryPoint(row.Latitude, row.Longitude)
+	pending, pendingValid := discoveryPoint(row.PendingLatitude, row.PendingLongitude)
+	if !valid || !pendingValid || row.ProfileRevision < 1 || row.Revision < 0 {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	result := httpapi.StoreDiscoveryLocation{
+		City: row.City, Address: row.Address,
+		ProfileRevision: strconv.FormatInt(row.ProfileRevision, 10),
+		Revision:        strconv.FormatInt(row.Revision, 10),
+	}
+	if point != nil {
+		result.Latitude = &point.Latitude
+		result.Longitude = &point.Longitude
+	}
+	if pending != nil {
+		result.PendingLatitude = &pending.Latitude
+		result.PendingLongitude = &pending.Longitude
+	}
+	httpapi.WriteJSON(w, 200, result)
+}
+
+func (a Merchants) ReviewOperatorStoreDiscoveryLocation(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireOperator(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	fields, ok := httpapi.DecodeObjectFields(r.Body, 512, "revision", "approve")
+	revStr, okR := fields["revision"].(string)
+	approve, okA := fields["approve"].(bool)
+	rev, err := strconv.ParseInt(revStr, 10, 64)
+	if !ok || !okR || !okA || err != nil || rev < 1 || strconv.FormatInt(rev, 10) != revStr {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	next, err := a.queries.ReviewStoreDiscoveryLocation(r.Context(), queries.ReviewStoreDiscoveryLocationParams{
+		OperatorSubject: pgtype.UUID{Bytes: subject, Valid: true}, Target: id, Expected: rev, Approve: approve,
+	})
+	switch {
+	case err != nil:
+		httpapi.WriteError(w, 503)
+	case next == -2:
+		httpapi.WriteError(w, 404)
+	case next == -1:
+		httpapi.WriteError(w, 409)
+	case next < 0:
+		httpapi.WriteError(w, 400)
+	default:
+		a.GetOperatorStoreDiscoveryLocation(w, r, id)
+	}
+}

@@ -54111,6 +54111,123 @@
           }
         }
       }
+    },
+    "/operator/stores/{id}/discovery-location": {
+      "get": {
+        "operationId": "GetOperatorStoreDiscoveryLocation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published Store location and optional pending Operator-review update",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreDiscoveryLocation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid identifier"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Store not found"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/operator/stores/{id}/discovery-location/review": {
+      "post": {
+        "operationId": "ReviewOperatorStoreDiscoveryLocation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreDiscoveryLocationReviewInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated published Store location after Operator review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreDiscoveryLocation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator access required"
+          },
+          "404": {
+            "description": "Store not found"
+          },
+          "409": {
+            "description": "Revision conflict or no pending location update"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -76317,6 +76434,23 @@
           },
           "subscription": {
             "$ref": "#/components/schemas/DeliveryStudyScenarioSubscription"
+          }
+        }
+      },
+      "StoreDiscoveryLocationReviewInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "approve"
+        ],
+        "properties": {
+          "revision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "approve": {
+            "type": "boolean"
           }
         }
       }

@@ -169,3 +169,11 @@ SELECT merchants.set_store_discovery_location(sqlc.arg(subject)::uuid,sqlc.arg(t
 -- name: ReviewStoreDiscoveryLocation :one
 SELECT merchants.review_store_discovery_location(sqlc.arg(operator_subject)::uuid,sqlc.arg(target)::bigint,
  sqlc.arg(expected)::bigint,sqlc.arg(approve)::boolean)::bigint AS revision;
+
+-- name: GetOperatorStoreDiscoveryLocation :one
+SELECT d.city,d.address,d.revision AS profile_revision,
+ COALESCE(p.revision,0)::bigint AS revision,p.latitude,p.longitude,
+ p.pending_latitude,p.pending_longitude
+FROM merchants.store_drafts d
+LEFT JOIN merchants.store_discovery_locations p ON p.store_id=d.store_id AND p.profile_revision=d.revision
+WHERE d.store_id=sqlc.arg(target)::bigint AND d.stage='published';
