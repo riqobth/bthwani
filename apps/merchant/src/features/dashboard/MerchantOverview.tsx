@@ -109,13 +109,24 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
     </Pressable>
    </Row>
    {summary?<Row gap="sm">
-    <Stack flex={1} background="tint" radius="medium" padding="md" gap="xs">
-     <Title color="accent" align="center">{pendingCount}</Title><Body color="muted" align="center">بانتظار القبول</Body>
-    </Stack>
-    <Stack flex={1} background="control" radius="medium" padding="md" gap="xs">
-     <Title color="text" align="center">{activeCount}</Title><Body color="muted" align="center">قيد التجهيز والتسليم</Body>
-    </Stack>
+    <Pressable accessibilityRole="button" accessibilityLabel={`عرض ${pendingCount} طلبات بانتظار القبول`} disabled={busy}
+     onPress={onPendingOrders} style={{flex:1,minHeight:controlMetrics.minWidth}}>
+     <Stack flex={1} background="tint" radius="medium" padding="md" gap="xs">
+      <Title color="accent" align="center">{pendingCount}</Title><Body color="muted" align="center">بانتظار القبول</Body>
+     </Stack>
+    </Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel={`عرض ${activeCount} طلبات قيد التجهيز والتسليم`} disabled={busy}
+     onPress={onActiveOrders} style={{flex:1,minHeight:controlMetrics.minWidth}}>
+     <Stack flex={1} background="control" radius="medium" padding="md" gap="xs">
+      <Title color="text" align="center">{activeCount}</Title><Body color="muted" align="center">قيد التجهيز والتسليم</Body>
+     </Stack>
+    </Pressable>
    </Row>:<Body role="status" color="muted">{summary===null?'تعذّر قراءة أعداد الطلبات. حدّث للمحاولة مجددًا.':'جارٍ قراءة أعداد الطلبات…'}</Body>}
+   <Row gap="xs" flexWrap="wrap">
+    <Button compact variant="ghost" disabled={busy} onPress={()=>openCatalog(null)}>إدارة العروض</Button>
+    <Button compact variant="ghost" disabled={busy} onPress={()=>openSettings('appearance')}>معاينة المظهر</Button>
+    <Button compact variant="ghost" disabled={busy} onPress={()=>openSettings('operations')}>إعدادات الاستقبال</Button>
+   </Row>
    {summary?<Stack flexDirection={wide?'row':'column'} alignItems={wide?'center':'stretch'} gap="sm">
     {pendingCount>0?<Button variant="primary" disabled={busy} onPress={onPendingOrders}>عرض الطلبات بانتظار القبول</Button>:
      activeCount>0?<Button variant="primary" disabled={busy} onPress={onActiveOrders}>عرض الطلبات الحالية</Button>:
