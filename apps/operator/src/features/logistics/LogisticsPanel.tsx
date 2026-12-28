@@ -341,6 +341,17 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
     },
   ];
 
+  const filterOptions=[
+    { value: "all", label: `الكل (${counts.all})` },
+    { value: "requested", label: `جديد (${counts.requested})` },
+    { value: "quoted", label: `مسعّر (${counts.quoted})` },
+    { value: "accepted", label: `مقبول (${counts.accepted})` },
+    { value: "in_transit", label: `في الطريق (${counts.in_transit})` },
+    { value: "exception", label: `تعذّر (${counts.exception})` },
+    { value: "delivered", label: `مسلّم (${counts.delivered})` },
+    { value: "returned", label: `مرتجع (${counts.returned})` },
+    { value: "cancelled", label: `ملغي (${counts.cancelled})` },
+  ];
   return (
     <Card
       title="طلبات وصل لي"
@@ -350,23 +361,19 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
         </Button>
       }
     >
-      <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
+      <Space className="operator-logistics-content" orientation="vertical" size="middle" style={{ width: "100%" }}>
         {error&&!editing ? <Alert type="warning" showIcon title={error} /> : null}
-        <Segmented
-          value={statusFilter}
-          onChange={(value) => setStatusFilter(value as "all" | ParcelStatus)}
-          options={[
-            { value: "all", label: `الكل (${counts.all})` },
-            { value: "requested", label: `جديد (${counts.requested})` },
-            { value: "quoted", label: `مسعّر (${counts.quoted})` },
-            { value: "accepted", label: `مقبول (${counts.accepted})` },
-            { value: "in_transit", label: `في الطريق (${counts.in_transit})` },
-            { value: "exception", label: `تعذّر (${counts.exception})` },
-            { value: "delivered", label: `مسلّم (${counts.delivered})` },
-            { value: "returned", label: `مرتجع (${counts.returned})` },
-            { value: "cancelled", label: `ملغي (${counts.cancelled})` },
-          ]}
-        />
+        <div className="operator-logistics-status">
+          <div className="operator-logistics-segments">
+           <Segmented aria-label="تصفية طلبات وصل لي حسب الحالة" value={statusFilter}
+            onChange={value=>setStatusFilter(value as "all" | ParcelStatus)} options={filterOptions}/>
+          </div>
+          <div className="operator-logistics-select">
+           <label htmlFor="parcel-status-filter">الحالة</label>
+           <Select id="parcel-status-filter" aria-label="تصفية طلبات وصل لي حسب الحالة" value={statusFilter}
+            onChange={value=>setStatusFilter(value as "all" | ParcelStatus)} options={filterOptions}/>
+          </div>
+        </div>
         <Table
           rowKey="id"
           columns={columns}

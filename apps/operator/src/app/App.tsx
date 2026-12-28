@@ -1,6 +1,6 @@
 import { controlMetrics,layout,spacing } from '@bthwani/design-system';
-import { Alert,Badge,Button,Card,Grid,Layout,Space,Spin,Typography,theme,Drawer,AutoComplete,Input,Tooltip } from 'antd';
-import {useEffect,useState} from 'react';
+import { Alert,Badge,Button,Card,Grid,Layout,Space,Spin,Typography,theme,Drawer,AutoComplete,Input,Tooltip,type InputRef } from 'antd';
+import {useEffect,useRef,useState} from 'react';
 import {useOperatorPwa} from '../features/pwa/useOperatorPwa';
 import {useLocation,useNavigate} from 'react-router';
 import {OperatorIcon} from '../ui/OperatorIcon';
@@ -19,7 +19,7 @@ import { useOperatorSession } from '../features/session/useOperatorSession';
 
 import {navigationGroups,personalSections,operatorGroupFor} from '../ui/navigation-groups';
 import {OperatorNavigation,useOperatorPins} from '../ui/OperatorNavigation';
-import {OperatorOverviewWave} from '../ui/OperatorOverviewWave';
+import {OperatorHeadingWave} from '../ui/OperatorHeadingWave';
 const links=[...navigationGroups.flatMap(group=>group.items),...personalSections];
 const validSections=new Set<string>(links.map(([key])=>key));
 
@@ -47,8 +47,27 @@ export function App() {
   const [searchRevision,setSearchRevision]=useState(0);
   const [drawer,setDrawer]=useState(false);
   const [search,setSearch]=useState("");
+  const searchInput=useRef<InputRef>(null);
+  const shortcut=typeof navigator!=='undefined'&&/Mac|iPhone|iPad/.test(navigator.platform)?'⌘ K':'Ctrl K';
   const {client,session,authState,submissions,openSupportCount,openSupportMore,supportCountReady,loadingQueue,queueReadState,bannerError,loggingOut,loadQueue,handleLogout,onUnauthorized,onForbidden}=useOperatorSession();
   const searching=search.trim().length>=2;
+  useEffect(()=>{
+   if(authState!=='ready')return;
+   const focusSearch=(event:KeyboardEvent)=>{
+    if(event.defaultPrevented||event.isComposing||event.altKey||event.shiftKey||
+     !(event.ctrlKey||event.metaKey)||event.key.toLowerCase()!=='k')return;
+    const modalOpen=Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]'))
+     .some(dialog=>{
+      const {width,height}=dialog.getBoundingClientRect();
+      return width>0&&height>0&&getComputedStyle(dialog).visibility!=='hidden';
+     });
+    if(modalOpen)return;
+    event.preventDefault();
+    searchInput.current?.focus();
+   };
+   window.addEventListener('keydown',focusSearch);
+   return ()=>window.removeEventListener('keydown',focusSearch);
+  },[authState]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: searchRevision retries the authorized read.
   useEffect(()=>{
    let live=true;
@@ -121,6 +140,8 @@ export function App() {
    openSupportCount={openSupportCount} openSupportMore={openSupportMore} supportCountReady={supportCountReady} onNavigate={navigate}/>;
   const searchId=parseIntegerInput(search,1,Number.MAX_SAFE_INTEGER);
   const heading=links.find(([key])=>key===active)?.[1]??'الرئيسية';
+  const headingContext=active==='overview'?'الرئيسية':
+   navigationGroups.find(group=>group.key===operatorGroupFor(active))?.label;
   return (
     <Layout className="operator-shell" style={{minHeight:'100vh',background:token.colorBgLayout}}>
       {screens.lg?<Layout.Sider className="operator-sidebar" width={264} style={{position:'fixed',insetInlineStart:0,top:0,bottom:0}}>{navigation}</Layout.Sider>:null}
@@ -145,7 +166,10 @@ export function App() {
            else if(value.startsWith('campaign:'))navigate('marketing-campaigns',Number(value.slice(9)));
            else {const store=submissions.find(s=>'store:'+s.id===value);if(store)navigate('stores',store.id)}
           }}>
-          <Input prefix={<OperatorIcon name="search" size={18}/>} placeholder="بحث" aria-label="البحث في الأقسام والمتاجر والحملات وحالات الدعم"/>
+          <Input ref={searchInput} prefix={<OperatorIcon name="search" size={18}/>}
+           suffix={<span className="operator-search-shortcut" aria-hidden="true"><kbd>{shortcut}</kbd></span>}
+           placeholder="بحث في اللوحة" aria-keyshortcuts="Control+K Meta+K"
+           aria-label="البحث في الأقسام والمتاجر والحملات وحالات الدعم"/>
          </AutoComplete>
          {searching&&(campaignRead==='loading'||queueReadState==='loading')?<Typography.Text role="status" type="secondary">جارٍ تحميل نتائج البحث…</Typography.Text>:null}
          {searching&&(campaignRead==='denied'||queueReadState==='denied')?<Typography.Text role="status" type="warning">بعض نتائج البحث غير متاحة لهذا الحساب.</Typography.Text>:null}
@@ -163,9 +187,9 @@ export function App() {
        </Layout.Header>
        <Layout.Content className="operator-workspace">
         <div style={{display:"flex",flexDirection:"column",gap:spacing.lg,minWidth:0}}>
-         <div className={active==='overview'?'operator-page-heading operator-overview-heading':'operator-page-heading'}>
-          {active==='overview'?<><OperatorOverviewWave/><span className="operator-page-context">الرئيسية</span></>:null}
-          {active!=='overview'&&operatorGroupFor(active)!=='workspace'&&<span className="operator-page-context">{navigationGroups.find(g=>g.key===operatorGroupFor(active))?.label}</span>}
+         <header className="operator-page-heading">
+          <OperatorHeadingWave/>
+          {headingContext?<span className="operator-page-context">{headingContext}</span>:null}
           <Space align="center" wrap>
            <Typography.Title level={1} style={{margin:0}}>{active==='overview'?'مرحبًا بك في بثواني':heading}</Typography.Title>
            {active!=='security'?<Tooltip title={pins.includes(active)?'إزالة من المثبتة':'تثبيت القسم'}>
@@ -174,7 +198,7 @@ export function App() {
            </Tooltip>:null}
           </Space>
           <Typography.Text type="secondary">{sectionDescriptions[active]}</Typography.Text>
-         </div>
+         </header>
          {bannerError?<Alert type="error" showIcon title={bannerError}/>:null}
          <OperatorPanels client={client} session={session} submissions={submissions} loadingQueue={loadingQueue} queueFailed={queueReadState==='error'}
           activeKey={active} sectionView={requestedView} sectionNavigationKey={location.key} storeReviewTarget={storeReviewTarget} storeReviewNavigationKey={location.key} ledgerOrderId={ledgerOrderId??undefined} ledgerStoreId={ledgerStoreId??undefined} ledgerShoppingEvidenceId={ledgerShoppingEvidenceId??undefined} captainTarget={captainTarget??undefined} supportTarget={supportTarget} onNavigate={navigate} onReload={loadQueue} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
