@@ -756,6 +756,16 @@ list after revocation. Recheck the bound account before writing, reject
 foreign or invalid session identifiers, and show a recovery path for an
 uncertain result.
 
+Merchant and Captain may opt into a local privacy lock on supported native
+devices from account security. Lock private screens on return from background
+and on a fresh app launch until the operating system confirms device
+authentication. Allow the device credential when supported and ordinary
+sign-in as recovery. Keep active mission tracking running while the screen is
+locked. The setting belongs to the device and application. Do not add a custom
+PIN or paid provider. Web and unsupported devices retain the normal session
+flow. Server authorization, session expiry and revocation remain authoritative
+for every operation.
+
 Customers may opt into device verification when confirming an order on
 supported native devices. From account security, the setting applies to order
 confirmation, payment of an existing order and acceptance of a quoted fare.

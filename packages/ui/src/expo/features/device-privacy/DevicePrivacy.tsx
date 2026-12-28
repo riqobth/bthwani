@@ -1,6 +1,7 @@
 import {createContext,useCallback,useContext,useEffect,useReducer,useRef,useState,type ReactNode} from 'react';
 import {AppState,Platform,View} from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import {requireOptionalNativeModule} from 'expo';
 import {Body,Button,SectionTitle,Stack,Title} from '../../components/primitives';
 import {useDesignTheme} from '../../theme/provider';
 import {initialLockState,isPrivacyBlocked,reduceLockState,type Lifecycle} from '../../../shared/device-privacy/lock-state';
@@ -13,9 +14,17 @@ const lifecycle=(state:string|null|undefined):Lifecycle=>
  state==='active'||state==='inactive'||state==='background'?state:'unknown';
 const storageKey=(role:Role)=>`bthwani.device-privacy.${role}.v1`;
 
+async function deviceAuthentication(){
+ // Older development clients may not contain the native module. Avoid loading
+ // the package until the native capability exists.
+ if(!requireOptionalNativeModule('ExpoLocalAuthentication'))return null;
+ return import('expo-local-authentication');
+}
+
 async function deviceConfirmed(){
  try{
-  const LocalAuthentication=await import('expo-local-authentication');
+  const LocalAuthentication=await deviceAuthentication();
+  if(!LocalAuthentication)return false;
   const result=await LocalAuthentication.authenticateAsync({
    promptMessage:'تحقق من هويتك لفتح بثواني',
    cancelLabel:'إلغاء',
@@ -68,7 +77,8 @@ function NativePrivacyProvider({appRole:role,hasSession,children}:{
     if(live)dispatch({type:'loaded',enabled:value==='on'});
    }catch{if(live)dispatch({type:'load-error'});}
    try{
-    const LocalAuthentication=await import('expo-local-authentication');
+    const LocalAuthentication=await deviceAuthentication();
+    if(!LocalAuthentication){if(live)setSupported(false);return;}
     const level=await LocalAuthentication.getEnrolledLevelAsync();
     if(live)setSupported(level!==LocalAuthentication.SecurityLevel.NONE);
    }catch{if(live)setSupported(false);}
