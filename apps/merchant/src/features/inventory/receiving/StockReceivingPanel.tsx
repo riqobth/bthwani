@@ -2,8 +2,8 @@ import type { StockReceivingActions } from '../contracts';
 import { parseIntegerInput, ServiceError, validStockReceiptInput, type StockDetail } from '@bthwani/api-client';
 import { Banner, Body, Button, Card, Field, Stack } from '@bthwani/ui/components';
 import { useRef, useState } from 'react';
-import { merchantRequestId, supportsMerchantRequestId } from '../../request-id';
-import { CommandStorageError } from '../../command-slot';
+import { merchantRequestId, supportsMerchantRequestId } from '../../../commands/request-id';
+import { CommandStorageError } from '../../../commands/command-slot';
 
 type ReceivingDetail=Pick<StockDetail,'itemId'|'stockId'|'unit'|'availableQty'>&{branchId?:string;branchName?:string;enabled?:boolean};
 export function StockReceivingPanel({detail,actions,busy,onReload}:{detail:ReceivingDetail;actions:StockReceivingActions;busy:boolean;onReload:()=>void}){

@@ -5,7 +5,7 @@ import { ReplenishmentPanel } from '../replenishment/ReplenishmentPanel';
 import { parseIntegerInput, ServiceError, validPurchaseLotInput, validRejectionInput, type PurchaseDeliveryRejection, validPurchaseOrderInput, validStockReceiptInput, validSupplierInput, type PurchaseOrderProgress, type PurchaseLot, type StockLocationBalances, type Supplier } from '@bthwani/api-client';
 import { Banner, Body, Button, Card, Field, Stack } from '@bthwani/ui/components';
 import { useRef, useState } from 'react';
-import { merchantRequestId, supportsMerchantRequestId } from '../../request-id';
+import { merchantRequestId, supportsMerchantRequestId } from '../../../commands/request-id';
 
 function today(){
  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Aden',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());

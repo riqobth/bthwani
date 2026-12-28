@@ -3,7 +3,7 @@ import { useProductDateTime } from '@bthwani/ui/date-time';
 import { parseIntegerInput, ServiceError, validStockShipmentInput, type StockShipment, type StockShipmentEvent, type StockShipmentInput, type StockLocationBalances, type ShipmentExpiryReview, type ShipmentLotPage } from '@bthwani/api-client';
 import { Banner, Body, Button, Card, Field, Stack } from '@bthwani/ui/components';
 import { useRef, useState } from 'react';
-import { merchantRequestId, supportsMerchantRequestId } from '../../request-id';
+import { merchantRequestId, supportsMerchantRequestId } from '../../../commands/request-id';
 
 type Action=StockShipmentInput['action'];
 const labels:Record<Action,string>={dispatch:'إرسال إلى الفرع',receive:'تسجيل وصول',return:'إرجاع إلى الرصيد المركزي',loss:'تسجيل فرق مفقود'};

@@ -2,10 +2,10 @@ import { parseIntegerInput, ServiceError, validMeasuredStockCommand, validMeasur
 import { Banner, Body, Button, Field, Stack } from '@bthwani/ui/components';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
-import { createCommandSlot, nativeCommandEnvironment } from '../../command-slot';
+import { createCommandSlot, nativeCommandEnvironment } from '../../../commands/command-slot';
 
-import { nativeCommandStorage, webCommandStorage } from '../../command-storage';
-import { merchantRequestId, supportsMerchantRequestId } from '../../request-id';
+import { nativeCommandStorage, webCommandStorage } from '../../../commands/command-storage';
+import { merchantRequestId, supportsMerchantRequestId } from '../../../commands/request-id';
 import type { GTINAccess } from '../../catalog/identity/GTINLookup';
 import { measuredStockSummary } from './measured-stock-summary';
 import { MeasuredPurchasesPanel } from '../purchases/MeasuredPurchasesPanel';

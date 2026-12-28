@@ -2,8 +2,8 @@ import type { StockLocationActions, StockCountActions, StockReceivingActions } f
 import { parseIntegerInput, ServiceError, type StockLocationBalances, type StockTransferInput } from '@bthwani/api-client';
 import { Banner, Body, Button, Card, Field, Stack } from '@bthwani/ui/components';
 import { useRef, useState } from 'react';
-import { merchantRequestId, supportsMerchantRequestId } from '../../request-id';
-import { CommandStorageError } from '../../command-slot';
+import { merchantRequestId, supportsMerchantRequestId } from '../../../commands/request-id';
+import { CommandStorageError } from '../../../commands/command-slot';
 import { CountApprovalHistoryPanel } from '../counts/CountApprovalHistoryPanel';
 import { StockCountPanel } from '../counts/StockCountPanel';
 

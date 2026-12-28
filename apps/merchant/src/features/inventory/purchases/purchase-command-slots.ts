@@ -9,7 +9,7 @@ import {
   validStockReceiptInput,
   validSupplierInput,
 } from "@bthwani/api-client";
-import { type CommandStorage, createCommandSlot } from "../../command-slot";
+import { type CommandStorage, createCommandSlot } from "../../../commands/command-slot";
 import type { PurchaseCommand } from "../contracts";
 
 function validPurchaseCommand(value: unknown): value is PurchaseCommand {

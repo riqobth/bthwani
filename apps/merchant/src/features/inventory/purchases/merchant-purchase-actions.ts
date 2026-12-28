@@ -2,8 +2,8 @@ import {
   ServiceError,
   type StockLotAdjustmentInput,
 } from "@bthwani/api-client";
-import { CommandStorageError, nativeCommandEnvironment } from "../../command-slot";
-import { nativeCommandStorage, webCommandStorage } from "../../command-storage";
+import { CommandStorageError, nativeCommandEnvironment } from "../../../commands/command-slot";
+import { nativeCommandStorage, webCommandStorage } from "../../../commands/command-storage";
 import type {
   LotCountCommand,
   PurchaseActions,

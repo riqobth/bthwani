@@ -21,7 +21,7 @@ import { merchantMeasuredOfferSlot } from "../commands/catalogue-command-storage
 import type { MeasuredOfferCommand } from "./measured-offer-slot";
 import { MeasuredOfferForm } from "./MeasuredOfferForm";
 import { MeasuredOfferPendingBanner } from "./MeasuredOfferPendingBanner";
-import { merchantRequestId, supportsMerchantRequestId } from "../../request-id";
+import { merchantRequestId, supportsMerchantRequestId } from "../../../commands/request-id";
 import type { GTINAccess } from "../identity/GTINLookup";
 
 import {

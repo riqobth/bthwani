@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { parseIntegerInput, ServiceError, validBundleAssemblyInput, validDraftText, type BundleAssemblyInput, type BundleAssemblyReceipt, type BundleRecipe, type CatalogItem, type StoreBranch } from '@bthwani/api-client';
 import { Banner, Body, Button, Field, ItemTitle, Stack } from '@bthwani/ui/components';
-import { createCommandSlot, nativeCommandEnvironment } from '../../command-slot';
-import { merchantRequestId, supportsMerchantRequestId } from '../../request-id';
+import { createCommandSlot, nativeCommandEnvironment } from '../../../commands/command-slot';
+import { merchantRequestId, supportsMerchantRequestId } from '../../../commands/request-id';
 
-import { nativeCommandStorage, webCommandStorage } from '../../command-storage';
+import { nativeCommandStorage, webCommandStorage } from '../../../commands/command-storage';
 import { filterCatalog } from '../../catalog/catalog-list';
 import type { GTINAccess } from '../../catalog/identity/GTINLookup';
 

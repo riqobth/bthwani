@@ -2,9 +2,9 @@ import { parseIntegerInput, ServiceError, validBundleRecipeInput, type BundleRec
 import { Banner, Body, Button, Card, Field, ItemTitle, Row, Stack } from '@bthwani/ui/components';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
-import { merchantRequestId, supportsMerchantRequestId } from '../../request-id';
-import { nativeCommandEnvironment } from '../../command-slot';
-import { nativeCommandStorage, webCommandStorage } from '../../command-storage';
+import { merchantRequestId, supportsMerchantRequestId } from '../../../commands/request-id';
+import { nativeCommandEnvironment } from '../../../commands/command-slot';
+import { nativeCommandStorage, webCommandStorage } from '../../../commands/command-storage';
 import { bundleRecipeSlot } from './bundle-recipe-slot';
 import { BundleAssemblyControl } from '../../inventory/bundles/BundleAssemblyControl';
 import { BundlePublicationControl } from './BundlePublicationControl';

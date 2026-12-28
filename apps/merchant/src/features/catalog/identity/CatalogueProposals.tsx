@@ -16,7 +16,7 @@ import {
   type CataloguePromotionInput,
   type CatalogueVariant,
 } from "@bthwani/api-client";
-import { merchantRequestId, supportsMerchantRequestId } from "../../request-id";
+import { merchantRequestId, supportsMerchantRequestId } from "../../../commands/request-id";
 import { merchantCatalogueSlot } from "../commands/catalogue-command-storage";
 import { CatalogueProposalList } from "./CatalogueProposalList";
 import { ProductCategoryRequests } from "./ProductCategoryRequests";

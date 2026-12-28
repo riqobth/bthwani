@@ -3,7 +3,7 @@ import {
   type CreateVariableOfferInput,
   type UpdateVariableOfferInput,
 } from "@bthwani/api-client";
-import { createCommandSlot, type CommandStorage } from "../../command-slot";
+import { createCommandSlot, type CommandStorage } from "../../../commands/command-slot";
 
 export type MeasuredOfferCommand =
   | { action: "create"; input: CreateVariableOfferInput }

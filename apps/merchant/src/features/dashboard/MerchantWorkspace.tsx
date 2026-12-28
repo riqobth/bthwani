@@ -20,7 +20,7 @@ import type { StockReviewFilter } from '../catalog/catalog-list';
 import { useMerchantCatalog } from '../catalog/useMerchantCatalog';
 import type { StockInspection } from '../inventory/contracts';
 import { useMerchantOrders } from '../orders/useMerchantOrders';
-import { supportsMerchantRequestId } from '../request-id';
+import { supportsMerchantRequestId } from '../../commands/request-id';
 import { readStoreWorkspace } from '../stores/read-store-workspace';
 import { StoreList } from '../stores/StoreList';
 import { useStoreAvailability } from '../stores/availability/useStoreAvailability';

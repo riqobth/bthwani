@@ -2,7 +2,7 @@ import type { PurchaseBatchActions } from '../contracts';
 import { parseIntegerInput, ServiceError, validPurchaseBatchInput, type CatalogItem, type PurchaseBatch, type PurchaseBatchInput, type Supplier } from '@bthwani/api-client';
 import { Banner, Body, Button, Card, Field, Stack } from '@bthwani/ui/components';
 import { useRef, useState } from 'react';
-import { merchantRequestId, supportsMerchantRequestId } from '../../request-id';
+import { merchantRequestId, supportsMerchantRequestId } from '../../../commands/request-id';
 
 export function PurchaseBatchesPanel({items,actions,busy,onStock}:{items:CatalogItem[];actions:PurchaseBatchActions;busy:boolean;onStock:(id:number)=>void}){
  const [suppliers,setSuppliers]=useState<Supplier[]|null>(null),[supplierId,setSupplierId]=useState('');

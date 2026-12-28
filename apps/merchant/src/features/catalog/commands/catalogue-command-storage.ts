@@ -1,6 +1,6 @@
 import { Platform } from "react-native";
-import { nativeCommandEnvironment } from "../../command-slot";
-import { nativeCommandStorage, webCommandStorage } from "../../command-storage";
+import { nativeCommandEnvironment } from "../../../commands/command-slot";
+import { nativeCommandStorage, webCommandStorage } from "../../../commands/command-storage";
 import {
   catalogueCommandSlot,
   type CatalogueCommandKind,

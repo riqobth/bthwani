@@ -20,7 +20,7 @@ import {
 } from "@bthwani/ui/components";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { merchantCatalogueSlot } from "../commands/catalogue-command-storage";
-import { merchantRequestId, supportsMerchantRequestId } from "../../request-id";
+import { merchantRequestId, supportsMerchantRequestId } from "../../../commands/request-id";
 import type { GTINAccess } from "./GTINLookup";
 
 export function CataloguePicker({

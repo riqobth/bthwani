@@ -1,4 +1,4 @@
-import type { CommandStorage } from '../../command-slot';
+import type { CommandStorage } from '../../../commands/command-slot';
 
 // Only column headings and their positions are stored here. Import commands
 // and row data remain outside persistent browser storage.

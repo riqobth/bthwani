@@ -8,7 +8,7 @@ import {
   type ProductCategoryRequestCreate,
   type CatalogueOfferInput,
 } from "@bthwani/api-client";
-import { createCommandSlot, type CommandStorage } from "../../command-slot";
+import { createCommandSlot, type CommandStorage } from "../../../commands/command-slot";
 
 type CatalogueCommands = {
   offer: CatalogueOfferInput;

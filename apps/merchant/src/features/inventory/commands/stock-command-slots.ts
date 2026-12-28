@@ -11,7 +11,7 @@ import {
   validStockShipmentInput,
   validStockTransferInput,
 } from "@bthwani/api-client";
-import { type CommandStorage, createCommandSlot } from "../../command-slot";
+import { type CommandStorage, createCommandSlot } from "../../../commands/command-slot";
 import type { LotCountCommand, ShipmentCommand } from "../contracts";
 
 type ItemCommand<T> = { storeId: number; itemId: number; input: T };

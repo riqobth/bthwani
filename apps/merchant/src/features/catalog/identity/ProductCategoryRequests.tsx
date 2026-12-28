@@ -13,7 +13,7 @@ import {
   type ProductCategoryRequestCreate,
   type PublicProductCategory,
 } from "@bthwani/api-client";
-import { merchantRequestId, supportsMerchantRequestId } from "../../request-id";
+import { merchantRequestId, supportsMerchantRequestId } from "../../../commands/request-id";
 import { merchantCatalogueSlot } from "../commands/catalogue-command-storage";
 import type { GTINAccess } from "./GTINLookup";
 

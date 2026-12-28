@@ -1,8 +1,8 @@
 import { validStoreAvailabilityInput, type SetStoreAvailabilityInput, type StoreAvailability } from '@bthwani/api-client';
 import { Platform } from 'react-native';
-import { createCommandSlot, nativeCommandEnvironment } from '../../command-slot';
+import { createCommandSlot, nativeCommandEnvironment } from '../../../commands/command-slot';
 
-import { nativeCommandStorage, webCommandStorage } from '../../command-storage';
+import { nativeCommandStorage, webCommandStorage } from '../../../commands/command-storage';
 
 // The Store's revision is the command fence. Replaying the same revision can
 // commit at most once, even if an earlier response was lost.

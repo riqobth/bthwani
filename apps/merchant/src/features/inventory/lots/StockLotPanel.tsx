@@ -1,10 +1,10 @@
 import { parseIntegerInput, ServiceError, type StockLotAdjustmentInput, type StockLotBalance } from '@bthwani/api-client';
 import { Banner, Body, Button, Card, Field, Row, Stack } from '@bthwani/ui/components';
 import { useRef, useState } from 'react';
-import { merchantRequestId, supportsMerchantRequestId } from '../../request-id';
+import { merchantRequestId, supportsMerchantRequestId } from '../../../commands/request-id';
 import type { PurchaseActions, StockLocationActions } from '../contracts';
 
-import { CommandStorageError } from '../../command-slot';
+import { CommandStorageError } from '../../../commands/command-slot';
 
 const reasons = {
   expired: 'انتهاء الصلاحية',

@@ -1,5 +1,5 @@
 import { measuredPriceMinor, normalizeGTIN, parseIntegerInput, type CatalogItem, type CatalogueVariant, type CatalogueOfferInput } from '@bthwani/api-client';
-import type { CommandStorage } from '../../command-slot';
+import type { CommandStorage } from '../../../commands/command-slot';
 
 export const importFields=['title','unit','priceMinor','currency','stockQty','available','gtin','packKind','baseAmount','rateMinor'] as const;
 export type ImportField=typeof importFields[number];

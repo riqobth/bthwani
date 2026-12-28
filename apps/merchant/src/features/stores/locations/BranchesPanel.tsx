@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Badge, Banner, Body, Button, Card, EmptyState, Field, Row, SectionTitle, Stack } from '@bthwani/ui/components';
 import { validDraftText, type ActiveServiceArea, type StoreBranch, type StoreBranchInput, type Session, type productClient } from '@bthwani/api-client';
 import {BranchPickupPreview} from './BranchPickupPreview';
-import { merchantRequestId, supportsMerchantRequestId } from '../../request-id';
+import { merchantRequestId, supportsMerchantRequestId } from '../../../commands/request-id';
 
 export type BranchSave = StoreBranch | 'conflict' | 'rejected' | 'unknown';
 type Draft = { id:string; data:StoreBranchInput };

@@ -3,8 +3,8 @@ import {
   type StockCountInput,
   type StockReceiptInput,
 } from "@bthwani/api-client";
-import { CommandStorageError, nativeCommandEnvironment } from "../command-slot";
-import { nativeCommandStorage, webCommandStorage } from "../command-storage";
+import { CommandStorageError, nativeCommandEnvironment } from "../../commands/command-slot";
+import { nativeCommandStorage, webCommandStorage } from "../../commands/command-storage";
 import type {
   ReadStockHistory,
   StockLocationActions,

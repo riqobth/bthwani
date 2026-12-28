@@ -17,7 +17,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { MeasuredPurchaseOrderCard } from "./MeasuredPurchaseOrderCard";
 import { ReplenishmentPanel } from "../replenishment/ReplenishmentPanel";
-import { merchantRequestId, supportsMerchantRequestId } from "../../request-id";
+import { merchantRequestId, supportsMerchantRequestId } from "../../../commands/request-id";
 import type { GTINAccess } from "../../catalog/identity/GTINLookup";
 import { validLocalSupplierCommand, type LocalSupplierCommand } from "./measured-purchase-command";
 import { MeasuredPurchaseForm, type MeasuredPurchaseMode as Mode } from "./MeasuredPurchaseForm";
