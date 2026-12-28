@@ -47,7 +47,8 @@ SELECT identity.grant_store_staff(
     sqlc.arg(subject)::uuid,
     sqlc.arg(target_store)::bigint,
     sqlc.arg(staff_person_id)::bigint,
-    sqlc.arg(staff_role)::text
+    sqlc.arg(staff_role)::text,
+    sqlc.arg(expected_revision)::bigint
 )::jsonb AS grant;
 
 -- name: RevokeStoreStaff :one

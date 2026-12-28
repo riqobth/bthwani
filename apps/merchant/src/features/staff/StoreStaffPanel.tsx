@@ -97,9 +97,12 @@ export function StoreStaffPanel({ client, session, storeId, disabled = false, ac
       setError('أدخل رقم شخص صحيحًا للموظف.');
       return;
     }
+    const previous = rows.find(row => row.personId === personId);
     setSaving(true);
     try {
-      const saved = await client.grantStoreStaff(session, storeId, { personId, role });
+      const saved = await client.grantStoreStaff(session, storeId, {
+        personId, role, expectedRevision: previous?.revision ?? 0,
+      });
       if (activeRef.current) {
         setPersonInput('');
         await load();
@@ -107,7 +110,9 @@ export function StoreStaffPanel({ client, session, storeId, disabled = false, ac
       }
     } catch (e) {
       if (!activeRef.current) return;
-      if (e instanceof ServiceError && e.status === 400) {
+      if (e instanceof ServiceError && e.status === 409) {
+        await load('تغيّرت صلاحية الموظف. راجع النسخة الحالية قبل الحفظ.');
+      } else if (e instanceof ServiceError && e.status === 400) {
         setError('تعذّر منح الصلاحية. تأكد من صحة رقم الشخص وأنه ليس حساب المالك نفسه.');
       } else {
         await load('تعذّر تأكيد حفظ الصلاحية. راجع القائمة قبل المحاولة.');
@@ -144,6 +149,8 @@ export function StoreStaffPanel({ client, session, storeId, disabled = false, ac
 
   const totalCount = rows?.length ?? 0;
   const activeCount = rows?.filter(r => r.active).length ?? 0;
+  const enteredPerson = parseIntegerInput(personInput, 1, Number.MAX_SAFE_INTEGER);
+  const regrant = rows?.find(row => row.personId === enteredPerson && !row.active);
 
   return (
     <Stack gap="lg" testID="merchant-staff-panel">
@@ -186,7 +193,7 @@ export function StoreStaffPanel({ client, session, storeId, disabled = false, ac
           ))}
         </Row>
         <Button variant="primary" disabled={saving || disabled || loading || !rows || !personInput.trim()} onPress={() => void handleGrant()}>
-          حفظ صلاحية الموظف
+          {regrant ? 'إعادة منح صلاحية الموظف' : 'حفظ صلاحية الموظف'}
         </Button>
         {notice ? <Banner tone="success">{notice}</Banner> : null}
         {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}

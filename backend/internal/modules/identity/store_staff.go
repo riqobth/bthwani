@@ -2,6 +2,7 @@ package identity
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -38,6 +39,22 @@ func (a Identity) ListStoreStaff(w http.ResponseWriter, r *http.Request, id int6
 	httpapi.WriteJSON(w, 200, rows)
 }
 
+func decodeGrantStoreStaff(r io.Reader) (httpapi.GrantStoreStaffInput, bool) {
+	var body struct {
+		httpapi.GrantStoreStaffInput
+		ExpectedRevision *int64 `json:"expectedRevision"`
+	}
+	dec := json.NewDecoder(r)
+	dec.DisallowUnknownFields()
+	if dec.Decode(&body) != nil || dec.Decode(&struct{}{}) != io.EOF ||
+		!httpapi.ValidSafeID(body.PersonId) || !body.Role.Valid() || body.ExpectedRevision == nil ||
+		*body.ExpectedRevision < 0 || *body.ExpectedRevision > 9007199254740991 {
+		return httpapi.GrantStoreStaffInput{}, false
+	}
+	body.GrantStoreStaffInput.ExpectedRevision = *body.ExpectedRevision
+	return body.GrantStoreStaffInput, true
+}
+
 func (a Identity) GrantStoreStaff(w http.ResponseWriter, r *http.Request, id int64) {
 	subject, ok := a.RequireLinkedSubject(w, r)
 	if !ok {
@@ -47,24 +64,27 @@ func (a Identity) GrantStoreStaff(w http.ResponseWriter, r *http.Request, id int
 		httpapi.WriteError(w, 400)
 		return
 	}
-	var body httpapi.GrantStoreStaffInput
 	if r.Body == nil {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10))
-	dec.DisallowUnknownFields()
-	if dec.Decode(&body) != nil || !httpapi.ValidSafeID(body.PersonId) || !body.Role.Valid() {
+	body, ok := decodeGrantStoreStaff(http.MaxBytesReader(w, r.Body, 4<<10))
+	if !ok {
 		httpapi.WriteError(w, 400)
 		return
 	}
 	raw, err := a.queries.GrantStoreStaff(r.Context(), queries.GrantStoreStaffParams{
-		Subject:       pgtype.UUID{Bytes: subject, Valid: true},
-		TargetStore:   id,
-		StaffPersonID: body.PersonId,
-		StaffRole:     string(body.Role),
+		Subject:          pgtype.UUID{Bytes: subject, Valid: true},
+		TargetStore:      id,
+		StaffPersonID:    body.PersonId,
+		StaffRole:        string(body.Role),
+		ExpectedRevision: body.ExpectedRevision,
 	})
 	if err != nil {
+		if httpapi.PGCode(err) == "40001" {
+			httpapi.WriteError(w, 409)
+			return
+		}
 		if httpapi.PGCode(err) == "22023" {
 			httpapi.WriteError(w, 400)
 			return
@@ -100,7 +120,7 @@ func (a Identity) RevokeStoreStaff(w http.ResponseWriter, r *http.Request, id in
 	}
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10))
 	dec.DisallowUnknownFields()
-	if dec.Decode(&body) != nil || body.Revision < 1 {
+	if dec.Decode(&body) != nil || !httpapi.ValidSafeID(body.Revision) {
 		httpapi.WriteError(w, 400)
 		return
 	}

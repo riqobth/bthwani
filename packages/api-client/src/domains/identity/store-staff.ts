@@ -43,7 +43,8 @@ export function storeStaffOperations(context: ClientContext) {
       }),
     grantStoreStaff: (s: Session, id: number, body: GrantStoreStaffInput) =>
       bounded(async (signal): Promise<StoreStaffGrant> => {
-        if (!storeId(id) || !storeId(body.personId) || !roles.has(body.role)) {
+        if (!storeId(id) || !storeId(body.personId) || !roles.has(body.role) ||
+            !Number.isSafeInteger(body.expectedRevision) || body.expectedRevision < 0) {
           throw new ServiceError(400);
         }
         const r = await api.POST("/stores/{id}/staff", {

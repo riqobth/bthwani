@@ -8698,6 +8698,11 @@ export interface components {
             /** Format: int64 */
             personId: number;
             role: components["schemas"]["StoreStaffRole"];
+            /**
+             * Format: int64
+             * @description Current grant revision, or zero when creating a new grant.
+             */
+            expectedRevision: number;
         };
         RevokeStoreStaffInput: {
             /** Format: int64 */

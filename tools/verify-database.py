@@ -176,6 +176,27 @@ def main():
                 raise RuntimeError("Discovery categories and shopping sites must be created by their owners")
             sql((ROOT / "backend/internal/modules/merchants/testdata/discovery_categories_verify.sql").read_text())
             sql((ROOT / "backend/internal/modules/catalog/testdata/product_categories_verify.sql").read_text())
+            sql((ROOT / "backend/internal/modules/identity/testdata/store_staff_grants_verify.sql").read_text())
+            grant_barrier = Barrier(2)
+
+            def compete_for_staff_grant(revoke):
+                grant_barrier.wait(timeout=15)
+                subject = "00000000-0000-4000-8000-000000908001"
+                command = (f"identity.revoke_store_staff('{subject}',908001,908002,4)" if revoke else
+                           f"identity.grant_store_staff('{subject}',908001,908002,'catalog',4)")
+                try:
+                    return sql(f"SET ROLE scope_runtime; SELECT {command}->>'revision';")
+                except RuntimeError as error:
+                    if "staff grant revision conflict" not in str(error):
+                        raise
+                    return "conflict"
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                grants = list(pool.map(compete_for_staff_grant, (False, True)))
+            if sorted(grants) != ["5", "conflict"] or sql(
+                "SELECT revision FROM identity.store_staff_grants WHERE store_id=908001 AND person_id=908002;"
+            ) != "5":
+                raise RuntimeError("Concurrent staff grant changes did not enforce the revision")
             before = fingerprint()
             sql((FINANCE_TESTS / "return_evidence_seed.sql").read_text())
             snapshots = ("SELECT jsonb_agg(finance.return_evidence_snapshot(id,id) ORDER BY id) "

@@ -61968,7 +61968,8 @@
         "additionalProperties": false,
         "required": [
           "personId",
-          "role"
+          "role",
+          "expectedRevision"
         ],
         "properties": {
           "personId": {
@@ -61979,6 +61980,13 @@
           },
           "role": {
             "$ref": "#/components/schemas/StoreStaffRole"
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Current grant revision, or zero when creating a new grant."
           }
         }
       },

@@ -96,15 +96,17 @@ SELECT identity.grant_store_staff(
     $1::uuid,
     $2::bigint,
     $3::bigint,
-    $4::text
+    $4::text,
+    $5::bigint
 )::jsonb AS grant
 `
 
 type GrantStoreStaffParams struct {
-	Subject       pgtype.UUID
-	TargetStore   int64
-	StaffPersonID int64
-	StaffRole     string
+	Subject          pgtype.UUID
+	TargetStore      int64
+	StaffPersonID    int64
+	StaffRole        string
+	ExpectedRevision int64
 }
 
 func (q *Queries) GrantStoreStaff(ctx context.Context, arg GrantStoreStaffParams) ([]byte, error) {
@@ -113,6 +115,7 @@ func (q *Queries) GrantStoreStaff(ctx context.Context, arg GrantStoreStaffParams
 		arg.TargetStore,
 		arg.StaffPersonID,
 		arg.StaffRole,
+		arg.ExpectedRevision,
 	)
 	var grant []byte
 	err := row.Scan(&grant)
