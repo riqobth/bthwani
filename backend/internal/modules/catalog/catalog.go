@@ -24,7 +24,7 @@ func decodeUpdateCatalogItem(body io.Reader) (httpapi.UpdateCatalogItemInput, in
 	}
 	revStr, okRev := fields["revision"].(string)
 	rev, err := strconv.ParseInt(revStr, 10, 64)
-	price, okPrice := httpapi.ParseStrictInt64(fields["priceMinor"], 0, 9007199254740991)
+	price, okPrice := httpapi.ParseStrictInt64(fields["priceMinor"], 1, 9007199254740991)
 	currency, okCurrency := fields["currency"].(string)
 	available, okAvailable := fields["available"].(bool)
 	if !okRev || err != nil || rev < 1 || strconv.FormatInt(rev, 10) != revStr ||

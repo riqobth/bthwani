@@ -25,7 +25,7 @@ function page(v:unknown,after:number){
 }
 export function validCatalogueOffer(v:CatalogueOfferInput){
  if(!v||!isNonNilUuid(v.requestId)||!storeId(v.variantId)||typeof v.unit!=='string'||v.unit.trim()!==v.unit||!v.unit.length||Array.from(v.unit).length>40||
-  !nonnegativeMinor(v.priceMinor)||!validCurrencyCode(v.currency)||
+  !nonnegativeMinor(v.priceMinor)||v.priceMinor<1||!validCurrencyCode(v.currency)||
   !Number.isInteger(v.stockQty)||v.stockQty<0||v.stockQty>2147483647||typeof v.available!=='boolean')return false;
  const m:unknown=v.measurement;
  if(m===undefined)return true;

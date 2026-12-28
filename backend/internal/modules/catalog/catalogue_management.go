@@ -271,7 +271,7 @@ func (a Catalog) CreateStoreCatalogueOffer(w http.ResponseWriter, r *http.Reques
 	request, validRequest := httpapi.ParseNonNilUUID(key)
 	variant, v := httpapi.ParseStrictInt64(fields["variantId"], 1, 9007199254740991)
 	unit, u := fields["unit"].(string)
-	price, p := httpapi.ParseStrictInt64(fields["priceMinor"], 0, 9007199254740991)
+	price, p := httpapi.ParseStrictInt64(fields["priceMinor"], 1, 9007199254740991)
 	currency, c := fields["currency"].(string)
 	qty, q := httpapi.ParseStrictInt32(fields["stockQty"], 0, 2147483647)
 	available, b := fields["available"].(bool)

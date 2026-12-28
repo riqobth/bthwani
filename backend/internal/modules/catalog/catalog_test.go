@@ -9,6 +9,19 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
+func TestDecodeUpdateCatalogItemRejectsZeroPrice(t *testing.T) {
+	if _, _, ok := decodeUpdateCatalogItem(bytes.NewBufferString(`{"priceMinor":0,"currency":"YER","available":true,"revision":"1"}`)); ok {
+		t.Fatal("expected standalone priceMinor=0 to be rejected")
+	}
+	if _, _, ok := decodeUpdateCatalogItem(bytes.NewBufferString(`{"priceMinor":-5,"currency":"YER","available":true,"revision":"1"}`)); ok {
+		t.Fatal("expected negative priceMinor to be rejected")
+	}
+	got, rev, ok := decodeUpdateCatalogItem(bytes.NewBufferString(`{"priceMinor":1,"currency":"YER","available":true,"revision":"2"}`))
+	if !ok || got.PriceMinor != 1 || rev != 2 || got.Currency != "YER" || !got.Available {
+		t.Fatalf("expected valid positive priceMinor=1 accepted, got (%+v, %d, %v)", got, rev, ok)
+	}
+}
+
 func TestValidGTIN(t *testing.T) {
 	if !validGTIN("00012345678905") {
 		t.Fatal("expected valid GTIN-14 accepted")

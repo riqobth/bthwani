@@ -73,6 +73,6 @@ export function parseCatalogItems(value:unknown):CatalogItem[]{
  return rows;
 }
 export function validateCatalogInput(body:UpdateCatalogItemInput){
- if(!/^[A-Z]{3}$/.test(body.currency)||!nonnegativeMinor(body.priceMinor)||
+ if(!/^[A-Z]{3}$/.test(body.currency)||!nonnegativeMinor(body.priceMinor)||body.priceMinor<1||
   typeof body.available!=='boolean'||!/^[1-9][0-9]{0,18}$/.test(body.revision))throw new ServiceError(400);
 }

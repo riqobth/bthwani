@@ -59,7 +59,7 @@ export function mapOfferRows(table:ImportTable,mapping:ImportMapping):ImportRow[
  return table.rows.map((cells,i)=>{
   const read=(k:ImportField)=>(cells[mapping[k]]??'').trim();
   const title=read('title'),unit=read('unit'),currency=read('currency').toUpperCase();
-  const priceMinor=parseIntegerInput(read('priceMinor'),0,Number.MAX_SAFE_INTEGER);
+  const priceMinor=parseIntegerInput(read('priceMinor'),1,Number.MAX_SAFE_INTEGER);
   const stockQty=parseIntegerInput(read('stockQty'),0,2147483647);
   const a=read('available').toLowerCase(),raw=read('gtin'),gtin=raw?normalizeGTIN(raw):'';
   const available=a==='true'||a==='1'||a==='نعم';

@@ -38,7 +38,7 @@ test("catalogue slots retain existing web and native keys and reject corrupt dat
         requestId,
         variantId: 2,
         unit: "قطعة",
-        priceMinor: 0,
+        priceMinor: 100,
         currency: "YER",
         stockQty: 1,
         available: true,

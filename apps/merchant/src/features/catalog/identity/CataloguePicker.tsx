@@ -106,7 +106,7 @@ export function CataloguePicker({
       pending === "unavailable"
     )
       return;
-    const p = parseIntegerInput(price, 0, Number.MAX_SAFE_INTEGER),
+    const p = parseIntegerInput(price, 1, Number.MAX_SAFE_INTEGER),
       n = parseIntegerInput(qty, 0, 2147483647);
     let input = pending;
     if (!input) {

@@ -29,7 +29,7 @@ export function OfferEditForm({item,access,busy,onSave,onClose}:Props){
  const [imagePending,setImagePending]=useState(false);
  const inFlight=useRef(false);
  const stale=item.revision!==base.revision;
- const price=parseIntegerInput(draft.price,0,Number.MAX_SAFE_INTEGER);
+ const price=parseIntegerInput(draft.price,1,Number.MAX_SAFE_INTEGER);
  const title=base.title,unit=base.unit,currency=draft.currency.trim();
  const valid=/^[A-Z]{3}$/.test(currency)&&price!==null;
  const changed=price!==base.priceMinor||currency!==base.currency||draft.available!==base.available;
@@ -83,7 +83,7 @@ export function OfferEditForm({item,access,busy,onSave,onClose}:Props){
    <Button disabled={busy||submitting} onPress={reload}>تحميل النسخة الحالية</Button>
   </Stack>:null}
   {outcome==='conflict'&&!stale?<Banner tone="warning" role="alert">لم يُقبل التعديل. حدّث المتجر وراجع السعر والتوفر الحاليين.</Banner>:null}
-  {!valid&&!attempt?<Body color="muted">أدخل عملة صحيحة وسعرًا صحيحًا دون كسور.</Body>:null}
+  {!valid&&!attempt?<Body color="muted">أدخل عملة صحيحة وسعرًا صحيحًا أكبر من صفر دون كسور.</Body>:null}
   <Button disabled={locked||!valid||!draft.available} onPress={()=>setPreview(true)}>تجربة المنتج</Button>
   {preview&&valid&&price!==null?<CatalogExperience imageAccess={access} onClose={()=>setPreview(false)}
    item={{id:item.id,storeId:item.storeId,title,unit,priceMinor:price,currency,stockQty:base.stockQty}}/>:null}
