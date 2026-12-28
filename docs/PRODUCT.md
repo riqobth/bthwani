@@ -111,6 +111,14 @@ under the existing publication rules.
 - Separate personal notification preferences (security, sessions, invoices) from per-Store operational alerts, with an optional local order-ring test.
 - Separate platform fee/subscription invoices and Merchant payables from Store sales proceeds and settlements.
 - Never interpret an empty stock quantity field in forms or imports as unlimited stock; require an explicit quantity.
+- Allow Merchant appearance drafts to hide, show and reorder approved Store sections (welcome, banner, categories, products, offers, contact) before review, with light and dark Arabic color/font contrast previews grounded in BTHWANI's design system.
+- Show invited Store staff who have not yet signed in as pending first login with immediate revocation.
+- Provide Store review tabs (all, pending review, published, rejected) without granting Merchants rights to edit Customer review text.
+- Show a concise missing-fields checklist linked to its fields before publishing a new product, and support an ordered multi-image product gallery with one clear primary image and rights review.
+- Require preview and confirmation before bulk enable/disable actions on Catalogue offers (no silent hard delete).
+- Show subscription usage and plan limits inside billing when applicable, separate from Store sales proceeds.
+- Support shareable campaign links for anonymous visit-source attribution without unverified causal claims or personal data exposure.
+- Allow collapsible Merchant sidebar navigation and per-account local pin favorites on Web.
 
 - Suspending a Store stops new orders. Existing orders may continue where safe and authorized. Route affected orders to support and stop their fulfillment when required for safety.
 
@@ -241,6 +249,22 @@ retention of Customer images.
 - Surface a quick service-shortcut bar on Customer home for active services
   (Stores, «وصل لي», Rides, Global Shopping, Pickup) and link the daily hours
   strip to the actual reason when a Store or city is closed or outside coverage.
+- Support reusable "previous baskets" cards that safely revalidate price,
+  availability and offers before confirmation. Compare delivery versus pickup
+  costs and estimated time where available inside the basket, and identify the
+  delivery price source (platform tariff, Store fee, Captain quote or
+  conditional free delivery).
+- Require explicit confirmation when switching city or service area might
+  change available Stores or fees, without silently deleting saved baskets.
+- Show strikethrough reference prices and savings only when backed by a stored
+  verified reference price. Badge multi-variant products as having options
+  before adding to the basket.
+- Accept Arabic and Persian digits across search, order lookups, quantities and
+  price inputs. Preserve search, filters, page and scroll position when
+  returning from product or Store details.
+- Keep general order/delivery notes separate from optional per-item food
+  preparation notes. Keep inactive checkout steps hidden from accessibility
+  trees and screen readers.
 
 ### Store stock
 
@@ -567,7 +591,7 @@ study uses free, bounded participation, visible odds and a funded maximum award;
 reject duplicate participation or an insufficient budget before drawing.
 These values are examples, not approved prices, odds or commercial terms.
 
-Operational readiness must identify actual blockers and link to authorized repair actions. Optional appearance tasks do not block ordering unless an approved rule requires them. Merchant and Operator workspaces show scoped totals and actionable exceptions with their source and freshness. Distinguish missing data from zero, sales from settled funds, and campaign association from causal lift. Provide an Operator unit-economics view separating commission, delivery fee, Captain cost, payment fees, variable support cost and platform-funded discounts per order, city and Store. Distinguish failed reads from empty or zero results across all four apps with a clear reason and retry action. Reset private drafts and editors whenever account or Store scope changes. Verify user effort (steps, errors and re-entry) across core journeys with full operation when AI is disabled. See the [audit reconciliation](BTHWANI-PRODUCT-AUDIT.ar.md#مصالحة-تدقيق-المنافسين-والذكاء-الشامل) for decisions and owning work.
+Operational readiness must identify actual blockers and link to authorized repair actions. Optional appearance tasks do not block ordering unless an approved rule requires them. Merchant and Operator workspaces show scoped totals and actionable exceptions with their source and freshness. Distinguish missing data from zero, sales from settled funds, and campaign association from causal lift. Provide an Operator unit-economics view separating commission, delivery fee, Captain cost, payment fees, variable support cost and platform-funded discounts per order, city and Store. Distinguish failed reads from empty or zero results across all four apps with a clear reason and retry action. Reset private drafts and editors whenever account or Store scope changes. Verify user effort (steps, errors and re-entry) across core journeys with full operation when AI is disabled. Show clear step-by-step onboarding blockers across Customer, Merchant and Captain apps, preserve draft state during poor connectivity without duplicate actions, discard stale async responses, distinguish estimates from confirmed values, enforce authorization and revisions server-side on every write, keep secrets and tokens out of logs and share links, require `44×44` touch targets with readable contrast and keyboard access, constrain optional AI assistants to authorized reads with explicit human confirmation for consequential actions, record attributable audit trails for sensitive Operator decisions, and close reference-led items only with integrated verification and cleanup evidence. See the [audit reconciliation](BTHWANI-PRODUCT-AUDIT.ar.md#مصالحة-تدقيق-المنافسين-والذكاء-الشامل) for decisions and owning work.
 
 ## End-to-end journeys and handoffs
 
