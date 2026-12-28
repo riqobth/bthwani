@@ -23,6 +23,7 @@ type Options = {
  selected: Store | null;
  busy: boolean;
  logoutPending: boolean;
+ isCurrentScope: () => boolean;
  edit: ProfileEdit | null;
  rememberEdit: (edit: ProfileEdit | null) => void;
  setBusy: (busy: boolean) => void;
@@ -45,6 +46,7 @@ export function useStoreOperations({
  selected,
  busy,
  logoutPending,
+ isCurrentScope,
  edit,
  rememberEdit,
  setBusy,
@@ -64,59 +66,66 @@ export function useStoreOperations({
  const [captains, setCaptains] = useState<StoreCaptain[] | null>(null);
 
  const reloadActiveServiceAreas = useCallback(async () => {
-  if (!client || !session || !selected || busy || logoutPending) return;
+  if (!client || !session || !selected || busy || logoutPending || !isCurrentScope()) return;
   setBusy(true);
   try {
-   setActiveServiceAreas(await client.listActiveServiceAreas());
+   const areas = await client.listActiveServiceAreas();
+   if (isCurrentScope()) setActiveServiceAreas(areas);
   } catch {
-   setActiveServiceAreas(null);
+   if (isCurrentScope()) setActiveServiceAreas(null);
   } finally {
-   setBusy(false);
+   if (isCurrentScope()) setBusy(false);
   }
- }, [client, session, selected, busy, logoutPending, setBusy, setActiveServiceAreas]);
+ }, [client, session, selected, busy, logoutPending, isCurrentScope, setBusy, setActiveServiceAreas]);
 
  const setStoreCaptain = useCallback(async (personId: number, active: boolean): Promise<boolean> => {
-  if (!client || !session || !selected || busy || logoutPending) return false;
+  if (!client || !session || !selected || busy || logoutPending || !isCurrentScope()) return false;
   setBusy(true);
   setError('');
   setNotice('');
   try {
    const saved = await client.setStoreCaptain(session, selected.id, personId, {active});
+   if (!isCurrentScope()) return false;
    setCaptains(rows => (rows ? [...rows.filter(r => r.personId !== saved.personId), saved].sort((a, b) => a.personId - b.personId) : [saved]));
    setNotice(saved.active ? 'تم تفعيل الكابتن على المتجر.' : 'تم إيقاف الكابتن على المتجر.');
    return true;
   } catch (e) {
+   if (!isCurrentScope()) return false;
    if (e instanceof ServiceError && e.status === 404) setError('الكابتن غير مسجل أو غير موجود.');
    else if (e instanceof ServiceError && e.status === 409) setError('لا يمكن تفعيل هذا الكابتن على المتجر حاليًا.');
    else if (e instanceof ServiceError && e.status === 400) setError('تحقق من رقم الكابتن.');
    else setError(explain(e));
    return false;
   } finally {
-   setBusy(false);
+   if (isCurrentScope()) setBusy(false);
   }
- }, [client, session, selected, busy, logoutPending, setBusy, setError, setNotice, explain]);
+ }, [client, session, selected, busy, logoutPending, isCurrentScope, setBusy, setError, setNotice, explain]);
 
  const readBranches = useCallback(async () => {
-  if (!client || !session || !selected || busy || logoutPending) return null;
+  if (!client || !session || !selected || busy || logoutPending || !isCurrentScope()) return null;
   setBusy(true);
   setError('');
   try {
-   return await client.storeBranches(session, selected.id);
+   const branches = await client.storeBranches(session, selected.id);
+   return isCurrentScope() ? branches : null;
   } catch (e) {
+   if (!isCurrentScope()) return null;
    if (e instanceof ServiceError && [401, 403, 404].includes(e.status)) setError(explain(e));
    return null;
   } finally {
-   setBusy(false);
+   if (isCurrentScope()) setBusy(false);
   }
- }, [client, session, selected, busy, logoutPending, setBusy, setError, explain]);
+ }, [client, session, selected, busy, logoutPending, isCurrentScope, setBusy, setError, explain]);
 
  const saveBranch = useCallback(async (branchId: string, input: StoreBranchInput): Promise<BranchSave> => {
-  if (!client || !session || !selected || busy || logoutPending) return 'unknown';
+  if (!client || !session || !selected || busy || logoutPending || !isCurrentScope()) return 'unknown';
   setBusy(true);
   setError('');
   try {
-   return await client.saveStoreBranch(session, selected.id, branchId, input);
+   const result = await client.saveStoreBranch(session, selected.id, branchId, input);
+   return isCurrentScope() ? result : 'unknown';
   } catch (e) {
+   if (!isCurrentScope()) return 'unknown';
    if (e instanceof ServiceError) {
     if ([401, 403, 404].includes(e.status)) {
      setError(explain(e));
@@ -127,12 +136,12 @@ export function useStoreOperations({
    }
    return 'unknown';
   } finally {
-   setBusy(false);
+   if (isCurrentScope()) setBusy(false);
   }
- }, [client, session, selected, busy, logoutPending, setBusy, setError, explain]);
+ }, [client, session, selected, busy, logoutPending, isCurrentScope, setBusy, setError, explain]);
 
  const refreshIntake = useCallback(async (nextSection: StoreSettingsSection) => {
-  if (!client || !session || !selected || busy || logoutPending) return false;
+  if (!client || !session || !selected || busy || logoutPending || !isCurrentScope()) return false;
   setBusy(true);
   setError('');
   try {
@@ -140,14 +149,15 @@ export function useStoreOperations({
     client.profile(session, selected.id),
     client.storeAvailability(session, selected.id),
    ]);
-   const denied = [profileResult, availabilityResult].some(
+   if (!isCurrentScope()) return false;
+   const denied = [profileResult, availabilityResult].find(
     r => r.status === 'rejected' && r.reason instanceof ServiceError && [401, 403, 404].includes(r.reason.status),
    );
-   if (denied) {
+   if (denied?.status === 'rejected') {
     setProfile(null);
     invalidateAvailability();
     clearCatalogAccess();
-    setError('تعذّر تحديث حالة استقبال الطلبات. أعد المحاولة.');
+    setError(explain(denied.reason));
     return false;
    }
    if (profileResult.status === 'fulfilled') {
@@ -172,20 +182,23 @@ export function useStoreOperations({
    }
    return true;
   } catch (err) {
+   if (!isCurrentScope()) return false;
    if (err instanceof ServiceError && [401, 403, 404].includes(err.status)) {
     setProfile(null);
     invalidateAvailability();
     clearCatalogAccess();
+    setError(explain(err));
+    return false;
    }
    setError('تعذّر تحديث حالة استقبال الطلبات. أعد المحاولة.');
    return false;
   } finally {
-   setBusy(false);
+   if (isCurrentScope()) setBusy(false);
   }
- }, [client, session, selected, busy, logoutPending, edit, rememberEdit, setBusy, setError, setNotice, setVerifiedAvailability, invalidateAvailability, clearCatalogAccess]);
+ }, [client, session, selected, busy, logoutPending, isCurrentScope, edit, rememberEdit, setBusy, setError, setNotice, setVerifiedAvailability, invalidateAvailability, clearCatalogAccess, explain]);
 
  const saveProfile = useCallback(async (input: DraftProfile) => {
-  if (!client || !session || !selected || busy || logoutPending) return;
+  if (!client || !session || !selected || busy || logoutPending || !isCurrentScope()) return;
   setBusy(true);
   setError('');
   setNotice('');
@@ -197,6 +210,7 @@ export function useStoreOperations({
      ? input
      : {...input, name: input.name.trim(), activity: input.activity.trim(), city: input.city.trim(), address: input.address.trim()},
    );
+   if (!isCurrentScope()) return;
    rememberEdit(null);
    setProfile(saved);
    setSelected({...selected, name: saved.name});
@@ -204,7 +218,9 @@ export function useStoreOperations({
    setQuery('');
    setNotice(saved.stage === 'submitted' ? 'تم إرسال المسودة للمراجعة.' : 'تم حفظ المسودة.');
   } catch (e) {
+   if (!isCurrentScope()) return;
    if (e instanceof ServiceError && e.status === 409) {
+    setBusy(false);
     clearData();
     setError('تغيّرت المسودة. حدّث قائمة المتاجر وافتح النسخة الحالية.');
    } else if (e instanceof ServiceError && e.status === 400) {
@@ -213,9 +229,9 @@ export function useStoreOperations({
     setError(explain(e));
    }
   } finally {
-   setBusy(false);
+   if (isCurrentScope()) setBusy(false);
   }
- }, [client, session, selected, busy, logoutPending, profile, rememberEdit, setBusy, setError, setNotice, setSelected, setStores, setQuery, clearData, explain]);
+ }, [client, session, selected, busy, logoutPending, isCurrentScope, profile, rememberEdit, setBusy, setError, setNotice, setSelected, setStores, setQuery, clearData, explain]);
 
  return {
   profile,

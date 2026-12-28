@@ -21,6 +21,7 @@ type Options = {
  setQuery: (query: string) => void;
  setStores: (stores: Store[]) => void;
  clearData: () => void;
+ captureSelection: () => () => boolean;
  explain: (error: unknown) => string;
  setPreferredStore: (storeId: number) => void;
  applyWorkspace: (workspace: Awaited<ReturnType<typeof readStoreWorkspace>>) => void;
@@ -39,6 +40,7 @@ export function useStoreDraft({
  setQuery,
  setStores,
  clearData,
+ captureSelection,
  explain,
  setPreferredStore,
  applyWorkspace,
@@ -74,6 +76,7 @@ export function useStoreDraft({
   setBusy(true);
   setError('');
   clearData();
+  const currentScope = captureSelection();
   setQuery('');
   let created = false;
   try {
@@ -81,14 +84,18 @@ export function useStoreDraft({
    setPending(draft);
    const saved = await client.createDraft(session, draft);
    created = true;
+   if (!currentScope()) return;
    setPreferredStore(saved.id);
    setPending(null);
    setDraftName('');
    const current = await client.list(session);
+   if (!currentScope()) return;
    setStores(current);
    if (!current.some(row => row.id === saved.id)) throw new ServiceError(404);
-   applyWorkspace(await readStoreWorkspace(client, session, saved.id));
+   const workspace = await readStoreWorkspace(client, session, saved.id);
+   if (currentScope()) applyWorkspace(workspace);
   } catch (e) {
+   if (!currentScope()) return;
    if (created) {
     if (e instanceof ServiceError && [401, 403, 404].includes(e.status)) explain(e);
     setError('تم إنشاء المسودة. حدّث قائمة المتاجر لفتحها.');
@@ -107,9 +114,9 @@ export function useStoreDraft({
     setError('تعذر تأكيد النتيجة. حدّث القائمة قبل إنشاء مسودة أخرى.');
    }
   } finally {
-   setBusy(false);
+   if (currentScope()) setBusy(false);
   }
- }, [client, session, busy, logoutPending, canCreate, pending, draftName, setBusy, setError, clearData, setQuery, setPending, setPreferredStore, setStores, explain, applyWorkspace]);
+ }, [client, session, busy, logoutPending, canCreate, pending, draftName, setBusy, setError, clearData, captureSelection, setQuery, setPending, setPreferredStore, setStores, explain, applyWorkspace]);
 
  return {
   draftName,

@@ -9,6 +9,7 @@ type Options = {
  activeServiceAreas: ActiveServiceArea[] | null;
  busy: boolean;
  logoutPending: boolean;
+ isCurrentScope: () => boolean;
  setBusy: (value: boolean) => void;
  setError: (value: string) => void;
  setNotice: (value: string) => void;
@@ -17,7 +18,7 @@ type Options = {
 };
 
 export function useStoreAvailability({
- client, session, selected, activeServiceAreas, busy, logoutPending,
+ client, session, selected, activeServiceAreas, busy, logoutPending, isCurrentScope,
  setBusy, setError, setNotice, onSessionExpired, onStoreDenied,
 }: Options) {
  const [availability, setAvailability] = useState<StoreAvailability | null>(null);
@@ -78,7 +79,8 @@ export function useStoreAvailability({
  }
 
  function denyAvailabilityAccess(error: unknown) {
-  if (!(error instanceof ServiceError) || ![401, 403, 404].includes(error.status)) return false;
+  if (!isCurrentScope() || !(error instanceof ServiceError) || ![401, 403, 404].includes(error.status)) return false;
+  setBusy(false);
   // A denied Store read invalidates the cached workspace as well as settings.
   // The scoped command stays in its device slot for a later authorized read.
   if (error.status === 401) {
@@ -92,10 +94,12 @@ export function useStoreAvailability({
  }
 
  async function readAvailability() {
-  if (!client || !session || !selected) return null;
+  if (!client || !session || !selected || !isCurrentScope()) return null;
   try {
-   return await client.storeAvailability(session, selected.id);
+   const current = await client.storeAvailability(session, selected.id);
+   return isCurrentScope() ? current : null;
   } catch (error) {
+   if (!isCurrentScope()) return null;
    setAvailabilityVerified(false);
    if (denyAvailabilityAccess(error)) return null;
    setError('تعذّر التحقق من إعدادات الاستقبال. احتفظنا بالمحاولة للمراجعة.');
@@ -104,9 +108,10 @@ export function useStoreAvailability({
  }
 
  async function sendAvailability(input: SetStoreAvailabilityInput, initial: boolean, original = input, retaining = false) {
-  if (!client || !session || !selected) return;
+  if (!client || !session || !selected || !isCurrentScope()) return;
   try {
    const saved = await client.setStoreAvailability(session, selected.id, input);
+   if (!isCurrentScope()) return;
    if (retaining && BigInt(saved.revision) > BigInt(original.revision)) {
     setAvailability(saved);
     setAvailabilityVerified(true);
@@ -116,9 +121,11 @@ export function useStoreAvailability({
     setError('لم تتأكد نتيجة التغيير. تحقق من المحاولة.');
    }
   } catch (error) {
+   if (!isCurrentScope()) return;
    // A response can fail after the write, and a previous send may still be
    // running. Only an advanced revision resolves the retained command.
    const current = await readAvailability();
+   if (!isCurrentScope()) return;
    if (current && !resolveAvailability(current, original)) {
     setError(
      error instanceof ServiceError && [400, 409].includes(error.status)
@@ -131,7 +138,7 @@ export function useStoreAvailability({
 
  async function saveAvailability(input: SetStoreAvailabilityInput) {
   if (
-   !client || !session || !selected || !availabilityVerified || busy || logoutPending ||
+   !client || !session || !selected || !availabilityVerified || busy || logoutPending || !isCurrentScope() ||
    availabilityLock.current || (input.serviceAreaIds !== undefined && activeServiceAreas === null)
   ) return;
   if (!validStoreAvailabilityInput(input)) {
@@ -151,14 +158,14 @@ export function useStoreAvailability({
    await sendAvailability(input, true);
   } finally {
    availabilityLock.current = false;
-   setBusy(false);
+   if (isCurrentScope()) setBusy(false);
   }
  }
 
  async function recoverAvailability(action: 'check' | 'retry' | 'retain') {
   if (
    !client || !session || !selected || !availabilitySlot || !pendingAvailability ||
-   pendingAvailability === 'unavailable' || busy || logoutPending || availabilityLock.current
+   pendingAvailability === 'unavailable' || busy || logoutPending || availabilityLock.current || !isCurrentScope()
   ) return;
   const input = pendingAvailability;
   availabilityLock.current = true;
@@ -167,6 +174,7 @@ export function useStoreAvailability({
   setNotice('');
   try {
    const current = await readAvailability();
+   if (!isCurrentScope()) return;
    if (!current || resolveAvailability(current, input)) return;
    if (current.revision !== input.revision) {
     setError('تعذّر التحقق من تسلسل الإعدادات. أعد المحاولة.');
@@ -181,23 +189,26 @@ export function useStoreAvailability({
    await sendAvailability(action === 'retry' ? input : retainCurrentAvailability(current), false, input, action === 'retain');
   } finally {
    availabilityLock.current = false;
-   setBusy(false);
+   if (isCurrentScope()) setBusy(false);
   }
  }
 
  async function reloadAvailability() {
-  if (!client || !session || !selected || busy || logoutPending) return;
+  if (!client || !session || !selected || busy || logoutPending || !isCurrentScope()) return;
   setBusy(true);
   setError('');
   try {
-   setAvailability(await client.storeAvailability(session, selected.id));
+   const current = await client.storeAvailability(session, selected.id);
+   if (!isCurrentScope()) return;
+   setAvailability(current);
    setAvailabilityVerified(true);
   } catch (error) {
+   if (!isCurrentScope()) return;
    setAvailabilityVerified(false);
    if (denyAvailabilityAccess(error)) return;
    setError('تعذّر تحديث حالة استقبال الطلبات. أعد المحاولة.');
   } finally {
-   setBusy(false);
+   if (isCurrentScope()) setBusy(false);
   }
  }
 

@@ -20,6 +20,7 @@ type OrderWorkspaceOptions = {
   selected: Store | null;
   busy: boolean;
   logoutPending: boolean;
+  isCurrentScope: () => boolean;
   setBusy: (value: boolean) => void;
   setError: (value: string) => void;
   setNotice: (value: string) => void;
@@ -40,30 +41,44 @@ export function useMerchantOrders({
   selected,
   busy,
   logoutPending,
-  setBusy,
-  setError,
-  setNotice,
-  setAvailability,
-  invalidateAvailability,
+  isCurrentScope,
+  setBusy: updateBusy,
+  setError: updateError,
+  setNotice: updateNotice,
+  setAvailability: updateAvailability,
+  invalidateAvailability: invalidateCurrentAvailability,
   clearStockDetail,
   explain,
   readOrderStock,
-  onOrderChanged,
+  onOrderChanged: updateOrderSummary,
 }: OrderWorkspaceOptions) {
-  const [orders, setOrders] = useState<Order[] | null | "unavailable">(null);
+  const [orders, updateOrders] = useState<Order[] | null | "unavailable">(null);
+  const setOrders: typeof updateOrders = value => {if (isCurrentScope()) updateOrders(value);};
+  const setBusy = (value: boolean) => {if (isCurrentScope()) updateBusy(value);};
+  const setError = (value: string) => {if (isCurrentScope()) updateError(value);};
+  const setNotice = (value: string) => {if (isCurrentScope()) updateNotice(value);};
+  const setAvailability = (value: StoreAvailability) => {if (isCurrentScope()) updateAvailability(value);};
+  const invalidateAvailability = () => {if (isCurrentScope()) invalidateCurrentAvailability();};
+  const onOrderChanged = () => {if (isCurrentScope()) updateOrderSummary();};
+  function denyAccess(error: unknown) {
+    if (!isCurrentScope() || !(error instanceof ServiceError) ||
+        ![401, 403, 404].includes(error.status)) return false;
+    updateError(explain(error));
+    return true;
+  }
   const [orderFilter, setOrderFilter] = useState<OrderPageFilter>("all");
   const [orderLookup, setOrderLookup] = useState<number | null>(null);
   const [orderCutoffs, setOrderCutoffs] = useState<number[]>([]);
   const [moreOrders, setMoreOrders] = useState(false);
   function resetOrders() {
-    setOrders(null);
+    updateOrders(null);
     setOrderFilter("all");
     setOrderLookup(null);
     setOrderCutoffs([]);
     setMoreOrders(false);
   }
   function applyOrderPage(page: Awaited<ReturnType<Client["storeOrderPage"]>> | null) {
-    setOrders(page?.items ?? "unavailable");
+    updateOrders(page?.items ?? "unavailable");
     setMoreOrders(page?.more ?? false);
   }
   async function fetchOrderPage(
@@ -87,7 +102,9 @@ export function useMerchantOrders({
     cutoffs = orderCutoffs,
     lookup = orderLookup,
   ) {
+    if (!isCurrentScope()) return [];
     const page = await fetchOrderPage(api, s, storeId, filter, cutoffs, lookup);
+    if (!isCurrentScope()) return [];
     applyOrderPage(page);
     return page.items;
   }
@@ -99,10 +116,16 @@ export function useMerchantOrders({
     cutoffs = orderCutoffs,
     lookup = orderLookup,
   ) {
+    if (!isCurrentScope()) return [];
     const [page, methods] = await Promise.allSettled([
       fetchOrderPage(api, s, storeId, filter, cutoffs, lookup),
       api.storeAvailability(s, storeId),
     ]);
+    if (!isCurrentScope()) return [];
+    for (const result of [page, methods]) {
+      if (result.status === 'rejected' && result.reason instanceof ServiceError &&
+          [401, 403, 404].includes(result.reason.status)) throw result.reason;
+    }
     if (methods.status === "fulfilled") setAvailability(methods.value);
     else invalidateAvailability();
     if (page.status === "rejected") throw page.reason;
@@ -115,7 +138,7 @@ export function useMerchantOrders({
     includeMethods = true,
     lookup = orderLookup,
   ) {
-    if (!client || !session || !selected || busy || logoutPending) return;
+    if (!client || !session || !selected || busy || logoutPending || !isCurrentScope()) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -147,8 +170,8 @@ export function useMerchantOrders({
         );
     } catch (e) {
       setOrders("unavailable");
-      if (e instanceof ServiceError && [401, 403, 404].includes(e.status))
-        setError(explain(e));
+      if (isCurrentScope() && e instanceof ServiceError && [401, 403, 404].includes(e.status))
+        updateError(explain(e));
     } finally {
       setBusy(false);
     }
@@ -162,13 +185,16 @@ export function useMerchantOrders({
     orderId: number,
     refreshBoard = false,
   ) {
+    if (!isCurrentScope()) return undefined;
     const refresh = refreshBoard ? readOrderBoard : readOrderPage;
     if (orderLookup === orderId)
       return (await refresh(api, s, storeId))[0];
-    const [order] = await Promise.allSettled([
+    const [order, board] = await Promise.allSettled([
       api.storeOrderByID(s, storeId, orderId),
       refresh(api, s, storeId),
     ]);
+    if (board.status === 'rejected' && board.reason instanceof ServiceError &&
+        [401, 403, 404].includes(board.reason.status)) throw board.reason;
     if (order.status === "rejected") throw order.reason;
     return order.value ?? undefined;
   }
@@ -180,12 +206,13 @@ export function useMerchantOrders({
     if (orderLookup !== null || orderFilter !== "follow_up") return;
     try {
       await readOrderPage(api, s, storeId);
-    } catch {
+    } catch (error) {
+      if (denyAccess(error)) return;
       setOrders("unavailable");
     }
   }
   async function acknowledgeReview(orderId: number) {
-    if (!client || !session || !selected || busy || logoutPending) return;
+    if (!client || !session || !selected || busy || logoutPending || !isCurrentScope()) return;
     const storeId = selected.id;
     setBusy(true);
     setError("");
@@ -196,6 +223,7 @@ export function useMerchantOrders({
         storeId,
         orderId,
       );
+      if (!isCurrentScope()) return;
       setOrders((rows) =>
         Array.isArray(rows)
           ? rows.map((row) =>
@@ -207,7 +235,9 @@ export function useMerchantOrders({
       );
       setNotice("أكّدت استلام البلاغ دون تغيير الطلب أو الدفع.");
       await refreshFollowUp(client, session, storeId);
-    } catch {
+    } catch (error) {
+      if (!isCurrentScope()) return;
+      if (denyAccess(error)) return;
       setOrders("unavailable");
       try {
         const current = await recoverOrder(
@@ -220,7 +250,8 @@ export function useMerchantOrders({
           setNotice("تم التحقق من استلام البلاغ.");
         else
           setError("تعذّر تأكيد استلام البلاغ. راجع الطلب قبل المحاولة مجددًا.");
-      } catch {
+      } catch (error) {
+        if (denyAccess(error)) return;
         setError("تعذّر التحقق من البلاغ. حدّث الطلبات قبل المحاولة مجددًا.");
       }
     } finally {
@@ -233,7 +264,7 @@ export function useMerchantOrders({
     itemId: number,
     input: ReturnInspectionInput,
   ) {
-    if (!client || !session || !selected || busy || logoutPending) return;
+    if (!client || !session || !selected || busy || logoutPending || !isCurrentScope()) return;
     const storeId = selected.id;
     setBusy(true);
     setError("");
@@ -246,6 +277,7 @@ export function useMerchantOrders({
         itemId,
         input,
       );
+      if (!isCurrentScope()) return;
       setOrders((rows) =>
         Array.isArray(rows)
           ? rows.map((row) =>
@@ -269,7 +301,9 @@ export function useMerchantOrders({
           : "تم تسجيل نتيجة الفحص.",
       );
       await refreshFollowUp(client, session, storeId);
-    } catch {
+    } catch (error) {
+      if (!isCurrentScope()) return;
+      if (denyAccess(error)) return;
       setOrders("unavailable");
       try {
         const current = await recoverOrder(
@@ -282,7 +316,8 @@ export function useMerchantOrders({
           setNotice("تم التحقق من السجل بعد إعادة القراءة.");
         else
           setError("تعذّر تأكيد الإجراء. راجع حالة المرتجع قبل المحاولة مجددًا.");
-      } catch {
+      } catch (error) {
+        if (denyAccess(error)) return;
         setError("تعذّر التحقق من سجل المرتجع. حدّث الطلبات قبل المحاولة.");
       }
     } finally {
@@ -291,7 +326,7 @@ export function useMerchantOrders({
     }
   }
   async function dispatchCaptain(orderId:number,intent:CaptainDispatchIntent):Promise<boolean>{
-    if(!client||!session||!selected||busy||logoutPending)return false;
+    if(!client||!session||!selected||busy||logoutPending||!isCurrentScope())return false;
     const storeId=selected.id;
     const send=()=>intent.kind==='target'
       ?client.offerOrderToBthwaniCaptain(session,storeId,orderId,{revision:intent.revision,captainPersonId:intent.captainId})
@@ -299,27 +334,37 @@ export function useMerchantOrders({
     setBusy(true);setError('');setNotice('');
     try{
       await send();
-      try{await readOrderPage(client,session,storeId)}catch{setOrders('unavailable')}
+      if(!isCurrentScope())return false;
+      try{await readOrderPage(client,session,storeId)}catch(error){
+        if(denyAccess(error))return true;
+        setOrders('unavailable');
+      }
       setNotice(intent.kind==='target'?'تم إرسال عرض الكابتن.':'تمت إعادة الطلب للتوزيع التلقائي.');
       return true;
-    }catch{
+    }catch(error){
+      if(!isCurrentScope())return false;
+      if(denyAccess(error))return false;
       try{
         const current=await recoverOrder(client,session,storeId,orderId);
+        if(!isCurrentScope())return false;
         if(dispatchRecoveryStep(current,intent)==='replay'){
           // The owning SQL function checks the original actor and intent.
           // A different command receives a conflict without changing state.
           try{
             await send();
+            if(!isCurrentScope())return false;
             setNotice('تم التحقق من عرض التوزيع بعد إعادة القراءة.');
             return true;
-          }catch{
+          }catch(error){
+            if(denyAccess(error))return false;
             setError('تغيّر الطلب أو تعذّر تأكيد العرض. حدّث الطلب وراجعه قبل المحاولة.');
             return false;
           }
         }
         if(!current)setOrders('unavailable');
         setError(current?'راجع حالة الطلب المحدّثة قبل إرسال عرض جديد.':'تعذّر التحقق من الطلب. حدّث الطلبات قبل المحاولة.');
-      }catch{
+      }catch(error){
+        if(denyAccess(error))return false;
         setOrders('unavailable');
         setError('لم يتأكد الرد. حدّث الطلبات للتحقق قبل المحاولة.');
       }
@@ -333,7 +378,7 @@ export function useMerchantOrders({
     orderId: number,
     input: OrderTransitionInput,
   ) {
-    if (!client || !session || !selected || busy || logoutPending) return;
+    if (!client || !session || !selected || busy || logoutPending || !isCurrentScope()) return;
     const storeId = selected.id;
     setBusy(true);
     setError("");
@@ -346,6 +391,7 @@ export function useMerchantOrders({
         orderId,
         input,
       );
+      if (!isCurrentScope()) return;
       const leavesFilter = orderLookup === null && (
         (orderFilter === "pending" && saved.status !== "pending") ||
         (orderFilter === "active" && ["completed", "cancelled", "rejected"].includes(saved.status))
@@ -358,7 +404,8 @@ export function useMerchantOrders({
       if (leavesFilter) {
         try {
           await readOrderPage(client, session, storeId);
-        } catch {
+        } catch (error) {
+          if (denyAccess(error)) return;
           setOrders("unavailable");
         }
       }
@@ -366,6 +413,8 @@ export function useMerchantOrders({
         ? "تم استبدال الدفعات المحجوزة المنتهية."
         : "تم تحديث حالة الطلب.");
     } catch (e) {
+      if (!isCurrentScope()) return;
+      if (denyAccess(e)) return;
       setOrders("unavailable");
       try {
         // A rejected or lost reply may leave an obsolete revision on screen.
@@ -395,20 +444,16 @@ export function useMerchantOrders({
           );
         }
       } catch (readError) {
-        if (
-          readError instanceof ServiceError &&
-          [401, 403, 404].includes(readError.status)
-        )
-          setError(explain(readError));
-        else
-          setError("لم يتأكد الرد على الإجراء. حدّث الطلبات للتحقق قبل تكراره.");
+        if (!isCurrentScope()) return;
+        if (denyAccess(readError)) return;
+        setError("لم يتأكد الرد على الإجراء. حدّث الطلبات للتحقق قبل تكراره.");
       }
     } finally {
       // A lost response may still have changed the store-wide counts.
       onOrderChanged();
       // A rejected order can release stock even when its response was lost.
       // Never retry the write or leave a previous quantity editable on read failure.
-      if (input.action === "reject")
+      if (input.action === "reject" && isCurrentScope())
         await readOrderStock(client, session, storeId);
       setBusy(false);
     }

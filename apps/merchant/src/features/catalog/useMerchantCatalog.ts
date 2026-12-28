@@ -11,6 +11,7 @@ type Options = {
   selected: Store | null;
   busy: boolean;
   logoutPending: boolean;
+  isCurrentScope: () => boolean;
   isWeb: boolean;
   nativeApi: string | undefined;
   nativeIdentity: string | undefined;
@@ -21,7 +22,6 @@ type Options = {
   stockDetail: StockInspection | null;
   setStockDetail: Dispatch<SetStateAction<StockInspection | null>>;
   explain: (error: unknown) => string;
-  clearData: () => void;
 };
 export function useMerchantCatalog({
   client,
@@ -29,6 +29,7 @@ export function useMerchantCatalog({
   selected,
   busy,
   logoutPending,
+  isCurrentScope,
   isWeb,
   nativeApi,
   nativeIdentity,
@@ -39,18 +40,7 @@ export function useMerchantCatalog({
   stockDetail,
   setStockDetail: updateStockDetail,
   explain,
-  clearData: resetData,
 }: Options) {
-  const catalogueScope = useRef({ client, session, storeId: selected?.id, logoutPending, generation: 0 });
-  const previousScope = catalogueScope.current;
-  if (previousScope.client !== client || previousScope.session !== session ||
-      previousScope.storeId !== selected?.id || previousScope.logoutPending !== logoutPending) {
-    catalogueScope.current = {
-      client, session, storeId: selected?.id, logoutPending, generation: previousScope.generation + 1,
-    };
-  }
-  const generation = catalogueScope.current.generation;
-  const isCurrentScope = () => catalogueScope.current.generation === generation;
   // A response belongs to the store and session that started it, even if the
   // user has since selected another store or returned to the original one.
   const setBusy = (value: boolean) => { if (isCurrentScope()) updateBusy(value); };
@@ -58,11 +48,17 @@ export function useMerchantCatalog({
   const setNotice = (value: string) => { if (isCurrentScope()) updateNotice(value); };
   const setItems = (value: CatalogItem[] | null) => { if (isCurrentScope()) updateItems(value); };
   const setStockDetail: typeof updateStockDetail = value => { if (isCurrentScope()) updateStockDetail(value); };
-  const clearData = () => { if (isCurrentScope()) resetData(); };
+  const explainCurrent = (error: unknown) => {
+    if (!isCurrentScope()) return '';
+    const message = explain(error);
+    // A denial can invalidate the Store while explaining it.
+    if (!isCurrentScope()) updateError(message);
+    return message;
+  };
   const catalogueRefresh=useRef(0);
   const stockRead = useRef(0);
   async function loadStock(itemId: number) {
-    if (!client || !session || !selected || busy || logoutPending) return;
+    if (!client || !session || !selected || busy || logoutPending || !isCurrentScope()) return;
     const storeId = selected.id;
     const request = ++stockRead.current;
     const isLatest = () => isCurrentScope() && request === stockRead.current;
@@ -75,7 +71,7 @@ export function useMerchantCatalog({
     } catch (e) {
       if (!isLatest()) return;
       if (e instanceof ServiceError && [401, 403, 404].includes(e.status))
-        setError(explain(e));
+        setError(explainCurrent(e));
       setStockDetail({ storeId, itemId, result: "unavailable" });
     } finally {
       if (isLatest()) setBusy(false);
@@ -83,7 +79,7 @@ export function useMerchantCatalog({
   }
   const inventory = createMerchantInventoryActions({
     client, session, selected, busy, logoutPending, isWeb, nativeApi, nativeIdentity,
-    stockDetail, setBusy, setError, setItems, setStockDetail, explain, isCurrentScope,
+    stockDetail, setBusy, setError, setItems, setStockDetail, explain: explainCurrent, isCurrentScope,
   });
   async function updateCatalogItem(
     itemId: number,
@@ -95,6 +91,7 @@ export function useMerchantCatalog({
       !selected ||
       busy ||
       logoutPending ||
+      !isCurrentScope() ||
       !client.context(session)
     )
       return "unknown";
@@ -104,22 +101,24 @@ export function useMerchantCatalog({
     setStockDetail(null);
     try {
       await client.updateItem(session, selected.id, itemId, input);
+      if (!isCurrentScope()) return "confirmed";
       setNotice("تم تحديث المنتج.");
       try {
         setItems(await client.items(session, selected.id));
       } catch (e) {
+        if (!isCurrentScope()) return "confirmed";
         if (e instanceof ServiceError && [401, 403, 404].includes(e.status))
-          clearData();
+          explainCurrent(e);
         else setItems(null);
-        setError(
+        updateError(
           "تم تأكيد الحفظ، لكن تعذر تحديث الكتالوج. حدّث المتجر لقراءة النسخة الحالية.",
         );
       }
       return "confirmed";
     } catch (e) {
+      if (!isCurrentScope()) return "unknown";
       if (e instanceof ServiceError && [401, 403, 404].includes(e.status)) {
-        clearData();
-        setError(explain(e));
+        setError(explainCurrent(e));
         return "unknown";
       }
       if (e instanceof ServiceError && e.status === 400) {
@@ -135,7 +134,7 @@ export function useMerchantCatalog({
             readError instanceof ServiceError &&
             [401, 403, 404].includes(readError.status)
           )
-            clearData();
+            explainCurrent(readError);
         }
         return "conflict";
       }
@@ -148,9 +147,16 @@ export function useMerchantCatalog({
     }
   }
   async function refreshCatalogue(){
+    if (!isCurrentScope()) return;
     if(!client||!session||!selected)throw new ServiceError(403);
     const request=++catalogueRefresh.current;
-    const items=await client.items(session,selected.id);
+    let items: CatalogItem[];
+    try {items=await client.items(session,selected.id);}
+    catch (error) {
+      if (isCurrentScope() && error instanceof ServiceError && [401,403,404].includes(error.status))
+        explainCurrent(error);
+      throw error;
+    }
     if(request!==catalogueRefresh.current||!isCurrentScope())return;
     setItems(items);
     setNotice("تم تحديث الكتالوج.");
