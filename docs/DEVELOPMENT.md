@@ -712,6 +712,24 @@ actions, confirmation and recovery where applicable. Unmet applicable criteria
 or missing evidence block acceptance of the affected journey. A recommendation
 display or passing backend test alone does not establish end-to-end acceptance.
 
+Assess user effort for every development task before implementation and again
+at acceptance. Identify the intended user outcome and affected journeys. For
+tasks without a user-facing effect, record the reason and check shared
+consumers for indirect effects. For affected journeys, establish the current
+or first-use baseline and record clicks or taps, manual fields, navigation,
+waiting time and errors where measurable. Compare the same scenario after the
+change, including recovery and repeat use where applicable.
+
+Review each interaction for avoidable effort. Remove redundant steps, reuse
+authorized context, expose the next permitted action and keep advanced options
+available without burdening routine tasks. Verify clear feedback, predictable
+navigation, accessibility and a comfortable visual experience in the rendered
+application. Explain retained steps that protect consent, money, rights,
+privacy or safety. Use no fixed click quota that would bypass these protections.
+Unresolved avoidable friction or missing applicable evidence blocks acceptance
+of the affected journey. Record the result and remaining gaps in the owning
+issue.
+
 Identify which of Customer, Merchant, Captain and Operator consume the affected
 behavior. Verify each affected application's rendered task and domain integration
 on applicable targets, including shared-contract consumers. Record why an

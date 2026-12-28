@@ -922,6 +922,12 @@ permitted action and the reason for a recommendation or blocker within the task.
 Dashboards must prioritize exceptions that need attention and provide direct
 access to the affected work. Eliminate avoidable searching, filtering,
 cross-referencing and repeated entry of information the platform already has.
+Make routine tasks easy, intelligent and pleasant to complete. Use the fewest
+necessary taps, clicks, keystrokes and page transitions to reach the user's
+intended outcome. Prefer contextual defaults, direct actions and progressive
+disclosure of advanced options. Avoid redundant prompts and repeated entry.
+Keep navigation predictable and feedback clear, responsive and accessible.
+Keep recovery available when a task is interrupted.
 Where evidence is missing or stale, show the limitation and a usable manual path.
 Preserve meaningful consent and confirmation for changes to money, rights,
 privacy or commitments.
