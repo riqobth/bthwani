@@ -8,6 +8,7 @@ import {MessageValidation} from './MessageValidation';
 import {InternalNotes} from './InternalNotes';
 import {ResponsibilityPanel} from './ResponsibilityPanel';
 import {ResponsibilityQueue} from './ResponsibilityQueue';
+import {CaptainAppealsPanel} from './CaptainAppealsPanel';
 import {matchesSearch} from '@bthwani/ui/shared/search-text';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
@@ -165,7 +166,7 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
     <MessageValidation value={explanation}/>
     <Popconfirm title="حل الحالة وإيقاف الردود؟" onConfirm={()=>void resolve()}><Button disabled={busy||locked||!validOrderMessageBody(explanation.trim())}>{resolutionLocked?'إعادة محاولة الحل':'حل الحالة'}</Button></Popconfirm></>:null}
   </>:!error?'جارٍ التحميل…':null:
-  <><ResponsibilityQueue client={client} session={session} onOpenCase={select} onUnauthorized={onUnauthorized}/>
+  <><ResponsibilityQueue client={client} session={session} onOpenCase={select} onUnauthorized={onUnauthorized}/><CaptainAppealsPanel client={client} session={session} onUnauthorized={onUnauthorized}/>
   {list?visibleCases?.length?<div className="operator-case-list">
    <div className="operator-case-head"><span>الحالة</span><span>الطلب</span><span>الإجراء</span></div>
    {visibleCases.map(c=><div className="operator-case-row" key={c.id}>

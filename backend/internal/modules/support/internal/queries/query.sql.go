@@ -135,6 +135,22 @@ func (q *Queries) Escalate(ctx context.Context, arg EscalateParams) ([]byte, err
 	return result, err
 }
 
+const listCaptainAppeals = `-- name: ListCaptainAppeals :one
+SELECT support.list_captain_appeals($1::uuid, $2::bigint)::jsonb AS result
+`
+
+type ListCaptainAppealsParams struct {
+	Subject  pgtype.UUID
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) ListCaptainAppeals(ctx context.Context, arg ListCaptainAppealsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listCaptainAppeals, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const listCustomerCases = `-- name: ListCustomerCases :one
 SELECT support.customer_cases($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
 `
@@ -163,6 +179,27 @@ type NotificationHistoryParams struct {
 
 func (q *Queries) NotificationHistory(ctx context.Context, arg NotificationHistoryParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, notificationHistory, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const operatorListCaptainAppeals = `-- name: OperatorListCaptainAppeals :one
+SELECT support.operator_list_captain_appeals(
+    $1::uuid,
+    $2::bigint,
+    $3::text
+)::jsonb AS result
+`
+
+type OperatorListCaptainAppealsParams struct {
+	Subject     pgtype.UUID
+	BeforeID    pgtype.Int8
+	FilterState pgtype.Text
+}
+
+func (q *Queries) OperatorListCaptainAppeals(ctx context.Context, arg OperatorListCaptainAppealsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorListCaptainAppeals, arg.Subject, arg.BeforeID, arg.FilterState)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -204,6 +241,34 @@ type OperatorQueueParams struct {
 
 func (q *Queries) OperatorQueue(ctx context.Context, arg OperatorQueueParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, operatorQueue, arg.Subject, arg.BeforeID, arg.FilterState)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const operatorReviewCaptainAppeal = `-- name: OperatorReviewCaptainAppeal :one
+SELECT support.operator_review_captain_appeal(
+    $1::uuid,
+    $2::bigint,
+    $3::text,
+    $4::text
+)::jsonb AS result
+`
+
+type OperatorReviewCaptainAppealParams struct {
+	Subject     pgtype.UUID
+	AppealID    int64
+	NextState   string
+	OutcomeNote pgtype.Text
+}
+
+func (q *Queries) OperatorReviewCaptainAppeal(ctx context.Context, arg OperatorReviewCaptainAppealParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorReviewCaptainAppeal,
+		arg.Subject,
+		arg.AppealID,
+		arg.NextState,
+		arg.OutcomeNote,
+	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -384,6 +449,40 @@ type ResponsibilityQueueParams struct {
 
 func (q *Queries) ResponsibilityQueue(ctx context.Context, arg ResponsibilityQueueParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, responsibilityQueue, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const submitCaptainAppeal = `-- name: SubmitCaptainAppeal :one
+SELECT support.submit_captain_appeal(
+    $1::uuid,
+    $2::uuid,
+    $3::text,
+    $4::text,
+    $5::text,
+    $6::text
+)::jsonb AS result
+`
+
+type SubmitCaptainAppealParams struct {
+	Subject          pgtype.UUID
+	RequestKey       pgtype.UUID
+	TargetType       string
+	TargetRef        string
+	OriginalDecision string
+	Reason           string
+}
+
+func (q *Queries) SubmitCaptainAppeal(ctx context.Context, arg SubmitCaptainAppealParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, submitCaptainAppeal,
+		arg.Subject,
+		arg.RequestKey,
+		arg.TargetType,
+		arg.TargetRef,
+		arg.OriginalDecision,
+		arg.Reason,
+	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

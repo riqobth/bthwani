@@ -105,6 +105,8 @@ import { storeStaffOperations } from "./domains/identity/store-staff";
 import { supportOperations } from "./domains/support/support";
 import {supportResponsibilityOperations} from "./domains/support/responsibility";
 export type {SupportResponsibilityEvidence,SupportResponsibilityReview,SupportResponsibilityPage,SupportResponsibilityCommand,SupportResponsibilityQueue,ResponsibilityProposal} from "./domains/support/responsibility";
+import { captainAppealOperations } from "./domains/support/captain-appeals";
+export type { CaptainAppeal, CaptainAppealPage, CaptainAppealState, CaptainAppealTargetType, SubmitCaptainAppealRequest, ReviewCaptainAppealRequest } from "./domains/support/captain-appeals";
 import { storesOperations } from "./domains/merchants/stores";
 import { applicationAppearanceOperations } from "./domains/appearance/application-appearance";
 export type {AppearanceApp,ApplicationAppearance,ApplicationAppearanceState,PersonalAppearance,StoreDefaultsState,StoreDefaultsChange} from "./domains/appearance/application-appearance";
@@ -186,6 +188,7 @@ export function productClient(
     ...catalogImageOperations(context),
     ...supportOperations(context),
     ...supportResponsibilityOperations(context),
+    ...captainAppealOperations(context),
     ...storeReviewOperations(context),
     ...storeStaffOperations(context),
     ...checkoutOperations(context),

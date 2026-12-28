@@ -57,3 +57,31 @@ SELECT support.prepare_product_report(sqlc.arg(subject)::uuid,sqlc.arg(offer)::b
 
 -- name: ProductReportByRequest :one
 SELECT support.product_report_by_request(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid)::jsonb AS result;
+
+-- name: SubmitCaptainAppeal :one
+SELECT support.submit_captain_appeal(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(request_key)::uuid,
+    sqlc.arg(target_type)::text,
+    sqlc.arg(target_ref)::text,
+    sqlc.arg(original_decision)::text,
+    sqlc.arg(reason)::text
+)::jsonb AS result;
+
+-- name: ListCaptainAppeals :one
+SELECT support.list_captain_appeals(sqlc.arg(subject)::uuid, sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: OperatorListCaptainAppeals :one
+SELECT support.operator_list_captain_appeals(
+    sqlc.arg(subject)::uuid,
+    sqlc.narg(before_id)::bigint,
+    sqlc.narg(filter_state)::text
+)::jsonb AS result;
+
+-- name: OperatorReviewCaptainAppeal :one
+SELECT support.operator_review_captain_appeal(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(appeal_id)::bigint,
+    sqlc.arg(next_state)::text,
+    sqlc.narg(outcome_note)::text
+)::jsonb AS result;

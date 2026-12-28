@@ -1445,6 +1445,38 @@ def main():
             sql((FINANCE_TESTS / "discounted_refund_seed.sql").read_text(), "refund_check")
             sql((FINANCE_TESTS / "discounted_refund_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/support/testdata/responsibility_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/support/testdata/captain_appeals_verify.sql").read_text(), "refund_check")
+
+            # Decision #296: 2-connection race submitting the same active captain appeal target yields 1 success and 1 conflict.
+            appeal_cap_sub = "00000000-0000-4000-8000-000000009601"
+            sql(
+                "INSERT INTO identity.people(id) VALUES (960101) ON CONFLICT (id) DO NOTHING; "
+                f"INSERT INTO identity.identity_links(provider_subject, person_id) VALUES ('{appeal_cap_sub}', 960101) ON CONFLICT (provider_subject) DO NOTHING; "
+                "INSERT INTO fulfillment.captains(person_id, active, availability_revision) VALUES (960101, true, 1) ON CONFLICT (person_id) DO UPDATE SET active = true;",
+                "refund_check",
+            )
+            appeal_barrier = Barrier(2)
+
+            def submit_appeal_race(idx):
+                appeal_barrier.wait(timeout=15)
+                key = f"20000000-0000-4000-8000-00000000960{idx}"
+                return sql(
+                    f"SET ROLE scope_runtime; SELECT support.submit_captain_appeal("
+                    f"'{appeal_cap_sub}','{key}','decision','race:target:96','قرار تجريبي','اعتراض متزامن');",
+                    "refund_check",
+                )
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                appeal_race = list(pool.map(submit_appeal_race, (1, 2)))
+            if appeal_race.count("409") != 1:
+                raise RuntimeError(f"Expected 1 conflict in concurrent captain appeal race, got {appeal_race}")
+            race_appeal_id = json.loads(next(r for r in appeal_race if r != "409"))["id"]
+            sql(
+                f"ALTER TABLE support.captain_appeals DISABLE TRIGGER preserve_captain_appeal_original_trg; "
+                f"DELETE FROM support.captain_appeals WHERE id={race_appeal_id}; "
+                f"ALTER TABLE support.captain_appeals ENABLE TRIGGER preserve_captain_appeal_original_trg;",
+                "refund_check",
+            )
 
             # A repeated review replays once, and competing revisions cannot both commit.
             support_op = "00000000-0000-4000-8000-000000000101"
