@@ -6,6 +6,7 @@ import {
   parseCoordinatePairInput,
   type ActiveServiceArea,
   type Ride,
+  type RideFareEstimate,
   type RequestRideInput,
   type RideVehicleClass,
   type Session,
@@ -49,6 +50,9 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
     latitude: dropoffLat, longitude: dropoffLng } = dropoff;
 
   const [vehicleClass, setVehicleClass] = useState<RideVehicleClass>('economy');
+  const [fareEstimate, setFareEstimate] = useState<RideFareEstimate | null>(null);
+  const [fareEstimateBusy, setFareEstimateBusy] = useState(false);
+  const [fareEstimateError, setFareEstimateError] = useState('');
   const [busy, setBusy] = useState(false);
   const [fareReview, setFareReview] = useState<FareReview>();
   const [cancelReview, setCancelReview] = useState<{ id: number; revision: number }>();
@@ -321,6 +325,57 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
   const historyQuery=history.query;
   function searchHistory(value:string) { history.setQuery(value); }
 
+  const pickupCoords = parseCoordinatePairInput(pickupLat, pickupLng);
+  const dropoffCoords = parseCoordinatePairInput(dropoffLat, dropoffLng);
+  const canEstimate =
+    pickupCoords !== 'invalid' &&
+    pickupCoords.lat !== null &&
+    pickupCoords.lng !== null &&
+    dropoffCoords !== 'invalid' &&
+    dropoffCoords.lat !== null &&
+    dropoffCoords.lng !== null;
+
+  useEffect(() => {
+    void vehicleClass;
+    void pickupLat;
+    void pickupLng;
+    void dropoffLat;
+    void dropoffLng;
+    setFareEstimate(null);
+    setFareEstimateError('');
+  }, [vehicleClass, pickupLat, pickupLng, dropoffLat, dropoffLng]);
+
+  async function requestFareEstimate() {
+    if (
+      pickupCoords === 'invalid' ||
+      pickupCoords.lat === null ||
+      pickupCoords.lng === null ||
+      dropoffCoords === 'invalid' ||
+      dropoffCoords.lat === null ||
+      dropoffCoords.lng === null
+    ) {
+      setFareEstimateError('أدخل إحداثيات الانطلاق والوصول لحساب التقدير.');
+      return;
+    }
+    setFareEstimateBusy(true);
+    setFareEstimateError('');
+    try {
+      const estimate = await client.estimateRideFare(session, {
+        pickupLatitude: pickupCoords.lat,
+        pickupLongitude: pickupCoords.lng,
+        dropoffLatitude: dropoffCoords.lat,
+        dropoffLongitude: dropoffCoords.lng,
+        vehicleClass,
+      });
+      setFareEstimate(estimate);
+    } catch {
+      setFareEstimate(null);
+      setFareEstimateError('تعذّر حساب تقدير الأجرة حاليًا. يمكنك متابعة طلب الرحلة.');
+    } finally {
+      setFareEstimateBusy(false);
+    }
+  }
+
   return (
     <Stack gap="lg" testID="customer-rides-panel">
       <RideRequestForm
@@ -350,6 +405,11 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
         error={error}
         onSubmit={() => void submit()}
         onRestore={() => void restore()}
+        canEstimate={canEstimate}
+        fareEstimate={fareEstimate}
+        fareEstimateBusy={fareEstimateBusy}
+        fareEstimateError={fareEstimateError}
+        onEstimateFare={() => void requestFareEstimate()}
       />
 
       <Card>

@@ -1,7 +1,9 @@
-import type {
-  ActiveServiceArea,
-  CustomerAddress,
-  RideVehicleClass,
+import {
+  formatMoney,
+  type ActiveServiceArea,
+  type CustomerAddress,
+  type RideFareEstimate,
+  type RideVehicleClass,
 } from '@bthwani/api-client';
 import {
   Banner,
@@ -56,6 +58,11 @@ type Props = {
   error: string;
   onSubmit: () => void;
   onRestore: () => void;
+  canEstimate: boolean;
+  fareEstimate: RideFareEstimate | null;
+  fareEstimateBusy: boolean;
+  fareEstimateError: string;
+  onEstimateFare: () => void;
 };
 
 export function RideRequestForm({
@@ -85,6 +92,11 @@ export function RideRequestForm({
   error,
   onSubmit,
   onRestore,
+  canEstimate,
+  fareEstimate,
+  fareEstimateBusy,
+  fareEstimateError,
+  onEstimateFare,
 }: Props) {
   const locked = busy || hasPending;
   return (
@@ -191,6 +203,40 @@ export function RideRequestForm({
         onSelect={(lat, lng) => onSetPin('dropoff', lat, lng)}
       />
       <Body size="caption" color="muted">يمكنك إدخال الإحداثيات يدويًا دون الحاجة لصلاحية موقع الجهاز.</Body>
+      {canEstimate ? (
+        <Button
+          variant="secondary"
+          disabled={locked || fareEstimateBusy}
+          onPress={onEstimateFare}
+        >
+          {fareEstimateBusy ? 'جارٍ حساب التقدير…' : 'عرض تقدير الأجرة'}
+        </Button>
+      ) : null}
+      {fareEstimateError ? (
+        <Banner tone="warning" role="alert">{fareEstimateError}</Banner>
+      ) : null}
+      {fareEstimate ? (
+        <Stack gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
+          <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
+            <Body emphasis="strong">الأجرة التقديرية</Body>
+            <Body emphasis="strong" color="accent">
+              {formatMoney(fareEstimate.estimatedTotalMinor, fareEstimate.currency)}
+            </Body>
+          </Row>
+          <Body size="caption" color="muted">{fareEstimate.basisSummary}</Body>
+          <Body size="caption" color="muted">
+            {`أجرة بداية: ${formatMoney(fareEstimate.baseFareMinor, fareEstimate.currency)} · المسافة: ${fareEstimate.distanceKm.toFixed(2)} كم × ${formatMoney(fareEstimate.perKmRateMinor, fareEstimate.currency)} = ${formatMoney(fareEstimate.distanceFareMinor, fareEstimate.currency)}`}
+          </Body>
+          {fareEstimate.minimumApplied ? (
+            <Body size="caption" color="muted">
+              {`طُبّق الحد الأدنى للأجرة: ${formatMoney(fareEstimate.minimumFareMinor, fareEstimate.currency)}`}
+            </Body>
+          ) : null}
+          <Body size="caption" color="warning">
+            {`${fareEstimate.disclaimer || 'هذه أجرة تقديرية فقط، وتُعتمد الأجرة النهائية بعد مراجعة فريق التشغيل.'}`}
+          </Body>
+        </Stack>
+      ) : null}
       {savedAddresses.failed ? (
         <Button compact variant="ghost" disabled={busy} onPress={savedAddresses.retry}>
           إعادة تحميل العناوين المحفوظة

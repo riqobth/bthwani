@@ -19,6 +19,7 @@ import {CodCustodyPanel} from '../finance/CodCustodyPanel';
 import {CaptainEarningsPanel} from '../finance/CaptainEarningsPanel';
 import {PayoutPanel,captainPayoutWorkflow} from '@bthwani/ui/payout';
 import {CaptainRidesPanel} from '../mobility/CaptainRidesPanel';
+import {CaptainAppealsPanel} from '../support/CaptainAppealsPanel';
 import {CaptainShoppingGroups} from '../shopping/CaptainShoppingGroups';
 import {CaptainParcelsPanel} from '../logistics/CaptainParcelsPanel';
 import {VehiclePanel} from '../fleet/VehiclePanel';
@@ -29,7 +30,7 @@ type AvailabilityState={status:'ready';revision:string;start:number;expires:numb
 type TasksState={status:'ready';tasks:CaptainTask[]}|{status:'error'};
 type DispatchBoard={kind:'mission';availability:AvailabilityState;tasksState:TasksState};
 type Board=DispatchBoard|{kind:'earnings';earnings:Awaited<ReturnType<ReturnType<typeof import('@bthwani/api-client').productClient>['captainEarnings']>>}|{kind:'account'}|{kind:'shopping'}|{kind:'history';page:CaptainMissionHistoryPage}|{kind:'cod';summary:CaptainCodCustodySummary}|{kind:'vehicle'}|{kind:'rides';rides:CaptainRide[]}|{kind:'parcels';parcels:CaptainParcel[]};
-type AccountSection='wallet'|'security';
+type AccountSection='wallet'|'appeals'|'security';
 function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:DispatchBoard;send:Send;busy:boolean;commit:Commit;session:Session;
  client:ReturnType<typeof import('@bthwani/api-client').productClient>;onReminder:()=>void}){
  const taskList=board.tasksState.status==='ready'?board.tasksState.tasks:[];
@@ -168,10 +169,12 @@ function CaptainAccountEntry({client,session,scope,section,onSection}:{
 }){
  if(section)return <Stack gap="md">
   {section==='wallet'&&scope?<WalletChangePanel key={scope} walletOwner="captain" scope={scope} client={client} session={session}/>:null}
+  {section==='appeals'?<CaptainAppealsPanel client={client} session={session}/>:null}
   {section==='security'?<SectionTitle>الأمان والإشعارات</SectionTitle>:null}
  </Stack>;
  return <Stack gap="sm">
   <AccountMenuRow icon="credit-card" label="تغيير محفظة الدفع" onPress={()=>onSection('wallet')} disabled={!scope}/>
+  <AccountMenuRow icon="message-square" label="الاعتراضات على القرارات والتقييمات" onPress={()=>onSection('appeals')}/>
   <AccountAppearanceRow/>
   <AccountMenuRow icon="shield" label="الأمان والإشعارات" onPress={()=>onSection('security')}/>
  </Stack>;

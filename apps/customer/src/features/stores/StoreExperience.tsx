@@ -190,7 +190,7 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
   if(await offerFavorites.toggle(id)){if(collection==='favorites')collectionRead.retry()}
  }
  const productCategories=useMemo(()=>storeProductCategories(offers,categoryRead.items),[offers,categoryRead.items]);
- const sectionTitle=collection==='favorites'?'المفضلة':collection==='popular'?'الأكثر طلبًا':
+ const sectionTitle=collection==='favorites'?'المفضلة':collection==='popular'?'الأكثر طلبًا':collection==='newest'?'الأحدث':collection==='discounted'?'المخفضة':
   productCategories.find(({category})=>category.id===categoryId)?.path??'المنتجات المتاحة';
  const storeAppearance=appearance?.id===store.id?appearance.value:undefined;
  const measuredOffers=<MeasuredOffers policies={policies} api={api} store={store} initialCode={initialQuery} initialItem={initialMeasuredItem} renderOfferAlert={itemId=><OfferAlertControl key={`${String(scope)}:${itemId}`} client={api} session={session} scope={scope} storeId={store.id} itemId={itemId}/>} busy={busy||locked} canCheckout={canCheckout} signedIn={signedIn} onSubmit={onMeasuredCheckout} onRecover={onMeasuredRecovery}/>;
@@ -301,7 +301,7 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
      <Button variant="ghost" onPress={()=>search('')}>مسح بحث المنتجات</Button>
     </Row>:null}
     {categoryRead.error&&!categoriesOpen?<Button variant="ghost" onPress={categoryRead.retry}>إعادة تحميل التصنيفات</Button>:null}
-    {collection==='popular'?<Body color="muted" size="caption">حسب عدد الطلبات المكتملة خلال آخر 30 يومًا.</Body>:null}
+    {collection==='popular'?<Body color="muted" size="caption">حسب عدد الطلبات المكتملة خلال آخر 30 يومًا.</Body>:collection==='newest'?<Body color="muted" size="caption">أحدث المنتجات المضافة في هذا المتجر.</Body>:collection==='discounted'?<Body color="muted" size="caption">منتجات مشمولة بحملات تخفيض نشطة. يُحتسب الخصم النهائي عند مراجعة الطلب.</Body>:null}
     {displayOptionsOpen?<Row alignItems="center" gap="sm" flexWrap="wrap">
      <Button variant="secondary" expanded={categoriesOpen} disabled={categoriesBusy} onPress={()=>void openCategories()}>تصفح حسب التصنيف</Button>
      {collection==='all'?<Button variant="secondary" expanded={orderOpen} onPress={()=>setOrderOpen(v=>!v)}>ترتيب المنتجات</Button>:null}
@@ -335,7 +335,7 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
      <Body role="alert" color="warning">تعذر البحث حاليًا.</Body>
      <Button variant="secondary" onPress={retrySearch}>إعادة البحث</Button>
     </Stack>:normalizedQuery&&!currentSearch?<Body role="status" color="muted">جارٍ البحث…</Body>:!results.count?<Stack background="surface" radius="card" padding="lg">
-     <Body role="status" color="muted">{collection==='favorites'?'لا توجد منتجات مفضلة متاحة في هذا المتجر.':collection==='popular'?'لا توجد منتجات متاحة لها طلبات مكتملة خلال آخر 30 يومًا.':offers.length?'لا توجد منتجات مطابقة للبحث.':'لا توجد منتجات متاحة حاليًا.'}</Body>
+     <Body role="status" color="muted">{collection==='favorites'?'لا توجد منتجات مفضلة متاحة في هذا المتجر.':collection==='popular'?'لا توجد منتجات متاحة لها طلبات مكتملة خلال آخر 30 يومًا.':collection==='newest'?'لا توجد منتجات جديدة متاحة حاليًا.':collection==='discounted'?'لا توجد منتجات مخفضة حاليًا في هذا المتجر.':offers.length?'لا توجد منتجات مطابقة للبحث.':'لا توجد منتجات متاحة حاليًا.'}</Body>
     </Stack>:null}
     <StorefrontOfferGrid>
      {results.items.map(item=><View key={item.id} style={{gap:12}}>
@@ -345,6 +345,18 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
        busy={busy} locked={locked} limitReached={!cart[item.id]&&review.lines.length>=50}
        onOptions={item.hasOptions?()=>{setFromSearch(false);setFailedModalImage(undefined);setImageExpanded(false);setOptionsMode(true);setInspectedId(item.id)}:undefined}
        onChange={delta=>onChange(item,delta)} onEdit={raw=>onEdit(item,raw)} onReview={()=>onReview(item)} onRemove={()=>onRemove(item.id)} onInspect={()=>{setFromSearch(false);setFailedModalImage(undefined);setImageExpanded(false);setOptionsMode(false);setInspectedId(item.id)}}/>
+      {(()=>{
+       const discount=collectionRead.discounts[item.id];
+       if(!discount)return null;
+       return <Row gap="xs" alignItems="center" flexWrap="wrap">
+        <Body size="caption" color="accent" background="tint" radius="small" padding="xs" emphasis="strong">
+         {`تخفيض تقديري: ${formatMoney(discount.estimatedDiscountMinor,item.currency)} · ${discount.campaignTitle}`}
+        </Body>
+        <Body size="caption" color="muted">
+         {`السعر التقديري: ${formatMoney(discount.estimatedPriceMinor,item.currency)}`}
+        </Body>
+       </Row>;
+      })()}
       {initialQuantity&&initialQuery===normalizedQuery&&currentSearch?(()=>{
        const line=cart[item.id];
        const existing=line?draftQuantity(line):0;

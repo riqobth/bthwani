@@ -7,7 +7,7 @@ import {categoryIconDigest,isBuiltinProductCategoryIcon,type PublicProductCatego
 import {Body} from '../components/primitives';
 import {useDesignTheme} from '../theme/provider';
 import {radii,spacing} from '@bthwani/design-system';
-export type StoreOfferCollection='all'|'favorites'|'popular';
+export type StoreOfferCollection='all'|'favorites'|'popular'|'newest'|'discounted';
 
 function Chip({label,selected,icon,onPress}:{label:string;selected:boolean;icon:ReactNode;onPress:()=>void}){
  const theme=useDesignTheme();
@@ -37,9 +37,13 @@ export function StoreCategoryNavigation({collection,categoryId,categories,imageU
 }){
  const theme=useDesignTheme();
  const color=(selected:boolean)=>selected?theme.onAction:theme.accent;
- const all=collection==='all'&&categoryId===null,favorites=collection==='favorites',popular=collection==='popular';
+ const all=collection==='all'&&categoryId===null,favorites=collection==='favorites',popular=collection==='popular',newest=collection==='newest',discounted=collection==='discounted';
  return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:spacing.sm,paddingVertical:spacing.xxs}}>
   <Chip label="كل المنتجات" selected={all} icon={<Feather name="grid" size={20} color={color(all)}/>} onPress={()=>onCategory(null)}/>
+  <Chip label="الأحدث" selected={newest} icon={<Feather name="clock" size={20} color={color(newest)}/>}
+   onPress={()=>onCollection('newest')}/>
+  <Chip label="المخفضة" selected={discounted} icon={<Feather name="tag" size={20} color={color(discounted)}/>}
+   onPress={()=>onCollection('discounted')}/>
   <Chip label="المفضلة" selected={favorites} icon={<MaterialCommunityIcons name="heart" size={21} color={color(favorites)}/>}
    onPress={()=>onCollection('favorites')}/>
   <Chip label="الأكثر طلبًا" selected={popular} icon={<MaterialCommunityIcons name="fire" size={22} color={color(popular)}/>}

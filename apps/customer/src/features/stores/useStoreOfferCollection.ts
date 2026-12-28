@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Offer, Session, productClient } from "@bthwani/api-client";
+import type { Offer, Session, SmartCollectionDiscount, productClient } from "@bthwani/api-client";
 
 export type {StoreOfferCollection} from "@bthwani/ui/storefront-categories";
 import type {StoreOfferCollection} from "@bthwani/ui/storefront-categories";
@@ -17,6 +17,7 @@ export function useStoreOfferCollection(
   const [read, setRead] = useState<{
     key: string;
     rows: Offer[];
+    discounts: Record<number, SmartCollectionDiscount>;
     before?: number;
     more: boolean;
     failed: boolean;
@@ -43,6 +44,17 @@ export function useStoreOfferCollection(
     inFlight.current = true;
     async function load() {
       try {
+        if (collection === "newest" || collection === "discounted") {
+          const smart = await api.getStoreSmartCollection(store, collection, 24);
+          const rows: Offer[] = smart.items.map((item) => item.offer);
+          const discounts: Record<number, SmartCollectionDiscount> = {};
+          for (const item of smart.items) {
+            if (item.discount) discounts[item.offer.id] = item.discount;
+          }
+          if (current === generation.current && key)
+            setRead({ key, rows, discounts, more: false, failed: false });
+          return;
+        }
         let ids: number[],
           before: number | undefined,
           more = false;
@@ -56,10 +68,10 @@ export function useStoreOfferCollection(
         else throw new Error("Authentication required");
         const rows = await lookup(ids);
         if (current === generation.current && key)
-          setRead({ key, rows, before, more, failed: false });
+          setRead({ key, rows, discounts: {}, before, more, failed: false });
       } catch {
         if (current === generation.current && key)
-          setRead({ key, rows: [], more: false, failed: true });
+          setRead({ key, rows: [], discounts: {}, more: false, failed: true });
       } finally {
         if (current === generation.current) {
           inFlight.current = false;
@@ -95,6 +107,7 @@ export function useStoreOfferCollection(
             ? {
                 key,
                 rows: [...previous.rows, ...rows],
+                discounts: previous.discounts,
                 before: page.items.at(-1)?.itemId,
                 more: page.more,
                 failed: false,
@@ -115,6 +128,7 @@ export function useStoreOfferCollection(
   }
   return {
     rows: current?.rows ?? [],
+    discounts: current?.discounts ?? {},
     more: current?.more ?? false,
     failed: current?.failed ?? false,
     loading: !!key && (!current || busy),
