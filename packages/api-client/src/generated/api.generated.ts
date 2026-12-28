@@ -9453,6 +9453,8 @@ export interface components {
             id: number;
             /** Format: int64 */
             orderId: number | null;
+            /** Format: int64 */
+            rideId?: number;
             subject: string;
             /** @enum {string} */
             state: "open" | "resolved";
@@ -9481,7 +9483,9 @@ export interface components {
         };
         SupportCreate: {
             /** Format: int64 */
-            orderId: number;
+            orderId?: number;
+            /** Format: int64 */
+            rideId?: number;
             /** Format: uuid */
             requestId: string;
             subject: string;

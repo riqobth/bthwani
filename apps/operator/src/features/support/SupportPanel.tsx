@@ -116,7 +116,7 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
  const lookupId=parseIntegerInput(lookup,1,Number.MAX_SAFE_INTEGER);
  const page=detail??list;const tail=page?.items.at(-1);
  const visibleCases=list?.items.filter(c=>!query.trim()||matchesSearch(query,[
-  c.id,c.orderId??'',c.productReport?.title??'',c.subject,c.state==='open'?'مفتوحة':'محلولة',
+  c.id,c.orderId??'',c.rideId??'',c.productReport?.title??'',c.subject,c.state==='open'?'مفتوحة':'محلولة',
  ]));
  return <Card title={selected?"تفاصيل حالة الدعم":"حالات الدعم"}><Space orientation="vertical" size="middle" style={{width:'100%'}}>
   <Space wrap>{selected?<Button disabled={busy} onClick={()=>select()}>العودة إلى الحالات</Button>:null}
@@ -130,12 +130,12 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
   </Space>:null}
   {!selected?<Space wrap><Input placeholder="رقم حالة الدعم" inputMode="numeric" aria-label="رقم حالة الدعم" value={lookup} onChange={e=>setLookup(e.target.value)}/>
    <Button disabled={busy||lookupId===null} onClick={()=>{if(lookupId!==null)select(lookupId)}}>فتح الحالة بالرقم</Button></Space>:null}
-  {!selected?<Input.Search aria-label="البحث في حالات الصفحة" placeholder="البحث في حالات الصفحة بالعنوان أو رقم الطلب" allowClear
+  {!selected?<Input.Search aria-label="البحث في حالات الصفحة" placeholder="البحث بالعنوان أو رقم الطلب أو الرحلة" allowClear
    value={query} onChange={e=>setQuery(e.target.value)}/>:null}
   {!selected&&lookup.trim()&&lookupId===null?<Typography.Text type="danger" role="alert">أدخل رقم حالة صحيحًا أكبر من صفر.</Typography.Text>:null}
   {error?<Alert type="error" title={error}/>:null}
   {notice?<Typography.Text role="status">{notice}</Typography.Text>:null}
-  {selected?detail?<><Typography.Title level={4}>{detail.case.subject} · {detail.case.orderId!==null?'طلب '+detail.case.orderId:'بلاغ منتج'}</Typography.Title>
+  {selected?detail?<><Typography.Title level={4}>{detail.case.subject} · {detail.case.orderId!==null?'طلب '+detail.case.orderId:detail.case.rideId!==undefined?'رحلة '+detail.case.rideId:'بلاغ منتج'}</Typography.Title>
    {detail.case.warrantyItemId!==undefined?<Typography.Text type="secondary">
     طلب ضمان للصنف #{detail.case.warrantyItemId} · {detail.case.warrantyPolicyRevision?('نسخة الضمان '+detail.case.warrantyPolicyRevision):'لا توجد نسخة ضمان محفوظة'}
    </Typography.Text>:null}
@@ -144,6 +144,7 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
    </Card>:null}
    {detail.case.orderId!==null?<Button disabled={busy||locked||resolutionLocked||!!body.trim()||!!explanation.trim()}
     onClick={()=>{const id=detail.case.orderId;if(id!==null)onOpenOrder(id)}}>عرض الطلب #{detail.case.orderId}</Button>:null}
+   {detail.case.rideId!==undefined?<Typography.Text>{`الرحلة #${detail.case.rideId}`}</Typography.Text>:null}
    {detail.case.productReport?<Typography.Text>بلاغ المنتج · {detail.case.productReport.title} · {detail.case.productReport.label}</Typography.Text>:null}
    {body.trim()||explanation.trim()?<Typography.Text type="secondary">احفظ الرد أو امسح النص قبل فتح الطلب.</Typography.Text>:null}
    <Typography.Text>{detail.case.state==='open'?'مفتوحة':'محلولة'}</Typography.Text>
@@ -171,7 +172,7 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
    <div className="operator-case-head"><span>الحالة</span><span>الطلب</span><span>الإجراء</span></div>
    {visibleCases.map(c=><div className="operator-case-row" key={c.id}>
     <div><Typography.Text strong>{c.subject}</Typography.Text><div><Typography.Text type="secondary">حالة #{c.id}</Typography.Text></div></div>
-    <div>{c.orderId!==null?<Button type="link" onClick={()=>{if(c.orderId!==null)onOpenOrder(c.orderId)}}>طلب #{c.orderId}</Button>:<Typography.Text>منتج · {c.productReport?.title}</Typography.Text>}<div><Tag color={c.state==='open'?'warning':'success'}>{c.state==='open'?'مفتوحة':'محلولة'}</Tag></div></div>
+    <div>{c.orderId!==null?<Button type="link" onClick={()=>{if(c.orderId!==null)onOpenOrder(c.orderId)}}>طلب #{c.orderId}</Button>:c.rideId!==undefined?<Typography.Text>{`الرحلة #${c.rideId}`}</Typography.Text>:<Typography.Text>منتج · {c.productReport?.title}</Typography.Text>}<div><Tag color={c.state==='open'?'warning':'success'}>{c.state==='open'?'مفتوحة':'محلولة'}</Tag></div></div>
     <Button disabled={busy} onClick={()=>select(c.id)}>عرض التفاصيل</Button>
    </div>)}
   </div>:<Typography.Text type="secondary">{query.trim()?'لا توجد حالات مطابقة في هذه الصفحة.':'لا توجد حالات دعم ضمن هذا التصنيف.'}</Typography.Text>:!error?'جارٍ التحميل…':null}</>}

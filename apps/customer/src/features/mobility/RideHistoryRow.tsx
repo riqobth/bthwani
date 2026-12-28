@@ -2,6 +2,7 @@ import { formatMoney, type ProductClient as Client, type Ride, type RideStatus, 
 import {AssignedVehicleLabel} from '@bthwani/ui/assigned-vehicle';
 import { Badge, Body, Button, ItemTitle, Row, Stack } from '@bthwani/ui/components';
 import { RideRating } from './RideRating';
+import { router } from 'expo-router';
 
 export type FareReview = { id: number; revision: number; amount: number; currency: string };
 export type CancelReview = { id: number; revision: number };
@@ -73,6 +74,11 @@ export function RideHistoryRow({
       ) : ride.status === 'requested' ? <Body color="muted">بانتظار تحديد الأجرة.</Body> : null}
       {ride.status === 'completed' ? (
         <RideRating ride={ride} client={client} session={session} onUpdated={onUpdated} onDenied={onDenied} />
+      ) : null}
+      {(ride.status === 'completed' || ride.status === 'cancelled') && ride.captainPersonId != null ? (
+        <Button compact variant="ghost" onPress={() => router.push({pathname:'/',params:{supportRide:String(ride.id)}})}>
+          الإبلاغ عن غرض مفقود
+        </Button>
       ) : null}
       {ride.status === 'requested' && ride.fareMinor != null && ride.fareCurrency && !ride.fareApproved ? (
         fareReview?.id === ride.id && fareReview.revision === ride.revision &&

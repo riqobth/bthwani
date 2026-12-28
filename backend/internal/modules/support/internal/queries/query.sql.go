@@ -112,6 +112,32 @@ func (q *Queries) CreateProductReport(ctx context.Context, arg CreateProductRepo
 	return result, err
 }
 
+const createRideCase = `-- name: CreateRideCase :one
+SELECT support.create_ride_case($1::uuid,$2::bigint,$3::uuid,
+ $4::text,$5::text)::jsonb AS result
+`
+
+type CreateRideCaseParams struct {
+	Subject    pgtype.UUID
+	TargetRide int64
+	RequestKey pgtype.UUID
+	Title      string
+	Message    string
+}
+
+func (q *Queries) CreateRideCase(ctx context.Context, arg CreateRideCaseParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, createRideCase,
+		arg.Subject,
+		arg.TargetRide,
+		arg.RequestKey,
+		arg.Title,
+		arg.Message,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const escalate = `-- name: Escalate :one
 SELECT support.escalate($1::uuid,$2::bigint,$3::uuid,$4::text)::jsonb AS result
 `

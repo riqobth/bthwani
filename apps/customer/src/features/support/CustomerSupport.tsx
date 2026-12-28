@@ -24,26 +24,26 @@ function save<T>(owners:Map<string,Map<string,T>>,session:string,key:string,valu
  if(!entries){entries=new Map();owners.set(session,entries)}
  if(value===null)entries.delete(key);else entries.set(key,value);
 }
-type Props={client:Client;session:Session;personId:number;orderId?:number;warrantyItemId?:number;productOffer?:{storeId:number;offerId:number}};
+type Props={client:Client;session:Session;personId:number;orderId?:number;rideId?:number;warrantyItemId?:number;productOffer?:{storeId:number;offerId:number}};
 const PRODUCT_REPORT_SUBJECT='بلاغ عن بيانات المنتج';
 export function CustomerSupport(props:Props){
- const {client,session,orderId,warrantyItemId,productOffer}=props;
+ const {client,session,orderId,rideId,warrantyItemId,productOffer}=props;
  const scope=client.context(session);
  if(!scope)return <Banner tone="warning" role="alert">تعذّر التحقق من الحساب.</Banner>;
  const owner=`${scope}:${props.personId}`;
- return <ScopedCustomerSupport key={`${owner}:${orderId??'none'}:${warrantyItemId??'none'}:${productOffer?.offerId??'none'}`} {...props} owner={owner} scope={scope}/>;
+ return <ScopedCustomerSupport key={`${owner}:${orderId??'none'}:${rideId??'none'}:${warrantyItemId??'none'}:${productOffer?.offerId??'none'}`} {...props} owner={owner} scope={scope}/>;
 }
-function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,warrantyItemId,productOffer}:Props&{owner:string;scope:string}){
+function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,rideId,warrantyItemId,productOffer}:Props&{owner:string;scope:string}){
  const formatDate=useProductDateTime();
  // The browser session object can outlive a cookie identity switch. Bind all
  // retained state to the person returned by the current account read as well.
  const offerId=productOffer?.offerId,storeId=productOffer?.storeId;
- const viewKey=String(orderId??'none')+':'+String(warrantyItemId??'none')+':'+String(storeId??'none')+':'+String(offerId??'none');
+ const viewKey=String(orderId??'none')+':'+String(rideId??'none')+':'+String(warrantyItemId??'none')+':'+String(storeId??'none')+':'+String(offerId??'none');
  const savedView=views.get(owner)?.get(viewKey);
  const [selected,setSelected]=useState<number|undefined>(savedView?.selected);
  const [lookup,setLookup]=useState('');
  const [query,setQuery]=useState('');
- const [creating,setCreating]=useState(savedView?.creating??(warrantyItemId!==undefined||offerId!==undefined));
+ const [creating,setCreating]=useState(savedView?.creating??(warrantyItemId!==undefined||offerId!==undefined||rideId!==undefined));
  const [createWarranty,setCreateWarranty]=useState(savedView?.createWarranty??(warrantyItemId!==undefined));
  const autoCreate=useRef(!!orderId&&warrantyItemId===undefined&&!savedView);
  const [list,setList]=useState<SupportCaseList>();
@@ -56,7 +56,8 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,warr
  const [busy,setBusy]=useState(false);
  const [createOrder,setCreateOrder]=useState<Pick<Order,'id'|'storeId'|'status'|'items'>>();
  const [createOffer,setCreateOffer]=useState<{title:string;label:string;unit:string;version:string}>();
- const createReady=!!createOrder||!!createOffer;
+ const [createRide,setCreateRide]=useState<number>();
+ const createReady=!!createOrder||!!createOffer||createRide!==undefined;
  const [scopeDenied,setScopeDenied]=useState(false);
  const [scopeRetryBusy,setScopeRetryBusy]=useState(false);
  const [lifecycle,setLifecycle]=useState(0);
@@ -72,7 +73,7 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,warr
  const key=draftKey(selected,creating,createWarranty);
  const [command,setCommand]=useState<Command|null>(()=>pending.get(owner)?.get(key)??null);
  const initialDraft=command??drafts.get(owner)?.get(key);
- const [subject,setSubject]=useState(initialDraft?.subject??(offerId!==undefined?PRODUCT_REPORT_SUBJECT:''));
+ const [subject,setSubject]=useState(initialDraft?.subject??(offerId!==undefined?PRODUCT_REPORT_SUBJECT:rideId!==undefined?`غرض مفقود في الرحلة #${rideId}`:''));
  const [body,setBody]=useState(initialDraft?.body??'');
  function changeDraft(value:Draft){
   setSubject(value.subject);setBody(value.body);
@@ -112,10 +113,10 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,warr
   const saved=pending.get(owner)?.get(next)??null;
   const draft=saved??drafts.get(owner)?.get(next);
   save(views,owner,viewKey,{selected:id,creating:create,createWarranty:warranty});
-  setSelected(id);setCreating(create);setCreateWarranty(warranty);setCommand(saved);setSubject(draft?.subject??(create&&offerId!==undefined?PRODUCT_REPORT_SUBJECT:''));setBody(draft?.body??'');
+  setSelected(id);setCreating(create);setCreateWarranty(warranty);setCommand(saved);setSubject(draft?.subject??(create&&offerId!==undefined?PRODUCT_REPORT_SUBJECT:create&&rideId!==undefined?`غرض مفقود في الرحلة #${rideId}`:''));setBody(draft?.body??'');
   setCreateOrder(undefined);setCreateOffer(undefined);
   setBefore(undefined);setBack([]);setDetail(undefined);setList(undefined);setError('');setNotice('');setVersion(v=>v+1);
- },[draftKey,owner,viewKey,warrantyItemId,offerId]);
+ },[draftKey,owner,viewKey,warrantyItemId,offerId,rideId]);
  useLayoutEffect(()=>()=>{navigation.current++},[]);
  useEffect(()=>{
   mounted.current=true;
@@ -130,7 +131,7 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,warr
  useEffect(()=>{
   if(scopeDenied)return;
   let live=true;const attempt=generation.current;
-  setError('');setDetail(undefined);setList(undefined);setCreateOrder(undefined);setCreateOffer(undefined);
+  setError('');setDetail(undefined);setList(undefined);setCreateOrder(undefined);setCreateOffer(undefined);setCreateRide(undefined);
   const current=()=>live&&active.current&&attempt===generation.current;
   async function load(){
    try{
@@ -158,6 +159,10 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,warr
      const prepared=await client.prepareProductReport(session,offerId);
      if(prepared.report.storeId!==storeId)throw new ServiceError(404);
      if(current())setCreateOffer({...prepared.report,version:prepared.version});
+    }else if(creating&&rideId!==undefined){
+     const history=await client.customerRideHistory(session,{id:rideId});
+     if(!history.items.some(ride=>ride.id===rideId&&ride.captainPersonId!=null&&['completed','cancelled'].includes(ride.status)))throw new ServiceError(404);
+     if(current())setCreateRide(rideId);
     }else if(creating&&orderId){
      const order=await client.customerOrderByID(session,orderId);
      if(!order||createWarranty&&warrantyItemId!==undefined&&(order.status!=='completed'||!order.items.some(i=>i.itemId===warrantyItemId)))throw new ServiceError(404);
@@ -186,13 +191,13 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,warr
   }
   if(active.current)void load();
   return ()=>{live=false};
- },[client,session,selected,creating,createWarranty,orderId,warrantyItemId,offerId,storeId,owner,scope,personId,key,before,version,lifecycle,clearPrivate,scopeDenied,denyScope,reset]);
+ },[client,session,selected,creating,createWarranty,orderId,rideId,warrantyItemId,offerId,storeId,owner,scope,personId,key,before,version,lifecycle,clearPrivate,scopeDenied,denyScope,reset]);
  const titleValid=validOrderMessageBody(subject.trim())&&Array.from(subject.trim()).length<=120;
  const bodyValid=validOrderMessageBody(body.trim());
  async function submit(){
   if(writing.current||creating&&!createReady||!creating&&(!detail||detail.case.state!=='open'&&!command))return;
   const title=subject.trim(),message=body.trim();
-  if(!validOrderMessageBody(message)||creating&&(!validOrderMessageBody(title)||Array.from(title).length>120||(orderId===undefined&&offerId===undefined)))return;
+  if(!validOrderMessageBody(message)||creating&&(!validOrderMessageBody(title)||Array.from(title).length>120||(orderId===undefined&&offerId===undefined&&rideId===undefined)))return;
   let reportId:string|undefined;
   if(creating&&offerId!==undefined){
    try{
@@ -214,6 +219,10 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,warr
     if(!current())return;
     clearProductReportCheckpoint(scope,personId,offerId,intent.requestId);reportRecovery.current=undefined;
     clearPrivate();reset(c.id);setNotice('سُجّل البلاغ وأُحيل إلى مراجعة الكتالوج.');
+   }else if(creating&&rideId!==undefined){
+    const c=await client.createRideSupportCase(session,rideId,intent.requestId,intent.subject,intent.body);
+    if(!current())return;
+    clearPrivate();reset(c.id);setNotice('سُجّلت حالة دعم الرحلة.');
    }else if(creating&&orderId){
     const c=await client.createSupportCase(session,orderId,intent.requestId,intent.subject,intent.body,createWarranty?warrantyItemId:undefined);
     if(!current())return;
@@ -257,13 +266,13 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,warr
  </Card>;
  return <Card gap="md" padding="lg" testID="customer-support">
   <Row justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="sm">
-   <ItemTitle>{offerId!==undefined?'بلاغ بيانات المنتج':'دعم الطلبات'}</ItemTitle>
+   <ItemTitle>{offerId!==undefined?'بلاغ بيانات المنتج':rideId!==undefined?'دعم الرحلة':'دعم الطلبات'}</ItemTitle>
    <Row gap="xs" flexWrap="wrap">
     <Button compact variant="ghost" disabled={busy} onPress={()=>reset()}>{orderId?'حالات هذا الطلب':'حالات الدعم'}</Button>
     {!creating?<Button compact variant="ghost" disabled={busy} onPress={refreshView}>تحديث حالات الدعم</Button>:null}
     {productOffer?<Button compact variant="ghost" disabled={busy} onPress={()=>{navigation.current++;router.replace({pathname:'/store/[id]',params:{id:String(productOffer.storeId)}})}}>العودة إلى المتجر</Button>:null}
     {orderId?<Button compact variant="ghost" disabled={busy} onPress={()=>{navigation.current++;router.replace('/')}}>العودة إلى الصفحة الرئيسية</Button>:null}
-    {orderId&&!creating?<Button compact variant="tonal" disabled={busy} onPress={()=>reset(undefined,true,false)}>فتح حالة لمشكلة أخرى</Button>:null}
+    {(orderId||rideId)&&!creating?<Button compact variant="tonal" disabled={busy} onPress={()=>reset(undefined,true,false)}>فتح حالة لمشكلة أخرى</Button>:null}
    </Row>
   </Row>
   {!creating&&!orderId?<SupportNotifications client={client} session={session} parentBusy={busy} navigationRevision={navigationRevision}
@@ -280,7 +289,11 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,warr
    {createOffer.unit?<Body color="muted">{createOffer.unit}</Body>:null}
    <Body color="muted">سيطّلع فريق الكتالوج على وصفك لمراجعة بيانات هذا العرض.</Body>
   </Card>:!error?<Body role="status" color="muted">جارٍ التحقق من العرض…</Body>:null: null}
-  {creating&&offerId===undefined?createOrder?<Card gap="xs" padding="sm">
+  {creating&&rideId!==undefined?createRide!==undefined?<Card gap="xs" padding="sm">
+   <Body emphasis="strong">{`حالة دعم للرحلة #${createRide}`}</Body>
+   <Body color="muted">سيطّلع فريق الدعم على مرجع الرحلة ووصفك.</Body>
+  </Card>:!error?<Body role="status" color="muted">جارٍ التحقق من الرحلة…</Body>:null: null}
+  {creating&&offerId===undefined&&rideId===undefined?createOrder?<Card gap="xs" padding="sm">
    <Body emphasis="strong">حالة دعم للطلب {createOrder.id}</Body>
    {createWarranty&&warrantyItemId!==undefined?<Body color="muted">الصنف المطلوب مراجعته للضمان · {createOrder.items.find(i=>i.itemId===warrantyItemId)?.title}</Body>:null}
    <Body color="muted">متجر رقم {createOrder.storeId} · {orderStatusLabel[createOrder.status]}</Body>
@@ -294,6 +307,7 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,warr
      <Badge tone={detail.case.state==='open'?'accent':'success'}>{detail.case.state==='open'?'مفتوحة':'محلولة'}</Badge>
     </Row>
     {detail.case.productReport?<Body color="muted">بلاغ عن المنتج · {detail.case.productReport.title} · {detail.case.productReport.label}</Body>:null}
+    {detail.case.rideId!==undefined?<Body color="muted">{`الرحلة #${detail.case.rideId}`}</Body>:null}
     {detail.case.warrantyItemId!==undefined?<Body color="muted">حالة ضمان للصنف #{detail.case.warrantyItemId}</Body>:null}
     {detail.warrantyPolicy?<StorePageContent page={detail.warrantyPolicy}/>:null}
     {detail.case.state==='resolved'?<Banner tone="success">{`سبب الحل · ${detail.case.resolution??'غير مسجل'}`}</Banner>:null}
@@ -311,7 +325,7 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,warr
     {query?<Button compact variant="ghost" onPress={()=>setQuery('')}>مسح بحث الدعم</Button>:null}
     {!visible.length?<EmptyState role="status" title="لا توجد حالات مطابقة في هذه الصفحة."/>:null}
     {visible.map(c=><Row key={c.id} justifyContent="space-between" alignItems="center" gap="sm" flexWrap="wrap">
-     <Button flex={1} variant="secondary" disabled={busy} onPress={()=>reset(c.id)}>حالة {c.id} · {c.subject} · {c.orderId!==null?'طلب '+c.orderId:'منتج '+(c.productReport?.title??'')}</Button>
+     <Button flex={1} variant="secondary" disabled={busy} onPress={()=>reset(c.id)}>حالة {c.id} · {c.subject} · {c.orderId!==null?'طلب '+c.orderId:c.rideId!==undefined?'رحلة '+c.rideId:'منتج '+(c.productReport?.title??'')}</Button>
      <Badge tone={c.state==='open'?'accent':'success'}>{c.state==='open'?'مفتوحة':'محلولة'}</Badge>
     </Row>)}
    </Stack>:<EmptyState title="لا توجد حالات دعم." description={orderId?'يمكنك فتح حالة لهذا الطلب.':'يمكنك فتح حالة دعم جديدة من صفحة أي طلب.'}/>:!error?<Stack gap="xs"><Body role="status" color="muted">جارٍ التحميل…</Body><SkeletonCard lines={2}/></Stack>:null}

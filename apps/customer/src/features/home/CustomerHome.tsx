@@ -98,7 +98,7 @@ export default function Customer() {
   const pathname = usePathname();
   const routeParts = pathname.split('/').filter(Boolean);
   const routeSegment = routeParts[0];
-  const { order,fromBasket,orders:qOrders,subscriptions:qSubscriptions,cart:qCart,browse,search:qSearch,favorites,account:qAccount,accountSection,conversation,supportOrder,warrantyItem,supportStore,supportOffer,support:qSupport,parcels:qParcels,rides:qRides,shopping,from,id,savedLists,token:qToken } = useGlobalSearchParams<{order?:string;fromBasket?:string;orders?:string;subscriptions?:string;cart?:string;browse?:string;search?:string;favorites?:string;account?:string;accountSection?:string;conversation?:string;supportOrder?:string;warrantyItem?:string;supportStore?:string;supportOffer?:string;support?:string;parcels?:string;rides?:string;shopping?:string;from?:string;id?:string;savedLists?:string;token?:string}>();
+  const { order,fromBasket,orders:qOrders,subscriptions:qSubscriptions,cart:qCart,browse,search:qSearch,favorites,account:qAccount,accountSection,conversation,supportOrder,supportRide,warrantyItem,supportStore,supportOffer,support:qSupport,parcels:qParcels,rides:qRides,shopping,from,id,savedLists,token:qToken } = useGlobalSearchParams<{order?:string;fromBasket?:string;orders?:string;subscriptions?:string;cart?:string;browse?:string;search?:string;favorites?:string;account?:string;accountSection?:string;conversation?:string;supportOrder?:string;supportRide?:string;warrantyItem?:string;supportStore?:string;supportOffer?:string;support?:string;parcels?:string;rides?:string;shopping?:string;from?:string;id?:string;savedLists?:string;token?:string}>();
   const draftOrderToken = routeSegment === 'draft-orders' ? (qToken ?? routeParts[1]) : undefined;
   const orders = qOrders ?? (routeSegment === 'orders' ? '1' : undefined);
   const subscriptions = qSubscriptions ?? (routeSegment === 'subscriptions' ? '1' : undefined);
@@ -130,6 +130,11 @@ export default function Customer() {
     const store=supportStore&&/^[1-9][0-9]*$/.test(supportStore)?Number(supportStore):NaN;
     if(!Number.isSafeInteger(offer)||!Number.isSafeInteger(store))return <Body role="alert">رابط بلاغ المنتج غير صالح.</Body>;
     return <CustomerSupportPage key={String(store)+':'+String(offer)} productOffer={{storeId:store,offerId:offer}} onLogout={onLogout}/>;
+  }
+  if(supportRide!==undefined){
+    const rideId=/^[1-9][0-9]*$/.test(supportRide)?Number(supportRide):Number.NaN;
+    if(!Number.isSafeInteger(rideId))return <Body role="alert">رابط دعم الرحلة غير صالح.</Body>;
+    return <CustomerSupportPage key={String(rideId)} rideId={rideId} onLogout={onLogout}/>;
   }
   if(supportOrder!==undefined){
     const id=typeof supportOrder==='string'&&/^[1-9][0-9]*$/.test(supportOrder)?Number(supportOrder):Number.NaN;

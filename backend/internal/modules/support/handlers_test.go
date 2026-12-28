@@ -75,6 +75,11 @@ func TestSupportHandlersRespectRoleAndValidateBeforeQuery(t *testing.T) {
 			handle: func(s Support, w http.ResponseWriter, r *http.Request, valid bool) { s.CreateCustomerSupportCase(w, r) },
 		},
 		{
+			name: "create ride case", body: `{"rideId":7,"requestId":"` + request + `","subject":"Help","body":"Details"}`,
+			query: "support.create_ride_case", value: `{"id":1,"orderId":null,"rideId":7,"latestMessageId":2,"subject":"Help","state":"open","resolution":null,"createdAt":"2026-01-01T00:00:00Z"}`,
+			handle: func(s Support, w http.ResponseWriter, r *http.Request, _ bool) { s.CreateCustomerSupportCase(w, r) },
+		},
+		{
 			name: "add note", body: `{"requestId":"` + request + `","body":"Internal note"}`,
 			query: "support.add_note", operator: true, value: `{"id":3,"body":"Internal note","createdAt":"2026-01-01T00:00:00Z"}`,
 			handle: func(s Support, w http.ResponseWriter, r *http.Request, valid bool) {
@@ -123,7 +128,7 @@ func TestSupportHandlersRespectRoleAndValidateBeforeQuery(t *testing.T) {
 			app := Support{queries: queries.New(db), customer: guard(customer, &customerCalls), operator: guard(operator, &operatorCalls)}
 			call := func(valid bool) int {
 				body := tc.body
-				if !valid && tc.name == "create case" {
+				if !valid && (tc.name == "create case" || tc.name == "create ride case") {
 					body = `{"orderId":0}`
 				}
 				r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
@@ -166,6 +171,27 @@ func TestSupportHandlersRespectRoleAndValidateBeforeQuery(t *testing.T) {
 				t.Fatalf("database failure returned %d", status)
 			}
 		})
+	}
+}
+
+func TestSupportCaseRequiresOneReference(t *testing.T) {
+	db := &supportQuerySpy{}
+	guard := func(http.ResponseWriter, *http.Request) (uuid.UUID, bool) {
+		return uuid.MustParse("11111111-1111-4111-8111-111111111111"), true
+	}
+	app := Support{queries: queries.New(db), customer: guard}
+	for _, body := range []string{
+		`{"requestId":"33333333-3333-4333-8333-333333333333","subject":"Help","body":"Details"}`,
+		`{"orderId":1,"rideId":2,"requestId":"33333333-3333-4333-8333-333333333333","subject":"Help","body":"Details"}`,
+		`{"rideId":2,"warrantyItemId":3,"requestId":"33333333-3333-4333-8333-333333333333","subject":"Help","body":"Details"}`,
+	} {
+		r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		app.CreateCustomerSupportCase(w, r)
+		if w.Code != http.StatusBadRequest || db.calls != 0 {
+			t.Fatalf("status %d, queries %d", w.Code, db.calls)
+		}
 	}
 }
 

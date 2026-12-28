@@ -9,7 +9,7 @@ function supportOrderMatches(items:readonly {orderId:number|null}[],orderId:numb
  return orderId===undefined||items.every(item=>item.orderId===orderId);
 }
 
-export type SupportCase={id:number;orderId:number|null;productReport?:ProductReportSnapshot;subject:string;state:'open'|'resolved';createdAt:string;latestMessageId:number;resolution:string|null;warrantyItemId?:number;warrantyPolicyRevision?:number};
+export type SupportCase={id:number;orderId:number|null;rideId?:number;productReport?:ProductReportSnapshot;subject:string;state:'open'|'resolved';createdAt:string;latestMessageId:number;resolution:string|null;warrantyItemId?:number;warrantyPolicyRevision?:number};
 export type SupportMessage={id:number;role:'customer'|'operator';body:string;createdAt:string};
 export type SupportNotification={id:number;caseId:number;kind:'reply'|'resolved';createdAt:string};
 export type SupportNotificationHistoryItem=SupportNotification&{read:boolean};
@@ -21,12 +21,14 @@ export type SupportNotePage={items:SupportNote[];more:boolean};
 export type SupportCaseList={items:SupportCase[];more:boolean};
 export type SupportCasePage={case:SupportCase;items:SupportMessage[];more:boolean;warrantyPolicy?:StorePage};
 function parseCase(v:unknown):SupportCase{
- if(!record(v)||Object.keys(v).length!==7+Number(v.warrantyItemId!==undefined)*2+Number(v.productReport!==undefined)||!storeId(v.id)||
-  !(storeId(v.orderId)&&v.productReport===undefined||v.orderId===null&&v.productReport!==undefined&&v.warrantyItemId===undefined)||
+ if(!record(v)||Object.keys(v).length!==7+Number(v.warrantyItemId!==undefined)*2+Number(v.productReport!==undefined)+Number(v.rideId!==undefined)||!storeId(v.id)||
+  !(storeId(v.orderId)&&v.productReport===undefined&&v.rideId===undefined||
+    v.orderId===null&&storeId(v.rideId)&&v.productReport===undefined&&v.warrantyItemId===undefined||
+    v.orderId===null&&v.rideId===undefined&&v.productReport!==undefined&&v.warrantyItemId===undefined)||
   !storeId(v.latestMessageId)||(v.state!=='open'&&v.state!=='resolved')||!date(v.createdAt))throw new ServiceError(503);
  if((v.warrantyItemId===undefined)!==(v.warrantyPolicyRevision===undefined)||v.warrantyItemId!==undefined&&(!storeId(v.warrantyItemId)||typeof v.warrantyPolicyRevision!=='number'||!Number.isSafeInteger(v.warrantyPolicyRevision)||v.warrantyPolicyRevision<0))throw new ServiceError(503);
  if(v.state==='open'&&v.resolution!==null)throw new ServiceError(503);
- return {id:v.id,orderId:v.orderId as number|null,...(v.productReport===undefined?{}:{productReport:parseProductReportSnapshot(v.productReport)}),...(v.warrantyItemId===undefined?{}:{warrantyItemId:v.warrantyItemId as number,warrantyPolicyRevision:v.warrantyPolicyRevision as number}),subject:trimmedText(v.subject,120,503),state:v.state,createdAt:v.createdAt,latestMessageId:v.latestMessageId,resolution:v.resolution===null?null:trimmedText(v.resolution,1000,503)};
+ return {id:v.id,orderId:v.orderId as number|null,...(v.rideId===undefined?{}:{rideId:v.rideId as number}),...(v.productReport===undefined?{}:{productReport:parseProductReportSnapshot(v.productReport)}),...(v.warrantyItemId===undefined?{}:{warrantyItemId:v.warrantyItemId as number,warrantyPolicyRevision:v.warrantyPolicyRevision as number}),subject:trimmedText(v.subject,120,503),state:v.state,createdAt:v.createdAt,latestMessageId:v.latestMessageId,resolution:v.resolution===null?null:trimmedText(v.resolution,1000,503)};
 }
 function parseEscalation(v:unknown,id:number):SupportEscalation{
  if(!record(v)||Object.keys(v).length!==4||v.caseId!==id||!storeId(v.actorId)||!date(v.createdAt))throw new ServiceError(503);
@@ -77,7 +79,7 @@ export function supportOperations({api,writeHeaders,bounded}:ClientContext){
     const raw=r.data.warrantyPolicy;
     if(!record(raw)||!storeId(raw.storeId))throw new ServiceError(503);
     policy=parseStorePolicies([raw],raw.storeId)[0];
-    if(!policy||policy.kind!=='warranty'||policy.revision!==c.warrantyPolicyRevision)throw new ServiceError(503);
+    if(policy?.kind!=='warranty'||policy.revision!==c.warrantyPolicyRevision)throw new ServiceError(503);
    }
    if(!!c.warrantyPolicyRevision!==!!policy)throw new ServiceError(503);
    return {case:c,...page(r.data,parseMessage,before),...(policy?{warrantyPolicy:policy}:{})};
@@ -112,6 +114,12 @@ export function supportOperations({api,writeHeaders,bounded}:ClientContext){
    const r=await api.POST('/me/support/cases',{signal,headers:writeHeaders(s),body:{orderId,requestId,subject,body,...(warrantyItemId===undefined?{}:{warrantyItemId})}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const c=parseCase(r.data);if(c.orderId!==orderId||c.subject!==subject||c.warrantyItemId!==warrantyItemId)throw new ServiceError(503);return c;
+  }),
+  createRideSupportCase:(s:Session,rideId:number,requestId:string,subject:string,body:string)=>bounded(async(signal)=>{
+   ids(rideId);key(requestId);trimmedText(subject,120,400);trimmedText(body,1000,400);
+   const r=await api.POST('/me/support/cases',{signal,headers:writeHeaders(s),body:{rideId,requestId,subject,body}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const c=parseCase(r.data);if(c.rideId!==rideId||c.subject!==subject)throw new ServiceError(503);return c;
   }),
   replySupportCase:(s:Session,id:number,operator:boolean,requestId:string,body:string)=>bounded(async(signal)=>{
    ids(id);key(requestId);trimmedText(body,1000,400);

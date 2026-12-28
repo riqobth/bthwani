@@ -12,8 +12,10 @@ import (
 
 func validCase(c httpapi.SupportCase) bool {
 	return httpapi.ValidSafeID(c.Id) &&
-		((c.OrderId != nil && httpapi.ValidSafeID(*c.OrderId) && c.ProductReport == nil) ||
-			(c.OrderId == nil && c.ProductReport != nil && httpapi.ValidProductReportSnapshot(*c.ProductReport) &&
+		((c.OrderId != nil && httpapi.ValidSafeID(*c.OrderId) && c.ProductReport == nil && c.RideId == nil) ||
+			(c.OrderId == nil && c.RideId != nil && httpapi.ValidSafeID(*c.RideId) && c.ProductReport == nil &&
+				c.WarrantyItemId == nil && c.WarrantyPolicyRevision == nil) ||
+			(c.OrderId == nil && c.RideId == nil && c.ProductReport != nil && httpapi.ValidProductReportSnapshot(*c.ProductReport) &&
 				c.WarrantyItemId == nil && c.WarrantyPolicyRevision == nil)) &&
 		httpapi.ValidSafeID(c.LatestMessageId) &&
 		(c.WarrantyItemId == nil && c.WarrantyPolicyRevision == nil ||
@@ -116,18 +118,28 @@ func (s Support) CreateCustomerSupportCase(w http.ResponseWriter, r *http.Reques
 		httpapi.WriteError(w, 400)
 		return
 	}
-	f, ok := httpapi.DecodeStrictObjectFieldsWithOptional(r.Body, 8192, []string{"orderId", "requestId", "subject", "body"}, []string{"warrantyItemId"})
-	order, valid := httpapi.ParseStrictInt64(f["orderId"], 1, 9007199254740991)
+	f, ok := httpapi.DecodeStrictObjectFieldsWithOptional(r.Body, 8192, []string{"requestId", "subject", "body"}, []string{"orderId", "rideId", "warrantyItemId"})
+	_, hasOrder := f["orderId"]
+	_, hasRide := f["rideId"]
+	target := f["orderId"]
+	if hasRide {
+		target = f["rideId"]
+	}
+	id, valid := httpapi.ParseStrictInt64(target, 1, 9007199254740991)
 	keyText, _ := f["requestId"].(string)
 	key, keyOK := requestKey(keyText)
 	title, _ := f["subject"].(string)
 	body, _ := f["body"].(string)
-	if !ok || !valid || !keyOK || !httpapi.ValidTextField(title, 120) || !httpapi.ValidTextField(body, 1000) {
+	if !ok || hasOrder == hasRide || !valid || !keyOK || !httpapi.ValidTextField(title, 120) || !httpapi.ValidTextField(body, 1000) {
 		httpapi.WriteError(w, 400)
 		return
 	}
 	var item pgtype.Int8
 	if raw, found := f["warrantyItemId"]; found {
+		if hasRide {
+			httpapi.WriteError(w, 400)
+			return
+		}
 		id, valid := httpapi.ParseStrictInt64(raw, 1, 9007199254740991)
 		if !valid {
 			httpapi.WriteError(w, 400)
@@ -135,9 +147,15 @@ func (s Support) CreateCustomerSupportCase(w http.ResponseWriter, r *http.Reques
 		}
 		item = pgtype.Int8{Int64: id, Valid: true}
 	}
-	raw, err := s.queries.CreateCase(r.Context(), queries.CreateCaseParams{Subject: subject, TargetOrder: order, RequestKey: key, Title: title, Message: body, Item: item})
+	var raw []byte
+	var err error
+	if hasRide {
+		raw, err = s.queries.CreateRideCase(r.Context(), queries.CreateRideCaseParams{Subject: subject, TargetRide: id, RequestKey: key, Title: title, Message: body})
+	} else {
+		raw, err = s.queries.CreateCase(r.Context(), queries.CreateCaseParams{Subject: subject, TargetOrder: id, RequestKey: key, Title: title, Message: body, Item: item})
+	}
 	respond(w, raw, err, func(c httpapi.SupportCase) bool {
-		return validCase(c) && c.OrderId != nil && *c.OrderId == order && c.Subject == title &&
+		return validCase(c) && (hasOrder && c.OrderId != nil && *c.OrderId == id || hasRide && c.RideId != nil && *c.RideId == id) && c.Subject == title &&
 			(item.Valid && c.WarrantyItemId != nil && *c.WarrantyItemId == item.Int64 || !item.Valid && c.WarrantyItemId == nil)
 	})
 }

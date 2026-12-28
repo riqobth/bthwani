@@ -1,6 +1,9 @@
 -- name: CreateCase :one
 SELECT support.create_case(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,sqlc.arg(request_key)::uuid,
  sqlc.arg(title)::text,sqlc.arg(message)::text,sqlc.narg(item)::bigint)::jsonb AS result;
+-- name: CreateRideCase :one
+SELECT support.create_ride_case(sqlc.arg(subject)::uuid,sqlc.arg(target_ride)::bigint,sqlc.arg(request_key)::uuid,
+ sqlc.arg(title)::text,sqlc.arg(message)::text)::jsonb AS result;
 -- name: ListCustomerCases :one
 SELECT support.customer_cases(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint,sqlc.narg(target_order)::bigint)::jsonb AS result;
 -- name: ReadCase :one

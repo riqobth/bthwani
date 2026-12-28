@@ -72079,6 +72079,12 @@
             "minimum": 1,
             "maximum": 9007199254740991
           },
+          "rideId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
           "subject": {
             "type": "string",
             "minLength": 1,
@@ -72163,13 +72169,18 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "orderId",
           "requestId",
           "subject",
           "body"
         ],
         "properties": {
           "orderId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "rideId": {
             "type": "integer",
             "format": "int64",
             "minimum": 1,
