@@ -88,6 +88,15 @@ func (a Merchants) GetStoreDiscoveryLocation(w http.ResponseWriter, r *http.Requ
 		result.Latitude = &point.Latitude
 		result.Longitude = &point.Longitude
 	}
+	pending, pendingValid := discoveryPoint(row.PendingLatitude, row.PendingLongitude)
+	if !pendingValid {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if pending != nil {
+		result.PendingLatitude = &pending.Latitude
+		result.PendingLongitude = &pending.Longitude
+	}
 	httpapi.WriteJSON(w, 200, result)
 }
 

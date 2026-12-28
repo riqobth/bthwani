@@ -49,7 +49,9 @@ export function storesOperations(context: ClientContext) {
       const r=await api.PUT('/stores/{id}/discovery-location',{signal,headers:writeHeaders(s),params:{path:{id}},body});
       if(!r.response.ok)throw new ServiceError(r.response.status);
       const result=parseStoreDiscoveryLocation(r.data);
-      if(result.profileRevision!==body.profileRevision||result.latitude!==body.latitude||result.longitude!==body.longitude||
+      const matchesPublished=result.latitude===body.latitude&&result.longitude===body.longitude;
+      const matchesPending=result.pendingLatitude===body.latitude&&result.pendingLongitude===body.longitude;
+      if(result.profileRevision!==body.profileRevision||(!matchesPublished&&!matchesPending)||
        (result.revision!==body.revision&&result.revision!==String(BigInt(body.revision)+BigInt(1))))throw new ServiceError(503);
       return result;
     }),

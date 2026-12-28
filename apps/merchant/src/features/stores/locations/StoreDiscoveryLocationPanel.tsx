@@ -40,7 +40,13 @@ export function StoreDiscoveryLocationPanel({client,session,storeId,busy}:{clien
   writing.current=true;setWorking(true);setMessage('');
   try{
    const value=await client.setStoreDiscoveryLocation(session,storeId,intent);
-   if(n===generation.current){apply(value);setMessage(value.latitude===null?'أُزيل الموقع المنشور.':'نُشر موقع المتجر للعامة.')}
+   if(n===generation.current){
+    apply(value);
+    const pending=value.pendingLatitude!=null&&value.pendingLongitude!=null&&
+     value.pendingLatitude===intent.latitude&&value.pendingLongitude===intent.longitude;
+    setMessage(pending?'أُرسل طلب تعديل الموقع وبانتظار موافقة المشغل. يبقى الموقع المنشور الحالي فعّالًا حتى الاعتماد.':
+     value.latitude===null?'أُزيل الموقع المنشور.':'نُشر موقع المتجر للعامة.');
+   }
   }catch(error){
    if(n!==generation.current)return;
    try{
@@ -65,6 +71,8 @@ export function StoreDiscoveryLocationPanel({client,session,storeId,busy}:{clien
   {!current?<Button variant="secondary" disabled={busy||working} onPress={()=>void load()}>{working?'جارٍ التحميل…':'إعادة تحميل الموقع'}</Button>:<>
    <Body emphasis="strong">{current.city} · {current.address}</Body>
    <Body color="muted">{current.latitude===null?'لا توجد نقطة منشورة.':`النقطة المنشورة · ${current.latitude}, ${current.longitude}`}</Body>
+   {current.pendingLatitude!=null&&current.pendingLongitude!=null?
+    <Body role="status" color="warning">{`طلب تعديل معلّق بانتظار موافقة المشغل · ${current.pendingLatitude}, ${current.pendingLongitude}`}</Body>:null}
    <LocationPinPicker label="تحديد موقع المتجر على الخريطة" locationKey={`${storeId}:${current.profileRevision}`}
     latitudeLabel="خط عرض المتجر" longitudeLabel="خط طول المتجر" disabled={locked}
     latitude={latitude} longitude={longitude} onSelect={change}/>

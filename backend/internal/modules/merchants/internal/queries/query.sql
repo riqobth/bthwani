@@ -158,10 +158,14 @@ SELECT merchants.public_store_media_image(sqlc.arg(target)::bigint,sqlc.arg(kind
 SELECT merchants.store_media_revision(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(revision)::bigint)::jsonb AS result;
 
 -- name: GetStoreDiscoveryLocation :one
-SELECT city,address,profile_revision,revision,latitude,longitude
+SELECT city,address,profile_revision,revision,latitude,longitude,pending_latitude,pending_longitude
 FROM merchants.owner_store_discovery_locations WHERE provider_subject=sqlc.arg(subject)::uuid AND store_id=sqlc.arg(target)::bigint;
 
 -- name: SetStoreDiscoveryLocation :one
 SELECT merchants.set_store_discovery_location(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
  sqlc.arg(expected)::bigint,sqlc.arg(profile)::bigint,sqlc.narg(latitude)::double precision,
  sqlc.narg(longitude)::double precision)::bigint AS revision;
+
+-- name: ReviewStoreDiscoveryLocation :one
+SELECT merchants.review_store_discovery_location(sqlc.arg(operator_subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(expected)::bigint,sqlc.arg(approve)::boolean)::bigint AS revision;

@@ -19,10 +19,16 @@ export function validStoreDiscoveryLocationInput(value:StoreDiscoveryLocationInp
   coordinates(value.latitude,value.longitude);
 }
 export function parseStoreDiscoveryLocation(value:unknown):StoreDiscoveryLocation{
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==6||
+ const keys=record(value)&&!Array.isArray(value)?Object.keys(value):[];
+ const hasPending=keys.includes('pendingLatitude')||keys.includes('pendingLongitude');
+ const expectedLen=hasPending?8:6;
+ if(!record(value)||Array.isArray(value)||keys.length!==expectedLen||
   !revision(value.revision,true)||!revision(value.profileRevision,false)||!coordinates(value.latitude,value.longitude))
+  throw new ServiceError(503);
+ if(hasPending&&!coordinates(value.pendingLatitude??null,value.pendingLongitude??null))
   throw new ServiceError(503);
  return {city:trimmedText(value.city,80,503),address:trimmedText(value.address,240,503),
   profileRevision:value.profileRevision,revision:value.revision,
-  latitude:value.latitude as number|null,longitude:value.longitude as number|null};
+  latitude:value.latitude as number|null,longitude:value.longitude as number|null,
+  ...(hasPending?{pendingLatitude:(value.pendingLatitude??null) as number|null,pendingLongitude:(value.pendingLongitude??null) as number|null}:{})};
 }

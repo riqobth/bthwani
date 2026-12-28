@@ -331,7 +331,7 @@ func (q *Queries) GetReviewableStore(ctx context.Context, id int64) (GetReviewab
 }
 
 const getStoreDiscoveryLocation = `-- name: GetStoreDiscoveryLocation :one
-SELECT city,address,profile_revision,revision,latitude,longitude
+SELECT city,address,profile_revision,revision,latitude,longitude,pending_latitude,pending_longitude
 FROM merchants.owner_store_discovery_locations WHERE provider_subject=$1::uuid AND store_id=$2::bigint
 `
 
@@ -341,12 +341,14 @@ type GetStoreDiscoveryLocationParams struct {
 }
 
 type GetStoreDiscoveryLocationRow struct {
-	City            string
-	Address         string
-	ProfileRevision int64
-	Revision        int64
-	Latitude        pgtype.Float8
-	Longitude       pgtype.Float8
+	City             string
+	Address          string
+	ProfileRevision  int64
+	Revision         int64
+	Latitude         pgtype.Float8
+	Longitude        pgtype.Float8
+	PendingLatitude  pgtype.Float8
+	PendingLongitude pgtype.Float8
 }
 
 func (q *Queries) GetStoreDiscoveryLocation(ctx context.Context, arg GetStoreDiscoveryLocationParams) (GetStoreDiscoveryLocationRow, error) {
@@ -359,6 +361,8 @@ func (q *Queries) GetStoreDiscoveryLocation(ctx context.Context, arg GetStoreDis
 		&i.Revision,
 		&i.Latitude,
 		&i.Longitude,
+		&i.PendingLatitude,
+		&i.PendingLongitude,
 	)
 	return i, err
 }
@@ -859,6 +863,30 @@ func (q *Queries) ReadStoreMedia(ctx context.Context, arg ReadStoreMediaParams) 
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
+}
+
+const reviewStoreDiscoveryLocation = `-- name: ReviewStoreDiscoveryLocation :one
+SELECT merchants.review_store_discovery_location($1::uuid,$2::bigint,
+ $3::bigint,$4::boolean)::bigint AS revision
+`
+
+type ReviewStoreDiscoveryLocationParams struct {
+	OperatorSubject pgtype.UUID
+	Target          int64
+	Expected        int64
+	Approve         bool
+}
+
+func (q *Queries) ReviewStoreDiscoveryLocation(ctx context.Context, arg ReviewStoreDiscoveryLocationParams) (int64, error) {
+	row := q.db.QueryRow(ctx, reviewStoreDiscoveryLocation,
+		arg.OperatorSubject,
+		arg.Target,
+		arg.Expected,
+		arg.Approve,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
 }
 
 const reviewSubmission = `-- name: ReviewSubmission :one

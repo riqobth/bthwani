@@ -12220,6 +12220,10 @@ export interface components {
             latitude: number | null;
             /** Format: double */
             longitude: number | null;
+            /** Format: double */
+            pendingLatitude?: number | null;
+            /** Format: double */
+            pendingLongitude?: number | null;
         };
         StoreDiscoveryLocationInput: {
             profileRevision: string;
