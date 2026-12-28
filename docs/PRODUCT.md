@@ -301,6 +301,23 @@ restock alert remains available through the shared notification capability.
 - A Store owner can preview central bundle capacity from component offers, counting shared stock once and excluding expired lots. Save a named draft without changing stock or price. Publish or withdraw a recipe explicitly. Customers see current component prices and can add the components together; checkout revalidates and reserves actual stock. A prepacked bundle uses a separate output stock identity and records assembly movements once. The initial assembly scope excludes tracked lots and branch stock without explicit allocation. Withdrawing a recipe preserves existing carts and orders.
 
 - Support Store stock locations, lots and expiry where needed, prioritize eligible lots nearing expiry, and keep unreceived transfers unavailable. Record expected and counted quantities, differences, reasons and approval; apply automatic approval only within authorized policy limits. For bundles, reserve and consume components once, or record assembly of prepacked stock without double counting.
+- Support Merchant reorder-point alerts (without automatic supplier purchase
+  orders), browser-printable barcode labels for approved SKUs/barcodes, and
+  classified inter-branch transfer discrepancy reasons (short, damaged, over)
+  with attributable review. Exclude multi-level bin/aisle/shelf management and
+  supplier portals/EDI from scope.
+- Support Storefront smart collections (for example newest or discounted offers),
+  campaign total budget caps that pause campaigns when exhausted, and gentle
+  promotional popups managed under Content/Promotions with immediate close,
+  accessibility and non-intrusive frequency limits.
+- Support standard CSV export of Store catalogue and order records with column
+  selection, excluding bulk export of Customer contact details.
+- Provide draft-order review/payment links that never reserve stock or money
+  before Customer confirmation and payment.
+- Enable delivery subscriptions and the prize wheel in local development with
+  explicit synthetic values for complete end-to-end verification; real
+  commercial pricing, money and legal activation remain subject to explicit
+  owner approval.
 
 - Exclude confirmed unsafe lots from sale using existing stock controls. Authorized Support can contact identifiable affected buyers when needed.
 
@@ -488,9 +505,17 @@ preserve existing commitments.
 
 - For BTHWANI delivery, automatic distribution remains the default. An authorized Merchant may choose a specific eligible, available BTHWANI Captain for an order. Show only permitted professional information and the applicable delivery cost before confirmation. The selection sends a time-limited offer for the Captain to accept or decline. Recheck eligibility and availability at acceptance and prevent conflicting assignments. On decline or expiry, allow the Merchant to select another eligible Captain or return to automatic distribution. Selection does not create Store affiliation or change financial responsibilities. Protect personal contact details and precise locations.
 
-Keep ordinary Store delivery assignments to one order per task. The approved
-manual distribution of multiple assisted global-shopping orders remains a
-separate workflow with independent custody and delivery records.
+Keep ordinary Store delivery assignments to one order per task by default.
+During peak demand, authorized Operations may assign more than one order to a
+single Captain with independent custody and delivery records for each order.
+The approved manual distribution of multiple assisted global-shopping orders
+remains a separate workflow with independent custody and delivery records.
+Support Captain shifts where configured, tied to availability and eligibility.
+Define delivery zones and tariffs with geofences (polygons or circles), expand
+automatic dispatch radius gradually when offers go unanswered, and pause
+auto-assignment for Captains with stale location presence while notifying them.
+Show an aggregated Demand Heatmap by area and time inside the Operator console
+without exposing individual Customer locations.
 
 - Store delivery can be free, fixed, distance/zone based or conditionally free within allowed settings. Platform delivery cost, the customer-facing fee and Captain earnings are distinct. Agreements identify who funds any difference. Support platform tariffs and quoted tasks with explicit acceptance. Use the same published Store for all eligible channels, and keep channel attribution unknown when it cannot be established. Market enrollment does not automatically select a fee model.
 
@@ -689,6 +714,17 @@ Cash collection, custody handover where applicable, and beneficiary settlement a
 
 - One stable person identity across contacts and independently admitted roles; Store/organization scope, employment, Captain standing and financial entitlement are distinct. Current resource owner checks authorization, revocation and readback; protect session/refresh, recovery, cross-origin handoff, account switching, storage and privacy. Prefer qualified standards and Passkeys/WebAuthn for privileged access; separate bootstrap, enrollment, authentication, recovery and grants. Do not import old identities, keys or credentials. Recipient is not purchaser or payer by default.
 - Use a single qualified ledger and authoritative product domains to achieve exact, attributable, balanced financial effects. Explicit currency/atomic units (including YER), range, rounding only by approved policy, immutable postings, linked reversals and reconstructible balances. Distinguish available/held/posted balance, cash custody, liabilities, receivables, earnings, funding, settlement and payout; no writable shadow balance. Versioned currency/terms changes retain historical meaning. Actual financial authority, independent review, activation and legal admission are distinct.
+- Support accounting period locking (no modification of closed-period postings;
+  adjust in the open period), daily provider reconciliation reporting to flag
+  discrepancies without automatic balance adjustments, and separation of
+  subscription entitlement from billing status during the disclosed grace
+  period.
+- Show fare estimate basis clearly before selecting a passenger ride offer,
+  and route Captain appeals of ratings or decisions through the shared Support
+  appeal process preserving the original decision.
+- Consolidate all settings at their owning domain without duplicate consoles.
+  The product decision audit concludes at 300 approved decisions; subsequent
+  updates arise only from verified gaps discovered during live execution.
 - Versioned Store commercial agreements: commission or subscription as supported/approved, exact bases, fees, collector, mode, currency, effective dates, consent and Finance review separate from activation. Preserve historical terms and open rights. Use configurable example rates locally. Actual rates and changes require an approved agreement. Subscription is an entitlement to supported contracted services, not identity/publication/payment authority. Keep payment allocation (wallet, cash, eligible mixed/other tender) distinct from beneficiary allocation; no duplicate credit for Store-retained proceeds. Explicit commission receivable/remittance and reconciliation where applicable.
 - Each Store has one active commercial model under the current decision, commission, subscription or explicit exemption. A hybrid requires a separate commercial decision. Distinguish permanent free access, a time-limited trial and zero commission. Show subscription services, limits, duration, renewal, cancellation, grace period and expiry effects. A paid transition requires explicit acceptance of the new terms.
 - Captain COD coverage is different from cash actually collected: verify eligible available coverage net of existing holds; atomically reserve the required cash exposure with assignment or reconcile the exact operation on unknown outcome. Store-affiliated Captains may receive cash orders under their Store's agreement without requiring BTHWANI COD coverage unless that agreement explicitly requires it. Retain custody, handover, shortage/overage and obligations until verified release/settlement. Learn from reference Ledger/FleetOps cash functionality and implement required behavior without double booking. Distinguish platform and Store-affiliated Captain proceeds and rights.
