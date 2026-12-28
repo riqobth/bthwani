@@ -1,5 +1,6 @@
 import { ServiceError, type MeasuredQuantity, type ReviewedCheckout, type Session, type VariableOffer } from '@bthwani/api-client';
 import type { Client, Commit } from '@bthwani/ui/delivery-board';
+import {useDeviceActionVerification} from '@bthwani/ui/device-action';
 import { confirmationFeedback } from '@bthwani/ui/feedback';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -60,6 +61,7 @@ export function useStoreCheckout({
  scope, owner, shop, page, canCheckout, pending, commit,
  reviewFlow, setReviewFlow, journey, previousJourneys, updateCart, onRefresh,
 }: Options) {
+ const verifyDeviceAction=useDeviceActionVerification();
  const [recentReceipt, setRecentReceipt] = useState<{ scope: string; id: number }>();
  const confirmed = recentReceipt?.scope === scope ? recentReceipt : undefined;
  const [recoveryView, setRecoveryView] = useState<{ scope: string; requestId: string | null }>();
@@ -142,12 +144,16 @@ export function useStoreCheckout({
  function reserve(body: ReviewedCheckout, reconcile = false) {
   if (!scope || !canCheckout) return;
   commit(async (client, session) => {
+   if(!reconcile&&!await verifyDeviceAction())
+    return 'لم يكتمل تحقق الجهاز. لم يُرسل الطلب.';
    // Persist before sending a reservation. No automatic write on restart.
    const journeyId = reviewFlow?.owner === scope && reviewFlow.selectedStore === body.storeId ? reviewFlow.journeyId : undefined;
    const reviewed = reconcile ? body : await client.saveCheckoutAttempt(session, body, journeyId);
    const existing = reconcile ? await client.checkoutReceipt(session, reviewed) : null;
    let saved = existing;
    if (!saved) {
+    if(reconcile&&!await verifyDeviceAction())
+     return 'لم يكتمل تحقق الجهاز. لم تُعد محاولة الدفع.';
     try { saved = await client.checkout(session, reviewed); }
     catch (error) {
      if (reconcile && error instanceof ServiceError && error.status === 409) {

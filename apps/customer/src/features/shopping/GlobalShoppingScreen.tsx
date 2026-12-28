@@ -1,3 +1,4 @@
+import {useDeviceActionVerification} from '@bthwani/ui/device-action';
 import {uuid} from 'expo';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {formatMoney,parcelQuoteTimeLabel,ServiceError,type ActiveServiceArea,type Session,type ShoppingDestinationInput,type ShoppingRequest,type ShoppingSite} from '@bthwani/api-client';
@@ -18,6 +19,7 @@ const labels:Record<string,string>={
 };
 
 export function GlobalShoppingScreen({client,session,scope,person}:{client:Client;session:Session;scope:string;person:number}){
+  const verifyDeviceAction=useDeviceActionVerification();
  const [items,setItems]=useState<ShoppingRequest[]>([]);
  const [before,setBefore]=useState<number>();
  const [previous,setPrevious]=useState<(number|undefined)[]>([]);
@@ -162,6 +164,9 @@ export function GlobalShoppingScreen({client,session,scope,person}:{client:Clien
   writing.current=true;readVersion.current++;setBusy(true);setMessage('');
   let uncertain=false;
   try{
+   if(kind==='accept'&&!await verifyDeviceAction()){
+    setMessage('لم يكتمل تحقق الجهاز. لم يُقبل العرض.');writing.current=false;setBusy(false);return;
+   }
    if(kind==='accept'&&row.quote)await client.acceptShoppingQuote(session,row.id,{revision:row.revision,quoteRevision:row.quote.revision});
    else if(kind==='cancel')await client.cancelShoppingRequest(session,row.id,row.revision);
    setMessage(kind==='accept'?'تم قبول العرض.':'تم إلغاء الطلب.');

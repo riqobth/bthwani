@@ -1,3 +1,4 @@
+import {useDeviceActionVerification} from '@bthwani/ui/device-action';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { uuid } from 'expo';
 import {
@@ -35,6 +36,7 @@ import { RideRequestForm } from './RideRequestForm';
 type PendingRide = RequestRideInput & { requestId: string };
 
 export function RidesContent({ client, session, scope }: { client: Client; session: Session; scope: string }) {
+  const verifyDeviceAction=useDeviceActionVerification();
   const [rows, setRows] = useState<Ride[] | null>(null);
   const [areaRead, setAreaRead] = useState<TransportAreaRead<ActiveServiceArea>>({ status: 'loading', areas: [] });
   const areas = areaRead.areas;
@@ -241,6 +243,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
     setError('');
     setNotice('');
     try {
+      if(!await verifyDeviceAction()){setError('لم يكتمل تحقق الجهاز. لم تُعتمد الأجرة.');return;}
       const updated = await client.approveCustomerRideFare(session, review.id, review.revision);
       if (updated.fareMinor !== review.amount || updated.fareCurrency !== review.currency) {
         throw new ServiceError(503);

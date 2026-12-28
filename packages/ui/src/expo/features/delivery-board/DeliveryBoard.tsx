@@ -8,6 +8,7 @@ import { PushDeviceRegistration, PushDeviceSettings } from '../push-devices/Push
 import { ForegroundAlertMonitor, ForegroundAlertSettings } from '../foreground-alerts/ForegroundAlerts';
 import {RecoveryEntry} from '../account-recovery/AccountRecovery';
 import { PasswordPanel } from '../account-security';
+import {CustomerDeviceActionSetting} from '../device-privacy/DeviceActionVerification';
 import {DevicePrivacyGate,DevicePrivacyProvider,DevicePrivacySetting} from '../device-privacy/DevicePrivacy';
 import { EnrollmentPanel } from '../enrollment/EnrollmentPanel';
 import type { EnrollmentRole } from '../enrollment/account-enrollment';
@@ -85,6 +86,7 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
        <Body background="surface" radius="medium" padding="lg">{empty}</Body>}
       {showAccountSecurity&&(!workspaceHeader||workspaceAccount)?<PushDeviceSettings appRole={role} client={client} session={session}/>:null}
       {showAccountSecurity&&(!workspaceHeader||workspaceAccount)?<ForegroundAlertSettings appRole={role}/>:null}
+      {role==='customer'&&showAccountSecurity&&(!workspaceHeader||workspaceAccount)?<CustomerDeviceActionSetting/>:null}
       {role==='captain'&&showAccountSecurity&&(!workspaceHeader||workspaceAccount)?<DevicePrivacySetting/>:null}
       {showAccountSecurity&&(!workspaceHeader||workspaceAccount)?<PasswordPanel key={`password:${client.context(session)}`} client={client} session={session}/>:null}
      </Stack>:null}

@@ -1,5 +1,6 @@
 import { isDefiniteWriteRejection, type Order, type Session } from '@bthwani/api-client';
 import type { ProductClient as Client } from '@bthwani/api-client';
+import {useDeviceActionVerification} from '@bthwani/ui/device-action';
 import * as SecureStore from 'expo-secure-store';
 import { uuid } from 'expo';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -32,6 +33,7 @@ const confirmed = (a: OrderAction) => a.kind === 'cancel'
 // Checkpoints survive screen changes and reloads. Only an authorized read can
 // establish the outcome of an interrupted write.
 export function useOrderActions(client: Client, session: Session, scope: string) {
+  const verifyDeviceAction=useDeviceActionVerification();
   const [commands, setCommands] = useState<OrderAction[]>([]);
   const [readbacks, setReadbacks] = useState<Record<string, Readback>>({});
   const [notice, setNotice] = useState<Notice>();
@@ -111,6 +113,12 @@ export function useOrderActions(client: Client, session: Session, scope: string)
       // A changed projection needs a fresh review. The saved command remains
       // available for explicit recovery when its original terms still apply.
       if (result !== 'retry' || !latest || order.revision !== latest.revision) return;
+      if(command.kind==='pay'&&!await verifyDeviceAction()){
+        if(!retrying)removeOrderAction(slot, scope, partition, command);
+        if(current())setNotice({text:'لم يكتمل تحقق الجهاز. لم يُرسل الدفع.',warning:true});
+        return;
+      }
+      if(!current())return;
       sent = true;
       if (command.kind === 'pay') await client.pay(session, latest, command.requestId);
       else await client.cancel(session, latest);

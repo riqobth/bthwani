@@ -1,3 +1,4 @@
+import {useDeviceActionVerification} from '@bthwani/ui/device-action';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { uuid } from 'expo';
 import {
@@ -45,6 +46,7 @@ function requiredParcelPin(latitude: string, longitude: string): { lat: number; 
 
 type PendingParcel = CreateParcelRequestInput;
 export function ParcelsContent({ client, session, scope }: { client: Client; session: Session; scope: string }) {
+  const verifyDeviceAction=useDeviceActionVerification();
   const [pending, setPending] = useState<PendingParcel>();
   const [checkpointId, setCheckpointId] = useState<string>();
   const [restoring, setRestoring] = useState(true);
@@ -306,8 +308,9 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     setBusy(true);
     setError('');
     setNotice('');
-    setQuoteReview(null);
     try {
+      if(!await verifyDeviceAction()){setError('لم يكتمل تحقق الجهاز. لم يُعتمد العرض.');return;}
+      setQuoteReview(null);
       const updated = await client.approveCustomerParcelQuote(session, row.id, row.revision);
       if (updated.quoteMinor !== row.quoteMinor || updated.quoteCurrency !== row.quoteCurrency ||
           (updated.quoteExpiresAt??null)!==(row.quoteExpiresAt??null)) throw new ServiceError(503);

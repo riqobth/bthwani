@@ -756,6 +756,14 @@ list after revocation. Recheck the bound account before writing, reject
 foreign or invalid session identifiers, and show a recovery path for an
 uncertain result.
 
+Customers may opt into device verification when confirming an order on
+supported native devices. From account security, the setting applies to order
+confirmation, payment of an existing order and acceptance of a quoted fare.
+Prompt at the point of commitment. Browsing and submitting a request for a
+quote remain available. Stop the write if verification fails or the app goes
+into the background. Web retains the existing session flow. Device verification
+is local and never replaces server authorization or financial controls.
+
 ### Order history, receipts and Store activity
 
 Customers can open their orders directly from discovery and return to their

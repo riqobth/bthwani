@@ -53,7 +53,7 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
  useEffect(()=>{
   const sub=AppState.addEventListener('change',state=>{
    // OS authentication can temporarily make the app inactive.
-   if(role==='captain'&&state==='inactive')return;
+   if(state==='inactive')return;
    if(state!=='active'){
     generation.current++;
     setRows(null);setAccount(undefined);setPassword('');showMessage('');
@@ -61,7 +61,7 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
    setVisible(state==='active');
   });
   return ()=>sub.remove();
- },[role,showMessage]);
+ },[showMessage]);
 
  // biome-ignore lint/correctness/useExhaustiveDependencies: manual refresh restarts and fences the active polling generation.
  useEffect(()=>{
