@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useState} from 'react';
-import {Alert, Button, Card, Col, Row, Select, Space, Tag, Typography} from 'antd';
+import {Alert, Button, Card, Col, Collapse, Row, Select, Space, Tag, Typography} from 'antd';
 import {Link, useSearchParams} from 'react-router';
 import {
   formatMoney, parseIntegerInput, ServiceError,
@@ -86,6 +86,11 @@ function AppearanceReference({client, session, refresh, onUnauthorized, onForbid
         <Typography.Text type="secondary">
           {result.value.publishedRevision ? `الإصدار المنشور #${result.value.publishedRevision}` : 'الإعداد الافتراضي'}
         </Typography.Text>
+        {result.value.history.length ? <Collapse size="small" items={[{
+          key:'history', label:'سجل إصدارات المظهر', children:<Space orientation="vertical" size="small">
+            {result.value.history.map(revision => <Typography.Text key={revision}>الإصدار {revision}</Typography.Text>)}
+          </Space>,
+        }]}/> : null}
         <OwnerLink to={operatorDestination('appearance-merchant')}>فتح إدارة مظهر التاجر وسجل الإصدارات</OwnerLink>
       </>}
     </Space>
@@ -187,6 +192,12 @@ function CaptainPayReference({client, session, refresh, onUnauthorized, onForbid
           <Typography.Text>{formatMoney(policy.amountMinor, policy.currency)} · الإصدار {policy.version}</Typography.Text>
           <Typography.Text type="secondary">اعتُمد في {formatProductDateTime(policy.approvedAt)}</Typography.Text>
         </Space>) : <Typography.Text type="secondary">لا توجد سياسة أجر معتمدة.</Typography.Text>}
+        {result.value.length ? <Collapse size="small" items={[{
+          key:'history', label:'أحدث إصدارات الأجر', children:<Space orientation="vertical" size="small">
+            {[...result.value].sort((a,b) => b.version-a.version).slice(0,5).map(policy =>
+              <Typography.Text key={policy.version}>الإصدار {policy.version} · {formatMoney(policy.amountMinor, policy.currency)} · {formatProductDateTime(policy.approvedAt)}</Typography.Text>)}
+          </Space>,
+        }]}/> : null}
         <OwnerLink to={operatorDestination('captain-pay')}>فتح إدارة أجور الكباتن وسجل السياسات</OwnerLink>
       </>}
     </Space>
@@ -201,6 +212,7 @@ export function PolicyCenterPanel(props: Props) {
       <Typography.Text type="secondary">راجع القواعد السارية ونطاقها، وافتح القسم المسؤول لإدارتها.</Typography.Text>
       <Button icon={<OperatorIcon name="refresh" size={17}/>} onClick={() => setRefresh(n => n + 1)}>تحديث السياسات</Button>
     </div>
+    <Typography.Text type="secondary">تظهر معلومات السريان وسجل التعديلات عند إتاحتها من القسم المسؤول.</Typography.Text>
     <Row gutter={[16, 16]}>
       <Col xs={24} xl={12}><AppearanceReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><CommissionReference {...props} refresh={refresh}/></Col>
