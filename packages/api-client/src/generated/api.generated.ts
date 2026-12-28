@@ -7755,6 +7755,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/captain-tips/{kind}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "delivery" | "ride";
+                id: number;
+            };
+            cookie?: never;
+        };
+        get: operations["GetCustomerCaptainTip"];
+        put?: never;
+        post: operations["GiveCustomerCaptainTip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -11385,6 +11404,7 @@ export interface components {
             balances: components["schemas"]["SyntheticCaptainEarningBalance"][];
             receipts: components["schemas"]["SyntheticCaptainEarningReceipt"][];
             pending: components["schemas"]["SyntheticCaptainPendingEarning"][];
+            tips: components["schemas"]["CaptainReceivedTip"][];
         };
         SyntheticCaptainPayoutInput: {
             /** Format: uuid */
@@ -14519,6 +14539,38 @@ export interface components {
             remainingBudgetUnits: number;
             syntheticOnly: boolean;
             commercialActivationPending: boolean;
+        };
+        CaptainTipContext: {
+            currency: string;
+            tip: {
+                /** Format: int64 */
+                id: number;
+                /** Format: int64 */
+                amountMinor: number;
+                currency: string;
+                /** Format: date-time */
+                createdAt: string;
+            } | null;
+        };
+        CaptainTipCreate: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            amountMinor: number;
+            currency: string;
+        };
+        CaptainReceivedTip: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "delivery" | "ride";
+            /** Format: int64 */
+            targetId: number;
+            /** Format: int64 */
+            amountMinor: number;
+            currency: string;
+            /** Format: date-time */
+            createdAt: string;
         };
     };
     responses: never;
@@ -55026,6 +55078,178 @@ export interface operations {
             /** @description Already spun or synthetic budget exhausted */
             409: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetCustomerCaptainTip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "delivery" | "ride";
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized Captain tip context */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainTipContext"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GiveCustomerCaptainTip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "delivery" | "ride";
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptainTipCreate"];
+            };
+        };
+        responses: {
+            /** @description Authorized Captain tip context */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainTipContext"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting request or closed case */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {

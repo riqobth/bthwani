@@ -388,3 +388,10 @@ SELECT finance.suspend_expired_grace_subscription(
     sqlc.arg(subscription_id)::bigint,
     sqlc.arg(expected_revision)::integer
 )::jsonb AS result;
+
+-- name: CustomerCaptainTip :one
+SELECT finance.captain_tip_context(sqlc.arg(subject)::uuid,sqlc.arg(kind)::text,sqlc.arg(target)::bigint)::jsonb AS receipt;
+
+-- name: GiveCustomerCaptainTip :one
+SELECT finance.give_captain_tip(sqlc.arg(subject)::uuid,sqlc.arg(kind)::text,sqlc.arg(target)::bigint,
+ sqlc.arg(request_id)::uuid,sqlc.arg(amount)::bigint,sqlc.arg(currency)::text)::jsonb AS receipt;

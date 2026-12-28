@@ -447,6 +447,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
               key={ride.id}
               ride={ride}
               client={client}
+              scope={scope}
               session={session}
               busy={busy}
               fareReview={fareReview}

@@ -3,6 +3,7 @@ import {AssignedVehicleLabel} from '@bthwani/ui/assigned-vehicle';
 import { Badge, Body, Button, ItemTitle, Row, Stack } from '@bthwani/ui/components';
 import { RideRating } from './RideRating';
 import { router } from 'expo-router';
+import {CustomerCaptainTip} from '../finance/CustomerCaptainTip';
 
 export type FareReview = { id: number; revision: number; amount: number; currency: string };
 export type CancelReview = { id: number; revision: number };
@@ -26,6 +27,7 @@ type Props = {
   ride: Ride;
   client: Client;
   session: Session;
+  scope: string;
   busy: boolean;
   fareReview?: FareReview;
   cancelReview?: CancelReview;
@@ -39,7 +41,7 @@ type Props = {
 };
 
 export function RideHistoryRow({
-  ride, client, session, busy, fareReview, cancelReview,
+  ride, client, session, scope, busy, fareReview, cancelReview,
   onUpdated, onDenied, onReviewFare, onApproveFare, onReviewCancel, onCancelRide, onClearError,
 }: Props) {
   return (
@@ -75,6 +77,8 @@ export function RideHistoryRow({
       {ride.status === 'completed' ? (
         <RideRating ride={ride} client={client} session={session} onUpdated={onUpdated} onDenied={onDenied} />
       ) : null}
+      {ride.status==='completed'&&ride.captainPersonId!=null&&ride.fareCurrency?
+        <CustomerCaptainTip key={scope+':ride:'+ride.id} client={client} session={session} scope={scope} kind="ride" id={ride.id}/>:null}
       {(ride.status === 'completed' || ride.status === 'cancelled') && ride.captainPersonId != null ? (
         <Button compact variant="ghost" onPress={() => router.push({pathname:'/',params:{supportRide:String(ride.id)}})}>
           الإبلاغ عن غرض مفقود

@@ -2,6 +2,7 @@ import {parseMerchantPayout,parseMerchantPayouts,parseMerchantPayoutDestinations
 import {accountingPeriodOperations} from './accounting-periods';
 import {providerReconciliationOperations} from './provider-reconciliation';
 import {serviceSubscriptionOperations} from './service-subscriptions';
+import {captainTipOperations} from './captain-tips';
 import type { ClientContext } from "../../client-context";
 import type {SyntheticTopupInput,SyntheticWalletChangeInput,SyntheticWalletChangeReview,SyntheticMerchantPayoutInput,SyntheticPayoutReview,SyntheticProvider,ReturnPaymentEvidence,SetStoreCommissionPolicyInput} from './contracts';
 import type {Session} from '../identity/contracts';
@@ -556,5 +557,6 @@ export function financeOperations(context: ClientContext) {
     ...accountingPeriodOperations(context),
     ...providerReconciliationOperations(context),
     ...serviceSubscriptionOperations(context),
+    ...captainTipOperations(context),
   };
 }

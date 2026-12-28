@@ -355,6 +355,23 @@ func (q *Queries) CreateServiceSubscription(ctx context.Context, arg CreateServi
 	return result, err
 }
 
+const customerCaptainTip = `-- name: CustomerCaptainTip :one
+SELECT finance.captain_tip_context($1::uuid,$2::text,$3::bigint)::jsonb AS receipt
+`
+
+type CustomerCaptainTipParams struct {
+	Subject pgtype.UUID
+	Kind    string
+	Target  int64
+}
+
+func (q *Queries) CustomerCaptainTip(ctx context.Context, arg CustomerCaptainTipParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, customerCaptainTip, arg.Subject, arg.Kind, arg.Target)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
 const customerCheckoutCashAvailable = `-- name: CustomerCheckoutCashAvailable :one
 SELECT coalesce(finance.customer_checkout_cash_available($1::bigint,$2::text)::integer,-1)::integer AS availability
 `
@@ -524,6 +541,34 @@ type GetOperatorCaptainEarningParams struct {
 
 func (q *Queries) GetOperatorCaptainEarning(ctx context.Context, arg GetOperatorCaptainEarningParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, getOperatorCaptainEarning, arg.Subject, arg.OrderID)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
+const giveCustomerCaptainTip = `-- name: GiveCustomerCaptainTip :one
+SELECT finance.give_captain_tip($1::uuid,$2::text,$3::bigint,
+ $4::uuid,$5::bigint,$6::text)::jsonb AS receipt
+`
+
+type GiveCustomerCaptainTipParams struct {
+	Subject   pgtype.UUID
+	Kind      string
+	Target    int64
+	RequestID pgtype.UUID
+	Amount    int64
+	Currency  string
+}
+
+func (q *Queries) GiveCustomerCaptainTip(ctx context.Context, arg GiveCustomerCaptainTipParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, giveCustomerCaptainTip,
+		arg.Subject,
+		arg.Kind,
+		arg.Target,
+		arg.RequestID,
+		arg.Amount,
+		arg.Currency,
+	)
 	var receipt []byte
 	err := row.Scan(&receipt)
 	return receipt, err

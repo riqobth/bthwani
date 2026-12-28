@@ -57,6 +57,15 @@ export function CaptainEarningsPanel({earnings,client,session}:{earnings:Earning
   </Card>)}
   <EarningLookup client={client} session={session}/>
   <Card gap="md">
+   <SectionTitle>إكراميات العملاء</SectionTitle>
+   {!earnings.tips.length?<Body color="muted">لا توجد إكراميات مسجلة بعد.</Body>:null}
+   {earnings.tips.map(tip=><Stack key={tip.id} gap="xs" padding="sm" background="tint" radius="medium">
+    <Body emphasis="strong">{formatMoney(tip.amountMinor,tip.currency)}</Body>
+    <Body>{tip.kind==='ride'?'الرحلة':'طلب التوصيل'} {tip.targetId}</Body>
+    <Body color="muted">القيد {tip.id} · {tip.createdAt}</Body>
+   </Stack>)}
+  </Card>
+  <Card gap="md">
    <SectionTitle>أحدث قيود الأرباح المؤكدة</SectionTitle>
    {!earnings.receipts.length?<Body color="muted">لا توجد قيود مؤكدة.</Body>:null}
    {earnings.receipts.map(receipt=><EarningReceipt key={receipt.entryId} receipt={receipt}/>)}

@@ -230,6 +230,7 @@ export type {FavoriteStore,FavoriteStoreSummary,FavoriteStorePage} from "./domai
 export { deliveryCodePayload, scannedDeliveryCode } from './domains/fulfillment/delivery-code-validation';
 
 export { formatMoney,formatComparisonPrice,parseMoneyInput,moneyInputText } from "./domains/finance/money-display";
+export type {CaptainTipKind,CaptainTipContext} from "./domains/finance/captain-tips";
 
 export { isNonNilUuid } from './validation/primitives';
 export {validPurchaseOrderInput} from './domains/inventory/stock-validation';

@@ -12,6 +12,7 @@ import {LiveDeliveryLocation} from './LiveDeliveryLocation';
 import {ReorderButton} from './ReorderReview';
 import type {CartDraftBook} from '../cart/useCartDraftBook';
 import { CustomerOrder } from './CustomerOrder';
+import {CustomerCaptainTip} from '../finance/CustomerCaptainTip';
 import {useOrderActions} from './useOrderActions';
 import {OrderActionRecovery} from './OrderActionRecovery';
 
@@ -115,6 +116,8 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
   {page?.items.map(order=><Stack key={order.id} gap="xs" testID={`customer-history-order-${order.id}`}>
    <CustomerOrder key={`${order.revision}:${order.paymentStatus}`} order={order} send={send} busy={busy||actions.busy}
     actionPending={!actions.ready||actions.commands.some(a=>a.orderId===order.id)} onAction={actions.start}/>
+   {scope&&order.status==='completed'&&order.deliveryStatus==='delivered'?
+    <CustomerCaptainTip key={scope+':delivery:'+order.id} client={client} session={session} scope={scope} kind="delivery" id={order.id}/>:null}
    {order.status==='ready'&&['authorized','picked_up'].includes(order.deliveryStatus??'')?
     <LiveDeliveryLocation client={client} session={session} id={order.id}/>:null}
    <OrderConversation client={client} session={session} orderId={order.id} canSend={!actions.busy&&['pending','accepted','ready'].includes(order.status)}/>

@@ -8,7 +8,8 @@ export type CaptainPayPolicyInput={requestId:string;currency:string;amountMinor:
 export type CaptainPendingEarning={orderId:number;assignmentRevision:number;currency:string;amountMinor:number;policyVersion:number};
 export type CaptainEarningReceipt=CaptainPendingEarning & {entryId:number;confirmedAt:string};
 export type OperatorCaptainEarningReceipt=CaptainEarningReceipt & {captainId:number};
-export type CaptainEarnings={balances:{currency:string;confirmedMinor:number;codReservedMinor:number;availableMinor:number}[];receipts:CaptainEarningReceipt[];pending:CaptainPendingEarning[]};
+export type CaptainReceivedTip={id:number;kind:'delivery'|'ride';targetId:number;amountMinor:number;currency:string;createdAt:string};
+export type CaptainEarnings={balances:{currency:string;confirmedMinor:number;codReservedMinor:number;availableMinor:number}[];receipts:CaptainEarningReceipt[];pending:CaptainPendingEarning[];tips:CaptainReceivedTip[]};
 
 const invalid=():never=>{throw new ServiceError(503)};
 const object=(v:unknown):v is Record<string,unknown>=>record(v)&&!Array.isArray(v);
@@ -32,7 +33,7 @@ function array<T>(v:unknown,parse:(item:unknown)=>T):T[]{
  return v.map(parse);
 }
 function earnings(v:unknown):CaptainEarnings{
- if(!object(v)||Object.keys(v).length!==3)return invalid();
+ if(!object(v)||Object.keys(v).length!==4)return invalid();
  const balances=array(v.balances,b=>{
   if(!object(b)||Object.keys(b).length!==4||!validCurrencyCode(b.currency)||!nonnegativeMinor(b.confirmedMinor)||
    !nonnegativeMinor(b.codReservedMinor)||!nonnegativeMinor(b.availableMinor)||b.codReservedMinor>b.confirmedMinor||
@@ -44,7 +45,13 @@ function earnings(v:unknown):CaptainEarnings{
  const pending=array(v.pending,r=>earning(r,'pending'));
  if(new Set(receipts.map(r=>r.orderId)).size!==receipts.length||new Set(pending.map(r=>r.orderId)).size!==pending.length||
   pending.some(p=>receipts.some(r=>r.orderId===p.orderId)))return invalid();
- return {balances,receipts,pending};
+ const tips=array(v.tips,t=>{
+  if(!object(t)||Object.keys(t).length!==6||!storeId(t.id)||!storeId(t.targetId)||!storeId(t.amountMinor)||
+   !validCurrencyCode(t.currency)||!isTimestamp(t.createdAt)||(t.kind!=='delivery'&&t.kind!=='ride'))return invalid();
+  return t as CaptainReceivedTip;
+ });
+ if(new Set(tips.map(t=>t.id)).size!==tips.length||new Set(tips.map(t=>t.kind+':'+t.targetId)).size!==tips.length)return invalid();
+ return {balances,receipts,pending,tips};
 }
 export function captainEarningsOperations({api,headers,writeHeaders,bounded}:ClientContext){
  return {

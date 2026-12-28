@@ -505,17 +505,19 @@ def ensure_shared(selected_roles):
     market_marker = state / "market.initialized"
     initialize_market = market_enabled and not market_marker.exists()
     account_roles = set(selected_roles)
-    if args.delivery_demo or args.shift_demo or initialize_market:
+    if args.delivery_demo or args.shift_demo or args.tip_demo or initialize_market:
         account_roles.update(("merchant", "customer", "captain"))
-    if initialize_market or args.shift_demo:
+    if initialize_market or args.shift_demo or args.tip_demo:
         account_roles.add("operator")
     if args.wallet_demo:
         account_roles.add("operator")
     subjects = provision_accounts(account_roles, state, keys["password"], register, execute_seed_sql)
-    if args.delivery_demo or args.shift_demo or initialize_market:
+    if args.delivery_demo or args.shift_demo or args.tip_demo or initialize_market:
         delivery_demo({role: subjects[role] for role in ("customer", "captain")})
     if args.shift_demo:
         execute_seed_sql(Path("infra/dev/captain-shift-demo.sql").read_text())
+    if args.tip_demo:
+        execute_seed_sql(Path("infra/dev/captain-tip-demo.sql").read_text())
     if initialize_market:
         execute_seed_sql(Path("infra/dev/market-demo.sql").read_text())
     payment_tokens = json.loads((state / "synthetic-payment-tokens.json").read_text())
@@ -651,6 +653,7 @@ market_options.add_argument("--no-market", action="store_true", help="Skip marke
 parser.add_argument("--wallet-demo", action="store_true", help="Seed local synthetic Customer wallet transfers")
 parser.add_argument("--delivery-demo", action="store_true", help="Seed a synthetic paid order for the Customer and Captain previews")
 parser.add_argument("--shift-demo", action="store_true", help="Prepare a synthetic active Captain shift and its delivery scenario")
+parser.add_argument("--tip-demo", action="store_true", help="Prepare completed synthetic delivery and ride tip journeys")
 args = parser.parse_args()
 if args.action == "reset" and args.services:
     parser.error("reset accepts a profile, without service names")
@@ -664,6 +667,8 @@ if args.delivery_demo and args.action != "up":
     parser.error("--delivery-demo requires up")
 if args.shift_demo and args.action != "up":
     parser.error("--shift-demo requires up")
+if args.tip_demo and args.action != "up":
+    parser.error("--tip-demo requires up")
 if args.action == "up":
     if not args.services:
         selected_roles = ["customer"]

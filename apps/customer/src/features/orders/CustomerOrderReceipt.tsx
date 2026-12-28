@@ -7,6 +7,7 @@ import { OrderStoreRatingPanel } from '../stores/StoreRating';
 import {ReorderButton} from './ReorderReview';
 import type {CartDraftBook} from '../cart/useCartDraftBook';
 import { CustomerOrderSummary } from './CustomerOrder';
+import {CustomerCaptainTip} from '../finance/CustomerCaptainTip';
 import {OrderConversation} from '@bthwani/ui/order-conversation';
 import {CustomerArrivalNotice} from '@bthwani/ui/delivery-arrival';
 import {LiveDeliveryLocation} from './LiveDeliveryLocation';
@@ -72,6 +73,8 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,book}:{raw
     !entry||entry==='missing'?<Banner tone="info" role="status">هذا الطلب غير متاح لهذا الحساب.</Banner>:
     <>
      <CustomerOrderSummary order={entry} showPrices/>
+     {reader.scope&&entry.status==='completed'&&entry.deliveryStatus==='delivered'?
+      <CustomerCaptainTip key={reader.scope+':delivery:'+entry.id} client={reader.client} session={reader.session} scope={reader.scope} kind="delivery" id={entry.id}/>:null}
      {entry.status==='ready'&&entry.deliveryStatus==='picked_up'?
       <CustomerArrivalNotice client={reader.client} session={reader.session} id={entry.id}/>:null}
      <ReceiptDownload order={entry}/>

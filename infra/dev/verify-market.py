@@ -109,6 +109,11 @@ def main():
             sql(delivery)
             if sql("SELECT marketplace_consent FROM merchants.store_drafts WHERE original_name='مخبز التجربة';") != "f":
                 raise AssertionError("Delivery replay restored revoked consent")
+            tips = (ROOT / "infra/dev/captain-tip-demo.sql").read_text()
+            sql(tips)
+            sql(tips)
+            if sql("SELECT count(*) FROM mobility.rides WHERE customer_person_id=7101 AND status='completed';") != "1":
+                raise AssertionError("Tip scenario did not retain one completed ride")
             shifts = (ROOT / "infra/dev/captain-shift-demo.sql").read_text()
             sql(shifts)
             sql(f"""DO $$ DECLARE s bigint; r integer; BEGIN

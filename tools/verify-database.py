@@ -454,6 +454,23 @@ def main():
             sql((ROOT / "backend/internal/modules/support/testdata/passenger_ride_case_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_shift_assignment_verify.sql").read_text(), "refund_check")
 
+            # Competing retries must produce one balanced tip, including across connections.
+            sql("CREATE DATABASE tip_check TEMPLATE refund_check;")
+            sql((ROOT / "backend/internal/modules/finance/testdata/captain_tip_fixture.sql").read_text(), "tip_check")
+            sql((ROOT / "backend/internal/modules/finance/testdata/captain_tip_verify.sql").read_text(), "tip_check")
+            tip_barrier = Barrier(2)
+            def compete_tip(_index):
+                tip_barrier.wait(timeout=15)
+                return json.loads(sql(
+                    "SET ROLE scope_runtime; SELECT finance.give_captain_tip("
+                    "'00000000-0000-4000-8000-000000918001','ride',918011,"
+                    "'00000000-0000-4000-8000-000000918023',300,'YER')::text;", "tip_check"))
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                tip_results = list(pool.map(compete_tip, [1, 2]))
+            if tip_results[0] != tip_results[1] or sql(
+                "SELECT count(*) FROM finance.captain_tips WHERE ride_id=918011;", "tip_check") != "1":
+                raise RuntimeError("Concurrent Captain tip was duplicated")
+
             # Independent connections race to expand the same delivery search ring.
             sql("CREATE DATABASE ring_check TEMPLATE refund_check;")
             sql(
