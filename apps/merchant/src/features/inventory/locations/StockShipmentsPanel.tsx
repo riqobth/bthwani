@@ -1,12 +1,14 @@
 import type { ShipmentActions } from '../contracts';
 import { useProductDateTime } from '@bthwani/ui/date-time';
-import { parseIntegerInput, ServiceError, validStockShipmentInput, type StockShipment, type StockShipmentEvent, type StockShipmentInput, type StockLocationBalances, type ShipmentExpiryReview, type ShipmentLotPage } from '@bthwani/api-client';
+import { parseIntegerInput, ServiceError, validReportShipmentDiscrepancyInput, validReviewShipmentDiscrepancyInput, validStockShipmentInput, type ReportStockShipmentDiscrepancyInput, type StockShipment, type StockShipmentDiscrepancy, type StockShipmentDiscrepancyKind, type StockShipmentDiscrepancyStatus, type StockShipmentEvent, type StockShipmentInput, type StockLocationBalances, type ShipmentExpiryReview, type ShipmentLotPage } from '@bthwani/api-client';
 import { Banner, Body, Button, Card, Field, Stack } from '@bthwani/ui/components';
 import { useRef, useState } from 'react';
 import { merchantRequestId, supportsMerchantRequestId } from '../../../commands/request-id';
 
 type Action=StockShipmentInput['action'];
 const labels:Record<Action,string>={dispatch:'إرسال إلى الفرع',receive:'تسجيل وصول',return:'إرجاع إلى الرصيد المركزي',loss:'تسجيل فرق مفقود'};
+const discrepancyKindLabels:Record<StockShipmentDiscrepancyKind,string>={short:'ناقص',damaged:'تالف',over:'زائد'};
+const discrepancyStatusLabels:Record<StockShipmentDiscrepancyStatus,string>={pending_review:'بانتظار المراجعة',approved:'معتمد',rejected:'مرفوض'};
 export function StockShipmentsPanel({storeId,itemId,stockId,unit,actions,locations,busy}:{
  storeId:number;itemId:number;stockId:string;unit:string;actions:ShipmentActions;
  locations:{read:(itemId:number)=>Promise<StockLocationBalances>};busy:boolean;
@@ -21,6 +23,14 @@ export function StockShipmentsPanel({storeId,itemId,stockId,unit,actions,locatio
  const lotGeneration=useRef(0);
  const [lotPage,setLotPage]=useState<ShipmentLotPage|null>(null);
  const [allocation,setAllocation]=useState<string|null>(null);
+ const [discrepancyPage,setDiscrepancyPage]=useState<{shipmentId:string;items:StockShipmentDiscrepancy[];more:boolean}|null>(null);
+ const [reportShipment,setReportShipment]=useState<string|null>(null);
+ const [reportKind,setReportKind]=useState<StockShipmentDiscrepancyKind>('short');
+ const [reportQty,setReportQty]=useState('');
+ const [reportReason,setReportReason]=useState('');
+ const [reportReview,setReportReview]=useState(false);
+ const [reviewTarget,setReviewTarget]=useState<{shipmentId:string;discrepancyId:string;decision:'approve'|'reject'}|null>(null);
+ const [reviewNote,setReviewNote]=useState('');
  const chosenLot=lotPage?.lots.find(l=>l.lotId===allocation);
  const [review,setReview]=useState(false),[message,setMessage]=useState(''),[running,setRunning]=useState(false);
  const lock=useRef(false);
@@ -60,6 +70,60 @@ export function StockShipmentsPanel({storeId,itemId,stockId,unit,actions,locatio
    const page=await actions.events(itemId,id,before);
    setEventPage(previous=>({shipmentId:id,events:before&&previous?.shipmentId===id?[...previous.events,...page]:page,more:page.length===100}));
   }catch{setMessage('تعذر تحميل سجل حركة الشحنة. أعد المحاولة.')}
+ }
+ async function loadDiscrepancies(id:string,before?:string){
+  try{
+   const page=await actions.discrepancies(itemId,id,before);
+   setDiscrepancyPage(previous=>({shipmentId:id,items:before&&previous?.shipmentId===id?[...previous.items,...page]:page,more:page.length===100}));
+  }catch{setMessage('تعذر تحميل فروقات الشحنة. أعد المحاولة.')}
+ }
+ async function openDiscrepancyReport(id:string){
+  setReportShipment(id);setReportKind('short');setReportQty('');setReportReason('');setReportReview(false);setMessage('');
+  await Promise.all([loadDiscrepancies(id),lots(id)]);
+ }
+ async function submitDiscrepancyReport(){
+  if(lock.current||busy||!reportShipment||!supportsMerchantRequestId())return;
+  const qty=parseIntegerInput(reportQty,1,2147483647);
+  const reason=reportReason.trim();
+  if(qty===null||!reason)return;
+  const input:ReportStockShipmentDiscrepancyInput={
+   requestId:merchantRequestId(),
+   kind:reportKind,
+   quantity:qty,
+   reason,
+   ...(reportKind==='over'?{}:allocation==='untracked'?{untracked:true}:allocation?{lotId:allocation}:{}),
+  };
+  if(!validReportShipmentDiscrepancyInput(input)){
+   setMessage('راجع نوع الفرق والكمية والسبب.');
+   return;
+  }
+  lock.current=true;setRunning(true);setReportReview(false);setMessage('');
+  try{
+   await actions.reportDiscrepancy(itemId,reportShipment,input);
+   setReportQty('');setReportReason('');setMessage('سُجّل بلاغ الفرق وهو بانتظار المراجعة.');
+   await loadDiscrepancies(reportShipment);
+  }catch(e){
+   setMessage(e instanceof ServiceError&&[400,409].includes(e.status)?'لم يُقبل بلاغ الفرق. حدّث الشحنات وراجع الكمية أو الدفعة.':'تعذر تسجيل بلاغ الفرق. أعد المحاولة.');
+  }finally{lock.current=false;setRunning(false)}
+ }
+ async function submitDiscrepancyReview(){
+  if(lock.current||busy||!reviewTarget||!supportsMerchantRequestId())return;
+  const note=reviewNote.trim();
+  const input={requestId:merchantRequestId(),decision:reviewTarget.decision,reviewNote:note};
+  if(!validReviewShipmentDiscrepancyInput(input)){
+   setMessage('أدخل ملاحظة مراجعة واضحة.');
+   return;
+  }
+  lock.current=true;setRunning(true);setMessage('');
+  const target=reviewTarget;
+  try{
+   await actions.reviewDiscrepancy(itemId,target.shipmentId,target.discrepancyId,input);
+   setReviewTarget(null);setReviewNote('');
+   setMessage(target.decision==='approve'?'اعتُمد الفرق وحُدّثت الأرصدة.':'رُفض الفرق وبقيت الأرصدة دون تغيير.');
+   await Promise.all([loadDiscrepancies(target.shipmentId),load()]);
+  }catch(e){
+   setMessage(e instanceof ServiceError&&[400,409].includes(e.status)?'تعذر تنفيذ المراجعة. حدّث الفروقات وتحقق من الحالة.':'تعذر تأكيد المراجعة. أعد المحاولة.');
+  }finally{lock.current=false;setRunning(false)}
  }
  async function expiry(id:string,after?:string){
   const generation=++expiryGeneration.current;
@@ -121,6 +185,50 @@ export function StockShipmentsPanel({storeId,itemId,stockId,unit,actions,locatio
     <Body>{row.reference} · متبقٍ في الطريق {remaining} {row.unit}</Body>
     <Body>وصل {row.received} · أُعيد {row.returned} · فرق {row.lost}</Body>
     <Button variant="ghost" disabled={busy||running} onPress={()=>history(row.id)}>سجل الشحنة</Button>
+    <Button variant="ghost" disabled={busy||running} onPress={()=>void loadDiscrepancies(row.id)}>فروقات الشحنة</Button>
+    <Button variant="ghost" disabled={blocked} onPress={()=>void openDiscrepancyReport(row.id)}>تسجيل فرق نقل</Button>
+    {discrepancyPage?.shipmentId===row.id?<Stack gap="xs" testID={`shipment-discrepancies-${row.id}`}>
+     {discrepancyPage.items.length===0?<Body role="status">لا توجد فروقات مسجلة لهذه الشحنة.</Body>:null}
+     {discrepancyPage.items.map(d=><Stack key={d.id} gap="xs">
+      <Body emphasis="strong">{discrepancyKindLabels[d.kind]} · {d.quantity} {row.unit} · {discrepancyStatusLabels[d.status]}</Body>
+      <Body>السبب: {d.reason}</Body>
+      <Body>المبلّغ: {d.reportedBy} · {formatDate(d.reportedAt)}</Body>
+      {d.reviewedBy&&d.reviewedAt?<Body>المراجع: {d.reviewedBy} · {formatDate(d.reviewedAt)}{d.reviewNote?` · ${d.reviewNote}`:''}</Body>:null}
+      {d.status==='pending_review'&&!blocked?<Stack gap="xs">
+       <Button variant="ghost" onPress={()=>{setReviewTarget({shipmentId:row.id,discrepancyId:d.id,decision:'approve'});setReviewNote('')}}>اعتماد الفرق</Button>
+       <Button variant="ghost" onPress={()=>{setReviewTarget({shipmentId:row.id,discrepancyId:d.id,decision:'reject'});setReviewNote('')}}>رفض الفرق</Button>
+      </Stack>:null}
+      {reviewTarget?.discrepancyId===d.id?<Stack gap="xs">
+       <Body>{reviewTarget.decision==='approve'?'تأكيد اعتماد الفرق':'تأكيد رفض الفرق'}</Body>
+       <Field aria-label="ملاحظة مراجعة الفرق" value={reviewNote} onChangeText={setReviewNote}/>
+       <Button disabled={blocked||!reviewNote.trim()} onPress={()=>void submitDiscrepancyReview()}>تأكيد القرار</Button>
+       <Button variant="ghost" onPress={()=>{setReviewTarget(null);setReviewNote('')}}>إلغاء</Button>
+      </Stack>:null}
+     </Stack>)}
+     {discrepancyPage.more?<Button variant="ghost" onPress={()=>void loadDiscrepancies(row.id,discrepancyPage.items.at(-1)?.id)}>فروقات أقدم</Button>:null}
+    </Stack>:null}
+    {reportShipment===row.id&&!blocked?<Stack gap="xs" testID={`shipment-discrepancy-form-${row.id}`}>
+     <Body emphasis="strong">تسجيل فرق نقل · {row.reference}</Body>
+     <Stack gap="xs">
+      {(['short','damaged','over'] as const).map(k=><Button key={k} variant={reportKind===k?'primary':'ghost'}
+       onPress={()=>{setReportKind(k);setReportReview(false)}}>{discrepancyKindLabels[k]}</Button>)}
+     </Stack>
+     {reportKind!=='over'&&lotPage?.shipmentId===row.id?<>
+      <Body>اختر الدفعة المتأثرة (عند تعدد الدفعات).</Body>
+      {lotPage.lots.map(l=><Button key={l.lotId} variant={allocation===l.lotId?'primary':'ghost'}
+       onPress={()=>{setAllocation(l.lotId);setReportReview(false)}}>{l.code} · {l.quantity} {l.unit}</Button>)}
+      {lotPage.untracked>0?<Button variant={allocation==='untracked'?'primary':'ghost'}
+       onPress={()=>{setAllocation('untracked');setReportReview(false)}}>غير متتبع · {lotPage.untracked} {unit}</Button>:null}
+     </>:null}
+     <Field aria-label="كمية الفرق" keyboardType="numeric" value={reportQty} onChangeText={v=>{setReportQty(v);setReportReview(false)}}/>
+     <Field aria-label="سبب الفرق" value={reportReason} onChangeText={v=>{setReportReason(v);setReportReview(false)}}/>
+     {reportReview?<Stack gap="xs">
+      <Body>{discrepancyKindLabels[reportKind]} · {reportQty} {row.unit} · {reportReason.trim()}؟</Body>
+      <Button disabled={blocked} onPress={()=>void submitDiscrepancyReport()}>تأكيد تسجيل الفرق</Button>
+      <Button variant="ghost" onPress={()=>setReportReview(false)}>رجوع</Button>
+     </Stack>:<Button disabled={blocked||parseIntegerInput(reportQty,1,2147483647)===null||!reportReason.trim()} onPress={()=>setReportReview(true)}>مراجعة بلاغ الفرق</Button>}
+     <Button variant="ghost" onPress={()=>{setReportShipment(null);setReportReview(false)}}>إغلاق</Button>
+    </Stack>:null}
     {remaining>0?<Button variant="ghost" disabled={busy||running} onPress={()=>void expiry(row.id)}>مراجعة صلاحية الشحنة</Button>:null}
     {expiryPage?.shipmentId===row.id?<>
      {expiryPage.lots.length===0?<Body role="status">لا توجد دفعات مسجلة منتهية في الطريق.</Body>:null}

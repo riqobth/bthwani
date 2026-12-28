@@ -422,6 +422,50 @@ def main():
             sql((ROOT / "backend/internal/modules/catalog/testdata/offer_allergens_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/barcode_labels_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/inventory/testdata/reorder_alerts_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/inventory/testdata/shipment_discrepancies_verify.sql").read_text(), "refund_check")
+
+            # Independent connections race to review the same shipment discrepancy.
+            sql("CREATE DATABASE discrepancy_check TEMPLATE refund_check;")
+            disc_actor = "00000000-0000-4000-8000-000000902002"
+            disc_root = "00000000-0000-4000-8000-000000902006"
+            disc_branch = "00000000-0000-4000-8000-000000906090"
+            disc_ship = "00000000-0000-4000-8000-000000906900"
+            disc_id = "00000000-0000-4000-8000-000000906901"
+            sql(
+                f"INSERT INTO identity.identity_links(provider_subject, person_id) VALUES('{disc_actor}', 902002);"
+                "INSERT INTO identity.store_access_grants(person_id, store_id) VALUES(902002, 902002);"
+                f"INSERT INTO merchants.store_branches(store_id, id, name, address, service_area_id, enabled) VALUES(902002, '{disc_branch}', 'Race Branch', 'Address', 902002, true);"
+                f"UPDATE inventory.stock SET available_qty = 20 WHERE id = '{disc_root}';",
+                "discrepancy_check",
+            )
+            race_ship = sql(
+                f"SELECT inventory.record_stock_shipment_lot('{disc_actor}', 902002, 902002, '{disc_ship}', NULL, '{disc_root}', '{disc_branch}', 'dispatch', 10, 'RACE-SHIP-1', NULL, false);",
+                "discrepancy_check",
+            )
+            race_report = sql(
+                f"SELECT inventory.report_shipment_discrepancy('{disc_actor}', 902002, 902002, '{disc_ship}', '{disc_id}', 'damaged', 2, 'Race damage', NULL, true);",
+                "discrepancy_check",
+            )
+            if not race_ship.startswith("{") or not race_report.startswith("{"):
+                raise RuntimeError(f"Discrepancy race setup failed: ship={race_ship} report={race_report}")
+            def compete_discrepancy_review(args):
+                req_key, decision = args
+                disc_barrier.wait(timeout=15)
+                return sql(
+                    f"SELECT inventory.review_shipment_discrepancy('{disc_actor}', 902002, 902002, '{disc_ship}', '{disc_id}', '{req_key}', '{decision}', 'Race review');",
+                    "discrepancy_check",
+                )
+            disc_barrier = Barrier(2)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                disc_results = list(pool.map(compete_discrepancy_review, [
+                    ("00000000-0000-4000-8000-000000906911", "approve"),
+                    ("00000000-0000-4000-8000-000000906912", "reject"),
+                ]))
+            conflicts = sum(1 for res in disc_results if res == "409")
+            winners = [res for res in disc_results if res.startswith("{")]
+            if conflicts != 1 or len(winners) != 1:
+                raise RuntimeError(f"Concurrent discrepancy review race failed: {disc_results}")
+            sql("DROP DATABASE discrepancy_check;")
 
             # Independent connections compete for the same report and review.
             sql("CREATE DATABASE product_report_check TEMPLATE refund_check;")

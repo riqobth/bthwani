@@ -527,6 +527,32 @@ func (q *Queries) GetOwnerStockReservations(ctx context.Context, arg GetOwnerSto
 	return page, err
 }
 
+const listShipmentDiscrepancies = `-- name: ListShipmentDiscrepancies :one
+SELECT inventory.list_shipment_discrepancies($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid)::jsonb AS result
+`
+
+type ListShipmentDiscrepanciesParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	Shipment    pgtype.UUID
+	BeforeID    pgtype.UUID
+}
+
+func (q *Queries) ListShipmentDiscrepancies(ctx context.Context, arg ListShipmentDiscrepanciesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listShipmentDiscrepancies,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.Shipment,
+		arg.BeforeID,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const measuredPurchasePage = `-- name: MeasuredPurchasePage :one
 SELECT inventory.measured_purchase_page($1::uuid,$2::bigint,
  $3::bigint,$4::text,$5::text,
@@ -1341,6 +1367,77 @@ type ReplenishmentEvidenceParams struct {
 
 func (q *Queries) ReplenishmentEvidence(ctx context.Context, arg ReplenishmentEvidenceParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, replenishmentEvidence, arg.Subject, arg.TargetStore, arg.TargetOffer)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const reportShipmentDiscrepancy = `-- name: ReportShipmentDiscrepancy :one
+SELECT inventory.report_shipment_discrepancy($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid,
+ $6::text,$7::integer,$8::text,
+ $9::uuid,$10::boolean)::jsonb AS result
+`
+
+type ReportShipmentDiscrepancyParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	Shipment    pgtype.UUID
+	RequestKey  pgtype.UUID
+	Kind        string
+	Units       int32
+	Reason      string
+	Lot         pgtype.UUID
+	Untracked   bool
+}
+
+func (q *Queries) ReportShipmentDiscrepancy(ctx context.Context, arg ReportShipmentDiscrepancyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, reportShipmentDiscrepancy,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.Shipment,
+		arg.RequestKey,
+		arg.Kind,
+		arg.Units,
+		arg.Reason,
+		arg.Lot,
+		arg.Untracked,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const reviewShipmentDiscrepancy = `-- name: ReviewShipmentDiscrepancy :one
+SELECT inventory.review_shipment_discrepancy($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid,
+ $6::uuid,$7::text,$8::text)::jsonb AS result
+`
+
+type ReviewShipmentDiscrepancyParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	TargetOffer   int64
+	Shipment      pgtype.UUID
+	DiscrepancyID pgtype.UUID
+	RequestKey    pgtype.UUID
+	Decision      string
+	ReviewNote    string
+}
+
+func (q *Queries) ReviewShipmentDiscrepancy(ctx context.Context, arg ReviewShipmentDiscrepancyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, reviewShipmentDiscrepancy,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.Shipment,
+		arg.DiscrepancyID,
+		arg.RequestKey,
+		arg.Decision,
+		arg.ReviewNote,
+	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

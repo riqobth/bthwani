@@ -1,4 +1,6 @@
 export type {ReorderLocation,ReorderLocations,ReorderThresholdState,SetReorderThresholdInput,ReorderAlert,ReorderAlertPage} from './domains/inventory/reorder-alerts';
+export type {StockShipmentDiscrepancy,StockShipmentDiscrepancyKind,StockShipmentDiscrepancyStatus,ReportStockShipmentDiscrepancyInput,ReviewStockShipmentDiscrepancyInput} from './domains/inventory/shipment-discrepancies';
+export {validReportShipmentDiscrepancyInput,validReviewShipmentDiscrepancyInput} from './domains/inventory/shipment-discrepancies';
 export {type CatalogOfferIdentity,parseCatalogOfferIdentity,sameCatalogOfferIdentity} from './domains/catalog/offer-identity';
 export type {OwnerBarcodeLabel} from './domains/catalog/gtin';
 import {offerAllergenOperations} from './domains/catalog/offer-allergens';

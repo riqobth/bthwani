@@ -1,0 +1,144 @@
+{
+  "info": {
+    "name": "BTHWANI Shipment Discrepancies (#282)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:18080" },
+    { "key": "storeId", "value": "1" },
+    { "key": "itemId", "value": "1" },
+    { "key": "shipmentId", "value": "00000000-0000-4000-8000-000000000001" },
+    { "key": "discrepancyId", "value": "00000000-0000-4000-8000-000000000101" },
+    { "key": "reviewRequestId", "value": "00000000-0000-4000-8000-000000000201" },
+    { "key": "sessionCookie", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Unauthenticated list denied",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/stock/shipments/{{shipmentId}}/discrepancies"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('anonymous read returns 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Report damaged discrepancy",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Cookie", "value": "{{sessionCookie}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\":\"{{discrepancyId}}\",\"kind\":\"damaged\",\"quantity\":1,\"reason\":\"تلف كرتون أثناء النقل\"}"
+        },
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/stock/shipments/{{shipmentId}}/discrepancies"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('report returns 201', () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.test('pending damaged shape', () => {",
+              "  pm.expect(body.kind).to.eql('damaged');",
+              "  pm.expect(body.status).to.eql('pending_review');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay identical report",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Cookie", "value": "{{sessionCookie}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\":\"{{discrepancyId}}\",\"kind\":\"damaged\",\"quantity\":1,\"reason\":\"تلف كرتون أثناء النقل\"}"
+        },
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/stock/shipments/{{shipmentId}}/discrepancies"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('replay returns 201 with same id', () => {",
+              "  pm.response.to.have.status(201);",
+              "  pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('discrepancyId'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Approve discrepancy",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Cookie", "value": "{{sessionCookie}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\":\"{{reviewRequestId}}\",\"decision\":\"approve\",\"reviewNote\":\"اعتماد بعد المعاينة\"}"
+        },
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/stock/shipments/{{shipmentId}}/discrepancies/{{discrepancyId}}/review"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('review returns 200 approved', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().status).to.eql('approved');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List discrepancies",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Cookie", "value": "{{sessionCookie}}" }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/stock/shipments/{{shipmentId}}/discrepancies"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('list returns 200 array', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json()).to.be.an('array');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
