@@ -17,6 +17,7 @@ import { PurchaseBatchesPanel } from '../inventory/purchases/PurchaseBatchesPane
 import { PurchaseLotSearch } from '../inventory/purchases/PurchaseLotSearch';
 
 import { GTINLookup, type GTINAccess } from './identity/GTINLookup';
+import { BarcodeLabel } from './identity/BarcodeLabel';
 import { OfferEditForm, type OfferUpdateOutcome } from './offers/OfferEditForm';
 import { CataloguePicker } from './identity/CataloguePicker';
 import { MeasuredOfferManager } from './offers/MeasuredOfferManager';
@@ -207,6 +208,7 @@ export function CatalogPanel({ items, gtinAccess, busy, creationBlocked, detail,
         {item.available ? 'إيقاف' : 'تفعيل'}
        </Button>
       </Stack>:null}
+      {actionsId===item.id?<BarcodeLabel key={`${gtinAccess.storeId}:${item.id}`} item={item} access={gtinAccess}/>:null}
      </Card>
      </View>
      );
