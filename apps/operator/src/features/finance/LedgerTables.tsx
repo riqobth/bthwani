@@ -33,6 +33,7 @@ const REF_LABELS: Record<LedgerEntrySummary['referenceType'], { text: string; co
   payout_settle: { text: 'تسوية سحب المستحقات', color: 'success' },
   captain_earn: { text: 'استحقاق الكابتن', color: 'success' },
   order_refund: { text: 'استرداد الطلب', color: 'warning' },
+  period_adjustment: { text: 'تسوية فترة', color: 'processing' },
 };
 
 export function LedgerTables({accounts,entries,loading,onReconcile,onEntryReconcile}:{accounts:LedgerAccount[];entries:LedgerEntrySummary[];loading:boolean;onReconcile:(id:number)=>void;onEntryReconcile:(id:number)=>void}){

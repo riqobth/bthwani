@@ -4,7 +4,7 @@ import type {SyntheticWalletChangeReceipt,SyntheticProvider,SyntheticTopupReceip
 import { record,storeId,trimmedText,isNonNilUuid,nonnegativeMinor } from '../../validation/primitives';
 import type {SyntheticMerchantWalletChangeReceipt,StoreCommissionPolicy} from './contracts';
 
-const ledgerReferenceTypes=new Set(['topup','order_hold','order_release','order_settle','cod_collect','cod_handover','payout_hold','payout_release','payout_settle','captain_earn','order_refund']);
+const ledgerReferenceTypes=new Set(['topup','order_hold','order_release','order_settle','cod_collect','cod_handover','payout_hold','payout_release','payout_settle','captain_earn','order_refund','period_adjustment']);
 export function parseLedgerEntrySummary(value:unknown):LedgerEntrySummary{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==5||
   !storeId(value.entryId)||

@@ -1,4 +1,6 @@
 export type {ReorderLocation,ReorderLocations,ReorderThresholdState,SetReorderThresholdInput,ReorderAlert,ReorderAlertPage} from './domains/inventory/reorder-alerts';
+export type {AccountingPeriod,LockAccountingPeriodInput,PeriodAdjustment,PostPeriodAdjustmentInput} from './domains/finance/accounting-periods';
+export {validLockAccountingPeriodInput,validPostPeriodAdjustmentInput} from './domains/finance/accounting-periods';
 export type {StockShipmentDiscrepancy,StockShipmentDiscrepancyKind,StockShipmentDiscrepancyStatus,ReportStockShipmentDiscrepancyInput,ReviewStockShipmentDiscrepancyInput} from './domains/inventory/shipment-discrepancies';
 export {validReportShipmentDiscrepancyInput,validReviewShipmentDiscrepancyInput} from './domains/inventory/shipment-discrepancies';
 export {type CatalogOfferIdentity,parseCatalogOfferIdentity,sameCatalogOfferIdentity} from './domains/catalog/offer-identity';

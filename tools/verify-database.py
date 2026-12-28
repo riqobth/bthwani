@@ -424,6 +424,26 @@ def main():
             sql((ROOT / "backend/internal/modules/inventory/testdata/reorder_alerts_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/inventory/testdata/shipment_discrepancies_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/promotions/testdata/campaign_budget_cap_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/finance/testdata/accounting_periods_verify.sql").read_text(), "refund_check")
+
+            # Independent connections race to lock the same accounting period.
+            sql("CREATE DATABASE period_lock_check TEMPLATE refund_check;")
+            period_op = "00000000-0000-4000-8000-000000000101"
+            def compete_period_lock(req_key):
+                period_barrier.wait(timeout=15)
+                return sql(
+                    f"SELECT finance.lock_accounting_period('{period_op}', '{req_key}', '2026-02', '2026-02-01T00:00:00Z', '2026-03-01T00:00:00Z', 'Race close');",
+                    "period_lock_check",
+                )
+            period_barrier = Barrier(2)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                period_results = list(pool.map(compete_period_lock, [
+                    "00000000-0000-4000-8000-000000908901",
+                    "00000000-0000-4000-8000-000000908902",
+                ]))
+            if sum(1 for r in period_results if r == "409") != 1 or sum(1 for r in period_results if r.startswith("{")) != 1:
+                raise RuntimeError(f"Concurrent period lock race failed: {period_results}")
+            sql("DROP DATABASE period_lock_check;")
 
             # Independent connections race for the final budget slot of a capped campaign.
             sql("CREATE DATABASE budget_check TEMPLATE refund_check;")

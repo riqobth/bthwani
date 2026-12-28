@@ -316,3 +316,19 @@ SELECT finance.list_operator_shopping_evidence_filtered(sqlc.arg(subject)::uuid,
 -- name: AttestReturnMeasuredEvidence :one
 SELECT finance.attest_return_measured_evidence(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
  sqlc.arg(target_item)::bigint,sqlc.arg(expected_version)::text,sqlc.arg(reviewed_quantity)::jsonb)::jsonb AS receipt;
+
+-- name: ListAccountingPeriods :one
+SELECT finance.list_accounting_periods(sqlc.arg(subject)::uuid)::jsonb AS result;
+
+-- name: LockAccountingPeriod :one
+SELECT finance.lock_accounting_period(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid,
+ sqlc.arg(period_key)::text,sqlc.arg(starts_at)::timestamptz,sqlc.arg(ends_at)::timestamptz,
+ sqlc.arg(lock_note)::text)::jsonb AS result;
+
+-- name: ListPeriodAdjustments :one
+SELECT finance.list_period_adjustments(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: PostPeriodAdjustment :one
+SELECT finance.post_period_adjustment(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid,
+ sqlc.arg(original_entry)::bigint,sqlc.arg(debit_acc)::bigint,sqlc.arg(credit_acc)::bigint,
+ sqlc.arg(amount)::bigint,sqlc.arg(reason)::text)::jsonb AS result;

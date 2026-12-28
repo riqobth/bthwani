@@ -497,6 +497,17 @@ func (q *Queries) HoldOrderPaymentFenced(ctx context.Context, arg HoldOrderPayme
 	return entry_id, err
 }
 
+const listAccountingPeriods = `-- name: ListAccountingPeriods :one
+SELECT finance.list_accounting_periods($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) ListAccountingPeriods(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listAccountingPeriods, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const listCaptainCodCustody = `-- name: ListCaptainCodCustody :one
 SELECT finance.list_captain_cod_custody($1::uuid)::jsonb AS result
 `
@@ -753,6 +764,22 @@ func (q *Queries) ListOperatorStoreCommissionPolicies(ctx context.Context, subje
 	return policies, err
 }
 
+const listPeriodAdjustments = `-- name: ListPeriodAdjustments :one
+SELECT finance.list_period_adjustments($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ListPeriodAdjustmentsParams struct {
+	Subject  pgtype.UUID
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) ListPeriodAdjustments(ctx context.Context, arg ListPeriodAdjustmentsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listPeriodAdjustments, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const listSyntheticPayouts = `-- name: ListSyntheticPayouts :one
 SELECT finance.list_synthetic_payouts($1::uuid)::jsonb AS receipts
 `
@@ -805,6 +832,35 @@ func (q *Queries) ListUnsettledOrders(ctx context.Context) ([]FinanceOperatorUns
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockAccountingPeriod = `-- name: LockAccountingPeriod :one
+SELECT finance.lock_accounting_period($1::uuid,$2::uuid,
+ $3::text,$4::timestamptz,$5::timestamptz,
+ $6::text)::jsonb AS result
+`
+
+type LockAccountingPeriodParams struct {
+	Subject    pgtype.UUID
+	RequestKey pgtype.UUID
+	PeriodKey  string
+	StartsAt   pgtype.Timestamptz
+	EndsAt     pgtype.Timestamptz
+	LockNote   string
+}
+
+func (q *Queries) LockAccountingPeriod(ctx context.Context, arg LockAccountingPeriodParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, lockAccountingPeriod,
+		arg.Subject,
+		arg.RequestKey,
+		arg.PeriodKey,
+		arg.StartsAt,
+		arg.EndsAt,
+		arg.LockNote,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const merchantInspectedWalletRefund = `-- name: MerchantInspectedWalletRefund :one
@@ -1052,6 +1108,37 @@ func (q *Queries) OperatorSyntheticWalletChange(ctx context.Context, arg Operato
 	var receipt []byte
 	err := row.Scan(&receipt)
 	return receipt, err
+}
+
+const postPeriodAdjustment = `-- name: PostPeriodAdjustment :one
+SELECT finance.post_period_adjustment($1::uuid,$2::uuid,
+ $3::bigint,$4::bigint,$5::bigint,
+ $6::bigint,$7::text)::jsonb AS result
+`
+
+type PostPeriodAdjustmentParams struct {
+	Subject       pgtype.UUID
+	RequestKey    pgtype.UUID
+	OriginalEntry int64
+	DebitAcc      int64
+	CreditAcc     int64
+	Amount        int64
+	Reason        string
+}
+
+func (q *Queries) PostPeriodAdjustment(ctx context.Context, arg PostPeriodAdjustmentParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, postPeriodAdjustment,
+		arg.Subject,
+		arg.RequestKey,
+		arg.OriginalEntry,
+		arg.DebitAcc,
+		arg.CreditAcc,
+		arg.Amount,
+		arg.Reason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const previewOperatorAgreements = `-- name: PreviewOperatorAgreements :one
