@@ -409,6 +409,7 @@ def main():
                 raise RuntimeError("Expired coupon was redeemed")
 
             sql((ROOT / "backend/internal/modules/commerce/testdata/checkout_saleable_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/checkout_campaign_source_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/merchants/testdata/store_visibility_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/public_store_offers_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/discovery/testdata/shopping_lists_verify.sql").read_text(), "refund_check")
