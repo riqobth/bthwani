@@ -503,7 +503,9 @@ Captain from the Customer's BTHWANI balance. Do not preselect an amount or
 require a tip. Record the authorized transfer through the shared Finance
 ledger, prevent duplicate payment, and show the confirmed result. Real
 financial terms and activation remain subject to approval.
-Passenger-ride tipping is outside the initial scope.
+After a confirmed passenger ride, the Customer may also voluntarily tip the
+ride Captain from the BTHWANI balance. Use the same Finance transfer and
+duplicate-payment safeguards as delivery tips, with no preselected amount.
 
 Gift credit is usable at all eligible BTHWANI Stores. Issue and redeem it
 through the shared Finance ledger. When cancellation is eligible and the gift
