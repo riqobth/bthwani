@@ -305,6 +305,17 @@ export type {
 } from './domains/finance/provider-reconciliation';
 
 export {
+  validSubscriptionReason,
+  parseSubscriptionInvoice,
+  parseServiceSubscription,
+} from './domains/finance/service-subscriptions';
+export type {
+  SubscriptionInvoice,
+  ServiceSubscription,
+  CreateServiceSubscriptionInput,
+} from './domains/finance/service-subscriptions';
+
+export {
   parseDraftOrder,
   parseConfirmDraftOrderResult,
 } from './domains/commerce/draft-orders';

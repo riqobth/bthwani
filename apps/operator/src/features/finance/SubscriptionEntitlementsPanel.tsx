@@ -1,0 +1,354 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, Button, Card, Form, Input, InputNumber, Modal, Select, Space, Table, Tag, Typography } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import {
+  formatMoney,
+  type ServiceSubscription,
+  ServiceError,
+  type Session,
+  type SubscriptionInvoice,
+  type productClient,
+} from '@bthwani/api-client';
+import { formatProductDateTime } from '@bthwani/ui/shared/product-date-time';
+import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
+
+type OperatorClient = ReturnType<typeof productClient>;
+
+interface SubscriptionEntitlementsPanelProps {
+  client: OperatorClient;
+  session: Session;
+  onUnauthorized: () => void;
+  onForbidden: () => void;
+}
+
+const entitlementTagColor: Record<ServiceSubscription['entitlementState'], string> = {
+  active: 'success',
+  grace_period: 'warning',
+  suspended: 'error',
+  cancelled: 'default',
+};
+
+const entitlementLabel: Record<ServiceSubscription['entitlementState'], string> = {
+  active: 'استحقاق نشط',
+  grace_period: 'مهلة معلنة',
+  suspended: 'معلّق بعد انتهاء المهلة',
+  cancelled: 'ملغى',
+};
+
+const invoiceTagColor: Record<SubscriptionInvoice['invoiceState'], string> = {
+  open: 'processing',
+  past_due: 'warning',
+  paid: 'success',
+  void: 'default',
+};
+
+const invoiceLabel: Record<SubscriptionInvoice['invoiceState'], string> = {
+  open: 'مفتوحة',
+  past_due: 'متأخرة',
+  paid: 'مدفوعة',
+  void: 'ملغاة',
+};
+
+export function SubscriptionEntitlementsPanel({
+  client,
+  session,
+  onUnauthorized,
+  onForbidden,
+}: SubscriptionEntitlementsPanelProps) {
+  const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
+  const [rows, setRows] = useState<ServiceSubscription[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ type: 'success' | 'error' | 'warning'; text: string } | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [pastDueInvoice, setPastDueInvoice] = useState<SubscriptionInvoice | null>(null);
+  const [failureReason, setFailureReason] = useState('');
+  const [form] = Form.useForm();
+
+  const handleError = useCallback(
+    (err: unknown, fallback: string) => {
+      if (err instanceof ServiceError) {
+        if (err.status === 401 || err.status === 403) {
+          handleScopedError(err);
+          return;
+        }
+        if (err.status === 409) {
+          setNotice({ type: 'warning', text: 'لا يمكن تنفيذ الإجراء: الحالة تغيرت أو المهلة المعلنة لم تنتهِ بعد.' });
+          return;
+        }
+        if (err.status === 400) {
+          setNotice({ type: 'error', text: 'تحقق من صحة المدخلات.' });
+          return;
+        }
+        if (err.status === 404) {
+          setNotice({ type: 'error', text: 'الاشتراك أو الفاتورة غير موجودة.' });
+          return;
+        }
+      }
+      setNotice({ type: 'error', text: fallback });
+    },
+    [handleScopedError],
+  );
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await client.listServiceSubscriptions(session, 30);
+      setRows(data);
+    } catch (err) {
+      handleError(err, 'تعذّر تحميل الاشتراكات.');
+    } finally {
+      setLoading(false);
+    }
+  }, [client, session, handleError]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const handleCreate = async () => {
+    const values = await form.validateFields();
+    setBusyKey('create');
+    setNotice(null);
+    try {
+      await client.createServiceSubscription(session, {
+        subscriberKind: values.subscriberKind,
+        subscriberId: Number(values.subscriberId),
+        planCode: String(values.planCode).trim(),
+        planLabel: String(values.planLabel).trim(),
+        currency: String(values.currency),
+        priceMinor: Number(values.priceMinor),
+        gracePeriodDays: Number(values.gracePeriodDays ?? 7),
+      });
+      setCreateOpen(false);
+      form.resetFields();
+      setNotice({ type: 'success', text: 'تم إنشاء الاشتراك التجريبي مع فاتورة مستقلة.' });
+      await load();
+    } catch (err) {
+      handleError(err, 'تعذّر إنشاء الاشتراك.');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleMarkPastDue = async () => {
+    if (!pastDueInvoice) return;
+    setBusyKey(`past-due-${pastDueInvoice.id}`);
+    setNotice(null);
+    try {
+      await client.markSubscriptionInvoicePastDue(session, pastDueInvoice.id, failureReason);
+      setPastDueInvoice(null);
+      setFailureReason('');
+      setNotice({ type: 'success', text: 'سُجّلت الفاتورة كمتأخرة وبقي الاستحقاق نشطًا خلال المهلة المعلنة.' });
+      await load();
+    } catch (err) {
+      handleError(err, 'تعذّر تحديث حالة الفاتورة.');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleMarkPaid = async (invoiceId: number) => {
+    setBusyKey(`paid-${invoiceId}`);
+    setNotice(null);
+    try {
+      await client.markSubscriptionInvoicePaid(session, invoiceId);
+      setNotice({ type: 'success', text: 'سُدّدت الفاتورة وأُعيد الاستحقاق إلى نشط.' });
+      await load();
+    } catch (err) {
+      handleError(err, 'تعذّر تسجيل السداد.');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleSuspendExpired = async (sub: ServiceSubscription) => {
+    setBusyKey(`suspend-${sub.id}`);
+    setNotice(null);
+    try {
+      await client.suspendExpiredGraceSubscription(session, sub.id, sub.revision);
+      setNotice({ type: 'success', text: 'تم تعليق الاستحقاق بعد انتهاء المهلة المعلنة.' });
+      await load();
+    } catch (err) {
+      handleError(err, 'تعذّر تعليق الاشتراك.');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const columns: ColumnsType<ServiceSubscription> = [
+    {
+      title: 'المشترك',
+      key: 'subscriber',
+      render: (_, r) => `${r.subscriberKind === 'store' ? 'متجر' : 'عميل'} #${r.subscriberId}`,
+    },
+    {
+      title: 'الباقة',
+      key: 'plan',
+      render: (_, r) => (
+        <Space orientation="vertical" size={0}>
+          <Typography.Text strong>{r.planLabel}</Typography.Text>
+          <Typography.Text type="secondary">{r.planCode} · {formatMoney(r.priceMinor, r.currency)}</Typography.Text>
+        </Space>
+      ),
+    },
+    {
+      title: 'حالة الاستحقاق',
+      key: 'entitlement',
+      render: (_, r) => (
+        <Space orientation="vertical" size={2}>
+          <Tag color={entitlementTagColor[r.entitlementState]}>
+            {entitlementLabel[r.entitlementState]}
+          </Tag>
+          <Typography.Text type="secondary">
+            {r.entitlementActive ? 'الخدمة متاحة' : 'الخدمة متوقفة'}
+          </Typography.Text>
+          {r.graceEndsAt ? (
+            <Typography.Text type="warning">
+              تنتهي المهلة: {formatProductDateTime(r.graceEndsAt)}
+            </Typography.Text>
+          ) : (
+            <Typography.Text type="secondary">المهلة المعلنة: {r.gracePeriodDays} أيام</Typography.Text>
+          )}
+        </Space>
+      ),
+    },
+    {
+      title: 'الفاتورة الأخيرة',
+      key: 'invoice',
+      render: (_, r) => {
+        const inv = r.invoices[0];
+        if (!inv) return <Typography.Text type="secondary">لا توجد فواتير</Typography.Text>;
+        return (
+          <Space orientation="vertical" size={4}>
+            <Tag color={invoiceTagColor[inv.invoiceState]}>
+              #{inv.id} · {invoiceLabel[inv.invoiceState]}
+            </Tag>
+            {inv.failureReason ? (
+              <Typography.Text type="secondary">{inv.failureReason}</Typography.Text>
+            ) : null}
+            <Space wrap size={4}>
+              {inv.invoiceState === 'open' ? (
+                <Button size="small" onClick={() => { setPastDueInvoice(inv); setFailureReason(''); }}>
+                  تأخير الفاتورة
+                </Button>
+              ) : null}
+              {inv.invoiceState === 'open' || inv.invoiceState === 'past_due' ? (
+                <Button
+                  size="small"
+                  type="primary"
+                  loading={busyKey === `paid-${inv.id}`}
+                  onClick={() => void handleMarkPaid(inv.id)}
+                >
+                  تسجيل السداد
+                </Button>
+              ) : null}
+            </Space>
+          </Space>
+        );
+      },
+    },
+    {
+      title: 'إجراءات الاستحقاق',
+      key: 'actions',
+      render: (_, r) => {
+        if (r.entitlementState !== 'grace_period') return null;
+        return (
+          <Button
+            size="small"
+            danger
+            loading={busyKey === `suspend-${r.id}`}
+            onClick={() => void handleSuspendExpired(r)}
+          >
+            تعليق بعد انتهاء المهلة
+          </Button>
+        );
+      },
+    },
+  ];
+
+  return (
+    <Card
+      title="استحقاقات الاشتراكات وفصل حالة الفاتورة (تجريبي)"
+      extra={
+        <Space>
+          <Button onClick={() => void load()} loading={loading}>تحديث</Button>
+          <Button type="primary" onClick={() => setCreateOpen(true)}>اشتراك تجريبي جديد</Button>
+        </Space>
+      }
+    >
+      <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+        <Alert
+          type="info"
+          showIcon
+          title="فصل الاستحقاق عن الفاتورة مع مهلة معلنة"
+          description="تأخر الفاتورة لا يقطع الاستحقاق فورًا؛ تنتقل الخدمة إلى مهلة معلنة ويبقى الاستحقاق نشطًا حتى انتهائها. لا تؤثر هذه السجلات على قيود الدفتر التجاري."
+        />
+        {notice ? <Alert type={notice.type} showIcon title={notice.text} closable onClose={() => setNotice(null)} /> : null}
+        <Table<ServiceSubscription>
+          rowKey="id"
+          columns={columns}
+          dataSource={rows}
+          loading={loading}
+          pagination={{ pageSize: 10, hideOnSinglePage: true, showSizeChanger: false }}
+          scroll={{ x: 'max-content' }}
+          locale={{ emptyText: <Typography.Text type="secondary">لا توجد اشتراكات مسجلة.</Typography.Text> }}
+        />
+      </Space>
+
+      <Modal
+        title="إنشاء اشتراك تجريبي"
+        open={createOpen}
+        onCancel={() => setCreateOpen(false)}
+        onOk={() => void handleCreate()}
+        confirmLoading={busyKey === 'create'}
+        okText="إنشاء"
+        cancelText="إلغاء"
+      >
+        <Form form={form} layout="vertical" initialValues={{ subscriberKind: 'store', currency: 'YER', priceMinor: 500000, gracePeriodDays: 7 }}>
+          <Form.Item name="subscriberKind" label="نوع المشترك" rules={[{ required: true }]}>
+            <Select options={[{ value: 'store', label: 'متجر' }, { value: 'customer', label: 'عميل' }]} />
+          </Form.Item>
+          <Form.Item name="subscriberId" label="رقم المشترك" rules={[{ required: true }]}>
+            <InputNumber min={1} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="planCode" label="رمز الباقة" rules={[{ required: true, min: 2, max: 64 }]}>
+            <Input placeholder="merchant_pro" />
+          </Form.Item>
+          <Form.Item name="planLabel" label="اسم الباقة" rules={[{ required: true, min: 2, max: 120 }]}>
+            <Input placeholder="باقة التاجر التجريبية" />
+          </Form.Item>
+          <Form.Item name="currency" label="العملة" rules={[{ required: true }]}>
+            <Select options={[{ value: 'YER', label: 'YER' }, { value: 'SAR', label: 'SAR' }, { value: 'USD', label: 'USD' }]} />
+          </Form.Item>
+          <Form.Item name="priceMinor" label="السعر بالوحدة الصغرى" rules={[{ required: true }]}>
+            <InputNumber min={0} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="gracePeriodDays" label="مدة المهلة المعلنة (أيام)" rules={[{ required: true }]}>
+            <InputNumber min={1} max={60} style={{ width: '100%' }} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title="تسجيل تأخر الفاتورة مع تفعيل المهلة المعلنة"
+        open={pastDueInvoice !== null}
+        onCancel={() => setPastDueInvoice(null)}
+        onOk={() => void handleMarkPastDue()}
+        confirmLoading={pastDueInvoice !== null && busyKey === `past-due-${pastDueInvoice.id}`}
+        okText="تأكيد"
+        cancelText="إلغاء"
+      >
+        <Space orientation="vertical" size={8} style={{ width: '100%' }}>
+          <Typography.Text>لن يُقطع الاستحقاق فورًا؛ سيُحوّل إلى مهلة معلنة نشطة.</Typography.Text>
+          <Input
+            placeholder="سبب تأخر الفاتورة (3–240 حرفًا)"
+            value={failureReason}
+            onChange={(e) => setFailureReason(e.target.value)}
+            maxLength={240}
+          />
+        </Space>
+      </Modal>
+    </Card>
+  );
+}

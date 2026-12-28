@@ -315,6 +315,46 @@ func (q *Queries) ConsentMerchantAgreementVersion(ctx context.Context, arg Conse
 	return evidence_ref, err
 }
 
+const createServiceSubscription = `-- name: CreateServiceSubscription :one
+SELECT finance.create_service_subscription(
+    $1::uuid,
+    $2::text,
+    $3::bigint,
+    $4::text,
+    $5::text,
+    $6::text,
+    $7::bigint,
+    $8::integer
+)::jsonb AS result
+`
+
+type CreateServiceSubscriptionParams struct {
+	Subject         pgtype.UUID
+	SubscriberKind  string
+	SubscriberID    int64
+	PlanCode        string
+	PlanLabel       string
+	Currency        string
+	PriceMinor      int64
+	GracePeriodDays int32
+}
+
+func (q *Queries) CreateServiceSubscription(ctx context.Context, arg CreateServiceSubscriptionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, createServiceSubscription,
+		arg.Subject,
+		arg.SubscriberKind,
+		arg.SubscriberID,
+		arg.PlanCode,
+		arg.PlanLabel,
+		arg.Currency,
+		arg.PriceMinor,
+		arg.GracePeriodDays,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const customerCheckoutCashAvailable = `-- name: CustomerCheckoutCashAvailable :one
 SELECT coalesce(finance.customer_checkout_cash_available($1::bigint,$2::text)::integer,-1)::integer AS availability
 `
@@ -817,6 +857,25 @@ func (q *Queries) ListProviderReconciliationRuns(ctx context.Context, arg ListPr
 	return result, err
 }
 
+const listServiceSubscriptions = `-- name: ListServiceSubscriptions :one
+SELECT finance.list_service_subscriptions(
+    $1::uuid,
+    $2::integer
+)::jsonb AS result
+`
+
+type ListServiceSubscriptionsParams struct {
+	Subject    pgtype.UUID
+	LimitCount int32
+}
+
+func (q *Queries) ListServiceSubscriptions(ctx context.Context, arg ListServiceSubscriptionsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listServiceSubscriptions, arg.Subject, arg.LimitCount)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const listSyntheticPayouts = `-- name: ListSyntheticPayouts :one
 SELECT finance.list_synthetic_payouts($1::uuid)::jsonb AS receipts
 `
@@ -895,6 +954,46 @@ func (q *Queries) LockAccountingPeriod(ctx context.Context, arg LockAccountingPe
 		arg.EndsAt,
 		arg.LockNote,
 	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const markSubscriptionInvoicePaid = `-- name: MarkSubscriptionInvoicePaid :one
+SELECT finance.mark_subscription_invoice_paid(
+    $1::uuid,
+    $2::bigint
+)::jsonb AS result
+`
+
+type MarkSubscriptionInvoicePaidParams struct {
+	Subject   pgtype.UUID
+	InvoiceID int64
+}
+
+func (q *Queries) MarkSubscriptionInvoicePaid(ctx context.Context, arg MarkSubscriptionInvoicePaidParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, markSubscriptionInvoicePaid, arg.Subject, arg.InvoiceID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const markSubscriptionInvoicePastDue = `-- name: MarkSubscriptionInvoicePastDue :one
+SELECT finance.mark_subscription_invoice_past_due(
+    $1::uuid,
+    $2::bigint,
+    $3::text
+)::jsonb AS result
+`
+
+type MarkSubscriptionInvoicePastDueParams struct {
+	Subject       pgtype.UUID
+	InvoiceID     int64
+	FailureReason string
+}
+
+func (q *Queries) MarkSubscriptionInvoicePastDue(ctx context.Context, arg MarkSubscriptionInvoicePastDueParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, markSubscriptionInvoicePastDue, arg.Subject, arg.InvoiceID, arg.FailureReason)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -1849,6 +1948,27 @@ func (q *Queries) SettleOrderByPolicy(ctx context.Context, arg SettleOrderByPoli
 	var entry_id int64
 	err := row.Scan(&entry_id)
 	return entry_id, err
+}
+
+const suspendExpiredGraceSubscription = `-- name: SuspendExpiredGraceSubscription :one
+SELECT finance.suspend_expired_grace_subscription(
+    $1::uuid,
+    $2::bigint,
+    $3::integer
+)::jsonb AS result
+`
+
+type SuspendExpiredGraceSubscriptionParams struct {
+	Subject          pgtype.UUID
+	SubscriptionID   int64
+	ExpectedRevision int32
+}
+
+func (q *Queries) SuspendExpiredGraceSubscription(ctx context.Context, arg SuspendExpiredGraceSubscriptionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, suspendExpiredGraceSubscription, arg.Subject, arg.SubscriptionID, arg.ExpectedRevision)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const syntheticPayoutDispatch = `-- name: SyntheticPayoutDispatch :one

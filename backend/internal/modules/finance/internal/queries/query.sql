@@ -350,3 +350,41 @@ SELECT finance.acknowledge_provider_reconciliation_discrepancy(
     sqlc.arg(target_id)::bigint,
     sqlc.arg(note)::text
 )::jsonb AS result;
+
+-- name: ListServiceSubscriptions :one
+SELECT finance.list_service_subscriptions(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(limit_count)::integer
+)::jsonb AS result;
+
+-- name: CreateServiceSubscription :one
+SELECT finance.create_service_subscription(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(subscriber_kind)::text,
+    sqlc.arg(subscriber_id)::bigint,
+    sqlc.arg(plan_code)::text,
+    sqlc.arg(plan_label)::text,
+    sqlc.arg(currency)::text,
+    sqlc.arg(price_minor)::bigint,
+    sqlc.arg(grace_period_days)::integer
+)::jsonb AS result;
+
+-- name: MarkSubscriptionInvoicePastDue :one
+SELECT finance.mark_subscription_invoice_past_due(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(invoice_id)::bigint,
+    sqlc.arg(failure_reason)::text
+)::jsonb AS result;
+
+-- name: MarkSubscriptionInvoicePaid :one
+SELECT finance.mark_subscription_invoice_paid(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(invoice_id)::bigint
+)::jsonb AS result;
+
+-- name: SuspendExpiredGraceSubscription :one
+SELECT finance.suspend_expired_grace_subscription(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(subscription_id)::bigint,
+    sqlc.arg(expected_revision)::integer
+)::jsonb AS result;

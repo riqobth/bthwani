@@ -430,6 +430,29 @@ def main():
             sql((ROOT / "backend/internal/modules/geography/testdata/service_area_geofences_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/provider_reconciliation_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/draft_orders_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/finance/testdata/subscription_entitlements_verify.sql").read_text(), "refund_check")
+
+            # Independent connections race to mark the same subscription invoice past_due.
+            sql("CREATE DATABASE sub_check TEMPLATE refund_check;")
+            sub_created = json.loads(sql(
+                "INSERT INTO identity.people(id) VALUES (909881) ON CONFLICT (id) DO NOTHING;"
+                "INSERT INTO identity.identity_links(provider_subject, person_id) VALUES ('00000000-0000-4000-8000-000000909881', 909881) ON CONFLICT (provider_subject) DO NOTHING;"
+                "INSERT INTO operators.operators(id, person_id, state) VALUES (909881, 909881, 'active') ON CONFLICT (id) DO NOTHING;"
+                "SELECT finance.create_service_subscription('00000000-0000-4000-8000-000000909881', 'store', 902002, 'race_plan', 'باقة سباق', 'YER', 100000, 7)::text;",
+                "sub_check",
+            ))
+            sub_inv_id = sub_created["invoices"][0]["id"]
+            sub_barrier = Barrier(2)
+            def compete_sub_past_due(reason):
+                sub_barrier.wait(timeout=15)
+                return sql(
+                    f"SELECT finance.mark_subscription_invoice_past_due('00000000-0000-4000-8000-000000909881', {sub_inv_id}, '{reason}')::text;",
+                    "sub_check",
+                )
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                sub_results = list(pool.map(compete_sub_past_due, ["Race reason A", "Race reason B"]))
+            if sum(1 for r in sub_results if r == "409") != 1 or sum(1 for r in sub_results if r.startswith("{")) != 1:
+                raise RuntimeError(f"Expected exactly one past_due success and one 409 conflict: {sub_results}")
 
             # Independent connections race to confirm the same open draft order.
             sql("CREATE DATABASE draft_check TEMPLATE refund_check;")
