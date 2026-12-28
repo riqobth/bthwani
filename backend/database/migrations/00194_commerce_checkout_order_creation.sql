@@ -2,29 +2,6 @@
 SET LOCAL check_function_bodies = off;
 
 -- +goose StatementBegin
-CREATE FUNCTION commerce.create_order(subject uuid, target_store bigint, request_key uuid, item_ids bigint[], quantities integer[], req_handover_method text DEFAULT NULL::text, req_service_area_id bigint DEFAULT NULL::bigint, req_delivery_address text DEFAULT NULL::text, req_recipient_name text DEFAULT NULL::text) RETURNS bigint
-    LANGUAGE sql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
-    AS $$
-    SELECT commerce.create_order_on_stock(subject,target_store,request_key,item_ids,quantities,
-        req_handover_method,req_service_area_id,req_delivery_address,req_recipient_name,NULL);
-$$;
--- +goose StatementEnd
-REVOKE ALL ON FUNCTION commerce.create_order(subject uuid, target_store bigint, request_key uuid, item_ids bigint[], quantities integer[], req_handover_method text, req_service_area_id bigint, req_delivery_address text, req_recipient_name text) FROM PUBLIC;
-
--- +goose StatementBegin
-CREATE FUNCTION commerce.create_order_on_stock(subject uuid, target_store bigint, request_key uuid, item_ids bigint[], quantities integer[], req_handover_method text, req_service_area_id bigint, req_delivery_address text, req_recipient_name text, req_stock_branch uuid) RETURNS bigint
-    LANGUAGE sql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
-    AS $$
- SELECT commerce.create_order_on_stock_typed(subject,target_store,request_key,item_ids,quantities,
-   req_handover_method,req_service_area_id,req_delivery_address,req_recipient_name,req_stock_branch,
-   NULL,NULL,NULL,NULL);
-$$;
--- +goose StatementEnd
-REVOKE ALL ON FUNCTION commerce.create_order_on_stock(subject uuid, target_store bigint, request_key uuid, item_ids bigint[], quantities integer[], req_handover_method text, req_service_area_id bigint, req_delivery_address text, req_recipient_name text, req_stock_branch uuid) FROM PUBLIC;
-
--- +goose StatementBegin
 CREATE FUNCTION commerce.create_order_on_stock_typed(subject uuid, target_store bigint, request_key uuid, item_ids bigint[], quantities integer[], req_handover_method text, req_service_area_id bigint, req_delivery_address text, req_recipient_name text, req_stock_branch uuid, req_kind text, expected_revision bigint, expected_rate bigint, expected_currency text) RETURNS bigint
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'

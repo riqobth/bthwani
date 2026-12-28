@@ -156,8 +156,8 @@ BEGIN
         END IF;
     END IF;
 
-    order_id := commerce.create_order(subject, target_store, request_key, item_ids, quantities,
-        handover_method, service_area_id, delivery_address, recipient_name);
+    order_id := commerce.create_order_on_stock_typed(subject,target_store,request_key,item_ids,quantities,
+        handover_method,service_area_id,delivery_address,recipient_name,NULL,NULL,NULL,NULL,NULL);
     IF order_id <= 0 OR requested_source IS NULL THEN RETURN order_id; END IF;
 
     IF existing_order > 0 THEN
@@ -205,8 +205,8 @@ BEGIN
     END IF;
     IF pickup_branch IS NOT NULL THEN
         IF requested_source IS NOT NULL THEN RETURN -2; END IF;
-        result := commerce.create_order_on_stock(subject,target_store,request_key,item_ids,quantities,
-            handover_method,service_area_id,delivery_address,recipient_name,pickup_branch);
+        result := commerce.create_order_on_stock_typed(subject,target_store,request_key,item_ids,quantities,
+            handover_method,service_area_id,delivery_address,recipient_name,pickup_branch,NULL,NULL,NULL,NULL);
     ELSE
         result := commerce.create_order_with_delivery_source(subject,target_store,request_key,item_ids,quantities,
             handover_method,service_area_id,delivery_address,recipient_name,requested_source);

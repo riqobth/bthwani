@@ -356,10 +356,10 @@ def main():
             def checkout_saleable(customer):
                 barrier.wait(timeout=15)
                 return sql(
-                    "SELECT commerce.create_order_on_stock("
+                    "SELECT commerce.create_order_on_stock_typed("
                     f"'00000000-0000-4000-8000-000000{customer}',902002,"
                     f"'00000000-0000-4000-8000-000000{customer + 10}',"
-                    "ARRAY[902002::bigint],ARRAY[2],NULL,NULL,NULL,NULL,NULL);",
+                    "ARRAY[902002::bigint],ARRAY[2],NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL);",
                     "refund_check",
                 )
 
@@ -369,10 +369,10 @@ def main():
                 raise RuntimeError("Concurrent checkout did not enforce saleable stock")
             winner = [902001, 902003][next(i for i, result in enumerate(results) if int(result) > 0)]
             replay = sql(
-                "SELECT commerce.create_order_on_stock("
+                "SELECT commerce.create_order_on_stock_typed("
                 f"'00000000-0000-4000-8000-000000{winner}',902002,"
                 f"'00000000-0000-4000-8000-000000{winner + 10}',"
-                "ARRAY[902002::bigint],ARRAY[2],NULL,NULL,NULL,NULL,NULL);",
+                "ARRAY[902002::bigint],ARRAY[2],NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL);",
                 "refund_check",
             )
             if replay != next(result for result in results if int(result) > 0):
