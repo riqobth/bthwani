@@ -272,6 +272,17 @@ revised total and obtain explicit confirmation before replacing the original
 commitment. Preserve the original on rejection or an unresolved attempt and
 prevent duplicate orders or charges.
 
+An authorized Merchant may opt into automatic order acceptance in Store
+settings where platform policy permits it. Check the same eligibility and
+payment conditions as manual acceptance. If a Store does not respond, notify
+it and escalate after the configured period. Apply cancellation and refunds
+under the captured order policy without an automatic fee.
+
+After acceptance, a Merchant may propose removing an unavailable item before
+custody begins. Show the revised total to the authorized payer and obtain
+consent before changing the order. Finance handles any eligible difference.
+Use the existing replacement and Support paths for other cases.
+
 Offer an optional personal message with a product gift. Give its recipient
 a gift receipt without prices, using the same order and receipt records.
 
@@ -312,6 +323,16 @@ Where the Store offers pickup times, let the Customer choose an available time
 and validate it at confirmation. A Customer may request a new delivery time
 before preparation begins if another slot is available. Obtain Store approval
 and show any changed fee for Customer acceptance before applying the change.
+If the Store expects a delay, it may propose an available new time. Apply it
+only after Customer acceptance and coordination with the assigned delivery
+party. On rejection, follow the existing cancellation and Support policy.
+
+Notify a Customer who has not collected a ready order. After the applicable
+pickup period, route it to Support for a decision under the captured policy.
+The deadline alone does not trigger a charge, cancellation or refund.
+Changing delivery to pickup after confirmation uses cancellation and a new
+order when the policy and stage permit it. Keep each Store's orders, prices
+and stock separate when handling a request to use another branch.
 
 For eligible fully prepaid orders, the Customer may explicitly request
 delivery at the door where policy and safety permit it. Record appropriate
@@ -395,6 +416,10 @@ separate workflow with independent custody and delivery records.
 - If a destination change is requested after pickup, review it when safe and eligible. Recalculate the platform tariff by distance or review the special quote, as applicable. Show any change to customer fees, funding and Captain earnings to the authorized parties and obtain required acceptance before applying it. Preserve custody and the accepted terms. If the change is declined, keep the original destination when safe and feasible, or use the exception or return process.
 
 - If a Captain cannot finish a delivery, report the issue and assign another eligible Captain when feasible. Confirm the custody transfer if the first Captain holds the order. Return it to the Store when delivery cannot be completed. Record each Captain's earned amount according to work performed and the applicable agreement. Captains own their vehicles and provide services independently; vehicle maintenance remains their responsibility.
+
+- After a failed delivery attempt, Support may coordinate another attempt with
+  the current custodian when safe and feasible. Otherwise follow the existing
+  return process. Preserve custody and apply the captured fee rules.
 
 A Captain's location stop applies only to the sharing session that requested
 it. Stopping an older device session cannot stop a newer one. Stop device
@@ -513,6 +538,13 @@ is entirely unused, return the amount to the original payer through the
 approved refund process. Check the current redemption state before refunding
 and prevent duplicate credit or refund.
 Direct cash-out of gifted credit is outside the initial scope.
+Ordinary gift cancellation applies only while the gift is unused. Route
+partially used gifts to Support and Finance for exceptional review, preserving
+applicable rights and the amount already redeemed.
+
+For a cash collection, the collector may return change in cash. Record the net
+cash retained and refer any unresolved difference to Support and Finance. Do
+not automatically credit a digital change amount or treat the difference as a tip.
 
 Do not automatically expire purchased gift credit in the initial scope.
 Any future expiry terms require separate approval and disclosure before purchase.
