@@ -103,7 +103,14 @@ Published Offers follow the Store's market visibility setting. Do not add
 per-Offer market visibility controls. The Merchant can withdraw an Offer
 under the existing publication rules.
 
-- Merchants can publish Store information, returns and warranty pages using the shared content capability. Show the applicable published terms before purchase. Offer personal pins for frequently used Merchant workspace destinations.
+- Merchants can publish Store information, returns and warranty pages using the shared content capability. Show the applicable published terms before purchase. Provide a tabbed editor covering About, Returns/Exchanges, Warranty, FAQ, Privacy and Order Terms, with local drafts, effective version timestamps and an empty-page warning. Offer personal pins for frequently used Merchant workspace destinations.
+- A Store owner may grant Support temporary read-only access for a bounded period with an audit trail and immediate revocation.
+- Provide an SEO readiness checklist (titles, descriptions, languages, images and repair links) for public Store pages without promising search rankings. Do not inject third-party advertising pixels automatically into public Store pages without explicit privacy approval and scoped consent.
+- Unify global search inside the Merchant workspace scoped to the current Store (orders, products, coupons, pages), and gate quick actions strictly by current role permissions.
+- Expose Merchant order status filter tabs (new, preparing, in transit, delivered-uncollected, completed, plus overflow states) and analytical Customer segments without bulk export of personal contact details.
+- Separate personal notification preferences (security, sessions, invoices) from per-Store operational alerts, with an optional local order-ring test.
+- Separate platform fee/subscription invoices and Merchant payables from Store sales proceeds and settlements.
+- Never interpret an empty stock quantity field in forms or imports as unlimited stock; require an explicit quantity.
 
 - Suspending a Store stops new orders. Existing orders may continue where safe and authorized. Route affected orders to support and stop their fulfillment when required for safety.
 
@@ -220,6 +227,20 @@ retention of Customer images.
   aliases. Prevent ambiguous category aliases, including those of retired
   categories. Suggestions are read only and require Operator classification.
   Preserve historical assignments when a category is retired.
+- Count only eligible published Offers in each Store section and hide empty
+  sections by default in public views. Base "Most Ordered" rankings on
+  completed orders in a disclosed rolling window (such as 7 or 30 days).
+- Keep web product-list filters, sorting, price range and grid/list view mode
+  in the URL for navigation and sharing. Show live search suggestions with
+  unit, price and Store identity (no stock counts), and turn zero-result
+  searches into clear recovery actions (clear filters, nearby categories and
+  «وصل لي»). Mark missing optional product facts (nutrition, allergens,
+  handling) as unknown rather than zero or guaranteed free.
+- Keep promotional banner carousels manually controllable (previous/next,
+  indicators, pause) and disable autoplay when reduced motion is enabled.
+- Surface a quick service-shortcut bar on Customer home for active services
+  (Stores, «وصل لي», Rides, Global Shopping, Pickup) and link the daily hours
+  strip to the actual reason when a Store or city is closed or outside coverage.
 
 ### Store stock
 
@@ -503,6 +524,10 @@ the appropriate support path otherwise.
 - Passenger rides, point-to-point delivery, logistics and future services have independent business lifecycles; never force them into Stores, cart or commerce orders. Reuse permitted identity, finance, maps, dispatch, tracking, notifications and communications.
 
 - An authorized Operator can publish a versioned «وصل لي» policy covering allowed item types, size classes, maximum weight and return reasons. New requests capture the current policy and enforce its limits; returns use the captured version. A policy without return reasons disallows returns. Replays preserve the original commitment, and unassigned Captains do not receive private item details. No operating limits are assumed without configuration. If a «وصل لي» item violates the declared description or captured policy at pickup, the Captain may refuse pickup with a documented reason and no penalty, notifying the Customer and Support.
+- Support handling attributes (approximate weight, size class, fragile flag) in «وصل لي» to govern vehicle eligibility and pricing while keeping them hidden from unassigned Captains. Provide a one-tap pickup/drop-off swap that recalculates the quote and requires renewed confirmation before commitment.
+- Provide a unified Captain arrival-bell alert inside the app and via push when arrival is confirmed, with a quick Customer reply ("I am coming"), rate limits and quiet-hours respect.
+- Provide an interactive Captain document checklist by vehicle type (missing, under review, approved, rejected with reason) that preserves progress without requiring re-upload of approved items.
+- Keep the safety center visible to both passenger and Captain during an active ride with an honest description of available help. Restrict temporary tracking links to status and permitted route only, excluding prices, payment methods, delivery-proof photos and account data.
 
 - For passenger rides, let the Customer correct pickup and destination, including manual map selection when location access is denied. Eligible Captains submit their fares and the Customer selects an offer. Show the selected class, accepted fare and conditions before commitment, and explain any change requiring consent. The platform governs eligibility and offer limits. The Customer may explicitly enable automatic acceptance within a chosen price ceiling and turn it off. Booking for another passenger separates booker, payer and passenger, and shares trip details securely with the passenger. A Customer account may hold an additional simultaneous ride booked for another passenger when passenger identity, tracking and payment consent remain separate. Passenger ratings and comments shown to Captains omit the passenger's name and phone number; authorized Support may inspect context when reviewing abuse reports. Offer optional alerts for significant route deviation or unusual stops, with a way to request help. An alert does not establish an incident. Keep the Captain's task view focused on authorized trip information and the next safe action. Captain onboarding should explain required evidence by vehicle and document type, preserve progress and identify missing items for review. These flows must respect the existing eligibility and privacy rules. The [Waslny audit](audits/REFERENCE-INVENTORY.ar.md#waslny) provides interaction evidence.
 
@@ -542,7 +567,7 @@ study uses free, bounded participation, visible odds and a funded maximum award;
 reject duplicate participation or an insufficient budget before drawing.
 These values are examples, not approved prices, odds or commercial terms.
 
-Operational readiness must identify actual blockers and link to authorized repair actions. Optional appearance tasks do not block ordering unless an approved rule requires them. Merchant and Operator workspaces show scoped totals and actionable exceptions with their source and freshness. Distinguish missing data from zero, sales from settled funds, and campaign association from causal lift. See the [audit reconciliation](BTHWANI-PRODUCT-AUDIT.ar.md#مصالحة-تدقيق-المنافسين-والذكاء-الشامل) for decisions and owning work.
+Operational readiness must identify actual blockers and link to authorized repair actions. Optional appearance tasks do not block ordering unless an approved rule requires them. Merchant and Operator workspaces show scoped totals and actionable exceptions with their source and freshness. Distinguish missing data from zero, sales from settled funds, and campaign association from causal lift. Provide an Operator unit-economics view separating commission, delivery fee, Captain cost, payment fees, variable support cost and platform-funded discounts per order, city and Store. Distinguish failed reads from empty or zero results across all four apps with a clear reason and retry action. Reset private drafts and editors whenever account or Store scope changes. Verify user effort (steps, errors and re-entry) across core journeys with full operation when AI is disabled. See the [audit reconciliation](BTHWANI-PRODUCT-AUDIT.ar.md#مصالحة-تدقيق-المنافسين-والذكاء-الشامل) for decisions and owning work.
 
 ## End-to-end journeys and handoffs
 
