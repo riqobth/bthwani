@@ -228,6 +228,39 @@ export function PolicyCenterPanel(props: Props) {
       {vehicleServices.map(service => <Col key={service} xs={24} xl={12}>
         <VehicleReference {...props} service={service} label={vehicleServiceLabels[service]} refresh={refresh}/>
       </Col>)}
+      <Col xs={24} xl={12}>
+        <Card title="إعدادات الإسناد والمناوبات والتتبع" extra={<Tag>التوصيل</Tag>}>
+          <Space orientation="vertical" size="small" style={{width: '100%'}}>
+            <Typography.Text type="secondary">نطاق القاعدة · المناوبات، استبعاد المواقع المتقادمة، وتوسيع نطاق البحث.</Typography.Text>
+            <OwnerLink to={operatorDestination('captains')}>فتح إدارة الكباتن والمناوبات</OwnerLink>
+            <OwnerLink to={operatorDestination('dispatch-monitor')}>فتح مراقبة الإسناد وتوسيع النطاق</OwnerLink>
+          </Space>
+        </Card>
+      </Col>
+      <Col xs={24} xl={12}>
+        <Card title="سقف ميزانية الحملات" extra={<Tag>التسويق</Tag>}>
+          <Space orientation="vertical" size="small" style={{width: '100%'}}>
+            <Typography.Text type="secondary">نطاق القاعدة · سقف الميزانية الكلي وإيقاف الحملة تلقائيًا عند بلوغه.</Typography.Text>
+            <OwnerLink to={operatorDestination('marketing-campaigns')}>فتح إدارة الحملات التسويقية</OwnerLink>
+          </Space>
+        </Card>
+      </Col>
+      <Col xs={24} xl={12}>
+        <Card title="الفترات المحاسبية والمطابقة" extra={<Tag>المالية</Tag>}>
+          <Space orientation="vertical" size="small" style={{width: '100%'}}>
+            <Typography.Text type="secondary">نطاق القاعدة · إقفال الفترات المحاسبية وقيود التسوية ومطابقة مزود الدفع.</Typography.Text>
+            <OwnerLink to={operatorDestination('ledger')}>فتح السجل المحاسبي والفترات</OwnerLink>
+          </Space>
+        </Card>
+      </Col>
+      <Col xs={24} xl={12}>
+        <Card title="مراجعة اعتراضات الكباتن" extra={<Tag>الدعم</Tag>}>
+          <Space orientation="vertical" size="small" style={{width: '100%'}}>
+            <Typography.Text type="secondary">نطاق القاعدة · حفظ القرار الأصلي ومراجعة اعتراضات التقييمات والقرارات.</Typography.Text>
+            <OwnerLink to={operatorDestination('support')}>فتح إدارة الدعم والاعتراضات</OwnerLink>
+          </Space>
+        </Card>
+      </Col>
     </Row>
   </Space>;
 }
