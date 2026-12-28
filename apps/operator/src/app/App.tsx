@@ -17,7 +17,7 @@ import { useOperatorSession } from '../features/session/useOperatorSession';
 
 const operatorBrand=themes.light.brand;
 
-import {navigationGroups,personalSections} from '../ui/navigation-groups';
+import {navigationGroups,personalSections,operatorGroupFor} from '../ui/navigation-groups';
 import {OperatorNavigation,useOperatorPins} from '../ui/OperatorNavigation';
 const links=[...navigationGroups.flatMap(group=>group.items),...personalSections];
 const validSections=new Set<string>(links.map(([key])=>key));
@@ -121,9 +121,9 @@ export function App() {
   const searchId=parseIntegerInput(search,1,Number.MAX_SAFE_INTEGER);
   const heading=links.find(([key])=>key===active)?.[1]??'الرئيسية';
   return (
-    <Layout style={{minHeight:'100vh',background:token.colorBgLayout}}>
-      {screens.lg?<Layout.Sider width={240} style={{position:'fixed',right:0,top:0,bottom:0,overflow:'auto',background:'var(--operator-brand, '+operatorBrand+')'}}>{navigation}</Layout.Sider>:null}
-      <Layout style={{marginRight:screens.lg?240:0,minWidth:0}}>
+    <Layout className="operator-shell" style={{minHeight:'100vh',background:token.colorBgLayout}}>
+      {screens.lg?<Layout.Sider className="operator-sidebar" width={264} style={{position:'fixed',insetInlineStart:0,top:0,bottom:0,background:'var(--operator-brand, '+operatorBrand+')'}}>{navigation}</Layout.Sider>:null}
+      <Layout className={'operator-main'+(screens.lg?' has-sidebar':'')} style={{minWidth:0}}>
        <Layout.Header className="operator-header" style={{background:token.colorBgContainer,borderBottom:`1px solid ${token.colorBorderSecondary}`}}>
         <div className="operator-header-start">
          {!screens.lg?<Button style={{minWidth:controlMetrics.compactHeight,minHeight:controlMetrics.compactHeight}} aria-label="فتح القائمة" icon={<OperatorIcon name="menu"/>} onClick={()=>setDrawer(true)}/>:null}
@@ -160,12 +160,12 @@ export function App() {
           onSecurity={()=>navigate('security')} onLogout={()=>void handleLogout()} onUnauthorized={onUnauthorized}/>
         </Space>
        </Layout.Header>
-       <Layout.Content style={{padding:screens.md?spacing.xxl:spacing.lg,width:'100%',maxWidth:1600,marginInline:'auto'}}>
+       <Layout.Content className="operator-workspace">
         <div style={{display:"flex",flexDirection:"column",gap:spacing.lg,minWidth:0}}>
          <div className="operator-page-heading">
-          <span className="operator-page-context">مساحة المشغل</span>
+          {active!=='overview'&&operatorGroupFor(active)!=='workspace'&&<span className="operator-page-context">{navigationGroups.find(g=>g.key===operatorGroupFor(active))?.label}</span>}
           <Space align="center" wrap>
-           <Typography.Title level={2} style={{margin:0}}>{heading}</Typography.Title>
+           <Typography.Title level={1} style={{margin:0}}>{heading}</Typography.Title>
            {active!=='security'?<Tooltip title={pins.includes(active)?'إزالة من المثبتة':'تثبيت القسم'}>
             <Button aria-label={pins.includes(active)?'إزالة القسم من المثبتة':'تثبيت القسم'} aria-pressed={pins.includes(active)}
              icon={<OperatorIcon name="pin"/>} onClick={()=>toggle(active)}/>

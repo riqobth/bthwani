@@ -354,21 +354,16 @@ export function PlatformAnalyticsPanel({
                   <Col xs={24} sm={12} md={8} lg={6} key={`heat-${row.storeId}-${row.currency}`}>
                     <Card
                       size="small"
-                      hoverable
-                      onClick={() => onNavigate("order-monitor", undefined, row.storeId, "completed")}
-                      style={{
-                        borderInlineStartWidth: 4,
-                        borderInlineStartColor: intensity >= 70 ? "#cf1322" : intensity >= 40 ? "#fa8c16" : "#1677ff",
-                      }}
+                      className="operator-volume-card"
                     >
                       <Space orientation="vertical" size={2} style={{ width: "100%" }}>
-                        <Typography.Text strong>{row.storeName}</Typography.Text>
+                        <Button type="link" className="operator-volume-link"
+                          onClick={() => onNavigate("order-monitor", undefined, row.storeId, "completed")}>{row.storeName}</Button>
                         <Space style={{ width: "100%", justifyContent: "space-between" }}>
                           <Typography.Text type="secondary">{row.completedOrders} طلب مكتمل</Typography.Text>
-                          <Tag color={intensity >= 70 ? "red" : intensity >= 40 ? "orange" : "blue"}>
-                            {intensity}%
-                          </Tag>
+                          <Tag>{intensity}%</Tag>
                         </Space>
+                        <div className="operator-volume-track" aria-hidden="true"><span style={{width: `${intensity}%`}}/></div>
                       </Space>
                     </Card>
                   </Col>

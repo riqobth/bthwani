@@ -121,7 +121,12 @@ export function OperationsOverview({client,session,submissions,loading,queueFail
      {missingTerms?<Alert type="warning" title={`طلبات تحتاج مطابقة شروط العمولة: ${missingTerms}`}
       description="تظهر هذه الطلبات أولًا. افتح الدفتر لمراجعة الطلب قبل أي تسوية."/>:null}
     </Space>:null}
-    {filter==='orders'&&orders===null&&!reading?<Alert type="warning" title="تعذّر تحميل طلبات التسوية." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:filter==='orders'&&!screens.sm?compactWork:filter==='orders'?<Table rowKey="orderId" columns={orderColumns} dataSource={orderRows} loading={reading} scroll={{x:520}}
+    {!reading&&!loading&&!queueFailed&&!q&&orders!==null&&
+     !(filter==='orders'?orderRows.length:storeRows.length)?<div className="operator-queue-empty" role="status">
+      <span className="operator-queue-empty-icon"><OperatorIcon name={filter==='orders'?'ledger':'stores'} size={24}/></span>
+      <Typography.Text strong>{filter==='orders'?'لا توجد طلبات بانتظار التسوية':'لا توجد متاجر بانتظار المراجعة'}</Typography.Text>
+      <Typography.Text type="secondary">يمكنك متابعة بقية قوائم العمل أو تحديث القراءة.</Typography.Text>
+     </div>:filter==='orders'&&orders===null&&!reading?<Alert type="warning" title="تعذّر تحميل طلبات التسوية." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:filter==='orders'&&!screens.sm?compactWork:filter==='orders'?<Table rowKey="orderId" columns={orderColumns} dataSource={orderRows} loading={reading} scroll={{x:520}}
       pagination={{pageSize:8,hideOnSinglePage:true}} locale={{emptyText:<Empty description={q?'لا توجد نتائج':'لا توجد طلبات بانتظار التسوية'}/>}}/>:
      queueFailed?<Alert type="warning" title="تعذر تحميل طلبات مراجعة المتاجر." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:!screens.sm?compactWork:<Table rowKey="id" columns={storeColumns} dataSource={storeRows} loading={loading} scroll={{x:520}}
       pagination={{pageSize:8,hideOnSinglePage:true}} locale={{emptyText:<Empty description={q?'لا توجد نتائج':'لا توجد متاجر بانتظار المراجعة'}/>}}/>}
@@ -135,19 +140,29 @@ export function OperationsOverview({client,session,submissions,loading,queueFail
     <Button block style={{marginTop:spacing.md}} onClick={()=>onNavigate('support')}>فتح الدعم</Button>
    </Card>
   </div>
-  <Card title="متابعة الطلبات والتوصيل">
-   <Space wrap>
-    <Button onClick={()=>onNavigate('order-monitor',undefined,undefined,'pending')}>طلبات بانتظار قبول المتجر</Button>
-    <Button onClick={()=>onNavigate('dispatch-monitor',undefined,undefined,undefined,'unassigned-deliveries')}>طلبات جاهزة بلا كابتن</Button>
-    <Button onClick={()=>onNavigate('dispatch-monitor',undefined,undefined,undefined,'expired-offers')}>عروض توصيل منتهية</Button>
-   </Space>
-  </Card>
-  <Card title="التسويق">
-   <Space wrap>
-    <Button onClick={()=>onNavigate('marketing-overview')}>نظرة عامة على التسويق</Button>
-    <Button onClick={()=>onNavigate('delivery-subscriptions')}>اشتراكات التوصيل</Button>
-   </Space>
-  </Card>
+  <div className="operator-shortcuts">
+   <Card title="متابعة الطلبات والتوصيل">
+    <div className="operator-shortcut-list">
+     {[
+      {label:'طلبات بانتظار قبول المتجر',icon:'catalog',action:()=>onNavigate('order-monitor',undefined,undefined,'pending')},
+      {label:'طلبات جاهزة بلا كابتن',icon:'captains',action:()=>onNavigate('dispatch-monitor',undefined,undefined,undefined,'unassigned-deliveries')},
+      {label:'عروض توصيل منتهية',icon:'geography',action:()=>onNavigate('dispatch-monitor',undefined,undefined,undefined,'expired-offers')},
+     ].map(item=><button key={item.label} type="button" className="operator-shortcut" onClick={item.action}>
+      <OperatorIcon name={item.icon} size={18}/><span>{item.label}</span><OperatorIcon name="arrow" size={16}/>
+     </button>)}
+    </div>
+   </Card>
+   <Card title="التسويق">
+    <div className="operator-shortcut-list">
+     <button type="button" className="operator-shortcut" onClick={()=>onNavigate('marketing-overview')}>
+      <OperatorIcon name="marketing" size={18}/><span>نظرة عامة على التسويق</span><OperatorIcon name="arrow" size={16}/>
+     </button>
+     <button type="button" className="operator-shortcut" onClick={()=>onNavigate('delivery-subscriptions')}>
+      <OperatorIcon name="ledger" size={18}/><span>اشتراكات التوصيل</span><OperatorIcon name="arrow" size={16}/>
+     </button>
+    </div>
+   </Card>
+  </div>
   <OrderAttention client={client} session={session} onNavigate={onNavigate} active={active} refresh={refresh} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
   <ShoppingAttention client={client} session={session} onNavigate={onNavigate} active={active} refresh={refresh}
    onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
