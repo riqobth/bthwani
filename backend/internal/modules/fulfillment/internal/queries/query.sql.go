@@ -317,6 +317,43 @@ func (q *Queries) EvaluateStaleCaptains(ctx context.Context, arg EvaluateStaleCa
 	return result, err
 }
 
+const expandDispatchRadius = `-- name: ExpandDispatchRadius :one
+SELECT fulfillment.expand_dispatch_radius(
+    $1::uuid,
+    $2::bigint,
+    $3::double precision,
+    $4::double precision,
+    $5::integer,
+    $6::integer,
+    $7::integer
+)::jsonb AS result
+`
+
+type ExpandDispatchRadiusParams struct {
+	Subject          pgtype.UUID
+	OrderID          int64
+	OriginLat        float64
+	OriginLng        float64
+	BaseRadiusMeters int32
+	StepMeters       int32
+	MaxRadiusMeters  int32
+}
+
+func (q *Queries) ExpandDispatchRadius(ctx context.Context, arg ExpandDispatchRadiusParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, expandDispatchRadius,
+		arg.Subject,
+		arg.OrderID,
+		arg.OriginLat,
+		arg.OriginLng,
+		arg.BaseRadiusMeters,
+		arg.StepMeters,
+		arg.MaxRadiusMeters,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const getCaptainFreshnessStatus = `-- name: GetCaptainFreshnessStatus :one
 SELECT fulfillment.get_captain_freshness_status(
     $1::uuid, $2::integer
@@ -330,6 +367,25 @@ type GetCaptainFreshnessStatusParams struct {
 
 func (q *Queries) GetCaptainFreshnessStatus(ctx context.Context, arg GetCaptainFreshnessStatusParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, getCaptainFreshnessStatus, arg.Subject, arg.ThresholdMinutes)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const getDispatchRadiusState = `-- name: GetDispatchRadiusState :one
+SELECT fulfillment.get_dispatch_radius_state(
+    $1::uuid,
+    $2::bigint
+)::jsonb AS result
+`
+
+type GetDispatchRadiusStateParams struct {
+	Subject pgtype.UUID
+	OrderID int64
+}
+
+func (q *Queries) GetDispatchRadiusState(ctx context.Context, arg GetDispatchRadiusStateParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getDispatchRadiusState, arg.Subject, arg.OrderID)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

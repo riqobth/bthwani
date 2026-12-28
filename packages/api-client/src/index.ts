@@ -333,6 +333,16 @@ export type {
 } from './domains/fulfillment/captain-shifts';
 
 export {
+  parseDispatchRadiusCandidate,
+  parseDispatchRadiusState,
+} from './domains/fulfillment/dispatch-radius';
+export type {
+  DispatchRadiusCandidate,
+  DispatchRadiusState,
+  ExpandDispatchRadiusInput,
+} from './domains/fulfillment/dispatch-radius';
+
+export {
   parseDraftOrder,
   parseConfirmDraftOrderResult,
 } from './domains/commerce/draft-orders';

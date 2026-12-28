@@ -433,6 +433,34 @@ def main():
             sql((ROOT / "backend/internal/modules/finance/testdata/subscription_entitlements_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_location_freshness_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_shifts_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/fulfillment/testdata/dispatch_radius_verify.sql").read_text(), "refund_check")
+
+            # Independent connections race to expand the same delivery search ring.
+            sql("CREATE DATABASE ring_check TEMPLATE refund_check;")
+            sql(
+                "INSERT INTO identity.people(id) OVERRIDING SYSTEM VALUE VALUES (909551), (909555) ON CONFLICT (id) DO NOTHING;"
+                "INSERT INTO identity.identity_links(provider_subject, person_id) VALUES ('00000000-0000-4000-8000-000000909551', 909551) ON CONFLICT (provider_subject) DO NOTHING;"
+                "INSERT INTO operators.operators(id, person_id, state) OVERRIDING SYSTEM VALUE VALUES (909551, 909551, 'active') ON CONFLICT (id) DO NOTHING;"
+                "INSERT INTO geography.cities(id, country_code, name, active, revision, created_by) OVERRIDING SYSTEM VALUE VALUES (909559, 'YE', 'Sanaa', true, 1, 909551) ON CONFLICT (id) DO NOTHING;"
+                "INSERT INTO geography.service_areas(id, city_id, name, active, revision, created_by) OVERRIDING SYSTEM VALUE VALUES (909559, 909559, 'Sabeen', true, 1, 909551) ON CONFLICT (id) DO NOTHING;"
+                "SET session_replication_role = replica;"
+                "INSERT INTO commerce.orders(id, request_id, customer_person_id, store_id, status, currency, total_minor, revision, handover_method, delivery_source, delivery_service_area_id, delivery_city_name, delivery_service_area_name, delivery_address, recipient_name) OVERRIDING SYSTEM VALUE VALUES (909559, '00000000-0000-4000-8000-000000909559', 909555, 902002, 'ready', 'YER', 1000, 1, 'delivery', 'bthwani', 909559, 'Sanaa', 'Sabeen', 'Ring Addr', 'Cust') ON CONFLICT (id) DO NOTHING;"
+                "INSERT INTO fulfillment.deliveries(order_id, stage, offer_expires_at, assignment_fenced) VALUES (909559, 'offered', clock_timestamp() + interval '30 minutes', true) ON CONFLICT (order_id) DO UPDATE SET stage='offered', captain_id=NULL, offer_expires_at=clock_timestamp() + interval '30 minutes', assignment_fenced=true, handoff_code=NULL, target_captain_id=NULL;"
+                "SET session_replication_role = origin;",
+                "ring_check",
+            )
+            ring_barrier = Barrier(2)
+            def compete_ring(_i):
+                ring_barrier.wait(timeout=15)
+                return json.loads(sql(
+                    "SELECT fulfillment.expand_dispatch_radius('00000000-0000-4000-8000-000000909551', 909559, 15.3694, 44.1910, 2000, 1500, 10000)::text;",
+                    "ring_check",
+                ))
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                ring_results = list(pool.map(compete_ring, [1, 2]))
+            steps = sorted(r["expansionStep"] for r in ring_results)
+            if steps != [0, 1]:
+                raise RuntimeError(f"Expected monotonic radius expansion steps [0, 1]: {ring_results}")
 
             # Independent connections race to schedule overlapping shifts for the same Captain.
             sql("CREATE DATABASE shift_check TEMPLATE refund_check;")

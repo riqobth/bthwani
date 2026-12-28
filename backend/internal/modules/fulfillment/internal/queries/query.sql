@@ -210,3 +210,20 @@ SELECT fulfillment.transition_captain_shift(
     sqlc.arg(expected_revision)::integer,
     sqlc.arg(action)::text
 )::jsonb AS result;
+
+-- name: GetDispatchRadiusState :one
+SELECT fulfillment.get_dispatch_radius_state(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(order_id)::bigint
+)::jsonb AS result;
+
+-- name: ExpandDispatchRadius :one
+SELECT fulfillment.expand_dispatch_radius(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(order_id)::bigint,
+    sqlc.arg(origin_lat)::double precision,
+    sqlc.arg(origin_lng)::double precision,
+    sqlc.arg(base_radius_meters)::integer,
+    sqlc.arg(step_meters)::integer,
+    sqlc.arg(max_radius_meters)::integer
+)::jsonb AS result;

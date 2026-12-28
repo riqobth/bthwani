@@ -7,6 +7,7 @@ import {ArrivalEscalations} from './ArrivalEscalations';
 import {OrderItemsContext} from './OrderItemsContext';
 import {OrderSupportContext} from './OrderSupportContext';
 import {PeakDispatchAssignment} from './PeakDispatchAssignment';
+import {DispatchRadiusPanel} from './DispatchRadiusPanel';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;mode:'orders'|'dispatch';active:boolean;
@@ -226,6 +227,10 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
       orderId={selected.id} revision={selected.revision}
       onAssigned={()=>{setRevision(n=>n+1);void refreshDetails()}}
       onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:null}
+    {!detailError&&!detailRefreshing&&selected.status==='ready'&&selected.handoverMethod==='delivery'&&
+     selected.deliveryStage==='offered'?
+     <DispatchRadiusPanel key={'ring:'+selected.id} client={client} session={session}
+      orderId={selected.id} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:null}
     {!detailError&&!detailRefreshing&&mode==='orders'?<OrderSupportContext key={selected.id+':'+detailRevision} client={client} session={session} orderId={selected.id}
      onUnauthorized={onUnauthorized} onOpenCase={id=>{setSelected(null);onNavigate('support',id)}}/>:null}
     {!detailError&&!detailRefreshing&&selected.captainId?<Button onClick={()=>{setSelected(null);onNavigate('captains',selected.captainId??undefined)}}>عرض حساب الكابتن</Button>:null}
