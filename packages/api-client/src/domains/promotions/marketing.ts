@@ -5,13 +5,18 @@ import {ServiceError} from '../../service-error';
 import {record,storeId} from '../../validation/primitives';
 
 const validTime=(v:unknown)=>typeof v==='string'&&Number.isFinite(Date.parse(v));
-function campaign(v:unknown):StoreMarketingCampaign {
+export function parseStoreMarketingCampaign(v:unknown):StoreMarketingCampaign {
  if(!record(v)||!storeId(v.id)||!storeId(v.storeId)||!storeId(v.couponId)||!storeId(v.revision)||
   typeof v.title!=='string'||!v.title.length||v.title.length>80||!validTime(v.startsAt)||!validTime(v.endsAt)||
   Date.parse(String(v.endsAt))<=Date.parse(String(v.startsAt))||typeof v.enabled!=='boolean'||
-  typeof v.platformOptIn!=='boolean'||typeof v.featured!=='boolean'||v.featured&&!v.platformOptIn)throw new ServiceError(503);
+  typeof v.platformOptIn!=='boolean'||typeof v.featured!=='boolean'||v.featured&&!v.platformOptIn||
+  !amount(v.spentMinor)||
+  ((v.budgetCapMinor!==undefined)!==(v.budgetCurrency!==undefined))||
+  (v.budgetCapMinor!==undefined&&(!storeId(v.budgetCapMinor)||typeof v.budgetCurrency!=='string'||!/^[A-Z]{3}$/.test(v.budgetCurrency)))||
+  (v.budgetExhaustedAt!==undefined&&!validTime(v.budgetExhaustedAt)))throw new ServiceError(503);
  return v as StoreMarketingCampaign;
 }
+const campaign=parseStoreMarketingCampaign;
 function operatorCampaign(v:unknown):OperatorMarketingCampaign {
  const c=campaign(v);
  if(!record(v)||typeof v.eligibleNow!=='boolean'||v.eligibleNow&&(!c.enabled||!c.platformOptIn)||typeof v.storeName!=='string'||!v.storeName.length)throw new ServiceError(503);

@@ -423,6 +423,42 @@ def main():
             sql((ROOT / "backend/internal/modules/catalog/testdata/barcode_labels_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/inventory/testdata/reorder_alerts_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/inventory/testdata/shipment_discrepancies_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/promotions/testdata/campaign_budget_cap_verify.sql").read_text(), "refund_check")
+
+            # Independent connections race for the final budget slot of a capped campaign.
+            sql("CREATE DATABASE budget_check TEMPLATE refund_check;")
+            sql(
+                "INSERT INTO identity.identity_links(provider_subject, person_id) VALUES('00000000-0000-4000-8000-000000902002', 902002);"
+                "INSERT INTO identity.store_access_grants(person_id, store_id) VALUES(902002, 902002);"
+                "INSERT INTO promotions.coupons(id, store_id, code, title, discount_type, discount_value, currency, max_redemptions, active, starts_at, expires_at)"
+                " OVERRIDING SYSTEM VALUE VALUES(907901, 902002, 'RACECAP', 'Race Cap', 'fixed_minor', 50, 'YER', 10, true, clock_timestamp() - interval '1 hour', clock_timestamp() + interval '7 days');"
+                "SET session_replication_role = replica;"
+                "INSERT INTO commerce.orders(id, request_id, customer_person_id, store_id, status, currency, total_minor) OVERRIDING SYSTEM VALUE VALUES"
+                " (907911, '00000000-0000-4000-8000-000000907911', 900102, 902002, 'pending', 'YER', 400),"
+                " (907912, '00000000-0000-4000-8000-000000907912', 900102, 902002, 'pending', 'YER', 400);"
+                "SET session_replication_role = origin;"
+                "SELECT promotions.create_campaign_with_budget('00000000-0000-4000-8000-000000902002', 902002, 907901, 'Race Cap 50', clock_timestamp() - interval '5 minutes', clock_timestamp() + interval '1 day', false, 50, 'YER');",
+                "budget_check",
+            )
+            race_budget_sql = """
+                CREATE FUNCTION pg_temp.try_budget(target bigint) RETURNS text LANGUAGE plpgsql AS $$
+                BEGIN
+                    RETURN promotions.redeem_order_coupon(902002, 'RACECAP', target)::text;
+                EXCEPTION WHEN serialization_failure THEN RETURN 'conflict';
+                END $$;
+                SELECT pg_temp.try_budget(%d);
+            """
+            def compete_budget(order_id):
+                budget_barrier.wait(timeout=15)
+                return sql(race_budget_sql % order_id, "budget_check")
+            budget_barrier = Barrier(2)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                budget_results = list(pool.map(compete_budget, [907911, 907912]))
+            if sorted(budget_results) != ["50", "conflict"]:
+                raise RuntimeError(f"Concurrent budget cap race failed: {budget_results}")
+            if sql("SELECT enabled::text||':'||spent_minor::text FROM promotions.campaigns WHERE coupon_id=907901;", "budget_check") != "false:50":
+                raise RuntimeError("Concurrent budget cap winner did not auto-pause at 50")
+            sql("DROP DATABASE budget_check;")
 
             # Independent connections race to review the same shipment discrepancy.
             sql("CREATE DATABASE discrepancy_check TEMPLATE refund_check;")

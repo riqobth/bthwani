@@ -10413,6 +10413,13 @@ export interface components {
             featured: boolean;
             /** Format: int64 */
             revision: number;
+            /** Format: int64 */
+            spentMinor: number;
+            /** Format: int64 */
+            budgetCapMinor?: number;
+            budgetCurrency?: string;
+            /** Format: date-time */
+            budgetExhaustedAt?: string;
         };
         OperatorMarketingCampaign: {
             /** Format: int64 */
@@ -10433,6 +10440,13 @@ export interface components {
             revision: number;
             storeName: string;
             eligibleNow: boolean;
+            /** Format: int64 */
+            spentMinor: number;
+            /** Format: int64 */
+            budgetCapMinor?: number;
+            budgetCurrency?: string;
+            /** Format: date-time */
+            budgetExhaustedAt?: string;
         };
         CreateMarketingCampaignInput: {
             /** Format: int64 */
@@ -10443,6 +10457,9 @@ export interface components {
             /** Format: date-time */
             endsAt: string;
             platformOptIn: boolean;
+            /** Format: int64 */
+            budgetCapMinor?: number;
+            budgetCurrency?: string;
         };
         SetMarketingCampaignStateInput: {
             /** Format: int64 */
