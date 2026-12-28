@@ -1,0 +1,475 @@
+{
+  "info": {
+    "name": "BTHWANI catalogue ownership local contract",
+    "description": "Run locally against synthetic development data. Supply baseUrl, merchantToken and operatorToken in a local environment. storeId must identify the Merchant Store. Creates a synthetic category, product and offer. Never sync credentials to the cloud.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "storeId",
+      "value": "10"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const base = pm.variables.get('baseUrl') || '';",
+          "if (!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(base)) {",
+          "  pm.execution.skipRequest();",
+          "  throw new Error('Use a local HTTP baseUrl for synthetic contract tests.');",
+          "}",
+          "if (!pm.collectionVariables.get('runKey')) {",
+          "  for (const key of ['runKey','categoryRequest','productRequest','offerRequest']) pm.collectionVariables.set(key,pm.variables.replaceIn('{{$guid}}'));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Reject anonymous catalogue access",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/stores/{{storeId}}/catalogue/variants?q=&after=0"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401',()=>{pm.expect(pm.response.code).to.equal(401);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject Merchant access to Operator catalogue",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/operator/catalogue/variants?q=&after=0"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403',()=>{pm.expect(pm.response.code).to.equal(403);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject Operator access to Merchant catalogue",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{operatorToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/catalogue/variants?q=&after=0"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403',()=>{pm.expect(pm.response.code).to.equal(403);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject invalid catalogue cursor",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{operatorToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/operator/catalogue/variants?q=&after=-1"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400',()=>{pm.expect(pm.response.code).to.equal(400);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create product category",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{operatorToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/operator/catalogue/categories",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\": \"{{categoryRequest}}\", \"nameAr\": \"اختبار {{runKey}}\", \"nameEn\": \"\", \"aliases\": [], \"active\": true, \"parentId\": null, \"sortOrder\": 0, \"icon\": \"grid\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>{pm.expect(pm.response.code).to.equal(200);});",
+              "pm.collectionVariables.set('categoryId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create public product",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{operatorToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/operator/catalogue/products",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\": \"{{productRequest}}\", \"categoryId\": {{categoryId}}, \"title\": \"اختبار منتج {{runKey}}\", \"brand\": \"\", \"label\": \"قطعة\", \"attributes\": {}, \"gtin\": \"\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>{pm.expect(pm.response.code).to.equal(200);});",
+              "const v=pm.response.json(); pm.test('Public identity',()=>{pm.expect(v.scopeStoreId).to.equal(null);}); pm.collectionVariables.set('variantId',v.variantId);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay public product creation",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{operatorToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/operator/catalogue/products",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\": \"{{productRequest}}\", \"categoryId\": {{categoryId}}, \"title\": \"اختبار منتج {{runKey}}\", \"brand\": \"\", \"label\": \"قطعة\", \"attributes\": {}, \"gtin\": \"\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>{pm.expect(pm.response.code).to.equal(200);});",
+              "pm.test('Same canonical variant',()=>{pm.expect(String(pm.response.json().variantId)).to.equal(String(pm.collectionVariables.get('variantId')));});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create Store offer and opening stock",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/catalogue/offers",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\": \"{{offerRequest}}\", \"variantId\": {{variantId}}, \"unit\": \"قطعة\", \"priceMinor\": 250, \"currency\": \"YER\", \"stockQty\": 7, \"available\": true}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>{pm.expect(pm.response.code).to.equal(200);});",
+              "const v=pm.response.json(); pm.test('Canonical variant',()=>{pm.expect(String(v.variantId)).to.equal(String(pm.collectionVariables.get('variantId')));}); pm.collectionVariables.set('itemId',v.itemId);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay offer creation",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/catalogue/offers",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\": \"{{offerRequest}}\", \"variantId\": {{variantId}}, \"unit\": \"قطعة\", \"priceMinor\": 250, \"currency\": \"YER\", \"stockQty\": 7, \"available\": true}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>{pm.expect(pm.response.code).to.equal(200);});",
+              "pm.test('Same receipt',()=>{pm.expect(String(pm.response.json().itemId)).to.equal(String(pm.collectionVariables.get('itemId')));});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject changed offer creation under the same request",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/catalogue/offers",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\": \"{{offerRequest}}\", \"variantId\": {{variantId}}, \"unit\": \"قطعة\", \"priceMinor\": 251, \"currency\": \"YER\", \"stockQty\": 7, \"available\": true}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409',()=>{pm.expect(pm.response.code).to.equal(409);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read Store offer and revision",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/items"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>{pm.expect(pm.response.code).to.equal(200);});",
+              "const v=pm.response.json().find(x=>String(x.id)===String(pm.collectionVariables.get('itemId'))); pm.test('Opening stock and price',()=>{pm.expect(v.stockQty).to.equal(7);pm.expect(v.priceMinor).to.equal(250);}); pm.collectionVariables.set('revision',v.revision);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject stock changes through the offer",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"priceMinor\": 300, \"currency\": \"YER\", \"available\": true, \"revision\": \"{{revision}}\", \"stockQty\": 99}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400',()=>{pm.expect(pm.response.code).to.equal(400);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update commercial terms",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"priceMinor\": 300, \"currency\": \"YER\", \"available\": true, \"revision\": \"{{revision}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>{pm.expect(pm.response.code).to.equal(200);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read physical stock from Inventory",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/stock"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>{pm.expect(pm.response.code).to.equal(200);});",
+              "pm.test('Stock unchanged by offer update',()=>{pm.expect(pm.response.json().availableQty).to.equal(7);});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
