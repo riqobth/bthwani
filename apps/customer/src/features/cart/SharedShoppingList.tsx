@@ -10,8 +10,8 @@ type Read=Awaited<ReturnType<ProductClient['shop']>>;
 type StoreRead=Read|'missing'|'failed';
 const lineKey=(line:SharedListLine)=>`${line.storeId}.${line.itemId}`;
 
-export function SharedShoppingList({value,api,disabled,memoryOnly,onAdd,onBack,onCart}:{
- value:string;api:ProductClient;disabled:boolean;memoryOnly:boolean;onAdd:(groups:Group[])=>boolean;onBack:()=>void;onCart:()=>void
+export function SharedShoppingList({value,api,disabled,memoryOnly,onAdd,onBack,onCart,title='قائمة منتجات مشتركة',backLabel='العودة إلى المتاجر'}:{
+ value:string;api:ProductClient;disabled:boolean;memoryOnly:boolean;onAdd:(groups:Group[])=>boolean;onBack:()=>void;onCart:()=>void;title?:string;backLabel?:string
 }){
  const lines=decodeSharedList(value);
  const groups=new Map<number,SharedListLine[]>();
@@ -74,7 +74,7 @@ export function SharedShoppingList({value,api,disabled,memoryOnly,onAdd,onBack,o
   finally{if(current===generation.current){lock.current=false;setWorking(false)}}
  }
  return <Stack gap="lg">
-  <ItemTitle>قائمة منتجات مشتركة</ItemTitle>
+  <ItemTitle>{title}</ItemTitle>
   <Body color="muted">راجع العروض الحالية واختر ما تريد إضافته. لا تحجز القائمة المخزون ولا تثبت الأسعار.</Body>
   {!lines?<Body role="alert" color="warning">رابط القائمة غير صالح.</Body>:Array.from(groups,([id,items])=>{
    const read=reads[id],data=read&&typeof read==='object'?read:undefined;
@@ -103,6 +103,6 @@ export function SharedShoppingList({value,api,disabled,memoryOnly,onAdd,onBack,o
   {message?<Body role="status" color={done?'success':'warning'}>{message}</Body>:null}
   {lines&&!done?<Button disabled={disabled||working||loading||!chosen.length} onPress={()=>void add()}>إضافة المحدد إلى سلالي</Button>:null}
   <Button variant="secondary" onPress={onCart}>فتح سلتي</Button>
-  <Button variant="ghost" onPress={onBack}>العودة إلى المتاجر</Button>
+  <Button variant="ghost" onPress={onBack}>{backLabel}</Button>
  </Stack>;
 }

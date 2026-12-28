@@ -4,15 +4,11 @@ import {publicLinkOrigin} from '@bthwani/ui/store-link';
 import {useDesignTheme} from '@bthwani/ui/theme';
 import {useState} from 'react';
 import {Platform,Share,Text} from 'react-native';
-import {draftQuantity,type StoreCarts} from './cart';
-import {encodeSharedList} from './shared-list-code';
+import {encodeSharedList,type SharedListLine} from './shared-list-code';
 
-export function ShoppingListShare({carts,disabled}:{carts:StoreCarts;disabled:boolean}){
+export function ShoppingListShare({lines,disabled}:{lines:readonly SharedListLine[];disabled:boolean}){
  const theme=useDesignTheme();
  const [result,setResult]=useState<{link:string;status:'copied'|'manual'}>();
- const lines=Object.entries(carts).flatMap(([store,cart])=>Object.values(cart).map(line=>({
-  storeId:Number(store),itemId:line.itemId,quantity:draftQuantity(line)??0
- })));
  const encoded=encodeSharedList(lines);
  const origin=publicLinkOrigin(Platform.OS==='web'&&typeof window!=='undefined'?window.location.origin:process.env.EXPO_PUBLIC_CUSTOMER_ORIGIN);
  const link=encoded&&origin?`${origin}/?sharedList=${encoded}`:undefined;

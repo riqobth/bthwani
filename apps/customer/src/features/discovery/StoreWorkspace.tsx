@@ -14,6 +14,7 @@ import { addBundleToCart,draftQuantity,editLine,removeLine,reviewCart,reviewLine
 import type { CartDraftBook } from '../cart/useCartDraftBook';
 import {ShoppingListShare} from '../cart/ShoppingListShare';
 import {SharedShoppingList} from '../cart/SharedShoppingList';
+import {SavedShoppingLists} from '../cart/SavedShoppingLists';
 import {addSharedList} from '../cart/shared-list-cart';
 import type { CustomerPage } from '../home/CustomerNavigation';
 import {serviceCities,type BrowsingLocation} from '../home/browsing-location';
@@ -42,7 +43,7 @@ type ServiceAreasRead={api:Client;refresh:number;status:'loading'|'ready'|'error
 
 export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,onRetryCheckoutRead,draftBook,savedAddresses,browsingLocation,onBrowsingLocation}:Props){
  const formatDate=useProductDateTime();
- const {id,item:sharedItem,campaign:sharedCampaign,cart:cartPage,browse,favorites,location,campaigns:campaignPage,campaignCursor,bannerOffers,bannerCursor,from,gtin,measuredItem,sharedList,quantity:requestedQuantity}=useGlobalSearchParams<{id?:string;item?:string;campaign?:string;cart?:string;browse?:string;favorites?:string;location?:string;campaigns?:string;campaignCursor?:string;bannerOffers?:string;bannerCursor?:string;from?:string;gtin?:string;measuredItem?:string;sharedList?:string;quantity?:string}>();
+ const {id,item:sharedItem,campaign:sharedCampaign,cart:cartPage,browse,favorites,location,campaigns:campaignPage,campaignCursor,bannerOffers,bannerCursor,from,gtin,measuredItem,sharedList,savedLists,quantity:requestedQuantity}=useGlobalSearchParams<{id?:string;item?:string;campaign?:string;cart?:string;browse?:string;favorites?:string;location?:string;campaigns?:string;campaignCursor?:string;bannerOffers?:string;bannerCursor?:string;from?:string;gtin?:string;measuredItem?:string;sharedList?:string;savedLists?:string;quantity?:string}>();
  const shop=id;
  const sharedId=typeof sharedItem==='string'&&/^[1-9][0-9]*$/.test(sharedItem)&&Number.isSafeInteger(Number(sharedItem))?Number(sharedItem):undefined;
  const measuredId=typeof measuredItem==='string'&&/^[1-9][0-9]*$/.test(measuredItem)&&Number.isSafeInteger(Number(measuredItem))?Number(measuredItem):undefined;
@@ -80,10 +81,10 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
  const [storePage,setStorePage]=useState({key:storePageKey,page:0});
  useEffect(()=>setStorePage({key:storePageKey,page:0}),[storePageKey]);
  const [refresh,setRefresh]=useState(0);
- const readBanners=useCallback(async()=>({items:shop===undefined&&sharedList===undefined?await api.publishedBanners():[] as MerchandisingBanner[]}),[api,shop,sharedList]);
+ const readBanners=useCallback(async()=>({items:shop===undefined&&sharedList===undefined&&savedLists!=='1'?await api.publishedBanners():[] as MerchandisingBanner[]}),[api,shop,sharedList,savedLists]);
  const bannerFeed=usePublicContentPage(readBanners,refresh);
  const banners=bannerFeed.state==='ready'?bannerFeed.page.items:[];
- const campaigns=useFeaturedCampaigns(api,refresh);
+ const campaigns=useFeaturedCampaigns(api,refresh,savedLists!=='1');
  const [discard,setDiscard]=useState<{owner:string|undefined;id:number}>();
  const [reviewFlow,setReviewFlow]=useState<BasketReviewFlow>();
  const [historyView,setHistoryView]=useState<{scope:string|undefined;open:boolean;count:number}>({scope,open:false,count:5});
@@ -138,17 +139,17 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
    if(active)setRead({api,shop,refresh,data});
   }
   async function load(){
-   if(shop===undefined)return sharedList===undefined?api.discoverStores():[];
+   if(shop===undefined)return sharedList===undefined&&savedLists!=='1'?api.discoverStores():[];
    if(typeof shop!=='string'||!/^[1-9][0-9]*$/.test(shop))throw new Error();
    const result=await api.shop(Number(shop),true);
    return {...result,complete:result.offers.length<24};
   }
   void load().then(show,error=>show(error instanceof ServiceError&&error.status===404&&shop!==undefined?'not-found':null));
   return ()=>{active=false};
- },[api,shop,refresh,sharedList]);
+ },[api,shop,refresh,sharedList,savedLists]);
  const areaAttempt=refresh+serviceAreasRefresh;
  useEffect(()=>{
-  if(shop!==undefined||sharedList!==undefined)return;
+  if(shop!==undefined||sharedList!==undefined||savedLists==='1')return;
   let active=true;
   setServiceAreasRead(current=>current?.api===api&&current.refresh===areaAttempt?current:{api,refresh:areaAttempt,status:'loading',items:[]});
   void api.listActiveServiceAreas().then(
@@ -156,7 +157,7 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
    ()=>{if(active)setServiceAreasRead({api,refresh:areaAttempt,status:'error',items:[]})}
   );
   return ()=>{active=false};
- },[api,shop,areaAttempt,sharedList]);
+ },[api,shop,areaAttempt,sharedList,savedLists]);
  const scopedServiceAreas=serviceAreasRead?.api===api&&serviceAreasRead.refresh===areaAttempt?serviceAreasRead:undefined;
  const serviceAreas=scopedServiceAreas?.status==='ready'?scopedServiceAreas.items:[];
  const serviceAreasState=scopedServiceAreas?.status??'loading';
@@ -345,6 +346,15 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
  }
  const selectedJourney=currentReview&&journey?.journeyId===currentReview.journeyId?journey:
   previousJourneys.find(item=>item.journeyId===currentReview?.journeyId);
+ const cartLines=Object.entries(storesForScope).flatMap(([store,cart])=>Object.values(cart).map(line=>({
+  storeId:Number(store),itemId:line.itemId,quantity:draftQuantity(line)??0
+ })));
+ if(shop===undefined&&savedLists==='1')return <SavedShoppingLists key={scope??'guest'} api={api} session={session}
+  cartLines={cartLines} disabled={busy} cartDisabled={!draftReady||busy} memoryOnly={memoryOnly&&!!owner}
+  onAdd={groups=>!busy&&draftReady&&editMany(owner,stores=>addSharedList(stores,groups))}
+  onLogin={()=>router.push({pathname:'/',params:{account:'1'}})}
+  onBack={()=>router.replace({pathname:'/',params:from==='more'?{account:'1'}:{cart:'1'}})}
+  onCart={()=>router.replace({pathname:'/',params:{cart:'1'}})}/>;
  if(shop===undefined&&sharedList!==undefined)return <SharedShoppingList key={`${owner??'guest'}:${String(sharedList)}`}
   value={typeof sharedList==='string'?sharedList:''} api={api} disabled={!draftReady||busy} memoryOnly={memoryOnly&&!!owner}
   onAdd={groups=>!busy&&draftReady&&editMany(owner,stores=>addSharedList(stores,groups))}
@@ -369,7 +379,8 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
    <ItemTitle>سلتي</ItemTitle>
    <Body color="muted">راجع سلال المتاجر وافتح كل متجر لتعديل أصنافه.</Body>
   </Stack>
-  <ShoppingListShare carts={storesForScope} disabled={!draftReady||busy}/>
+  <ShoppingListShare lines={cartLines} disabled={!draftReady||busy}/>
+  <Button variant="secondary" disabled={busy} onPress={()=>router.push({pathname:'/',params:{savedLists:'1',from:'cart'}})}>قوائم التسوق المحفوظة</Button>
   {Object.values(storesForScope).some(c=>Object.keys(c).length>0)?
    <BasketReview carts={storesForScope} shop={api.shop} busy={busy} onOpen={id=>{
      setReviewFlow(undefined);router.push({pathname:'/store/[id]',params:{id:String(id),from:'saved-carts'}});

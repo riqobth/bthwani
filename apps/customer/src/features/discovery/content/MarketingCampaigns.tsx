@@ -9,8 +9,8 @@ import {router} from 'expo-router';
 import {usePublicCampaignFeed,usePublicContentPage} from './usePublicContentFeed';
 
 type Client=ReturnType<typeof productClient>;
-export function useFeaturedCampaigns(api:Client,refresh:number){
- const read=useCallback(()=>api.featuredCampaigns(),[api]);
+export function useFeaturedCampaigns(api:Client,refresh:number,enabled=true){
+ const read=useCallback(()=>enabled?api.featuredCampaigns():Promise.resolve([]),[api,enabled]);
  return usePublicCampaignFeed(read,refresh);
 }
 

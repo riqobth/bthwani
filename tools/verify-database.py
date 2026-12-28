@@ -391,6 +391,25 @@ def main():
             sql((ROOT / "backend/internal/modules/commerce/testdata/checkout_saleable_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/merchants/testdata/store_visibility_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/public_store_offers_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/discovery/testdata/shopping_lists_verify.sql").read_text(), "refund_check")
+            list_barrier = Barrier(2)
+
+            def compete_for_shopping_lists(index):
+                list_barrier.wait(timeout=15)
+                document = json.dumps([{"id": f"00000000-0000-4000-8000-00000090500{index}",
+                                        "name": f"List {index}",
+                                        "items": [{"storeId": 902002, "itemId": 902002, "quantity": 1}]}])
+                return sql("SET ROLE scope_runtime; SELECT CASE WHEN jsonb_typeof(result)='object' "
+                           "THEN result->>'revision' ELSE result::text END FROM (SELECT "
+                           "discovery.shopping_lists('00000000-0000-4000-8000-000000902001',0,"
+                           f"'{document}'::jsonb) AS result) q;", "refund_check")
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                list_results = list(pool.map(compete_for_shopping_lists, (1, 2)))
+            if sorted(list_results) != ["1", "409"]:
+                raise RuntimeError("Concurrent shopping-list edits did not enforce the revision")
+            sql("DELETE FROM discovery.shopping_lists WHERE customer_id=902001;", "refund_check")
+
             sql((ROOT / "backend/internal/modules/catalog/testdata/discovery_measured_offers_verify.sql").read_text(), "refund_check")
             # Two customers compete for three eligible units; seven expired units
             # must never satisfy either reservation.

@@ -43,6 +43,8 @@ import {basketComparisonOperations} from './domains/commerce/basket-comparison';
 import { discoveryOperations } from "./domains/discovery/discovery";
 export type {DiscoveryOffer} from "./domains/discovery/discovery";
 import { favoriteOperations } from "./domains/discovery/favorites";
+import {savedShoppingListOperations} from './domains/discovery/shopping-lists';
+export type {ShoppingListItem,SavedShoppingList,ShoppingLists} from './domains/discovery/shopping-lists';
 import {offerFavoriteOperations} from './domains/discovery/offer-favorites';
 export type {FavoriteOffer,FavoriteOfferSummary,FavoriteOfferPage} from './domains/discovery/offer-favorites';
 import { financeOperations } from "./domains/finance/finance";
@@ -171,6 +173,7 @@ export function productClient(
     ...basketComparisonOperations(context),
     ...favoriteOperations(context),
     ...offerFavoriteOperations(context),
+    ...savedShoppingListOperations(context),
     ...financeOperations(context),
     ...captainEarningsOperations(context),
     ...captainPayoutOperations(context),
