@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Card, Input, Popconfirm, Space, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { Link } from 'react-router';
+import { operatorDestination } from '../../ui/operator-destination';
 import {
   type LedgerAccount,
   type LedgerEntrySummary,
@@ -265,6 +266,9 @@ export function LedgerOverviewPanel({
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+      <Link to={operatorDestination('ledger', undefined, storeId, undefined, 'commissions')}>
+        إدارة عمولات المتاجر
+      </Link>
       <ShoppingFinanceEvidencePanel key={shoppingEvidenceId??'all'} client={client} session={session} active={active}
        evidenceId={shoppingEvidenceId} focusKey={focusShopping}
        onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
@@ -306,9 +310,6 @@ export function LedgerOverviewPanel({
       </Card></div>
       <AgreementPreviewPanel client={client} session={session} stores={commissions}
         onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
-      <Link to={storeId === undefined ? '/policies' : `/policies?storeId=${storeId}`}>
-        إدارة سياسة العمولة
-      </Link>
       <CodCustodyPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
       {reconciliationId!==null?<AccountReconciliationPanel key={reconciliationId} id={reconciliationId}
         client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}

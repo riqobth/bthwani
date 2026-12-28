@@ -14,14 +14,10 @@ import {
 } from "@bthwani/api-client";
 import { useOperatorScopedAccess as useFleetScopedAccess } from "../session/useOperatorScopedAccess";
 import { VehiclePolicyEditor } from "./VehiclePolicyEditor";
+import {vehicleServiceLabels as serviceLabels, vehicleServices} from "./vehicle-policy-options";
+import {useSearchParams} from "react-router";
 import { AssignmentHoldsSection } from "./AssignmentHoldsSection";
 
-const serviceLabels: Record<VehicleServicePolicyService, string> = {
-  store: "توصيل المتاجر",
-  ride: "الرحلات",
-  parcel: "وصل لي",
-  shopping: "التسوق العالمي",
-};
 const docStateColors: Record<AssignmentDocument["state"], string> = {
   pending: "warning",
   verified: "success",
@@ -56,7 +52,14 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
   const [releaseNote, setReleaseNote] = useState("");
 
   // Policy publication state
-  const [policyService, setPolicyService] = useState<VehicleServicePolicyService>("store");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedService = searchParams.get("policyService");
+  const policyService = vehicleServices.find(service => service === requestedService);
+  function selectPolicyService(service: VehicleServicePolicyService) {
+    const next = new URLSearchParams(searchParams);
+    next.set("policyService", service);
+    setSearchParams(next);
+  }
   const pendingPolicy = useRef<{ fingerprint: string; requestId: string } | null>(null);
 
   const [busy, setBusy] = useState(false);
@@ -304,8 +307,10 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
     }
   }
 
-  const availablePolicies = (["store", "ride", "parcel", "shopping"] as VehicleServicePolicyService[]).filter(svc => !!policies[svc]);
-  const selectedPolicyService = availablePolicies.includes(policyService) ? policyService : availablePolicies[0];
+  const availablePolicies = vehicleServices.filter(svc => !!policies[svc]);
+  const selectedPolicyService = requestedService === null
+    ? (availablePolicies.includes("store") ? "store" : availablePolicies[0])
+    : policyService && availablePolicies.includes(policyService) ? policyService : undefined;
   const currentHoldVehicle = Number(vehicleIdInput);
   const columns: ColumnsType<AssignmentDocument> = [
     { title: "المعرّف", dataIndex: "id", key: "id", width: 80 },
@@ -352,12 +357,16 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
           ))}
         </Space> : null}
 
+        {requestedService !== null && !selectedPolicyService ? <Alert type="warning" showIcon
+          title="سياسة الخدمة المطلوبة غير متاحة لهذا الحساب أو أن الرابط غير صالح."
+          action={availablePolicies.length ? <Select aria-label="اختيار خدمة متاحة" placeholder="اختر خدمة"
+            onChange={selectPolicyService} options={availablePolicies.map(s => ({value:s,label:serviceLabels[s]}))}/> : undefined}/> : null}
         {selectedPolicyService ? <Card type="inner" size="small" title="نشر سياسة خدمة (إصدار ثابت)">
           <Space direction="vertical" style={{ width: "100%" }}>
             <Space wrap>
               <Select
                 value={selectedPolicyService}
-                onChange={(v) => setPolicyService(v)}
+                onChange={selectPolicyService}
                 style={{ width: 160 }}
                 options={availablePolicies.map((s) => ({
                   value: s,

@@ -6,31 +6,10 @@ import type {
   VehicleServicePolicy,
   VehicleServicePolicyRules,
 } from "@bthwani/api-client";
+import {vehicles, documents, expiryOptions, classes} from './vehicle-policy-options';
 
 type VehicleType = VehicleServicePolicyRules["vehicleTypes"][number];
 type Expiry = VehicleAssignmentDocumentRule["expiry"];
-type RideClass = keyof NonNullable<VehicleServicePolicyRules["rideClasses"]>;
-const vehicles = [
-  { value: "bicycle", label: "دراجة" },
-  { value: "motorcycle", label: "دراجة نارية" },
-  { value: "car", label: "سيارة" },
-  { value: "van", label: "فان" },
-];
-const documents: { value: AssignmentDocumentType; label: string }[] = [
-  { value: "driver_license", label: "رخصة القيادة" },
-  { value: "vehicle_registration", label: "تسجيل المركبة" },
-  { value: "insurance", label: "التأمين" },
-];
-const expiryOptions = [
-  { value: "ignore", label: "دون شرط انتهاء" },
-  { value: "inclusive", label: "صالح حتى يوم الانتهاء" },
-  { value: "exclusive", label: "ينتهي قبل يوم الانتهاء" },
-];
-const classes: { value: RideClass; label: string }[] = [
-  { value: "economy", label: "اقتصادية" },
-  { value: "comfort", label: "مريحة" },
-  { value: "motorcycle", label: "دراجة نارية" },
-];
 
 // Start unpublished policies empty. Every publication requires a fresh review.
 export function VehiclePolicyEditor({

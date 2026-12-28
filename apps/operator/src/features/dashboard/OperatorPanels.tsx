@@ -8,6 +8,8 @@ import type {
   productClient,
 } from "@bthwani/api-client";
 import { Alert, Button, Space, Spin, Tabs } from "antd";
+import { Link } from "react-router";
+import { operatorDestination } from "../../ui/operator-destination";
 import { OperationsOverview } from "./OperationsOverview";
 
 // Load each workspace when it is first opened. Tabs retain visited panels.
@@ -37,7 +39,9 @@ const PayoutReviewPanel = lazy(() => import("../finance/PayoutReviewPanel").then
 const WalletChangeReviewPanel = lazy(() => import("../finance/WalletChangeReviewPanel").then(module => ({ default: module.WalletChangeReviewPanel })));
 const ServiceAreaPanel = lazy(() => import("../geography/ServiceAreaPanel").then(module => ({ default: module.ServiceAreaPanel })));
 const MerchantAdmissionPanel = lazy(() => import("../merchants/MerchantAdmissionPanel").then(module => ({ default: module.MerchantAdmissionPanel })));
-const PoliciesPanel = lazy(() => import("../policies/PoliciesPanel").then(module => ({ default: module.PoliciesPanel })));
+const PolicyCenterPanel = lazy(() => import("../policy-center/PolicyCenterPanel").then(module => ({ default: module.PolicyCenterPanel })));
+const ParcelPolicyPanel = lazy(() => import("../logistics/ParcelPolicyPanel").then(module => ({ default: module.ParcelPolicyPanel })));
+const CommissionPolicyPanel = lazy(() => import("../finance/CommissionPolicyPanel").then(module => ({ default: module.CommissionPolicyPanel })));
 const SupportPanel = lazy(() => import("../support/SupportPanel").then(module => ({ default: module.SupportPanel })));
 const StoreReviewModeration = lazy(() => import("../stores/StoreReviewModeration").then(module => ({ default: module.StoreReviewModeration })));
 const DiscoveryCategoriesPanel = lazy(() => import("../stores/DiscoveryCategoriesPanel").then(module => ({ default: module.DiscoveryCategoriesPanel })));
@@ -97,7 +101,7 @@ export const sectionDescriptions: Record<string,string> = {
   ledger:"راجع القيود والأرصدة والطلبات التي تحتاج إلى تسوية.",
   "return-payment-evidence":"راجع أدلة دفع المرتجعات المسجلة.",
   geography:"أدر المدن ومناطق الخدمة المستخدمة في العناوين والتوصيل.",
-  policies:"استعرض السياسات المفعّلة من مالكيها المعماريين وانتقل إلى أدوات إدارتها.",
+  policies:"راجع القواعد السارية ونطاقها وانتقل إلى القسم المسؤول عن إدارتها.",
   developer:"إدارة مفاتيح API المحددة ونقاط Webhook الموقّعة وسجل التسليم المحجوب.",
   "global-shopping":"إدارة طلبات الشراء من المواقع العالمية بشكل منفصل عن «وصل لي».",
 };
@@ -270,13 +274,20 @@ export function OperatorPanels({
           {
             key: "logistics",
             label: "وصل لي",
-            children: (
-              <LogisticsPanel
-                client={client}
-                session={session}
-                onUnauthorized={onUnauthorized}
-                onForbidden={onForbidden}
-              />
+            children: activeKey === "logistics" && sectionView === "service-conditions" ? (
+              <Space orientation="vertical" size="middle" style={{width:"100%"}}>
+                <Link to={operatorDestination("logistics")}>العودة إلى وصل لي</Link>
+                <ParcelPolicyPanel client={client} session={session}
+                  onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+              </Space>
+            ) : (
+              <Space orientation="vertical" size="middle" style={{width:"100%"}}>
+                <Link to={operatorDestination("logistics", undefined, undefined, undefined, "service-conditions")}>
+                  شروط خدمة وصل لي
+                </Link>
+                <LogisticsPanel client={client} session={session}
+                  onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+              </Space>
             ),
           },
           {
@@ -295,7 +306,13 @@ export function OperatorPanels({
           {
             key: "ledger",
             label: "دفتر الأستاذ",
-            children: (
+            children: activeKey === "ledger" && sectionView === "commissions" ? (
+              <Space orientation="vertical" size="middle" style={{width:"100%"}}>
+                <Link to={operatorDestination("ledger", undefined, ledgerStoreId)}>العودة إلى دفتر الأستاذ</Link>
+                <CommissionPolicyPanel active refresh={0} client={client} session={session}
+                  onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+              </Space>
+            ) : (
               <LedgerOverviewPanel
                 client={client}
                 session={session}
@@ -336,13 +353,12 @@ export function OperatorPanels({
           },
           {
             key: "policies",
-            label: "السياسات",
+            label: "مركز السياسات",
             children: (
-              <PoliciesPanel
+              <PolicyCenterPanel
                 active={activeKey === "policies"}
                 client={client}
                 session={session}
-                onNavigate={onNavigate}
                 onUnauthorized={onUnauthorized}
                 onForbidden={onForbidden}
               />

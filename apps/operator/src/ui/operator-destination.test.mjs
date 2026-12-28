@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {operatorDestination} from './operator-destination.ts';
+
+test('policy links open the owning workspace and retain Store scope', () => {
+  assert.equal(operatorDestination('logistics', undefined, undefined, undefined, 'service-conditions'), '/logistics?view=service-conditions');
+  assert.equal(operatorDestination('ledger', undefined, 42, undefined, 'commissions'), '/ledger?view=commissions&storeId=42');
+  assert.equal(operatorDestination('ledger', undefined, undefined, undefined, 'commissions'), '/ledger?view=commissions');
+  assert.equal(operatorDestination('ledger', undefined, 42), '/ledger?storeId=42');
+});

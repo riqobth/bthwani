@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Card, Form, Input, Popconfirm, Select, Space, Tag, Typography } from 'antd';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import {
   parseIntegerInput, ServiceError, type Session, type StoreCommissionPolicy, type productClient,
 } from '@bthwani/api-client';
@@ -21,13 +21,24 @@ type Props = {
 };
 
 export function CommissionPolicyPanel(props: Props) {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const target = parseIntegerInput(params.get('storeId') ?? '', 1, Number.MAX_SAFE_INTEGER) ?? undefined;
+  if (params.has('storeId') && target === undefined) {
+    return <Alert type="warning" showIcon title="رابط المتجر غير صالح. افتح العمولة من دفتر الأستاذ أو اختر متجرًا من صفحة العمولة العامة."
+      action={<Link to="/ledger?view=commissions">فتح قائمة المتاجر</Link>}/>;
+  }
+  function selectStore(storeId: number | undefined) {
+    const next = new URLSearchParams(params);
+    if (storeId === undefined) next.delete('storeId');
+    else next.set('storeId', String(storeId));
+    if (next.toString() !== params.toString()) setParams(next);
+  }
   return <OperatorWriteScope {...props}>{scope => <Workspace key={`${scope}:${target ?? ''}`}
-    {...props} scope={scope} target={target}/>}</OperatorWriteScope>;
+    {...props} scope={scope} target={target} onSelectStore={selectStore}/>}</OperatorWriteScope>;
 }
 
-function Workspace({client, session, refresh, scope, target, onUnauthorized, onForbidden}: Props & {scope: string; target?: number}) {
+function Workspace({client, session, refresh, scope, target, onSelectStore, onUnauthorized, onForbidden}:
+  Props & {scope: string; target?: number; onSelectStore: (id: number | undefined) => void}) {
   const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [rows, setRows] = useState<StoreCommissionPolicy[] | null>(null);
   const [loadedRefresh, setLoadedRefresh] = useState<number>();
@@ -101,6 +112,7 @@ function Workspace({client, session, refresh, scope, target, onUnauthorized, onF
     setBaseRevision(rows?.find(row => row.storeId === id)?.revision);
     setRate('');
     setMessage('');
+    onSelectStore(id);
   }
 
   async function publish(command: CommissionCheckpoint) {
@@ -166,7 +178,7 @@ function Workspace({client, session, refresh, scope, target, onUnauthorized, onF
     }
   }
 
-  return <Card title="العمولات والاتفاقيات" extra={<Tag>المالية</Tag>}>
+  return <Card title="عمولات المتاجر" extra={<Tag>المالية</Tag>}>
     <Space orientation="vertical" size="middle" style={{width:'100%'}}>
       <Typography.Text>تعديل المعاينة التجريبية للطلبات الجديدة يتطلب صلاحية مستقلة لكل متجر. تبقى شروط الطلبات السابقة محفوظة.</Typography.Text>
       <Tag color="processing">إعدادات المالية التجريبية</Tag>
@@ -175,6 +187,8 @@ function Workspace({client, session, refresh, scope, target, onUnauthorized, onF
       {message ? <Alert type="info" showIcon title={message}/> : null}
       {!currentRows && !error ? <Typography.Text type="secondary">جارٍ تحميل العمولات…</Typography.Text> : null}
       {currentRows ? <>
+        {target !== undefined && !selected ? <Alert type="warning" showIcon
+          title="المتجر المطلوب غير متاح لهذا الحساب. اختر متجرًا متاحًا للمتابعة."/> : null}
         <Select aria-label="متجر العمولة" showSearch optionFilterProp="label" allowClear
           placeholder="اختر متجرًا لعرض العمولة" value={selected?.storeId} disabled={busy}
           onChange={select} options={currentRows.map(row => ({value:row.storeId,label:`${row.storeName} · #${row.storeId}`}))}/>

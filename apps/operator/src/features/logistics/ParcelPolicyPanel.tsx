@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Card, Checkbox, Form, Input, Modal, Space, Tag, Typography } from 'antd';
 import { ServiceError, type ParcelPolicy, type PublishParcelPolicyInput, type Session, type productClient } from '@bthwani/api-client';
 import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
+import {ParcelPolicySummary, itemLabels, sizeLabels, reasonLabels} from './ParcelPolicySummary';
 import {
   matchesPublishedPolicy, parcelItems, parcelReturnReasons, parcelSizes, policyDraft,
   policyInput, validPolicyCheckpoint, type ParcelPolicyDraft,
@@ -13,19 +14,6 @@ type Props = {
   session: Session;
   onUnauthorized: () => void;
   onForbidden: () => void;
-};
-type Item = typeof parcelItems[number];
-type Size = typeof parcelSizes[number];
-type Reason = typeof parcelReturnReasons[number];
-const itemLabels: Record<Item,string> = {
-  documents:'وثائق', food:'طعام', electronics:'إلكترونيات', clothing:'ملابس', other:'أخرى',
-};
-const sizeLabels: Record<Size,string> = {
-  small:'صغير', medium:'متوسط', large:'كبير', oversized:'كبير جدًا',
-};
-const reasonLabels: Record<Reason,string> = {
-  recipient_unavailable:'المستلم غير متاح', invalid_address:'العنوان غير صالح',
-  recipient_refused:'رفض المستلم', damaged:'تلف الغرض', other:'أخرى',
 };
 function selected<T extends string>(values: readonly (string|number)[], allowed: readonly T[]): T[] {
   return values.filter((v):v is T => typeof v==='string' && allowed.includes(v as T));
@@ -40,15 +28,6 @@ function pendingPolicies(prefix: string): PublishParcelPolicyInput[] {
     values.push(value);
   }
   return values.sort((a,b)=>a.requestId.localeCompare(b.requestId));
-}
-function PolicySummary({policy}:{policy:Pick<ParcelPolicy,'allowedItemTypes'|'allowedSizeClasses'|'maxWeightGrams'|'returnReasons'>}){
-  return <Space orientation="vertical" size="small">
-    <Typography.Text>الأنواع المسموحة {policy.allowedItemTypes.map(x=><Tag key={x}>{itemLabels[x]}</Tag>)}</Typography.Text>
-    <Typography.Text>الأحجام المسموحة {policy.allowedSizeClasses.map(x=><Tag key={x}>{sizeLabels[x]}</Tag>)}</Typography.Text>
-    <Typography.Text>الوزن الأقصى {policy.maxWeightGrams/1000} كجم</Typography.Text>
-    <Typography.Text>أسباب الإرجاع {policy.returnReasons.length
-      ?policy.returnReasons.map(x=><Tag key={x}>{reasonLabels[x]}</Tag>):'لا توجد أسباب مسموحة'}</Typography.Text>
-  </Space>;
 }
 
 export function ParcelPolicyPanel(props: Props) {
@@ -87,7 +66,7 @@ function Workspace({client,session,onUnauthorized,onForbidden,scope}:Props&{scop
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
   const [error,setError]=useState('');
-  const live=useRef(true), running=useRef(false);
+  const live=useRef(true), running=useRef(false), generation=useRef(0);
   const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const handleAuth=useCallback((e:unknown)=>{
     if(e instanceof ServiceError&&[401,403].includes(e.status)){
@@ -99,14 +78,15 @@ function Workspace({client,session,onUnauthorized,onForbidden,scope}:Props&{scop
     return false;
   },[handleScopedError]);
   const load=useCallback(async()=>{
+    const attempt=++generation.current;
     setReady(false);setError('');
     try{
       const saved=pendingPolicies(prefix);
       const current=await client.operatorParcelPolicy(session);
-      if(!live.current)return;
+      if(!live.current||attempt!==generation.current)return;
       setPending(saved);setPolicy(current);setReady(true);
     }catch(e:unknown){
-      if(!live.current||handleAuth(e))return;
+      if(!live.current||attempt!==generation.current||handleAuth(e))return;
       setError('تعذّر تحميل سياسة وصل لي أو طلبات الاعتماد المحفوظة. أعد المحاولة.');
     }
   },[client,session,prefix,handleAuth]);
@@ -114,7 +94,7 @@ function Workspace({client,session,onUnauthorized,onForbidden,scope}:Props&{scop
     live.current=true;void load();
     const storage=(e:StorageEvent)=>{if(e.key===null||e.key.startsWith(prefix))void load();};
     window.addEventListener('storage',storage);
-    return ()=>{live.current=false;window.removeEventListener('storage',storage);};
+    return ()=>{live.current=false;++generation.current;window.removeEventListener('storage',storage);};
   },[load,prefix]);
   function update<K extends keyof ParcelPolicyDraft>(key:K,value:ParcelPolicyDraft[K]){
     setDraft(old=>old?{...old,[key]:value}:old);
@@ -157,16 +137,16 @@ function Workspace({client,session,onUnauthorized,onForbidden,scope}:Props&{scop
   }
   const stale=!!draft&&draft.version!==(policy?.version??0);
   const input=draft?policyInput(draft,''):null;
-  return <Card title="سياسة وصل لي" extra={<Button disabled={busy} onClick={()=>void load()}>تحديث</Button>}>
+  return <Card title="شروط خدمة وصل لي" extra={<Button disabled={busy} onClick={()=>void load()}>تحديث</Button>}>
     <Space orientation="vertical" size="middle" style={{width:'100%'}}>
       <Typography.Paragraph>تسري السياسة المعتمدة على الطلبات الجديدة فقط. يحتفظ كل طلب بإصداره عند الاعتماد.</Typography.Paragraph>
       {error?<Alert type="warning" showIcon title={error}/>:null}
       {message?<Alert type="info" showIcon title={message}/>:null}
       {pending.map(item=><Alert key={item.requestId} type="warning" showIcon title="طلب اعتماد لم تُحسم نتيجته"
-        description={<PolicySummary policy={item}/>}
+        description={<ParcelPolicySummary policy={item}/>}
         action={<Button disabled={busy} onClick={()=>setReview(item)}>استعادة الطلب</Button>}/>)}
       {!ready&&!error?<Typography.Text type="secondary">جارٍ تحميل السياسة…</Typography.Text>:null}
-      {ready&&policy?<Card size="small" title={'الإصدار الحالي '+policy.version}><PolicySummary policy={policy}/></Card>:null}
+      {ready&&policy?<Card size="small" title={'الإصدار الحالي '+policy.version}><ParcelPolicySummary policy={policy}/></Card>:null}
       {ready&&!policy?<Alert type="info" title="لا توجد سياسة منشورة. تبقى قواعد الطلب الحالية سارية."/>:null}
       {!draft?<Button type="primary" disabled={!ready||busy||pending.length>0}
         onClick={()=>{setDraft(policyDraft(policy));setMessage('');setError('');}}>إنشاء إصدار سياسة</Button>:null}
@@ -198,7 +178,7 @@ function Workspace({client,session,onUnauthorized,onForbidden,scope}:Props&{scop
       onOk={()=>{if(review)void publish(review);}}>
       {review?<Space orientation="vertical">
         <Typography.Text>سيُطبق الإصدار على الطلبات الجديدة بعد الاعتماد. الإصدار السابق {review.expectedVersion}.</Typography.Text>
-        <PolicySummary policy={review}/>
+        <ParcelPolicySummary policy={review}/>
       </Space>:null}
     </Modal>
   </Card>;

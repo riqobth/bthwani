@@ -1,0 +1,215 @@
+import {useEffect, useMemo, useState} from 'react';
+import {Alert, Button, Card, Col, Row, Select, Space, Tag, Typography} from 'antd';
+import {Link, useSearchParams} from 'react-router';
+import {
+  formatMoney, parseIntegerInput, ServiceError,
+  type Session, type productClient, type VehicleServicePolicyService,
+} from '@bthwani/api-client';
+import {formatProductDateTime} from '@bthwani/ui/shared/product-date-time';
+import {operatorDestination} from '../../ui/operator-destination';
+import {OperatorIcon} from '../../ui/OperatorIcon';
+import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
+import {ParcelPolicySummary} from '../logistics/ParcelPolicySummary';
+import {documents, expiryOptions, vehicleServiceLabels, vehicleServices, vehicles} from '../fleet/vehicle-policy-options';
+import {latestPoliciesByCurrency} from './current-policies';
+
+type Props = {
+  client: ReturnType<typeof productClient>;
+  session: Session;
+  active: boolean;
+  onUnauthorized: () => void;
+  onForbidden: () => void;
+};
+type Readback<T> =
+  | {state: 'loading'}
+  | {state: 'error'}
+  | {state: 'forbidden'}
+  | {state: 'ready'; value: T};
+
+// Every owner is read independently. A newer request, account or refresh
+// invalidates the previous result before it can be displayed as current.
+function usePolicyReadback<T>(
+  read: () => Promise<T>, refresh: number, handleScopedError: (err: unknown) => boolean,
+) {
+  const [entry, setEntry] = useState<{read: () => Promise<T>; refresh: number; result: Readback<T>}>();
+  useEffect(() => {
+    let current = true;
+    let generation = 0;
+    const load = () => {
+      const attempt = ++generation;
+      setEntry({read, refresh, result: {state: 'loading'}});
+      void read().then(
+        value => { if (current && attempt === generation) setEntry({read, refresh, result: {state: 'ready', value}}); },
+        error => {
+          if (!current || attempt !== generation) return;
+          const forbidden = error instanceof ServiceError && error.status === 403;
+          setEntry({read, refresh, result: {state: forbidden ? 'forbidden' : 'error'}});
+          if (error instanceof ServiceError && (error.status === 401 || forbidden)) handleScopedError(error);
+        },
+      );
+    };
+    const onVisible = () => { if (document.visibilityState === 'visible') load(); };
+    load();
+    window.addEventListener('focus', load);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      current = false;
+      window.removeEventListener('focus', load);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [read, refresh, handleScopedError]);
+  return entry?.read === read && entry.refresh === refresh ? entry.result : {state: 'loading' as const};
+}
+
+function ReadState({state}: {state: 'loading' | 'error' | 'forbidden'}) {
+  if (state === 'loading') return <Typography.Text type="secondary">جارٍ تحميل القاعدة السارية…</Typography.Text>;
+  return <Alert type="warning" showIcon title={state === 'forbidden'
+    ? 'لا تتوفر صلاحية عرض هذه القاعدة.'
+    : 'تعذّر تحميل القاعدة الحالية. حدّث المركز للمحاولة مجددًا.'}/>;
+}
+
+function OwnerLink({to, children}: {to: string; children: string}) {
+  return <Link to={to}>{children}</Link>;
+}
+
+function AppearanceReference({client, session, refresh, onUnauthorized, onForbidden}: Props & {refresh: number}) {
+  const {handle} = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
+  const read = useMemo(() => () => client.operatorApplicationAppearance(session, 'merchant'), [client, session]);
+  const result = usePolicyReadback(read, refresh, handle);
+  return <Card title="تخصيص تطبيق التاجر" extra={<Tag>المظهر</Tag>}>
+    <Space orientation="vertical" size="middle" style={{width: '100%'}}>
+      <Typography.Text type="secondary">نطاق القاعدة · تخصيص التاجر لمظهر تطبيقه.</Typography.Text>
+      {result.state !== 'ready' ? <ReadState state={result.state}/> : <>
+        <Tag color={result.value.published.personalAllowed ? 'success' : 'default'}>
+          {result.value.published.personalAllowed ? 'التخصيص مسموح' : 'التخصيص موقوف'}
+        </Tag>
+        <Typography.Text type="secondary">
+          {result.value.publishedRevision ? `الإصدار المنشور #${result.value.publishedRevision}` : 'الإعداد الافتراضي'}
+        </Typography.Text>
+        <OwnerLink to={operatorDestination('appearance-merchant')}>فتح إدارة مظهر التاجر وسجل الإصدارات</OwnerLink>
+      </>}
+    </Space>
+  </Card>;
+}
+
+function ParcelReference({client, session, refresh, onUnauthorized, onForbidden}: Props & {refresh: number}) {
+  const {handle} = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
+  const read = useMemo(() => () => client.operatorParcelPolicy(session), [client, session]);
+  const result = usePolicyReadback(read, refresh, handle);
+  return <Card title="شروط خدمة وصل لي" extra={<Tag>وصل لي</Tag>}>
+    <Space orientation="vertical" size="middle" style={{width: '100%'}}>
+      <Typography.Text type="secondary">نطاق القاعدة · طلبات وصل لي الجديدة.</Typography.Text>
+      {result.state !== 'ready' ? <ReadState state={result.state}/> : <>
+        {result.value ? <>
+          <Typography.Text>الإصدار {result.value.version} · نُشر في {formatProductDateTime(result.value.publishedAt)}</Typography.Text>
+          <ParcelPolicySummary policy={result.value}/>
+        </> : <Typography.Text type="secondary">لا يوجد إصدار منشور بعد.</Typography.Text>}
+        <OwnerLink to={operatorDestination('logistics', undefined, undefined, undefined, 'service-conditions')}>
+          فتح شروط خدمة وصل لي
+        </OwnerLink>
+      </>}
+    </Space>
+  </Card>;
+}
+
+function CommissionReference({client, session, refresh, onUnauthorized, onForbidden}: Props & {refresh: number}) {
+  const {handle} = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
+  const read = useMemo(() => () => client.operatorCommissionPolicies(session), [client, session]);
+  const result = usePolicyReadback(read, refresh, handle);
+  const [params, setParams] = useSearchParams();
+  const storeId = parseIntegerInput(params.get('storeId') ?? '', 1, Number.MAX_SAFE_INTEGER) ?? undefined;
+  const selected = result.state === 'ready' ? result.value.find(row => row.storeId === storeId) : undefined;
+  function selectStore(id: number | undefined) {
+    setParams(id === undefined ? {} : {storeId: String(id)});
+  }
+  return <Card title="عمولات المتاجر" extra={<Tag>المالية</Tag>}>
+    <Space orientation="vertical" size="middle" style={{width: '100%'}}>
+      <Typography.Text type="secondary">نطاق القاعدة · كل متجر وفق شروطه المالية.</Typography.Text>
+      {result.state !== 'ready' ? <ReadState state={result.state}/> : <>
+        <Select aria-label="متجر العمولة" showSearch allowClear optionFilterProp="label"
+          placeholder="اختر متجرًا لعرض عمولته" value={selected?.storeId} onChange={selectStore}
+          style={{width: '100%'}}
+          options={result.value.map(row => ({value: row.storeId, label: `${row.storeName} · #${row.storeId}`}))}/>
+        {params.has('storeId') && !selected ? <Alert type="warning" showIcon title="المتجر المطلوب غير متاح لهذا الحساب."/> : null}
+        {selected ? <>
+          <Typography.Text>العمولة الحالية · {(selected.commissionBps / 100).toFixed(2)}%</Typography.Text>
+          <Typography.Text type="secondary">{selected.revision ? `الإصدار ${selected.revision}` : 'القيمة التجريبية الافتراضية'}</Typography.Text>
+          <Typography.Text type="secondary">{selected.canManage ? 'يمكنك طلب تعديل عمولة هذا المتجر.' : 'الاطلاع متاح لهذا المتجر.'}</Typography.Text>
+        </> : null}
+        {(!params.has('storeId') || selected) ?
+          <OwnerLink to={operatorDestination('ledger', undefined, selected?.storeId, undefined, 'commissions')}>
+            فتح إدارة عمولات المتاجر
+          </OwnerLink> : null}
+      </>}
+    </Space>
+  </Card>;
+}
+
+function VehicleReference({service, label, client, session, refresh, onUnauthorized, onForbidden}:
+  Props & {service: VehicleServicePolicyService; label: string; refresh: number}) {
+  const {handle} = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
+  const read = useMemo(() => () => client.operatorVehicleServicePolicy(session, service), [client, session, service]);
+  const result = usePolicyReadback(read, refresh, handle);
+  return <Card title={`شروط المركبات · ${label}`} extra={<Tag>الأسطول</Tag>}>
+    <Space orientation="vertical" size="middle" style={{width: '100%'}}>
+      <Typography.Text type="secondary">نطاق القاعدة · أهلية المركبات والوثائق للخدمة.</Typography.Text>
+      {result.state !== 'ready' ? <ReadState state={result.state}/> : <>
+        <Typography.Text>{result.value.version ? `الإصدار ${result.value.version}` : 'لا يوجد إصدار منشور'}</Typography.Text>
+        {result.value.publishedAt ? <Typography.Text type="secondary">
+          نُشر في {formatProductDateTime(result.value.publishedAt)}
+        </Typography.Text> : null}
+        {result.value.policy ? <>
+          <Typography.Text>المركبات المسموحة · {result.value.policy.vehicleTypes.map(type =>
+            <Tag key={type}>{vehicles.find(option => option.value === type)?.label}</Tag>)}</Typography.Text>
+          <Typography.Text>الوثائق · {result.value.policy.documents.length
+            ? result.value.policy.documents.map(doc => <Tag key={doc.type}>
+                {documents.find(option => option.value === doc.type)?.label} · {expiryOptions.find(option => option.value === doc.expiry)?.label}
+              </Tag>)
+            : 'لا توجد وثائق مطلوبة في هذا الإصدار'}</Typography.Text>
+          <Typography.Text type="secondary">المنطقة الزمنية · {result.value.policy.timeZone}</Typography.Text>
+        </> : null}
+        <OwnerLink to={`${operatorDestination('fleet')}?policyService=${service}`}>فتح شروط المركبات في الأسطول</OwnerLink>
+      </>}
+    </Space>
+  </Card>;
+}
+
+function CaptainPayReference({client, session, refresh, onUnauthorized, onForbidden}: Props & {refresh: number}) {
+  const {handle} = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
+  const read = useMemo(() => () => client.captainPayPolicies(session), [client, session]);
+  const result = usePolicyReadback(read, refresh, handle);
+  const latest = result.state === 'ready' ? latestPoliciesByCurrency(result.value) : [];
+  return <Card title="أجر الكابتن" extra={<Tag>المالية</Tag>}>
+    <Space orientation="vertical" size="middle" style={{width: '100%'}}>
+      <Typography.Text type="secondary">نطاق القاعدة · سياسة الأجر الممولة من المنصة.</Typography.Text>
+      {result.state !== 'ready' ? <ReadState state={result.state}/> : <>
+        {latest.length ? latest.map(policy => <Space key={policy.currency} orientation="vertical" size="small">
+          <Typography.Text>{formatMoney(policy.amountMinor, policy.currency)} · الإصدار {policy.version}</Typography.Text>
+          <Typography.Text type="secondary">اعتُمد في {formatProductDateTime(policy.approvedAt)}</Typography.Text>
+        </Space>) : <Typography.Text type="secondary">لا توجد سياسة أجر معتمدة.</Typography.Text>}
+        <OwnerLink to={operatorDestination('captain-pay')}>فتح إدارة أجور الكباتن وسجل السياسات</OwnerLink>
+      </>}
+    </Space>
+  </Card>;
+}
+
+export function PolicyCenterPanel(props: Props) {
+  const [refresh, setRefresh] = useState(0);
+  if (!props.active) return null;
+  return <Space orientation="vertical" size="large" style={{width: '100%'}}>
+    <div className="operator-overview-toolbar" style={{marginBottom: 0}}>
+      <Typography.Text type="secondary">راجع القواعد السارية ونطاقها، وافتح القسم المسؤول لإدارتها.</Typography.Text>
+      <Button icon={<OperatorIcon name="refresh" size={17}/>} onClick={() => setRefresh(n => n + 1)}>تحديث السياسات</Button>
+    </div>
+    <Typography.Title level={4} style={{margin: 0}}>مركز السياسات</Typography.Title>
+    <Row gutter={[16, 16]}>
+      <Col xs={24} xl={12}><AppearanceReference {...props} refresh={refresh}/></Col>
+      <Col xs={24} xl={12}><CommissionReference {...props} refresh={refresh}/></Col>
+      <Col xs={24} xl={12}><ParcelReference {...props} refresh={refresh}/></Col>
+      <Col xs={24} xl={12}><CaptainPayReference {...props} refresh={refresh}/></Col>
+      {vehicleServices.map(service => <Col key={service} xs={24} xl={12}>
+        <VehicleReference {...props} service={service} label={vehicleServiceLabels[service]} refresh={refresh}/>
+      </Col>)}
+    </Row>
+  </Space>;
+}

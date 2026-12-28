@@ -518,7 +518,7 @@ original identity.
 
 ### Platform policy ownership
 
-Operator policy management composes authorized views and links to domain workflows. Each domain owns its values, validation, write authority and enforcement. Reuse existing Finance agreements, Identity grants, Commerce transitions, Fulfillment custody, Geography eligibility and Appearance publication as applicable. Do not create a parallel policy writer or copy operational state into a central rules engine.
+The Operator Policy Center composes authorized readbacks of effective and shared rules and links to their owning domain workflows. Policy editors live in their domain workspaces, separately from routine commands where permissions or effects differ. Each domain owns its values, validation, write authority and enforcement. Multiple entry points resolve to the same editor and write contract, preserving the selected scope. Reuse existing Finance agreements, Identity grants, Commerce transitions, Fulfillment custody, Geography eligibility and Appearance publication as applicable. Do not create a parallel policy writer or copy operational state into a central rules engine.
 
 Separate platform rules from Merchant Store settings and daily commands. A local setting may narrow an allowed choice only where the owning domain supports it. The server resolves and enforces applicable constraints at the protected operation. Keep fixed invariants outside editable policy values. For material changes preserve applicable historical terms or decision context as required by the owner. Use revision checks, audit and review proportional to the effect. Add scope, scheduling or versioning where the domain needs them.
 
