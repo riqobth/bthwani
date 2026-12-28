@@ -158,7 +158,7 @@
 .operator-page-heading > .ant-typography { max-width: 75ch; }
 .operator-page-heading .ant-btn { border-color: transparent; background: transparent; color: var(--operator-muted); }
 .operator-page-heading .ant-btn[aria-pressed="true"] { color: var(--operator-accent); background: var(--operator-tint); }
-.operator-workspace .ant-card { border-radius: 14px; box-shadow: none; border-color: var(--operator-border); }
+.operator-workspace .ant-card { border-radius: 18px; box-shadow: 0 2px 8px var(--operator-glass-shadow); border-color: var(--operator-border); }
 .operator-workspace .ant-card-head { min-height: 56px; border-color: var(--operator-border); padding-inline: 20px; }
 .operator-workspace .ant-card-head-title { font-weight: 600; font-size: 16px; }
 .operator-workspace .ant-card-body { padding: 20px; }
@@ -166,7 +166,7 @@
 .operator-workspace .ant-table-thead > tr > th { font-weight: 600; }
 .operator-workspace .ant-btn:focus-visible { outline: 2px solid var(--operator-focus); outline-offset: 2px; }
 .operator-workspace .ant-empty-description { color: var(--operator-muted); }
-.operator-workspace .operator-metric-icon { background: var(--operator-tint); }
+.operator-workspace .operator-metric-icon { background: var(--operator-tint); border-radius: 16px; }
 .operator-workspace .operator-metric-value { font-variant-numeric: tabular-nums; }
 @media (max-width: 991px) {
   .operator-shell .operator-main.has-sidebar { margin-inline-start: 0; }
@@ -209,6 +209,38 @@
   .operator-shortcuts { grid-template-columns: minmax(0, 1fr); }
 }
 .operator-shell .operator-header { background: linear-gradient(to left, var(--operator-brand), var(--operator-brand-active)); }
+@supports (backdrop-filter: blur(16px)) {
+ @media (prefers-reduced-transparency: no-preference) {
+  .operator-shell .operator-header {
+   background: linear-gradient(to left, color-mix(in srgb, var(--operator-brand) 94%, transparent), color-mix(in srgb, var(--operator-brand-active) 94%, transparent));
+   backdrop-filter: blur(16px) saturate(140%);
+  }
+ }
+}
+.operator-workspace .operator-overview-heading {
+ position: relative;
+ isolation: isolate;
+ overflow: hidden;
+ min-height: 120px;
+ padding: clamp(20px, 3vw, 36px);
+ border: 1px solid var(--operator-border);
+ border-radius: 24px;
+ background: linear-gradient(to right, var(--operator-tint), var(--operator-surface));
+ box-shadow: 0 2px 8px var(--operator-glass-shadow);
+}
+.operator-overview-wave {
+ position: absolute;
+ z-index: -1;
+ inset-block: 0;
+ left: 0;
+ width: 48%;
+ height: 100%;
+ opacity: var(--operator-wave-opacity, .85);
+ pointer-events: none;
+}
+@media (max-width: 600px) {
+ .operator-overview-wave { width: 36%; opacity: .35; }
+}
 .operator-header .operator-global-search .ant-input-affix-wrapper,
 .operator-header .operator-header-actions .ant-btn,
 .operator-header .operator-header-start > .ant-btn {

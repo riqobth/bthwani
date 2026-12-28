@@ -142,6 +142,7 @@ export default function Customer() {
       workspaceNotices={(client,session)=><CustomerArrivalInbox key={client.context(session)} client={client} session={session} onOpen={openOrderReceipt}/>}
       workspaceHeader={(client,session,scope)=>storeRoute||searchMode?null:<CustomerBrowsingHeader client={client} session={session} scope={scope} page={page} cartCount={cartCount}
        location={browsingLocation} onChange={setBrowsingLocation} accountSectionOpen={!!accountPanel}/>}
+      floatingFooter={!storeRoute}
       workspaceFooter={<><CustomerCartDock/>{storeRoute?null:<CustomerMobileNavigation page={page} cartCount={cartCount}/>}</>}
       workspacePage={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||!!accountPanel} workspaceAccount={account==='1'&&(!accountPanel||accountPanel==='security')}
       enrollmentRole="customer"

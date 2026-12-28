@@ -5,7 +5,7 @@ import {spacing} from '@bthwani/design-system';
 import {Body,Field,Stack} from '@bthwani/ui/components';
 import {useDesignTheme} from '@bthwani/ui/theme';
 import {NavigationDirectory} from '@bthwani/ui/navigation-directory';
-import {BrandSignature} from '@bthwani/ui/brand-signature';
+import {BrandSignature,FrostedNavigation} from '@bthwani/ui/brand-signature';
 
 export const workspaceSections=[
  ['overview','نظرة عامة','home'],['orders','الطلبات','clipboard'],
@@ -71,10 +71,10 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,pendingOrder
     <Stack padding="md"><Body size="caption" color="muted">لا توجد أقسام مطابقة.</Body></Stack>}
   </Stack>;
  }
- return <View style={{backgroundColor:t.surface,borderTopWidth:1,borderColor:t.border}}>
+ return <View style={{marginHorizontal:spacing.md,marginVertical:spacing.sm}}>
   <NavigationDirectory visible={more} groups={groups} current={section} disabled={disabled}
    onClose={()=>setMore(false)} onSelect={id=>{onChange(id);setMore(false)}}/>
-  <Stack flexDirection="row" alignItems="center">
+  <FrostedNavigation><Stack flexDirection="row" alignItems="center">
    {workspaceSections.slice(0,3).map(item=>link(item,true))}
    <Pressable accessibilityRole="button" accessibilityLabel="المزيد" aria-pressed={secondaryActive} aria-expanded={more} accessibilityState={{expanded:more,selected:secondaryActive,disabled}}
     disabled={disabled} onPress={()=>setMore(!more)}
@@ -82,7 +82,7 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,pendingOrder
     <Feather name="more-horizontal" size={20} color={secondaryActive?t.accent:t.muted}/>
     <Body size="caption" align="center" color={secondaryActive?'accent':'muted'}>المزيد</Body>
    </Pressable>
-  </Stack>
+  </Stack></FrostedNavigation>
  </View>;
 }
 

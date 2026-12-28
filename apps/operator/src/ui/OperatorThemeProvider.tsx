@@ -56,6 +56,8 @@ export function OperatorThemeProvider({children}:{children:ReactNode}){
   root.style.setProperty('--operator-brand',t.brand);
   root.style.setProperty('--operator-brand-active',t.brandActive);
   root.style.setProperty('--operator-brand-highlight',t.brandHighlight);
+  root.style.setProperty('--operator-highlight',t.highlight);
+  root.style.setProperty('--operator-wave-opacity',mode==='dark'?'.24':'.85');
   root.style.setProperty('--operator-on-brand',t.onBrand);
   root.style.setProperty('--operator-surface',t.surface);
   root.style.setProperty('--operator-canvas',t.canvas);
@@ -63,6 +65,8 @@ export function OperatorThemeProvider({children}:{children:ReactNode}){
   root.style.setProperty('--operator-text',t.text);
   root.style.setProperty('--operator-muted',t.muted);
   root.style.setProperty('--operator-tint',t.tint);
+  root.style.setProperty('--operator-glass-shadow',t.glassShadow);
+  root.style.setProperty('--operator-glass-border',t.glassBorder);
   root.style.setProperty('--operator-focus',t.focus);
   root.style.setProperty('--operator-on-brand-muted',t.onBrandMuted);
   root.style.setProperty('--operator-border',t.border);

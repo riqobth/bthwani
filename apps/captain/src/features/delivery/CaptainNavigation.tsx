@@ -4,7 +4,8 @@ import {Pressable,useWindowDimensions,View} from 'react-native';
 import {AccountPageHeading,Body,Button,Stack,Title} from '@bthwani/ui/components';
 import {useDesignTheme} from '@bthwani/ui/theme';
 import {NavigationDirectory} from '@bthwani/ui/navigation-directory';
-import {BrandSignature} from '@bthwani/ui/brand-signature';
+import {BrandSignature,FrostedNavigation,WorkspaceHeading} from '@bthwani/ui/brand-signature';
+import {spacing} from '@bthwani/design-system';
 
 export type CaptainPage='mission'|'rides'|'parcels'|'shopping'|'cod'|'earnings'|'payout'|'history'|'vehicle'|'account';
 const links=[['mission','المهمة','navigation'],['rides','الرحلات','map'],['parcels','وصل لي','package'],['shopping','التسوق العالمي','shopping-bag'],['cod','العهدة','briefcase'],['earnings','الأرباح','dollar-sign'],['payout','سحب الأرباح','credit-card'],['history','سجل المهام','clock'],['vehicle','المركبة','truck'],['account','الحساب','user']] as const;
@@ -32,6 +33,7 @@ export function CaptainHeading({page,onAccountBack,accountSectionOpen=false}:{pa
  const description=page==='account'?'إدارة حسابك وأمان تسجيل الدخول.':page==='rides'?'تابع طلبات نقل الركاب ورحلاتك الحالية.':page==='shopping'?'تابع عروض التسوق واستلام الأغراض وتسليمها.':page==='parcels'?'اقبل طلبات وصل لي وحدث حالتها.':page==='payout'?'اطلب سحب الأرباح المؤكدة وتابع مراجعة المالية.':page==='earnings'?'راجع الأرباح المؤكدة والمبالغ المحجوزة للعهدة النقدية.':page==='cod'?'أكّد استلام النقد وتابع التغطية وحالة العهدة.':page==='history'?'راجع مهام التوصيل التي أكملتها.':page==='vehicle'?'إدارة بيانات مركبتك وحالة توثيقها.':'تابع مهامك وحالة استقبال العروض.';
  if(page==='account')return <AccountPageHeading onBack={onAccountBack}
   backLabel={accountSectionOpen?'العودة إلى إدارة الحساب':'العودة إلى المهمة'}/>;
+ if(page==='mission')return <WorkspaceHeading title={title} description={description} context="مساحة الكابتن"/>;
  return <Stack gap="xs">
   <Title>{title}</Title>
   <Body color="muted">{description}</Body>
@@ -58,10 +60,10 @@ export function CaptainTabBar({page,onPage}:{page:CaptainPage;onPage:(p:CaptainP
   <Body size={compact?'caption':'body'} align={compact?'center':undefined}
    color={page===id?'accent':'muted'} emphasis={page===id?'strong':undefined}>{label}</Body>
  </Pressable>;
- return <View style={{backgroundColor:t.surface,borderTopWidth:1,borderTopColor:t.border,paddingHorizontal:4,paddingVertical:4}}>
+ return <View style={{marginHorizontal:spacing.md,marginVertical:spacing.sm}}>
   <NavigationDirectory visible={more} groups={groups} current={page} onClose={()=>setMore(false)}
    onSelect={id=>{setMore(false);onPage(id)}}/>
-  <Stack flexDirection="row" gap="xs">
+  <FrostedNavigation><Stack flexDirection="row" gap="xs">
    {links.slice(0,3).map(item=>link(item,true))}
    <Pressable accessibilityRole="button" accessibilityLabel="المزيد" aria-expanded={more}
     aria-pressed={secondaryActive} accessibilityState={{expanded:more,selected:secondaryActive}}
@@ -71,6 +73,6 @@ export function CaptainTabBar({page,onPage}:{page:CaptainPage;onPage:(p:CaptainP
     <Feather name="more-horizontal" size={22} color={secondaryActive?t.accent:t.muted}/>
     <Body size="caption" align="center" color={secondaryActive?'accent':'muted'}>المزيد</Body>
    </Pressable>
-  </Stack>
+  </Stack></FrostedNavigation>
  </View>;
 }

@@ -1,6 +1,6 @@
-import {useEffect,type ReactNode} from 'react';
+import {useEffect,useState,type ReactNode} from 'react';
 import { layout,spacing } from '@bthwani/design-system';
-import { ScrollView,View } from 'react-native';
+import { ScrollView,View,useWindowDimensions } from 'react-native';
 import { useDesignTheme } from '../../theme/provider';
 import { Banner,Button,Title,Field,Body,Loading,Stack } from '../../components/primitives';
 import type { Session } from '@bthwani/api-client';
@@ -30,6 +30,7 @@ type Props<T> = {
  compactRefresh?:boolean;
  showRefresh?:boolean;
  workspaceFooter?:ReactNode;
+ floatingFooter?:boolean;
  workspacePage?:boolean;
  workspaceAccount?:boolean;
  load:(client:Client,session:Session)=>Promise<T[]|import('./board-polling').PartialBoardRead<T>>;
@@ -37,17 +38,20 @@ type Props<T> = {
  render:(items:T[],send:Send,busy:boolean,commit:Commit,reader:{client:Client;session:Session;scope:string|undefined})=>ReactNode;
 };
 
-export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,renderWorkspace,onLogout,beforeLogout,onBoardRead,showAccountSecurity,showLogout=true,workspaceHeader,workspaceNotices,workspaceSidebar,compactRefresh=true,showRefresh=true,workspaceFooter,workspacePage=false,workspaceAccount=false}:Props<T>){
+export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,renderWorkspace,onLogout,beforeLogout,onBoardRead,showAccountSecurity,showLogout=true,workspaceHeader,workspaceNotices,workspaceSidebar,compactRefresh=true,showRefresh=true,workspaceFooter,floatingFooter=false,workspacePage=false,workspaceAccount=false}:Props<T>){
  const {client,session,verifiedScope,visible,email,setEmail,password,setPassword,rows,account,message,messageTone,readFailure,busy,logoutPending,
   act,enroll,commit,send,refreshNow,retryRead}=useDeliveryBoard(role,load,beforeLogout);
  const theme=useDesignTheme();
+ const {width}=useWindowDimensions();
+ const [footerHeight,setFooterHeight]=useState(0);
+ const floating=floatingFooter&&width<850;
  useEffect(()=>{
   if(visible&&session&&rows)onBoardRead?.(rows,session);
  },[visible,session,rows,onBoardRead]);
  const showWorkspaceChrome=!!session||!!renderWorkspace;
  const hasWorkspaceHeader=showWorkspaceChrome&&!!workspaceHeader;
  const board=<View style={{flex:1,flexDirection:showWorkspaceChrome&&workspaceSidebar?"row":"column"}}>{session&&client&&!logoutPending?<PushDeviceRegistration appRole={role} client={client} session={session}/>:null}{session&&client&&!logoutPending?<ForegroundAlertMonitor appRole={role} client={client} session={session}/>:null}{showWorkspaceChrome?workspaceSidebar:null}<View style={{flex:1}}><ScrollView style={{flex:1,backgroundColor:theme.canvas}} keyboardShouldPersistTaps="handled"
-  contentContainerStyle={{paddingHorizontal:spacing.lg,paddingTop:hasWorkspaceHeader?spacing.lg:spacing.xxl,paddingBottom:spacing.page}}>
+  contentContainerStyle={{paddingHorizontal:spacing.lg,paddingTop:hasWorkspaceHeader?spacing.lg:spacing.xxl,paddingBottom:floating?Math.max(spacing.page,footerHeight+spacing.xl):spacing.page}}>
   <Stack width="100%" maxWidth={hasWorkspaceHeader?layout.workspace.maxContent:layout.mobile.maxContent} alignSelf="center" gap="lg">
    {hasWorkspaceHeader?(typeof workspaceHeader==='function'?(client?workspaceHeader(client,logoutPending?undefined:session??undefined,logoutPending?undefined:verifiedScope):null):workspaceHeader):<Stack background="brand" radius="panel" padding="xl" gap="sm">
     <Body color="brandHighlight" emphasis="wordmark">BTHWANI</Body>
@@ -87,7 +91,8 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
      {showLogout&&(!workspaceHeader||workspaceAccount)?<Button disabled={busy} onPress={()=>{onLogout?.();void act('logout')}}>تسجيل الخروج</Button>:null}
     </>}
   </Stack>
- </ScrollView>{workspaceFooter}</View></View>;
+ </ScrollView>{floating?<View onLayout={event=>setFooterHeight(event.nativeEvent.layout.height)}
+  style={{position:'absolute',bottom:spacing.sm,start:spacing.md,end:spacing.md}}>{workspaceFooter}</View>:workspaceFooter}</View></View>;
  return role==='captain'?<DevicePrivacyProvider appRole="captain" hasSession={!!session}>
   {visible?<DevicePrivacyGate onRecover={async()=>{onLogout?.();await act('logout');}}>{board}</DevicePrivacyGate>:null}
  </DevicePrivacyProvider>:visible?board:null;

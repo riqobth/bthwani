@@ -25,6 +25,7 @@ import {serviceCities} from '../../home/browsing-location';
 import {NearbyLocationPicker} from '../locations/NearbyLocationPicker';
 import {distanceLabel,straightLineKm,type NearbyOrigin} from '../locations/nearby-stores';
 import {cityHoursToday} from '../../stores/metadata/city-hours-today';
+import {DiscoveryHero} from '../DiscoveryHero';
 
 function StoreCover({uri,alt,onPress,disabled}:{uri:string;alt:string;onPress:()=>void;disabled:boolean}){
  const t=useDesignTheme();
@@ -176,6 +177,8 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
   setProductSearchOpen(false);
  }
  return <Stack gap="md">
+  {!searchMode&&!browseOnly&&!searching&&!hasFilters&&!barcodeOpen&&!productSearchOpen&&!filtersOpen&&banners.length===0&&campaigns.length===0?
+   <DiscoveryHero onBrowse={()=>router.replace({pathname:'/',params:{browse:'1'}})}/>:null}
   {searchMode&&!barcodeOpen?<Stack gap="sm" testID="discovery-search-header">
    <View style={{flexDirection:'row',alignItems:'center',gap:8,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:16,paddingHorizontal:8,paddingVertical:6}}>
     <Pressable accessibilityRole="button" accessibilityLabel="العودة من البحث"

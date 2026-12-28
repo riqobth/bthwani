@@ -19,6 +19,7 @@ import { useOperatorSession } from '../features/session/useOperatorSession';
 
 import {navigationGroups,personalSections,operatorGroupFor} from '../ui/navigation-groups';
 import {OperatorNavigation,useOperatorPins} from '../ui/OperatorNavigation';
+import {OperatorOverviewWave} from '../ui/OperatorOverviewWave';
 const links=[...navigationGroups.flatMap(group=>group.items),...personalSections];
 const validSections=new Set<string>(links.map(([key])=>key));
 
@@ -162,10 +163,11 @@ export function App() {
        </Layout.Header>
        <Layout.Content className="operator-workspace">
         <div style={{display:"flex",flexDirection:"column",gap:spacing.lg,minWidth:0}}>
-         <div className="operator-page-heading">
+         <div className={active==='overview'?'operator-page-heading operator-overview-heading':'operator-page-heading'}>
+          {active==='overview'?<><OperatorOverviewWave/><span className="operator-page-context">الرئيسية</span></>:null}
           {active!=='overview'&&operatorGroupFor(active)!=='workspace'&&<span className="operator-page-context">{navigationGroups.find(g=>g.key===operatorGroupFor(active))?.label}</span>}
           <Space align="center" wrap>
-           <Typography.Title level={1} style={{margin:0}}>{heading}</Typography.Title>
+           <Typography.Title level={1} style={{margin:0}}>{active==='overview'?'مرحبًا بك في بثواني':heading}</Typography.Title>
            {active!=='security'?<Tooltip title={pins.includes(active)?'إزالة من المثبتة':'تثبيت القسم'}>
             <Button aria-label={pins.includes(active)?'إزالة القسم من المثبتة':'تثبيت القسم'} aria-pressed={pins.includes(active)}
              icon={<OperatorIcon name="pin"/>} onClick={()=>toggle(active)}/>

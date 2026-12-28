@@ -104,7 +104,18 @@ export function OperationsOverview({client,session,submissions,loading,queueFail
    </div>)}
    {(filter==='orders'?orderRows.length:storeRows.length)>8?<Button onClick={()=>onNavigate(filter==='orders'?'ledger':'stores')}>عرض القائمة الكاملة</Button>:null}
   </div>;
+ const metricCard=(m:typeof metrics[number])=><Card className="operator-metric" key={m.label}>
+  <div className="operator-metric-content">
+   <div><Typography.Text className="operator-metric-label" strong>{m.label}</Typography.Text>
+    <div className="operator-metric-value">{m.value===undefined?<Skeleton.Input active size="small" style={{width:64,minWidth:64}}/>:m.value??'—'}</div></div>
+   <span className="operator-metric-icon"><OperatorIcon name={m.icon} size={24}/></span>
+  </div>
+  <Button className="operator-metric-link" type="link" aria-label={'عرض تفاصيل '+m.label} onClick={()=>onNavigate(m.target)}>عرض التفاصيل</Button>
+ </Card>;
  return <div className="operator-overview">
+  <section className="operator-metrics" aria-label="مؤشرات العمليات الرئيسية">
+   {metrics.slice(0,4).map(metricCard)}
+  </section>
   <div className="operator-overview-grid">
    <Card title="قائمة العمل" className="operator-overview-table" styles={{body:{minWidth:0}}}>
     <div className="operator-overview-toolbar">
@@ -166,17 +177,10 @@ export function OperationsOverview({client,session,submissions,loading,queueFail
   <OrderAttention client={client} session={session} onNavigate={onNavigate} active={active} refresh={refresh} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
   <ShoppingAttention client={client} session={session} onNavigate={onNavigate} active={active} refresh={refresh}
    onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
-  <Typography.Title level={4} style={{margin:0}}>مؤشرات المنصة</Typography.Title>
+  <Typography.Title level={4} style={{margin:0}}>مؤشرات إضافية</Typography.Title>
   {failed?<Alert type="warning" showIcon title="تعذّر تحميل بعض المؤشرات." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:null}
   <div className="operator-metrics">
-   {metrics.map(m=><Card className="operator-metric" key={m.label}>
-    <div className="operator-metric-content">
-     <div><Typography.Text className="operator-metric-label" strong>{m.label}</Typography.Text>
-      <div className="operator-metric-value">{m.value===undefined?<Skeleton.Input active size="small" style={{width:64,minWidth:64}}/>:m.value??'—'}</div></div>
-     <span className="operator-metric-icon"><OperatorIcon name={m.icon} size={24}/></span>
-    </div>
-    <Button className="operator-metric-link" type="link" aria-label={'عرض تفاصيل '+m.label} onClick={()=>onNavigate(m.target)}>عرض التفاصيل</Button>
-   </Card>)}
+   {metrics.slice(4).map(metricCard)}
   </div>
  </div>;
 }

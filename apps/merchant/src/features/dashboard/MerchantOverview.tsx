@@ -1,7 +1,7 @@
 import Feather from '@expo/vector-icons/Feather';
 import {useEffect,useState} from 'react';
-import {Pressable} from 'react-native';
-import {controlMetrics} from '@bthwani/design-system';
+import {Pressable,View} from 'react-native';
+import {controlMetrics,radii,spacing} from '@bthwani/design-system';
 import {ServiceError} from '@bthwani/api-client';
 import type {CatalogItem,DraftProfile,Order,productClient,Session,StoreAvailability} from '@bthwani/api-client';
 import {StorePerformance} from './StorePerformance';
@@ -98,6 +98,8 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
  }
  return <Stack gap="lg">
   <Stack testID="merchant-current-orders" background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
+   <View style={{borderRadius:radii.card,padding:spacing.md,backgroundColor:t.tint,
+    backgroundImage:`linear-gradient(to right, ${t.tint}, ${t.surface})`}}>
    <Row alignItems="center" gap="md">
     <Stack flex={1} gap="xs">
      <Row alignItems="center" gap="xs" flexWrap="wrap">
@@ -113,6 +115,7 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
      <Feather name="refresh-cw" size={22} color={t.muted}/>
     </Pressable>
    </Row>
+   </View>
    {summary?<Row gap="sm">
     <Pressable accessibilityRole="button" accessibilityLabel={`عرض ${pendingCount} طلبات بانتظار القبول`} disabled={busy}
      onPress={onPendingOrders} style={{flex:1,minHeight:controlMetrics.minWidth}}>

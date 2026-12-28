@@ -30,11 +30,13 @@ export function BrandSignature({appRole,inverse=false,compact=false}:{appRole:Ro
 }
 
 export function WorkspaceHeading({title,description,context}:{title:string;description:string;context:string}){
- return <Stack gap="xs" padding="lg" radius="panel" background="surface" borderWidth={1} borderColor="border">
+ const t=useDesignTheme();
+ return <View style={{gap:spacing.xs,padding:spacing.lg,borderRadius:radii.panel,borderWidth:1,
+  borderColor:t.border,backgroundColor:t.surface,backgroundImage:`linear-gradient(to right, ${t.tint}, ${t.surface})`}}>
   <Body size="caption" color="muted" emphasis="strong">{context}</Body>
   <Title>{title}</Title>
   <Body color="muted">{description}</Body>
- </Stack>;
+ </View>;
 }
 
 /** Shared branded header surface. React Native supports linear gradients on
@@ -44,3 +46,5 @@ export function BrandSurface({children}:{children:ReactNode}){
  return <View style={{backgroundColor:t.brand,backgroundImage:`linear-gradient(to left, ${t.brand}, ${t.brandActive})`,
   borderRadius:radii.card,padding:spacing.md,gap:spacing.sm}}>{children}</View>;
 }
+
+export {FrostedNavigation} from './FrostedNavigation';

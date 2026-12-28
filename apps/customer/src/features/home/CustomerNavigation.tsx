@@ -3,9 +3,9 @@ import Feather from '@expo/vector-icons/Feather';
 import {router} from 'expo-router';
 import {Pressable,Text,View,useWindowDimensions} from 'react-native';
 import {AccountPageHeading,Body,Stack} from '@bthwani/ui/components';
-import {controlMetrics,spacing} from '@bthwani/design-system';
+import {controlMetrics,elevation,radii,spacing} from '@bthwani/design-system';
 import {useDesignTheme,useDesignTypography} from '@bthwani/ui/theme';
-import {BrandSignature,BrandSurface} from '@bthwani/ui/brand-signature';
+import {BrandSignature,BrandSurface,FrostedNavigation} from '@bthwani/ui/brand-signature';
 
 export type CustomerPage='home'|'browse'|'favorites'|'orders'|'subscriptions'|'cart'|'account';
 const links=[['home','الرئيسية','home'],['browse','المتاجر','grid'],['favorites','المفضلة','heart'],['orders','طلباتي','clipboard'],['subscriptions','الاشتراكات','award'],['cart','السلة','shopping-cart'],['account','حسابي','user']] as const;
@@ -41,7 +41,7 @@ export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,loca
  }
  const utilities=<Stack flexDirection="row" alignItems="center" gap="xs">
   {([['notifications','إشعارات الطلبات','bell'],['support','الدعم','message-circle']] as const).map(([id,label,icon])=>
-   <Pressable key={id} accessibilityRole="button" accessibilityLabel={label} onPress={()=>utility(id)}
+   <Pressable key={id} accessibilityRole="button" accessibilityLabel={label} hitSlop={4} onPress={()=>utility(id)}
     style={({pressed})=>({width:36,height:36,borderRadius:18,backgroundColor:pressed?t.tint:t.control,alignItems:'center',justifyContent:'center'})}>
     <Feather name={icon} size={18} color={t.text}/>
    </Pressable>)}
@@ -74,17 +74,25 @@ export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,loca
    onBack={()=>onAccountBack?onAccountBack():accountSectionOpen?router.replace({pathname:'/',params:{account:'1'}}):onNavigate?onNavigate('home'):open('home')}/>
   {!accountSectionOpen?locationButton:null}
  </Stack>;
- if(!wide)return <Stack gap="xs"><BrandSurface><Stack flexDirection="row" alignItems="center" justifyContent="space-between" gap="xs">
-  <Stack flexDirection="row" alignItems="center" gap="xs" flex={1}>
-   <BrandSignature appRole="customer" compact inverse/>
+ if(!wide)return <Stack gap="xs"><View style={[elevation.card,{backgroundColor:t.surface,
+  backgroundImage:`linear-gradient(to left, ${t.surface}, ${t.tint})`,borderColor:t.border,
+  borderWidth:1,borderRadius:radii.panel,padding:spacing.md,gap:spacing.md}]}>
+  <Stack flexDirection="row" alignItems="center" justifyContent="space-between" gap="xs">
+   <BrandSignature appRole="customer" compact/>
+   <Stack flexDirection="row" alignItems="center" gap="xs">{utilities}{cartButton}</Stack>
+  </Stack>
+  <Stack flexDirection="row" alignItems="center" gap="sm">
+   <Pressable accessibilityRole="button" accessibilityLabel="البحث في المتاجر والمنتجات"
+    onPress={()=>{if(onNavigate){onNavigate('browse');return}router.replace({pathname:'/',params:{browse:'1',search:'1'}})}}
+    style={({pressed})=>({flex:1,minWidth:0,minHeight:44,borderRadius:radii.pill,
+     borderWidth:1,borderColor:t.controlBorder,backgroundColor:pressed?t.tint:t.surface,
+     flexDirection:'row',alignItems:'center',gap:spacing.sm,paddingHorizontal:spacing.md})}>
+    <Feather name="search" size={18} color={t.accent}/>
+    <Text numberOfLines={1} style={[typeStyle('caption'),{color:t.muted,flexShrink:1}]}>ابحث عن متجر أو منتج</Text>
+   </Pressable>
    {!accountLocation?locationButton:null}
   </Stack>
-  <Stack flexDirection="row" alignItems="center" gap="xs">
-   {searchButton}
-   {utilities}
-   {cartButton}
-  </Stack>
- </Stack></BrandSurface>{accountLocation?locationButton:null}<PwaInstall/></Stack>;
+ </View>{accountLocation?locationButton:null}<PwaInstall/></Stack>;
  return <Stack gap="sm"><BrandSurface>
   <Stack flexDirection="row" flexWrap="wrap" alignItems="center" gap="sm">
    <BrandSignature appRole="customer" inverse/>
@@ -101,7 +109,6 @@ export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,loca
  </Stack></Stack>;
 }
 export function CustomerMobileNavigation({page,cartCount,onNavigate}:{page:CustomerPage;cartCount:number;onNavigate?:(p:CustomerPage)=>void}){
- const t=useDesignTheme();
  const {width}=useWindowDimensions();
- return width<850?<View style={{backgroundColor:t.surface,borderTopWidth:1,borderTopColor:t.border,paddingHorizontal:spacing.xs,paddingVertical:spacing.xxs}}><Links page={page} mobile cartCount={cartCount} onNavigate={onNavigate}/></View>:null;
+ return width<850?<FrostedNavigation><Links page={page} mobile cartCount={cartCount} onNavigate={onNavigate}/></FrostedNavigation>:null;
 }

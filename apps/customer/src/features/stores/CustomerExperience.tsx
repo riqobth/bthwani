@@ -68,7 +68,7 @@ export function CustomerExperience(){
    </Card>:extra[state.screen]?<Card><Title>{extra[state.screen]}</Title><Body color="muted">لا توجد بيانات شخصية في التجربة.</Body>
     <Button variant="ghost" onPress={()=>navigate('account')}>العودة إلى إدارة الحساب</Button></Card>:null}
    {!extra[state.screen]&&(page==='home'||page==='browse'||page==='favorites')&&!store?<>
-    {page==='home'?<DiscoveryHero onBrowse={()=>navigate('browse')}/>:<Title>{page==='favorites'?'المفضلة':'المتاجر'}</Title>}
+    {page==='home'?(preview?.banner?null:<DiscoveryHero onBrowse={()=>navigate('browse')}/>):<Title>{page==='favorites'?'المفضلة':'المتاجر'}</Title>}
     {page==='home'&&preview?.banner?<DiscoveryBanner banner={preview.banner} onOpen={()=>{
      if(preview.banner?.targetRoute.startsWith('store:')){setStore(true);dispatch({type:'navigate',screen:'browse'})}
      else if(preview.banner?.targetRoute==='browse')navigate('browse');
