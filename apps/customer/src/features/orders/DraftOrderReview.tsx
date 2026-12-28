@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { uuid } from "expo";
 import { router } from "expo-router";
 import {
   formatMoney,
@@ -42,13 +43,6 @@ const statusTone: Record<
   converted: "success",
 };
 
-function newRequestId(): string {
-  if (typeof globalThis.crypto?.randomUUID === "function") {
-    return globalThis.crypto.randomUUID();
-  }
-  return "00000000-0000-4000-8000-000000000001";
-}
-
 function DraftOrderBody({
   token,
   client,
@@ -67,7 +61,7 @@ function DraftOrderBody({
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [recipientName, setRecipientName] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [requestId, setRequestId] = useState<string>(() => newRequestId());
+  const [requestId, setRequestId] = useState(() => uuid.v4());
   const [actionError, setActionError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -121,7 +115,7 @@ function DraftOrderBody({
       openOrderReceipt(result.orderId);
     } catch (err) {
       if (err instanceof ServiceError && err.status === 409) {
-        setRequestId(newRequestId());
+        setRequestId(uuid.v4());
         setActionError("تغيّرت حالة المسودة أو تم تأكيدها مسبقًا. حدّث الصفحة.");
         await load();
       } else if (err instanceof ServiceError && err.status === 400) {
