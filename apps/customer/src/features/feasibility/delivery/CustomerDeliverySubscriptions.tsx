@@ -10,7 +10,8 @@ export function CustomerDeliverySubscriptions({client,session}:{client:ProductCl
  const [sub,setSub]=useState<DeliveryStudySubscription|null>(null);
  const [selected,setSelected]=useState<DeliveryStudyOffer|null>(null);
  const [consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const [feePreview,setFeePreview]=useState<{covered:boolean;netFeeMinor:number;discountMinor:number;remainingDeliveries:number;reason:string|null}|null>(null);
+ const [feePreview,setFeePreview]=useState<{covered:boolean;netFeeMinor:number;discountMinor:number;remainingDeliveries:number;reason:string|null;consumed?:boolean}|null>(null);
+ const [trialOrderSeq,setTrialOrderSeq]=useState(1);
  const [wheelResult,setWheelResult]=useState<{prizeUnits:number;remainingBudgetUnits:number}|null>(null);
  const [wheelNote,setWheelNote]=useState('');
  const load=useCallback(async()=>{
@@ -37,7 +38,7 @@ export function CustomerDeliverySubscriptions({client,session}:{client:ProductCl
    <SectionTitle>اشتراك التوصيل</SectionTitle>
    {!__DEV__?<Banner tone="info" role="status">لا توجد باقات توصيل متاحة للاشتراك حاليًا.</Banner>:
     !session?<Banner tone="info" role="status">سجّل الدخول لعرض الباقات التجريبية.</Banner>:<>
-     <Banner tone="info" role="status">باقات تجريبية محلية. لا تُخصم أموال ولا تتغير رسوم الطلبات الفعلية.</Banner>
+     <Banner tone="info" role="status">باقات محلية افتراضية للتطوير الحي (1200 / 1800 / 3000 وحدة مقابل 4 / 6 / 12 توصيلات). لا تُخصم أموال ولا تتغير رسوم الطلبات الفعلية.</Banner>
      {error?<Banner tone="warning" role="alert">{error}</Banner>:null}
      <Button variant="ghost" disabled={busy} onPress={()=>void change(load)}>تحديث الباقات</Button>
      {sub?<Stack gap="sm">
@@ -51,19 +52,30 @@ export function CustomerDeliverySubscriptions({client,session}:{client:ProductCl
        if(!storeId)return;
        setBusy(true);setError('');
        void client.previewDeliveryStudyOrderFee(session,{storeId,subtotalMinor:Math.max(sub.plan.minimum,3000),baseDeliveryFeeMinor:400,consume:false})
-        .then(res=>setFeePreview(res))
+        .then(res=>setFeePreview({...res,consumed:false}))
         .catch(()=>setError('تعذر محاكاة رسوم التوصيل التجريبية.'))
         .finally(()=>setBusy(false));
       }}>معاينة أثر الاشتراك على رسوم طلب تجريبي</Button>
+      <Button variant="secondary" disabled={busy} onPress={()=>{
+       const storeId=sub.plan.storeIds[0];
+       if(!storeId)return;
+       const seq=trialOrderSeq;
+       setTrialOrderSeq(n=>n+1);
+       setBusy(true);setError('');
+       void client.previewDeliveryStudyOrderFee(session,{orderId:`trial-${seq}`,storeId,subtotalMinor:Math.max(sub.plan.minimum,3000),baseDeliveryFeeMinor:400,consume:true})
+        .then(res=>setFeePreview({...res,consumed:true}))
+        .catch(()=>setError('تعذر تجربة استهلاك التوصيلة.'))
+        .finally(()=>setBusy(false));
+      }}>تجربة استهلاك توصيلة من الباقة</Button>
       {feePreview?<Banner tone={feePreview.covered?'info':'warning'} role="status">
        {feePreview.covered
-        ?`مشمول تجريبيًا: خُصم ${feePreview.discountMinor} وحدة · الصافي ${feePreview.netFeeMinor} · المتبقي ${feePreview.remainingDeliveries} توصيلات (بيانات افتراضية).`
+        ?`${feePreview.consumed?'تم استهلاك توصيلة تجريبية':'معاينة فقط'}: خُصم ${feePreview.discountMinor} وحدة · الصافي ${feePreview.netFeeMinor} · المتبقي ${feePreview.remainingDeliveries} توصيلات (بيانات افتراضية).`
         :(feePreview.reason??'غير مشمول في التجربة.')}
       </Banner>:null}
      </Stack>:null}
      <Stack gap="sm" padding="md" radius="control" borderWidth={1} borderColor="border">
       <SectionTitle>عجلة الجوائز التجريبية</SectionTitle>
-      <Body color="muted">تجربة محلية مجانية ببيانات افتراضية (مرة واحدة لكل مستخدم). التفعيل التجاري الحقيقي بانتظار اعتماد المالك.</Body>
+      <Body color="muted">إعدادات التطوير المحلي الافتراضية: ميزانية 3000 وحدة · الجوائز (0 / 100 / 300 وحدة) · سحب واحد مجاني لكل مستخدم دون أي أثر مالي حقيقي.</Body>
       <Button variant="secondary" disabled={busy||wheelResult!==null} onPress={()=>{
        setBusy(true);setWheelNote('');
        void client.spinDeliveryStudyWheel(session)
