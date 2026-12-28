@@ -55,6 +55,25 @@ The [owner decision](BTHWANI-PRODUCT-AUDIT.ar.md) records the scope.
 
 ## Platform policies and daily operations
 
+Place Captain Management under Operations in Operator. Its joining view lets
+authorized staff review prospective Captains and record contact attempts, with
+direct access from the Operations summary when new submissions need attention.
+Keep daily order handling in Order Management. Captain eligibility review and
+approved Captain records remain in Captain Management, with permissions for
+each action. Provide a public interest form in the Captain app to collect minimal
+contact and vehicle information with a clear purpose and receipt. Submission
+does not create an account, grant the Captain role or authorize dispatch.
+Verified identity and the owning eligibility decision are required before
+activation. Show applicants the next authorized step and reuse verified
+context where appropriate. Availability and assignment remain separate.
+The Policy Center links to the responsible domain for applicable rules.
+Merchant Business Management covers the Merchant's authorized Stores.
+It manages Store-affiliated Captain invitations and memberships within the
+Store's scope. Platform Captain recruitment, eligibility approval and general
+dispatch remain in Operator Operations. Selecting a platform Captain for an
+order does not create Store membership.
+See the [owner decision](BTHWANI-PRODUCT-AUDIT.ar.md#قرار-المالك-بشأن-انضمام-الكباتن-وموقعه-في-التشغيل).
+
 The authorized primary Operator manages the broad rules that govern how services are offered. Each rule is managed in its responsible domain workspace, in a distinct management view when it requires authority beyond routine work. The Policy Center provides a permission-scoped reference to effective and shared rules, showing their scope, responsible domain, permitted changes and available publication or history information. It links to the same domain editor. Expose sensitive changes only to the authority required for that decision. Routine staff work stays in the relevant Orders, Finance, Fulfillment, Store or other workspace, with no policy visit required.
 
 Merchants manage their own authorized Store settings in the relevant Store workflows. Show platform restrictions and the reason for unavailable options in context. Do not add a general Merchant policy console. Customers and Captains see the applicable outcome and an appropriate explanation in their own journeys. Distinguish platform policy, local settings and fixed safeguards. Introduce adjustable rules for demonstrated business needs and keep technical details out of daily work. Commercial, legal and privacy decisions remain subject to owner authorization.
@@ -132,6 +151,9 @@ under the existing publication rules.
 - An authorized Operator transfers Store ownership from Store Management after verifying the parties, recording their consent and reviewing outstanding obligations. Preserve the Store and its order and financial history. Update access for the new and former owner according to the transfer.
 
 - Merchant registration can reuse the same verified person identity previously admitted as Customer; separate role admission from Store creation, commercial consent and publication. Use appropriate classification, city, address/location, category/vertical and operating eligibility. Local scenarios may use synthetic stock, hours and approvals. Real publication must use the applicable verified information and authorization. Store classification, commercial type, taxonomy, merchandising sections and geographic serviceability have distinct meanings; do not overload one field or force unnecessary hierarchy.
+
+- Guide an authorized Merchant through Store setup in order: Store identity, active platform category and business activity, contact and location, then review and explicit publication. Reuse verified account information with correction where appropriate. Allow an optional logo, description and public social links. Offer map selection and manual address entry with a clear recovery path. Keep private account contact separate from explicitly published business contact. Save and resume the authorized draft without creating duplicate Stores.
+- Present the next useful actions in Store Management after review or publication, including missing operating hours, fulfillment settings, eligible offers and financial agreement where applicable. Show publication, marketplace inclusion, order readiness and financial status separately. Contact-only publication remains possible where eligible. Use existing domain requirements to explain blockers and link directly to their owners. AI suggestions are optional, editable and never required for setup or approval. Synthetic examples stay in local development and never become live business data automatically. See the [owner decision](BTHWANI-PRODUCT-AUDIT.ar.md#قرار-المالك-بشأن-تهيئة-المتجر-وإدارة-الأعمال).
 
 - A Store has one public URL and shares its page, catalogue, cart, checkout, orders, payment, identity and stock across direct access and marketplace discovery. The Merchant controls one option, “إظهار متجري في سوق بثواني”. When enabled, the Store appears in the market after publication eligibility is met. Disabling it preserves the direct link, history and obligations. Market inclusion does not imply operational availability or financial terms. Direct access does not bypass publication, Offer, serviceability or checkout rules.
 

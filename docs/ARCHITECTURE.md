@@ -457,7 +457,24 @@ Finance owns cash collection, applicable handover postings, allocation and benef
 
 Store ownership, publication and marketplace discovery eligibility belong to Merchants. Store links and discovery resolve the same Store and catalogue/Offer. Discovery opt-in controls inclusion in discovery. Keep publication, commercial agreement and delivery source independent. Capture the accepted agreement, seller, delivery source, price and fee bases on the order. Changes and withdrawal apply prospectively, preserving existing orders and settlements. A public URL never grants administration access. Merchants owns the separate external search-indexing preference. Public metadata and the initial Store HTML use the same eligible published Store data. Search indexes only eligible published content and distinguishes marketplace inclusion from external indexing.
 
+Merchant setup coordinates Identity grants, Merchants' versioned Store draft and publication, Geography's location and service eligibility, Catalogue and Inventory offers and stock, and Finance's owner-approved agreements. The Merchant application presents ordered steps, resumable drafts and owner-provided readiness actions. It does not write another domain's rules. Keep private account contacts separate from explicitly published business contacts. Published location changes follow the existing Operator review path. Publication, discovery consent, order eligibility and financial status remain independently readable. Contact-only publication does not require checkout readiness. Replayed commands must retain their original actor and payload and avoid duplicate Stores. Optional suggestions cannot approve or publish on the Merchant's behalf.
+
 Fulfillment owns task offers, assignment and custody. For ordinary tasks, offer to a configurable number of eligible nearby Captains in bounded rounds, widening only under policy. Reserve COD coverage with assignment and prevent competing acceptance. For local distribution of global shopping orders, an authorized Operator manually selects one Captain for multiple orders; each order retains its own custody and outcome. Store-affiliated Captain membership is separate from task assignment. Mobility and point-to-point logistics own their own lifecycles and require validated map points for both ends where applicable.
+
+Captain Management belongs to the Operator Operations navigation group. It
+composes authorized joining-interest, eligibility review and approved Captain
+views from their owning domains. Fulfillment owns operational eligibility and
+dispatch, Identity owns verified role grants and sessions. A public interest
+submission is contact intake only and must not grant either authority. Enforce
+scoped Operator access and audit review actions at the owners. Operations
+summary links to the same authorized review queue. Order Management retains
+daily order actions, and the Policy Center links to applicable domain rules.
+Define privacy, retention and abuse controls before public intake activation.
+Merchant Business Management consumes Store-scoped Captain membership
+operations. It cannot approve platform standing, grant Identity roles or
+access the platform joining queue. A Store invitation and acceptance retain
+their own authorization and lifecycle. Operator Operations and Merchant
+Business Management use the same owning domain contracts with distinct scopes.
 
 For shopping groups, selection requires the group grant and verified purchase
 and hub receipt for each request. Selection alone transfers no custody. On
