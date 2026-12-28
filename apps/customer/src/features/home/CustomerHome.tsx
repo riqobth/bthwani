@@ -25,6 +25,7 @@ import { useCartDraftBook } from "../cart/useCartDraftBook";
 import { StoreWorkspace } from "../discovery/StoreWorkspace";
 
 import { CustomerOrderReceipt,openOrderReceipt } from "../orders/CustomerOrderReceipt";
+import { DraftOrderReview } from "../orders/DraftOrderReview";
 import { CustomerConversation } from "../orders/CustomerConversation";
 import { CustomerSupportPage } from "../support/CustomerSupportPage";
 import {clearCustomerSupportDrafts} from "../support/CustomerSupport";
@@ -95,8 +96,10 @@ export default function Customer() {
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
   const [orderPages, setOrderPages] = useState<{scope:string; cursors:number[]}|null>(null);
   const pathname = usePathname();
-  const routeSegment = pathname.split('/').filter(Boolean)[0];
-  const { order,fromBasket,orders:qOrders,subscriptions:qSubscriptions,cart:qCart,browse,search:qSearch,favorites,account:qAccount,accountSection,conversation,supportOrder,warrantyItem,supportStore,supportOffer,support:qSupport,parcels:qParcels,rides:qRides,shopping,from,id,savedLists } = useGlobalSearchParams<{order?:string;fromBasket?:string;orders?:string;subscriptions?:string;cart?:string;browse?:string;search?:string;favorites?:string;account?:string;accountSection?:string;conversation?:string;supportOrder?:string;warrantyItem?:string;supportStore?:string;supportOffer?:string;support?:string;parcels?:string;rides?:string;shopping?:string;from?:string;id?:string;savedLists?:string}>();
+  const routeParts = pathname.split('/').filter(Boolean);
+  const routeSegment = routeParts[0];
+  const { order,fromBasket,orders:qOrders,subscriptions:qSubscriptions,cart:qCart,browse,search:qSearch,favorites,account:qAccount,accountSection,conversation,supportOrder,warrantyItem,supportStore,supportOffer,support:qSupport,parcels:qParcels,rides:qRides,shopping,from,id,savedLists,token:qToken } = useGlobalSearchParams<{order?:string;fromBasket?:string;orders?:string;subscriptions?:string;cart?:string;browse?:string;search?:string;favorites?:string;account?:string;accountSection?:string;conversation?:string;supportOrder?:string;warrantyItem?:string;supportStore?:string;supportOffer?:string;support?:string;parcels?:string;rides?:string;shopping?:string;from?:string;id?:string;savedLists?:string;token?:string}>();
+  const draftOrderToken = routeSegment === 'draft-orders' ? (qToken ?? routeParts[1]) : undefined;
   const orders = qOrders ?? (routeSegment === 'orders' ? '1' : undefined);
   const subscriptions = qSubscriptions ?? (routeSegment === 'subscriptions' ? '1' : undefined);
   const searchMode = qSearch === '1';
@@ -120,6 +123,7 @@ export default function Customer() {
   const storeRoute=id!==undefined;
   const onLogout=()=>{setBrowsingLocation(null);clearCustomerSupportDrafts();draftBook.forget();setOrderFilter("all");setOrderPages(null);};
   if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout} book={draftBook} fromBasket={fromBasket==='1'}/>;
+  if(draftOrderToken!==undefined)return <DraftOrderReview key={String(draftOrderToken)} token={String(draftOrderToken)} onLogout={onLogout}/>;
   if(conversation!==undefined)return <CustomerConversation key={String(conversation)} rawID={conversation} onLogout={onLogout}/>;
   if(supportOffer!==undefined||supportStore!==undefined){
     const offer=supportOffer&&/^[1-9][0-9]*$/.test(supportOffer)?Number(supportOffer):NaN;
