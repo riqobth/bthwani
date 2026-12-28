@@ -9,8 +9,8 @@ CREATE FUNCTION finance.captain_synthetic_payout(subject uuid, request_id uuid) 
 DECLARE actor bigint;
 BEGIN
   actor:=finance.synthetic_captain_wallet_actor($1,false);
-  RETURN (SELECT finance.synthetic_payout_json(p.request_id) FROM finance.synthetic_captain_payouts p
-    WHERE p.request_id=$2 AND p.owner_subject=$1 AND p.person_id=actor);
+  RETURN (SELECT finance.synthetic_payout_json(p.request_id) FROM finance.synthetic_payouts p
+    WHERE p.request_id=$2 AND p.role='captain' AND p.owner_subject=$1 AND p.person_id=actor);
 END;
 $_$;
 -- +goose StatementEnd
@@ -91,8 +91,8 @@ CREATE FUNCTION finance.merchant_synthetic_payout(subject uuid, request_id uuid)
 DECLARE actor record;
 BEGIN
   SELECT * INTO actor FROM finance.synthetic_merchant_wallet_actor($1);
-  RETURN (SELECT finance.synthetic_payout_json(p.request_id) FROM finance.synthetic_merchant_payouts p
-    WHERE p.request_id=$2 AND p.owner_subject=$1 AND p.merchant_id=actor.merchant_id AND p.person_id=actor.person_id);
+  RETURN (SELECT finance.synthetic_payout_json(p.request_id) FROM finance.synthetic_payouts p
+    WHERE p.request_id=$2 AND p.role='merchant' AND p.owner_subject=$1 AND p.merchant_id=actor.merchant_id AND p.person_id=actor.person_id);
 END;
 $_$;
 -- +goose StatementEnd
@@ -132,12 +132,12 @@ BEGIN
   SELECT * INTO actor FROM finance.synthetic_merchant_wallet_actor($1);
   SELECT coalesce(jsonb_agg(finance.synthetic_payout_json(q.request_id) ORDER BY q.created_at DESC,q.request_id DESC),'[]'::jsonb)
     INTO result FROM (
-      SELECT request_id,created_at FROM finance.synthetic_payout_receipt_data
-      WHERE owner_subject=$1 AND merchant_id=actor.merchant_id AND person_id=actor.person_id
+      SELECT request_id,created_at FROM finance.synthetic_all_payout_receipts
+      WHERE role='merchant' AND owner_subject=$1 AND merchant_id=actor.merchant_id AND person_id=actor.person_id
         AND status IN ('pending','approved')
       UNION ALL
-      (SELECT request_id,created_at FROM finance.synthetic_payout_receipt_data
-       WHERE owner_subject=$1 AND merchant_id=actor.merchant_id AND person_id=actor.person_id
+      (SELECT request_id,created_at FROM finance.synthetic_all_payout_receipts
+       WHERE role='merchant' AND owner_subject=$1 AND merchant_id=actor.merchant_id AND person_id=actor.person_id
          AND status IN ('confirmed','failed','rejected') ORDER BY created_at DESC,request_id DESC LIMIT 50)
     ) q;
   RETURN result;

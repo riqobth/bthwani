@@ -70,9 +70,9 @@ GRANT SELECT ON TABLE finance.operator_unsettled_orders TO scope_runtime;
 CREATE VIEW finance.synthetic_all_payouts AS
  SELECT p.request_id,
     p.owner_subject,
-    'merchant'::text AS role,
+    p.role,
     p.merchant_id,
-    NULL::bigint AS captain_id,
+    CASE WHEN p.role = 'captain'::text THEN p.person_id ELSE NULL::bigint END AS captain_id,
     p.person_id,
     p.provider,
     p.wallet_ref,
@@ -81,29 +81,14 @@ CREATE VIEW finance.synthetic_all_payouts AS
     p.amount,
     p.hold_entry_id,
     p.created_at
-   FROM finance.synthetic_merchant_payouts p
-UNION ALL
- SELECT p.request_id,
-    p.owner_subject,
-    'captain'::text AS role,
-    NULL::bigint AS merchant_id,
-    p.person_id AS captain_id,
-    p.person_id,
-    p.provider,
-    p.wallet_ref,
-    p.binding_version,
-    p.currency,
-    p.amount,
-    p.hold_entry_id,
-    p.created_at
-   FROM finance.synthetic_captain_payouts p;
+   FROM finance.synthetic_payouts p;
 
 CREATE VIEW finance.synthetic_all_payout_receipts AS
  SELECT p.request_id,
     p.owner_subject,
     p.role,
     p.merchant_id,
-    p.captain_id,
+    CASE WHEN p.role = 'captain'::text THEN p.person_id ELSE NULL::bigint END AS captain_id,
     p.person_id,
     p.provider,
     p.wallet_ref,
@@ -117,46 +102,6 @@ CREATE VIEW finance.synthetic_all_payout_receipts AS
     r.reviewed_at,
     COALESCE(t.status, r.decision, 'pending'::text) AS status,
     COALESCE(t.settlement_entry_id, r.release_entry_id) AS settlement_entry_id
-   FROM ((finance.synthetic_all_payouts p
-     LEFT JOIN finance.synthetic_payout_reviews r USING (request_id))
-     LEFT JOIN finance.synthetic_payout_results t ON (((t.request_id = p.request_id) AND (t.status = ANY (ARRAY['confirmed'::text, 'failed'::text])))));
-
-CREATE VIEW finance.synthetic_merchant_payout_results AS
- SELECT r.request_id,
-    r.status,
-    r.reviewer_person_id,
-    r.settlement_entry_id,
-    r.observed_at
-   FROM (finance.synthetic_payout_results r
-     JOIN finance.synthetic_merchant_payouts p USING (request_id));
-
-CREATE VIEW finance.synthetic_merchant_payout_reviews AS
- SELECT r.request_id,
-    r.reviewer_person_id,
-    r.decision,
-    r.reason,
-    r.release_entry_id,
-    r.reviewed_at
-   FROM (finance.synthetic_payout_reviews r
-     JOIN finance.synthetic_merchant_payouts p USING (request_id));
-
-CREATE VIEW finance.synthetic_payout_receipt_data AS
- SELECT p.request_id,
-    p.owner_subject,
-    p.merchant_id,
-    p.person_id,
-    p.provider,
-    p.wallet_ref,
-    p.binding_version,
-    p.currency,
-    p.amount,
-    p.hold_entry_id,
-    p.created_at,
-    r.decision,
-    r.reason,
-    r.reviewed_at,
-    COALESCE(t.status, r.decision, 'pending'::text) AS status,
-    COALESCE(t.settlement_entry_id, r.release_entry_id) AS settlement_entry_id
-   FROM ((finance.synthetic_merchant_payouts p
+   FROM ((finance.synthetic_payouts p
      LEFT JOIN finance.synthetic_payout_reviews r USING (request_id))
      LEFT JOIN finance.synthetic_payout_results t ON (((t.request_id = p.request_id) AND (t.status = ANY (ARRAY['confirmed'::text, 'failed'::text])))));
