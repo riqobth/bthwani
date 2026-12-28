@@ -1482,7 +1482,50 @@ def main():
             sql((ROOT / "backend/internal/modules/support/testdata/responsibility_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/support/testdata/captain_appeals_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/support/testdata/recorded_ride_rating_appeal_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/mobility/testdata/ride_offers_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/smart_collections_verify.sql").read_text(), "refund_check")
+
+            # Competing customer selections must commit one fare and one Captain.
+            previous_gate = sql("SELECT active FROM fulfillment.vehicle_assignment_activation WHERE id=1;", "refund_check")
+            fare_customer = "00000000-0000-4000-8000-000000930001"
+            fare_captains = ("00000000-0000-4000-8000-000000930002", "00000000-0000-4000-8000-000000930003")
+            sql(f"""
+              SET session_replication_role=replica;
+              INSERT INTO identity.people(id) OVERRIDING SYSTEM VALUE VALUES(930001),(930002),(930003);
+              INSERT INTO identity.identity_links(provider_subject,person_id)
+                VALUES('{fare_customer}',930001),('{fare_captains[0]}',930002),('{fare_captains[1]}',930003);
+              INSERT INTO fulfillment.captains(person_id,active,availability_revision,available_until)
+                VALUES(930002,true,1,clock_timestamp()+interval '10 minutes'),
+                      (930003,true,1,clock_timestamp()+interval '10 minutes');
+              INSERT INTO geography.cities(id,country_code,name,active,created_by) VALUES(930010,'YE','Race city',true,930001);
+              INSERT INTO geography.service_areas(id,city_id,name,active,created_by) VALUES(930011,930010,'Race area',true,930001);
+              UPDATE fulfillment.vehicle_assignment_activation SET active=false WHERE id=1;
+              SET session_replication_role=origin;
+              SELECT mobility.request_ride('{fare_customer}',930011,'A',930011,'B','economy',
+                '00000000-0000-4000-8000-000000930011',NULL,NULL,NULL,NULL,NULL,NULL)->>'id';
+            """, "refund_check")
+            fare_ride = int(sql("SELECT id FROM mobility.rides WHERE request_id='00000000-0000-4000-8000-000000930011';", "refund_check"))
+            fare_revision = int(sql(f"SELECT revision FROM mobility.rides WHERE id={fare_ride};", "refund_check"))
+            fare_offers = []
+            for subject, amount in zip(fare_captains, (30000, 40000)):
+                offer = sql(f"SET ROLE scope_runtime; SELECT mobility.submit_ride_offer('{subject}',{fare_ride},"
+                            f"{fare_revision},{amount},NULL,NULL,NULL);", "refund_check")
+                fare_offers.append(json.loads(offer)["id"])
+            fare_barrier = Barrier(2)
+
+            def select_fare_race(offer_id):
+                fare_barrier.wait(timeout=15)
+                return sql(f"SET ROLE scope_runtime; SELECT mobility.select_ride_offer('{fare_customer}',"
+                           f"{fare_ride},{fare_revision},{offer_id});", "refund_check")
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                fare_results = list(pool.map(select_fare_race, fare_offers))
+            if fare_results.count("409") != 1 or json.loads(next(v for v in fare_results if v != "409"))["status"] != "assigned":
+                raise RuntimeError("Competing fare selections did not produce one assignment")
+            if sql(f"SELECT count(*) FROM mobility.ride_fare_offers WHERE ride_id={fare_ride} AND selected_at IS NOT NULL;",
+                   "refund_check") != "1":
+                raise RuntimeError("Competing fare selections recorded multiple offers")
+            sql(f"UPDATE fulfillment.vehicle_assignment_activation SET active={'true' if previous_gate == 't' else 'false'} WHERE id=1;", "refund_check")
 
             # Decision #296: 2-connection race submitting the same active captain appeal target yields 1 success and 1 conflict.
             appeal_cap_sub = "00000000-0000-4000-8000-000000009601"

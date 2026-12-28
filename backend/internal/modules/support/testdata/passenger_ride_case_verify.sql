@@ -3,8 +3,10 @@ INSERT INTO identity.people(id) OVERRIDING SYSTEM VALUE VALUES (916010);
 INSERT INTO identity.identity_links(provider_subject,person_id) VALUES ('00000000-0000-4000-8000-000000916010',916010);
 INSERT INTO operators.operators(id,person_id,state) OVERRIDING SYSTEM VALUE VALUES (916010,916010,'active');
 INSERT INTO fulfillment.captains(person_id,active,availability_revision) VALUES (916010,true,1);
+SET LOCAL session_replication_role=replica;
 UPDATE mobility.rides SET status='cancelled',captain_person_id=916010
  WHERE request_id='00000000-0000-4000-8000-000000916003';
+SET LOCAL session_replication_role=origin;
 SELECT set_config('bthwani.test_ride',(SELECT id::text FROM mobility.rides
  WHERE request_id='00000000-0000-4000-8000-000000916003'),true);
 SET LOCAL ROLE scope_runtime;

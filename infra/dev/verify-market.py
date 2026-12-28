@@ -119,6 +119,11 @@ def main():
                 raise AssertionError("Ride rating replay changed the recorded score")
             if sql("SELECT count(*) FROM mobility.rides WHERE customer_person_id=7101 AND status='completed';") != "1":
                 raise AssertionError("Tip scenario did not retain one completed ride")
+            fares = (ROOT / "infra/dev/demo/ride-offers.sql").read_text()
+            sql(fares)
+            sql(fares)
+            if sql("SELECT count(*) FROM mobility.rides WHERE request_id='00000000-0000-4000-8000-00000000d005';") != "1":
+                raise AssertionError("Fare scenario replay duplicated the ride")
             shifts = (ROOT / "infra/dev/demo/captain-shift.sql").read_text()
             sql(shifts)
             sql(f"""DO $$ DECLARE s bigint; r integer; BEGIN

@@ -102,7 +102,7 @@ export function RideRequestForm({
   return (
     <Card elevated>
       <SectionTitle>طلب رحلة ركاب</SectionTitle>
-      <Body color="muted">اختر الفئة ونقطتي الانطلاق والوصول. ستراجع الأجرة التي يحددها فريق التشغيل قبل عرض الرحلة على الكباتن.</Body>
+      <Body color="muted">اختر الفئة ونقطتي الانطلاق والوصول. ستظهر عروض الكباتن بعد طلب الرحلة ويمكنك اختيار العرض المناسب.</Body>
       <Row gap="xs" flexWrap="wrap">
         {classOptions.map(option => (
           <Button
@@ -233,7 +233,7 @@ export function RideRequestForm({
             </Body>
           ) : null}
           <Body size="caption" color="warning">
-            {`${fareEstimate.disclaimer || 'هذه أجرة تقديرية فقط، وتُعتمد الأجرة النهائية بعد مراجعة فريق التشغيل.'}`}
+            {`${fareEstimate.disclaimer || 'الأجرة تقديرية حتى تختار عرض الكابتن.'}`}
           </Body>
         </Stack>
       ) : null}

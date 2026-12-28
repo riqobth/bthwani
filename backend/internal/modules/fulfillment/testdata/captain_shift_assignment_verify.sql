@@ -9,6 +9,9 @@ DO $test$
 DECLARE shift jsonb; ride bigint;
 BEGIN
  SELECT id INTO STRICT ride FROM mobility.rides WHERE request_id='00000000-0000-4000-8000-000000916003';
+ -- A selected offer lets this fixture reach the independent shift guard.
+ INSERT INTO mobility.ride_fare_offers(ride_id,captain_id,amount_minor,ceiling_minor,currency,expires_at,selected_at)
+ VALUES(ride,917002,30000,160000,'YER',clock_timestamp()+interval '2 minutes',clock_timestamp());
  IF NOT fulfillment.captain_shift_allows_assignment(917002) THEN RAISE EXCEPTION 'manual availability rejected'; END IF;
  shift:=fulfillment.schedule_captain_shift('00000000-0000-4000-8000-000000917001',917002,
   clock_timestamp()+interval '1 hour',clock_timestamp()+interval '2 hours',NULL);
@@ -16,7 +19,7 @@ BEGIN
   OR (SELECT available_until FROM fulfillment.captains WHERE person_id=917002) IS NOT NULL
  THEN RAISE EXCEPTION 'schedule failed to clear manual availability'; END IF;
  BEGIN
-  UPDATE mobility.rides SET captain_person_id=917002,status='assigned' WHERE id=ride;
+  UPDATE mobility.rides SET captain_person_id=917002,status='assigned',fare_minor=30000,fare_currency='YER' WHERE id=ride;
   RAISE EXCEPTION 'ride assigned outside shift';
  EXCEPTION WHEN serialization_failure THEN NULL;
  END;

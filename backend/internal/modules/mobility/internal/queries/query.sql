@@ -45,14 +45,6 @@ SELECT mobility.get_ride_submission(sqlc.arg(subject)::uuid,sqlc.arg(request_id)
 -- name: CustomerRideHistory :one
 SELECT mobility.customer_ride_history(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint,sqlc.narg(exact_id)::bigint)::jsonb AS page;
 
--- name: QuoteOperatorRide :one
-SELECT mobility.operator_quote_ride(sqlc.arg(target_id)::bigint,sqlc.arg(expected_revision)::bigint,
- sqlc.arg(amount)::bigint,sqlc.arg(currency)::text)::jsonb AS ride;
-
--- name: ApproveCustomerRideFare :one
-SELECT mobility.approve_customer_ride_fare(sqlc.arg(subject)::uuid,sqlc.arg(target_id)::bigint,
- sqlc.arg(expected_revision)::bigint)::jsonb AS ride;
-
 -- name: RateCustomerRide :one
 SELECT mobility.rate_customer_ride(sqlc.arg(subject)::uuid,sqlc.arg(target_id)::bigint,
  sqlc.arg(score)::bigint)::jsonb AS ride;
@@ -65,3 +57,18 @@ SELECT mobility.estimate_ride_fare(
     sqlc.arg(dropoff_lng)::double precision,
     sqlc.arg(vehicle_class)::text
 )::jsonb AS result;
+
+-- name: ListCustomerRideOffers :one
+SELECT mobility.customer_ride_offers(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: SetCustomerRideAutoFare :one
+SELECT mobility.set_ride_auto_ceiling(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(expected)::bigint,sqlc.narg(ceiling)::bigint)::jsonb AS result;
+
+-- name: SelectCustomerRideOffer :one
+SELECT mobility.select_ride_offer(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(expected)::bigint,sqlc.arg(offer)::bigint)::jsonb AS result;
+
+-- name: SubmitCaptainRideOffer :one
+SELECT mobility.submit_ride_offer(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(expected)::bigint,
+ sqlc.arg(amount)::bigint,sqlc.narg(vehicle)::bigint,sqlc.narg(selection)::bigint,sqlc.narg(identity_rev)::bigint)::jsonb AS result;

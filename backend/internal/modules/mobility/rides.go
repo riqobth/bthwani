@@ -257,32 +257,10 @@ func (a Mobility) TransitionCaptainRide(w http.ResponseWriter, r *http.Request, 
 		httpapi.WriteError(w, 400)
 		return
 	}
-	hasVehicle := body.VehicleId != nil || body.SelectionRevision != nil || body.IdentityRevision != nil
-	var raw []byte
-	var err error
-	if hasVehicle {
-		if body.VehicleId == nil || body.SelectionRevision == nil || body.IdentityRevision == nil ||
-			!httpapi.ValidSafeID(*body.VehicleId) || !httpapi.ValidSafeID(*body.SelectionRevision) || !httpapi.ValidSafeID(*body.IdentityRevision) {
-			httpapi.WriteError(w, 400)
-			return
-		}
-		raw, err = a.queries.CaptainTransitionRideWithVehicle(r.Context(), queries.CaptainTransitionRideWithVehicleParams{
-			Subject:           pgtype.UUID{Bytes: subject, Valid: true},
-			TargetID:          id,
-			ExpectedRevision:  body.Revision,
-			Action:            string(body.Action),
-			VehicleID:         pgtype.Int8{Int64: *body.VehicleId, Valid: true},
-			SelectionRevision: pgtype.Int8{Int64: *body.SelectionRevision, Valid: true},
-			IdentityRevision:  pgtype.Int8{Int64: *body.IdentityRevision, Valid: true},
-		})
-	} else {
-		raw, err = a.queries.CaptainTransitionRide(r.Context(), queries.CaptainTransitionRideParams{
-			Subject:          pgtype.UUID{Bytes: subject, Valid: true},
-			TargetID:         id,
-			ExpectedRevision: body.Revision,
-			Action:           string(body.Action),
-		})
-	}
+	raw, err := a.queries.CaptainTransitionRide(r.Context(), queries.CaptainTransitionRideParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetID: id,
+		ExpectedRevision: body.Revision, Action: string(body.Action),
+	})
 	if err != nil {
 		switch httpapi.PGCode(err) {
 		case "40001":

@@ -1,5 +1,6 @@
 import { validAccessAndPins } from '../geography/access-location-validation';
 import { rideFareEstimateOperations } from './fare-estimate';
+import {rideOfferOperations,parseRideFareOffer} from './ride-offers';
 import { parseAssignedVehicle } from '../fulfillment/assigned-vehicle-validation';
 import { parseServiceHistory, validateHistoryQuery, type HistoryQuery } from "../../validation/service-history";
 import type { ClientContext } from "../../client-context";
@@ -17,7 +18,7 @@ const statuses = new Set([
   "completed",
   "cancelled",
 ]);
-const actions = new Set(["accept", "arrive", "start", "complete"]);
+const actions = new Set(["arrive", "start", "complete"]);
 function parseCaptainRide(value: unknown): CaptainRide {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new ServiceError(503);
   const r = value as Record<string, unknown>;
@@ -25,13 +26,15 @@ function parseCaptainRide(value: unknown): CaptainRide {
     if (!storeId(r.captainPersonId)) throw new ServiceError(503);
     return parseRide(value);
   }
-  const keys = new Set(["id","status","revision","pickupAreaId","dropoffAreaId","pickupAreaName","dropoffAreaName","vehicleClass","fareMinor","fareCurrency","createdAt","updatedAt"]);
+  const keys = new Set(["id","status","revision","pickupAreaId","dropoffAreaId","pickupAreaName","dropoffAreaName","vehicleClass","fareMinor","fareCurrency","createdAt","updatedAt","offerEstimateMinor","offerCeilingMinor","offerCurrency","myOffer"]);
   if (Object.keys(r).some(key => !keys.has(key)) || !storeId(r.id) || !storeId(r.revision) ||
     !storeId(r.pickupAreaId) || !storeId(r.dropoffAreaId) ||
     !(r.pickupAreaName === null || typeof r.pickupAreaName === "string") ||
     !(r.dropoffAreaName === null || typeof r.dropoffAreaName === "string") ||
     typeof r.vehicleClass !== "string" || !classes.has(r.vehicleClass) ||
     !validOptionalPrice(r.fareMinor, r.fareCurrency) ||
+    !storeId(r.offerEstimateMinor) || !storeId(r.offerCeilingMinor) || r.offerCeilingMinor<r.offerEstimateMinor ||
+    r.offerCurrency!=='YER' || (r.myOffer!==null && !parseRideFareOffer(r.myOffer,r.id)) ||
     typeof r.createdAt !== "string" || typeof r.updatedAt !== "string") throw new ServiceError(503);
   return value as CaptainRideOffer;
 }
@@ -106,30 +109,6 @@ export function mobilityOperations(context: ClientContext) {
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseRide(r.data);
       }),
-    approveCustomerRideFare: (s: Session, id: number, revision: number) =>
-      bounded(async (signal): Promise<Ride> => {
-        if (!storeId(id) || !storeId(revision)) throw new ServiceError(400);
-        const r = await api.POST("/mobility/rides/{id}/approve-fare", {
-          signal, headers: writeHeaders(s), params: { path: { id } }, body: { revision },
-        });
-        if (!r.response.ok) throw new ServiceError(r.response.status);
-        const receipt = parseRide(r.data);
-        if (receipt.id !== id || receipt.fareApproved !== true || receipt.revision <= revision) throw new ServiceError(503);
-        return receipt;
-      }),
-    quoteOperatorRide: (s: Session, id: number, revision: number, fareMinor: number, fareCurrency: string) =>
-      bounded(async (signal): Promise<Ride> => {
-        if (!storeId(id) || !storeId(revision) || !Number.isSafeInteger(fareMinor) || fareMinor < 0 ||
-          !/^[A-Z]{3}$/.test(fareCurrency)) throw new ServiceError(400);
-        const r = await api.POST("/operator/mobility/rides/{id}/quote", {
-          signal, headers: writeHeaders(s), params: { path: { id } }, body: { revision, fareMinor, fareCurrency },
-        });
-        if (!r.response.ok) throw new ServiceError(r.response.status);
-        const receipt = parseRide(r.data);
-        if (receipt.id !== id || receipt.fareMinor !== fareMinor || receipt.fareCurrency !== fareCurrency ||
-          receipt.fareApproved !== false || receipt.revision <= revision) throw new ServiceError(503);
-        return receipt;
-      }),
     rateCustomerRide: (s: Session, id: number, rating: number) =>
       bounded(async (signal): Promise<Ride> => {
         if (!storeId(id) || !Number.isInteger(rating) || rating < 1 || rating > 5) throw new ServiceError(400);
@@ -186,5 +165,6 @@ export function mobilityOperations(context: ClientContext) {
         return r.data.map(parseRide);
       }),
     ...rideFareEstimateOperations(context),
+    ...rideOfferOperations(context,parseRide),
   };
 }

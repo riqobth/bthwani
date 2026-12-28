@@ -1,5 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
 import {RideRatingAppeal} from '../support/RideRatingAppeal';
+import {CaptainRideFareOffer} from './CaptainRideFareOffer';
 import { DirectionsButton } from '../delivery/navigation/DirectionsButton';
 import { rideDestination } from '../delivery/navigation/transport-directions';
 import {
@@ -44,7 +45,6 @@ const statusMeta: Record<RideStatus, { label: string; tone: 'warning' | 'accent'
 };
 
 const nextAction: Partial<Record<RideStatus, { action: TransitionCaptainRideInput['action']; label: string }>> = {
-  requested: { action: 'accept', label: 'قبول الرحلة' },
   assigned: { action: 'arrive', label: 'وصلت لنقطة الانطلاق' },
   arrived: { action: 'start', label: 'بدء الرحلة' },
   in_progress: { action: 'complete', label: 'إكمال الرحلة' },
@@ -66,13 +66,10 @@ export function CaptainRidesPanel({rides, busy, commit, client, session}: Props)
   const history = rides.filter(r => r.status === 'completed' || r.status === 'cancelled');
 
   function transition(ride: CaptainRide, action: TransitionCaptainRideInput['action']) {
-    if(action==='accept'&&!selectionReady(selection))return;
-    const binding=action==='accept'&&selection.status==='ready'?selection.binding:undefined;
     commit(async (client, session) => {
       const updated = await client.transitionCaptainRide(session, ride.id, {
         revision: ride.revision,
         action,
-        ...(binding ?? {}),
       }).catch((error:unknown)=>{refresh();throw error;});
       return `تم تحديث حالة الرحلة #${updated.id} إلى «${statusMeta[updated.status].label}».`;
     }, 'تغيّرت حالة الرحلة أو المركبة المختارة. راجع القائمة المحدّثة وتأكد من اختيار مركبة موثقة.');
@@ -112,6 +109,9 @@ export function CaptainRidesPanel({rides, busy, commit, client, session}: Props)
           <RideRatingAppeal key={ride.id+':rating'} rideId={ride.id} score={ride.rating} client={client} session={session}/>:null}
         {destination ? <DirectionsButton context={`ride:${ride.id}:${ride.status}:${destination}`}
           destination={destination} busy={busy} label={`الاتجاهات إلى ${ride.status === 'assigned' || ride.status === 'arrived' ? 'نقطة الانطلاق' : 'الوجهة'}`} /> : null}
+        {ride.status==='requested'&&'offerEstimateMinor' in ride?
+          <CaptainRideFareOffer key={ride.id} ride={ride} busy={busy} ready={selectionReady(selection)}
+           binding={selection.status==='ready'?selection.binding:undefined} commit={commit} refresh={refresh}/>:null}
         {step ? (
           <Button
             compact

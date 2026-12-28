@@ -366,3 +366,5 @@ export type {
   ConfirmDraftOrderInput,
   ConfirmDraftOrderResult,
 } from './domains/commerce/draft-orders';
+
+export type {RideFareOffer,RideFareOffers} from './domains/mobility/ride-offers';

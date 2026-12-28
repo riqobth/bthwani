@@ -2,7 +2,7 @@
 DO $$
 DECLARE
  customer uuid; captain uuid; merchant uuid; operator_subject uuid;
- shop bigint; purchase bigint; area bigint; rev bigint; availability bigint; ride jsonb; ride_id bigint; proof text;
+ shop bigint; purchase bigint; area bigint; rev bigint; availability bigint; ride jsonb; ride_id bigint; proof text; offer jsonb;
 BEGIN
  SELECT provider_subject INTO STRICT customer FROM identity.identity_links WHERE person_id=7101;
  SELECT provider_subject INTO STRICT captain FROM identity.identity_links WHERE person_id=7102;
@@ -40,9 +40,13 @@ BEGIN
   ride:=mobility.request_ride(customer,area,'نقطة التجربة',area,'وجهة التجربة','economy',
    '00000000-0000-4000-8000-00000000d004',NULL,NULL,NULL,NULL,NULL,NULL);
   ride_id:=(ride->>'id')::bigint;
-  ride:=mobility.operator_quote_ride(ride_id,(ride->>'revision')::bigint,30000,'YER');
-  ride:=mobility.approve_customer_ride_fare(customer,ride_id,(ride->>'revision')::bigint);
-  ride:=mobility.captain_transition_ride(captain,ride_id,(ride->>'revision')::bigint,'accept');
+  SELECT mobility.submit_ride_offer(captain,ride_id,(ride->>'revision')::bigint,30000,
+   (SELECT s.vehicle_id FROM fulfillment.vehicle_registry_selections s JOIN fulfillment.vehicle_assignment_activation g ON g.id=1 AND g.active WHERE s.captain_person_id=7102),
+   (SELECT s.revision FROM fulfillment.vehicle_registry_selections s JOIN fulfillment.vehicle_assignment_activation g ON g.id=1 AND g.active WHERE s.captain_person_id=7102),
+   (SELECT v.identity_revision FROM fulfillment.vehicle_registry_selections s JOIN fulfillment.registered_vehicles v ON v.id=s.vehicle_id
+    JOIN fulfillment.vehicle_assignment_activation g ON g.id=1 AND g.active WHERE s.captain_person_id=7102)) INTO offer;
+  IF offer->>'id' IS NULL THEN RAISE EXCEPTION 'Synthetic Captain offer failed: %',offer; END IF;
+  ride:=mobility.select_ride_offer(customer,ride_id,(ride->>'revision')::bigint,(offer->>'id')::bigint);
   ride:=mobility.captain_transition_ride(captain,ride_id,(ride->>'revision')::bigint,'arrive');
   ride:=mobility.captain_transition_ride(captain,ride_id,(ride->>'revision')::bigint,'start');
   ride:=mobility.captain_transition_ride(captain,ride_id,(ride->>'revision')::bigint,'complete');

@@ -1,4 +1,3 @@
-import {useDeviceActionVerification} from '@bthwani/ui/device-action';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { uuid } from 'expo';
 import {
@@ -31,13 +30,12 @@ import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } 
 import { useServiceHistory } from '../transport/useServiceHistory';
 import { readServiceRefresh } from '../transport/service-history-search';
 import { useServiceRequestPolling } from '../transport/useServiceRequestPolling';
-import { RideHistoryRow, type FareReview } from './RideHistoryRow';
+import { RideHistoryRow } from './RideHistoryRow';
 import { RideRequestForm } from './RideRequestForm';
 
 type PendingRide = RequestRideInput & { requestId: string };
 
 export function RidesContent({ client, session, scope }: { client: Client; session: Session; scope: string }) {
-  const verifyDeviceAction=useDeviceActionVerification();
   const [rows, setRows] = useState<Ride[] | null>(null);
   const [areaRead, setAreaRead] = useState<TransportAreaRead<ActiveServiceArea>>({ status: 'loading', areas: [] });
   const areas = areaRead.areas;
@@ -54,7 +52,6 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
   const [fareEstimateBusy, setFareEstimateBusy] = useState(false);
   const [fareEstimateError, setFareEstimateError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [fareReview, setFareReview] = useState<FareReview>();
   const [cancelReview, setCancelReview] = useState<{ id: number; revision: number }>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -240,49 +237,6 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
     }
   }
 
-  async function approveFare(review: FareReview) {
-    if (sending.current || busy) return;
-    sending.current = true;
-    resetPolling();
-    setBusy(true);
-    setError('');
-    setNotice('');
-    try {
-      if(!await verifyDeviceAction()){setError('لم يكتمل تحقق الجهاز. لم تُعتمد الأجرة.');return;}
-      const updated = await client.approveCustomerRideFare(session, review.id, review.revision);
-      if (updated.fareMinor !== review.amount || updated.fareCurrency !== review.currency) {
-        throw new ServiceError(503);
-      }
-      setRows(prev => (prev ?? []).map(item => item.id === updated.id ? updated : item));
-      setFareReview(undefined);
-      setNotice('تمت الموافقة على أجرة الرحلة.');
-    } catch (_e) {
-      try {
-        const page = await fetchPage({ id: review.id });
-        const current = [...page.active, ...page.items];
-        history.refreshRows(current);
-        const updated = current.find(item => item.id === review.id);
-        if (updated?.fareApproved && updated.fareMinor === review.amount && updated.fareCurrency === review.currency) {
-          setFareReview(undefined);
-          setNotice('تمت الموافقة على أجرة الرحلة.');
-        } else if (updated?.status === 'requested' && !updated.fareApproved &&
-          (updated.revision !== review.revision || updated.fareMinor !== review.amount || updated.fareCurrency !== review.currency)) {
-          setError('تغيّرت تفاصيل الرحلة. راجع الأجرة المحدّثة قبل الموافقة.');
-        } else {
-          setFareReview(undefined);
-          setError('لم تتأكد الموافقة. راجع الأجرة والحالة المحدّثتين قبل المحاولة.');
-        }
-      } catch {
-        setFareReview(undefined);
-        setRows(null);
-        setError('تعذّر التحقق من الموافقة. أعد تحميل السجل للتحقق قبل المحاولة.');
-      }
-    } finally {
-      sending.current = false;
-      setBusy(false);
-    }
-  }
-
   async function cancelRide(ride: Ride) {
     if (sending.current || busy || cancelReview?.id !== ride.id || cancelReview.revision !== ride.revision) return;
     sending.current = true;
@@ -450,15 +404,11 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
               scope={scope}
               session={session}
               busy={busy}
-              fareReview={fareReview}
               cancelReview={cancelReview}
               onUpdated={updated => setRows(previous => (previous ?? []).map(item => item.id === updated.id ? updated : item))}
               onDenied={onRideDenied}
-              onReviewFare={setFareReview}
-              onApproveFare={review => void approveFare(review)}
               onReviewCancel={setCancelReview}
               onCancelRide={target => void cancelRide(target)}
-              onClearError={() => setError('')}
             />
           ))
         )}

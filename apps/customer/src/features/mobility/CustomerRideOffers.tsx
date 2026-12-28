@@ -1,0 +1,88 @@
+import {useEffect,useRef,useState} from 'react';
+import {useDeviceActionVerification} from '@bthwani/ui/device-action';
+import {formatMoney,parseMoneyInput,ServiceError,type ProductClient,type Ride,type RideFareOffers,type Session} from '@bthwani/api-client';
+import {Banner,Body,Button,Field,Stack} from '@bthwani/ui/components';
+
+export function CustomerRideOffers({ride,client,session,onUpdated,busy}:{
+ ride:Ride;client:ProductClient;session:Session;onUpdated:(ride:Ride)=>void;busy:boolean;
+}){
+ const verify=useDeviceActionVerification();
+ const [data,setData]=useState<RideFareOffers>();
+ const [amount,setAmount]=useState('');
+ const [editing,setEditing]=useState(false);
+ const [working,setWorking]=useState(false);
+ const [message,setMessage]=useState('');
+ const generation=useRef(0);
+ const sending=useRef(false);
+ useEffect(()=>{
+  let active=true;
+  async function load(){
+   const current=++generation.current;
+   try{
+    const result=await client.customerRideOffers(session,ride.id);
+    if(active&&current===generation.current&&!sending.current)setData(result);
+   }catch{
+    if(active&&current===generation.current&&!sending.current)setMessage('تعذّر تحديث عروض الأجرة. ستتم إعادة المحاولة.');
+   }
+  }
+  void load();
+  const timer=setInterval(()=>void load(),10000);
+  return ()=>{active=false;generation.current++;clearInterval(timer);};
+ },[client,session,ride.id]);
+ async function recover(){
+  try{
+   const [offers,page]=await Promise.all([client.customerRideOffers(session,ride.id),client.customerRideHistory(session,{id:ride.id})]);
+   setData(offers);
+   const current=[...page.active,...page.items].find(item=>item.id===ride.id);
+   if(current)onUpdated(current);
+   return current;
+  }catch{return undefined;}
+ }
+ async function choose(offerId:number){
+  if(!data||sending.current)return;
+  sending.current=true;generation.current++;setWorking(true);setMessage('');
+  try{
+   if(!await verify()){setMessage('لم يكتمل تحقق الجهاز. لم يُختَر العرض.');return;}
+   const updated=await client.selectRideOffer(session,ride.id,data.revision,offerId);
+   onUpdated(updated);
+  }catch{
+   const current=await recover();
+   if(!current||current.status==='requested')setMessage('تعذّر تأكيد اختيار العرض. راجع الحالة المحدّثة قبل المحاولة.');
+  }finally{sending.current=false;setWorking(false);}
+ }
+ async function auto(ceiling:number|null){
+  if(!data||sending.current)return;
+  sending.current=true;generation.current++;setWorking(true);setMessage('');
+  try{
+   if(ceiling!==null&&!await verify()){setMessage('لم يكتمل تحقق الجهاز. لم يُفعّل القبول التلقائي.');return;}
+   setData(await client.setRideAutoFare(session,ride.id,data.revision,ceiling));
+   setEditing(false);setAmount('');
+   await recover();
+  }catch(error){
+   await recover();
+   setMessage(error instanceof ServiceError&&error.status===409?'تغيّرت الرحلة. راجع الحالة المحدّثة.':'تعذّر تأكيد إعداد القبول التلقائي. راجع الحالة المحدّثة.');
+  }finally{sending.current=false;setWorking(false);}
+ }
+ const minor=parseMoneyInput(amount,'YER');
+ return <Stack gap="sm">
+  <Body emphasis="strong">عروض أجرة الكباتن</Body>
+  {!data?<Body color="muted">جارٍ تحميل العروض…</Body>:<>
+   {!data.offers.length?<Body color="muted">لا توجد عروض سارية الآن. ستظهر العروض المؤهلة هنا.</Body>:null}
+   {data.offers.map(offer=><Stack key={offer.id} gap="xs" padding="sm" background="tint" radius="medium">
+    <Body>كابتن #{offer.captainId} · {formatMoney(offer.amountMinor,offer.currency)}</Body>
+    <Body color="muted">سقف العرض {formatMoney(offer.ceilingMinor,offer.currency)} · ينتهي {new Date(offer.expiresAt).toLocaleTimeString('ar')}</Body>
+    <Button disabled={busy||working||Date.parse(offer.expiresAt)<=Date.now()} onPress={()=>void choose(offer.id)}>اختيار هذا العرض</Button>
+   </Stack>)}
+   {data.autoCeilingMinor!==null?<Stack gap="xs">
+    <Body>القبول التلقائي للعروض الجديدة حتى {formatMoney(data.autoCeilingMinor,'YER')}</Body>
+    <Button variant="ghost" disabled={working||busy} onPress={()=>void auto(null)}>إيقاف القبول التلقائي</Button>
+   </Stack>:editing?<Stack gap="xs">
+    <Field label="سقف القبول التلقائي بالريال اليمني" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" disabled={working}/>
+    <Body color="muted">سيُختار أول عرض جديد مؤهل ضمن السقف تلقائيًا.</Body>
+    <Button disabled={working||busy||minor===null||minor<1} onPress={()=>{if(minor!==null&&minor>0)void auto(minor);}}>تفعيل القبول التلقائي</Button>
+    <Button variant="ghost" disabled={working} onPress={()=>setEditing(false)}>رجوع</Button>
+   </Stack>:<Button variant="ghost" disabled={working||busy} onPress={()=>setEditing(true)}>إعداد القبول التلقائي</Button>}
+  </>}
+  {message?<Banner tone="warning" role="status">{message}</Banner>:null}
+ </Stack>;
+}
