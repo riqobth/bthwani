@@ -111,6 +111,8 @@ under the existing publication rules.
 
 - One stable Merchant identity can own multiple Stores. Distinguish Store ownership from delegated management: authorized managers and employees may manage Stores only within explicit scoped grants, without becoming owners by implication. A Store is a resource, not a person, role, separate app or wallet. Registration, draft, publication, eligibility, active hours/schedule, pause/closure, service geography, available Offer, fulfilment readiness and financial agreement are independent facts. Scoped invitations/delegation are finite, attributable and revocable; one verified actor may hold several eligible roles, not duplicate accounts. Protect private context on account/Store change.
 
+- An authorized Operator transfers Store ownership from Store Management after verifying the parties, recording their consent and reviewing outstanding obligations. Preserve the Store and its order and financial history. Update access for the new and former owner according to the transfer.
+
 - Merchant registration can reuse the same verified person identity previously admitted as Customer; separate role admission from Store creation, commercial consent and publication. Use appropriate classification, city, address/location, category/vertical and operating eligibility. Local scenarios may use synthetic stock, hours and approvals. Real publication must use the applicable verified information and authorization. Store classification, commercial type, taxonomy, merchandising sections and geographic serviceability have distinct meanings; do not overload one field or force unnecessary hierarchy.
 
 - A Store has one public URL and shares its page, catalogue, cart, checkout, orders, payment, identity and stock across direct access and marketplace discovery. The Merchant controls one option, “إظهار متجري في سوق بثواني”. When enabled, the Store appears in the market after publication eligibility is met. Disabling it preserves the direct link, history and obligations. Market inclusion does not imply operational availability or financial terms. Direct access does not bypass publication, Offer, serviceability or checkout rules.
@@ -239,6 +241,8 @@ restock alert remains available through the shared notification capability.
 - A Store owner can preview central bundle capacity from component offers, counting shared stock once and excluding expired lots. Save a named draft without changing stock or price. Publish or withdraw a recipe explicitly. Customers see current component prices and can add the components together; checkout revalidates and reserves actual stock. A prepacked bundle uses a separate output stock identity and records assembly movements once. The initial assembly scope excludes tracked lots and branch stock without explicit allocation. Withdrawing a recipe preserves existing carts and orders.
 
 - Support Store stock locations, lots and expiry where needed, prioritize eligible lots nearing expiry, and keep unreceived transfers unavailable. Record expected and counted quantities, differences, reasons and approval; apply automatic approval only within authorized policy limits. For bundles, reserve and consume components once, or record assembly of prepacked stock without double counting.
+
+- Exclude confirmed unsafe lots from sale using existing stock controls. Authorized Support can contact identifiable affected buyers when needed.
 
 ### Checkout and orders
 
@@ -499,12 +503,14 @@ Captain from the Customer's BTHWANI balance. Do not preselect an amount or
 require a tip. Record the authorized transfer through the shared Finance
 ledger, prevent duplicate payment, and show the confirmed result. Real
 financial terms and activation remain subject to approval.
+Passenger-ride tipping is outside the initial scope.
 
 Gift credit is usable at all eligible BTHWANI Stores. Issue and redeem it
 through the shared Finance ledger. When cancellation is eligible and the gift
 is entirely unused, return the amount to the original payer through the
 approved refund process. Check the current redemption state before refunding
 and prevent duplicate credit or refund.
+Direct cash-out of gifted credit is outside the initial scope.
 
 Do not automatically expire purchased gift credit in the initial scope.
 Any future expiry terms require separate approval and disclosure before purchase.
