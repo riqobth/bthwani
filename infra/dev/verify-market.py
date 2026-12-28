@@ -58,10 +58,10 @@ def main():
             subjects = provision_accounts(
                 {"customer", "merchant", "captain", "operator"}, Path(temporary), "synthetic-test-password",
                 lambda email, _password: uuid5(NAMESPACE_URL, email), sql)
-            delivery = (ROOT / "infra/dev/delivery-demo.sql").read_text()
+            delivery = (ROOT / "infra/dev/demo/delivery.sql").read_text()
             for role, subject in subjects.items():
                 delivery = delivery.replace("@" + role, str(subject))
-            market = (ROOT / "infra/dev/market-demo.sql").read_text()
+            market = (ROOT / "infra/dev/demo/market.sql").read_text()
             sql(delivery)
             sql(market)
 
@@ -109,17 +109,17 @@ def main():
             sql(delivery)
             if sql("SELECT marketplace_consent FROM merchants.store_drafts WHERE original_name='مخبز التجربة';") != "f":
                 raise AssertionError("Delivery replay restored revoked consent")
-            tips = (ROOT / "infra/dev/captain-tip-demo.sql").read_text()
+            tips = (ROOT / "infra/dev/demo/captain-tip.sql").read_text()
             sql(tips)
             sql(tips)
-            ratings = (ROOT / "infra/dev/ride-rating-appeal-demo.sql").read_text()
+            ratings = (ROOT / "infra/dev/demo/ride-rating-appeal.sql").read_text()
             sql(ratings)
             sql(ratings)
             if sql("SELECT rating FROM mobility.rides WHERE customer_person_id=7101 AND status='completed';") != "4":
                 raise AssertionError("Ride rating replay changed the recorded score")
             if sql("SELECT count(*) FROM mobility.rides WHERE customer_person_id=7101 AND status='completed';") != "1":
                 raise AssertionError("Tip scenario did not retain one completed ride")
-            shifts = (ROOT / "infra/dev/captain-shift-demo.sql").read_text()
+            shifts = (ROOT / "infra/dev/demo/captain-shift.sql").read_text()
             sql(shifts)
             sql(f"""DO $$ DECLARE s bigint; r integer; BEGIN
               SELECT id,revision INTO STRICT s,r FROM fulfillment.captain_shifts

@@ -327,7 +327,8 @@ function planChecks(files, options = {}) {
     file === 'backend/database/migrations.sha256' || file === 'tools/verify-database.py' ||
     lockedMigrateFile(file) || databaseFixtureFile(file));
   const marketChanged = databaseContractChanged || files.some(file =>
-    ["infra/dev/market-demo.sql", "infra/dev/delivery-demo.sql", "infra/dev/synthetic_accounts.py",
+    (file.startsWith("infra/dev/demo/") && file.endsWith(".sql")) ||
+    ["infra/dev/synthetic_accounts.py",
       "infra/dev/live.py", "infra/dev/verify-market.py"].includes(file));
   if (marketChanged) {
     steps.push({

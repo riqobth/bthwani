@@ -84,9 +84,12 @@ class ProductScopeTests(unittest.TestCase):
         self.assertIn("database", select_scopes("pull_request", "", ["backend/internal/modules/finance/internal/queries/query.sql"]))
         self.assertIn("database", select_scopes("pull_request", "", ["backend/internal/modules/finance/testdata/return_evidence_verify.sql"]))
         self.assertIn("database", select_scopes("pull_request", "", ["infra/dev/build.py"]))
-        for path in ("infra/dev/market-demo.sql", "infra/dev/verify-market.py", "infra/dev/synthetic_accounts.py"):
+        for path in ("infra/dev/demo/market.sql", "infra/dev/demo/captain-tip.sql",
+                     "infra/dev/demo/captain-shift.sql", "infra/dev/demo/ride-rating-appeal.sql",
+                     "infra/dev/demo/ride-offers.sql", "infra/dev/demo/new-scenario.sql",
+                     "infra/dev/verify-market.py", "infra/dev/synthetic_accounts.py"):
             self.assertIn("database", select_scopes("pull_request", "", [path]))
-        self.assertEqual(select_scopes("pull_request", "", ["infra/dev/delivery-demo.sql"]),
+        self.assertEqual(select_scopes("pull_request", "", ["infra/dev/demo/delivery.sql"]),
                          {"tooling", "database"})
 
     def test_ci_test_changes_select_tooling(self):

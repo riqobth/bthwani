@@ -4,6 +4,10 @@
 
 This policy owns the lifecycle of synthetic data in the local development market. Product requirements remain in [PRODUCT](PRODUCT.md), domain ownership in [ARCHITECTURE](ARCHITECTURE.md), engineering acceptance and migration procedures in [DEVELOPMENT](DEVELOPMENT.md), and security obligations in [SECURITY](../SECURITY.md).
 
+## Scenario files
+
+Keep local market scenario SQL in [`infra/dev/demo/`](../infra/dev/demo/). Name each file for its scenario and connect it to the local runner and verification as needed. The runner controls when scenarios execute. Domain operations remain responsible for business rules and authorization. Database migrations remain in `backend/database/migrations/`, and domain test fixtures stay with their owners.
+
 ## Daily market
 
 Initialize a small, useful market in the daily local profile. Include published stores, offers, stock and authorized accounts sufficient to exercise the available Customer, Merchant, Captain and Operator journeys. Use configurable synthetic examples and add scenarios as needed. Exact names, prices and counts are development inputs.

@@ -57,7 +57,9 @@ test("database changes run their local integration and generated binding checks"
 });
 
 test("market and schema changes verify isolated market initialization", () => {
-  for (const file of ["infra/dev/market-demo.sql", "infra/dev/delivery-demo.sql",
+  for (const file of ["infra/dev/demo/market.sql", "infra/dev/demo/delivery.sql",
+    "infra/dev/demo/captain-tip.sql", "infra/dev/demo/captain-shift.sql",
+    "infra/dev/demo/ride-rating-appeal.sql", "infra/dev/demo/ride-offers.sql", "infra/dev/demo/new-scenario.sql",
     "infra/dev/synthetic_accounts.py", "infra/dev/live.py", "infra/dev/verify-market.py",
     "backend/database/migrations/99999_example.sql"])
     assert.ok(ids([file]).includes("market-integration"), file);

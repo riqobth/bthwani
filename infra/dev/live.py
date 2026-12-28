@@ -260,7 +260,7 @@ def execute_seed_sql(sql):
 
 
 def delivery_demo(participants):
-    sql = Path("infra/dev/delivery-demo.sql").read_text()
+    sql = Path("infra/dev/demo/delivery.sql").read_text()
     for role, subject in participants.items():
         sql = sql.replace("@" + role, str(subject))
     execute_seed_sql(sql)
@@ -515,12 +515,12 @@ def ensure_shared(selected_roles):
     if args.delivery_demo or args.shift_demo or args.tip_demo or initialize_market:
         delivery_demo({role: subjects[role] for role in ("customer", "captain")})
     if args.shift_demo:
-        execute_seed_sql(Path("infra/dev/captain-shift-demo.sql").read_text())
+        execute_seed_sql(Path("infra/dev/demo/captain-shift.sql").read_text())
     if args.tip_demo:
-        execute_seed_sql(Path("infra/dev/captain-tip-demo.sql").read_text())
-        execute_seed_sql(Path("infra/dev/ride-rating-appeal-demo.sql").read_text())
+        execute_seed_sql(Path("infra/dev/demo/captain-tip.sql").read_text())
+        execute_seed_sql(Path("infra/dev/demo/ride-rating-appeal.sql").read_text())
     if initialize_market:
-        execute_seed_sql(Path("infra/dev/market-demo.sql").read_text())
+        execute_seed_sql(Path("infra/dev/demo/market.sql").read_text())
     payment_tokens = json.loads((state / "synthetic-payment-tokens.json").read_text())
     payment_version = hashlib.sha256(artifact_identity(state / "synthetic-payment-provider") +
                                      (state / "synthetic-payment-tokens.json").read_bytes()).digest()
