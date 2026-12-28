@@ -345,6 +345,18 @@ interfaces and documentation for contradictions. Fix proven defects at their
 owner and leave unrelated working behavior intact. Do not discard others' work
 or protected data for cleanup.
 
+Before accepting a change that replaces or retires a responsibility, trace the
+old code, files, directories, dependencies, configuration, tests and documentation
+through direct, indirect, generated, dynamic, build, runtime and external use.
+Remove artifacts proven unused or superseded as part of the change, including
+empty directories where applicable. Verify the replacement, affected consumers
+and recovery. For material work, record the removed paths and verification
+evidence in the owning issue. For each retained obsolete candidate, record the
+consumer or uncertainty, owner and next action. A necessary compatibility path
+also needs a removal condition. Unresolved mandatory cleanup blocks acceptance.
+Follow evidence of shared defects beyond the initial scope without requiring a
+repository-wide audit for every change.
+
 Establish intended behavior and the responsible owner. Reproduce or substantiate
 the defect, identify its root cause and class, and inspect affected contracts,
 data and consumers. Correct the cause at its owner. Do not conceal structural
