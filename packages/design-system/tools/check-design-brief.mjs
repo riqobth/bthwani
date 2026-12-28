@@ -7,7 +7,7 @@ import { renderDesignBrief } from './export-design-brief.mjs';
 
 const cli = fileURLToPath(import.meta.resolve('@google/design.md'));
 const version = spawnSync(process.execPath, [cli, '--version'], { encoding: 'utf8' });
-if (version.status !== 0 || version.stdout.trim() !== '0.5.0') {
+if (version.status !== 0 || !/^(?:\[log\] )?0\.5\.0$/.test(version.stdout.trim())) {
   console.error('Install the locked designmd 0.5.0 workspace dependency.');
   process.exit(1);
 }
