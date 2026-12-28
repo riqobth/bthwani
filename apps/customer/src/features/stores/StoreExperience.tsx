@@ -396,7 +396,7 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
     </Stack>}
    </View>:null}
   </Stack>
-  {invoiceOpen?<Modal visible transparent animationType="fade" onRequestClose={()=>setInvoiceOpen(false)}>
+  {invoiceOpen?<Modal accessibilityLabel="فاتورة المتجر" visible transparent animationType="fade" onRequestClose={()=>setInvoiceOpen(false)}>
    <View accessibilityViewIsModal style={{flex:1,justifyContent:'center',alignItems:'center',padding:detailSheet?0:16,backgroundColor:theme.overlay}}>
     <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={()=>setInvoiceOpen(false)}/>
     <SafeAreaView edges={detailSheet?['top','bottom']:[]} style={{width:'100%',maxWidth:detailSheet?undefined:560,flex:detailSheet?1:undefined,backgroundColor:theme.surface}}>

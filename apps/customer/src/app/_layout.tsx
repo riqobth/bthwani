@@ -22,7 +22,7 @@ function AppRoutes() {
   const recovery=isAccountRecoveryPage();
   const preview=!recovery&&Platform.OS==='web'&&isEmbeddedAppearancePreview();
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.canvas }}>
+    <SafeAreaView role={Platform.OS==='web'?'main':undefined} style={{ flex: 1, backgroundColor: theme.canvas }}>
       <StatusBar barStyle={scheme==='dark'?'light-content':'dark-content'} />
       {preview?<CustomerExperience/>:<DeviceAppearancePreferences storageKey="bthwani.customer.color-scheme.v1">
         {recovery?<AccountRecovery/>:<Customer/>}

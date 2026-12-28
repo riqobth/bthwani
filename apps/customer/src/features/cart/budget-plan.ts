@@ -4,6 +4,17 @@ import {draftQuantity,type Cart} from './cart';
 type Items=ReviewedCheckout['items'];
 export type BudgetQuantities=Record<number,string>;
 
+export function matchesBudgetOffers(items:Items,preview:{
+ currency:string;items:ReadonlyArray<{itemId:number;quantity:number;title:string;unit:string;priceMinor:number}>
+}):boolean{
+ return items.length>0&&preview.items.length===items.length&&items.every((item,index)=>{
+  const current=preview.items[index],expected=item.expected;
+  return !!current&&preview.currency===expected.currency&&current.itemId===item.itemId&&
+   current.quantity===item.quantity&&current.title===expected.title&&current.unit===expected.unit&&
+   current.priceMinor===expected.priceMinor;
+ });
+}
+
 // Preserve the customer's current line order. Each suggested quantity is
 // bounded by the reviewed quantity and the remaining merchandise budget.
 export function suggestBudget(items:Items,budget:number):BudgetQuantities|null{

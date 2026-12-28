@@ -47,14 +47,15 @@ export function StorefrontHeader({name,subtitle,appearance,logoUri,logoAlt,cartC
    icon={<Feather name="user" size={21} color={theme.onBrand}/>}/>
  </Row>;
  const coverAction=(label:string,icon:'arrow-right'|'shopping-cart',onPress:()=>void,badge=0)=>
-  <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={busy} accessibilityState={{disabled:busy}} onPress={onPress}
+  <View><Pressable accessibilityRole="button" accessibilityLabel={badge>0?`${label} (${badge})`:label} disabled={busy} accessibilityState={{disabled:busy}} onPress={onPress}
    style={{width:44,height:44,borderRadius:radii.pill,backgroundColor:theme.surface,alignItems:'center',justifyContent:'center'}}>
-   <Feather name={icon} size={21} color={theme.text}/>
-   {badge>0?<View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+   <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Feather name={icon} size={21} color={theme.text}/></View>
+  </Pressable>
+   {badge>0?<View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
     style={{position:'absolute',top:-3,end:-3,minWidth:20,height:20,borderRadius:radii.pill,backgroundColor:theme.action,alignItems:'center',justifyContent:'center'}}>
     <Text style={{color:theme.onAction,fontSize:12,fontWeight:'700'}}>{badge}</Text>
    </View>:null}
-  </Pressable>;
+  </View>;
  const showCover=!!coverUri&&failedCover!==coverUri;
  if(shopping)return <Stack gap="sm">
   {showCover&&coverUri?<View><Pressable accessibilityRole="button" accessibilityLabel="تكبير صورة غلاف المتجر"

@@ -82,17 +82,19 @@ export function Button({children,onPress,disabled=false,selected,expanded,varian
 }
 export function BrandIconAction({label,icon,onPress,badge,disabled=false}:{label:string;icon:ReactNode;onPress:()=>void;badge?:number;disabled?:boolean}){
  const theme=useDesignTheme();
- return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled}} disabled={disabled} onPress={onPress}
+ return <View>
+ <Pressable accessibilityRole="button" accessibilityLabel={badge!==undefined&&badge>0?`${label} (${badge})`:label} accessibilityState={{disabled}} disabled={disabled} onPress={onPress}
   style={({pressed})=>({width:controlMetrics.minWidth,height:controlMetrics.compactHeight,
    alignItems:'center',justifyContent:'center',borderRadius:controlMetrics.radius,
    opacity:disabled?0.55:1,backgroundColor:pressed?theme.brand:theme.brandActive})}>
-  {icon}
-  {badge!==undefined&&badge>0?<View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+  <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{icon}</View>
+ </Pressable>
+  {badge!==undefined&&badge>0?<View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
    style={{position:'absolute',top:-4,end:-4,minWidth:20,height:20,paddingHorizontal:3,borderRadius:radii.pill,
     backgroundColor:theme.brandHighlight,alignItems:'center',justifyContent:'center'}}>
    <Text style={{color:onColor(theme.brandHighlight),fontSize:12,fontWeight:'700'}}>{badge}</Text>
   </View>:null}
- </Pressable>;
+ </View>;
 }
 export function Loading({'aria-label':label}:{'aria-label'?:string}){
  const t=useDesignTheme();return <ActivityIndicator accessibilityLabel={label??'جارٍ التحميل'} color={t.focus}/>;
