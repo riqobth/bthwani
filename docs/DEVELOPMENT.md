@@ -661,7 +661,7 @@ Read applicable skill guidance and qualify executable parts before use. Treat ex
 
 Discover shared skills under `~/.agents/skills` and resolve symlinks to read their bundled resources. On the Linux development host, tool installations and shared skill snapshots live under `~/.local/share/bthwani/toolchain`. Spec Kit and Graphify installations are available through `~/.local/bin`. The shared skill snapshots are independent of the Codex plugin cache. The `spec-kit` and `security-review` skills provide local guidance for the CLI and security review. A host may need a new session to discover skills. Hosts without shared skill discovery can use the same `SKILL.md` files and their relative resources through their supported skill mechanism.
 
-Assess responsibilities for every task and apply the applicable guidance throughout implementation and verification. Use Spec Kit for material engineering changes as described above, reusing approved decisions and evidence. Run Graphify when native navigation cannot adequately explain source relationships, and EGM for fresh design review of significant architectural or cross-domain risks. Use 100x Engineer for changes with significant correctness risk. Use Superpowers for relevant debugging, test-driven work, planning and verification. Reuse approved specifications and evidence.
+Assess responsibilities for every task and apply the applicable guidance throughout implementation and verification. Use Spec Kit for material engineering changes as described above, reusing approved decisions and evidence. Run Graphify when native navigation cannot adequately explain source relationships, and EGM for fresh design review of significant architectural or cross-domain risks. Use 100x Engineer for changes with significant correctness risk. Use Superpowers for relevant debugging, test-driven work, planning and verification. Apply Ponytail to every coding task during design, implementation and review. Reuse approved specifications and evidence.
 
 | Skill family | When to apply |
 | --- | --- |
@@ -670,7 +670,7 @@ Assess responsibilities for every task and apply the applicable guidance through
 | Elephant-Goldfish | Significant architectural or cross-domain risks needing fresh review. Record findings and decisions, and any limits on authorized independent review. |
 | 100x Engineer | Significant correctness risk. Verify affected invariants and failure cases; record scope, evidence and remaining gaps. |
 | Superpowers | Apply relevant debugging, test-driven, planning and review guidance. Verify the actual result before claiming completion. |
-| Ponytail | For code changes, simplify unnecessary abstractions and duplication while preserving behavior and safeguards. Verify affected behavior after simplification. |
+| Ponytail | Mandatory for every coding task. Check existing code, standard libraries and platform capabilities before adding abstractions or dependencies. Simplify unnecessary complexity while preserving requirements and safeguards. Verify affected behavior and record material findings or blockers in the owning issue. |
 | Go Engineering | Go API and package design, implementation, testing, performance and operations as affected. |
 | Distributed Systems | Concurrency, transactions, message delivery, retries, consistency and recovery. |
 | Fintech Skills | Money, ledger invariants, payment lifecycles, idempotency and reconciliation. |
