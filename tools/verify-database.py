@@ -365,6 +365,7 @@ def main():
             if sql("SELECT quantity FROM inventory.stock_lot_balances WHERE "
                    "lot_id='00000000-0000-4000-8000-000000902008';", "refund_check") != "7":
                 raise RuntimeError("Concurrent checkout consumed expired stock")
+            sql((ROOT / "backend/internal/modules/catalog/testdata/shared_offer_creation_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/import_receipts_verify.sql").read_text(), "refund_check")
             sql((RETURN_TESTS / "mixed_return_evidence_verify.sql").read_text(), "refund_check")
             sql((RETURN_TESTS / "discounted_refund_seed.sql").read_text(), "refund_check")

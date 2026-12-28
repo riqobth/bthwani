@@ -37,20 +37,11 @@ BEGIN
  JOIN identity.store_access_grants g ON g.person_id=m.person_id AND g.store_id=o.store_id AND g.revoked_at IS NULL
  WHERE l.provider_subject=subject AND o.store_id=target_store FOR UPDATE OF m FOR SHARE OF o,l,g;
  IF NOT FOUND THEN RETURN NULL; END IF;
- SELECT i.id,coalesce(n.variant_id,p.shared_variant_id) AS variant_id,
-  CASE WHEN n.offer_id IS NOT NULL THEN 'shared' ELSE e.creation_scope END AS scope,
-  coalesce(n.unit,e.unit) AS unit,coalesce(n.price_minor,e.price_minor) AS price_minor,
-  coalesce(n.currency,e.currency) AS currency,coalesce(n.stock_qty,e.stock_qty) AS stock_qty,
-  coalesce(n.available,e.available) AS available INTO intent
- FROM catalog.store_items i
- JOIN catalog.store_skus k ON k.id=i.sku_id AND k.store_id=i.store_id
- JOIN catalog.variants v ON v.id=k.variant_id AND v.store_id=k.store_id
- JOIN catalog.products p ON p.id=v.product_id AND p.store_id=v.store_id
- LEFT JOIN catalog.shared_catalogue_offer_intents n ON n.offer_id=i.id
- LEFT JOIN catalog.private_offer_intents e ON e.offer_id=i.id
+ SELECT i.id,n.variant_id,n.unit,n.price_minor,n.currency,n.stock_qty,n.available INTO intent
+ FROM catalog.store_items i JOIN catalog.shared_catalogue_offer_intents n ON n.offer_id=i.id
  WHERE i.request_id=request_key AND i.store_id=target_store;
  IF FOUND THEN
-  IF intent.scope IS DISTINCT FROM 'shared' OR intent.variant_id IS DISTINCT FROM variant OR
+  IF intent.variant_id IS DISTINCT FROM variant OR
    (intent.unit,intent.price_minor,intent.currency,intent.stock_qty,intent.available)
    IS DISTINCT FROM (unit,price,currency,quantity,available) THEN RETURN '409'::jsonb; END IF;
   RETURN jsonb_build_object('storeId',target_store,'itemId',intent.id,'variantId',variant,'requestId',request_key);

@@ -5,7 +5,6 @@ export type UpdateCatalogItemInput=components['schemas']['UpdateCatalogItemInput
 export type Offer=components['schemas']['PublicCatalogItem'];
 export type CreateSharedOfferInput=components['schemas']['CreateSharedOfferInput'];
 export type SharedOfferReceipt=components['schemas']['SharedOfferReceipt'];
-export type CatalogItemCreationReceipt=components['schemas']['CatalogItemCreationReceipt'];
 export type SharedCatalogueVariant=components['schemas']['SharedCatalogueVariant'];
 export type SharedCatalogueStore=components['schemas']['SharedCatalogueStore'];
 export type SharedCatalogueProductInput=components['schemas']['SharedCatalogueProductInput'];

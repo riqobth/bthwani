@@ -13,6 +13,9 @@ DECLARE
     area_id bigint;
     category_id bigint;
     category_receipt jsonb;
+    product_category bigint;
+    product_receipt jsonb;
+    offer_receipt jsonb;
     consent_revision bigint;
     indexing_revision bigint;
     wallet_ref uuid := gen_random_uuid();
@@ -55,7 +58,28 @@ BEGIN
             RAISE EXCEPTION 'Demo Store publication failed';
         END IF;
         INSERT INTO fulfillment.memberships VALUES (7102,shop,true);
-        item := catalog.create_item(merchant,shop,gen_random_uuid(),'خبز بر','رغيف',300,'YER',10,true);
+        SELECT id INTO product_category FROM catalog.product_categories
+          WHERE name_ar='تصنيف مخبز التجربة' AND active;
+        IF product_category IS NULL THEN
+            category_receipt := catalog.manage_product_category(reviewer,'create',0,gen_random_uuid(),NULL,
+                jsonb_build_object('nameAr','تصنيف مخبز التجربة','nameEn','Synthetic bakery',
+                    'aliases','[]'::jsonb,'active',true,'parentId',NULL,'sortOrder',10,'icon','grid'));
+            IF jsonb_typeof(category_receipt) IS DISTINCT FROM 'object' THEN
+                RAISE EXCEPTION 'Demo catalogue category creation failed';
+            END IF;
+            product_category := (category_receipt->>'id')::bigint;
+        END IF;
+        product_receipt := catalog.create_categorized_shared_product(reviewer,gen_random_uuid(),
+            product_category,'خبز بر','','رغيف','{}'::jsonb,'');
+        IF jsonb_typeof(product_receipt) IS DISTINCT FROM 'object' THEN
+            RAISE EXCEPTION 'Demo catalogue product creation failed';
+        END IF;
+        offer_receipt := catalog.create_shared_catalogue_offer(merchant,shop,
+            (product_receipt->>'variantId')::bigint,gen_random_uuid(),'رغيف',300,'YER',10,true);
+        IF jsonb_typeof(offer_receipt) IS DISTINCT FROM 'object' THEN
+            RAISE EXCEPTION 'Demo catalogue offer creation failed';
+        END IF;
+        item := (offer_receipt->>'itemId')::bigint;
         city_id := geography.create_city(reviewer,'YE','مدينة تجربة التوصيل');
         area_id := geography.create_service_area(reviewer,city_id,'منطقة تجربة التوصيل');
         IF city_id <= 0 OR area_id <= 0 OR

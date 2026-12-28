@@ -29,9 +29,6 @@ ALTER TABLE ONLY catalog.catalogue_proposals
 ALTER TABLE ONLY catalog.offer_import_jobs
     ADD CONSTRAINT offer_import_jobs_store_id_fkey FOREIGN KEY (store_id) REFERENCES merchants.stores(id);
 
-ALTER TABLE ONLY catalog.private_offer_intents
-    ADD CONSTRAINT private_offer_intents_offer_id_fkey FOREIGN KEY (offer_id) REFERENCES catalog.store_items(id);
-
 ALTER TABLE ONLY catalog.private_sku_image_events
     ADD CONSTRAINT private_sku_image_events_item_id_fkey FOREIGN KEY (item_id) REFERENCES catalog.store_items(id);
 

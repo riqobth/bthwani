@@ -26,9 +26,6 @@ ALTER TABLE ONLY catalog.catalogue_proposals
 ALTER TABLE ONLY catalog.offer_import_jobs
     ADD CONSTRAINT offer_import_jobs_pkey PRIMARY KEY (id);
 
-ALTER TABLE ONLY catalog.private_offer_intents
-    ADD CONSTRAINT private_offer_intents_pkey PRIMARY KEY (offer_id);
-
 ALTER TABLE ONLY catalog.private_sku_image_events
     ADD CONSTRAINT private_sku_image_events_pkey PRIMARY KEY (id);
 
