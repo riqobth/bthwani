@@ -2,6 +2,24 @@
 
 مرجع بحثي مؤرخ للمقارنات ومصادرها، وتُحفظ القرارات المعتمدة في [سجل قرارات المنتج](../BTHWANI-PRODUCT-AUDIT.ar.md). لا تمثل الملاحظات حالة قبول حالية. أرقام القضايا أدناه روابط تاريخية للمسؤوليات، وتُراجع حالتها في GitHub عند العمل.
 
+## إعادة مطابقة الجولة الختامية · 2026-12-28
+
+أُعيد التحقق من رؤوس Fleetbase العامة عند المراجعة، ومقارنتها بالنسخ المعزولة.
+بقيت النسخ التالية مطابقة للرؤوس وقت الفحص. استُخدمت الأدلة لفهم السلوك فقط.
+
+| المرجع | دليل السلوك وحدود الاستفادة |
+|---|---|
+| [FleetOps](https://github.com/fleetbase/fleetops/tree/2a3f4214c397ed9978c8714888b3044866ced628) | [ServiceArea](https://github.com/fleetbase/fleetops/blob/2a3f4214c397ed9978c8714888b3044866ced628/server/src/Models/ServiceArea.php) يمثل حدود المنطقة، و[DriverDutyPeriod](https://github.com/fleetbase/fleetops/blob/2a3f4214c397ed9978c8714888b3044866ced628/server/src/Models/DriverDutyPeriod.php) نموذج لفترات عمل السائق. يتحدد نطاق بثواني بالقرارات 271–277. |
+| [Pallet](https://github.com/fleetbase/pallet/tree/5a982211e29f7acde6b532437967fdf418f15386) | [CycleCount](https://github.com/fleetbase/pallet/blob/5a982211e29f7acde6b532437967fdf418f15386/server/src/Models/CycleCount.php) و[Discrepancy](https://github.com/fleetbase/pallet/blob/5a982211e29f7acde6b532437967fdf418f15386/server/src/Models/Discrepancy.php) يوضحان الجرد والفروقات. تبقى إدارة الرفوف متعددة المستويات وبوابة الموردين خارج النطاق وفق 283–284. |
+| [Storefront](https://github.com/fleetbase/storefront/tree/e7e6c706c73aa7b460a9a6dc21f01c883d3b157d) | [PromotionEngine](https://github.com/fleetbase/storefront/blob/e7e6c706c73aa7b460a9a6dc21f01c883d3b157d/server/src/Promotions/PromotionEngine.php) يفحص حدود الميزانية والاستخدام. يتطلب تطبيق 286 في بثواني حماية التزامن ومطابقة التمويل لدى مالكه. |
+| [Ledger](https://github.com/fleetbase/ledger/tree/d1e30f194250758d9f5f0388e726211f227b7368) | [Journal](https://github.com/fleetbase/ledger/blob/d1e30f194250758d9f5f0388e726211f227b7368/server/src/Models/Journal.php) و[CreditNote](https://github.com/fleetbase/ledger/blob/d1e30f194250758d9f5f0388e726211f227b7368/server/src/Models/CreditNote.php) مرجعان للقيود والتصحيحات. يملك دفتر بثواني قواعد الفترة والمطابقة. |
+
+توضح [وثائق ERPNext للتتبع](https://docs.frappe.io/erpnext/serial-and-batch-traceability-report)
+حدود تتبع الدفعات والأرقام التسلسلية، وتوضح [Shopify معالجة المرتجعات](https://help.shopify.com/en/manual/fulfillment/managing-orders/returns/processing-returns)
+الفصل بين استلام المرتجع ورد المال والتبديل. تُطبق قرارات بثواني في
+[سجل المالك](../BTHWANI-PRODUCT-AUDIT.ar.md) على هذه المقارنات. لم تُشغّل
+تطبيقات المنافسين أو تُفحص أنظمتها الداخلية في هذه المتابعة.
+
 ## نسخة الأرشيف المرجعية
 
 تطابقت ملفات `docs.zip` المرفق، وعددها 29، مع ملفات `docs` في

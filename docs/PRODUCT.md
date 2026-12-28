@@ -606,7 +606,11 @@ The Customer home page supports operational announcements, image-based promotion
 
 Allow horizontal browsing of multiple announcements and promotional banners. Provide an independent image enlargement and close action. The banner body opens its approved Store or eligible campaign destination. The all-offers view lists promotional images and supports returning to the home page. Opening subscription details must never activate a subscription or charge the customer.
 
-Simulate and evaluate delivery subscription and prize-wheel journeys locally with synthetic plans, funding, eligibility, renewal and cancellation. The owner approved feasibility study only. Actual activation, binding financial terms, providers and legal conditions require owner authorization. The [owner decision record](BTHWANI-PRODUCT-AUDIT.ar.md#مراجعة-توصيل-ون-وكيو) records the comparison and approval boundaries. Global assisted shopping already has an approved quote-and-acceptance journey.
+Enable complete local delivery subscription and prize-wheel journeys with clearly
+labelled synthetic plans, funding, eligibility, renewal and cancellation. Verify
+their effects on eligible local checkout and promotions through the existing
+domain owners. Real activation, binding financial terms, providers and legal
+conditions require explicit owner authorization. The [owner decision record](BTHWANI-PRODUCT-AUDIT.ar.md#مراجعة-توصيل-ون-وكيو) records the comparison and approval boundaries. Global assisted shopping already has an approved quote-and-acceptance journey.
 
 Compare delivery plans using the same demand and cost assumptions: show
 customer savings, contribution, maximum cost, eligible Stores, minimum order
