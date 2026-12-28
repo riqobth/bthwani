@@ -152,3 +152,35 @@
 - [Medusa](https://github.com/medusajs/medusa/blob/3cc37a33724dda477ab13bfe7c950c5c4ba949a1/packages/modules/promotion/src/models/campaign-budget.ts) يربط ميزانية الحملة بحد الاستخدام؛ تُراجع استثناءات الترخيص قبل أي اقتباس.
 
 توضح المقارنة الحدود والحسابات فقط. لا تعني اختيار مزود فوترة أو اعتماد أسعار أو شروط أو تفعيل حملة.
+
+### مقارنة القدرات للجولة 121–130 · 2026-12-28
+
+راجعنا الأرشيف المرفق مع سجل القرارات الحالي. النسخة المرفقة تسبق قرارات
+الجولات الأخيرة. قورنت مسارات محددة، وتظل القرارات المقترحة بحاجة لاعتماد
+المالك قبل تعديل نطاق المنتج.
+
+- في نسخة Fleetbase Storefront المحلية
+  `1b6c0b07a850e8253ec6609632b9af8165a0c3f5`، يعرض
+  `server/src/Models/Promotion.php` نوع الشراء والحصول على منتج وشرط الطلب
+  الأول، وتوضح `server/src/Promotions/PromotionCalculator.php` حساب العرض.
+  يربط `server/src/Models/PromotionCode.php` الكود بعميل اختياريًا.
+- يربط `server/src/Models/Review.php` الصور والفيديو بالتقييم. توضح
+  [وثائق WooCommerce](https://woocommerce.com/document/product-reviews/)
+  الرد على التقييم، وتعرض [وثائق Shopify](https://help.shopify.com/en/manual/discounts/discount-types/buy-x-get-y)
+  مثالًا لعروض الشراء والحصول. تشرح [وثائق ملاحظات الطلب](https://help.shopify.com/en/manual/online-store/themes/customizing-themes/common-customizations/add-order-notes)
+  الفرق بين ملاحظة الطلب ومعلومات الصنف.
+- تذكر [وثائق Shopify](https://help.shopify.com/en/manual/online-sales-channels/shop/setup/)
+  الإرجاع في المتجر عند تفعيله. تعرض [مساعدة Uber](https://help.uber.com/en/riders/article/forgot-something-in-an-uber?nodeId=feab9beb-9eac-47a2-b63a-6915d8821e1d)
+  مثالًا لاسترجاع غرض من رحلة سابقة، ولا تُعتمد شروطها لبثواني.
+- في بثواني تظهر معالجة التقييم النصي للمتجر في
+  `backend/internal/modules/discovery/store_reviews.go`، وإنشاء قسائم
+  المبلغ والنسبة في `backend/internal/modules/promotions/coupons.go`.
+  توجد مسارات لإغلاق المتجر في تواريخ محددة وتقييم الرحلة في
+  `backend/internal/modules/merchants/availability_input.go` و
+  `backend/internal/modules/mobility/ride_rating.go`. لا تثبت قراءة هذه
+  الملفات وحدها قبول الرحلات المتكاملة. تبقى الوظائف المعتمدة سابقًا في
+  القضايا المالكة للتحقق، دون إعادة طلب موافقة عليها.
+
+المقارنة انتقائية على مستوى المسارات والوثائق. لم نشغّل الأنظمة المرجعية
+أو نراجع كل نسخة تاريخية، ولا تمنح المقارنة إذنًا بنقل الشيفرة أو تفعيل
+شروط مالية أو مزود خارجي.
