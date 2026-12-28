@@ -29,22 +29,6 @@ func (q *Queries) AckAfterDeliveryReview(ctx context.Context, arg AckAfterDelive
 	return review, err
 }
 
-const activeCheckoutAttempt = `-- name: ActiveCheckoutAttempt :one
-SELECT commerce.active_checkout_attempt($1::uuid, $2::boolean)::jsonb AS attempt
-`
-
-type ActiveCheckoutAttemptParams struct {
-	Subject         pgtype.UUID
-	IncludeHandover bool
-}
-
-func (q *Queries) ActiveCheckoutAttempt(ctx context.Context, arg ActiveCheckoutAttemptParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, activeCheckoutAttempt, arg.Subject, arg.IncludeHandover)
-	var attempt []byte
-	err := row.Scan(&attempt)
-	return attempt, err
-}
-
 const cancelCustomerOrder = `-- name: CancelCustomerOrder :one
 SELECT commerce.cancel_customer_order($1::uuid, $2::bigint,
  $3::bigint)::bigint AS revision

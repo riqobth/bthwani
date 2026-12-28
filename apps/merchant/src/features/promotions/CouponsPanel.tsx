@@ -55,6 +55,8 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
   const [draftPreview,setDraftPreview]=useState<CreateStoreCouponInput|null>(null);
   const [previewCoupon,setPreviewCoupon]=useState<StoreCoupon|null>(null);
   const [scheduleCoupon,setScheduleCoupon]=useState<StoreCoupon|null>(null);
+  const [couponQuery,setCouponQuery]=useState('');
+  const [couponFilter,setCouponFilter]=useState<'all'|'active'|'scheduled'|'stopped'|'expired'>('all');
   const scope = useMemo(() => ({client, session, storeId, active}), [client, session, storeId, active]);
   const scopeRef = useRef<typeof scope | null>(scope);
   scopeRef.current = scope;
@@ -423,8 +425,25 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
             title="لا توجد كوبونات لهذا المتجر بعد."
             description="أنشئ أول كوبون خصم من النموذج أعلاه."
           />
-        ) : (
-          rows.map(coupon => (
+        ) : (() => {
+          const counts={all:rows.length,active:0,scheduled:0,stopped:0,expired:0};
+          for(const c of rows)counts[couponScheduleState(c,now)]++;
+          const q=couponQuery.trim().toLowerCase();
+          const visible=rows.filter(c=>{
+            if(couponFilter!=='all'&&couponScheduleState(c,now)!==couponFilter)return false;
+            return !q||c.code.toLowerCase().includes(q)||c.title.toLowerCase().includes(q);
+          });
+          return <Stack gap="md">
+            <Field label="البحث في الكوبونات" aria-label="البحث في الكوبونات" placeholder="ابحث برمز أو عنوان الكوبون" value={couponQuery} onChangeText={setCouponQuery}/>
+            <Row testID="merchant-coupon-filters" gap="xs" flexWrap="wrap">
+              {([['all','الكل'],['active','نشط'],['scheduled','مجدول'],['stopped','متوقف'],['expired','منتهٍ']] as const).map(([key,label])=>
+                <Button key={key} compact selected={couponFilter===key} variant={couponFilter===key?'tonal':'secondary'}
+                  onPress={()=>setCouponFilter(key)}>{`${label} (${counts[key]})`}</Button>)}
+            </Row>
+            {visible.length===0?<EmptyState icon={<Feather name="search" size={24} color={theme.accent}/>} role="status"
+              title="لا توجد كوبونات مطابقة."
+              action={<Button compact variant="ghost" onPress={()=>{setCouponQuery('');setCouponFilter('all')}}>مسح التصفية</Button>}/>:
+            visible.map(coupon => (
             <Card key={coupon.id} gap="xs" padding="md" testID={'merchant-coupon-'+coupon.code}>
               <Row alignItems="center" justifyContent="space-between" flexWrap="wrap" gap="sm">
                 <Row alignItems="center" gap="xs" flexWrap="wrap">
@@ -451,8 +470,9 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
                 {coupon.maxRedemptions !== null && coupon.maxRedemptions !== undefined ? ` / ${coupon.maxRedemptions}` : ''}
               </Body>
             </Card>
-          ))
-        )}
+          ))}
+          </Stack>;
+        })()}
       </Card>
     </Stack>
   );

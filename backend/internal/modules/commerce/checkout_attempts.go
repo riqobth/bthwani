@@ -59,46 +59,6 @@ func (a Commerce) saveCheckoutAttempt(w http.ResponseWriter, r *http.Request, jo
 	}
 }
 
-func (a Commerce) GetCheckoutAttempt(w http.ResponseWriter, r *http.Request, params httpapi.GetCheckoutAttemptParams) {
-	subject, ok := a.requireLinkedSubject(w, r)
-	if !ok {
-		return
-	}
-	raw, err := a.queries.ActiveCheckoutAttempt(r.Context(), commercequeries.ActiveCheckoutAttemptParams{
-		Subject:         pgtype.UUID{Bytes: subject, Valid: true},
-		IncludeHandover: true,
-	})
-	if err != nil {
-		httpapi.WriteError(w, 503)
-		return
-	}
-	if bytes.Equal(raw, []byte("null")) {
-		httpapi.WriteError(w, 404)
-		return
-	}
-	if params.IncludeHandover == nil || !*params.IncludeHandover {
-		var projected map[string]json.RawMessage
-		if json.Unmarshal(raw, &projected) != nil || projected == nil {
-			httpapi.WriteError(w, 503)
-			return
-		}
-		for _, key := range []string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "savedAddressId"} {
-			delete(projected, key)
-		}
-		raw, err = json.Marshal(projected)
-		if err != nil {
-			httpapi.WriteError(w, 503)
-			return
-		}
-	}
-	input, _, _, ok := decodeCreateOrder(bytes.NewReader(raw))
-	if !ok || !validReviewedCheckout(input) {
-		httpapi.WriteError(w, 503)
-		return
-	}
-	httpapi.WriteJSON(w, 200, input)
-}
-
 func (a Commerce) ListCheckoutAttempts(w http.ResponseWriter, r *http.Request) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {

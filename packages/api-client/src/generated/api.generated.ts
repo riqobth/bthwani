@@ -465,8 +465,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Return one active reviewed checkout selected deterministically for legacy clients. No order, reservation or payment is created. */
-        get: operations["GetCheckoutAttempt"];
+        get?: never;
         /** @description Persist a reviewed immutable single-Store intent before order creation. Replay of the same active intent is safe. A different active intent or a closed request identity conflicts; preparation has no stock or money effect. */
         put: operations["SaveCheckoutAttempt"];
         post?: never;
@@ -14676,80 +14675,6 @@ export interface operations {
             };
             /** @description Authenticated identity has no local mapping */
             403: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Dependency unavailable; no protected data returned */
-            503: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    GetCheckoutAttempt: {
-        parameters: {
-            query?: {
-                /** @description Opt in to reviewed handover, delivery source and destination. By default, return the legacy checkout identity and items without those fields. A projected review cannot be used to reserve an order with different terms. */
-                includeHandover?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Active reviewed checkout intent in the requested representation */
-            200: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReviewedCheckoutInput"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Missing, invalid, expired or revoked session */
-            401: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Authenticated identity has no local mapping */
-            403: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description No active checkout attempt for this Person */
-            404: {
                 headers: {
                     "Cache-Control"?: "no-store";
                     [name: string]: unknown;

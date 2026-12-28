@@ -62,39 +62,13 @@ export function checkoutOperations(context: ClientContext) {
             value.currency !== currency || typeof value.cashAvailable !== "boolean") throw new ServiceError(503);
         return value.cashAvailable;
       }),
-    activeCheckoutAttempt: (s: Session) =>
-      bounded(async (signal) => {
-        if (!contexts.has(s)) throw new ServiceError(400);
-        const r = await api.GET("/orders/checkout-attempt", {
-          signal,
-          headers: writeHeaders(s),
-          params: { query: { includeHandover: true } },
-        });
-        if (r.response.status === 404) return null;
-        if (!r.response.ok) throw new ServiceError(r.response.status);
-        return parseReviewedCheckout(r.data);
-      }),
     listCheckoutAttempts: (s: Session) =>
       bounded(async (signal) => {
         if (!contexts.has(s)) throw new ServiceError(400);
-        const headers = writeHeaders(s);
         const r = await api.GET("/orders/checkout-attempts", {
           signal,
-          headers,
+          headers: writeHeaders(s),
         });
-        // An older API may run during deployment. Recover its legacy attempt
-        // without replaying any write or extending the read deadline.
-        if (r.response.status === 404) {
-          const legacy = await api.GET("/orders/checkout-attempt", {
-            signal,
-            headers,
-            params: { query: { includeHandover: true } },
-          });
-          if (legacy.response.status === 404) return [];
-          if (!legacy.response.ok)
-            throw new ServiceError(legacy.response.status);
-          return [parseReviewedCheckout(legacy.data)];
-        }
         if (!r.response.ok) throw new ServiceError(r.response.status);
         if (!Array.isArray(r.data) || r.data.length > 20)
           throw new ServiceError(503);
