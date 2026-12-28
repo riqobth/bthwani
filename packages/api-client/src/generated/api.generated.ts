@@ -7808,6 +7808,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/captains/join-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Captain joining interest requests for authorized Operators */
+        get: operations["ListCaptainJoinRequests"];
+        put?: never;
+        /** Submit a public Captain joining interest request without creating an account or granting the Captain role */
+        post: operations["SubmitCaptainJoinRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/captains/join-requests/{joinRequestId}/contact-attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record an Operator contact attempt for a Captain joining interest request */
+        post: operations["RecordCaptainJoinContactAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/captains/join-requests/{joinRequestId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record an Operator eligibility decision for a Captain joining interest request without activating the Captain role */
+        post: operations["DecideCaptainJoinRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -14648,6 +14700,79 @@ export interface components {
             revision: number;
             /** Format: int64 */
             ceilingMinor: number | null;
+        };
+        /** @enum {string} */
+        CaptainJoinVehicleType: "motorcycle" | "car" | "van" | "bicycle" | "other";
+        /** @enum {string} */
+        CaptainJoinStatus: "new" | "contacted" | "eligible_for_onboarding" | "rejected" | "archived";
+        /** @enum {string} */
+        CaptainJoinContactChannel: "phone" | "whatsapp" | "sms";
+        /** @enum {string} */
+        CaptainJoinContactOutcome: "answered" | "no_answer" | "invalid_number" | "callback_requested";
+        /** @enum {string} */
+        CaptainJoinDecision: "eligible_for_onboarding" | "rejected" | "archived";
+        CaptainJoinContactAttempt: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            operatorPersonId: number;
+            channel: components["schemas"]["CaptainJoinContactChannel"];
+            outcome: components["schemas"]["CaptainJoinContactOutcome"];
+            note: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CaptainJoinRequest: {
+            /** Format: int64 */
+            id: number;
+            fullName: string;
+            phone: string;
+            city: string;
+            vehicleType: components["schemas"]["CaptainJoinVehicleType"];
+            experienceNote: string | null;
+            purposeAcknowledged: boolean;
+            status: components["schemas"]["CaptainJoinStatus"];
+            revision: number;
+            /** Format: int64 */
+            decidedByPersonId: number | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+            decisionNote: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            contactAttempts: components["schemas"]["CaptainJoinContactAttempt"][];
+        };
+        CaptainJoinReceipt: {
+            /** Format: int64 */
+            id: number;
+            status: components["schemas"]["CaptainJoinStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** @enum {string} */
+            nextStep: "awaiting_operations_review";
+        };
+        SubmitCaptainJoinRequestBody: {
+            /** Format: uuid */
+            requestId: string;
+            fullName: string;
+            phone: string;
+            city: string;
+            vehicleType: components["schemas"]["CaptainJoinVehicleType"];
+            experienceNote?: string;
+            purposeAcknowledged: boolean;
+        };
+        RecordCaptainJoinContactAttemptBody: {
+            expectedRevision: number;
+            channel: components["schemas"]["CaptainJoinContactChannel"];
+            outcome: components["schemas"]["CaptainJoinContactOutcome"];
+            note?: string;
+        };
+        DecideCaptainJoinRequestBody: {
+            expectedRevision: number;
+            decision: components["schemas"]["CaptainJoinDecision"];
+            note?: string;
         };
     };
     responses: never;
@@ -55502,6 +55627,238 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+        };
+    };
+    ListCaptainJoinRequests: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["CaptainJoinStatus"];
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Captain joining interest requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainJoinRequest"][];
+                };
+            };
+            /** @description Invalid filter or limit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SubmitCaptainJoinRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitCaptainJoinRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Captain joining interest receipt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainJoinReceipt"];
+                };
+            };
+            /** @description Invalid input or missing purpose acknowledgement */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request identifier already used with different details */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RecordCaptainJoinContactAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                joinRequestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordCaptainJoinContactAttemptBody"];
+            };
+        };
+        responses: {
+            /** @description Updated Captain joining interest request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainJoinRequest"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stale revision */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DecideCaptainJoinRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                joinRequestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideCaptainJoinRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Updated Captain joining interest request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainJoinRequest"];
+                };
+            };
+            /** @description Invalid input or missing rejection reason */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stale revision */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

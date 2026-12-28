@@ -22,6 +22,7 @@ import {
 import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
 import { StaleCaptainsPanel } from './StaleCaptainsPanel';
 import { CaptainShiftsPanel } from './CaptainShiftsPanel';
+import { CaptainJoiningPanel } from './CaptainJoiningPanel';
 
 type OperatorClient = ReturnType<typeof productClient>;
 
@@ -30,6 +31,8 @@ interface CaptainAdmissionPanelProps {
   session: Session;
   personId?: number;
   activeOnly?: boolean;
+  initialView?: 'accounts' | 'joining';
+  onViewChange?: (view: 'accounts' | 'joining') => void;
   onShowAll: () => void;
   onClearTarget: () => void;
   onUnauthorized: () => void;
@@ -41,11 +44,17 @@ export function CaptainAdmissionPanel({
   session,
   personId,
   activeOnly=false,
+  initialView='accounts',
+  onViewChange,
   onShowAll,
   onClearTarget,
   onUnauthorized,
   onForbidden,
 }: CaptainAdmissionPanelProps) {
+  const [section, setSection] = useState<'accounts' | 'joining'>(initialView);
+  useEffect(() => {
+    setSection(initialView);
+  }, [initialView]);
   const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [rows, setRows] = useState<CaptainAccount[]>([]);
   const [loading, setLoading] = useState(false);
@@ -163,6 +172,35 @@ export function CaptainAdmissionPanel({
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+      <Space wrap>
+        <Button
+          type={section === 'accounts' ? 'primary' : 'default'}
+          onClick={() => {
+            setSection('accounts');
+            onViewChange?.('accounts');
+          }}
+        >
+          حسابات الكباتن والمناوبات
+        </Button>
+        <Button
+          type={section === 'joining' ? 'primary' : 'default'}
+          onClick={() => {
+            setSection('joining');
+            onViewChange?.('joining');
+          }}
+        >
+          طلبات الانضمام
+        </Button>
+      </Space>
+      {section === 'joining' ? (
+        <CaptainJoiningPanel
+          client={client}
+          session={session}
+          onUnauthorized={onUnauthorized}
+          onForbidden={onForbidden}
+        />
+      ) : (
+      <>
       {notice ? <Alert type={notice.type} showIcon title={notice.text} /> : null}
       {activeOnly?<Card size="small" title="الكباتن النشطون"
         extra={<Button onClick={onShowAll}>عرض جميع الكباتن</Button>}>
@@ -223,6 +261,8 @@ export function CaptainAdmissionPanel({
       />
       <StaleCaptainsPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} />
       <CaptainShiftsPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} />
+      </>
+      )}
     </Space>
   );
 }

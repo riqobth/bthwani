@@ -64,5 +64,20 @@ BEGIN
     IF merchants.set_marketplace_consent(merchant,shop,consent_revision,true)<=0
       OR merchants.set_store_search_indexing(merchant,shop,indexing_revision,true)<=0
     THEN RAISE EXCEPTION 'Market discovery consent failed'; END IF;
+    IF NOT EXISTS (SELECT FROM fulfillment.captain_join_requests
+      WHERE request_id='00000000-0000-4000-8000-00000000c001') THEN
+        receipt := fulfillment.submit_captain_join_request(
+          '00000000-0000-4000-8000-00000000c001',
+          'خالد المنصور (تجريبي)',
+          '777000199',
+          'مدينة تجريبية',
+          'motorcycle',
+          'خبرة تجريبية في توصيل الطلبات',
+          true
+        );
+        IF jsonb_typeof(receipt) IS DISTINCT FROM 'object' THEN
+            RAISE EXCEPTION 'Market captain join request failed';
+        END IF;
+    END IF;
 END;
 $$;

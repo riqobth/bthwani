@@ -1,6 +1,6 @@
 import type {OperatorOrderMonitorFilters} from '@bthwani/api-client';
 
-export type OperatorSectionView='published'|'active'|'unsettled'|'open'|'shopping-evidence'|'expired-offers'|'unassigned-deliveries'|'service-conditions'|'commissions';
+export type OperatorSectionView='published'|'active'|'joining'|'unsettled'|'open'|'shopping-evidence'|'expired-offers'|'unassigned-deliveries'|'service-conditions'|'commissions';
 
 export function operatorDestination(
  key:string,targetId?:number,storeId?:number,
@@ -30,7 +30,7 @@ export function operatorDestination(
  if(key==='marketing-campaigns'&&targetId!==undefined)return `/marketing-campaigns?campaign=${targetId}`;
  if((key==='support'||key==='stores')&&targetId!==undefined)return `/${key}/${targetId}`;
  if(key==='appearance-merchant')return '/appearance/merchant';
- if((key==='stores'&&view==='published')||(key==='captains'&&view==='active')||
+ if((key==='stores'&&view==='published')||(key==='captains'&&(view==='active'||view==='joining'))||
     (key==='ledger'&&view==='unsettled')||(key==='support'&&view==='open'))
   return `/${key}?view=${view}`;
  return `/${key}`;

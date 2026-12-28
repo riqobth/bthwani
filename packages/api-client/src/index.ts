@@ -340,6 +340,25 @@ export type {
 } from './domains/fulfillment/captain-shifts';
 
 export {
+  parseCaptainJoinContactAttempt,
+  parseCaptainJoinReceipt,
+  parseCaptainJoinRequest,
+} from './domains/fulfillment/captain-join';
+export type {
+  CaptainJoinContactAttempt,
+  CaptainJoinContactChannel,
+  CaptainJoinContactOutcome,
+  CaptainJoinDecision,
+  CaptainJoinReceipt,
+  CaptainJoinRequest,
+  CaptainJoinStatus,
+  CaptainJoinVehicleType,
+  DecideCaptainJoinRequestInput,
+  RecordCaptainJoinContactAttemptInput,
+  SubmitCaptainJoinRequestInput,
+} from './domains/fulfillment/captain-join';
+
+export {
   parseDispatchRadiusCandidate,
   parseDispatchRadiusState,
 } from './domains/fulfillment/dispatch-radius';

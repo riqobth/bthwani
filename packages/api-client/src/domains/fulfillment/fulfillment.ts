@@ -13,6 +13,7 @@ import { storeId } from "../../validation/primitives";
 import { operatorPeakDispatchOperations } from "./peak-dispatch";
 import { locationFreshnessOperations } from "./location-freshness";
 import { captainShiftOperations } from "./captain-shifts";
+import { captainJoinOperations } from "./captain-join";
 import { dispatchRadiusOperations } from "./dispatch-radius";
 export function fulfillmentOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
@@ -20,6 +21,7 @@ export function fulfillmentOperations(context: ClientContext) {
     ...operatorPeakDispatchOperations(context),
     ...locationFreshnessOperations(context),
     ...captainShiftOperations(context),
+    ...captainJoinOperations(context),
     ...dispatchRadiusOperations(context),
     captainMissionHistory:(s:Session,before?:number)=>bounded(async(signal)=>{
       if(before!==undefined&&!storeId(before))throw new ServiceError(400);

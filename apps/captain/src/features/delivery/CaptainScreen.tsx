@@ -142,6 +142,7 @@ export default function Captain(){
  const wide=useWindowDimensions().width>=840;
  const nav=<CaptainNavigation page={page} onPage={setPage}/>;
  return <DeliveryBoard<Board> compactRefresh showAccountSecurity={page==='account'&&accountSection==='security'} showRefresh={page!=='account'} showLogout={!accountSection}
+  authFooter={<Button variant="secondary" onPress={()=>router.push('/join')}>الانضمام ككابتن جديد</Button>}
   enrollmentRole="captain" beforeLogout={stopTrackingForLogout} onBoardRead={reconcileBoardTracking} onLogout={()=>setAccountSection(null)} title="مهام التوصيل" subtitle="مهامك وعروض التوصيل" empty="لا توجد مهام متاحة حاليًا."
   workspaceHeader={<Stack gap="lg">{!wide&&page!=='account'?nav:null}
    <CaptainHeading page={page} accountSectionOpen={!!accountSection} onAccountBack={()=>accountSection?setAccountSection(null):setPage('mission')}/>

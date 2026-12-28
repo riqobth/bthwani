@@ -252,6 +252,8 @@ export function OperatorPanels({
                 session={session}
                 personId={captainTarget}
                 activeOnly={sectionView==="active"}
+                initialView={sectionView==="joining"?"joining":"accounts"}
+                onViewChange={(view)=>onNavigate("captains",undefined,undefined,undefined,view==="joining"?"joining":undefined)}
                 onShowAll={()=>onNavigate("captains")}
                 onClearTarget={()=>onNavigate('captains')}
                 onUnauthorized={onUnauthorized}

@@ -27,6 +27,7 @@ export function OperationsOverview({client,session,submissions,loading,queueFail
  const [ordersReadAt,setOrdersReadAt]=useState<Date|null>(null);
  const [cases,setCases]=useState<Cases|null>();
  const [captains,setCaptains]=useState<number|null>();
+ const [newCaptainJoins,setNewCaptainJoins]=useState<number|null>();
  const [activeParcels,setActiveParcels]=useState<number|null>();
  const [activeRides,setActiveRides]=useState<number|null>();
  const [publishedBanners,setPublishedBanners]=useState<number|null>();
@@ -35,13 +36,14 @@ export function OperationsOverview({client,session,submissions,loading,queueFail
  // biome-ignore lint/correctness/useExhaustiveDependencies: refresh requests a new server read.
  useEffect(()=>{
   let current=true;
-  setReading(true);setCases(undefined);setCaptains(undefined);setActiveParcels(undefined);
+  setReading(true);setCases(undefined);setCaptains(undefined);setNewCaptainJoins(undefined);setActiveParcels(undefined);
   setActiveRides(undefined);setPublishedBanners(undefined);
   void client.operatorUnsettledOrders(session).then(o=>{
    if(current){setOrders(o);setOrdersReadAt(new Date());setReading(false)}
   },()=>{if(current){setOrders(null);setOrdersReadAt(null);setReading(false)}});
   void client.supportCases(session,true,undefined,'open').then(s=>{if(current)setCases(s)},()=>{if(current)setCases(null)});
   void client.operatorCaptains(session).then(c=>{if(current)setCaptains(c.filter(x=>x.active).length)},()=>{if(current)setCaptains(null)});
+  void client.operatorCaptainJoinRequests(session,'new',100).then(j=>{if(current)setNewCaptainJoins(j.length)},()=>{if(current)setNewCaptainJoins(null)});
   void client.operatorParcels(session).then(p=>{if(current)setActiveParcels(p.filter(x=>x.status!=='delivered'&&x.status!=='cancelled').length)},()=>{if(current)setActiveParcels(null)});
   void client.operatorRides(session).then(r=>{if(current)setActiveRides(r.filter(x=>x.status!=='completed'&&x.status!=='cancelled').length)},()=>{if(current)setActiveRides(null)});
   void client.operatorBanners(session).then(b=>{if(current)setPublishedBanners(b.filter(x=>x.status==='published').length)},()=>{if(current)setPublishedBanners(null)});
@@ -65,15 +67,16 @@ export function OperationsOverview({client,session,submissions,loading,queueFail
  const orderRows=(orders??[]).filter(o=>!q||matchesSearch(q,[o.orderId,o.storeId]))
   .sort((a,b)=>Number(b.commissionBps===null)-Number(a.commissionBps===null)||a.orderId-b.orderId);
  const missingTerms=orders?.filter(order=>order.commissionBps===null).length;
- const failed=(!reading&&orders===null)||[cases,captains,activeParcels,activeRides,publishedBanners].some(value=>value===null);
+ const failed=(!reading&&orders===null)||[cases,captains,newCaptainJoins,activeParcels,activeRides,publishedBanners].some(value=>value===null);
  const metrics=[
-  {label:'طلبات بانتظار التسوية',value:reading?undefined:orders?.length??null,icon:'ledger',target:'ledger'},
-  {label:'متاجر بانتظار المراجعة',value:loading?undefined:queueFailed?null:submissions.length,icon:'stores',target:'stores'},
-  {label:'حسابات كباتن نشطة',value:captains,icon:'captains',target:'captains'},
-  {label:'حالات دعم مفتوحة',value:cases?cases.items.length+(cases.more?'+':''):cases,icon:'support',target:'support'},
-  {label:'طلبات وصل لي نشطة',value:activeParcels,icon:'catalog',target:'logistics'},
-  {label:'رحلات ركاب نشطة',value:activeRides,icon:'geography',target:'mobility'},
-  {label:'لافتات واجهة منشورة',value:publishedBanners,icon:'overview',target:'content-banners'},
+  {label:'طلبات بانتظار التسوية',value:reading?undefined:orders?.length??null,icon:'ledger',target:'ledger',view:undefined},
+  {label:'متاجر بانتظار المراجعة',value:loading?undefined:queueFailed?null:submissions.length,icon:'stores',target:'stores',view:undefined},
+  {label:'حسابات كباتن نشطة',value:captains,icon:'captains',target:'captains',view:undefined},
+  {label:'حالات دعم مفتوحة',value:cases?cases.items.length+(cases.more?'+':''):cases,icon:'support',target:'support',view:undefined},
+  {label:'طلبات انضمام كباتن جديدة',value:newCaptainJoins,icon:'captains',target:'captains',view:'joining' as const},
+  {label:'طلبات وصل لي نشطة',value:activeParcels,icon:'catalog',target:'logistics',view:undefined},
+  {label:'رحلات ركاب نشطة',value:activeRides,icon:'geography',target:'mobility',view:undefined},
+  {label:'لافتات واجهة منشورة',value:publishedBanners,icon:'overview',target:'content-banners',view:undefined},
  ] as const;
  const orderColumns:ColumnsType<Orders[number]>=[
   {title:'رقم الطلب',dataIndex:'orderId',render:id=><Typography.Text strong>#{id}</Typography.Text>},
@@ -110,7 +113,7 @@ export function OperationsOverview({client,session,submissions,loading,queueFail
     <div className="operator-metric-value">{m.value===undefined?<Skeleton.Input active size="small" style={{width:64,minWidth:64}}/>:m.value??'—'}</div></div>
    <span className="operator-metric-icon"><OperatorIcon name={m.icon} size={24}/></span>
   </div>
-  <Button className="operator-metric-link" type="link" aria-label={'عرض تفاصيل '+m.label} onClick={()=>onNavigate(m.target)}>عرض التفاصيل</Button>
+  <Button className="operator-metric-link" type="link" aria-label={'عرض تفاصيل '+m.label} onClick={()=>onNavigate(m.target,undefined,undefined,undefined,m.view)}>عرض التفاصيل</Button>
  </Card>;
  return <div className="operator-overview">
   <section className="operator-metrics" aria-label="مؤشرات العمليات الرئيسية">

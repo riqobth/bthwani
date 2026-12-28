@@ -66130,6 +66130,236 @@
           }
         }
       }
+    },
+    "/captains/join-requests": {
+      "post": {
+        "operationId": "SubmitCaptainJoinRequest",
+        "summary": "Submit a public Captain joining interest request without creating an account or granting the Captain role",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitCaptainJoinRequestBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Captain joining interest receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptainJoinReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing purpose acknowledgement"
+          },
+          "409": {
+            "description": "Request identifier already used with different details"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      },
+      "get": {
+        "operationId": "ListCaptainJoinRequests",
+        "summary": "List Captain joining interest requests for authorized Operators",
+        "security": [
+          {
+            "NativeSession": []
+          },
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CaptainJoinStatus"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Captain joining interest requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CaptainJoinRequest"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filter or limit"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/captains/join-requests/{joinRequestId}/contact-attempts": {
+      "post": {
+        "operationId": "RecordCaptainJoinContactAttempt",
+        "summary": "Record an Operator contact attempt for a Captain joining interest request",
+        "security": [
+          {
+            "NativeSession": []
+          },
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "joinRequestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordCaptainJoinContactAttemptBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated Captain joining interest request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptainJoinRequest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Stale revision"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/captains/join-requests/{joinRequestId}/decision": {
+      "post": {
+        "operationId": "DecideCaptainJoinRequest",
+        "summary": "Record an Operator eligibility decision for a Captain joining interest request without activating the Captain role",
+        "security": [
+          {
+            "NativeSession": []
+          },
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "joinRequestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideCaptainJoinRequestBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated Captain joining interest request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptainJoinRequest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing rejection reason"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Stale revision"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -92864,6 +93094,300 @@
             "minimum": 1,
             "maximum": 9007199254740991,
             "nullable": true
+          }
+        }
+      },
+      "CaptainJoinVehicleType": {
+        "type": "string",
+        "enum": [
+          "motorcycle",
+          "car",
+          "van",
+          "bicycle",
+          "other"
+        ]
+      },
+      "CaptainJoinStatus": {
+        "type": "string",
+        "enum": [
+          "new",
+          "contacted",
+          "eligible_for_onboarding",
+          "rejected",
+          "archived"
+        ]
+      },
+      "CaptainJoinContactChannel": {
+        "type": "string",
+        "enum": [
+          "phone",
+          "whatsapp",
+          "sms"
+        ]
+      },
+      "CaptainJoinContactOutcome": {
+        "type": "string",
+        "enum": [
+          "answered",
+          "no_answer",
+          "invalid_number",
+          "callback_requested"
+        ]
+      },
+      "CaptainJoinDecision": {
+        "type": "string",
+        "enum": [
+          "eligible_for_onboarding",
+          "rejected",
+          "archived"
+        ]
+      },
+      "CaptainJoinContactAttempt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "operatorPersonId",
+          "channel",
+          "outcome",
+          "note",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "operatorPersonId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "channel": {
+            "$ref": "#/components/schemas/CaptainJoinContactChannel"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/CaptainJoinContactOutcome"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 300
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CaptainJoinRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "fullName",
+          "phone",
+          "city",
+          "vehicleType",
+          "experienceNote",
+          "purposeAcknowledged",
+          "status",
+          "revision",
+          "decidedByPersonId",
+          "decidedAt",
+          "decisionNote",
+          "createdAt",
+          "updatedAt",
+          "contactAttempts"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "fullName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 6,
+            "maxLength": 32
+          },
+          "city": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80
+          },
+          "vehicleType": {
+            "$ref": "#/components/schemas/CaptainJoinVehicleType"
+          },
+          "experienceNote": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "purposeAcknowledged": {
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CaptainJoinStatus"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "decidedByPersonId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "minimum": 1
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "decisionNote": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "contactAttempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaptainJoinContactAttempt"
+            }
+          }
+        }
+      },
+      "CaptainJoinReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status",
+          "createdAt",
+          "nextStep"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "status": {
+            "$ref": "#/components/schemas/CaptainJoinStatus"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "nextStep": {
+            "type": "string",
+            "enum": [
+              "awaiting_operations_review"
+            ]
+          }
+        }
+      },
+      "SubmitCaptainJoinRequestBody": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "fullName",
+          "phone",
+          "city",
+          "vehicleType",
+          "purposeAcknowledged"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 6,
+            "maxLength": 32
+          },
+          "city": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80
+          },
+          "vehicleType": {
+            "$ref": "#/components/schemas/CaptainJoinVehicleType"
+          },
+          "experienceNote": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "purposeAcknowledged": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RecordCaptainJoinContactAttemptBody": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedRevision",
+          "channel",
+          "outcome"
+        ],
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "channel": {
+            "$ref": "#/components/schemas/CaptainJoinContactChannel"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/CaptainJoinContactOutcome"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300
+          }
+        }
+      },
+      "DecideCaptainJoinRequestBody": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedRevision",
+          "decision"
+        ],
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "decision": {
+            "$ref": "#/components/schemas/CaptainJoinDecision"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
           }
         }
       }

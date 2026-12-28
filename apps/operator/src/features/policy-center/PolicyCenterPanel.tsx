@@ -229,10 +229,11 @@ export function PolicyCenterPanel(props: Props) {
         <VehicleReference {...props} service={service} label={vehicleServiceLabels[service]} refresh={refresh}/>
       </Col>)}
       <Col xs={24} xl={12}>
-        <Card title="إعدادات الإسناد والمناوبات والتتبع" extra={<Tag>التوصيل</Tag>}>
+        <Card title="إعدادات الإسناد والمناوبات والتتبع وأهلية الانضمام" extra={<Tag>التوصيل</Tag>}>
           <Space orientation="vertical" size="small" style={{width: '100%'}}>
-            <Typography.Text type="secondary">نطاق القاعدة · المناوبات، استبعاد المواقع المتقادمة، وتوسيع نطاق البحث.</Typography.Text>
+            <Typography.Text type="secondary">نطاق القاعدة · مراجعة أهلية انضمام الكباتن، المناوبات، استبعاد المواقع المتقادمة، وتوسيع نطاق البحث.</Typography.Text>
             <OwnerLink to={operatorDestination('captains')}>فتح إدارة الكباتن والمناوبات</OwnerLink>
+            <OwnerLink to={operatorDestination('captains', undefined, undefined, undefined, 'joining')}>مراجعة طلبات انضمام الكباتن</OwnerLink>
             <OwnerLink to={operatorDestination('dispatch-monitor')}>فتح مراقبة الإسناد وتوسيع النطاق</OwnerLink>
           </Space>
         </Card>
