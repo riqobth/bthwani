@@ -74,6 +74,17 @@ func (q *Queries) CustomerAddressBell(ctx context.Context, arg CustomerAddressBe
 	return result, err
 }
 
+const customerPreferences = `-- name: CustomerPreferences :one
+SELECT notifications.customer_preferences($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) CustomerPreferences(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, customerPreferences, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const deferOfferAlertEvent = `-- name: DeferOfferAlertEvent :exec
 SELECT notifications.defer_offer_alert_event($1::bigint)
 `
@@ -187,6 +198,41 @@ func (q *Queries) OfferAlertList(ctx context.Context, subject pgtype.UUID) ([]by
 	return result, err
 }
 
+const offerPriceAlert = `-- name: OfferPriceAlert :one
+SELECT notifications.offer_price_alert($1::uuid,$2::bigint,
+ $3::boolean,$4::boolean)::jsonb AS result
+`
+
+type OfferPriceAlertParams struct {
+	Subject  pgtype.UUID
+	Target   int64
+	Desired  pgtype.Bool
+	MarkRead bool
+}
+
+func (q *Queries) OfferPriceAlert(ctx context.Context, arg OfferPriceAlertParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, offerPriceAlert,
+		arg.Subject,
+		arg.Target,
+		arg.Desired,
+		arg.MarkRead,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const offerPriceAlertList = `-- name: OfferPriceAlertList :one
+SELECT notifications.offer_price_alert_list($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) OfferPriceAlertList(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, offerPriceAlertList, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const processOfferAlertEvent = `-- name: ProcessOfferAlertEvent :one
 SELECT notifications.process_offer_alert_event($1::bigint)::boolean AS processed
 `
@@ -270,6 +316,24 @@ func (q *Queries) SetCustomerAddressBell(ctx context.Context, arg SetCustomerAdd
 		arg.QuietStart,
 		arg.QuietEnd,
 	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const setCustomerPreferences = `-- name: SetCustomerPreferences :one
+SELECT notifications.set_customer_preferences($1::uuid,$2::bigint,
+ $3::boolean)::jsonb AS result
+`
+
+type SetCustomerPreferencesParams struct {
+	Subject  pgtype.UUID
+	Expected int64
+	Enabled  bool
+}
+
+func (q *Queries) SetCustomerPreferences(ctx context.Context, arg SetCustomerPreferencesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, setCustomerPreferences, arg.Subject, arg.Expected, arg.Enabled)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

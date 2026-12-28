@@ -17,19 +17,16 @@ func validOfferAlert(a httpapi.OfferAlert) bool {
 		httpapi.ValidTextField(a.Title, 243) && (!a.Notified || a.Subscribed) && (!a.Read || a.Notified)
 }
 
-func writeOfferAlert(w http.ResponseWriter, raw []byte, err error, valid func([]byte) bool) {
+func writeNotificationResult(w http.ResponseWriter, raw []byte, err error, valid func([]byte) bool) {
 	w.Header().Set("Cache-Control", "no-store")
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return
 	}
 	switch string(raw) {
-	case "404", "409":
-		if string(raw) == "404" {
-			httpapi.WriteError(w, 404)
-		} else {
-			httpapi.WriteError(w, 409)
-		}
+	case "400", "404", "409":
+		status := map[string]int{"400": 400, "404": 404, "409": 409}[string(raw)]
+		httpapi.WriteError(w, status)
 		return
 	}
 	if !valid(raw) {
@@ -51,7 +48,7 @@ func (a *Notifications) offerAlert(w http.ResponseWriter, r *http.Request, id in
 	raw, err := a.queries.OfferAlert(r.Context(), queries.OfferAlertParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Target: id, Desired: desired, MarkRead: read,
 	})
-	writeOfferAlert(w, raw, err, func(raw []byte) bool {
+	writeNotificationResult(w, raw, err, func(raw []byte) bool {
 		var alert httpapi.OfferAlert
 		return json.Unmarshal(raw, &alert) == nil && validOfferAlert(alert) && alert.ItemId == id &&
 			(!desired.Valid || alert.Subscribed == desired.Bool) && (!read || alert.Read)
@@ -80,7 +77,7 @@ func (a *Notifications) ListOfferAlerts(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	raw, err := a.queries.OfferAlertList(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
-	writeOfferAlert(w, raw, err, func(raw []byte) bool {
+	writeNotificationResult(w, raw, err, func(raw []byte) bool {
 		var alerts httpapi.OfferAlertList
 		if json.Unmarshal(raw, &alerts) != nil || alerts == nil || len(alerts) > 100 {
 			return false

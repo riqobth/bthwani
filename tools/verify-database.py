@@ -393,6 +393,7 @@ def main():
             sql((ROOT / "backend/internal/modules/catalog/testdata/public_store_offers_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/discovery/testdata/shopping_lists_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/notifications/testdata/offer_alerts_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/notifications/testdata/offer_price_alerts_verify.sql").read_text(), "refund_check")
             alert_barrier = Barrier(2)
 
             def compete_for_offer_alert(_):
@@ -628,6 +629,64 @@ def main():
                 "('00000000-0000-4000-8000-000000902006','00000000-0000-4000-8000-000000902009',3); COMMIT;",
                 "refund_check")
 
+            # A worker must observe committed price and preference changes after
+            # waiting for their owning row locks.
+            actor = "'00000000-0000-4000-8000-000000902001'"
+            sql(f"SELECT notifications.offer_price_alert({actor},902002,true,false); "
+                "UPDATE catalog.store_items SET price_minor=80 WHERE id=902002;", "refund_check")
+
+            def process_while_writer_holds_lock(write_sql, application, after_sleep="SELECT 1"):
+                event = sql("SELECT id FROM notifications.offer_alert_events WHERE item_id=902002 ORDER BY id LIMIT 1;",
+                            "refund_check")
+                if not event:
+                    raise RuntimeError("Price event was not queued")
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    writer = pool.submit(sql, f"BEGIN; SET LOCAL application_name='{application}'; "
+                                         f"{write_sql}; SELECT pg_sleep(1.5); {after_sleep}; COMMIT;", "refund_check")
+                    deadline = time.monotonic() + 10
+                    while sql("SELECT EXISTS(SELECT FROM pg_stat_activity WHERE application_name="
+                              f"'{application}' AND wait_event='PgSleep');", "refund_check") != "t":
+                        if writer.done():
+                            writer.result()
+                            raise RuntimeError("Writer did not retain its lock")
+                        if time.monotonic() >= deadline:
+                            raise RuntimeError("Writer did not acquire its lock")
+                        time.sleep(0.02)
+                    processed = sql(f"SET lock_timeout='5s'; SELECT notifications.process_offer_alert_event({event});",
+                                    "refund_check")
+                    writer.result()
+                if processed != "t":
+                    raise RuntimeError("Concurrent price event was not processed")
+
+            process_while_writer_holds_lock("UPDATE catalog.store_items SET price_minor=100 WHERE id=902002",
+                                           "bthwani-price-rebound")
+            if sql("SELECT notified_at IS NULL FROM notifications.offer_alerts "
+                   "WHERE customer_id=902001 AND item_id=902002 AND kind='price';", "refund_check") != "t":
+                raise RuntimeError("A concurrent price rebound produced a stale alert")
+            sql("UPDATE catalog.store_items SET price_minor=80 WHERE id=902002;", "refund_check")
+            process_while_writer_holds_lock("SELECT id FROM identity.people WHERE id=902001 FOR UPDATE",
+                                           "bthwani-price-checkout", "UPDATE catalog.store_items SET price_minor=100 WHERE id=902002")
+            if sql("SELECT notified_at IS NULL FROM notifications.offer_alerts "
+                   "WHERE customer_id=902001 AND item_id=902002 AND kind='price';", "refund_check") != "t":
+                raise RuntimeError("Checkout lock ordering produced a stale alert")
+            sql("UPDATE catalog.store_items SET price_minor=80 WHERE id=902002;", "refund_check")
+            process_while_writer_holds_lock(f"SELECT notifications.set_customer_preferences({actor},0,false)",
+                                           "bthwani-price-preference")
+            if sql("SELECT notified_at IS NULL FROM notifications.offer_alerts "
+                   "WHERE customer_id=902001 AND item_id=902002 AND kind='price';", "refund_check") != "t":
+                raise RuntimeError("A concurrent preference change delivered an alert")
+            sql(f"SELECT notifications.set_customer_preferences({actor},1,true); "
+                "SELECT notifications.reconcile_offer_alert(902002);", "refund_check")
+            sql("DO $$ DECLARE e bigint; BEGIN FOR e IN SELECT id FROM notifications.next_offer_alert_events() id "
+                "LOOP PERFORM notifications.process_offer_alert_event(e); END LOOP; END $$;", "refund_check")
+            if sql("SELECT notified_price_minor FROM notifications.offer_alerts "
+                   "WHERE customer_id=902001 AND item_id=902002 AND kind='price';", "refund_check") != "80":
+                raise RuntimeError("Re-enabled price alert did not recover")
+            sql("DELETE FROM notifications.offer_alerts WHERE customer_id=902001; "
+                "DELETE FROM notifications.customer_notification_preferences WHERE customer_id=902001; "
+                "DELETE FROM notifications.offer_alert_events WHERE item_id=902002; "
+                "UPDATE catalog.store_items SET price_minor=100 WHERE id=902002;", "refund_check")
+
             list_barrier = Barrier(2)
 
             def compete_for_shopping_lists(index):
@@ -694,7 +753,7 @@ def main():
                 raise RuntimeError("Restored data does not match the migrated database")
             privileges("restored")
             print(f"PASS isolated fresh migration 1–{versions[-1]}, {checked_routines} validated routines, repeat, "
-                  "city hours, refunds, site publishing, coupon limits and cancellation, concurrent retries, "
+                  "city hours, refunds, site publishing, offer alerts, preferences, coupon limits and cancellation, concurrent retries, "
                   "evidence, data, privileges and restore")
         finally:
             if container:

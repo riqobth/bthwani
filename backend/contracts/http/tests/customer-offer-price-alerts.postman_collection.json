@@ -1,0 +1,357 @@
+{
+  "info": {
+    "name": "BTHWANI customer price alerts and notification preferences",
+    "description": "Local synthetic verification. Supply loopback apiUrl and identityUrl, loginIdentifier, loginPassword and a published positive-price itemId. Never store credentials or tokens. Run with --report-events=false.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for(const key of ['apiUrl','identityUrl']){",
+          "  if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get(key)||'')){",
+          "    pm.execution.skipRequest();throw new Error('Loopback origins required');",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Reject anonymous access",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/offer-price-alerts",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401',()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Start local login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic customer",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{loginIdentifier}}\",\"password\":\"{{loginPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('sessionToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clear previous subscription",
+      "request": {
+        "method": "DELETE",
+        "url": "{{apiUrl}}/me/offer-price-alerts/{{itemId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Private alert state',()=>{const a=pm.response.json();pm.expect(String(a.itemId)).to.eql(String(pm.variables.get('itemId')));pm.expect(a.subscribed).to.eql(false);pm.expect(a.notified).to.eql(false);pm.expect(a.read).to.eql(false);pm.expect(a.referencePriceMinor).to.be.above(0);pm.expect(a.referenceCurrency).to.match(/^[A-Z]{3}$/);pm.expect(a.comparisonValid).to.eql(true);pm.expect(a.notifiedPriceMinor).to.eql(null);pm.expect(a).not.to.have.property('stockQty');pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Subscribe",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/me/offer-price-alerts/{{itemId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Private alert state',()=>{const a=pm.response.json();pm.expect(String(a.itemId)).to.eql(String(pm.variables.get('itemId')));pm.expect(a.subscribed).to.eql(true);pm.expect(a.notified).to.eql(false);pm.expect(a.read).to.eql(false);pm.expect(a.referencePriceMinor).to.be.above(0);pm.expect(a.referenceCurrency).to.match(/^[A-Z]{3}$/);pm.expect(a.comparisonValid).to.eql(true);pm.expect(a.notifiedPriceMinor).to.eql(null);pm.expect(a).not.to.have.property('stockQty');pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Retry subscription",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/me/offer-price-alerts/{{itemId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Private alert state',()=>{const a=pm.response.json();pm.expect(String(a.itemId)).to.eql(String(pm.variables.get('itemId')));pm.expect(a.subscribed).to.eql(true);pm.expect(a.notified).to.eql(false);pm.expect(a.read).to.eql(false);pm.expect(a.referencePriceMinor).to.be.above(0);pm.expect(a.referenceCurrency).to.match(/^[A-Z]{3}$/);pm.expect(a.comparisonValid).to.eql(true);pm.expect(a.notifiedPriceMinor).to.eql(null);pm.expect(a).not.to.have.property('stockQty');pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read own subscriptions",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/offer-price-alerts",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Subscription is listed',()=>{const rows=pm.response.json();pm.expect(rows.some(a=>String(a.itemId)===String(pm.variables.get('itemId'))&&a.subscribed)).to.eql(true);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject reading an undelivered alert",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/me/offer-price-alerts/{{itemId}}/read",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409',()=>pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancel subscription",
+      "request": {
+        "method": "DELETE",
+        "url": "{{apiUrl}}/me/offer-price-alerts/{{itemId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Private alert state',()=>{const a=pm.response.json();pm.expect(String(a.itemId)).to.eql(String(pm.variables.get('itemId')));pm.expect(a.subscribed).to.eql(false);pm.expect(a.notified).to.eql(false);pm.expect(a.read).to.eql(false);pm.expect(a.referencePriceMinor).to.be.above(0);pm.expect(a.referenceCurrency).to.match(/^[A-Z]{3}$/);pm.expect(a.comparisonValid).to.eql(true);pm.expect(a.notifiedPriceMinor).to.eql(null);pm.expect(a).not.to.have.property('stockQty');pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Retry cancellation",
+      "request": {
+        "method": "DELETE",
+        "url": "{{apiUrl}}/me/offer-price-alerts/{{itemId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Private alert state',()=>{const a=pm.response.json();pm.expect(String(a.itemId)).to.eql(String(pm.variables.get('itemId')));pm.expect(a.subscribed).to.eql(false);pm.expect(a.notified).to.eql(false);pm.expect(a.read).to.eql(false);pm.expect(a.referencePriceMinor).to.be.above(0);pm.expect(a.referenceCurrency).to.match(/^[A-Z]{3}$/);pm.expect(a.comparisonValid).to.eql(true);pm.expect(a.notifiedPriceMinor).to.eql(null);pm.expect(a).not.to.have.property('stockQty');pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read notification preferences",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/notification-preferences",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200){const p=pm.response.json();pm.collectionVariables.set('preferenceRevision',p.revision);pm.collectionVariables.set('originalEnabled',String(p.offerAlertsEnabled));pm.collectionVariables.set('nextEnabled',String(!p.offerAlertsEnabled));}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Change notification preference",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/me/notification-preferences",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"offerAlertsEnabled\":{{nextEnabled}},\"revision\":\"{{preferenceRevision}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200){const p=pm.response.json();pm.test('Preference changed',()=>pm.expect(String(p.offerAlertsEnabled)).to.eql(pm.variables.get('nextEnabled')));pm.collectionVariables.set('preferenceRevision',p.revision);}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Restore notification preference",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/me/notification-preferences",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"offerAlertsEnabled\":{{originalEnabled}},\"revision\":\"{{preferenceRevision}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Preference restored',()=>pm.expect(String(pm.response.json().offerAlertsEnabled)).to.eql(pm.variables.get('originalEnabled')));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

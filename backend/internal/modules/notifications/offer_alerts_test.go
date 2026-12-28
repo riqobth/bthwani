@@ -37,7 +37,7 @@ func TestOfferAlertResponseFailures(t *testing.T) {
 		{"404", nil, 404}, {"409", nil, 409}, {"{}", nil, 503}, {"", errors.New("unavailable"), 503},
 	} {
 		recorder := httptest.NewRecorder()
-		writeOfferAlert(recorder, []byte(tc.raw), tc.err, func([]byte) bool { return false })
+		writeNotificationResult(recorder, []byte(tc.raw), tc.err, func([]byte) bool { return false })
 		if recorder.Code != tc.want || recorder.Header().Get("Cache-Control") != "no-store" {
 			t.Fatalf("got %d %q", recorder.Code, recorder.Header().Get("Cache-Control"))
 		}

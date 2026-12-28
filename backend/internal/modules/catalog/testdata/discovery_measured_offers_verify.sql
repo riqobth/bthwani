@@ -104,5 +104,16 @@ BEGIN
     catalog.discovery_variable_barcode_offers('04006381333948',0) IS DISTINCT FROM '[]'::jsonb THEN
   RAISE EXCEPTION 'Withdrawal did not affect only discovery';
  END IF;
+ -- Measured price alerts compare the rate per 1000 base units.
+ alert:=notifications.offer_price_alert('00000000-0000-4000-8000-000000902001',item,true,false);
+ IF alert->>'measured' IS DISTINCT FROM 'true' OR alert->>'referencePriceMinor' IS DISTINCT FROM '200'
+  OR alert->>'referenceUnit' IS DISTINCT FROM 'غ' THEN RAISE EXCEPTION 'Measured price baseline failed: %',alert; END IF;
+ UPDATE catalog.store_items SET price_minor=100 WHERE id=item;
+ FOR event IN SELECT notifications.next_offer_alert_events() LOOP
+  PERFORM notifications.process_offer_alert_event(event);
+ END LOOP;
+ alert:=notifications.offer_price_alert('00000000-0000-4000-8000-000000902001',item,NULL,false);
+ IF alert->>'notifiedPriceMinor' IS DISTINCT FROM '100' OR alert->>'notified' IS DISTINCT FROM 'true'
+  THEN RAISE EXCEPTION 'Measured price drop was not notified: %',alert; END IF;
 END $test$;
 ROLLBACK;

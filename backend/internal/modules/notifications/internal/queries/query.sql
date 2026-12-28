@@ -38,3 +38,17 @@ SELECT notifications.process_offer_alert_event(sqlc.arg(event_id)::bigint)::bool
 
 -- name: DeferOfferAlertEvent :exec
 SELECT notifications.defer_offer_alert_event(sqlc.arg(event_id)::bigint);
+
+-- name: OfferPriceAlert :one
+SELECT notifications.offer_price_alert(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.narg(desired)::boolean,sqlc.arg(mark_read)::boolean)::jsonb AS result;
+
+-- name: OfferPriceAlertList :one
+SELECT notifications.offer_price_alert_list(sqlc.arg(subject)::uuid)::jsonb AS result;
+
+-- name: CustomerPreferences :one
+SELECT notifications.customer_preferences(sqlc.arg(subject)::uuid)::jsonb AS result;
+
+-- name: SetCustomerPreferences :one
+SELECT notifications.set_customer_preferences(sqlc.arg(subject)::uuid,sqlc.arg(expected)::bigint,
+ sqlc.arg(enabled)::boolean)::jsonb AS result;

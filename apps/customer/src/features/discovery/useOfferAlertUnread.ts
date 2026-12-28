@@ -12,7 +12,8 @@ export function useOfferAlertUnread(client:ProductClient,session:Session|undefin
   async function poll(){
    const request=++generation;
    try{
-    const items=await client.offerAlerts(currentSession);
+    const [availability,prices]=await Promise.all([client.offerAlerts(currentSession),client.offerPriceAlerts(currentSession)]);
+    const items=[...availability,...prices];
     if(live&&active&&request===generation)setResult({scope:currentScope,count:items.filter(x=>x.notified&&!x.read).length});
    }catch{
     if(live&&active&&request===generation)setResult(undefined);
