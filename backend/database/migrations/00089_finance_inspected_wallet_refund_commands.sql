@@ -21,11 +21,9 @@ BEGIN
   -- Order cancellation releases a coupon under the same order lock. Keep
   -- its captured evidence stable through the financial posting as well.
   PERFORM 1 FROM promotions.order_redemptions WHERE order_id=target_order FOR SHARE;
-  IF EXISTS (SELECT FROM finance.partial_inspected_wallet_refunds WHERE request_id=request_key OR order_id=target_order)
-  THEN RETURN '409'::jsonb; END IF;
   SELECT * INTO previous FROM finance.inspected_wallet_refunds WHERE request_id=request_key OR order_id=target_order LIMIT 1;
   IF FOUND THEN
-    IF previous.order_id=target_order AND previous.item_id=target_item AND previous.request_id=request_key
+    IF previous.reason='full_return_verified' AND previous.order_id=target_order AND previous.item_id=target_item AND previous.request_id=request_key
       AND previous.evidence_version=expected_version AND previous.reason=reason AND previous.approved_by=actor
     THEN RETURN finance.inspected_wallet_refund_json(target_order,target_item); END IF;
     RETURN '409'::jsonb;
@@ -76,7 +74,7 @@ CREATE FUNCTION finance.refund_partial_inspected_wallet_order(subject uuid, targ
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $_$
-DECLARE actor bigint; previous finance.partial_inspected_wallet_refunds%ROWTYPE; candidate jsonb;
+DECLARE actor bigint; previous finance.inspected_wallet_refunds%ROWTYPE; candidate jsonb;
   cust bigint; merch bigint; rev bigint; net bigint; fee bigint; amount bigint; entry bigint; curr text; merchant_person bigint;
 BEGIN
   actor:=finance.synthetic_refund_approver(subject);
@@ -88,11 +86,11 @@ BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended('finance:inspected-refund:'||request_key::text,0));
   PERFORM 1 FROM commerce.refund_order_facts WHERE id=target_order FOR UPDATE;
   IF NOT FOUND THEN RETURN '404'::jsonb; END IF;
-  IF EXISTS (SELECT FROM finance.inspected_wallet_refunds WHERE request_id=request_key OR order_id=target_order)
+  IF EXISTS (SELECT FROM finance.inspected_wallet_refunds r WHERE (r.request_id=request_key OR r.order_id=target_order) AND r.reason='full_return_verified')
   THEN RETURN '409'::jsonb; END IF;
-  SELECT * INTO previous FROM finance.partial_inspected_wallet_refunds WHERE request_id=request_key OR (order_id=target_order AND item_id=target_item) LIMIT 1;
+  SELECT * INTO previous FROM finance.inspected_wallet_refunds WHERE request_id=request_key OR (order_id=target_order AND item_id=target_item) LIMIT 1;
   IF FOUND THEN
-    IF previous.order_id=target_order AND previous.item_id=target_item AND previous.request_id=request_key
+    IF previous.reason='partial_return_verified' AND previous.order_id=target_order AND previous.item_id=target_item AND previous.request_id=request_key
       AND previous.evidence_version=expected_version AND previous.reason=reason AND previous.approved_by=actor
     THEN RETURN finance.partial_inspected_wallet_refund_json(target_order,target_item); END IF;
     RETURN '409'::jsonb;
@@ -123,7 +121,7 @@ BEGIN
   UPDATE finance.accounts SET balance_minor=balance_minor+amount WHERE id=cust;
   UPDATE finance.accounts SET balance_minor=balance_minor-net WHERE id=merch;
   IF fee>0 THEN UPDATE finance.accounts SET balance_minor=balance_minor-fee WHERE id=rev; END IF;
-  INSERT INTO finance.partial_inspected_wallet_refunds(order_id,item_id,request_id,evidence_version,reason,approved_by,
+  INSERT INTO finance.inspected_wallet_refunds(order_id,item_id,request_id,evidence_version,reason,approved_by,
     hold_entry_id,settlement_entry_id,refund_entry_id,currency,sold_quantity,returned_quantity,amount_minor,merchant_minor,platform_minor)
     VALUES(target_order,target_item,request_key,expected_version,reason,actor,(candidate->>'holdEntryId')::bigint,
       (candidate->>'settlementEntryId')::bigint,entry,curr,(candidate->>'soldQuantity')::integer,

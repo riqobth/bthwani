@@ -36,8 +36,6 @@ CREATE TRIGGER preserve_cod_source_allocation BEFORE DELETE OR UPDATE ON finance
 
 CREATE TRIGGER preserve_inspected_wallet_refund BEFORE DELETE OR UPDATE ON finance.inspected_wallet_refunds FOR EACH ROW EXECUTE FUNCTION finance.preserve_agreement_evidence();
 
-CREATE TRIGGER preserve_partial_inspected_wallet_refund BEFORE DELETE OR UPDATE ON finance.partial_inspected_wallet_refunds FOR EACH ROW EXECUTE FUNCTION finance.preserve_agreement_evidence();
-
 CREATE TRIGGER preserve_synthetic_payout BEFORE DELETE OR UPDATE ON finance.synthetic_payouts FOR EACH ROW EXECUTE FUNCTION finance.preserve_synthetic_wallet_change();
 
 CREATE TRIGGER preserve_synthetic_payout_cancellation BEFORE DELETE OR UPDATE ON finance.synthetic_payout_cancellations FOR EACH ROW EXECUTE FUNCTION finance.preserve_synthetic_wallet_change();

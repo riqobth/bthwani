@@ -44,7 +44,7 @@ CREATE FUNCTION finance.inspected_wallet_refund_json(target_order bigint, target
     'walletMinor',r.amount_minor,'cashMinor',0,'merchantMinor',r.merchant_minor,'platformMinor',r.platform_minor,'holdEntryId',r.hold_entry_id,
     'settlementEntryId',r.settlement_entry_id,'refundEntryId',r.refund_entry_id,
     'evidenceVersion',r.evidence_version,'reason',r.reason,'recordedAt',r.recorded_at)
-  FROM finance.inspected_wallet_refunds r WHERE r.order_id=target_order AND r.item_id=target_item;
+  FROM finance.inspected_wallet_refunds r WHERE r.order_id=target_order AND r.item_id=target_item AND r.reason='full_return_verified';
 $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION finance.inspected_wallet_refund_json(target_order bigint, target_item bigint) FROM PUBLIC;
@@ -98,7 +98,7 @@ CREATE FUNCTION finance.partial_inspected_wallet_refund_json(target_order bigint
     'walletMinor',r.amount_minor,'cashMinor',0,'merchantMinor',r.merchant_minor,'platformMinor',r.platform_minor,'holdEntryId',r.hold_entry_id,
     'settlementEntryId',r.settlement_entry_id,'refundEntryId',r.refund_entry_id,
     'evidenceVersion',r.evidence_version,'reason',r.reason,'recordedAt',r.recorded_at)
-  FROM finance.partial_inspected_wallet_refunds r WHERE r.order_id=target_order AND r.item_id=target_item;
+  FROM finance.inspected_wallet_refunds r WHERE r.order_id=target_order AND r.item_id=target_item AND r.reason='partial_return_verified';
 $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION finance.partial_inspected_wallet_refund_json(target_order bigint, target_item bigint) FROM PUBLIC;
