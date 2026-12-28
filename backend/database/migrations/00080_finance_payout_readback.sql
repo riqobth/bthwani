@@ -28,7 +28,7 @@ BEGIN
   SELECT coalesce(jsonb_agg(jsonb_build_object('provider',v.provider,'walletReference',v.wallet_ref,
     'bindingVersion',v.version) ORDER BY v.provider),'[]'::jsonb) INTO result FROM (
     SELECT DISTINCT ON (w.provider) w.provider,w.wallet_ref,w.version
-    FROM finance.synthetic_captain_wallet_versions w WHERE w.person_id=actor
+    FROM finance.synthetic_wallet_versions w WHERE w.role='captain' AND w.person_id=actor
     ORDER BY w.provider,w.version DESC) v;
   RETURN result;
 END;
@@ -111,8 +111,8 @@ BEGIN
       'bindingVersion',v.version) ORDER BY v.provider),'[]'::jsonb) INTO result
   FROM (
     SELECT DISTINCT ON (w.provider) w.provider,w.wallet_ref,w.version
-    FROM finance.synthetic_merchant_wallet_versions w
-    WHERE w.merchant_id=actor.merchant_id AND w.person_id=actor.person_id
+    FROM finance.synthetic_wallet_versions w
+    WHERE w.role='merchant' AND w.merchant_id=actor.merchant_id AND w.person_id=actor.person_id
     ORDER BY w.provider,w.version DESC
   ) v;
   RETURN result;

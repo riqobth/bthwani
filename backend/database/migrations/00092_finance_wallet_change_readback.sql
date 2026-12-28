@@ -10,8 +10,8 @@ DECLARE actor bigint;
 BEGIN
     actor:=finance.synthetic_captain_wallet_actor($1,false);
     RETURN (SELECT finance.synthetic_captain_wallet_change_json(r.request_id)
-      FROM finance.synthetic_captain_wallet_change_requests r
-      WHERE r.request_id=$2 AND r.subject=$1 AND r.person_id=actor);
+      FROM finance.synthetic_wallet_change_requests r
+      WHERE r.role='captain' AND r.request_id=$2 AND r.subject=$1 AND r.person_id=actor);
 END;
 $_$;
 -- +goose StatementEnd
@@ -29,9 +29,9 @@ BEGIN
     SELECT coalesce(jsonb_agg(finance.synthetic_captain_wallet_change_json(latest.request_id)
       ORDER BY latest.provider),'[]'::jsonb) INTO result FROM (
       SELECT DISTINCT ON (r.provider) r.provider,r.request_id
-      FROM finance.synthetic_captain_wallet_change_requests r
-      LEFT JOIN finance.synthetic_captain_wallet_change_decisions d ON d.request_id=r.request_id
-      WHERE r.subject=$1 AND r.person_id=actor
+      FROM finance.synthetic_wallet_change_requests r
+      LEFT JOIN finance.synthetic_wallet_change_decisions d ON d.request_id=r.request_id
+      WHERE r.role='captain' AND r.subject=$1 AND r.person_id=actor
       ORDER BY r.provider,(d.request_id IS NULL) DESC,r.created_at DESC,r.request_id DESC
     ) latest;
     RETURN result;
@@ -48,7 +48,7 @@ CREATE FUNCTION finance.customer_synthetic_wallet_change(subject uuid, request_i
     AS $_$
     SELECT finance.synthetic_wallet_change_json(r.request_id)
     FROM finance.synthetic_wallet_change_requests r JOIN identity.identity_links l ON l.person_id=r.person_id
-    WHERE l.provider_subject=$1 AND r.request_id=$2 AND r.subject=$1;
+    WHERE r.role='customer' AND l.provider_subject=$1 AND r.request_id=$2 AND r.subject=$1;
 $_$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION finance.customer_synthetic_wallet_change(subject uuid, request_id uuid) FROM PUBLIC;
@@ -66,7 +66,7 @@ CREATE FUNCTION finance.customer_synthetic_wallet_changes(subject uuid) RETURNS 
       FROM finance.synthetic_wallet_change_requests r
       JOIN identity.identity_links l ON l.person_id=r.person_id
       LEFT JOIN finance.synthetic_wallet_change_decisions d ON d.request_id=r.request_id
-      WHERE l.provider_subject=$1 AND r.subject=$1
+      WHERE r.role='customer' AND l.provider_subject=$1 AND r.subject=$1
       ORDER BY r.provider,(d.request_id IS NULL) DESC,r.created_at DESC,r.request_id DESC
     ) latest;
 $_$;
@@ -84,8 +84,8 @@ BEGIN
     PERFORM finance.synthetic_wallet_reviewer_person($1);
     SELECT coalesce(jsonb_agg(finance.synthetic_captain_wallet_change_json(r.request_id)
       ORDER BY r.created_at,r.request_id),'[]'::jsonb) INTO result
-    FROM finance.synthetic_captain_wallet_change_requests r WHERE NOT EXISTS
-      (SELECT FROM finance.synthetic_captain_wallet_change_decisions d WHERE d.request_id=r.request_id);
+    FROM finance.synthetic_wallet_change_requests r WHERE r.role='captain' AND NOT EXISTS
+      (SELECT FROM finance.synthetic_wallet_change_decisions d WHERE d.request_id=r.request_id);
     RETURN result;
 END;
 $_$;
@@ -103,8 +103,8 @@ BEGIN
     PERFORM finance.synthetic_wallet_reviewer_person($1);
     SELECT coalesce(jsonb_agg(finance.synthetic_merchant_wallet_change_json(r.request_id)
       ORDER BY r.created_at,r.request_id),'[]'::jsonb) INTO result
-    FROM finance.synthetic_merchant_wallet_change_requests r WHERE NOT EXISTS
-      (SELECT FROM finance.synthetic_merchant_wallet_change_decisions d WHERE d.request_id=r.request_id);
+    FROM finance.synthetic_wallet_change_requests r WHERE r.role='merchant' AND NOT EXISTS
+      (SELECT FROM finance.synthetic_wallet_change_decisions d WHERE d.request_id=r.request_id);
     RETURN result;
 END;
 $_$;
@@ -122,7 +122,7 @@ BEGIN
     PERFORM finance.synthetic_wallet_reviewer_person($1);
     SELECT coalesce(jsonb_agg(finance.synthetic_wallet_change_json(r.request_id) ORDER BY r.created_at,r.request_id),'[]'::jsonb)
     INTO result FROM finance.synthetic_wallet_change_requests r
-    WHERE NOT EXISTS (SELECT FROM finance.synthetic_wallet_change_decisions d WHERE d.request_id=r.request_id);
+    WHERE r.role='customer' AND NOT EXISTS (SELECT FROM finance.synthetic_wallet_change_decisions d WHERE d.request_id=r.request_id);
     RETURN result;
 END;
 $_$;
@@ -139,8 +139,8 @@ DECLARE actor record;
 BEGIN
     SELECT * INTO actor FROM finance.synthetic_merchant_wallet_actor($1);
     RETURN (SELECT finance.synthetic_merchant_wallet_change_json(r.request_id)
-      FROM finance.synthetic_merchant_wallet_change_requests r
-      WHERE r.request_id=$2 AND r.subject=$1 AND r.person_id=actor.person_id AND r.merchant_id=actor.merchant_id);
+      FROM finance.synthetic_wallet_change_requests r
+      WHERE r.role='merchant' AND r.request_id=$2 AND r.subject=$1 AND r.person_id=actor.person_id AND r.merchant_id=actor.merchant_id);
 END;
 $_$;
 -- +goose StatementEnd
@@ -159,9 +159,9 @@ BEGIN
       ORDER BY latest.provider),'[]'::jsonb) INTO result
     FROM (
       SELECT DISTINCT ON (r.provider) r.provider,r.request_id
-      FROM finance.synthetic_merchant_wallet_change_requests r
-      LEFT JOIN finance.synthetic_merchant_wallet_change_decisions d ON d.request_id=r.request_id
-      WHERE r.subject=$1 AND r.person_id=actor.person_id AND r.merchant_id=actor.merchant_id
+      FROM finance.synthetic_wallet_change_requests r
+      LEFT JOIN finance.synthetic_wallet_change_decisions d ON d.request_id=r.request_id
+      WHERE r.role='merchant' AND r.subject=$1 AND r.person_id=actor.person_id AND r.merchant_id=actor.merchant_id
       ORDER BY r.provider,(d.request_id IS NULL) DESC,r.created_at DESC,r.request_id DESC
     ) latest;
     RETURN result;
@@ -221,10 +221,10 @@ CREATE FUNCTION finance.synthetic_captain_wallet_change_json(target uuid) RETURN
     SELECT jsonb_build_object('requestId',r.request_id,'personId',r.person_id,
       'provider',r.provider,'walletReference',r.wallet_ref,'status',coalesce(d.decision,'pending'),
       'reason',coalesce(d.reason,''),'expectedVersion',r.expected_version,'version',v.version,'reviewedAt',d.reviewed_at)
-    FROM finance.synthetic_captain_wallet_change_requests r
-    LEFT JOIN finance.synthetic_captain_wallet_change_decisions d USING(request_id)
-    LEFT JOIN finance.synthetic_captain_wallet_versions v USING(request_id)
-    WHERE r.request_id=$1;
+    FROM finance.synthetic_wallet_change_requests r
+    LEFT JOIN finance.synthetic_wallet_change_decisions d USING(request_id)
+    LEFT JOIN finance.synthetic_wallet_versions v USING(request_id)
+    WHERE r.role='captain' AND r.request_id=$1;
 $_$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION finance.synthetic_captain_wallet_change_json(target uuid) FROM PUBLIC;
@@ -237,10 +237,10 @@ CREATE FUNCTION finance.synthetic_merchant_wallet_change_json(target uuid) RETUR
     SELECT jsonb_build_object('requestId',r.request_id,'personId',r.person_id,'merchantId',r.merchant_id,
       'provider',r.provider,'walletReference',r.wallet_ref,'status',coalesce(d.decision,'pending'),
       'reason',coalesce(d.reason,''),'expectedVersion',r.expected_version,'version',v.version,'reviewedAt',d.reviewed_at)
-    FROM finance.synthetic_merchant_wallet_change_requests r
-    LEFT JOIN finance.synthetic_merchant_wallet_change_decisions d USING(request_id)
-    LEFT JOIN finance.synthetic_merchant_wallet_versions v USING(request_id)
-    WHERE r.request_id=$1;
+    FROM finance.synthetic_wallet_change_requests r
+    LEFT JOIN finance.synthetic_wallet_change_decisions d USING(request_id)
+    LEFT JOIN finance.synthetic_wallet_versions v USING(request_id)
+    WHERE r.role='merchant' AND r.request_id=$1;
 $_$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION finance.synthetic_merchant_wallet_change_json(target uuid) FROM PUBLIC;
@@ -255,8 +255,8 @@ CREATE FUNCTION finance.synthetic_wallet_change_json(target uuid) RETURNS jsonb
       'expectedVersion',r.expected_version,'version',v.version,'reviewedAt',d.reviewed_at)
     FROM finance.synthetic_wallet_change_requests r
     LEFT JOIN finance.synthetic_wallet_change_decisions d USING(request_id)
-    LEFT JOIN finance.synthetic_customer_wallet_versions v USING(request_id)
-    WHERE r.request_id=$1;
+    LEFT JOIN finance.synthetic_wallet_versions v USING(request_id)
+    WHERE r.role='customer' AND r.request_id=$1;
 $_$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION finance.synthetic_wallet_change_json(target uuid) FROM PUBLIC;

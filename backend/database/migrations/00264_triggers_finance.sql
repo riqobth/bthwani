@@ -22,7 +22,9 @@ CREATE TRIGGER immutable_wallet_change_decision BEFORE DELETE OR UPDATE ON finan
 
 CREATE TRIGGER immutable_wallet_change_request BEFORE DELETE OR UPDATE ON finance.synthetic_wallet_change_requests FOR EACH ROW EXECUTE FUNCTION finance.preserve_synthetic_wallet_change();
 
-CREATE TRIGGER immutable_wallet_change_version BEFORE DELETE OR UPDATE ON finance.synthetic_customer_wallet_versions FOR EACH ROW EXECUTE FUNCTION finance.preserve_synthetic_wallet_change();
+CREATE TRIGGER immutable_wallet_version BEFORE DELETE OR UPDATE ON finance.synthetic_wallet_versions FOR EACH ROW EXECUTE FUNCTION finance.preserve_synthetic_wallet_change();
+
+CREATE TRIGGER preserve_wallet_binding BEFORE DELETE OR UPDATE ON finance.synthetic_wallet_bindings FOR EACH ROW EXECUTE FUNCTION finance.preserve_synthetic_wallet_change();
 
 CREATE TRIGGER preserve_captain_earnings BEFORE DELETE OR UPDATE ON finance.synthetic_captain_earnings FOR EACH ROW EXECUTE FUNCTION finance.preserve_agreement_evidence();
 
@@ -30,27 +32,9 @@ CREATE TRIGGER preserve_captain_pay_assignment BEFORE DELETE OR UPDATE ON financ
 
 CREATE TRIGGER preserve_captain_pay_policy BEFORE DELETE OR UPDATE ON finance.synthetic_captain_pay_policies FOR EACH ROW EXECUTE FUNCTION finance.preserve_agreement_evidence();
 
-CREATE TRIGGER preserve_captain_wallet_binding BEFORE DELETE OR UPDATE ON finance.synthetic_captain_wallet_bindings FOR EACH ROW EXECUTE FUNCTION finance.preserve_synthetic_wallet_change();
-
-CREATE TRIGGER preserve_captain_wallet_decision BEFORE DELETE OR UPDATE ON finance.synthetic_captain_wallet_change_decisions FOR EACH ROW EXECUTE FUNCTION finance.preserve_synthetic_wallet_change();
-
-CREATE TRIGGER preserve_captain_wallet_request BEFORE DELETE OR UPDATE ON finance.synthetic_captain_wallet_change_requests FOR EACH ROW EXECUTE FUNCTION finance.preserve_synthetic_wallet_change();
-
-CREATE TRIGGER preserve_captain_wallet_version BEFORE DELETE OR UPDATE ON finance.synthetic_captain_wallet_versions FOR EACH ROW EXECUTE FUNCTION finance.preserve_synthetic_wallet_change();
-
 CREATE TRIGGER preserve_cod_source_allocation BEFORE DELETE OR UPDATE ON finance.cod_source_allocations FOR EACH ROW EXECUTE FUNCTION finance.preserve_agreement_evidence();
 
-CREATE TRIGGER preserve_customer_wallet_owner BEFORE DELETE OR UPDATE ON finance.synthetic_customer_wallet_bindings FOR EACH ROW EXECUTE FUNCTION finance.preserve_synthetic_wallet_change();
-
 CREATE TRIGGER preserve_inspected_wallet_refund BEFORE DELETE OR UPDATE ON finance.inspected_wallet_refunds FOR EACH ROW EXECUTE FUNCTION finance.preserve_agreement_evidence();
-
-CREATE TRIGGER preserve_merchant_wallet_binding BEFORE DELETE OR UPDATE ON finance.synthetic_merchant_wallet_bindings FOR EACH ROW EXECUTE FUNCTION finance.preserve_synthetic_wallet_change();
-
-CREATE TRIGGER preserve_merchant_wallet_decision BEFORE DELETE OR UPDATE ON finance.synthetic_merchant_wallet_change_decisions FOR EACH ROW EXECUTE FUNCTION finance.preserve_synthetic_wallet_change();
-
-CREATE TRIGGER preserve_merchant_wallet_request BEFORE DELETE OR UPDATE ON finance.synthetic_merchant_wallet_change_requests FOR EACH ROW EXECUTE FUNCTION finance.preserve_synthetic_wallet_change();
-
-CREATE TRIGGER preserve_merchant_wallet_version BEFORE DELETE OR UPDATE ON finance.synthetic_merchant_wallet_versions FOR EACH ROW EXECUTE FUNCTION finance.preserve_synthetic_wallet_change();
 
 CREATE TRIGGER preserve_partial_inspected_wallet_refund BEFORE DELETE OR UPDATE ON finance.partial_inspected_wallet_refunds FOR EACH ROW EXECUTE FUNCTION finance.preserve_agreement_evidence();
 
@@ -62,34 +46,6 @@ CREATE TRIGGER preserve_synthetic_payout_result BEFORE DELETE OR UPDATE ON finan
 
 CREATE TRIGGER preserve_synthetic_payout_review BEFORE DELETE OR UPDATE ON finance.synthetic_payout_reviews FOR EACH ROW EXECUTE FUNCTION finance.preserve_synthetic_wallet_change();
 
-CREATE TRIGGER preserve_synthetic_proof_id BEFORE DELETE OR UPDATE ON finance.synthetic_wallet_proof_ids FOR EACH ROW EXECUTE FUNCTION finance.preserve_synthetic_wallet_change();
-
-CREATE TRIGGER preserve_synthetic_request_id BEFORE DELETE OR UPDATE ON finance.synthetic_wallet_request_ids FOR EACH ROW EXECUTE FUNCTION finance.preserve_synthetic_wallet_change();
-
-CREATE TRIGGER preserve_synthetic_wallet_owner BEFORE DELETE OR UPDATE ON finance.synthetic_wallet_owners FOR EACH ROW EXECUTE FUNCTION finance.preserve_synthetic_wallet_change();
-
-CREATE TRIGGER register_captain_wallet_owner BEFORE INSERT ON finance.synthetic_captain_wallet_bindings FOR EACH ROW EXECUTE FUNCTION finance.register_synthetic_wallet_owner('captain');
-
-CREATE TRIGGER register_captain_wallet_proof BEFORE INSERT ON finance.synthetic_captain_wallet_change_decisions FOR EACH ROW EXECUTE FUNCTION finance.register_synthetic_wallet_proof();
-
-CREATE TRIGGER register_captain_wallet_request BEFORE INSERT ON finance.synthetic_captain_wallet_change_requests FOR EACH ROW EXECUTE FUNCTION finance.register_captain_wallet_request();
-
-CREATE TRIGGER register_customer_wallet_owner BEFORE INSERT ON finance.synthetic_customer_wallet_bindings FOR EACH ROW EXECUTE FUNCTION finance.register_synthetic_wallet_owner('customer');
-
-CREATE TRIGGER register_customer_wallet_proof BEFORE INSERT ON finance.synthetic_wallet_change_decisions FOR EACH ROW EXECUTE FUNCTION finance.register_synthetic_wallet_proof();
-
-CREATE TRIGGER register_customer_wallet_request BEFORE INSERT ON finance.synthetic_wallet_change_requests FOR EACH ROW EXECUTE FUNCTION finance.register_synthetic_wallet_request('customer');
-
-CREATE TRIGGER register_merchant_wallet_owner BEFORE INSERT ON finance.synthetic_merchant_wallet_bindings FOR EACH ROW EXECUTE FUNCTION finance.register_synthetic_wallet_owner('merchant');
-
-CREATE TRIGGER register_merchant_wallet_proof BEFORE INSERT ON finance.synthetic_merchant_wallet_change_decisions FOR EACH ROW EXECUTE FUNCTION finance.register_synthetic_wallet_proof();
-
-CREATE TRIGGER register_merchant_wallet_request BEFORE INSERT ON finance.synthetic_merchant_wallet_change_requests FOR EACH ROW EXECUTE FUNCTION finance.register_synthetic_wallet_request('merchant');
-
 CREATE TRIGGER track_captain_coverage_total AFTER INSERT OR DELETE OR UPDATE ON finance.accounts FOR EACH ROW EXECUTE FUNCTION finance.track_captain_coverage_total();
 
-CREATE TRIGGER zz_check_captain_wallet_proof_freshness BEFORE INSERT ON finance.synthetic_captain_wallet_change_decisions FOR EACH ROW EXECUTE FUNCTION finance.check_synthetic_wallet_proof_freshness();
-
-CREATE TRIGGER zz_check_customer_wallet_proof_freshness BEFORE INSERT ON finance.synthetic_wallet_change_decisions FOR EACH ROW EXECUTE FUNCTION finance.check_synthetic_wallet_proof_freshness();
-
-CREATE TRIGGER zz_check_merchant_wallet_proof_freshness BEFORE INSERT ON finance.synthetic_merchant_wallet_change_decisions FOR EACH ROW EXECUTE FUNCTION finance.check_synthetic_wallet_proof_freshness();
+CREATE TRIGGER zz_check_wallet_proof_freshness BEFORE INSERT ON finance.synthetic_wallet_change_decisions FOR EACH ROW EXECUTE FUNCTION finance.check_synthetic_wallet_proof_freshness();

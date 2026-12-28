@@ -93,8 +93,8 @@ BEGIN
       RAISE EXCEPTION 'payout request unavailable' USING ERRCODE='42501'; END IF;
     RAISE EXCEPTION 'payout request canceled' USING ERRCODE='23505';
   END IF;
-  SELECT w.version,w.wallet_ref INTO v,wallet FROM finance.synthetic_captain_wallet_versions w
-    WHERE w.person_id=actor AND w.provider=$3 ORDER BY w.version DESC LIMIT 1;
+  SELECT w.version,w.wallet_ref INTO v,wallet FROM finance.synthetic_wallet_versions w
+    WHERE w.role='captain' AND w.person_id=actor AND w.provider=$3 ORDER BY w.version DESC LIMIT 1;
   IF NOT FOUND THEN RAISE EXCEPTION 'approved captain wallet required' USING ERRCODE='22023'; END IF;
   IF v<>$6 THEN RAISE EXCEPTION 'captain wallet version changed' USING ERRCODE='23505'; END IF;
   entry:=finance.payout_post($2,'captain',actor,$4,$5,'hold');
@@ -136,8 +136,8 @@ BEGIN
       RAISE EXCEPTION 'payout request unavailable' USING ERRCODE='42501'; END IF;
     RAISE EXCEPTION 'payout request canceled' USING ERRCODE='23505';
   END IF;
-  SELECT v.version,v.wallet_ref INTO version_id,wallet FROM finance.synthetic_merchant_wallet_versions v
-    WHERE v.merchant_id=actor.merchant_id AND v.person_id=actor.person_id AND v.provider=$3
+  SELECT v.version,v.wallet_ref INTO version_id,wallet FROM finance.synthetic_wallet_versions v
+    WHERE v.role='merchant' AND v.merchant_id=actor.merchant_id AND v.person_id=actor.person_id AND v.provider=$3
     ORDER BY v.version DESC LIMIT 1;
   IF NOT FOUND THEN RAISE EXCEPTION 'approved merchant wallet required' USING ERRCODE='22023'; END IF;
   IF version_id<>$6 THEN RAISE EXCEPTION 'merchant wallet version changed' USING ERRCODE='23505'; END IF;

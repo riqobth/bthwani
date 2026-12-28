@@ -74,14 +74,14 @@ BEGIN
     END IF;
     -- Serialize an original provider reference before looking up its immutable intent.
     PERFORM pg_advisory_xact_lock(hashtextextended('finance:synthetic:'||p_provider||':'||p_transfer::text,0));
-    SELECT b.person_id INTO target FROM finance.synthetic_customer_wallet_bindings b
-    WHERE b.provider=p_provider AND b.wallet_ref=p_wallet;
+    SELECT b.person_id INTO target FROM finance.synthetic_wallet_bindings b
+    WHERE b.role='customer' AND b.provider=p_provider AND b.wallet_ref=p_wallet;
     IF NOT FOUND THEN RAISE EXCEPTION 'unbound synthetic wallet' USING ERRCODE='22023'; END IF;
     PERFORM 1 FROM identity.people WHERE id=target FOR UPDATE;
     -- Recheck the immutable binding after locking the person. All wallet
     -- changes and new transfers serialize on this person.
-    PERFORM 1 FROM finance.synthetic_customer_wallet_bindings b
-      WHERE b.provider=p_provider AND b.wallet_ref=p_wallet AND b.person_id=target FOR SHARE;
+    PERFORM 1 FROM finance.synthetic_wallet_bindings b
+      WHERE b.role='customer' AND b.provider=p_provider AND b.wallet_ref=p_wallet AND b.person_id=target FOR SHARE;
     IF NOT FOUND THEN RAISE EXCEPTION 'wallet binding changed' USING ERRCODE='23505'; END IF;
     SELECT t.* INTO row_data FROM finance.synthetic_topups t
     WHERE t.provider=p_provider AND t.transfer_ref=p_transfer FOR UPDATE;
@@ -99,12 +99,12 @@ BEGIN
     ELSE
         -- Once a replacement is approved, new transfers must use the latest
         -- wallet. Previously recorded transfers retain their original owner.
-        IF EXISTS (SELECT FROM finance.synthetic_customer_wallet_versions v
-          WHERE v.person_id=target AND v.provider=p_provider)
-          AND NOT EXISTS (SELECT FROM finance.synthetic_customer_wallet_versions v
-            WHERE v.person_id=target AND v.provider=p_provider AND v.wallet_ref=p_wallet
-              AND v.version=(SELECT max(x.version) FROM finance.synthetic_customer_wallet_versions x
-                WHERE x.person_id=target AND x.provider=p_provider)) THEN
+        IF EXISTS (SELECT FROM finance.synthetic_wallet_versions v
+          WHERE v.role='customer' AND v.person_id=target AND v.provider=p_provider)
+          AND NOT EXISTS (SELECT FROM finance.synthetic_wallet_versions v
+            WHERE v.role='customer' AND v.person_id=target AND v.provider=p_provider AND v.wallet_ref=p_wallet
+              AND v.version=(SELECT max(x.version) FROM finance.synthetic_wallet_versions x
+                WHERE x.role='customer' AND x.person_id=target AND x.provider=p_provider)) THEN
             RAISE EXCEPTION 'retired wallet cannot receive new transfers' USING ERRCODE='23505';
         END IF;
         INSERT INTO finance.synthetic_topups(provider,transfer_ref,wallet_ref,person_id,currency,gross,fee,net,status)

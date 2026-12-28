@@ -34,7 +34,7 @@ CREATE FUNCTION finance.request_captain_synthetic_wallet_change(subject uuid, re
     AS $_$
 DECLARE
     actor bigint;
-    existing finance.synthetic_captain_wallet_change_requests%ROWTYPE;
+    existing finance.synthetic_wallet_change_requests%ROWTYPE;
     current_version bigint;
     current_wallet uuid;
 BEGIN
@@ -44,9 +44,9 @@ BEGIN
        OR $4='00000000-0000-0000-0000-000000000000' THEN
       RAISE EXCEPTION 'invalid wallet change' USING ERRCODE='22023';
     END IF;
-    SELECT r.* INTO existing FROM finance.synthetic_captain_wallet_change_requests r WHERE r.request_id=$2;
+    SELECT r.* INTO existing FROM finance.synthetic_wallet_change_requests r WHERE r.request_id=$2;
     IF FOUND THEN
-      IF existing.subject<>$1 OR existing.person_id<>actor THEN
+      IF existing.role<>'captain' OR existing.subject<>$1 OR existing.person_id<>actor THEN
         RAISE EXCEPTION 'request unavailable' USING ERRCODE='42501';
       END IF;
       IF existing.provider<>$3 OR existing.wallet_ref<>$4 THEN
@@ -54,19 +54,19 @@ BEGIN
       END IF;
       RETURN finance.synthetic_captain_wallet_change_json($2);
     END IF;
-    IF EXISTS (SELECT FROM finance.synthetic_captain_wallet_change_requests r
-      WHERE r.person_id=actor AND r.provider=$3 AND NOT EXISTS
-       (SELECT FROM finance.synthetic_captain_wallet_change_decisions d WHERE d.request_id=r.request_id)) THEN
+    IF EXISTS (SELECT FROM finance.synthetic_wallet_change_requests r
+      WHERE r.role='captain' AND r.person_id=actor AND r.provider=$3 AND NOT EXISTS
+       (SELECT FROM finance.synthetic_wallet_change_decisions d WHERE d.request_id=r.request_id)) THEN
       RAISE EXCEPTION 'wallet change already pending' USING ERRCODE='23505';
     END IF;
     SELECT v.version,v.wallet_ref INTO current_version,current_wallet
-      FROM finance.synthetic_captain_wallet_versions v
-      WHERE v.person_id=actor AND v.provider=$3 ORDER BY v.version DESC LIMIT 1;
+      FROM finance.synthetic_wallet_versions v
+      WHERE v.role='captain' AND v.person_id=actor AND v.provider=$3 ORDER BY v.version DESC LIMIT 1;
     IF NOT FOUND THEN RAISE EXCEPTION 'verified initial wallet required' USING ERRCODE='22023'; END IF;
     IF current_wallet=$4 THEN RAISE EXCEPTION 'wallet already active' USING ERRCODE='23505'; END IF;
-    INSERT INTO finance.synthetic_captain_wallet_change_requests
-      (request_id,subject,person_id,provider,wallet_ref,expected_version)
-      VALUES($2,$1,actor,$3,$4,current_version);
+    INSERT INTO finance.synthetic_wallet_change_requests
+      (request_id,role,subject,person_id,provider,wallet_ref,expected_version)
+      VALUES($2,'captain',$1,actor,$3,$4,current_version);
     RETURN finance.synthetic_captain_wallet_change_json($2);
 END;
 $_$;
@@ -81,7 +81,7 @@ CREATE FUNCTION finance.request_merchant_synthetic_wallet_change(subject uuid, r
     AS $_$
 DECLARE
     actor record;
-    existing finance.synthetic_merchant_wallet_change_requests%ROWTYPE;
+    existing finance.synthetic_wallet_change_requests%ROWTYPE;
     current_version bigint;
     current_wallet uuid;
 BEGIN
@@ -91,9 +91,9 @@ BEGIN
        OR $4='00000000-0000-0000-0000-000000000000' THEN
       RAISE EXCEPTION 'invalid wallet change' USING ERRCODE='22023';
     END IF;
-    SELECT r.* INTO existing FROM finance.synthetic_merchant_wallet_change_requests r WHERE r.request_id=$2;
+    SELECT r.* INTO existing FROM finance.synthetic_wallet_change_requests r WHERE r.request_id=$2;
     IF FOUND THEN
-      IF existing.subject<>$1 OR existing.person_id<>actor.person_id OR existing.merchant_id<>actor.merchant_id THEN
+      IF existing.role<>'merchant' OR existing.subject<>$1 OR existing.person_id<>actor.person_id OR existing.merchant_id<>actor.merchant_id THEN
         RAISE EXCEPTION 'request unavailable' USING ERRCODE='42501';
       END IF;
       IF existing.provider<>$3 OR existing.wallet_ref<>$4 THEN
@@ -101,20 +101,20 @@ BEGIN
       END IF;
       RETURN finance.synthetic_merchant_wallet_change_json($2);
     END IF;
-    IF EXISTS (SELECT FROM finance.synthetic_merchant_wallet_change_requests r
-      WHERE r.merchant_id=actor.merchant_id AND r.provider=$3 AND NOT EXISTS
-       (SELECT FROM finance.synthetic_merchant_wallet_change_decisions d WHERE d.request_id=r.request_id)) THEN
+    IF EXISTS (SELECT FROM finance.synthetic_wallet_change_requests r
+      WHERE r.role='merchant' AND r.merchant_id=actor.merchant_id AND r.provider=$3 AND NOT EXISTS
+       (SELECT FROM finance.synthetic_wallet_change_decisions d WHERE d.request_id=r.request_id)) THEN
       RAISE EXCEPTION 'wallet change already pending' USING ERRCODE='23505';
     END IF;
     SELECT v.version,v.wallet_ref INTO current_version,current_wallet
-      FROM finance.synthetic_merchant_wallet_versions v
-      WHERE v.merchant_id=actor.merchant_id AND v.person_id=actor.person_id AND v.provider=$3
+      FROM finance.synthetic_wallet_versions v
+      WHERE v.role='merchant' AND v.merchant_id=actor.merchant_id AND v.person_id=actor.person_id AND v.provider=$3
       ORDER BY v.version DESC LIMIT 1;
     IF NOT FOUND THEN RAISE EXCEPTION 'verified initial wallet required' USING ERRCODE='22023'; END IF;
     IF current_wallet=$4 THEN RAISE EXCEPTION 'wallet already active' USING ERRCODE='23505'; END IF;
-    INSERT INTO finance.synthetic_merchant_wallet_change_requests
-      (request_id,subject,person_id,merchant_id,provider,wallet_ref,expected_version)
-      VALUES($2,$1,actor.person_id,actor.merchant_id,$3,$4,current_version);
+    INSERT INTO finance.synthetic_wallet_change_requests
+      (request_id,role,subject,person_id,merchant_id,provider,wallet_ref,expected_version)
+      VALUES($2,'merchant',$1,actor.person_id,actor.merchant_id,$3,$4,current_version);
     RETURN finance.synthetic_merchant_wallet_change_json($2);
 END;
 $_$;
@@ -142,7 +142,7 @@ BEGIN
     PERFORM 1 FROM identity.people WHERE id=actor FOR UPDATE;
     SELECT r.* INTO existing FROM finance.synthetic_wallet_change_requests r WHERE r.request_id=$2;
     IF FOUND THEN
-        IF existing.subject<>$1 OR existing.person_id<>actor THEN
+        IF existing.role<>'customer' OR existing.subject<>$1 OR existing.person_id<>actor THEN
             RAISE EXCEPTION 'request unavailable' USING ERRCODE='42501';
         END IF;
         IF existing.provider<>$3 OR existing.wallet_ref<>$4 THEN
@@ -150,24 +150,22 @@ BEGIN
         END IF;
         RETURN finance.synthetic_wallet_change_json($2);
     END IF;
-    -- Only one unresolved change per person/provider. The person lock also
-    -- serializes review, so a committed decision releases the next request.
     IF EXISTS (SELECT FROM finance.synthetic_wallet_change_requests r
-      WHERE r.person_id=actor AND r.provider=$3 AND NOT EXISTS
+      WHERE r.role='customer' AND r.person_id=actor AND r.provider=$3 AND NOT EXISTS
         (SELECT FROM finance.synthetic_wallet_change_decisions d WHERE d.request_id=r.request_id)) THEN
         RAISE EXCEPTION 'wallet change already pending' USING ERRCODE='23505';
     END IF;
-    IF NOT EXISTS (SELECT FROM finance.synthetic_customer_wallet_bindings b WHERE b.person_id=actor AND b.provider=$3) THEN
+    IF NOT EXISTS (SELECT FROM finance.synthetic_wallet_bindings b WHERE b.role='customer' AND b.person_id=actor AND b.provider=$3) THEN
         RAISE EXCEPTION 'no approved wallet for provider' USING ERRCODE='22023';
     END IF;
-    SELECT coalesce(max(v.version),0) INTO current_version FROM finance.synthetic_customer_wallet_versions v
-      WHERE v.person_id=actor AND v.provider=$3;
-    IF current_version>0 AND EXISTS (SELECT FROM finance.synthetic_customer_wallet_versions v
-      WHERE v.person_id=actor AND v.provider=$3 AND v.version=current_version AND v.wallet_ref=$4) THEN
+    SELECT coalesce(max(v.version),0) INTO current_version FROM finance.synthetic_wallet_versions v
+      WHERE v.role='customer' AND v.person_id=actor AND v.provider=$3;
+    IF current_version>0 AND EXISTS (SELECT FROM finance.synthetic_wallet_versions v
+      WHERE v.role='customer' AND v.person_id=actor AND v.provider=$3 AND v.version=current_version AND v.wallet_ref=$4) THEN
         RAISE EXCEPTION 'wallet already active' USING ERRCODE='23505';
     END IF;
-    INSERT INTO finance.synthetic_wallet_change_requests(request_id,subject,person_id,provider,wallet_ref,expected_version)
-      VALUES($2,$1,actor,$3,$4,current_version);
+    INSERT INTO finance.synthetic_wallet_change_requests(request_id,role,subject,person_id,provider,wallet_ref,expected_version)
+      VALUES($2,'customer',$1,actor,$3,$4,current_version);
     RETURN finance.synthetic_wallet_change_json($2);
 END;
 $_$;
