@@ -278,3 +278,17 @@ export type {
   OperatorPeakAssignInput,
   OperatorPeakAssignResult,
 } from './domains/fulfillment/peak-dispatch';
+
+export {
+  validGeoPoint,
+  validGeofenceInput,
+  parseServiceAreaGeofence,
+  parseDeliveryZoneResolution,
+} from './domains/geography/geofences';
+export type {
+  GeoPoint,
+  ServiceAreaGeofence,
+  SetServiceAreaGeofenceInput,
+  ResolvedDeliveryZone,
+  DeliveryZoneResolution,
+} from './domains/geography/geofences';

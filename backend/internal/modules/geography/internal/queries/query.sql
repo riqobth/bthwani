@@ -84,3 +84,27 @@ SELECT geography.set_city_operating_hours(
     sqlc.arg(schedule_enabled)::boolean, sqlc.arg(weekly_hours)::jsonb,
     sqlc.narg(expected_revision)::bigint
 )::bigint AS revision;
+
+-- name: ListServiceAreaGeofences :one
+SELECT geography.list_service_area_geofences(sqlc.arg(subject)::uuid)::jsonb AS result;
+
+-- name: SetServiceAreaGeofence :one
+SELECT geography.set_service_area_geofence(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(target_area)::bigint,
+    sqlc.arg(geometry_kind)::text,
+    sqlc.narg(center_lat)::double precision,
+    sqlc.narg(center_lng)::double precision,
+    sqlc.narg(radius_meters)::integer,
+    sqlc.narg(polygon_points)::jsonb,
+    sqlc.arg(base_fee_minor)::bigint,
+    sqlc.arg(currency)::text,
+    sqlc.narg(expected_revision)::bigint
+)::jsonb AS result;
+
+-- name: ResolveDeliveryZone :one
+SELECT geography.resolve_delivery_zone(
+    sqlc.arg(latitude)::double precision,
+    sqlc.arg(longitude)::double precision,
+    sqlc.narg(filter_city_id)::bigint
+)::jsonb AS result;

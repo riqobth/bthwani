@@ -20,6 +20,7 @@ validateCreateAddressInput,
 validateUpdateAddressInput,
 } from "../geography/geography-validation";
 import { parseAddressBell } from "../geography/address-bell-validation";
+import { geofenceOperations } from "../geography/geofences";
 import { record,storeId,trimmedText } from "../../validation/primitives";
 import { parsePublished } from "../merchants/stores-validation";
 import { validStoreRatingBreakdown } from "./store-rating-validation";
@@ -209,6 +210,7 @@ export function discoveryOperations(context: ClientContext) {
           throw new ServiceError(503);
         return { store, offers };
       }),
+    ...geofenceOperations(context),
     listActiveServiceAreas: () =>
       bounded(async (signal) => {
         const r = await api.GET("/public/service-areas", { signal });

@@ -7284,6 +7284,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operator/service-areas/geofences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListServiceAreaGeofences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/service-areas/{id}/geofence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetServiceAreaGeofence"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/service-areas/resolve-zone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ResolveDeliveryZone"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -13624,6 +13672,68 @@ export interface components {
             stage: "assigned" | "authorized" | "picked_up" | "delivered";
             peakOverride: boolean;
             activeDeliveries: number;
+        };
+        GeoPoint: {
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
+        };
+        ServiceAreaGeofence: {
+            /** Format: int64 */
+            serviceAreaId: number;
+            /** Format: int64 */
+            cityId: number;
+            cityName: string;
+            serviceAreaName: string;
+            /** @enum {string} */
+            geometryKind: "circle" | "polygon";
+            /** Format: double */
+            centerLat?: number;
+            /** Format: double */
+            centerLng?: number;
+            radiusMeters?: number;
+            polygonPoints?: components["schemas"]["GeoPoint"][];
+            /** Format: int64 */
+            baseFeeMinor: number;
+            currency: string;
+            revision: string;
+        };
+        SetServiceAreaGeofenceInput: {
+            /** @enum {string} */
+            geometryKind: "circle" | "polygon";
+            /** Format: double */
+            centerLat?: number;
+            /** Format: double */
+            centerLng?: number;
+            radiusMeters?: number;
+            polygonPoints?: components["schemas"]["GeoPoint"][];
+            /** Format: int64 */
+            baseFeeMinor: number;
+            currency: string;
+            expectedRevision?: string;
+        };
+        ResolvedDeliveryZone: {
+            /** Format: int64 */
+            serviceAreaId: number;
+            /** Format: int64 */
+            cityId: number;
+            cityName: string;
+            serviceAreaName: string;
+            /** @enum {string} */
+            geometryKind: "circle" | "polygon";
+            /** Format: int64 */
+            baseFeeMinor: number;
+            currency: string;
+            revision: string;
+        };
+        DeliveryZoneResolution: {
+            matched: boolean;
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+            zones: components["schemas"]["ResolvedDeliveryZone"][];
         };
     };
     responses: never;
@@ -51717,6 +51827,189 @@ export interface operations {
             };
             /** @description Captain pay policy required */
             422: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListServiceAreaGeofences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Service area geofences and base delivery fees */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceAreaGeofence"][];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    SetServiceAreaGeofence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetServiceAreaGeofenceInput"];
+            };
+        };
+        responses: {
+            /** @description Updated service area geofence */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceAreaGeofence"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service area not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ResolveDeliveryZone: {
+        parameters: {
+            query: {
+                lat: number;
+                lng: number;
+                cityId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resolved active delivery zones containing the coordinate */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryZoneResolution"];
+                };
+            };
+            /** @description Invalid coordinates */
+            400: {
                 headers: {
                     "Cache-Control"?: "no-store";
                     [name: string]: unknown;

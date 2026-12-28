@@ -315,6 +315,17 @@ func (q *Queries) ListOperatorServiceAreas(ctx context.Context) ([]GeographyOper
 	return items, nil
 }
 
+const listServiceAreaGeofences = `-- name: ListServiceAreaGeofences :one
+SELECT geography.list_service_area_geofences($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) ListServiceAreaGeofences(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listServiceAreaGeofences, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readCityOperatingHours = `-- name: ReadCityOperatingHours :one
 SELECT city_id, country_code, city_name, schedule_enabled, open_now, weekly_hours, revision
 FROM geography.public_city_operating_hours
@@ -388,6 +399,27 @@ func (q *Queries) ReadOperatorServiceArea(ctx context.Context, serviceAreaID int
 	return i, err
 }
 
+const resolveDeliveryZone = `-- name: ResolveDeliveryZone :one
+SELECT geography.resolve_delivery_zone(
+    $1::double precision,
+    $2::double precision,
+    $3::bigint
+)::jsonb AS result
+`
+
+type ResolveDeliveryZoneParams struct {
+	Latitude     float64
+	Longitude    float64
+	FilterCityID pgtype.Int8
+}
+
+func (q *Queries) ResolveDeliveryZone(ctx context.Context, arg ResolveDeliveryZoneParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, resolveDeliveryZone, arg.Latitude, arg.Longitude, arg.FilterCityID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const setCityOperatingHours = `-- name: SetCityOperatingHours :one
 SELECT geography.set_city_operating_hours(
     $1::uuid, $2::bigint,
@@ -415,6 +447,52 @@ func (q *Queries) SetCityOperatingHours(ctx context.Context, arg SetCityOperatin
 	var revision int64
 	err := row.Scan(&revision)
 	return revision, err
+}
+
+const setServiceAreaGeofence = `-- name: SetServiceAreaGeofence :one
+SELECT geography.set_service_area_geofence(
+    $1::uuid,
+    $2::bigint,
+    $3::text,
+    $4::double precision,
+    $5::double precision,
+    $6::integer,
+    $7::jsonb,
+    $8::bigint,
+    $9::text,
+    $10::bigint
+)::jsonb AS result
+`
+
+type SetServiceAreaGeofenceParams struct {
+	Subject          pgtype.UUID
+	TargetArea       int64
+	GeometryKind     string
+	CenterLat        pgtype.Float8
+	CenterLng        pgtype.Float8
+	RadiusMeters     pgtype.Int4
+	PolygonPoints    []byte
+	BaseFeeMinor     int64
+	Currency         string
+	ExpectedRevision pgtype.Int8
+}
+
+func (q *Queries) SetServiceAreaGeofence(ctx context.Context, arg SetServiceAreaGeofenceParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, setServiceAreaGeofence,
+		arg.Subject,
+		arg.TargetArea,
+		arg.GeometryKind,
+		arg.CenterLat,
+		arg.CenterLng,
+		arg.RadiusMeters,
+		arg.PolygonPoints,
+		arg.BaseFeeMinor,
+		arg.Currency,
+		arg.ExpectedRevision,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const updateCity = `-- name: UpdateCity :one

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Card, Form, Input, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { ServiceError, type CityOperatingHours, type OperatorServiceArea, type Session, type WeeklyHours } from '@bthwani/api-client';
+import { ServiceError, type CityOperatingHours, type OperatorServiceArea, type ServiceAreaGeofence, type Session, type WeeklyHours, formatMoney } from '@bthwani/api-client';
 import type { productClient } from '@bthwani/api-client';
 import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
+import { GeofenceEditorModal } from './GeofenceEditorModal';
 
 const Body = Typography.Text;
 
@@ -13,6 +14,8 @@ export function ServiceAreaPanel({ client, session, onUnauthorized, onForbidden 
   const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [rows, setRows] = useState<OperatorServiceArea[]>([]);
   const [cityHours, setCityHours] = useState<CityOperatingHours[]>([]);
+  const [geofences, setGeofences] = useState<ServiceAreaGeofence[]>([]);
+  const [geofenceTarget, setGeofenceTarget] = useState<{ serviceAreaId: number; cityId: number; cityName: string; serviceAreaName: string } | null>(null);
   const [hoursModal, setHoursModal] = useState<CityOperatingHours | null>(null);
   const [hoursEnabled, setHoursEnabled] = useState(false);
   const [weekdayOpen, setWeekdayOpen] = useState('07:30');
@@ -36,11 +39,12 @@ export function ServiceAreaPanel({ client, session, onUnauthorized, onForbidden 
     const stillCurrent = () => readScope.current === scope && scope.sequence === sequence;
     setLoading(true); setError(null);
     try {
-      const [next, hours] = await Promise.all([
+      const [next, hours, zones] = await Promise.all([
         client.operatorServiceAreas(session),
         client.listCityOperatingHours().catch(() => [] as CityOperatingHours[]),
+        client.listServiceAreaGeofences(session).catch(() => [] as ServiceAreaGeofence[]),
       ]);
-      if (stillCurrent()) { setRows(next); setCityHours(hours); }
+      if (stillCurrent()) { setRows(next); setCityHours(hours); setGeofences(zones); }
     } catch (e) {
       if (!stillCurrent()) return;
       if (e instanceof ServiceError && (e.status === 401 || e.status === 403)) {
@@ -164,7 +168,18 @@ export function ServiceAreaPanel({ client, session, onUnauthorized, onForbidden 
       return <Space wrap><Body>{name}</Body><Tag color={row.cityActive ? 'success' : 'default'}>{row.cityActive ? 'نشطة' : 'موقوفة'}</Tag>{hours?.scheduleEnabled ? <Tag color={hours.openNow ? 'success' : 'warning'}>{hours.openNow ? 'مفتوح الآن' : 'مغلق الآن'}</Tag> : null}{isFirst ? geographyToggle('city',row) : null}{isFirst ? <Button size="small" onClick={() => openCityHours(row)}>دوام المدينة</Button> : null}</Space>;
     } },
     { title: 'منطقة الخدمة', dataIndex: 'serviceAreaName', render: (name: string | null, row) => name == null ? <Body type="secondary">لا توجد مناطق بعد</Body> : <Space><Body>{name}</Body><Tag color={row.serviceAreaActive ? 'success' : 'default'}>{row.serviceAreaActive ? 'نشطة' : 'موقوفة'}</Tag></Space> },
-    { title: 'الإجراء', key: 'action', render: (_, row) => row.serviceAreaId && row.serviceAreaName != null && row.serviceAreaActive != null ? geographyToggle('area',row) : null },
+    { title: 'السياج والأجر', key: 'geofence', render: (_, row) => {
+      if (!row.serviceAreaId) return null;
+      const gf = geofences.find((g) => g.serviceAreaId === row.serviceAreaId);
+      if (!gf) return <Tag color="default">نص فقط</Tag>;
+      return <Space wrap size="small"><Tag color="processing">{gf.geometryKind === 'circle' ? `دائرة ${gf.radiusMeters}م` : `مضلع (${gf.polygonPoints?.length ?? 0})`}</Tag><Body>{formatMoney(gf.baseFeeMinor, gf.currency)}</Body></Space>;
+    } },
+    { title: 'الإجراء', key: 'action', render: (_, row) => {
+      const areaId = row.serviceAreaId;
+      const areaName = row.serviceAreaName;
+      if (!areaId || areaName == null || row.serviceAreaActive == null) return null;
+      return <Space wrap size="small">{geographyToggle('area',row)}<Button size="small" onClick={() => setGeofenceTarget({ serviceAreaId: areaId, cityId: row.cityId, cityName: row.cityName, serviceAreaName: areaName })}>السياج والأجر</Button></Space>;
+    } },
   ];
 
   return <div style={{display:"flex",flexDirection:"column",gap:20,minWidth:0}}>
@@ -203,5 +218,18 @@ export function ServiceAreaPanel({ client, session, onUnauthorized, onForbidden 
         </Space>
       </Space>
     </Modal>
+    {geofenceTarget ? (
+      <GeofenceEditorModal
+        key={`${geofenceTarget.serviceAreaId}:${geofences.find((g) => g.serviceAreaId === geofenceTarget.serviceAreaId)?.revision ?? 'new'}`}
+        client={client}
+        session={session}
+        target={geofenceTarget}
+        existing={geofences.find((g) => g.serviceAreaId === geofenceTarget.serviceAreaId) ?? null}
+        onSaved={() => { setGeofenceTarget(null); void load(); }}
+        onClose={() => setGeofenceTarget(null)}
+        onUnauthorized={onUnauthorized}
+        onForbidden={onForbidden}
+      />
+    ) : null}
   </div>;
 }

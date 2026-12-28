@@ -427,6 +427,31 @@ def main():
             sql((ROOT / "backend/internal/modules/finance/testdata/accounting_periods_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/demand_heatmap_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/peak_multi_assignment_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/geography/testdata/service_area_geofences_verify.sql").read_text(), "refund_check")
+
+            # Independent connections race to update the same geofence from revision 1.
+            sql("CREATE DATABASE geofence_check TEMPLATE refund_check;")
+            sql(
+                "INSERT INTO identity.people(id) OVERRIDING SYSTEM VALUE VALUES (914001);"
+                "INSERT INTO identity.identity_links(provider_subject, person_id) VALUES ('00000000-0000-4000-8000-000000914001', 914001);"
+                "INSERT INTO operators.operators(id, person_id, state) OVERRIDING SYSTEM VALUE VALUES (914001, 914001, 'active');"
+                "INSERT INTO geography.cities(id, country_code, name, active, revision, created_by) OVERRIDING SYSTEM VALUE VALUES (914010, 'YE', 'RaceCity', true, 1, 914001);"
+                "INSERT INTO geography.service_areas(id, city_id, name, active, revision, created_by) OVERRIDING SYSTEM VALUE VALUES (914011, 914010, 'RaceArea', true, 1, 914001);"
+                "SELECT geography.set_service_area_geofence('00000000-0000-4000-8000-000000914001', 914011, 'circle', 15.35, 44.20, 2000, NULL, 500, 'YER', NULL);",
+                "geofence_check",
+            )
+            def compete_geofence(fee):
+                gf_barrier.wait(timeout=15)
+                return sql(
+                    f"SELECT geography.set_service_area_geofence('00000000-0000-4000-8000-000000914001', 914011, 'circle', 15.35, 44.20, 2000, NULL, {fee}, 'YER', 1);",
+                    "geofence_check",
+                )
+            gf_barrier = Barrier(2)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                gf_results = list(pool.map(compete_geofence, [600, 700]))
+            if sum(1 for r in gf_results if r == "409") != 1 or sum(1 for r in gf_results if r.startswith("{")) != 1:
+                raise RuntimeError(f"Concurrent geofence race failed: {gf_results}")
+            sql("DROP DATABASE geofence_check;")
 
             # Independent connections race for the 3rd and final peak dispatch slot on one Captain.
             sql("CREATE DATABASE peak_dispatch_check TEMPLATE refund_check;")
