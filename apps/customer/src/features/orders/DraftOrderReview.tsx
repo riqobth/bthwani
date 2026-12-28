@@ -293,6 +293,121 @@ function DraftOrderBody({
   );
 }
 
+function GuestDraftOrderPreview({
+  token,
+  onSignIn,
+}: {
+  token: string;
+  onSignIn: () => void;
+}) {
+  const [client] = useState(() =>
+    typeof window !== "undefined"
+      ? productClient(window.location.origin, window.location.origin, "browser")
+      : null,
+  );
+  const [draft, setDraft] = useState<DraftOrder | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!client) return;
+    if (!uuidPattern.test(token)) {
+      setError("رابط مسودة الطلب غير صالح.");
+      setLoading(false);
+      return;
+    }
+    let active = true;
+    setLoading(true);
+    setError(null);
+    void client
+      .getDraftOrderByToken(token)
+      .then((value) => {
+        if (active) setDraft(value);
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (err instanceof ServiceError && err.status === 404) {
+          setError("مسودة الطلب غير موجودة أو انتهى رابطها.");
+        } else {
+          setError("تعذر تحميل مسودة الطلب. أعد المحاولة.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [client, token]);
+
+  return (
+    <Stack gap="md" padding="lg" testID="customer-draft-order-guest-preview">
+      <Card gap="sm">
+        <SectionTitle>مراجعة مسودة الطلب</SectionTitle>
+        <Banner tone="info" role="status">
+          هذه المسودة لا تحجز أي مخزون أو مال قبل موافقتك وتأكيد الطلب.
+        </Banner>
+        {loading ? (
+          <Body color="muted">جارٍ تحميل تفاصيل المسودة…</Body>
+        ) : error ? (
+          <Banner tone="warning" role="alert">
+            {error}
+          </Banner>
+        ) : draft ? (
+          <Stack gap="sm">
+            <Row
+              justifyContent="space-between"
+              alignItems="center"
+              gap="sm"
+              flexWrap="wrap"
+            >
+              <Body emphasis="strong">{draft.storeName}</Body>
+              <Badge tone={statusTone[draft.status]}>
+                {statusLabels[draft.status]}
+              </Badge>
+            </Row>
+            <Body color="muted">
+              {`رقم المسودة #${draft.id} · صالحة حتى ${formatProductDateTime(draft.expiresAt)}`}
+            </Body>
+            {draft.note ? (
+              <Banner tone="info">{`ملاحظة المتجر: ${draft.note}`}</Banner>
+            ) : null}
+            {draft.items.map((item) => (
+              <Row
+                key={item.itemId}
+                justifyContent="space-between"
+                alignItems="center"
+                gap="sm"
+              >
+                <Body>{`${item.title} × ${item.quantity}`}</Body>
+                <Body emphasis="strong">
+                  {formatMoney(item.lineTotalMinor, draft.currency)}
+                </Body>
+              </Row>
+            ))}
+            <Row justifyContent="space-between" alignItems="center" gap="sm">
+              <Body emphasis="strong">الإجمالي الفرعي</Body>
+              <Body emphasis="strong">
+                {formatMoney(draft.subtotalMinor, draft.currency)}
+              </Body>
+            </Row>
+          </Stack>
+        ) : null}
+        <Row gap="sm" flexWrap="wrap">
+          {draft?.status === "open" ? (
+            <Button variant="primary" onPress={onSignIn}>
+              تسجيل الدخول لتأكيد الطلب
+            </Button>
+          ) : null}
+          <Button variant="secondary" onPress={() => router.replace("/")}>
+            تصفح المتاجر
+          </Button>
+        </Row>
+      </Card>
+    </Stack>
+  );
+}
+
 export function DraftOrderReview({
   token,
   onLogout,
@@ -300,6 +415,15 @@ export function DraftOrderReview({
   token: string;
   onLogout: () => void;
 }) {
+  const [authRequested, setAuthRequested] = useState(false);
+  if (!authRequested && typeof window !== "undefined") {
+    return (
+      <GuestDraftOrderPreview
+        token={token}
+        onSignIn={() => setAuthRequested(true)}
+      />
+    );
+  }
   return (
     <DeliveryBoard<null>
       workspacePage

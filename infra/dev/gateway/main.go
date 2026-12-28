@@ -198,9 +198,13 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 	mux.Handle("/mobility/", ap)
 	mux.Handle("/wallet", ap)
 	mux.Handle("/captain/", ap)
+	mux.Handle("/captains/", ap)
 	mux.Handle("/customer/", ap)
 	mux.Handle("/merchant/", ap)
 	mux.Handle("/operator/", ap)
+	mux.Handle("/rides/", ap)
+	mux.Handle("/service-areas/", ap)
+	mux.Handle("/shopping/", ap)
 	mux.Handle("/me", ap)
 	mux.Handle("/me/", ap)
 	mux.Handle("/public/", ap)
@@ -234,6 +238,13 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 	render := func(w http.ResponseWriter, r *http.Request) {
 		renderUI(w, r, false)
 	}
+	mux.HandleFunc("/draft-orders/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && strings.Contains(r.Header.Get("Accept"), "text/html") {
+			render(w, r)
+			return
+		}
+		ap.ServeHTTP(w, r)
+	})
 	if uiMode == "vite" {
 		cleanRoot := ""
 		if repoRoot != "" {

@@ -21,6 +21,7 @@ import {PayoutPanel,captainPayoutWorkflow} from '@bthwani/ui/payout';
 import {CaptainRidesPanel} from '../mobility/CaptainRidesPanel';
 import {CaptainAppealsPanel} from '../support/CaptainAppealsPanel';
 import {CaptainShiftsCard} from '../shifts/CaptainShiftsCard';
+import {LocationFreshnessBanner} from '../shifts/LocationFreshnessBanner';
 import {CaptainShoppingGroups} from '../shopping/CaptainShoppingGroups';
 import {CaptainParcelsPanel} from '../logistics/CaptainParcelsPanel';
 import {VehiclePanel} from '../fleet/VehiclePanel';
@@ -69,6 +70,7 @@ function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:Disp
   ?<AvailabilityControl minutes={minutes} revision={availabilityReady.revision} busy={busy} commit={commit}/>
   :<Card gap="xs"><Body role="alert" color="warning">تعذّر التحقق من حالة التوفر الآن. أعد التحديث قبل تغيير استقبال العروض.</Body></Card>;
  return <Stack gap="lg">
+  <LocationFreshnessBanner client={client} session={session}/>
   {board.tasksState.status==='error'?<Card gap="sm">
    <SectionTitle>المهمة الحالية</SectionTitle>
    <Body role="alert" color="warning">تعذّر تحميل المهام والعروض الآن. اضغط «تحديث الآن» لإعادة المحاولة.</Body>
