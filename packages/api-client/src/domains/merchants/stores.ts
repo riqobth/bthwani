@@ -278,7 +278,6 @@ export function storesOperations(context: ClientContext) {
           headers: headers(s),
           params: {
             path: { id },
-            query: { includeServiceAreas: true, includeDeliverySources: true },
           },
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
@@ -309,7 +308,6 @@ export function storesOperations(context: ClientContext) {
           headers: writeHeaders(s),
           params: {
             path: { id },
-            query: { includeServiceAreas: true, includeDeliverySources: true },
           },
           body: {
             acceptingOrders: body.acceptingOrders,

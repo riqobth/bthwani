@@ -7023,7 +7023,7 @@ export interface components {
         PublishedStore: {
             /**
              * Format: date-time
-             * @description Time of the current Store profile publication. Opt in with includePublicationTime. Older servers omit it.
+             * @description Time of the current Store profile publication.
              */
             publishedAt?: string;
             /** @description Whether the published Store independently permits external search indexing. Present on direct detail reads. */
@@ -7062,7 +7062,7 @@ export interface components {
             };
             /** Format: int64 */
             categoryId: number | null;
-            /** @description Public owner-published Store address point. Opt in with includeDiscoveryLocation. */
+            /** @description Public owner-published Store address point. */
             discoveryLocation?: components["schemas"]["StoreDiscoveryPoint"];
         };
         StoreAvailability: {
@@ -13357,12 +13357,7 @@ export interface operations {
     };
     GetStoreAvailability: {
         parameters: {
-            query?: {
-                /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
-                includeServiceAreas?: boolean;
-                /** @description Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response. */
-                includeDeliverySources?: boolean;
-            };
+            query?: never;
             header?: never;
             path: {
                 id: number;
@@ -13435,12 +13430,7 @@ export interface operations {
     };
     SetStoreAvailability: {
         parameters: {
-            query?: {
-                /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
-                includeServiceAreas?: boolean;
-                /** @description Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response. */
-                includeDeliverySources?: boolean;
-            };
+            query?: never;
             header?: never;
             path: {
                 id: number;
@@ -13665,16 +13655,7 @@ export interface operations {
     };
     ListDiscoverableStores: {
         parameters: {
-            query?: {
-                /** @description Opt in to the current Store publication time; omission preserves the legacy response. */
-                includePublicationTime?: boolean;
-                /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
-                includeServiceAreas?: boolean;
-                /** @description Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response. */
-                includeDeliverySources?: boolean;
-                /** @description Include the explicitly published Store address point when available. */
-                includeDiscoveryLocation?: boolean;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -13705,17 +13686,7 @@ export interface operations {
     };
     GetPublishedStore: {
         parameters: {
-            query?: {
-                /** @description Opt in to the current Store publication time; omission preserves the legacy response. */
-                includePublicationTime?: boolean;
-                /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
-                includeServiceAreas?: boolean;
-                /** @description Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response. */
-                includeDeliverySources?: boolean;
-                includePickupLocations?: boolean;
-                /** @description Include the explicitly published Store address point when available. */
-                includeDiscoveryLocation?: boolean;
-            };
+            query?: never;
             header?: never;
             path: {
                 id: number;
@@ -18511,8 +18482,6 @@ export interface operations {
                 includeAttestation?: boolean;
                 /** @description Include validated captured coupon evidence and an explicit projection marker. */
                 includeCoupon?: boolean;
-                /** @description Include measured lines with their complete physical and price snapshot. Legacy readers omit measured lines. */
-                includeMeasured?: boolean;
             };
             header?: never;
             path?: never;

@@ -1438,24 +1438,6 @@
               "minimum": 1,
               "maximum": 9007199254740991
             }
-          },
-          {
-            "name": "includeServiceAreas",
-            "in": "query",
-            "description": "Opt in to the serviceAreas projection; omission preserves the legacy response.",
-            "schema": {
-              "type": "boolean",
-              "default": false
-            }
-          },
-          {
-            "name": "includeDeliverySources",
-            "in": "query",
-            "description": "Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response.",
-            "schema": {
-              "type": "boolean",
-              "default": false
-            }
           }
         ],
         "responses": {
@@ -1593,24 +1575,6 @@
               "format": "int64",
               "minimum": 1,
               "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "includeServiceAreas",
-            "in": "query",
-            "description": "Opt in to the serviceAreas projection; omission preserves the legacy response.",
-            "schema": {
-              "type": "boolean",
-              "default": false
-            }
-          },
-          {
-            "name": "includeDeliverySources",
-            "in": "query",
-            "description": "Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response.",
-            "schema": {
-              "type": "boolean",
-              "default": false
             }
           }
         ],
@@ -2032,43 +1996,6 @@
       "get": {
         "operationId": "ListDiscoverableStores",
         "security": [],
-        "parameters": [
-          {
-            "name": "includePublicationTime",
-            "in": "query",
-            "description": "Opt in to the current Store publication time; omission preserves the legacy response.",
-            "schema": {
-              "type": "boolean",
-              "default": false
-            }
-          },
-          {
-            "name": "includeServiceAreas",
-            "in": "query",
-            "description": "Opt in to the serviceAreas projection; omission preserves the legacy response.",
-            "schema": {
-              "type": "boolean",
-              "default": false
-            }
-          },
-          {
-            "name": "includeDeliverySources",
-            "in": "query",
-            "description": "Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response.",
-            "schema": {
-              "type": "boolean",
-              "default": false
-            }
-          },
-          {
-            "name": "includeDiscoveryLocation",
-            "in": "query",
-            "description": "Include the explicitly published Store address point when available.",
-            "schema": {
-              "type": "boolean"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "Published stores",
@@ -2130,48 +2057,6 @@
               "format": "int64",
               "minimum": 1,
               "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "includePublicationTime",
-            "in": "query",
-            "description": "Opt in to the current Store publication time; omission preserves the legacy response.",
-            "schema": {
-              "type": "boolean",
-              "default": false
-            }
-          },
-          {
-            "name": "includeServiceAreas",
-            "in": "query",
-            "description": "Opt in to the serviceAreas projection; omission preserves the legacy response.",
-            "schema": {
-              "type": "boolean",
-              "default": false
-            }
-          },
-          {
-            "name": "includeDeliverySources",
-            "in": "query",
-            "description": "Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response.",
-            "schema": {
-              "type": "boolean",
-              "default": false
-            }
-          },
-          {
-            "name": "includePickupLocations",
-            "in": "query",
-            "schema": {
-              "type": "boolean"
-            }
-          },
-          {
-            "name": "includeDiscoveryLocation",
-            "in": "query",
-            "description": "Include the explicitly published Store address point when available.",
-            "schema": {
-              "type": "boolean"
             }
           }
         ],
@@ -11523,14 +11408,6 @@
               "type": "boolean"
             },
             "description": "Include validated captured coupon evidence and an explicit projection marker."
-          },
-          {
-            "name": "includeMeasured",
-            "in": "query",
-            "schema": {
-              "type": "boolean"
-            },
-            "description": "Include measured lines with their complete physical and price snapshot. Legacy readers omit measured lines."
           }
         ]
       }
@@ -55678,7 +55555,7 @@
           "publishedAt": {
             "type": "string",
             "format": "date-time",
-            "description": "Time of the current Store profile publication. Opt in with includePublicationTime. Older servers omit it."
+            "description": "Time of the current Store profile publication."
           },
           "indexable": {
             "type": "boolean",
@@ -55798,7 +55675,7 @@
           },
           "discoveryLocation": {
             "$ref": "#/components/schemas/StoreDiscoveryPoint",
-            "description": "Public owner-published Store address point. Opt in with includeDiscoveryLocation."
+            "description": "Public owner-published Store address point."
           }
         }
       },

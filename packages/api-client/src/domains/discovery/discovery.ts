@@ -40,9 +40,7 @@ export function discoveryOperations(context: ClientContext) {
   }
   async function readPublishedStore(id:number,signal:AbortSignal){
     if(!storeId(id))throw new ServiceError(400);
-    const r=await api.GET('/public/stores/{id}',{signal,params:{path:{id},query:{
-      includeServiceAreas:true,includeDeliverySources:true,includePickupLocations:true,includePublicationTime:true,includeDiscoveryLocation:true,
-    }}});
+    const r=await api.GET('/public/stores/{id}',{signal,params:{path:{id}}});
     if(!r.response.ok)throw new ServiceError(r.response.status);
     const store=parsePublished(r.data);
     if(store.id!==id)throw new ServiceError(503);
@@ -109,9 +107,6 @@ export function discoveryOperations(context: ClientContext) {
       bounded(async (signal) => {
         const r = await api.GET("/public/stores", {
           signal,
-          params: {
-            query: { includeServiceAreas: true, includeDeliverySources: true, includePublicationTime:true,includeDiscoveryLocation:true },
-          },
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         if (!Array.isArray(r.data)) throw new ServiceError(503);

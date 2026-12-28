@@ -25,13 +25,7 @@ func serviceAreasFromJSON(raw []byte) ([]httpapi.ActiveServiceArea, bool) {
 	return areas, true
 }
 
-// Omit the additive projection unless the caller opted in. Keep an explicit
-// empty array for callers that asked for it; absence means a legacy response.
-
-func serviceAreasProjection(raw string, include *bool) (*[]httpapi.ActiveServiceArea, bool) {
-	if include == nil || !*include {
-		return nil, true
-	}
+func serviceAreasProjection(raw string) (*[]httpapi.ActiveServiceArea, bool) {
 	areas, ok := serviceAreasFromJSON([]byte(raw))
 	if !ok {
 		return nil, false
@@ -39,14 +33,7 @@ func serviceAreasProjection(raw string, include *bool) (*[]httpapi.ActiveService
 	return &areas, true
 }
 
-func deliverySourcesProjection(storeEnabled, platformEnabled bool, include *bool) (*bool, *bool) {
-	if include == nil || !*include {
-		return nil, nil
-	}
-	return &storeEnabled, &platformEnabled
-}
-
-func storeAvailabilityFromRow(row merchantsqueries.GetOwnerAvailabilityRow, includeAreas, includeSources *bool) (httpapi.StoreAvailability, bool) {
+func storeAvailabilityFromRow(row merchantsqueries.GetOwnerAvailabilityRow) (httpapi.StoreAvailability, bool) {
 	hours, ok := weeklyHoursFromJSON(row.WeeklyHours)
 	if !ok || row.TimeZone != "Asia/Aden" {
 		return httpapi.StoreAvailability{}, false
@@ -55,11 +42,12 @@ func storeAvailabilityFromRow(row merchantsqueries.GetOwnerAvailabilityRow, incl
 	if json.Unmarshal([]byte(row.ClosedDates), &closedDates) != nil || closedDates == nil || !validScheduleClosureDates(closedDates) {
 		return httpapi.StoreAvailability{}, false
 	}
-	serviceAreas, ok := serviceAreasProjection(row.ServiceAreas, includeAreas)
+	serviceAreas, ok := serviceAreasProjection(row.ServiceAreas)
 	if !ok {
 		return httpapi.StoreAvailability{}, false
 	}
-	storeDelivery, platformDelivery := deliverySourcesProjection(row.StoreDeliveryEnabled, row.PlatformDeliveryEnabled, includeSources)
+	storeDelivery := row.StoreDeliveryEnabled
+	platformDelivery := row.PlatformDeliveryEnabled
 	policy := httpapi.StoreAvailabilityOutsidePlatformHoursPolicy(row.OutsidePlatformHoursPolicy)
 	if !policy.Valid() {
 		return httpapi.StoreAvailability{}, false
@@ -83,8 +71,8 @@ func storeAvailabilityFromRow(row merchantsqueries.GetOwnerAvailabilityRow, incl
 		WeeklyHours:                hours,
 		ClosedDates:                httpapi.StoreScheduleClosureDates(closedDates),
 		ServiceAreas:               serviceAreas,
-		StoreDeliveryEnabled:       storeDelivery,
-		PlatformDeliveryEnabled:    platformDelivery,
+		StoreDeliveryEnabled:       &storeDelivery,
+		PlatformDeliveryEnabled:    &platformDelivery,
 		PlatformCityId:             city,
 		OutsidePlatformHoursPolicy: policy,
 		Revision:                   strconv.FormatInt(row.Revision, 10),

@@ -418,7 +418,6 @@ export function financeOperations(context: ClientContext) {
               ...(before ? { beforeOrder: before.orderId, beforeItem: before.itemId } : {}),
               ...(includeAttestation ? { includeAttestation: true } : {}),
               includeCoupon: true,
-              includeMeasured: true,
             },
           },
         });

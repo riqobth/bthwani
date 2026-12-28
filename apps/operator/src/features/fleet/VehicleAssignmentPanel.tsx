@@ -55,8 +55,6 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
   const [holdConditions, setHoldConditions] = useState("");
   const [releaseNote, setReleaseNote] = useState("");
 
-  // Legacy hold reconciliation state
-
   // Policy publication state
   const [policyService, setPolicyService] = useState<VehicleServicePolicyService>("store");
   const pendingPolicy = useRef<{ fingerprint: string; requestId: string } | null>(null);
