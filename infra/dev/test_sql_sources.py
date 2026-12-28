@@ -90,6 +90,8 @@ CREATE FUNCTION finance.read_value(subject uuid, include_all boolean DEFAULT fal
             migration = Path(temporary) / "00001_test.sql"
             migration.write_text(definition + revoke + grant)
             check_function_privileges(temporary)
+            migration.write_text(definition.replace("CREATE FUNCTION", "CREATE OR REPLACE FUNCTION") + revoke + grant)
+            check_function_privileges(temporary)
             for invalid in (
                 definition + "\n" + revoke + grant,
                 definition + revoke.replace("include_all boolean", "include_all text") + grant,

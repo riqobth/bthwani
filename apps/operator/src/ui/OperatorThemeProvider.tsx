@@ -51,6 +51,8 @@ export function OperatorThemeProvider({children}:{children:ReactNode}){
   const root=document.documentElement;const t=applicationTheme(mode,effectiveAccent);
   root.style.colorScheme=mode;
   root.style.setProperty('--operator-accent',t.accent);
+  root.style.setProperty('--operator-search-surface',applicationTheme('light').surface);
+  root.style.setProperty('--operator-search-text',applicationTheme('light').text);
   root.style.setProperty('--operator-brand',t.brand);
   root.style.setProperty('--operator-brand-active',t.brandActive);
   root.style.setProperty('--operator-brand-highlight',t.brandHighlight);

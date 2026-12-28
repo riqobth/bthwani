@@ -2,7 +2,7 @@ import {Children,useEffect,useState,type ReactNode} from 'react';
 import {ActivityIndicator,Platform,Pressable,Text,View,type DimensionValue,type ViewStyle,type TextProps} from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import Animated,{Easing,useAnimatedStyle,useReducedMotion,useSharedValue,withRepeat,withTiming} from 'react-native-reanimated';
-import {spacing,radii,elevation,type typography,controlMetrics,type ThemeColorRole,type DesignTheme} from '@bthwani/design-system';
+import {spacing,radii,elevation,type typography,onColor,controlMetrics,type ThemeColorRole,type DesignTheme} from '@bthwani/design-system';
 import {useDesignTheme,useDesignTypography} from '../theme/provider';
 export {SearchField} from './SearchField';
 export {Field} from './Field';
@@ -90,7 +90,7 @@ export function BrandIconAction({label,icon,onPress,badge,disabled=false}:{label
   {badge!==undefined&&badge>0?<View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
    style={{position:'absolute',top:-4,end:-4,minWidth:20,height:20,paddingHorizontal:3,borderRadius:radii.pill,
     backgroundColor:theme.brandHighlight,alignItems:'center',justifyContent:'center'}}>
-   <Text style={{color:theme.brand,fontSize:12,fontWeight:'700'}}>{badge}</Text>
+   <Text style={{color:onColor(theme.brandHighlight),fontSize:12,fontWeight:'700'}}>{badge}</Text>
   </View>:null}
  </Pressable>;
 }

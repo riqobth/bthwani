@@ -7,7 +7,7 @@ import {OperatorIcon} from '../ui/OperatorIcon';
 import {operatorDestination,type OperatorSectionView} from '../ui/operator-destination';
 import {matchesSearch} from '@bthwani/ui/shared/search-text';
 import {parseIntegerInput,ServiceError,type OperatorMarketingCampaign,type OperatorOrderMonitorFilters} from '@bthwani/api-client';
-import {themes} from '@bthwani/design-system';
+
 import { OperatorAuth } from '../features/auth/OperatorAuth';
 import {OperatorProfileMenu} from '../features/auth/OperatorProfileMenu';
 import { OperatorPanels,sectionDescriptions } from '../features/dashboard/OperatorPanels';
@@ -15,7 +15,7 @@ import { useOperatorSession } from '../features/session/useOperatorSession';
 
 
 
-const operatorBrand=themes.light.brand;
+
 
 import {navigationGroups,personalSections,operatorGroupFor} from '../ui/navigation-groups';
 import {OperatorNavigation,useOperatorPins} from '../ui/OperatorNavigation';
@@ -122,9 +122,9 @@ export function App() {
   const heading=links.find(([key])=>key===active)?.[1]??'الرئيسية';
   return (
     <Layout className="operator-shell" style={{minHeight:'100vh',background:token.colorBgLayout}}>
-      {screens.lg?<Layout.Sider className="operator-sidebar" width={264} style={{position:'fixed',insetInlineStart:0,top:0,bottom:0,background:'var(--operator-brand, '+operatorBrand+')'}}>{navigation}</Layout.Sider>:null}
+      {screens.lg?<Layout.Sider className="operator-sidebar" width={264} style={{position:'fixed',insetInlineStart:0,top:0,bottom:0}}>{navigation}</Layout.Sider>:null}
       <Layout className={'operator-main'+(screens.lg?' has-sidebar':'')} style={{minWidth:0}}>
-       <Layout.Header className="operator-header" style={{background:token.colorBgContainer,borderBottom:`1px solid ${token.colorBorderSecondary}`}}>
+       <Layout.Header className="operator-header" style={{borderBottom:`1px solid ${token.colorBorderSecondary}`}}>
         <div className="operator-header-start">
          {!screens.lg?<Button style={{minWidth:controlMetrics.compactHeight,minHeight:controlMetrics.compactHeight}} aria-label="فتح القائمة" icon={<OperatorIcon name="menu"/>} onClick={()=>setDrawer(true)}/>:null}
          <AutoComplete className="operator-global-search" value={search} onChange={setSearch}

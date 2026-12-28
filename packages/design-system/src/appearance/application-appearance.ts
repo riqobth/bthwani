@@ -1,12 +1,13 @@
 import {themes,type DesignTheme,type ThemeName} from '../tokens/colors.ts';
 
-export const defaultApplicationAccent='#B94700';
+export const defaultApplicationAccent='#F26A3D';
 export const appearanceAccentPresets=[
  {hex:defaultApplicationAccent,label:'الافتراضي'},
- {hex:'#2455E6',label:'أزرق'},
+ {hex:'#21677B',label:'أزرق بترولي'},
+ {hex:'#A8DFDC',label:'فيروزي'},
  {hex:'#176344',label:'أخضر'},
  {hex:'#633817',label:'بني'},
- {hex:'#1E3A5F',label:'كحلي'},
+ {hex:'#123B4A',label:'كحلي'},
  {hex:'#7C2D12',label:'عنابي'},
 ] as const;
 // Shared swatches complement the unrestricted HEX color input.

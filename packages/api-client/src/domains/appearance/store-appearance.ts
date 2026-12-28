@@ -8,7 +8,7 @@ import {validStoreAppearance,type StoreAppearance} from './store-appearance-valu
 export {validStoreAppearance,type StoreAppearance} from './store-appearance-value';
 export type StoreAppearanceState=components['schemas']['StoreAppearanceState'];
 export type StoreAppearanceChange=components['schemas']['StoreAppearanceChange'];
-export const defaultStoreAppearance:StoreAppearance={template:'classic',accent:'#176344'};
+export const defaultStoreAppearance:StoreAppearance={template:'classic',accent:'#123B4A'};
 function revision(v:unknown):v is string{return typeof v==='string'&&/^(0|[1-9][0-9]{0,18})$/.test(v)}
 function state(v:unknown):StoreAppearanceState{
  if(!record(v)||!revision(v.revision)||typeof v.state!=='string'||!['draft','submitted','published'].includes(v.state)||

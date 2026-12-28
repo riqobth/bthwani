@@ -76,7 +76,7 @@ def check_definition_ownership(migrations):
 def check_function_privileges(migrations):
     """Require each function's privileges directly after its definition."""
     definition = re.compile(
-        r"(?m)^-- [+]goose StatementBegin\nCREATE FUNCTION ([\w.]+)[(]([\s\S]*?)[)] RETURNS"
+        r"(?m)^-- [+]goose StatementBegin\nCREATE (?:OR REPLACE )?FUNCTION ([\w.]+)[(]([\s\S]*?)[)] RETURNS"
         r"[\s\S]*?^-- [+]goose StatementEnd\n"
     )
     privileges = re.compile(
@@ -86,7 +86,7 @@ def check_function_privileges(migrations):
     for path in sorted(Path(migrations).glob("*.sql")):
         source = path.read_text()
         definitions = list(definition.finditer(source))
-        if len(definitions) != len(re.findall(r"(?m)^CREATE FUNCTION\b", source)):
+        if len(definitions) != len(re.findall(r"(?m)^CREATE (?:OR REPLACE )?FUNCTION\b", source)):
             raise ValueError(f"Function definition outside a Goose statement in {path.name}")
         revokes = grants = 0
         for function in definitions:

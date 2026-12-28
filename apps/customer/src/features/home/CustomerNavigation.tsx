@@ -5,7 +5,7 @@ import {Pressable,Text,View,useWindowDimensions} from 'react-native';
 import {AccountPageHeading,Body,Stack} from '@bthwani/ui/components';
 import {controlMetrics,spacing} from '@bthwani/design-system';
 import {useDesignTheme,useDesignTypography} from '@bthwani/ui/theme';
-import {BrandSignature} from '@bthwani/ui/brand-signature';
+import {BrandSignature,BrandSurface} from '@bthwani/ui/brand-signature';
 
 export type CustomerPage='home'|'browse'|'favorites'|'orders'|'subscriptions'|'cart'|'account';
 const links=[['home','الرئيسية','home'],['browse','المتاجر','grid'],['favorites','المفضلة','heart'],['orders','طلباتي','clipboard'],['subscriptions','الاشتراكات','award'],['cart','السلة','shopping-cart'],['account','حسابي','user']] as const;
@@ -17,9 +17,9 @@ function Links({page,mobile,cartCount,onNavigate}:{page:CustomerPage;mobile:bool
  return <Stack flexDirection="row" flexWrap={mobile?undefined:"wrap"} alignItems="center" gap="xs">
   {links.filter(([id])=>!mobile||!['favorites','browse','cart'].includes(id)).map(([id,label,icon])=><Pressable key={id} accessibilityRole="button" accessibilityLabel={label}
    aria-pressed={page===id} accessibilityState={{selected:page===id}} onPress={()=>onNavigate?onNavigate(id):open(id)}
-   style={{flex:mobile?1:undefined,flexGrow:mobile?undefined:1,alignItems:'center',justifyContent:'center',
+   style={{flex:mobile?1:undefined,flexGrow:undefined,alignItems:'center',justifyContent:'center',
     minHeight:mobile?56:controlMetrics.compactHeight,borderRadius:controlMetrics.radius,
-    paddingHorizontal:mobile?spacing.xxs:spacing.lg,backgroundColor:page===id?t.tint:t.surface,flexDirection:mobile?'column':'row',gap:mobile?spacing.xxs:spacing.sm}}>
+    paddingHorizontal:mobile?spacing.xxs:spacing.lg,backgroundColor:page===id?t.tint:'transparent',flexDirection:mobile?'column':'row',gap:mobile?spacing.xxs:spacing.sm}}>
    <Feather name={icon} size={20} color={page===id?t.accent:t.muted}/>
    {mobile?<Body size="caption" align="center" color={page===id?'accent':'text'}>{label}{id==='cart'&&cartCount>0?` (${cartCount})`:''}</Body>:
     <Body color={page===id?'accent':'text'} emphasis={page===id?'strong':undefined}>{label}{id==='cart'&&cartCount>0?` (${cartCount})`:''}</Body>}
@@ -48,8 +48,10 @@ export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,loca
  </Stack>;
  const searchButton=<Pressable accessibilityRole="button" accessibilityLabel="البحث في المتاجر والمنتجات"
   onPress={()=>{if(onNavigate){onNavigate('browse');return}router.replace({pathname:'/',params:{browse:'1',search:'1'}})}}
-  style={({pressed})=>({width:36,height:36,borderRadius:18,backgroundColor:pressed?t.tint:t.control,alignItems:'center',justifyContent:'center'})}>
-  <Feather name="search" size={18} color={t.text}/>
+  style={({pressed})=>({minWidth:wide?180:44,height:44,paddingHorizontal:wide?spacing.md:0,borderRadius:12,
+   backgroundColor:pressed?t.tint:t.onBrand,alignItems:'center',justifyContent:wide?'flex-start':'center',flexDirection:'row',gap:spacing.sm})}>
+  <Feather name="search" size={18} color={t.brand}/>
+  {wide?<Body color="brand">ابحث في المتاجر والمنتجات</Body>:null}
  </Pressable>;
  const cartButton=<Pressable accessibilityRole="button" accessibilityLabel={cartCount>0?`السلة (${cartCount})`:'السلة'}
   aria-pressed={page==='cart'} accessibilityState={{selected:page==='cart'}}
@@ -72,9 +74,9 @@ export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,loca
    onBack={()=>onAccountBack?onAccountBack():accountSectionOpen?router.replace({pathname:'/',params:{account:'1'}}):onNavigate?onNavigate('home'):open('home')}/>
   {!accountSectionOpen?locationButton:null}
  </Stack>;
- if(!wide)return <Stack gap="xs"><Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="sm" flexDirection="row" alignItems="center" justifyContent="space-between" gap="xs">
+ if(!wide)return <Stack gap="xs"><BrandSurface><Stack flexDirection="row" alignItems="center" justifyContent="space-between" gap="xs">
   <Stack flexDirection="row" alignItems="center" gap="xs" flex={1}>
-   <BrandSignature appRole="customer" compact/>
+   <BrandSignature appRole="customer" compact inverse/>
    {!accountLocation?locationButton:null}
   </Stack>
   <Stack flexDirection="row" alignItems="center" gap="xs">
@@ -82,19 +84,21 @@ export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,loca
    {utilities}
    {cartButton}
   </Stack>
- </Stack>{accountLocation?locationButton:null}<PwaInstall/></Stack>;
- return <Stack background="surface" radius="card" padding="md" gap="sm">
+ </Stack></BrandSurface>{accountLocation?locationButton:null}<PwaInstall/></Stack>;
+ return <Stack gap="sm"><BrandSurface>
   <Stack flexDirection="row" flexWrap="wrap" alignItems="center" gap="sm">
-   <BrandSignature appRole="customer"/>
+   <BrandSignature appRole="customer" inverse/>
    <View style={{flex:1}}/>
    {searchButton}
    {utilities}
    {!accountLocation?locationButton:null}
    <PwaInstall/>
   </Stack>
+ </BrandSurface>
+  <Stack background="surface" borderWidth={1} borderColor="border" radius="control" padding="xs">
   <Links page={page} mobile={false} cartCount={cartCount} onNavigate={onNavigate}/>
   {accountLocation?locationButton:null}
- </Stack>;
+ </Stack></Stack>;
 }
 export function CustomerMobileNavigation({page,cartCount,onNavigate}:{page:CustomerPage;cartCount:number;onNavigate?:(p:CustomerPage)=>void}){
  const t=useDesignTheme();

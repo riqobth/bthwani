@@ -54156,10 +54156,10 @@
         },
         "security": [
           {
-            "sessionCookie": []
+            "BrowserSession": []
           },
           {
-            "bearerAuth": []
+            "NativeSession": []
           }
         ]
       }
@@ -54221,10 +54221,10 @@
         },
         "security": [
           {
-            "sessionCookie": []
+            "BrowserSession": []
           },
           {
-            "bearerAuth": []
+            "NativeSession": []
           }
         ]
       }

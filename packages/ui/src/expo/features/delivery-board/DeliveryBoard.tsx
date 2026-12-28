@@ -48,7 +48,7 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
  const hasWorkspaceHeader=showWorkspaceChrome&&!!workspaceHeader;
  const board=<View style={{flex:1,flexDirection:showWorkspaceChrome&&workspaceSidebar?"row":"column"}}>{session&&client&&!logoutPending?<PushDeviceRegistration appRole={role} client={client} session={session}/>:null}{session&&client&&!logoutPending?<ForegroundAlertMonitor appRole={role} client={client} session={session}/>:null}{showWorkspaceChrome?workspaceSidebar:null}<View style={{flex:1}}><ScrollView style={{flex:1,backgroundColor:theme.canvas}} keyboardShouldPersistTaps="handled"
   contentContainerStyle={{paddingHorizontal:spacing.lg,paddingTop:hasWorkspaceHeader?spacing.lg:spacing.xxl,paddingBottom:spacing.page}}>
-  <Stack width="100%" maxWidth={hasWorkspaceHeader?1440:layout.mobile.maxContent} alignSelf="center" gap="lg">
+  <Stack width="100%" maxWidth={hasWorkspaceHeader?layout.workspace.maxContent:layout.mobile.maxContent} alignSelf="center" gap="lg">
    {hasWorkspaceHeader?(typeof workspaceHeader==='function'?(client?workspaceHeader(client,logoutPending?undefined:session??undefined,logoutPending?undefined:verifiedScope):null):workspaceHeader):<Stack background="brand" radius="panel" padding="xl" gap="sm">
     <Body color="brandHighlight" emphasis="wordmark">BTHWANI</Body>
     <Title color="onBrand">{title}</Title>

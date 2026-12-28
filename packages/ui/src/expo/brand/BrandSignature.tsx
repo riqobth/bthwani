@@ -1,5 +1,6 @@
 import {View} from 'react-native';
-import {brandMark,radii} from '@bthwani/design-system';
+import type {ReactNode} from 'react';
+import {brandMark,radii,spacing} from '@bthwani/design-system';
 import {Body,Stack,Title} from '../components/primitives';
 import {useDesignTheme} from '../theme/provider';
 
@@ -34,4 +35,12 @@ export function WorkspaceHeading({title,description,context}:{title:string;descr
   <Title>{title}</Title>
   <Body color="muted">{description}</Body>
  </Stack>;
+}
+
+/** Shared branded header surface. React Native supports linear gradients on
+ * Web, Android and iOS through View.backgroundImage in the selected version. */
+export function BrandSurface({children}:{children:ReactNode}){
+ const t=useDesignTheme();
+ return <View style={{backgroundColor:t.brand,backgroundImage:`linear-gradient(to left, ${t.brand}, ${t.brandActive})`,
+  borderRadius:radii.card,padding:spacing.md,gap:spacing.sm}}>{children}</View>;
 }

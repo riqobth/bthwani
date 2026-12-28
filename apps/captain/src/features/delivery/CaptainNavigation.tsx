@@ -15,13 +15,13 @@ export function CaptainNavigation({page,onPage}:{page:CaptainPage;onPage:(p:Capt
  const link=(id:CaptainPage,label:string,icon:typeof links[number][2])=><Pressable key={id} accessibilityRole="button" accessibilityLabel={label}
   aria-pressed={page===id} accessibilityState={{selected:page===id}} onPress={()=>onPage(id)}
   style={{minHeight:48,paddingHorizontal:16,borderRadius:12,flexDirection:'row',alignItems:'center',gap:12,
-   backgroundColor:page===id?(wide?t.brandActive:t.tint):'transparent'}}>
-   <Feather name={icon} size={22} color={wide?t.onBrand:page===id?t.accent:t.muted}/>
-   <Body color={wide?'onBrand':page===id?'accent':'text'} emphasis={page===id?'strong':undefined}>{label}</Body>
+   backgroundColor:page===id?t.tint:'transparent'}}>
+   <Feather name={icon} size={22} color={page===id?t.accent:t.muted}/>
+   <Body color={page===id?'accent':'text'} emphasis={page===id?'strong':undefined}>{label}</Body>
   </Pressable>;
- if(wide)return <Stack flex={1} background="brand" padding="lg" gap="lg" >
+ if(wide)return <Stack flex={1} background="surface" borderWidth={1} borderColor="border" radius="control" padding="lg" gap="sm">
   <Stack flexDirection="row" alignItems="center" gap="sm">
-   <BrandSignature appRole="captain" inverse/>
+   <BrandSignature appRole="captain"/>
   </Stack>
   {links.map(([id,label,icon])=>link(id,label,icon))}
  </Stack>;
@@ -33,7 +33,6 @@ export function CaptainHeading({page,onAccountBack,accountSectionOpen=false}:{pa
  if(page==='account')return <AccountPageHeading onBack={onAccountBack}
   backLabel={accountSectionOpen?'العودة إلى إدارة الحساب':'العودة إلى المهمة'}/>;
  return <Stack gap="xs">
-  <Body size="caption" color="accent" emphasis="strong">مساحة الكابتن</Body>
   <Title>{title}</Title>
   <Body color="muted">{description}</Body>
  </Stack>;
