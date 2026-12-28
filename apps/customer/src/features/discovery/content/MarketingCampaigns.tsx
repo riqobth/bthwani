@@ -7,6 +7,7 @@ import type {FeaturedMarketingCampaign,PublicCampaignDetail,productClient} from 
 import {Body,Button,SectionTitle,Stack} from '@bthwani/ui/components';
 import {router} from 'expo-router';
 import {usePublicCampaignFeed,usePublicContentPage} from './usePublicContentFeed';
+import {GentlePromoPopup} from './GentlePromoPopup';
 
 type Client=ReturnType<typeof productClient>;
 export function useFeaturedCampaigns(api:Client,refresh:number,enabled=true){
@@ -88,6 +89,7 @@ export function MarketingCampaigns({api,rows,discovery,onOpen}:{api:Client;rows:
  const campaign=rows.find(c=>c.id===selected);
  if(!rows.length)return null;
  if(discovery)return <Stack gap="sm" testID="customer-promo-campaigns-strip">
+  {!campaign?<GentlePromoPopup campaigns={rows} onOpen={onOpen}/>:null}
   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,alignItems:'center'}}>
    {rows.map(c=><CompactPromoPill key={c.id} c={c} onSelect={setSelected}/>)}
   </ScrollView>
