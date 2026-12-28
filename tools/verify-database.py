@@ -420,6 +420,7 @@ def main():
             sql((ROOT / "backend/internal/modules/support/testdata/order_cases_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/support/testdata/product_reports_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/offer_allergens_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/catalog/testdata/barcode_labels_verify.sql").read_text(), "refund_check")
 
             # Independent connections compete for the same report and review.
             sql("CREATE DATABASE product_report_check TEMPLATE refund_check;")

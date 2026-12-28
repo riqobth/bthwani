@@ -232,3 +232,6 @@ SELECT catalog.save_offer_allergens(sqlc.arg(subject)::uuid,sqlc.arg(target_stor
  sqlc.arg(request_key)::uuid,sqlc.arg(expected)::bigint,sqlc.arg(version)::text,sqlc.narg(declaration)::jsonb)::jsonb AS result;
 -- name: PublicOfferAllergens :one
 SELECT catalog.public_offer_allergens(sqlc.arg(target_store)::bigint,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: OwnerBarcodeLabel :one
+SELECT catalog.owner_barcode_label(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_item)::bigint)::jsonb AS result;

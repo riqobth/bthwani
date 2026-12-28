@@ -621,6 +621,23 @@ func (q *Queries) OperatorVariantImage(ctx context.Context, arg OperatorVariantI
 	return result, err
 }
 
+const ownerBarcodeLabel = `-- name: OwnerBarcodeLabel :one
+SELECT catalog.owner_barcode_label($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
+`
+
+type OwnerBarcodeLabelParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetItem  int64
+}
+
+func (q *Queries) OwnerBarcodeLabel(ctx context.Context, arg OwnerBarcodeLabelParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerBarcodeLabel, arg.Subject, arg.TargetStore, arg.TargetItem)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const ownerOfferAllergens = `-- name: OwnerOfferAllergens :one
 SELECT catalog.owner_offer_allergens($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
 `

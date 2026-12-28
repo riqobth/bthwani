@@ -1,5 +1,6 @@
 import {Banner,Body,Button,Stack} from '@bthwani/ui/components';
 import {themes} from '@bthwani/design-system';
+import {sameCatalogOfferIdentity,type OwnerBarcodeLabel} from '@bthwani/api-client';
 import {useEffect,useRef,useState} from 'react';
 import type {BarcodeLabelProps} from './BarcodeLabel';
 import {barcodeLabel,barcodeRuns} from './barcode-label';
@@ -32,7 +33,8 @@ function printLabel(element:HTMLDivElement){
  view.addEventListener('afterprint',cleanup,{once:true});
  try{
   element.getBoundingClientRect();
-  view.focus();view.print();
+  // Focusing the frame blurs the workspace and triggers its privacy remount.
+  view.print();
   setTimeout(cleanup,120000);
  }catch(error){cleanup();throw error}
 }
@@ -59,7 +61,7 @@ function LabelPreview({label,title,unit,labelRef}:{label:Label;title:string;unit
 export function BarcodeLabel({item,access}:BarcodeLabelProps){
  const {client,session,storeId,active}=access;
  const [open,setOpen]=useState(false);
- const [label,setLabel]=useState<Label|null>(null);
+ const [snapshot,setSnapshot]=useState<OwnerBarcodeLabel|null>(null);
  const [loading,setLoading]=useState(false);
  const [message,setMessage]=useState('');
  const generation=useRef(0);
@@ -67,34 +69,49 @@ export function BarcodeLabel({item,access}:BarcodeLabelProps){
  // Discard the read when the active Store or account changes.
  // biome-ignore lint/correctness/useExhaustiveDependencies: The identity and Store own the preview.
  useEffect(()=>{
-  generation.current++;setOpen(false);setLabel(null);setLoading(false);setMessage('');
+  generation.current++;setOpen(false);setSnapshot(null);setLoading(false);setMessage('');
   return ()=>{generation.current++};
  },[client,session,storeId,active,item.id]);
  async function load(){
   if(!active||loading)return;
   const current=++generation.current;
-  setOpen(true);setLoading(true);setLabel(null);setMessage('');
+  setOpen(true);setLoading(true);setSnapshot(null);setMessage('');
   try{
-   const code=await client.ownerGTIN(session,storeId,item.id);
+   const currentLabel=await client.ownerBarcodeLabel(session,storeId,item.id);
    if(current!==generation.current)return;
-   if(!code)setMessage('لا يوجد باركود معتمد لهذا الصنف. راجع هوية المنتج في الكتالوج.');
-   else setLabel(barcodeLabel(code));
+   if(!currentLabel.gtin)setMessage('لا يوجد باركود معتمد لهذا الصنف. راجع هوية المنتج في الكتالوج.');
+   else setSnapshot(currentLabel);
   }catch{
    if(current===generation.current)setMessage('تعذّر قراءة الباركود. تحقق من صلاحيتك ثم أعد المحاولة.');
   }finally{if(current===generation.current)setLoading(false)}
  }
- function close(){generation.current++;setOpen(false);setLabel(null);setLoading(false);setMessage('')}
- function print(){
-  if(!active||!label||!labelRef.current)return;
-  try{printLabel(labelRef.current)}catch{setMessage('تعذّر فتح الطباعة. أعد المحاولة من المتصفح.')}
+ function close(){generation.current++;setOpen(false);setSnapshot(null);setLoading(false);setMessage('')}
+ async function print(){
+  if(!active||loading||!snapshot||!labelRef.current)return;
+  const current=++generation.current;
+  setLoading(true);setMessage('');
+  try{
+   const latest=await client.ownerBarcodeLabel(session,storeId,item.id);
+   if(current!==generation.current)return;
+   if(latest.gtin!==snapshot.gtin||!sameCatalogOfferIdentity(latest.identity,snapshot.identity)){
+    setSnapshot(latest.gtin?latest:null);
+    setMessage(latest.gtin?'تغيّرت هوية الصنف أو باركوده. راجع المعاينة ثم اطبعها.':
+     'لم يعد للصنف باركود معتمد. راجع هوية المنتج في الكتالوج.');
+    return;
+   }
+   if(labelRef.current)printLabel(labelRef.current);
+  }catch{
+   if(current===generation.current)setMessage('تعذّر التحقق من الباركود أو فتح الطباعة. أعد المحاولة.');
+  }finally{if(current===generation.current)setLoading(false)}
  }
+ const label=snapshot?barcodeLabel(snapshot.gtin):null;
  return <Stack gap="sm">
   {!open?<Button variant="secondary" disabled={!active} onPress={()=>void load()}>معاينة وطباعة ملصق الباركود</Button>:<>
-   {loading?<Body role="status">جارٍ قراءة الباركود المعتمد.</Body>:null}
+   {loading?<Body role="status">جارٍ التحقق من الباركود المعتمد.</Body>:null}
    {message?<Banner tone="warning" role="status">{message}</Banner>:null}
-   {label?<><Body>معاينة ملصق الصنف أو الرف · {label.symbology}</Body>
-    <LabelPreview label={label} title={item.title} unit={item.unit} labelRef={labelRef}/>
-    <Button disabled={!active} onPress={print}>طباعة الملصق</Button></>:null}
+   {label&&snapshot?<><Body>معاينة ملصق الصنف أو الرف · {label.symbology}</Body>
+    <LabelPreview label={label} title={`${snapshot.identity.title} · ${snapshot.identity.label}`} unit={snapshot.identity.unit} labelRef={labelRef}/>
+    <Button disabled={!active||loading} onPress={()=>void print()}>طباعة الملصق</Button></>:null}
    {!loading&&!label?<Button variant="secondary" disabled={!active} onPress={()=>void load()}>إعادة قراءة الباركود</Button>:null}
    <Button variant="ghost" onPress={close}>إغلاق المعاينة</Button>
   </>}

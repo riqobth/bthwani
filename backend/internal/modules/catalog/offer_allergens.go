@@ -33,11 +33,8 @@ func validAllergenDeclaration(d *httpapi.AllergenDeclaration) bool {
 }
 
 func validAllergenState(s httpapi.OfferAllergenState, store, item int64) bool {
-	i := s.Identity
 	return s.StoreId == store && s.ItemId == item && httpapi.ValidProductReportVersion(s.IdentityVersion) &&
-		httpapi.ValidSafeID(i.ProductId) && httpapi.ValidSafeID(i.VariantId) &&
-		i.Title != "" && i.Label != "" && i.Unit != "" && httpapi.ValidTextField(i.Title, 120) &&
-		httpapi.ValidTextField(i.Label, 120) && httpapi.ValidTextField(i.Unit, 40) &&
+		validCatalogOfferIdentity(s.Identity) &&
 		s.Revision >= 0 && s.Revision <= 9007199254740991 && validAllergenDeclaration(s.Declaration) &&
 		(s.Revision != 0 || s.Declaration == nil && !s.Stale) && (!s.Stale || s.Declaration != nil)
 }

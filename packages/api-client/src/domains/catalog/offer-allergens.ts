@@ -3,13 +3,13 @@ import type {Session} from '../identity/contracts';
 import {ServiceError} from '../../service-error';
 import {isNonNilUuid,record,storeId,trimmedText} from '../../validation/primitives';
 import type {Offer} from './contracts';
+import {parseCatalogOfferIdentity,type CatalogOfferIdentity} from './offer-identity';
 import {parseOffer} from './catalog-validation';
 import {parseVariableOffer,type VariableOffer} from './measured-quantity';
 
 export type AllergenDeclaration={contains:string[];mayContain:string[]};
 export type OfferAllergenReceipt={storeId:number;itemId:number;identityVersion:string;revision:number;declaration:AllergenDeclaration|null};
-export type OfferAllergenIdentity={productId:number;variantId:number;title:string;label:string;unit:string};
-export type OfferAllergenState=OfferAllergenReceipt&{identity:OfferAllergenIdentity;stale:boolean};
+export type OfferAllergenState=OfferAllergenReceipt&{identity:CatalogOfferIdentity;stale:boolean};
 export type SaveOfferAllergensInput={requestId:string;expectedRevision:number;identityVersion:string;declaration:AllergenDeclaration|null};
 export type PublicOfferAllergenDetail=
  |{kind:'fixed';offer:Offer;declaration:AllergenDeclaration|null}
@@ -59,10 +59,7 @@ export function offerAllergenOperations({api,contexts,headers,bounded}:ClientCon
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const v:unknown=r.data;
    if(!record(v)||Object.keys(v).length!==7||typeof v.stale!=='boolean')throw new ServiceError(503);
-   const i=v.identity;
-   if(!record(i)||Object.keys(i).length!==5||!storeId(i.productId)||!storeId(i.variantId))throw new ServiceError(503);
-   const identity={productId:i.productId,variantId:i.variantId,title:trimmedText(i.title,120,503),
-    label:trimmedText(i.label,120,503),unit:trimmedText(i.unit,40,503)};
+   const identity=parseCatalogOfferIdentity(v.identity);
    const parsed=receipt(v,store,item);
    if((parsed.revision===0&&(parsed.declaration!==null||v.stale))||(v.stale&&parsed.declaration===null))throw new ServiceError(503);
    return {...parsed,identity,stale:v.stale};
