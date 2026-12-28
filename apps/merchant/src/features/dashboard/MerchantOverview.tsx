@@ -100,7 +100,12 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
   <Stack testID="merchant-current-orders" background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
    <Row alignItems="center" gap="md">
     <Stack flex={1} gap="xs">
-     <Body size="caption" color="muted">مساحة المتجر</Body>
+     <Row alignItems="center" gap="xs" flexWrap="wrap">
+      <Body size="caption" color="muted">مساحة المتجر</Body>
+      {profile?<Badge tone={intake.complete&&intake.actions.length===0?'success':profile.stage==='draft'?'neutral':'warning'}>
+       {intake.complete&&intake.actions.length===0?'منشور ومفعّل':profile.stage==='published'?'منشور · متوقف حاليًا':profile.stage==='submitted'?'قيد المراجعة':'مسودة'}
+      </Badge>:null}
+     </Row>
      <Title color="text">الطلبات الحالية</Title>
     </Stack>
     <Pressable accessibilityRole="button" accessibilityLabel="تحديث أعداد الطلبات" disabled={busy||summary===undefined}
