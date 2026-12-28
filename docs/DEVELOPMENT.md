@@ -683,6 +683,26 @@ Qualify the local development loop alongside the first real vertical slice, and 
 
 For essential platform features, verify the required official packages are declared, resolved, configured and exercised on affected targets. Use the platform compatibility checks and native verification where native-only behavior requires it. Pin supported tools and lockfiles at actual build owners; qualify dependencies for the intended use (source/rights, versions, resolved graph, security, compatibility, reproducibility and affected behavior). Use existing native mechanisms and still-valid evidence; do not prequalify unrelated tools or all target platforms before work on a ready outcome. Full artifact/distribution notices and production operations are required when applicable, not before independent source development. Follow [selected technical foundations](ARCHITECTURE.md#selected-technical-foundations): PostgreSQL, pgx, sqlc, Goose and Expo-compatible dependencies; sqlc does not execute migrations. Qualify actual Web builds and browser journeys for issue closure. Android/iOS physical device and iOS simulator builds are not required to close issues; when native builds are explicitly requested for release qualification or native-only APIs, use qualified EAS Remote exclusively for Android/iOS native binary builds in the current environment (Lenovo remains the local source, Metro, export-verification and device execution host, not a native binary build host; a simulator is not iPhone runtime proof). No paid builds, signing changes or publication without authorization.
 
+### Derived design brief
+
+Generate a Google DESIGN.md compatible brief with
+`pnpm --filter @bthwani/design-system --silent design:brief`. Redirect output
+to a temporary file outside the repository when an agent needs it. The brief
+projects the default light and dark tokens, typography, spacing, radii and
+motion durations. Published appearance overrides and component behavior remain
+owned by the application resolver and renderer sources.
+
+The optional local `pnpm --filter @bthwani/design-system check:design:brief`
+uses the qualified `designmd` CLI 0.5.0 from PATH or `DESIGNMD`. Install the
+public `@google/design.md@0.5.0` package in an isolated tool directory with
+scripts disabled. For example, use `npm install --prefix "$HOME/.local/share/bthwani/toolchain/google-design-md-0.5.0" --ignore-scripts --no-audit --no-fund --save-exact @google/design.md@0.5.0` and set
+`DESIGNMD` to that directory's `node_modules/.bin/designmd`. The check creates and removes a temporary brief and fails
+on lint errors or warnings. The format is alpha, so requalify changes before
+upgrading. The projection intentionally omits component specifications.
+Its lint does not establish rendered contrast, accessibility or journey quality.
+The package's `check:unit` tests the projection against the canonical tokens
+without requiring the external CLI.
+
 ## Engineering toolchain and skills
 
 React Compiler is enabled for Customer, Merchant, Captain and Operator and is the default for new and changed React components and hooks. Keep it enabled in the Expo and Vite build configurations. New code should rely on automatic memoization by default. Use `useMemo`, `useCallback` or `React.memo` when precise control is needed, and document the reason when it is not evident from the code. Continue using `useState`, `useEffect`, `useRef` and other hooks according to their functional roles.

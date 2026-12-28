@@ -2,6 +2,11 @@
   "name": "@bthwani/design-system",
   "version": "0.0.0",
   "private": true,
+  "scripts": {
+    "design:brief": "node tools/export-design-brief.mjs",
+    "check:design:brief": "node tools/check-design-brief.mjs",
+    "check:unit": "node --test src/appearance/*.test.mjs tools/*.test.mjs"
+  },
   "exports": {
     ".": "./src/index.ts",
     "./fonts/regular.ttf": "./src/brand/fonts/ReadexPro_400Regular.ttf",
