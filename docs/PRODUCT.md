@@ -109,7 +109,8 @@ under the existing publication rules.
 
 - Changing a Store's display name keeps its existing public URL and shared QR links stable. Validate the display name under the Store naming rules.
 
-- One stable Merchant identity can own multiple Stores. Distinguish Store ownership from delegated management: authorized managers and employees may manage Stores only within explicit scoped grants, without becoming owners by implication. A Store is a resource, not a person, role, separate app or wallet. Registration, draft, publication, eligibility, active hours/schedule, pause/closure, service geography, available Offer, fulfilment readiness and financial agreement are independent facts. Scoped invitations/delegation are finite, attributable and revocable; one verified actor may hold several eligible roles, not duplicate accounts. Protect private context on account/Store change.
+- One stable Merchant identity can own multiple Stores. Distinguish Store ownership from delegated management: authorized managers and employees may manage Stores only within explicit scoped grants, without becoming owners by implication. Only the Store owner may accept new financial agreements or change the official collection wallet. A Store is a resource, not a person, role, separate app or wallet. Registration, draft, publication, eligibility, active hours/schedule, pause/closure, service geography, available Offer, fulfilment readiness and financial agreement are independent facts. Scoped invitations/delegation are finite, attributable and revocable; one verified actor may hold several eligible roles, not duplicate accounts. Protect private context on account/Store change.
+  A temporary Store closure with a configured reopening time reopens automatically when that time arrives if regular operating hours and eligibility still hold; notify the Merchant and allow extending the closure.
 
 - An authorized Operator transfers Store ownership from Store Management after verifying the parties, recording their consent and reviewing outstanding obligations. Preserve the Store and its order and financial history. Update access for the new and former owner according to the transfer.
 
@@ -159,6 +160,8 @@ registration to prevent duplicate rewards.
 Show relevant complementary products from the same Store. Let the Merchant
 select them, with suggestions from the current Catalogue when no selection
 exists. Use the existing Offer, price and checkout rules for each selection.
+Keep alternative-product suggestions inside a Store page scoped to that
+Store's own Offers; cross-Store comparisons remain in marketplace search.
 
 An authorized Merchant may set an optional maximum purchase quantity per
 Offer per order. This is a sales limit, independent of stock. Do not reveal
@@ -305,7 +308,9 @@ a gift receipt without prices, using the same order and receipt records.
 For a product gift, the recipient may privately select their delivery address
 through a secure link. Keep the address from the purchaser and show the
 purchaser the delivery fee for confirmation before payment. The purchaser may
-still enter an address they already know.
+still enter an address they already know. Expired «اطلبه لي» and gift-address
+selection links become invalid with an explanation and an option to request a
+new link, without creating an order or holding money.
 
 Keep one payer per Store Order. Shared lists and “اطلبه لي” remain available.
 Group checkout with multiple payers is deferred.
@@ -404,6 +409,9 @@ A Merchant may buy from their own Store through the Customer app as an ordinary 
   each Store's result separately. Once failure is confirmed, allow retry for
   that Store alone after reviewing its current terms. Preserve successful
   Store Orders and their receipts.
+  When an electronic payment provider is temporarily unavailable, show the
+  outage for that method and allow switching to another eligible method (such
+  as cash where permitted) while preserving the basket.
 
 ### Delivery and responsibility
 
@@ -480,11 +488,11 @@ the appropriate support path otherwise.
 
 - An authorized Operator can publish a versioned «وصل لي» policy covering allowed item types, size classes, maximum weight and return reasons. New requests capture the current policy and enforce its limits; returns use the captured version. A policy without return reasons disallows returns. Replays preserve the original commitment, and unassigned Captains do not receive private item details. No operating limits are assumed without configuration. If a «وصل لي» item violates the declared description or captured policy at pickup, the Captain may refuse pickup with a documented reason and no penalty, notifying the Customer and Support.
 
-- For passenger rides, let the Customer correct pickup and destination, including manual map selection when location access is denied. Eligible Captains submit their fares and the Customer selects an offer. Show the selected class, accepted fare and conditions before commitment, and explain any change requiring consent. The platform governs eligibility and offer limits. The Customer may explicitly enable automatic acceptance within a chosen price ceiling and turn it off. Booking for another passenger separates booker, payer and passenger, and shares trip details securely with the passenger. Offer optional alerts for significant route deviation or unusual stops, with a way to request help. An alert does not establish an incident. Keep the Captain's task view focused on authorized trip information and the next safe action. Captain onboarding should explain required evidence by vehicle and document type, preserve progress and identify missing items for review. These flows must respect the existing eligibility and privacy rules. The [Waslny audit](audits/REFERENCE-INVENTORY.ar.md#waslny) provides interaction evidence.
+- For passenger rides, let the Customer correct pickup and destination, including manual map selection when location access is denied. Eligible Captains submit their fares and the Customer selects an offer. Show the selected class, accepted fare and conditions before commitment, and explain any change requiring consent. The platform governs eligibility and offer limits. The Customer may explicitly enable automatic acceptance within a chosen price ceiling and turn it off. Booking for another passenger separates booker, payer and passenger, and shares trip details securely with the passenger. A Customer account may hold an additional simultaneous ride booked for another passenger when passenger identity, tracking and payment consent remain separate. Passenger ratings and comments shown to Captains omit the passenger's name and phone number; authorized Support may inspect context when reviewing abuse reports. Offer optional alerts for significant route deviation or unusual stops, with a way to request help. An alert does not establish an incident. Keep the Captain's task view focused on authorized trip information and the next safe action. Captain onboarding should explain required evidence by vehicle and document type, preserve progress and identify missing items for review. These flows must respect the existing eligibility and privacy rules. The [Waslny audit](audits/REFERENCE-INVENTORY.ar.md#waslny) provides interaction evidence.
 
 - The Customer can use «وصل لي» to send items such as keys and documents between two locations. Require both map locations, with editable pins and access details. Global shopping by request is a separate assisted purchase journey with product link, quantity and options, a reviewed itemized quote and customer acceptance before purchase. For local distribution of received global orders, the Operator manually selects an experienced Captain for multiple orders, with independent custody and delivery records for each. Ordinary nearby task offers remain a separate flow.
 
-- For assisted global shopping, if the product price falls before purchase, pass the saving to the Customer and show the revised itemized quote. If only part of the requested quantity is available, offer the available quantity with revised fees and require Customer acceptance before purchase. A rejected or expired revision creates no purchase.
+- For assisted global shopping, if the product price falls before purchase, pass the saving to the Customer and show the revised itemized quote. If only part of the requested quantity is available, offer the available quantity with revised fees and require Customer acceptance before purchase. A rejected or expired revision creates no purchase. Once purchase evidence is recorded, ordinary cancellation stops and exceptions go to Support under the accepted quote terms. Damaged or mismatched global-shopping items are routed to Support with the order, purchase evidence and captured quote terms, with no automatic refund or deduction before review.
 
 ### Vehicles and safety
 
@@ -623,7 +631,7 @@ Cash collection, custody handover where applicable, and beneficiary settlement a
 
 - A verified phone number identifies one person account with independently admitted roles. Show the linked roles when the person requests closure and let them explicitly choose to end a role or close the whole account. Preserve access needed for active obligations and eligible balance settlement, and have authorized staff resolve unsettled balances before closing those obligations. Changing the verified phone number requires verifying both the old and new numbers, with Support recovery when access to the old number is lost.
 
-- When a Customer requests account closure with active orders, keep the request pending and provide limited access to those orders until their obligations are resolved. Complete closure under the applicable retention rules and preserve required financial records.
+- When a Customer requests account closure with active orders, keep the request pending and provide limited access to those orders until their obligations are resolved. Complete closure under the applicable retention rules and preserve required financial records. Provide a scoped personal-data export request through Privacy and Support after identity verification, redacting other parties' private data.
 
 A signed-in person can reach account security in each role application,
 including before role admission completes. Password changes use the identity provider's settings
