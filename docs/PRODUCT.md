@@ -145,6 +145,16 @@ Points earned under a Store program are redeemable at that Store. Platform
 program points are redeemable at eligible Stores. Record funding separately
 from redemption scope. Do not expire points automatically in the initial scope.
 A future expiry rule requires advance disclosure and approval.
+Points accrue only on eligible goods value after discounts; exclude delivery
+fees, tips and gift-credit purchases. For gift orders, the payer earns any
+eligible points. Apply the existing combination rules to points and coupons.
+When a Customer returns an order whose earned points were already spent,
+deduct only the available balance and refer exceptional shortages to Support
+and Finance without creating a negative point balance or Customer debt.
+Stopping a Store loyalty program stops new earning while preserving existing
+points under the applicable agreement and Support policy.
+Attribute a Customer referral to the first valid referral linked to
+registration to prevent duplicate rewards.
 
 Show relevant complementary products from the same Store. Let the Merchant
 select them, with suggestions from the current Catalogue when no selection
@@ -281,7 +291,10 @@ under the captured order policy without an automatic fee.
 After acceptance, a Merchant may propose removing an unavailable item before
 custody begins. Show the revised total to the authorized payer and obtain
 consent before changing the order. Finance handles any eligible difference.
-Use the existing replacement and Support paths for other cases.
+Use the existing replacement and Support paths for other cases. If item removal
+drops a Store Order below a previously accepted free-delivery threshold, keep
+the accepted free delivery and charge any difference to the party designated
+by the agreement.
 
 Offer an optional personal message with a product gift. Give its recipient
 a gift receipt without prices, using the same order and receipt records.
@@ -312,8 +325,12 @@ through the same promotion capability. Show qualifying items, the reward and
 the final charge before confirmation. Record the funding allocation through
 Finance and preserve the Captain's agreed earnings. First-order eligibility
 follows the sponsor's scope, with a Store's first purchase distinct from a
-platform-wide first purchase. Permit customer-bound coupons alongside shared
+platform-wide first purchase. Do not automatically restore a first-order offer
+after a delivered order is refunded; route exceptional cases to Support.
+Permit customer-bound coupons alongside shared
 codes and enforce the bound customer at redemption.
+For returns involving buy-X-get-Y promotions, apply the disclosed offer terms
+and the captured discount allocation without automatically imposing new fees.
 
 Within platform policy, a Merchant may set an optional minimum purchase amount
 for delivery. Show the requirement before confirmation. It does not apply to
@@ -531,6 +548,8 @@ financial terms and activation remain subject to approval.
 After a confirmed passenger ride, the Customer may also voluntarily tip the
 ride Captain from the BTHWANI balance. Use the same Finance transfer and
 duplicate-payment safeguards as delivery tips, with no preselected amount.
+Refunding a Store Order does not automatically refund a separately paid
+Captain tip; review tip errors through Support and Finance.
 
 Gift credit is usable at all eligible BTHWANI Stores. Issue and redeem it
 through the shared Finance ledger. When cancellation is eligible and the gift
