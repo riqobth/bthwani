@@ -111,6 +111,8 @@ under the existing publication rules.
 
 - One stable Merchant identity can own multiple Stores. Distinguish Store ownership from delegated management: authorized managers and employees may manage Stores only within explicit scoped grants, without becoming owners by implication. Only the Store owner may accept new financial agreements or change the official collection wallet. A Store is a resource, not a person, role, separate app or wallet. Registration, draft, publication, eligibility, active hours/schedule, pause/closure, service geography, available Offer, fulfilment readiness and financial agreement are independent facts. Scoped invitations/delegation are finite, attributable and revocable; one verified actor may hold several eligible roles, not duplicate accounts. Protect private context on account/Store change.
   A temporary Store closure with a configured reopening time reopens automatically when that time arrives if regular operating hours and eligibility still hold; notify the Merchant and allow extending the closure.
+  Updating a published Store's map location requires Operator approval; confirmed orders continue unaffected during review, and the approved location applies to subsequent discovery and orders.
+  Closing a Store permanently stops new orders immediately and stays pending while returns, warranties or disputes remain open, preserving order and financial history.
 
 - An authorized Operator transfers Store ownership from Store Management after verifying the parties, recording their consent and reviewing outstanding obligations. Preserve the Store and its order and financial history. Update access for the new and former owner according to the transfer.
 
@@ -193,7 +195,7 @@ rating of another.
 - Platform Operators own discovery categories and the hierarchical Product taxonomy. Operators control names, icons, ordering, visibility and destinations for Store discovery, «وصل لي», rides and assisted global shopping. They assign Store destinations to Stores. Merchants select an active Store category during registration and an active Product category when proposing a product. They may request a missing Product category for Operator review. Merchants cannot create private categories. Customer discovery presents active categories in platform order and opens the configured journey. Product filters include descendant categories. Independent services retain their own authorization and journeys.
 
 - One coherent Catalogue owns Product identity, Variant, typed attributes, identifiers/barcodes and shared product images. Operator manages these identities and imports. Identities may be shared or restricted to one Store. A Merchant proposes either scope for Operator review and can track the decision. A Store may request publication of its private product with explicit rights consent covering all variants and images. Operator approval publishes the reviewed version, and changed identities require renewed review.
-- Merchant selects a Catalogue Variant for one Store-scoped SKU and Store Offer (price, unit, availability and stock reference). Shared and Store-private identities use the same model. Publication preserves identity, offers, stock and orders. Avoid duplicated product truth, ambiguous barcode substitution and unnecessary variant duplication for restaurant modifiers.
+- Merchant selects a Catalogue Variant for one Store-scoped SKU and Store Offer (price, unit, availability and stock reference). Shared and Store-private identities use the same model. Publication preserves identity, offers, stock and orders. Archive or deactivate an Offer that has historical orders instead of hard-deleting it so history and invoices remain intact. When a shared Catalogue image is replaced after review, keep prior order snapshots unchanged and notify affected Stores. Avoid duplicated product truth, ambiguous barcode substitution and unnecessary variant duplication for restaurant modifiers.
 - Support discrete, measured and variable-measure goods, exact unit conversions, requested versus fulfilled quantities, explicit price basis, valid zero versus missing price, currency and versioned terms. Support required import/export, matching, preview/review, bulk operations, images, categories, availability, schedules and search/discovery. Reconcile existing identities with the central Catalogue and support Store categories, sections, favorites, popularity and eligible offers.
 
 - Search Stores and products using Arabic normalization, alternative names and relevance ranking, with product barcodes and contextual filters. Keep a usable manual path without AI. A Store can organize one product in several sections without duplicating its price or stock. Support distinct Store logos, optional covers and product images with safe processing, publication rules and rights review.
@@ -362,7 +364,13 @@ and stock separate when handling a request to use another branch.
 For eligible fully prepaid orders, the Customer may explicitly request
 delivery at the door where policy and safety permit it. Record appropriate
 delivery proof and use the normal support path if delivery is unsafe or cannot
-be completed.
+be completed. Restrict door-delivery proof photos to the authorized purchaser,
+recipient, Support and Operator through a secure link; omit them from public
+or simplified tracking links.
+A Customer's delivery note may include an optional request to buy an item from
+outside the Store. Keep any external purchase separate from the Store's
+invoice and clarify extra amounts outside undocumented Store or platform
+obligations.
 
 Customers can keep reusable shopping lists of products and add them to a cart
 when needed. Lists do not reserve stock or fix prices. Recheck current Store
@@ -492,7 +500,7 @@ the appropriate support path otherwise.
 
 - The Customer can use «وصل لي» to send items such as keys and documents between two locations. Require both map locations, with editable pins and access details. Global shopping by request is a separate assisted purchase journey with product link, quantity and options, a reviewed itemized quote and customer acceptance before purchase. For local distribution of received global orders, the Operator manually selects an experienced Captain for multiple orders, with independent custody and delivery records for each. Ordinary nearby task offers remain a separate flow.
 
-- For assisted global shopping, if the product price falls before purchase, pass the saving to the Customer and show the revised itemized quote. If only part of the requested quantity is available, offer the available quantity with revised fees and require Customer acceptance before purchase. A rejected or expired revision creates no purchase. Once purchase evidence is recorded, ordinary cancellation stops and exceptions go to Support under the accepted quote terms. Damaged or mismatched global-shopping items are routed to Support with the order, purchase evidence and captured quote terms, with no automatic refund or deduction before review.
+- For assisted global shopping, if the product price falls before purchase, pass the saving to the Customer and show the revised itemized quote. If only part of the requested quantity is available, offer the available quantity with revised fees and require Customer acceptance before purchase. A rejected or expired revision creates no purchase. Lock the currency and final amount of an accepted quote and never charge later exchange-rate differences without fresh explicit consent. Once purchase evidence is recorded, ordinary cancellation stops and exceptions go to Support under the accepted quote terms. Damaged or mismatched global-shopping items are routed to Support with the order, purchase evidence and captured quote terms, with no automatic refund or deduction before review.
 
 ### Vehicles and safety
 
@@ -591,7 +599,7 @@ Any future expiry terms require separate approval and disclosure before purchase
 Provide a printable invoice using the authoritative issued invoice data, Store
 name and logo where permitted. Keep required financial fields and corrections
 under Finance ownership. Keep issued invoices immutable and correct errors
-with a linked credit or adjustment note or a linked corrected invoice. Simple presentation settings suffice; a general
+with a linked credit or adjustment note or a linked corrected invoice. Let Customers view, print or securely share saved receipts via device actions without requiring mandatory email delivery in the initial scope. Simple presentation settings suffice; a general
 template designer is outside the approved scope.
 
 Use the standard invoice for now. Dedicated company-buyer invoice details
@@ -624,7 +632,7 @@ Cash collection, custody handover where applicable, and beneficiary settlement a
 - Use a single qualified ledger and authoritative product domains to achieve exact, attributable, balanced financial effects. Explicit currency/atomic units (including YER), range, rounding only by approved policy, immutable postings, linked reversals and reconstructible balances. Distinguish available/held/posted balance, cash custody, liabilities, receivables, earnings, funding, settlement and payout; no writable shadow balance. Versioned currency/terms changes retain historical meaning. Actual financial authority, independent review, activation and legal admission are distinct.
 - Versioned Store commercial agreements: commission or subscription as supported/approved, exact bases, fees, collector, mode, currency, effective dates, consent and Finance review separate from activation. Preserve historical terms and open rights. Use configurable example rates locally. Actual rates and changes require an approved agreement. Subscription is an entitlement to supported contracted services, not identity/publication/payment authority. Keep payment allocation (wallet, cash, eligible mixed/other tender) distinct from beneficiary allocation; no duplicate credit for Store-retained proceeds. Explicit commission receivable/remittance and reconciliation where applicable.
 - Each Store has one active commercial model under the current decision, commission, subscription or explicit exemption. A hybrid requires a separate commercial decision. Distinguish permanent free access, a time-limited trial and zero commission. Show subscription services, limits, duration, renewal, cancellation, grace period and expiry effects. A paid transition requires explicit acceptance of the new terms.
-- Captain COD coverage is different from cash actually collected: verify eligible available coverage net of existing holds; atomically reserve the required cash exposure with assignment or reconcile the exact operation on unknown outcome. Retain custody, handover, shortage/overage and obligations until verified release/settlement. Learn from reference Ledger/FleetOps cash functionality and implement required behavior without double booking. Distinguish platform and Store-affiliated Captain proceeds and rights.
+- Captain COD coverage is different from cash actually collected: verify eligible available coverage net of existing holds; atomically reserve the required cash exposure with assignment or reconcile the exact operation on unknown outcome. Store-affiliated Captains may receive cash orders under their Store's agreement without requiring BTHWANI COD coverage unless that agreement explicitly requires it. Retain custody, handover, shortage/overage and obligations until verified release/settlement. Learn from reference Ledger/FleetOps cash functionality and implement required behavior without double booking. Distinguish platform and Store-affiliated Captain proceeds and rights.
 - Customer and Captain funding, refunds, earnings, beneficiary settlement and authorized exceptional withdrawal require verified provider/owner evidence, exact original references, attributable review and reconciliation. Never treat payment initiation, provider timeout, mock, screenshot or missing acknowledgement as final success or failure. An identical operation cannot duplicate effects; conflicting final intent under the same operation identity fails. A mutable draft/hold identity can have explicit versioned commands, not overwritten committed history. Unknown cross-owner effects reconcile before retry, release, compensation or payout. Verify actual concurrency, interruption, restart and durable readback; compensation is a new authorized effect. No actual money, protected commercial terms, provider activation or spending without owner approval.
 
 ### Account security and sessions
@@ -641,7 +649,8 @@ password. Never store or log password values.
 
 A signed-in person can review their own active sessions with authentication
 and expiry times, without tokens or network addresses. Use bounded pages and
-refresh. Ending a selected session or all other sessions requires confirmation
+refresh. Send an immediate security alert with time, session type and a link
+to manage sessions whenever a sign-in occurs from an unrecognized device. Ending a selected session or all other sessions requires confirmation
 and preserves the current session. Cancellation has no effect. Refresh the
 list after revocation. Recheck the bound account before writing, reject
 foreign or invalid session identifiers, and show a recovery path for an
