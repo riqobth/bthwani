@@ -11,10 +11,12 @@ proofPattern,
 } from "./fulfillment-validation";
 import { storeId } from "../../validation/primitives";
 import { operatorPeakDispatchOperations } from "./peak-dispatch";
+import { locationFreshnessOperations } from "./location-freshness";
 export function fulfillmentOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
   return {
     ...operatorPeakDispatchOperations(context),
+    ...locationFreshnessOperations(context),
     captainMissionHistory:(s:Session,before?:number)=>bounded(async(signal)=>{
       if(before!==undefined&&!storeId(before))throw new ServiceError(400);
       const r=await api.GET('/captain/mission-history',{signal,headers:headers(s),params:{query:{before}}});

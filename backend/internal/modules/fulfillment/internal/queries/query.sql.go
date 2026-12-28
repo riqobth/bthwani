@@ -299,6 +299,42 @@ func (q *Queries) DeliveryAction(ctx context.Context, arg DeliveryActionParams) 
 	return revision, err
 }
 
+const evaluateStaleCaptains = `-- name: EvaluateStaleCaptains :one
+SELECT fulfillment.evaluate_stale_captains(
+    $1::uuid, $2::integer
+)::jsonb AS result
+`
+
+type EvaluateStaleCaptainsParams struct {
+	Subject          pgtype.UUID
+	ThresholdMinutes int32
+}
+
+func (q *Queries) EvaluateStaleCaptains(ctx context.Context, arg EvaluateStaleCaptainsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, evaluateStaleCaptains, arg.Subject, arg.ThresholdMinutes)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const getCaptainFreshnessStatus = `-- name: GetCaptainFreshnessStatus :one
+SELECT fulfillment.get_captain_freshness_status(
+    $1::uuid, $2::integer
+)::jsonb AS result
+`
+
+type GetCaptainFreshnessStatusParams struct {
+	Subject          pgtype.UUID
+	ThresholdMinutes int32
+}
+
+func (q *Queries) GetCaptainFreshnessStatus(ctx context.Context, arg GetCaptainFreshnessStatusParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getCaptainFreshnessStatus, arg.Subject, arg.ThresholdMinutes)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const getStoreCaptain = `-- name: GetStoreCaptain :one
 SELECT person_id, active, captain_active
 FROM fulfillment.store_captains
@@ -369,6 +405,24 @@ type ListRegisteredVehiclesParams struct {
 
 func (q *Queries) ListRegisteredVehicles(ctx context.Context, arg ListRegisteredVehiclesParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, listRegisteredVehicles, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const listStaleCaptains = `-- name: ListStaleCaptains :one
+SELECT fulfillment.list_stale_captains(
+    $1::uuid, $2::integer
+)::jsonb AS result
+`
+
+type ListStaleCaptainsParams struct {
+	Subject          pgtype.UUID
+	ThresholdMinutes int32
+}
+
+func (q *Queries) ListStaleCaptains(ctx context.Context, arg ListStaleCaptainsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listStaleCaptains, arg.Subject, arg.ThresholdMinutes)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -541,6 +595,25 @@ func (q *Queries) ReadLiveLocation(ctx context.Context, arg ReadLiveLocationPara
 	var location []byte
 	err := row.Scan(&location)
 	return location, err
+}
+
+const recordCaptainHeartbeat = `-- name: RecordCaptainHeartbeat :one
+SELECT fulfillment.record_captain_heartbeat(
+    $1::uuid, $2::double precision, $3::double precision
+)::jsonb AS result
+`
+
+type RecordCaptainHeartbeatParams struct {
+	Subject   pgtype.UUID
+	Latitude  float64
+	Longitude float64
+}
+
+func (q *Queries) RecordCaptainHeartbeat(ctx context.Context, arg RecordCaptainHeartbeatParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, recordCaptainHeartbeat, arg.Subject, arg.Latitude, arg.Longitude)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const recordDeliveryArrival = `-- name: RecordDeliveryArrival :one

@@ -160,3 +160,23 @@ SELECT fulfillment.operator_assign_peak_delivery(
     sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint, sqlc.arg(expected)::bigint,
     sqlc.arg(target_captain)::bigint, sqlc.arg(reason)::text
 )::jsonb AS result;
+
+-- name: RecordCaptainHeartbeat :one
+SELECT fulfillment.record_captain_heartbeat(
+    sqlc.arg(subject)::uuid, sqlc.arg(latitude)::double precision, sqlc.arg(longitude)::double precision
+)::jsonb AS result;
+
+-- name: GetCaptainFreshnessStatus :one
+SELECT fulfillment.get_captain_freshness_status(
+    sqlc.arg(subject)::uuid, sqlc.arg(threshold_minutes)::integer
+)::jsonb AS result;
+
+-- name: EvaluateStaleCaptains :one
+SELECT fulfillment.evaluate_stale_captains(
+    sqlc.narg(subject)::uuid, sqlc.arg(threshold_minutes)::integer
+)::jsonb AS result;
+
+-- name: ListStaleCaptains :one
+SELECT fulfillment.list_stale_captains(
+    sqlc.arg(subject)::uuid, sqlc.arg(threshold_minutes)::integer
+)::jsonb AS result;

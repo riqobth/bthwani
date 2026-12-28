@@ -20,6 +20,7 @@ import {
   type productClient,
 } from '@bthwani/api-client';
 import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
+import { StaleCaptainsPanel } from './StaleCaptainsPanel';
 
 type OperatorClient = ReturnType<typeof productClient>;
 
@@ -219,6 +220,7 @@ export function CaptainAdmissionPanel({
           emptyText: <Typography.Text type="secondary">{loaded?'لا يوجد كباتن مطابقون.':'قائمة الكباتن غير متاحة.'}</Typography.Text>,
         }}
       />
+      <StaleCaptainsPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} />
     </Space>
   );
 }

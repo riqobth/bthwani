@@ -431,6 +431,28 @@ def main():
             sql((ROOT / "backend/internal/modules/finance/testdata/provider_reconciliation_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/draft_orders_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/subscription_entitlements_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_location_freshness_verify.sql").read_text(), "refund_check")
+
+            # Independent connections race to evaluate stale Captains concurrently.
+            sql("CREATE DATABASE stale_cap_check TEMPLATE refund_check;")
+            sql(
+                "INSERT INTO identity.people(id) VALUES (909771), (909772) ON CONFLICT (id) DO NOTHING;"
+                "INSERT INTO identity.identity_links(provider_subject, person_id) VALUES ('00000000-0000-4000-8000-000000909771', 909771), ('00000000-0000-4000-8000-000000909772', 909772) ON CONFLICT (provider_subject) DO NOTHING;"
+                "INSERT INTO operators.operators(id, person_id, state) VALUES (909771, 909771, 'active') ON CONFLICT (id) DO NOTHING;"
+                "INSERT INTO fulfillment.captains(person_id, active, available_until, availability_revision) VALUES (909772, true, clock_timestamp() + interval '2 hours', 1) ON CONFLICT (person_id) DO UPDATE SET active = true, available_until = clock_timestamp() + interval '2 hours', stale_location_excluded = false, last_heartbeat_at = NULL;",
+                "stale_cap_check",
+            )
+            stale_barrier = Barrier(2)
+            def compete_stale(_idx):
+                stale_barrier.wait(timeout=15)
+                return json.loads(sql(
+                    "SELECT fulfillment.evaluate_stale_captains('00000000-0000-4000-8000-000000909771', 15)::text;",
+                    "stale_cap_check",
+                ))
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                stale_results = list(pool.map(compete_stale, [1, 2]))
+            if sum(r["newlyExcludedCount"] for r in stale_results) != 1 or any(r["totalExcludedCount"] != 1 for r in stale_results):
+                raise RuntimeError(f"Expected exactly one newly excluded captain across concurrent evaluations: {stale_results}")
 
             # Independent connections race to mark the same subscription invoice past_due.
             sql("CREATE DATABASE sub_check TEMPLATE refund_check;")

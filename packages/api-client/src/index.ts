@@ -316,6 +316,16 @@ export type {
 } from './domains/finance/service-subscriptions';
 
 export {
+  validThresholdMinutes,
+  parseCaptainFreshnessStatus,
+  parseStaleCaptainEvaluation,
+} from './domains/fulfillment/location-freshness';
+export type {
+  CaptainFreshnessStatus,
+  StaleCaptainEvaluation,
+} from './domains/fulfillment/location-freshness';
+
+export {
   parseDraftOrder,
   parseConfirmDraftOrderResult,
 } from './domains/commerce/draft-orders';
