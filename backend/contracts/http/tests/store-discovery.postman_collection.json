@@ -1,0 +1,135 @@
+{
+  "info": {
+    "name": "BTHWANI Store discovery local contract",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Local synthetic Store discovery contract checks. Run with Postman CLI using --env-var baseUrl=http://127.0.0.1:<local-api-port>. Requires a published, discoverable Store with a saleable offer. Paths follow openapi.json."
+  },
+  "item": [
+    {
+      "name": "Find discoverable Store",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/public/stores"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Published discovery list',()=>{pm.response.to.have.status(200); const rows=pm.response.json(); pm.expect(rows.length).to.be.above(0); pm.collectionVariables.set('store',rows[0].id);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read Store offers",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/public/stores/{{store}}/items?afterId=0"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Store offers',()=>{pm.response.to.have.status(200); const rows=pm.response.json(); pm.expect(rows.length).to.be.above(0); const o=rows[0]; pm.collectionVariables.set('item',o.id); pm.collectionVariables.set('title',o.title); pm.collectionVariables.set('stock',o.stockQty); pm.collectionVariables.set('price',o.priceMinor);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Lookup same offer",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/public/stores/{{store}}/items?itemIds={{item}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Lookup agrees with Store',()=>{pm.response.to.have.status(200);const o=pm.response.json()[0];pm.expect(String(o.id)).to.eql(String(pm.collectionVariables.get('item')));pm.expect(String(o.stockQty)).to.eql(String(pm.collectionVariables.get('stock')));pm.expect(String(o.priceMinor)).to.eql(String(pm.collectionVariables.get('price')));});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Discovery search",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/public/discovery/offers?q={{title}}&offset=0"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Discovery matches Store offer',()=>{pm.response.to.have.status(200); const o=pm.response.json().find(x=>String(x.id)===String(pm.collectionVariables.get('item')));pm.expect(o).to.exist;pm.expect(String(o.stockQty)).to.eql(String(pm.collectionVariables.get('stock')));pm.expect(String(o.priceMinor)).to.eql(String(pm.collectionVariables.get('price')));});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject invalid cursor",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/public/stores/{{store}}/items?afterId=-1"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Invalid cursor rejected',()=>pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject conflicting lookup",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/public/stores/{{store}}/items?itemIds={{item}}&q=test"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Conflicting lookup rejected',()=>pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject unpublished Store",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/public/stores/9007199254740991/items?afterId=0"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Unknown Store rejected',()=>pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

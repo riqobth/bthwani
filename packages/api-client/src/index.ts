@@ -38,6 +38,7 @@ import { sharedCatalogueOperations } from "./domains/catalog/shared-catalogue";
 export { validSharedCatalogueOffer } from "./domains/catalog/shared-catalogue";
 import { checkoutOperations } from "./domains/commerce/checkout";
 import { contentOperations } from "./domains/content/content";
+import {basketComparisonOperations} from './domains/commerce/basket-comparison';
 import { discoveryOperations } from "./domains/discovery/discovery";
 import { favoriteOperations } from "./domains/discovery/favorites";
 import {offerFavoriteOperations} from './domains/discovery/offer-favorites';
@@ -164,6 +165,7 @@ export function productClient(
     ...measuredPurchaseOperations(context),
     ...contentOperations(context),
     ...discoveryOperations(context),
+    ...basketComparisonOperations(context),
     ...favoriteOperations(context),
     ...offerFavoriteOperations(context),
     ...financeOperations(context),

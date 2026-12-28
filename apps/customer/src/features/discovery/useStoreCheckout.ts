@@ -55,7 +55,7 @@ type Options = {
  onRefresh: () => void;
 };
 
-export function useMarketCheckout({
+export function useStoreCheckout({
  scope, owner, shop, page, canCheckout, pending, commit,
  reviewFlow, setReviewFlow, journey, previousJourneys, updateCart, onRefresh,
 }: Options) {

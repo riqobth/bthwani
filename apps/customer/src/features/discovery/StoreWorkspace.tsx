@@ -28,7 +28,7 @@ import {useDiscoveryProductSearch} from './DiscoveryProductSearch';
 import { acceptsOrders,searchPublishedStores,type StoreFilters,type StoreOrder } from './store-search';
 import {usePublishedStoreRefresh} from './usePublishedStoreRefresh';
 import {useDiscoveryFavoriteIds} from './useDiscoveryFavoriteIds';
-import {measuredCheckoutBody,useMarketCheckout} from './useMarketCheckout';
+import {measuredCheckoutBody,useStoreCheckout} from './useStoreCheckout';
 import type {NearbyOrigin} from './nearby-stores';
 
 type Props={searchMode?:boolean;browsingLocation:BrowsingLocation|null;onBrowsingLocation:(location:BrowsingLocation|null)=>void;page:CustomerPage;session:Session|undefined;api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;journeyHistory:Awaited<ReturnType<Client['checkoutJourneyHistory']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;onRetryCheckoutRead:()=>void;draftBook:CartDraftBook;savedAddresses:CustomerAddress[]};
@@ -36,10 +36,10 @@ type StoreDetail={store:PublishedStore;offers:Offer[];complete:boolean};
 type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedStore[]|StoreDetail|null|'not-found'};
 type ServiceAreasRead={api:Client;refresh:number;status:'loading'|'ready'|'error';items:ActiveServiceArea[]};
 
-export function Market({searchMode=false,page,api,session,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,onRetryCheckoutRead,draftBook,savedAddresses,browsingLocation,onBrowsingLocation}:Props){
+export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,onRetryCheckoutRead,draftBook,savedAddresses,browsingLocation,onBrowsingLocation}:Props){
  const formatDate=useProductDateTime();
- const {shop:legacyShop,id,item:sharedItem,campaign:sharedCampaign,cart:cartPage,browse,favorites,location,campaigns:campaignPage,campaignCursor,bannerOffers,bannerCursor,from,gtin,measuredItem,quantity:requestedQuantity}=useGlobalSearchParams<{shop?:string;id?:string;item?:string;campaign?:string;cart?:string;browse?:string;favorites?:string;location?:string;campaigns?:string;campaignCursor?:string;bannerOffers?:string;bannerCursor?:string;from?:string;gtin?:string;measuredItem?:string;quantity?:string}>();
- const shop=id??legacyShop;
+ const {id,item:sharedItem,campaign:sharedCampaign,cart:cartPage,browse,favorites,location,campaigns:campaignPage,campaignCursor,bannerOffers,bannerCursor,from,gtin,measuredItem,quantity:requestedQuantity}=useGlobalSearchParams<{id?:string;item?:string;campaign?:string;cart?:string;browse?:string;favorites?:string;location?:string;campaigns?:string;campaignCursor?:string;bannerOffers?:string;bannerCursor?:string;from?:string;gtin?:string;measuredItem?:string;quantity?:string}>();
+ const shop=id;
  const sharedId=typeof sharedItem==='string'&&/^[1-9][0-9]*$/.test(sharedItem)&&Number.isSafeInteger(Number(sharedItem))?Number(sharedItem):undefined;
  const sharedCampaignId=typeof sharedCampaign==='string'&&/^[1-9][0-9]*$/.test(sharedCampaign)&&Number.isSafeInteger(Number(sharedCampaign))?Number(sharedCampaign):undefined;
  const cursor=campaignCursor&&/^[1-9]\d*$/.test(campaignCursor)&&Number.isSafeInteger(Number(campaignCursor))?Number(campaignCursor):undefined;
@@ -58,7 +58,7 @@ export function Market({searchMode=false,page,api,session,scope,busy,commit,pend
  // A selection belongs to the account that made it.
  useEffect(()=>{setFavoriteScope(value=>value===scope?value:undefined)},[scope]);
  const filters:StoreFilters={...otherFilters,serviceAreaId:browsingLocation?.area?.serviceAreaId,cityId:browsingLocation?.city?.cityId};
- const [openedMarketplaceStore,setOpenedMarketplaceStore]=useState<number>();
+ const [openedDiscoveryStore,setOpenedDiscoveryStore]=useState<number>();
  const [storeOrder,setStoreOrder]=useState<StoreOrder>('original');
  const [nearby,setNearby]=useState<NearbyOrigin|null>(null);
  const [nearbyRevision,setNearbyRevision]=useState(0);
@@ -122,7 +122,7 @@ export function Market({searchMode=false,page,api,session,scope,busy,commit,pend
  function updateCart(id:number,update:(current:Cart)=>Cart){
   return draftReady&&edit(owner,id,update);
  }
- const {activeAttempts,confirmed,setMeasuredRecovery,retry,localOnly,confirmClose,setCloseConfirmation,recoveryBlocked,showRecovery,finishCheckout,reserve}=useMarketCheckout({
+ const {activeAttempts,confirmed,setMeasuredRecovery,retry,localOnly,confirmClose,setCloseConfirmation,recoveryBlocked,showRecovery,finishCheckout,reserve}=useStoreCheckout({
   scope,owner,shop,page,canCheckout,pending,commit,reviewFlow,setReviewFlow,
   journey,previousJourneys,updateCart,onRefresh:()=>setRefresh(n=>n+1),
  });
@@ -313,13 +313,13 @@ export function Market({searchMode=false,page,api,session,scope,busy,commit,pend
  const currentReview=scope&&draftReady&&reviewFlow?.owner===scope?reviewFlow:undefined;
  function openCanonicalStore(id:number){setDiscard(undefined);router.replace({pathname:'/store/[id]',params:{id:String(id)}})}
  function openStore(id:number,gtin?:string,quantity?:number){setReviewFlow(undefined);if(gtin){setDiscard(undefined);router.replace({pathname:'/store/[id]',params:{id:String(id),gtin,...(quantity!==undefined&&Number.isSafeInteger(quantity)&&quantity>=1&&quantity<=10000?{quantity:String(quantity)}:{})}})}else openCanonicalStore(id)}
- function openMarketplaceStore(id:number){
-  setDiscard(undefined);setReviewFlow(undefined);setOpenedMarketplaceStore(id);
-  router.push({pathname:'/store/[id]',params:{id:String(id),from:'marketplace'}});
+ function openDiscoveryStore(id:number){
+  setDiscard(undefined);setReviewFlow(undefined);setOpenedDiscoveryStore(id);
+  router.push({pathname:'/store/[id]',params:{id:String(id),from:'discovery'}});
  }
  function openCampaign(storeId:number,campaignId:number){
-  setDiscard(undefined);setReviewFlow(undefined);setOpenedMarketplaceStore(storeId);
-  router.push({pathname:'/store/[id]',params:{id:String(storeId),campaign:String(campaignId),from:'marketplace'}});
+  setDiscard(undefined);setReviewFlow(undefined);setOpenedDiscoveryStore(storeId);
+  router.push({pathname:'/store/[id]',params:{id:String(storeId),campaign:String(campaignId),from:'discovery'}});
  }
  function openProduct(storeId:number,itemId:number){
   setDiscard(undefined);setReviewFlow(undefined);
@@ -329,14 +329,14 @@ export function Market({searchMode=false,page,api,session,scope,busy,commit,pend
  const fromProductSearch=from==='product-search'&&productSearchOpen&&openedProduct?.storeId===Number(shop)&&openedProduct.itemId===sharedId;
  function returnToDiscovery(){
   if(fromProductSearch&&router.canGoBack())router.back();
-  else if(from==='marketplace'&&openedMarketplaceStore===Number(shop)&&router.canGoBack())router.back();
+  else if(from==='discovery'&&openedDiscoveryStore===Number(shop)&&router.canGoBack())router.back();
   else if(from==='saved-carts')router.canGoBack()?router.back():router.replace({pathname:'/',params:{cart:'1'}});
-  else if(from==='marketplace')router.replace({pathname:'/',params:{browse:'1'}});
+  else if(from==='discovery')router.replace({pathname:'/',params:{browse:'1'}});
   else if(from==='banner-offers')router.replace({pathname:'/',params:{bannerOffers:'1',...(bannerPageCursor?{bannerCursor:String(bannerPageCursor)}:{})}});
   else if(from==='campaigns')router.replace({pathname:'/',params:{campaigns:'1',...(cursor?{campaignCursor:String(cursor)}:{})}});
   else router.replace('/');
  }
- const storeBackLabel=from==='saved-carts'?'العودة إلى سلاتي':fromProductSearch?'العودة إلى نتائج المنتجات':from==='marketplace'?'العودة إلى المتاجر':from==='banner-offers'?'العودة إلى اللافتات':from==='campaigns'?'العودة إلى العروض':currentReview?'العودة إلى مراجعة السلال':'كل المتاجر';
+ const storeBackLabel=from==='saved-carts'?'العودة إلى سلاتي':fromProductSearch?'العودة إلى نتائج المنتجات':from==='discovery'?'العودة إلى المتاجر':from==='banner-offers'?'العودة إلى اللافتات':from==='campaigns'?'العودة إلى العروض':currentReview?'العودة إلى مراجعة السلال':'كل المتاجر';
  function continueReview(id:number){
   setReviewFlow(value=>value&&value.owner===scope?{...value,selectedStore:id}:value);
   openCanonicalStore(id);
@@ -456,7 +456,7 @@ export function Market({searchMode=false,page,api,session,scope,busy,commit,pend
    shop===undefined&&matches?<StoreDiscoveryResults searchMode={searchMode} api={api} session={session} scope={scope} filtersOpen={location==='1'} onToggleFilters={()=>router.setParams({location:location==='1'?'0':'1'})} browseOnly={browse==='1'} onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} serviceAreasState={serviceAreasState} onRetryServiceAreas={()=>setServiceAreasRefresh(n=>n+1)} campaigns={campaigns} banners={banners} carts={storesForScope} query={query} busy={busy}
     filters={filters} onFilters={changeFilters} favoriteOnly={favoriteOnly} favoriteStatus={favoriteStores.status}
     onFavoriteOnly={value=>setFavoriteScope(value?scope:undefined)} onFavoriteRefresh={favoriteStores.refresh}
-    onClearFilters={()=>{changeFilters({});setFavoriteScope(undefined)}} onQuery={setQuery} onOpen={openStore} onOpenCard={openMarketplaceStore} onOpenCampaign={openCampaign} productSearch={productSearch}
+    onClearFilters={()=>{changeFilters({});setFavoriteScope(undefined)}} onQuery={setQuery} onOpen={openStore} onOpenCard={openDiscoveryStore} onOpenCampaign={openCampaign} productSearch={productSearch}
     order={visibleOrder} onOrder={setStoreOrder} nearby={visibleNearby} onNearby={selectNearby} requestedPage={storePage.key===storePageKey?storePage.page:0}
     onPage={page=>setStorePage({key:storePageKey,page})}
     productSearchOpen={productSearchOpen} setProductSearchOpen={setProductSearchOpen} onOpenProduct={openProduct}/>:

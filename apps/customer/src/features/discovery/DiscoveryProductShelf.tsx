@@ -8,7 +8,7 @@ import {useDesignTheme,useDesignTypography} from '@bthwani/ui/theme';
 import {useSearchProductImages} from './SearchProductImages';
 
 // Browse published offers from a real category. Opening an offer uses the same
-// Store route and eligibility checks as marketplace search.
+// Store route and eligibility checks as discovery search.
 export function DiscoveryProductShelf({api,categories,stores,disabled,onOpen,onCategory}:{
  api:ReturnType<typeof productClient>;categories:PublicProductCategory[];stores:PublishedStore[];
  disabled:boolean;onOpen:(storeId:number,itemId:number)=>void;onCategory:(category:PublicProductCategory)=>void;
@@ -30,7 +30,7 @@ export function DiscoveryProductShelf({api,categories,stores,disabled,onOpen,onC
   async function read(){
    const current=++generation;
    try{
-    const items=await api.browseMarketplaceCategoryOffers(id);
+    const items=await api.browseDiscoveryCategoryOffers(id);
     if(live&&active&&current===generation)setSnapshot({api,categoryId:id,items:items.slice(0,6)});
    }catch{
     if(live&&active&&current===generation)setSnapshot({api,categoryId:id,items:null});
@@ -50,7 +50,7 @@ export function DiscoveryProductShelf({api,categories,stores,disabled,onOpen,onC
  const images=useSearchProductImages(api,items);
  const [failed,setFailed]=useState<Set<string>>(new Set());
  if(!category)return null;
- return <Stack gap="sm" testID="marketplace-product-shelf">
+ return <Stack gap="sm" testID="discovery-product-shelf">
   <SectionTitle>تصفح المنتجات</SectionTitle>
   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8}}>
    {roots.map(c=><Button key={c.id} compact touchTarget selected={c.id===category.id}

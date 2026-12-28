@@ -2,7 +2,7 @@
 SET LOCAL check_function_bodies = off;
 
 -- +goose StatementBegin
-CREATE FUNCTION catalog.marketplace_category_offers(category bigint, page_offset bigint) RETURNS jsonb
+CREATE FUNCTION catalog.discovery_category_offers(category bigint, page_offset bigint) RETURNS jsonb
     LANGUAGE sql STABLE STRICT SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
@@ -27,8 +27,8 @@ CREATE FUNCTION catalog.marketplace_category_offers(category bigint, page_offset
  SELECT coalesce(jsonb_agg(offer ORDER BY id),'[]'::jsonb) FROM entries;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION catalog.marketplace_category_offers(category bigint, page_offset bigint) FROM PUBLIC;
-GRANT ALL ON FUNCTION catalog.marketplace_category_offers(category bigint, page_offset bigint) TO scope_runtime;
+REVOKE ALL ON FUNCTION catalog.discovery_category_offers(category bigint, page_offset bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION catalog.discovery_category_offers(category bigint, page_offset bigint) TO scope_runtime;
 
 -- +goose StatementBegin
 CREATE FUNCTION catalog.product_category_page(subject uuid, after_id bigint) RETURNS jsonb

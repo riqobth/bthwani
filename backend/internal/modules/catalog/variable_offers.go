@@ -37,12 +37,12 @@ func (a Catalog) ListPublicVariableOffers(w http.ResponseWriter, r *http.Request
 	raw, err := a.queries.PublicVariableOffers(r.Context(), queries.PublicVariableOffersParams{TargetStore: id, AfterID: p.After, Code: code})
 	variableListResponse(w, raw, err)
 }
-func (a Catalog) SearchMarketplaceVariableBarcode(w http.ResponseWriter, r *http.Request, p httpapi.SearchMarketplaceVariableBarcodeParams) {
+func (a Catalog) SearchDiscoveryVariableBarcode(w http.ResponseWriter, r *http.Request, p httpapi.SearchDiscoveryVariableBarcodeParams) {
 	if !validGTIN(p.Gtin) || !variablePage(p.After) || len(r.URL.Query()["gtin"]) != 1 {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	raw, err := a.queries.MarketplaceVariableBarcodeOffers(r.Context(), queries.MarketplaceVariableBarcodeOffersParams{Code: p.Gtin, AfterID: p.After})
+	raw, err := a.queries.DiscoveryVariableBarcodeOffers(r.Context(), queries.DiscoveryVariableBarcodeOffersParams{Code: p.Gtin, AfterID: p.After})
 	variableListResponse(w, raw, err)
 }
 func (a Catalog) ListOwnerVariableOffers(w http.ResponseWriter, r *http.Request, id int64, p httpapi.ListOwnerVariableOffersParams) {

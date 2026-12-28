@@ -8,7 +8,7 @@ import type { ProductClient as Client } from '@bthwani/api-client';
 
 type FavoritePageRead={key:string;saved:Set<number>|null};
 
-export function useMarketplaceFavoritePage(client:Client,session:Session|undefined,scope:string|undefined,storeIds:string,onChanged:()=>void){
+export function useDiscoveryFavoritePage(client:Client,session:Session|undefined,scope:string|undefined,storeIds:string,onChanged:()=>void){
  const [read,setRead]=useState<FavoritePageRead>();
  const [revision,setRevision]=useState(0);
  const [writeFailure,setWriteFailure]=useState<{scope:string|undefined;session:Session}>();

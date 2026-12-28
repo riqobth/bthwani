@@ -5100,14 +5100,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/public/marketplace-offers": {
+    "/public/discovery/offers": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["SearchMarketplaceOffers"];
+        get: operations["SearchDiscoveryOffers"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5116,14 +5116,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/public/marketplace-items": {
+    "/public/discovery/barcode-offers": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["SearchMarketplaceBarcode"];
+        get: operations["SearchDiscoveryBarcode"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5148,7 +5148,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/public/stores/{id}/basket-marketplace-review": {
+    "/public/stores/{id}/basket-review": {
         parameters: {
             query?: never;
             header?: never;
@@ -5157,14 +5157,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["ReviewMarketplaceBasket"];
+        post: operations["ReviewBasket"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/public/stores/{id}/basket-marketplace-comparison": {
+    "/public/stores/{id}/basket-comparison": {
         parameters: {
             query?: never;
             header?: never;
@@ -5173,7 +5173,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["CompareMarketplaceBasket"];
+        post: operations["CompareBasket"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5718,14 +5718,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/public/marketplace/variable-offers": {
+    "/public/discovery/variable-barcode-offers": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["SearchMarketplaceVariableBarcode"];
+        get: operations["SearchDiscoveryVariableBarcode"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6474,14 +6474,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/public/marketplace-category-offers": {
+    "/public/discovery/category-offers": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["BrowseMarketplaceCategoryOffers"];
+        get: operations["BrowseDiscoveryCategoryOffers"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10913,30 +10913,30 @@ export interface components {
             /** Format: int64 */
             ready: number;
         };
-        MarketplaceBasketReviewLine: {
+        BasketReviewLine: {
             /** Format: int64 */
             sourceItemId: number;
             /** @enum {string} */
             status: "matched" | "missing" | "ambiguous" | "unidentified" | "incompatible" | "insufficient";
             offer: components["schemas"]["PublicCatalogItem"] | null;
         };
-        MarketplaceBasketReviewStore: {
+        BasketReviewStore: {
             /** Format: int64 */
             storeId: number;
             storeName: string;
-            items: components["schemas"]["MarketplaceBasketReviewLine"][];
+            items: components["schemas"]["BasketReviewLine"][];
             /** Format: int64 */
             matchedSubtotalMinor: number | null;
             /** Format: int64 */
             subtotalMinor: number | null;
         };
-        MarketplaceBasketReview: {
+        BasketReview: {
             currency: string;
             /** Format: int64 */
             sourceSubtotalMinor: number;
             source: components["schemas"]["PublicCatalogItem"][];
             unidentifiedSourceIds: number[];
-            stores: components["schemas"]["MarketplaceBasketReviewStore"][];
+            stores: components["schemas"]["BasketReviewStore"][];
             /** Format: int64 */
             nextAfter: number | null;
         };
@@ -14469,15 +14469,13 @@ export interface operations {
     ListPublicStoreItems: {
         parameters: {
             query?: {
-                /** @description Include eligible branch amounts and the unlocated amount. stockQty is the largest amount at one location, never a sum. */
-                includePickupStock?: boolean;
-                /** @description Optional Arabic-aware offer search. Results are ranked by exact ID, title and token matches. */
+                /** @description Optional Arabic-aware offer search. Results are ranked by exact ID, title and token matches. Stock includes eligible pickup locations and central stock. stockQty is the largest amount at one location. */
                 q?: string;
-                /** @description Return only these up to 50 distinct comma-separated positive offer IDs, in ascending order. Requires includePickupStock and no search or cursor. */
+                /** @description Return only these up to 50 distinct comma-separated positive offer IDs, in ascending order. Requires no search or cursor. */
                 itemIds?: string;
-                /** @description Return up to 24 eligible offers after this ID in ascending ID order. Requires includePickupStock and an empty search. */
+                /** @description Return up to 24 eligible offers after this ID in ascending ID order. Requires an empty search. */
                 afterId?: number;
-                /** @description Return saleable offers of the anchor's explicit shared product in this Store. Requires includePickupStock and afterId, without search or itemIds. The first page always includes the anchor. For the next cursor use the greatest returned ID other than the anchor. An unavailable anchor returns 404. */
+                /** @description Return saleable offers of the anchor's explicit shared product in this Store. Requires afterId, without search or itemIds. The first page always includes the anchor. For the next cursor use the greatest returned ID other than the anchor. An unavailable anchor returns 404. */
                 relatedTo?: number;
             };
             header?: never;
@@ -39509,7 +39507,7 @@ export interface operations {
             };
         };
     };
-    SearchMarketplaceOffers: {
+    SearchDiscoveryOffers: {
         parameters: {
             query: {
                 /** @description Arabic-aware product search query across published marketplace stores. */
@@ -39552,7 +39550,7 @@ export interface operations {
             };
         };
     };
-    SearchMarketplaceBarcode: {
+    SearchDiscoveryBarcode: {
         parameters: {
             query: {
                 gtin: string;
@@ -39651,7 +39649,7 @@ export interface operations {
             };
         };
     };
-    ReviewMarketplaceBasket: {
+    ReviewBasket: {
         parameters: {
             query?: never;
             header?: never;
@@ -39672,7 +39670,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MarketplaceBasketReview"];
+                    "application/json": components["schemas"]["BasketReview"];
                 };
             };
             /** @description Invalid lines or cursor */
@@ -39705,7 +39703,7 @@ export interface operations {
             };
         };
     };
-    CompareMarketplaceBasket: {
+    CompareBasket: {
         parameters: {
             query?: never;
             header?: never;
@@ -42695,7 +42693,7 @@ export interface operations {
             };
         };
     };
-    SearchMarketplaceVariableBarcode: {
+    SearchDiscoveryVariableBarcode: {
         parameters: {
             query: {
                 gtin: string;
@@ -45837,7 +45835,7 @@ export interface operations {
             };
         };
     };
-    BrowseMarketplaceCategoryOffers: {
+    BrowseDiscoveryCategoryOffers: {
         parameters: {
             query: {
                 categoryId: number;

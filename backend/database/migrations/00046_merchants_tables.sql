@@ -55,7 +55,6 @@ CREATE TABLE merchants.store_drafts (
     revision bigint DEFAULT 1 NOT NULL,
     review_note text DEFAULT ''::text NOT NULL,
     published_at timestamp with time zone,
-    legacy_marketplace_eligible boolean,
     marketplace_consent boolean,
     consent_revision bigint DEFAULT 1 NOT NULL,
     search_indexing_enabled boolean DEFAULT false NOT NULL,

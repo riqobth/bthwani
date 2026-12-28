@@ -8,7 +8,7 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
-func (a Catalog) SearchMarketplaceBarcode(w http.ResponseWriter, r *http.Request, params httpapi.SearchMarketplaceBarcodeParams) {
+func (a Catalog) SearchDiscoveryBarcode(w http.ResponseWriter, r *http.Request, params httpapi.SearchDiscoveryBarcodeParams) {
 	after := int64(0)
 	if params.AfterId != nil {
 		after = *params.AfterId
@@ -18,7 +18,7 @@ func (a Catalog) SearchMarketplaceBarcode(w http.ResponseWriter, r *http.Request
 		httpapi.WriteError(w, 400)
 		return
 	}
-	raw, err := a.queries.MarketplaceBarcodeOffers(r.Context(), queries.MarketplaceBarcodeOffersParams{Code: params.Gtin, AfterID: after})
+	raw, err := a.queries.DiscoveryBarcodeOffers(r.Context(), queries.DiscoveryBarcodeOffersParams{Code: params.Gtin, AfterID: after})
 	var offers []httpapi.PublicCatalogItem
 	if err != nil || json.Unmarshal(raw, &offers) != nil || offers == nil || len(offers) > 24 {
 		httpapi.WriteError(w, 503)

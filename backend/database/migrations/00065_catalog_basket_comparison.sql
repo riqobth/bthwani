@@ -2,14 +2,14 @@
 SET LOCAL check_function_bodies = off;
 
 -- +goose StatementBegin
-CREATE FUNCTION catalog.marketplace_basket_comparison(source_store bigint, wanted bigint[], after_store bigint) RETURNS jsonb
+CREATE FUNCTION catalog.basket_comparison(source_store bigint, wanted bigint[], after_store bigint) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
 DECLARE review jsonb; store jsonb; line jsonb; original jsonb; offer jsonb;
  result jsonb:='[]'::jsonb; items jsonb; valid boolean;
 BEGIN
- review:=catalog.marketplace_basket_review(source_store,wanted,after_store);
+ review:=catalog.basket_review(source_store,wanted,after_store);
  IF jsonb_typeof(review)<>'object' THEN RETURN review; END IF;
  IF jsonb_array_length(review->'unidentifiedSourceIds')>0 THEN RETURN '409'::jsonb; END IF;
  FOR store IN SELECT value FROM jsonb_array_elements(review->'matches') LOOP
@@ -34,11 +34,11 @@ BEGIN
 END;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION catalog.marketplace_basket_comparison(source_store bigint, wanted bigint[], after_store bigint) FROM PUBLIC;
-GRANT ALL ON FUNCTION catalog.marketplace_basket_comparison(source_store bigint, wanted bigint[], after_store bigint) TO scope_runtime;
+REVOKE ALL ON FUNCTION catalog.basket_comparison(source_store bigint, wanted bigint[], after_store bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION catalog.basket_comparison(source_store bigint, wanted bigint[], after_store bigint) TO scope_runtime;
 
 -- +goose StatementBegin
-CREATE FUNCTION catalog.marketplace_basket_review(source_store bigint, wanted bigint[], after_store bigint) RETURNS jsonb
+CREATE FUNCTION catalog.basket_review(source_store bigint, wanted bigint[], after_store bigint) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
@@ -114,5 +114,5 @@ BEGIN
 END;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION catalog.marketplace_basket_review(source_store bigint, wanted bigint[], after_store bigint) FROM PUBLIC;
-GRANT ALL ON FUNCTION catalog.marketplace_basket_review(source_store bigint, wanted bigint[], after_store bigint) TO scope_runtime;
+REVOKE ALL ON FUNCTION catalog.basket_review(source_store bigint, wanted bigint[], after_store bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION catalog.basket_review(source_store bigint, wanted bigint[], after_store bigint) TO scope_runtime;

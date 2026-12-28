@@ -5,7 +5,7 @@ import {router} from 'expo-router';
 import type {reviewCart} from '../cart/cart';
 
 type Review=ReturnType<typeof reviewCart>;
-type Comparison=Awaited<ReturnType<ReturnType<typeof productClient>['reviewMarketplaceBasket']>>;
+type Comparison=Awaited<ReturnType<ReturnType<typeof productClient>['reviewBasket']>>;
 const reasons={
  matched:'مطابق',missing:'لا يوجد عرض عام مطابق',ambiguous:'توجد عروض متعددة غير محسومة',
  unidentified:'لا يوجد معرّف موثوق للمطابقة',incompatible:'وحدة البيع أو العملة مختلفة',
@@ -33,7 +33,7 @@ export function BasketComparison({api,storeId,review,disabled}:{
   const request=++sequence.current;
   setLoading(true);setFailure(null);setResult(null);
   try{
-   const value=await api.reviewMarketplaceBasket(storeId,{
+   const value=await api.reviewBasket(storeId,{
     items:review.items.map(({itemId,quantity})=>({itemId,quantity})),
     ...(afterStoreId!==undefined?{afterStoreId}:{})
    });

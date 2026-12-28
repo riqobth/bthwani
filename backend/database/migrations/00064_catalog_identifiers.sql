@@ -2,7 +2,7 @@
 SET LOCAL check_function_bodies = off;
 
 -- +goose StatementBegin
-CREATE FUNCTION catalog.marketplace_barcode_offers(code text, after_id bigint) RETURNS jsonb
+CREATE FUNCTION catalog.discovery_barcode_offers(code text, after_id bigint) RETURNS jsonb
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
@@ -15,14 +15,14 @@ CREATE FUNCTION catalog.marketplace_barcode_offers(code text, after_id bigint) R
      JOIN merchants.discoverable_stores store ON store.id=g.store_id
      WHERE g.gtin=code AND catalog.valid_gtin(code)
    ) matched
-   CROSS JOIN LATERAL jsonb_array_elements(catalog.public_gtin_catalogue(matched.store_id,code,true)) entry(offer)
+   CROSS JOIN LATERAL jsonb_array_elements(catalog.public_gtin_catalogue(matched.store_id,code)) entry(offer)
    WHERE (entry.offer->>'id')::bigint>after_id
    ORDER BY (entry.offer->>'id')::bigint LIMIT 24
  ) page;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION catalog.marketplace_barcode_offers(code text, after_id bigint) FROM PUBLIC;
-GRANT ALL ON FUNCTION catalog.marketplace_barcode_offers(code text, after_id bigint) TO scope_runtime;
+REVOKE ALL ON FUNCTION catalog.discovery_barcode_offers(code text, after_id bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION catalog.discovery_barcode_offers(code text, after_id bigint) TO scope_runtime;
 
 -- +goose StatementBegin
 CREATE FUNCTION catalog.operator_link_shared_identity(subject uuid, target_store bigint, target_item bigint, variant bigint, expected bigint) RETURNS jsonb
@@ -93,36 +93,17 @@ REVOKE ALL ON FUNCTION catalog.owner_gtin_items(subject uuid, target_store bigin
 GRANT ALL ON FUNCTION catalog.owner_gtin_items(subject uuid, target_store bigint, code text) TO scope_runtime;
 
 -- +goose StatementBegin
-CREATE FUNCTION catalog.public_gtin_catalogue(target bigint, code text, include_pickup boolean) RETURNS jsonb
+CREATE FUNCTION catalog.public_gtin_catalogue(target bigint, code text) RETURNS jsonb
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
-    SELECT coalesce(jsonb_agg(
-        jsonb_build_object('id',i.id,'storeId',i.store_id,'title',p.title,'unit',i.unit,
-            'priceMinor',i.price_minor,'currency',i.currency,
-            'stockQty',CASE WHEN include_pickup THEN greatest(inventory.saleable_lot_qty(s.id,s.available_qty),b.max_qty) ELSE inventory.saleable_lot_qty(s.id,s.available_qty) END) || jsonb_strip_nulls(jsonb_build_object('category',catalog.public_offer_category(p.shared_variant_id),
-            'comparisonPrice',catalog.fixed_pack_comparison(i.stock_id,i.price_minor)))
-        || CASE WHEN include_pickup THEN jsonb_build_object('centralStockQty',inventory.saleable_lot_qty(s.id,s.available_qty),
-            'pickupStock',coalesce(b.balances,'[]'::jsonb)) ELSE '{}'::jsonb END
-        ORDER BY i.id), '[]'::jsonb)
-    FROM catalog.effective_sku_gtins g
-    JOIN catalog.store_skus k ON k.id=g.sku_id AND k.store_id=g.store_id
-    JOIN catalog.store_items i ON i.sku_id=k.id AND i.store_id=k.store_id AND i.available AND NOT EXISTS (SELECT FROM inventory.variable_sale_units measured WHERE measured.stock_id=i.stock_id)
-    JOIN merchants.published_stores store ON store.id=i.store_id
-    JOIN catalog.variants v ON v.id=k.variant_id AND v.store_id=k.store_id
-    JOIN catalog.effective_products p ON p.id=v.product_id AND p.store_id=v.store_id
-    JOIN inventory.stock s ON s.id=i.stock_id
-    CROSS JOIN LATERAL (
-        SELECT max(inventory.saleable_lot_qty(located.id,located.available_qty)) AS max_qty,
-            jsonb_agg(jsonb_build_object('branchId',located.branch_id,'stockQty',inventory.saleable_lot_qty(located.id,located.available_qty))
-                      ORDER BY located.branch_id) AS balances
-        FROM inventory.stock located
-        JOIN merchants.available_pickup_branches pub ON pub.store_id=located.branch_store_id AND pub.id=located.branch_id
-        WHERE include_pickup AND store.pickup_enabled AND located.parent_stock_id=s.id AND inventory.saleable_lot_qty(located.id,located.available_qty)>0
-    ) b
-    WHERE g.store_id=target AND g.gtin=code AND catalog.valid_gtin(code)
-      AND (CASE WHEN include_pickup THEN greatest(inventory.saleable_lot_qty(s.id,s.available_qty),b.max_qty) ELSE inventory.saleable_lot_qty(s.id,s.available_qty) END)>0;
+ SELECT coalesce(jsonb_agg(p.offer ORDER BY p.id),'[]'::jsonb)
+ FROM catalog.public_store_items p
+ JOIN catalog.store_items i ON i.id=p.id AND i.store_id=p.store_id
+ WHERE p.store_id=target AND catalog.valid_gtin(code) AND EXISTS(
+  SELECT FROM catalog.effective_sku_gtins g
+  WHERE g.sku_id=i.sku_id AND g.store_id=i.store_id AND g.gtin=code);
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION catalog.public_gtin_catalogue(target bigint, code text, include_pickup boolean) FROM PUBLIC;
-GRANT ALL ON FUNCTION catalog.public_gtin_catalogue(target bigint, code text, include_pickup boolean) TO scope_runtime;
+REVOKE ALL ON FUNCTION catalog.public_gtin_catalogue(target bigint, code text) FROM PUBLIC;
+GRANT ALL ON FUNCTION catalog.public_gtin_catalogue(target bigint, code text) TO scope_runtime;

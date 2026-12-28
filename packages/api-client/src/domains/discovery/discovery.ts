@@ -6,7 +6,6 @@ import type {WeeklyHours} from '../merchants/contracts';
 import {canonicalGtin} from "../catalog/gtin-validation";
 import { ServiceError } from "../../service-error";
 import { parseOffer } from "../catalog/catalog-validation";
-import {parseMarketplaceBasketReview} from "../commerce/basket-review-validation";
 import {
 boundedText,
 exactRecord,
@@ -41,7 +40,7 @@ export function discoveryOperations(context: ClientContext) {
   async function readLookup(id:number,ids:readonly number[],signal:AbortSignal){
     if(!validLookup(id,ids))throw new ServiceError(400);
     const r=await api.GET('/public/stores/{id}/items',{signal,params:{path:{id},
-      query:{includePickupStock:true,itemIds:ids.join(',')}}});
+      query:{itemIds:ids.join(',')}}});
     if(!r.response.ok)throw new ServiceError(r.response.status);
     if(!Array.isArray(r.data)||r.data.length>ids.length)throw new ServiceError(503);
     const offers=r.data.map(parseOffer),wanted=new Set(ids);
@@ -86,9 +85,9 @@ export function discoveryOperations(context: ClientContext) {
        (score!==undefined&&v.score!==score))throw new ServiceError(503);
       return v;
     }),
-    marketplaceBarcode: (gtin:string,afterId=0) => bounded(async(signal)=>{
+    discoveryBarcode: (gtin:string,afterId=0) => bounded(async(signal)=>{
       if(canonicalGtin(gtin)!==gtin||!Number.isSafeInteger(afterId)||afterId<0)throw new ServiceError(400);
-      const r=await api.GET('/public/marketplace-items',{signal,params:{query:{gtin,afterId}}});
+      const r=await api.GET('/public/discovery/barcode-offers',{signal,params:{query:{gtin,afterId}}});
       if(!r.response.ok)throw new ServiceError(r.response.status);
       if(!Array.isArray(r.data)||r.data.length>24)throw new ServiceError(503);
       const offers=r.data.map(parseOffer);
@@ -110,58 +109,6 @@ export function discoveryOperations(context: ClientContext) {
           throw new ServiceError(503);
         return stores;
       }),
-    reviewMarketplaceBasket: (id:number,body:import('../../generated/api.generated.ts').components['schemas']['BasketComparisonInput']) => bounded(async(signal)=>{
-      if(!storeId(id)||(body.afterStoreId!==undefined&&!storeId(body.afterStoreId))||
-       !Array.isArray(body.items)||body.items.length<1||body.items.length>50||
-       body.items.some(line=>!storeId(line.itemId)||!Number.isInteger(line.quantity)||line.quantity<1||line.quantity>10000)||
-       new Set(body.items.map(line=>line.itemId)).size!==body.items.length)throw new ServiceError(400);
-      const r=await api.POST('/public/stores/{id}/basket-marketplace-review',{signal,params:{path:{id}},body});
-      if(!r.response.ok)throw new ServiceError(r.response.status);
-      if(!r.data)throw new ServiceError(503);
-      return parseMarketplaceBasketReview(r.data,id,body);
-    }),
-    compareMarketplaceBasket: (id:number,body:import('../../generated/api.generated.ts').components['schemas']['BasketComparisonInput']) => bounded(async(signal)=>{
-      if(!storeId(id)||(body.afterStoreId!==undefined&&!storeId(body.afterStoreId))||
-       !Array.isArray(body.items)||body.items.length<1||body.items.length>50||
-       body.items.some(line=>!storeId(line.itemId)||!Number.isInteger(line.quantity)||line.quantity<1||line.quantity>10000)||
-       new Set(body.items.map(line=>line.itemId)).size!==body.items.length)throw new ServiceError(400);
-      const r=await api.POST('/public/stores/{id}/basket-marketplace-comparison',{signal,params:{path:{id}},body});
-      if(!r.response.ok)throw new ServiceError(r.response.status);
-      const v=r.data;
-      if(!v||!Array.isArray(v.source)||v.source.length!==body.items.length||!Array.isArray(v.stores)||v.stores.length>24||
-       !Number.isSafeInteger(v.sourceSubtotalMinor)||v.sourceSubtotalMinor<0||
-       (v.nextAfter!==null&&(!storeId(v.nextAfter)||v.nextAfter<=(body.afterStoreId??0))))throw new ServiceError(503);
-      const source=v.source.map(parseOffer),quantities=new Map(body.items.map(line=>[line.itemId,line.quantity]));
-      const originals=new Map(source.map(offer=>[offer.id,offer]));
-      if(originals.size!==source.length)throw new ServiceError(503);
-      let total=0n;
-      for(const offer of source){
-       const qty=quantities.get(offer.id);
-       if(!qty||offer.storeId!==id||offer.currency!==v.currency||offer.stockQty<qty)throw new ServiceError(503);
-       total+=BigInt(offer.priceMinor)*BigInt(qty);
-      }
-      if(total!==BigInt(v.sourceSubtotalMinor))throw new ServiceError(503);
-      let previous=body.afterStoreId??0;
-      const stores=v.stores.map(store=>{
-       if(!storeId(store.storeId)||store.storeId===id||store.storeId<=previous||
-        !Array.isArray(store.items)||store.items.length!==source.length||!Number.isSafeInteger(store.subtotalMinor)||store.subtotalMinor<0)
-         throw new ServiceError(503);
-       previous=store.storeId;
-       trimmedText(store.storeName,120,503);
-       const seen=new Set<number>(),targets=new Set<number>();let subtotal=0n;
-       const items=store.items.map(item=>{
-        const original=originals.get(item.sourceItemId),qty=quantities.get(item.sourceItemId),offer=parseOffer(item.offer);
-        if(!original||!qty||seen.has(item.sourceItemId)||targets.has(offer.id)||offer.storeId!==store.storeId||
-         offer.unit!==original.unit||offer.currency!==v.currency||offer.stockQty<qty)throw new ServiceError(503);
-        seen.add(item.sourceItemId);targets.add(offer.id);subtotal+=BigInt(offer.priceMinor)*BigInt(qty);
-        return {...item,offer};
-       });
-       if(subtotal!==BigInt(store.subtotalMinor))throw new ServiceError(503);
-       return {...store,items};
-      });
-      if(v.nextAfter!==null&&v.nextAfter<previous)throw new ServiceError(503);
-      return {...v,source,stores};
-    }),
     previewStoreBudget: (id:number,body:import('../../generated/api.generated.ts').components['schemas']['BudgetPreviewInput']) => bounded(async(signal)=>{
       if(!storeId(id)||! /^[A-Z]{3}$/.test(body.currency)||!Number.isSafeInteger(body.budgetMinor)||body.budgetMinor<0||
        !Array.isArray(body.items)||body.items.length<1||body.items.length>50||
@@ -185,31 +132,31 @@ export function discoveryOperations(context: ClientContext) {
     }),
     searchStoreOffers: (id:number, query:string) => bounded(async(signal)=>{
       if(!storeId(id)||[...query].length>120)throw new ServiceError(400);
-      const r=await api.GET("/public/stores/{id}/items",{signal,params:{path:{id},query:{includePickupStock:true,q:query}}});
+      const r=await api.GET("/public/stores/{id}/items",{signal,params:{path:{id},query:{q:query}}});
       if(!r.response.ok)throw new ServiceError(r.response.status);
       if(!Array.isArray(r.data))throw new ServiceError(503);
       const offers=r.data.map(parseOffer);
       if(offers.some(item=>item.storeId!==id)||new Set(offers.map(item=>item.id)).size!==offers.length)throw new ServiceError(503);
       return offers;
     }),
-    browseMarketplaceCategoryOffers: (categoryId:number,offset=0) => bounded(async(signal)=>{
+    browseDiscoveryCategoryOffers: (categoryId:number,offset=0) => bounded(async(signal)=>{
       if(!storeId(categoryId)||!Number.isSafeInteger(offset)||offset<0||offset>1000)throw new ServiceError(400);
-      const r=await api.GET('/public/marketplace-category-offers',{signal,params:{query:{categoryId,offset}}});
+      const r=await api.GET('/public/discovery/category-offers',{signal,params:{query:{categoryId,offset}}});
       if(!r.response.ok)throw new ServiceError(r.response.status);
       if(!Array.isArray(r.data)||r.data.length>24)throw new ServiceError(503);
       return r.data.map(parseOffer);
     }),
-    searchMarketplaceOffers: (query:string, offset=0) => bounded(async(signal)=>{
+    searchDiscoveryOffers: (query:string, offset=0) => bounded(async(signal)=>{
       const trimmed=query.trim();
       if(!trimmed||[...trimmed].length>120||!Number.isSafeInteger(offset)||offset<0||offset>1000)throw new ServiceError(400);
-      const r=await api.GET("/public/marketplace-offers",{signal,params:{query:{q:trimmed,offset}}});
+      const r=await api.GET("/public/discovery/offers",{signal,params:{query:{q:trimmed,offset}}});
       if(!r.response.ok)throw new ServiceError(r.response.status);
       if(!Array.isArray(r.data)||r.data.length>24)throw new ServiceError(503);
       return r.data.map(parseOffer);
     }),
     cataloguePage: (id:number,afterId:number) => bounded(async(signal)=>{
       if(!storeId(id)||!Number.isSafeInteger(afterId)||afterId<0)throw new ServiceError(400);
-      const r=await api.GET('/public/stores/{id}/items',{signal,params:{path:{id},query:{includePickupStock:true,afterId}}});
+      const r=await api.GET('/public/stores/{id}/items',{signal,params:{path:{id},query:{afterId}}});
       if(!r.response.ok)throw new ServiceError(r.response.status);
       if(!Array.isArray(r.data)||r.data.length>24)throw new ServiceError(503);
       const offers=r.data.map(parseOffer);
@@ -219,7 +166,7 @@ export function discoveryOperations(context: ClientContext) {
     relatedCataloguePage: (id:number,anchor:number,afterId=0) => bounded(async(signal)=>{
       if(!storeId(id)||!storeId(anchor)||!Number.isSafeInteger(afterId)||afterId<0)throw new ServiceError(400);
       const r=await api.GET('/public/stores/{id}/items',{signal,params:{path:{id},
-        query:{includePickupStock:true,relatedTo:anchor,afterId}}});
+        query:{relatedTo:anchor,afterId}}});
       if(!r.response.ok)throw new ServiceError(r.response.status);
       if(!Array.isArray(r.data)||r.data.length>24)throw new ServiceError(503);
       const offers=r.data.map(parseOffer);
@@ -238,7 +185,7 @@ export function discoveryOperations(context: ClientContext) {
           readPublishedStore(id,signal),
           ids!==undefined?readLookup(id,ids,signal):api.GET("/public/stores/{id}/items", {
             signal,
-            params: { ...params, query: { includePickupStock: true, ...(paged?{afterId:0}:{}) } },
+            params: { ...params, query: { ...(paged?{afterId:0}:{}) } },
           }),
         ]);
         let offers:Offer[];

@@ -2,7 +2,7 @@
 SET LOCAL check_function_bodies = off;
 
 -- +goose StatementBegin
-CREATE FUNCTION catalog.marketplace_search_offers(query text, page_offset bigint) RETURNS jsonb
+CREATE FUNCTION catalog.discovery_search_offers(query text, page_offset bigint) RETURNS jsonb
     LANGUAGE sql STABLE STRICT SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
@@ -27,8 +27,8 @@ CREATE FUNCTION catalog.marketplace_search_offers(query text, page_offset bigint
  ) page;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION catalog.marketplace_search_offers(query text, page_offset bigint) FROM PUBLIC;
-GRANT ALL ON FUNCTION catalog.marketplace_search_offers(query text, page_offset bigint) TO scope_runtime;
+REVOKE ALL ON FUNCTION catalog.discovery_search_offers(query text, page_offset bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION catalog.discovery_search_offers(query text, page_offset bigint) TO scope_runtime;
 
 -- +goose StatementBegin
 CREATE FUNCTION catalog.offer_search_score(item_id bigint, title text, unit text, category jsonb, needle text, terms text[]) RETURNS integer
@@ -76,18 +76,17 @@ $_$;
 REVOKE ALL ON FUNCTION catalog.public_offer_search_query(query text, OUT needle text, OUT terms text[]) FROM PUBLIC;
 
 -- +goose StatementBegin
-CREATE FUNCTION catalog.search_public_store_catalogue(target bigint, include_pickup boolean, query text) RETURNS jsonb
+CREATE FUNCTION catalog.search_public_store_catalogue(target bigint, query text) RETURNS jsonb
     LANGUAGE sql STABLE STRICT SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
  SELECT coalesce(jsonb_agg(entry.offer ORDER BY score.rank DESC,(entry.offer->>'id')::bigint),'[]'::jsonb)
  FROM catalog.public_offer_search_query(query) q
- CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN include_pickup
-   THEN catalog.public_catalogue_with_pickup(target) ELSE catalog.public_central_catalogue(target) END) entry(offer)
+ CROSS JOIN LATERAL jsonb_array_elements(catalog.public_catalogue(target)) entry(offer)
  CROSS JOIN LATERAL catalog.offer_search_score((entry.offer->>'id')::bigint,entry.offer->>'title',entry.offer->>'unit',
                      entry.offer->'category',q.needle,q.terms) score(rank)
  WHERE score.rank IS NOT NULL;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION catalog.search_public_store_catalogue(target bigint, include_pickup boolean, query text) FROM PUBLIC;
-GRANT ALL ON FUNCTION catalog.search_public_store_catalogue(target bigint, include_pickup boolean, query text) TO scope_runtime;
+REVOKE ALL ON FUNCTION catalog.search_public_store_catalogue(target bigint, query text) FROM PUBLIC;
+GRANT ALL ON FUNCTION catalog.search_public_store_catalogue(target bigint, query text) TO scope_runtime;

@@ -347,6 +347,7 @@ def main():
 
             sql((ROOT / "backend/internal/modules/commerce/testdata/checkout_saleable_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/merchants/testdata/store_visibility_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/catalog/testdata/public_store_offers_verify.sql").read_text(), "refund_check")
             # Two customers compete for three eligible units; seven expired units
             # must never satisfy either reservation.
             barrier = Barrier(2)

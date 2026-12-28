@@ -13,16 +13,13 @@ SELECT catalog.update_item(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigi
  sqlc.arg(price_minor)::bigint, sqlc.arg(currency)::text,
  sqlc.arg(stock_qty)::integer, sqlc.arg(available)::boolean)::bigint AS revision;
 
--- name: PublicCentralCatalogue :one
-SELECT catalog.public_central_catalogue(sqlc.arg(target_store)::bigint)::jsonb AS catalogue;
-
 -- name: CreateSharedOffer :one
 SELECT catalog.create_shared_offer(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_item)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(expected)::bigint,
  sqlc.arg(price_minor)::bigint,sqlc.arg(currency)::text,sqlc.arg(available)::boolean)::bigint AS item_id;
 
--- name: PublicCatalogueWithPickup :one
-SELECT catalog.public_catalogue_with_pickup(sqlc.arg(target_store)::bigint)::jsonb AS catalogue;
+-- name: PublicCatalogue :one
+SELECT catalog.public_catalogue(sqlc.arg(target_store)::bigint)::jsonb AS catalogue;
 
 -- name: GetOwnerGTIN :one
 SELECT coalesce(catalog.owner_gtin(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_item)::bigint),'!')::text AS gtin;
@@ -31,8 +28,7 @@ SELECT coalesce(catalog.owner_gtin(sqlc.arg(subject)::uuid,sqlc.arg(target_store
 SELECT catalog.owner_gtin_items(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(code)::text)::bigint AS item_id;
 
 -- name: PublicGTINCatalogue :one
-SELECT catalog.public_gtin_catalogue(sqlc.arg(target_store)::bigint,sqlc.arg(code)::text,
- sqlc.arg(include_pickup)::boolean)::jsonb AS catalogue;
+SELECT catalog.public_gtin_catalogue(sqlc.arg(target_store)::bigint,sqlc.arg(code)::text)::jsonb AS catalogue;
 
 -- name: PublicItemImages :one
 SELECT catalog.public_item_images(sqlc.arg(target_store)::bigint)::jsonb AS images;
@@ -164,22 +160,21 @@ SELECT catalog.suggest_product_categories(sqlc.arg(subject)::uuid,sqlc.arg(targe
 -- name: PublicCatalogueLookup :one
 SELECT catalog.public_catalogue_lookup(sqlc.arg(target_store)::bigint,sqlc.arg(items)::bigint[])::jsonb AS catalogue;
 
--- name: MarketplaceBarcodeOffers :one
-SELECT catalog.marketplace_barcode_offers(sqlc.arg(code)::text,sqlc.arg(after_id)::bigint)::jsonb AS catalogue;
+-- name: DiscoveryBarcodeOffers :one
+SELECT catalog.discovery_barcode_offers(sqlc.arg(code)::text,sqlc.arg(after_id)::bigint)::jsonb AS catalogue;
 
--- name: MarketplaceSearchOffers :one
-SELECT catalog.marketplace_search_offers(sqlc.arg(query)::text,sqlc.arg(page_offset)::bigint)::jsonb AS catalogue;
+-- name: DiscoverySearchOffers :one
+SELECT catalog.discovery_search_offers(sqlc.arg(query)::text,sqlc.arg(page_offset)::bigint)::jsonb AS catalogue;
 
 -- name: SearchPublicStoreCatalogue :one
-SELECT catalog.search_public_store_catalogue(sqlc.arg(target_store)::bigint,
- sqlc.arg(include_pickup)::boolean,sqlc.arg(query)::text)::jsonb AS catalogue;
+SELECT catalog.search_public_store_catalogue(sqlc.arg(target_store)::bigint,sqlc.arg(query)::text)::jsonb AS catalogue;
 
--- name: MarketplaceBasketComparison :one
-SELECT catalog.marketplace_basket_comparison(sqlc.arg(source_store)::bigint,sqlc.arg(wanted)::bigint[],
+-- name: ReadBasketComparison :one
+SELECT catalog.basket_comparison(sqlc.arg(source_store)::bigint,sqlc.arg(wanted)::bigint[],
  sqlc.arg(after_store)::bigint)::jsonb AS comparison;
 
--- name: MarketplaceBasketReview :one
-SELECT catalog.marketplace_basket_review(sqlc.arg(source_store)::bigint,sqlc.arg(wanted)::bigint[],
+-- name: BasketReview :one
+SELECT catalog.basket_review(sqlc.arg(source_store)::bigint,sqlc.arg(wanted)::bigint[],
  sqlc.arg(after_store)::bigint)::jsonb AS result;
 
 -- name: PublicVariableOffers :one
@@ -190,8 +185,8 @@ SELECT catalog.public_variable_offers(sqlc.arg(target_store)::bigint,sqlc.arg(af
 SELECT catalog.owner_variable_offers(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(after_id)::bigint)::jsonb AS result;
 
--- name: MarketplaceVariableBarcodeOffers :one
-SELECT catalog.marketplace_variable_barcode_offers(sqlc.arg(code)::text,sqlc.arg(after_id)::bigint)::jsonb AS result;
+-- name: DiscoveryVariableBarcodeOffers :one
+SELECT catalog.discovery_variable_barcode_offers(sqlc.arg(code)::text,sqlc.arg(after_id)::bigint)::jsonb AS result;
 
 -- name: CreateVariableOffer :one
 SELECT catalog.create_variable_sale_offer(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
@@ -206,8 +201,8 @@ SELECT catalog.update_variable_sale_offer(sqlc.arg(subject)::uuid,sqlc.arg(targe
 -- name: PublicProductCategories :one
 SELECT catalog.public_product_categories(sqlc.arg(after_id)::bigint)::jsonb AS categories;
 
--- name: MarketplaceCategoryOffers :one
-SELECT catalog.marketplace_category_offers(sqlc.arg(category_id)::bigint,sqlc.arg(page_offset)::bigint)::jsonb AS catalogue;
+-- name: DiscoveryCategoryOffers :one
+SELECT catalog.discovery_category_offers(sqlc.arg(category_id)::bigint,sqlc.arg(page_offset)::bigint)::jsonb AS catalogue;
 
 -- name: SubmitProductCategoryRequest :one
 SELECT catalog.submit_category_request(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,sqlc.arg(request_id)::uuid,

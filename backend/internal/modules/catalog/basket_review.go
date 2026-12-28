@@ -25,10 +25,10 @@ type basketReviewSnapshot struct {
 
 // Review exact public offers without assuming that a partial basket is a
 // complete quote. Delivery, discounts and checkout eligibility are not priced.
-func reviewMarketplaceBasket(id, after int64, input httpapi.BasketComparisonInput, snapshot basketReviewSnapshot) (httpapi.MarketplaceBasketReview, int) {
-	out := httpapi.MarketplaceBasketReview{
+func reviewBasket(id, after int64, input httpapi.BasketComparisonInput, snapshot basketReviewSnapshot) (httpapi.BasketReview, int) {
+	out := httpapi.BasketReview{
 		Source: snapshot.Source, UnidentifiedSourceIds: snapshot.Unidentified,
-		Stores: []httpapi.MarketplaceBasketReviewStore{}, NextAfter: snapshot.NextAfter,
+		Stores: []httpapi.BasketReviewStore{}, NextAfter: snapshot.NextAfter,
 	}
 	if snapshot.Unidentified == nil || snapshot.Matches == nil || len(snapshot.Matches) > 24 {
 		return out, 503
@@ -60,7 +60,7 @@ func reviewMarketplaceBasket(id, after int64, input httpapi.BasketComparisonInpu
 			return out, 503
 		}
 		previous = match.StoreID
-		store := httpapi.MarketplaceBasketReviewStore{StoreId: match.StoreID, StoreName: match.StoreName, Items: []httpapi.MarketplaceBasketReviewLine{}}
+		store := httpapi.BasketReviewStore{StoreId: match.StoreID, StoreName: match.StoreName, Items: []httpapi.BasketReviewLine{}}
 		seen, targets := map[int64]bool{}, map[int64]bool{}
 		var subtotal int64
 		matched := 0
@@ -71,7 +71,7 @@ func reviewMarketplaceBasket(id, after int64, input httpapi.BasketComparisonInpu
 				return out, 503
 			}
 			seen[item.SourceID] = true
-			line := httpapi.MarketplaceBasketReviewLine{SourceItemId: item.SourceID, Status: httpapi.MarketplaceBasketReviewLineStatus(item.Status)}
+			line := httpapi.BasketReviewLine{SourceItemId: item.SourceID, Status: httpapi.BasketReviewLineStatus(item.Status)}
 			switch item.Status {
 			case "unidentified", "missing", "ambiguous":
 				if item.Offer != nil {
@@ -87,9 +87,9 @@ func reviewMarketplaceBasket(id, after int64, input httpapi.BasketComparisonInpu
 				line.Offer = offer
 				switch {
 				case offer.Unit != original.Unit || offer.Currency != out.Currency:
-					line.Status = httpapi.MarketplaceBasketReviewLineStatusIncompatible
+					line.Status = httpapi.BasketReviewLineStatusIncompatible
 				case int64(offer.StockQty) < qty:
-					line.Status = httpapi.MarketplaceBasketReviewLineStatusInsufficient
+					line.Status = httpapi.BasketReviewLineStatusInsufficient
 				default:
 					if offer.PriceMinor > maxBudgetMinor/qty || subtotal > maxBudgetMinor-offer.PriceMinor*qty {
 						return out, 409
@@ -116,7 +116,7 @@ func reviewMarketplaceBasket(id, after int64, input httpapi.BasketComparisonInpu
 	return out, 200
 }
 
-func (a Catalog) ReviewMarketplaceBasket(w http.ResponseWriter, r *http.Request, id int64) {
+func (a Catalog) ReviewBasket(w http.ResponseWriter, r *http.Request, id int64) {
 	if !httpapi.ValidSafeID(id) {
 		httpapi.WriteError(w, 400)
 		return
@@ -134,7 +134,7 @@ func (a Catalog) ReviewMarketplaceBasket(w http.ResponseWriter, r *http.Request,
 	for _, item := range input.Items {
 		ids = append(ids, item.ItemId)
 	}
-	raw, err := a.queries.MarketplaceBasketReview(r.Context(), queries.MarketplaceBasketReviewParams{
+	raw, err := a.queries.BasketReview(r.Context(), queries.BasketReviewParams{
 		SourceStore: id, Wanted: ids, AfterStore: after,
 	})
 	if err != nil {
@@ -157,7 +157,7 @@ func (a Catalog) ReviewMarketplaceBasket(w http.ResponseWriter, r *http.Request,
 		httpapi.WriteError(w, 503)
 		return
 	}
-	result, status := reviewMarketplaceBasket(id, after, input, snapshot)
+	result, status := reviewBasket(id, after, input, snapshot)
 	if status != 200 {
 		httpapi.WriteError(w, status)
 		return

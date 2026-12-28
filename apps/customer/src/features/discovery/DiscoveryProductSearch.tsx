@@ -28,7 +28,7 @@ export function useDiscoveryProductSearch(api:ReturnType<typeof productClient>){
   const previous=page?.status==='ready'?{offset:page.offset,items:page.items}:page?.previous;
   setPage({status:'loading',offset:nextOffset,previous});
   try{
-   const items=categoryId===null?await api.searchMarketplaceOffers(searchTerm.trim(),nextOffset):await api.browseMarketplaceCategoryOffers(categoryId,nextOffset);
+   const items=categoryId===null?await api.searchDiscoveryOffers(searchTerm.trim(),nextOffset):await api.browseDiscoveryCategoryOffers(categoryId,nextOffset);
    if(current===generation.current)setPage({status:'ready',offset:nextOffset,items});
   }catch{
    if(current===generation.current)setPage({status:'error',offset:nextOffset,previous});
@@ -56,7 +56,7 @@ export function DiscoveryProductSearch({api,search,stores,busy,onOpen}:{
  const offset=displayed?.offset??0;
  const storeById=new Map(stores.map(store=>[store.id,store]));
 
- return <Card testID="marketplace-product-search" padding="md" gap="md">
+ return <Card testID="discovery-product-search" padding="md" gap="md">
   {category?<Row gap="sm" alignItems="center"><Body emphasis="strong">{category.name}</Body>
    <Button compact variant="ghost" onPress={()=>change('')}>مسح التصنيف</Button></Row>:null}
   <Row gap="sm" flexWrap="wrap">

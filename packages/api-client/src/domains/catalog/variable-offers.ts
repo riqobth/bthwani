@@ -33,9 +33,9 @@ export function variableOfferOperations({api,contexts,headers,bounded}:ClientCon
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return page(r.data,id,after,false);
   }),
-  marketplaceVariableBarcode:(gtin:string,after=0)=>bounded(async signal=>{
+  discoveryVariableBarcode:(gtin:string,after=0)=>bounded(async signal=>{
    if(canonicalGtin(gtin)!==gtin||!Number.isSafeInteger(after)||after<0)throw new ServiceError(400);
-   const r=await api.GET('/public/marketplace/variable-offers',{signal,cache:'no-store',params:{query:{gtin,after}}});
+   const r=await api.GET('/public/discovery/variable-barcode-offers',{signal,cache:'no-store',params:{query:{gtin,after}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    if(!Array.isArray(r.data)||r.data.length>24)throw new ServiceError(503);
    let cursor=after;

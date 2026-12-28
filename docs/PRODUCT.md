@@ -109,7 +109,7 @@ Build new Customer and Captain Expo apps, selectively adopting qualified current
 
 ### Stock and procurement
 
-- For each physical stock identity/location there is one authoritative stock writer. Study the reference Storefront Inventory and Pallet integration; preserve warehouse/purchasing/transfer/batch/expiry/count capabilities. Share the same physical stock across eligible direct/market channels; aggregate demand referencing the same stock before an atomic reserve. Verify availability, concurrent holds, consumption, release, receipts, transfers, shortages, corrections and recovery. Distinguish physical stock, reserved, in-transit and unavailable stock. Preserve obligations on shortages; no artificial balances, silent negative/rounding or duplicate independently writable totals.
+- For each physical stock identity/location there is one authoritative stock writer. Study the reference Storefront Inventory and Pallet integration; preserve warehouse/purchasing/transfer/batch/expiry/count capabilities. Use the same physical stock for every published Store offer; aggregate demand referencing the same stock before an atomic reserve. Verify availability, concurrent holds, consumption, release, receipts, transfers, shortages, corrections and recovery. Distinguish physical stock, reserved, in-transit and unavailable stock. Preserve obligations on shortages; no artificial balances, silent negative/rounding or duplicate independently writable totals.
 
 - Support Store import of Excel and CSV with column mapping, duplicate and error detection, review of matches and new items, and explicit approval before price or stock changes. Remember file mapping and resume interrupted imports without duplicate effects. AI suggestions are optional.
 

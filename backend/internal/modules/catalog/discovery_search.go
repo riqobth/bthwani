@@ -10,9 +10,9 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
-const marketplaceSearchMaxOffset = 1000
+const discoverySearchMaxOffset = 1000
 
-func (a Catalog) SearchMarketplaceOffers(w http.ResponseWriter, r *http.Request, params httpapi.SearchMarketplaceOffersParams) {
+func (a Catalog) SearchDiscoveryOffers(w http.ResponseWriter, r *http.Request, params httpapi.SearchDiscoveryOffersParams) {
 	values := r.URL.Query()
 	query := strings.TrimSpace(params.Q)
 	if len(values["q"]) != 1 || len(values["offset"]) > 1 ||
@@ -25,11 +25,11 @@ func (a Catalog) SearchMarketplaceOffers(w http.ResponseWriter, r *http.Request,
 	if params.Offset != nil {
 		offset = *params.Offset
 	}
-	if offset < 0 || offset > marketplaceSearchMaxOffset {
+	if offset < 0 || offset > discoverySearchMaxOffset {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	raw, err := a.queries.MarketplaceSearchOffers(r.Context(), catalogqueries.MarketplaceSearchOffersParams{
+	raw, err := a.queries.DiscoverySearchOffers(r.Context(), catalogqueries.DiscoverySearchOffersParams{
 		Query: query, PageOffset: offset,
 	})
 	var offers []httpapi.PublicCatalogItem
@@ -40,18 +40,18 @@ func (a Catalog) SearchMarketplaceOffers(w http.ResponseWriter, r *http.Request,
 	httpapi.WriteJSON(w, 200, offers)
 }
 
-func (a Catalog) BrowseMarketplaceCategoryOffers(w http.ResponseWriter, r *http.Request, params httpapi.BrowseMarketplaceCategoryOffersParams) {
+func (a Catalog) BrowseDiscoveryCategoryOffers(w http.ResponseWriter, r *http.Request, params httpapi.BrowseDiscoveryCategoryOffersParams) {
 	offset := int64(0)
 	if params.Offset != nil {
 		offset = *params.Offset
 	}
 	values := r.URL.Query()
-	if !httpapi.ValidSafeID(params.CategoryId) || offset < 0 || offset > marketplaceSearchMaxOffset ||
+	if !httpapi.ValidSafeID(params.CategoryId) || offset < 0 || offset > discoverySearchMaxOffset ||
 		len(values["categoryId"]) != 1 || len(values["offset"]) > 1 {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	raw, err := a.queries.MarketplaceCategoryOffers(r.Context(), catalogqueries.MarketplaceCategoryOffersParams{
+	raw, err := a.queries.DiscoveryCategoryOffers(r.Context(), catalogqueries.DiscoveryCategoryOffersParams{
 		CategoryID: params.CategoryId, PageOffset: offset,
 	})
 	var offers []httpapi.PublicCatalogItem

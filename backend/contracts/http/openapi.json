@@ -2934,20 +2934,12 @@
           },
           {
             "in": "query",
-            "name": "includePickupStock",
-            "schema": {
-              "type": "boolean"
-            },
-            "description": "Include eligible branch amounts and the unlocated amount. stockQty is the largest amount at one location, never a sum."
-          },
-          {
-            "in": "query",
             "name": "q",
             "schema": {
               "type": "string",
               "maxLength": 120
             },
-            "description": "Optional Arabic-aware offer search. Results are ranked by exact ID, title and token matches."
+            "description": "Optional Arabic-aware offer search. Results are ranked by exact ID, title and token matches. Stock includes eligible pickup locations and central stock. stockQty is the largest amount at one location."
           },
           {
             "in": "query",
@@ -2956,7 +2948,7 @@
               "type": "string",
               "maxLength": 849
             },
-            "description": "Return only these up to 50 distinct comma-separated positive offer IDs, in ascending order. Requires includePickupStock and no search or cursor."
+            "description": "Return only these up to 50 distinct comma-separated positive offer IDs, in ascending order. Requires no search or cursor."
           },
           {
             "in": "query",
@@ -2967,7 +2959,7 @@
               "minimum": 0,
               "maximum": 9007199254740991
             },
-            "description": "Return up to 24 eligible offers after this ID in ascending ID order. Requires includePickupStock and an empty search."
+            "description": "Return up to 24 eligible offers after this ID in ascending ID order. Requires an empty search."
           },
           {
             "in": "query",
@@ -2978,7 +2970,7 @@
               "minimum": 1,
               "maximum": 9007199254740991
             },
-            "description": "Return saleable offers of the anchor's explicit shared product in this Store. Requires includePickupStock and afterId, without search or itemIds. The first page always includes the anchor. For the next cursor use the greatest returned ID other than the anchor. An unavailable anchor returns 404."
+            "description": "Return saleable offers of the anchor's explicit shared product in this Store. Requires afterId, without search or itemIds. The first page always includes the anchor. For the next cursor use the greatest returned ID other than the anchor. An unavailable anchor returns 404."
           }
         ],
         "responses": {
@@ -44479,9 +44471,9 @@
         }
       }
     },
-    "/public/marketplace-offers": {
+    "/public/discovery/offers": {
       "get": {
-        "operationId": "SearchMarketplaceOffers",
+        "operationId": "SearchDiscoveryOffers",
         "security": [],
         "parameters": [
           {
@@ -44544,9 +44536,9 @@
         }
       }
     },
-    "/public/marketplace-items": {
+    "/public/discovery/barcode-offers": {
       "get": {
-        "operationId": "SearchMarketplaceBarcode",
+        "operationId": "SearchDiscoveryBarcode",
         "security": [],
         "parameters": [
           {
@@ -44675,9 +44667,9 @@
         }
       }
     },
-    "/public/stores/{id}/basket-marketplace-review": {
+    "/public/stores/{id}/basket-review": {
       "post": {
-        "operationId": "ReviewMarketplaceBasket",
+        "operationId": "ReviewBasket",
         "security": [],
         "parameters": [
           {
@@ -44708,7 +44700,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MarketplaceBasketReview"
+                  "$ref": "#/components/schemas/BasketReview"
                 }
               }
             }
@@ -44728,9 +44720,9 @@
         }
       }
     },
-    "/public/stores/{id}/basket-marketplace-comparison": {
+    "/public/stores/{id}/basket-comparison": {
       "post": {
-        "operationId": "CompareMarketplaceBasket",
+        "operationId": "CompareBasket",
         "security": [],
         "parameters": [
           {
@@ -49943,9 +49935,9 @@
         }
       }
     },
-    "/public/marketplace/variable-offers": {
+    "/public/discovery/variable-barcode-offers": {
       "get": {
-        "operationId": "SearchMarketplaceVariableBarcode",
+        "operationId": "SearchDiscoveryVariableBarcode",
         "parameters": [
           {
             "name": "gtin",
@@ -53395,9 +53387,9 @@
         "security": []
       }
     },
-    "/public/marketplace-category-offers": {
+    "/public/discovery/category-offers": {
       "get": {
-        "operationId": "BrowseMarketplaceCategoryOffers",
+        "operationId": "BrowseDiscoveryCategoryOffers",
         "security": [],
         "parameters": [
           {
@@ -71716,7 +71708,7 @@
           }
         }
       },
-      "MarketplaceBasketReviewLine": {
+      "BasketReviewLine": {
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -71752,7 +71744,7 @@
           }
         }
       },
-      "MarketplaceBasketReviewStore": {
+      "BasketReviewStore": {
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -71779,7 +71771,7 @@
             "minItems": 1,
             "maxItems": 50,
             "items": {
-              "$ref": "#/components/schemas/MarketplaceBasketReviewLine"
+              "$ref": "#/components/schemas/BasketReviewLine"
             }
           },
           "matchedSubtotalMinor": {
@@ -71798,7 +71790,7 @@
           }
         }
       },
-      "MarketplaceBasketReview": {
+      "BasketReview": {
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -71842,7 +71834,7 @@
             "type": "array",
             "maxItems": 24,
             "items": {
-              "$ref": "#/components/schemas/MarketplaceBasketReviewStore"
+              "$ref": "#/components/schemas/BasketReviewStore"
             }
           },
           "nextAfter": {

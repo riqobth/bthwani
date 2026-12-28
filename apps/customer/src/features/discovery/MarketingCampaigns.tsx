@@ -14,7 +14,7 @@ export function useFeaturedCampaigns(api:Client,refresh:number){
  return usePublicCampaignFeed(read,refresh);
 }
 
-function CampaignCard({api,c,marketplace,onOpen,initialExpanded=false}:{api:Client;c:FeaturedMarketingCampaign;marketplace:boolean;onOpen?:(id:number,campaignId:number)=>void;initialExpanded?:boolean}){
+function CampaignCard({api,c,discovery,onOpen,initialExpanded=false}:{api:Client;c:FeaturedMarketingCampaign;discovery:boolean;onOpen?:(id:number,campaignId:number)=>void;initialExpanded?:boolean}){
  const [expanded,setExpanded]=useState(initialExpanded);
  const [detail,setDetail]=useState<PublicCampaignDetail|null|undefined>();
  const [busy,setBusy]=useState(false);
@@ -28,7 +28,7 @@ function CampaignCard({api,c,marketplace,onOpen,initialExpanded=false}:{api:Clie
    const current=++generation;
    setDetail(undefined);setBusy(true);
    try{
-    const result=await api.publicCampaignDetail(c.storeId,c.id,marketplace);
+    const result=await api.publicCampaignDetail(c.storeId,c.id,discovery);
     if(!live||!active||current!==generation)return;
     const remaining=Date.parse(result.endsAt)-Date.now();
     if(remaining<=0){setDetail(null);return}
@@ -46,7 +46,7 @@ function CampaignCard({api,c,marketplace,onOpen,initialExpanded=false}:{api:Clie
   });
   if(active)void read();
   return ()=>{live=false;generation++;sub.remove();if(timer!==undefined)clearTimeout(timer)};
- },[api,c.storeId,c.id,marketplace,expanded,attempt]);
+ },[api,c.storeId,c.id,discovery,expanded,attempt]);
  return <Stack testID={`marketing-campaign-${c.id}`}>
   <StoreCampaignSurface title={c.title} storeName={c.storeName}>
    <Button compact variant="tonal" expanded={expanded} onPress={()=>setExpanded(!expanded)}>{expanded?'إغلاق تفاصيل العرض':'تفاصيل العرض'}</Button>
@@ -83,23 +83,23 @@ function CompactPromoPill({c,onSelect}:{c:FeaturedMarketingCampaign;onSelect:(id
  </Pressable>;
 }
 
-export function MarketingCampaigns({api,rows,marketplace,onOpen}:{api:Client;rows:FeaturedMarketingCampaign[];marketplace:boolean;onOpen?:(id:number,campaignId:number)=>void}){
+export function MarketingCampaigns({api,rows,discovery,onOpen}:{api:Client;rows:FeaturedMarketingCampaign[];discovery:boolean;onOpen?:(id:number,campaignId:number)=>void}){
  const [selected,setSelected]=useState<number|null>(null);
  const campaign=rows.find(c=>c.id===selected);
  if(!rows.length)return null;
- if(marketplace)return <Stack gap="sm" testID="customer-promo-campaigns-strip">
+ if(discovery)return <Stack gap="sm" testID="customer-promo-campaigns-strip">
   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,alignItems:'center'}}>
    {rows.map(c=><CompactPromoPill key={c.id} c={c} onSelect={setSelected}/>)}
   </ScrollView>
   {campaign?<Stack gap="xs">
-   <CampaignCard key={campaign.id} api={api} c={campaign} marketplace onOpen={onOpen} initialExpanded/>
+   <CampaignCard key={campaign.id} api={api} c={campaign} discovery onOpen={onOpen} initialExpanded/>
    <Button compact variant="ghost" onPress={()=>setSelected(null)}>إغلاق تفاصيل الحملة</Button>
   </Stack>:null}
   <Button compact variant="ghost" onPress={()=>router.push({pathname:'/',params:{campaigns:'1'}})}>جميع العروض المروّجة</Button>
  </Stack>;
  return <Stack gap="sm">
   <SectionTitle>العروض المروّجة</SectionTitle>
-  {rows.map(c=><CampaignCard key={c.id} api={api} c={c} marketplace={false} onOpen={onOpen}/>)}
+  {rows.map(c=><CampaignCard key={c.id} api={api} c={c} discovery={false} onOpen={onOpen}/>)}
  </Stack>;
 }
 
@@ -118,7 +118,7 @@ export function PublicCampaignBrowser({api,onOpen,cursor}:{api:Client;onOpen:(id
   {state==='failed'?<Stack gap="xs"><Body role="alert" color="warning">تعذّر تحديث العروض.</Body>
    <Button onPress={()=>setAttempt(n=>n+1)}>إعادة المحاولة</Button></Stack>:null}
   {state==='ready'&&!rows.length?<Body>لا توجد عروض مروّجة متاحة حاليًا.</Body>:null}
-  {rows.map(c=><CampaignCard key={c.id} api={api} c={c} marketplace onOpen={onOpen}/>)}
+  {rows.map(c=><CampaignCard key={c.id} api={api} c={c} discovery onOpen={onOpen}/>)}
   {cursor!==undefined?<Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{campaigns:'1'}})}>العودة إلى أول العروض</Button>:null}
    {next!==null?<Button onPress={()=>router.push({pathname:'/',params:{campaigns:'1',campaignCursor:String(next)}})}>العروض التالية</Button>:null}
  </Stack>;
@@ -127,5 +127,5 @@ export function PublicCampaignBrowser({api,onOpen,cursor}:{api:Client;onOpen:(id
 export function StoreMarketingCampaigns({api,storeId}:{api:Client;storeId:number}){
  const read=useCallback(()=>api.publicStoreCampaigns(storeId),[api,storeId]);
  const rows=usePublicCampaignFeed(read);
- return <MarketingCampaigns api={api} rows={rows} marketplace={false}/>;
+ return <MarketingCampaigns api={api} rows={rows} discovery={false}/>;
 }

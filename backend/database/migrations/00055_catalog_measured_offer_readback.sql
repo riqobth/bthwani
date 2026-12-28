@@ -15,7 +15,7 @@ $$;
 REVOKE ALL ON FUNCTION catalog.fixed_pack_comparison(stock uuid, price bigint) FROM PUBLIC;
 
 -- +goose StatementBegin
-CREATE FUNCTION catalog.marketplace_variable_barcode_offers(code text, after_id bigint) RETURNS jsonb
+CREATE FUNCTION catalog.discovery_variable_barcode_offers(code text, after_id bigint) RETURNS jsonb
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
@@ -30,8 +30,8 @@ CREATE FUNCTION catalog.marketplace_variable_barcode_offers(code text, after_id 
   ORDER BY i.id LIMIT 24) page;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION catalog.marketplace_variable_barcode_offers(code text, after_id bigint) FROM PUBLIC;
-GRANT ALL ON FUNCTION catalog.marketplace_variable_barcode_offers(code text, after_id bigint) TO scope_runtime;
+REVOKE ALL ON FUNCTION catalog.discovery_variable_barcode_offers(code text, after_id bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION catalog.discovery_variable_barcode_offers(code text, after_id bigint) TO scope_runtime;
 
 -- +goose StatementBegin
 CREATE FUNCTION catalog.owner_variable_offer(subject uuid, target_store bigint, target_item bigint) RETURNS jsonb

@@ -4,7 +4,7 @@ import {DiscoveryProductShelf} from './DiscoveryProductShelf';
 import {MarketingCampaigns} from './MarketingCampaigns';
 import {openDiscoveryBanner} from './DiscoveryBanner';
 import {DiscoveryBannerRail} from './DiscoveryBannerRail';
-import {useMarketplaceFavoritePage} from './FavoriteStores';
+import {useDiscoveryFavoritePage} from './FavoriteStores';
 import {useStoreMedia} from './useStoreMedia';
 import {useEffect,useState} from 'react';
 import {categoryIconDigest,isBuiltinProductCategoryIcon,isBuiltinDiscoveryCategoryIcon,productCategoryTree,type DiscoveryCategoryIcon,type PublicProductCategory,type DiscoveryCategory} from '@bthwani/api-client';
@@ -105,7 +105,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
  const [nearbyOpen,setNearbyOpen]=useState(false);
  const result=browsePublishedStores(stores,order,requestedPage,nearby);
  const storeMedia=useStoreMedia(api,result.items.map(store=>store.id),refreshing);
- const favorites=useMarketplaceFavoritePage(api,session,scope,
+ const favorites=useDiscoveryFavoritePage(api,session,scope,
   barcodeOpen||productSearchOpen?'':result.items.map(store=>store.id).join(','),onFavoriteRefresh);
  const [favoritePrompt,setFavoritePrompt]=useState(false);
  const t=useDesignTheme(),typeStyle=useDesignTypography();
@@ -176,7 +176,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
   setProductSearchOpen(false);
  }
  return <Stack gap="md">
-  {searchMode&&!barcodeOpen?<Stack gap="sm" testID="marketplace-search-header">
+  {searchMode&&!barcodeOpen?<Stack gap="sm" testID="discovery-search-header">
    <View style={{flexDirection:'row',alignItems:'center',gap:8,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:16,paddingHorizontal:8,paddingVertical:6}}>
     <Pressable accessibilityRole="button" accessibilityLabel="العودة من البحث"
      onPress={()=>{onQuery('');setProductSearchOpen(false);if(filtersOpen)onToggleFilters();router.replace('/')}}
@@ -217,7 +217,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
     </Pressable>
    </View>
   </Stack>:null}
-  {!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen?<View testID="marketplace-availability-strip"
+  {!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen?<View testID="discovery-availability-strip"
    style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,
     backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:14,paddingHorizontal:12,paddingVertical:8}}>
    <Text numberOfLines={1} style={[typeStyle('caption'),{color:t.text,fontWeight:'600',flexShrink:1}]}>
@@ -274,7 +274,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
   {!searchMode&&!browseOnly&&!searching&&!filtersOpen?<MarketingCampaigns api={api}
    rows={filters.serviceAreaId!==undefined||filters.cityId!==undefined
     ?campaigns.filter(c=>stores.some(store=>store.id===c.storeId)):campaigns}
-   marketplace onOpen={onOpenCampaign}/>:null}
+   discovery onOpen={onOpenCampaign}/>:null}
   {!browseOnly&&!searching&&!filtersOpen&&productCategoriesOpen?<Stack gap="sm">
    {categoryRead.loading?<Body role="status">جارٍ تحميل التصنيفات…</Body>:categoryRead.error?
     <Button variant="secondary" onPress={categoryRead.retry}>إعادة تحميل تصنيفات المنتجات</Button>:

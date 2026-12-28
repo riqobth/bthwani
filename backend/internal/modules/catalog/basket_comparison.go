@@ -139,7 +139,7 @@ func compareBasketSnapshot(id, after int64, input httpapi.BasketComparisonInput,
 	return out, true
 }
 
-func (a Catalog) CompareMarketplaceBasket(w http.ResponseWriter, r *http.Request, id int64) {
+func (a Catalog) CompareBasket(w http.ResponseWriter, r *http.Request, id int64) {
 	if !httpapi.ValidSafeID(id) {
 		httpapi.WriteError(w, 400)
 		return
@@ -157,7 +157,7 @@ func (a Catalog) CompareMarketplaceBasket(w http.ResponseWriter, r *http.Request
 	for _, line := range input.Items {
 		ids = append(ids, line.ItemId)
 	}
-	raw, err := a.queries.MarketplaceBasketComparison(r.Context(), queries.MarketplaceBasketComparisonParams{SourceStore: id, Wanted: ids, AfterStore: after})
+	raw, err := a.queries.ReadBasketComparison(r.Context(), queries.ReadBasketComparisonParams{SourceStore: id, Wanted: ids, AfterStore: after})
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return

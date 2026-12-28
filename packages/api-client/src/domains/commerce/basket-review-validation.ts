@@ -4,9 +4,9 @@ import {parseOffer} from '../catalog/catalog-validation';
 import {storeId,trimmedText} from '../../validation/primitives';
 
 type Input=components['schemas']['BasketComparisonInput'];
-type Review=components['schemas']['MarketplaceBasketReview'];
+type Review=components['schemas']['BasketReview'];
 
-export function parseMarketplaceBasketReview(value:Review,id:number,input:Input):Review {
+export function parseBasketReview(value:Review,id:number,input:Input):Review {
  const fail=():never=>{throw new ServiceError(503)};
  if(!value||Object.keys(value).length!==6||!Array.isArray(value.source)||
   value.source.length!==input.items.length||!Array.isArray(value.unidentifiedSourceIds)||

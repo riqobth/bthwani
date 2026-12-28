@@ -67,6 +67,24 @@ func (q *Queries) AssignProductCategory(ctx context.Context, arg AssignProductCa
 	return result, err
 }
 
+const basketReview = `-- name: BasketReview :one
+SELECT catalog.basket_review($1::bigint,$2::bigint[],
+ $3::bigint)::jsonb AS result
+`
+
+type BasketReviewParams struct {
+	SourceStore int64
+	Wanted      []int64
+	AfterStore  int64
+}
+
+func (q *Queries) BasketReview(ctx context.Context, arg BasketReviewParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, basketReview, arg.SourceStore, arg.Wanted, arg.AfterStore)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const bundlePublication = `-- name: BundlePublication :one
 SELECT catalog.bundle_publication($1::uuid,$2::bigint,$3::uuid)::jsonb AS result
 `
@@ -333,6 +351,70 @@ func (q *Queries) CreateVariableOffer(ctx context.Context, arg CreateVariableOff
 	return result, err
 }
 
+const discoveryBarcodeOffers = `-- name: DiscoveryBarcodeOffers :one
+SELECT catalog.discovery_barcode_offers($1::text,$2::bigint)::jsonb AS catalogue
+`
+
+type DiscoveryBarcodeOffersParams struct {
+	Code    string
+	AfterID int64
+}
+
+func (q *Queries) DiscoveryBarcodeOffers(ctx context.Context, arg DiscoveryBarcodeOffersParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, discoveryBarcodeOffers, arg.Code, arg.AfterID)
+	var catalogue []byte
+	err := row.Scan(&catalogue)
+	return catalogue, err
+}
+
+const discoveryCategoryOffers = `-- name: DiscoveryCategoryOffers :one
+SELECT catalog.discovery_category_offers($1::bigint,$2::bigint)::jsonb AS catalogue
+`
+
+type DiscoveryCategoryOffersParams struct {
+	CategoryID int64
+	PageOffset int64
+}
+
+func (q *Queries) DiscoveryCategoryOffers(ctx context.Context, arg DiscoveryCategoryOffersParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, discoveryCategoryOffers, arg.CategoryID, arg.PageOffset)
+	var catalogue []byte
+	err := row.Scan(&catalogue)
+	return catalogue, err
+}
+
+const discoverySearchOffers = `-- name: DiscoverySearchOffers :one
+SELECT catalog.discovery_search_offers($1::text,$2::bigint)::jsonb AS catalogue
+`
+
+type DiscoverySearchOffersParams struct {
+	Query      string
+	PageOffset int64
+}
+
+func (q *Queries) DiscoverySearchOffers(ctx context.Context, arg DiscoverySearchOffersParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, discoverySearchOffers, arg.Query, arg.PageOffset)
+	var catalogue []byte
+	err := row.Scan(&catalogue)
+	return catalogue, err
+}
+
+const discoveryVariableBarcodeOffers = `-- name: DiscoveryVariableBarcodeOffers :one
+SELECT catalog.discovery_variable_barcode_offers($1::text,$2::bigint)::jsonb AS result
+`
+
+type DiscoveryVariableBarcodeOffersParams struct {
+	Code    string
+	AfterID int64
+}
+
+func (q *Queries) DiscoveryVariableBarcodeOffers(ctx context.Context, arg DiscoveryVariableBarcodeOffersParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, discoveryVariableBarcodeOffers, arg.Code, arg.AfterID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const findOwnerGTIN = `-- name: FindOwnerGTIN :many
 SELECT catalog.owner_gtin_items($1::uuid,$2::bigint,$3::text)::bigint AS item_id
 `
@@ -517,106 +599,6 @@ func (q *Queries) ManageProductCategory(ctx context.Context, arg ManageProductCa
 		arg.Expected,
 		arg.Payload,
 	)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
-const marketplaceBarcodeOffers = `-- name: MarketplaceBarcodeOffers :one
-SELECT catalog.marketplace_barcode_offers($1::text,$2::bigint)::jsonb AS catalogue
-`
-
-type MarketplaceBarcodeOffersParams struct {
-	Code    string
-	AfterID int64
-}
-
-func (q *Queries) MarketplaceBarcodeOffers(ctx context.Context, arg MarketplaceBarcodeOffersParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, marketplaceBarcodeOffers, arg.Code, arg.AfterID)
-	var catalogue []byte
-	err := row.Scan(&catalogue)
-	return catalogue, err
-}
-
-const marketplaceBasketComparison = `-- name: MarketplaceBasketComparison :one
-SELECT catalog.marketplace_basket_comparison($1::bigint,$2::bigint[],
- $3::bigint)::jsonb AS comparison
-`
-
-type MarketplaceBasketComparisonParams struct {
-	SourceStore int64
-	Wanted      []int64
-	AfterStore  int64
-}
-
-func (q *Queries) MarketplaceBasketComparison(ctx context.Context, arg MarketplaceBasketComparisonParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, marketplaceBasketComparison, arg.SourceStore, arg.Wanted, arg.AfterStore)
-	var comparison []byte
-	err := row.Scan(&comparison)
-	return comparison, err
-}
-
-const marketplaceBasketReview = `-- name: MarketplaceBasketReview :one
-SELECT catalog.marketplace_basket_review($1::bigint,$2::bigint[],
- $3::bigint)::jsonb AS result
-`
-
-type MarketplaceBasketReviewParams struct {
-	SourceStore int64
-	Wanted      []int64
-	AfterStore  int64
-}
-
-func (q *Queries) MarketplaceBasketReview(ctx context.Context, arg MarketplaceBasketReviewParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, marketplaceBasketReview, arg.SourceStore, arg.Wanted, arg.AfterStore)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
-const marketplaceCategoryOffers = `-- name: MarketplaceCategoryOffers :one
-SELECT catalog.marketplace_category_offers($1::bigint,$2::bigint)::jsonb AS catalogue
-`
-
-type MarketplaceCategoryOffersParams struct {
-	CategoryID int64
-	PageOffset int64
-}
-
-func (q *Queries) MarketplaceCategoryOffers(ctx context.Context, arg MarketplaceCategoryOffersParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, marketplaceCategoryOffers, arg.CategoryID, arg.PageOffset)
-	var catalogue []byte
-	err := row.Scan(&catalogue)
-	return catalogue, err
-}
-
-const marketplaceSearchOffers = `-- name: MarketplaceSearchOffers :one
-SELECT catalog.marketplace_search_offers($1::text,$2::bigint)::jsonb AS catalogue
-`
-
-type MarketplaceSearchOffersParams struct {
-	Query      string
-	PageOffset int64
-}
-
-func (q *Queries) MarketplaceSearchOffers(ctx context.Context, arg MarketplaceSearchOffersParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, marketplaceSearchOffers, arg.Query, arg.PageOffset)
-	var catalogue []byte
-	err := row.Scan(&catalogue)
-	return catalogue, err
-}
-
-const marketplaceVariableBarcodeOffers = `-- name: MarketplaceVariableBarcodeOffers :one
-SELECT catalog.marketplace_variable_barcode_offers($1::text,$2::bigint)::jsonb AS result
-`
-
-type MarketplaceVariableBarcodeOffersParams struct {
-	Code    string
-	AfterID int64
-}
-
-func (q *Queries) MarketplaceVariableBarcodeOffers(ctx context.Context, arg MarketplaceVariableBarcodeOffersParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, marketplaceVariableBarcodeOffers, arg.Code, arg.AfterID)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -815,6 +797,17 @@ func (q *Queries) PublicBundleRecipes(ctx context.Context, arg PublicBundleRecip
 	return result, err
 }
 
+const publicCatalogue = `-- name: PublicCatalogue :one
+SELECT catalog.public_catalogue($1::bigint)::jsonb AS catalogue
+`
+
+func (q *Queries) PublicCatalogue(ctx context.Context, targetStore int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicCatalogue, targetStore)
+	var catalogue []byte
+	err := row.Scan(&catalogue)
+	return catalogue, err
+}
+
 const publicCatalogueLookup = `-- name: PublicCatalogueLookup :one
 SELECT catalog.public_catalogue_lookup($1::bigint,$2::bigint[])::jsonb AS catalogue
 `
@@ -847,41 +840,17 @@ func (q *Queries) PublicCataloguePage(ctx context.Context, arg PublicCataloguePa
 	return catalogue, err
 }
 
-const publicCatalogueWithPickup = `-- name: PublicCatalogueWithPickup :one
-SELECT catalog.public_catalogue_with_pickup($1::bigint)::jsonb AS catalogue
-`
-
-func (q *Queries) PublicCatalogueWithPickup(ctx context.Context, targetStore int64) ([]byte, error) {
-	row := q.db.QueryRow(ctx, publicCatalogueWithPickup, targetStore)
-	var catalogue []byte
-	err := row.Scan(&catalogue)
-	return catalogue, err
-}
-
-const publicCentralCatalogue = `-- name: PublicCentralCatalogue :one
-SELECT catalog.public_central_catalogue($1::bigint)::jsonb AS catalogue
-`
-
-func (q *Queries) PublicCentralCatalogue(ctx context.Context, targetStore int64) ([]byte, error) {
-	row := q.db.QueryRow(ctx, publicCentralCatalogue, targetStore)
-	var catalogue []byte
-	err := row.Scan(&catalogue)
-	return catalogue, err
-}
-
 const publicGTINCatalogue = `-- name: PublicGTINCatalogue :one
-SELECT catalog.public_gtin_catalogue($1::bigint,$2::text,
- $3::boolean)::jsonb AS catalogue
+SELECT catalog.public_gtin_catalogue($1::bigint,$2::text)::jsonb AS catalogue
 `
 
 type PublicGTINCatalogueParams struct {
-	TargetStore   int64
-	Code          string
-	IncludePickup bool
+	TargetStore int64
+	Code        string
 }
 
 func (q *Queries) PublicGTINCatalogue(ctx context.Context, arg PublicGTINCatalogueParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, publicGTINCatalogue, arg.TargetStore, arg.Code, arg.IncludePickup)
+	row := q.db.QueryRow(ctx, publicGTINCatalogue, arg.TargetStore, arg.Code)
 	var catalogue []byte
 	err := row.Scan(&catalogue)
 	return catalogue, err
@@ -992,6 +961,24 @@ func (q *Queries) PublicVariableOffers(ctx context.Context, arg PublicVariableOf
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
+}
+
+const readBasketComparison = `-- name: ReadBasketComparison :one
+SELECT catalog.basket_comparison($1::bigint,$2::bigint[],
+ $3::bigint)::jsonb AS comparison
+`
+
+type ReadBasketComparisonParams struct {
+	SourceStore int64
+	Wanted      []int64
+	AfterStore  int64
+}
+
+func (q *Queries) ReadBasketComparison(ctx context.Context, arg ReadBasketComparisonParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readBasketComparison, arg.SourceStore, arg.Wanted, arg.AfterStore)
+	var comparison []byte
+	err := row.Scan(&comparison)
+	return comparison, err
 }
 
 const requestCataloguePromotion = `-- name: RequestCataloguePromotion :one
@@ -1131,18 +1118,16 @@ func (q *Queries) SaveBundleRecipe(ctx context.Context, arg SaveBundleRecipePara
 }
 
 const searchPublicStoreCatalogue = `-- name: SearchPublicStoreCatalogue :one
-SELECT catalog.search_public_store_catalogue($1::bigint,
- $2::boolean,$3::text)::jsonb AS catalogue
+SELECT catalog.search_public_store_catalogue($1::bigint,$2::text)::jsonb AS catalogue
 `
 
 type SearchPublicStoreCatalogueParams struct {
-	TargetStore   int64
-	IncludePickup bool
-	Query         string
+	TargetStore int64
+	Query       string
 }
 
 func (q *Queries) SearchPublicStoreCatalogue(ctx context.Context, arg SearchPublicStoreCatalogueParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, searchPublicStoreCatalogue, arg.TargetStore, arg.IncludePickup, arg.Query)
+	row := q.db.QueryRow(ctx, searchPublicStoreCatalogue, arg.TargetStore, arg.Query)
 	var catalogue []byte
 	err := row.Scan(&catalogue)
 	return catalogue, err

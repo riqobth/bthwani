@@ -24,7 +24,7 @@ export function DiscoveryBarcode({api,stores,onOpen,busy}:{
   let active=true;
   if(!search)return ()=>{active=false};
   const requestKey=search.code+':'+search.after;
-  void api.marketplaceBarcode(search.code,search.after).then(offers=>{
+  void api.discoveryBarcode(search.code,search.after).then(offers=>{
    if(active){setResult({key:requestKey,offers});setFailed(null)}
   },()=>{if(active)setFailed(requestKey)});
   return ()=>{active=false};

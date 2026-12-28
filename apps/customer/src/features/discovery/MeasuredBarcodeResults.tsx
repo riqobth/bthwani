@@ -16,7 +16,7 @@ export function MeasuredBarcodeResults({api,code,stores,busy,onOpen}:{
  // biome-ignore lint/correctness/useExhaustiveDependencies: retry explicitly repeats the failed read.
  useEffect(()=>{
   let live=true;setRows(undefined);setFailed(false);
-  void api.marketplaceVariableBarcode(code,after).then(
+  void api.discoveryVariableBarcode(code,after).then(
    result=>{if(live)setRows(result)},()=>{if(live)setFailed(true)});
   return ()=>{live=false};
  },[api,code,after,retry]);

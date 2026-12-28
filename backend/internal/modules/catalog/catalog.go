@@ -253,7 +253,7 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 	}
 	values := r.URL.Query()
 	query := values.Get("q")
-	if len(values["includePickupStock"]) > 1 || len(values["q"]) > 1 || len(values["afterId"]) > 1 || len(values["itemIds"]) > 1 || len(values["relatedTo"]) > 1 ||
+	if len(values["q"]) > 1 || len(values["afterId"]) > 1 || len(values["itemIds"]) > 1 || len(values["relatedTo"]) > 1 ||
 		!utf8.ValidString(query) || strings.ContainsRune(query, '\x00') || utf8.RuneCountInString(query) > 120 {
 		httpapi.WriteError(w, 400)
 		return
@@ -261,7 +261,6 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 	if params.RelatedTo != nil {
 		if !httpapi.ValidSafeID(*params.RelatedTo) || params.AfterId == nil ||
 			*params.AfterId < 0 || *params.AfterId > 9007199254740991 ||
-			params.IncludePickupStock == nil || !*params.IncludePickupStock ||
 			strings.TrimSpace(query) != "" || values.Has("itemIds") {
 			httpapi.WriteError(w, 400)
 			return
@@ -287,8 +286,7 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 	}
 	if itemIDs, present := values["itemIds"]; present {
 		ids, valid := publicItemIDs(values.Get("itemIds"))
-		if len(itemIDs) != 1 || !valid || params.IncludePickupStock == nil || !*params.IncludePickupStock ||
-			params.AfterId != nil || strings.TrimSpace(query) != "" {
+		if len(itemIDs) != 1 || !valid || params.AfterId != nil || strings.TrimSpace(query) != "" {
 			httpapi.WriteError(w, 400)
 			return
 		}
@@ -305,7 +303,7 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 	}
 	if params.AfterId != nil {
 		if *params.AfterId < 0 || *params.AfterId > 9007199254740991 ||
-			params.IncludePickupStock == nil || !*params.IncludePickupStock || strings.TrimSpace(query) != "" {
+			strings.TrimSpace(query) != "" {
 			httpapi.WriteError(w, 400)
 			return
 		}
@@ -321,9 +319,8 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 		return
 	}
 	if code, ok := publicGTINQuery(query); ok {
-		pickup := params.IncludePickupStock != nil && *params.IncludePickupStock
 		raw, readErr := a.queries.PublicGTINCatalogue(r.Context(), catalogqueries.PublicGTINCatalogueParams{
-			TargetStore: id, Code: code, IncludePickup: pickup,
+			TargetStore: id, Code: code,
 		})
 		var items []httpapi.PublicCatalogItem
 		if readErr != nil || json.Unmarshal(raw, &items) != nil || items == nil {
@@ -337,17 +334,14 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 		// A valid numeric item ID can also pass the GTIN checksum. Preserve
 		// ordinary item-number search when no barcode is assigned.
 	}
-	pickup := params.IncludePickupStock != nil && *params.IncludePickupStock
 	var raw []byte
 	var readErr error
 	if query = strings.TrimSpace(query); query != "" {
 		raw, readErr = a.queries.SearchPublicStoreCatalogue(r.Context(), catalogqueries.SearchPublicStoreCatalogueParams{
-			TargetStore: id, IncludePickup: pickup, Query: query,
+			TargetStore: id, Query: query,
 		})
-	} else if pickup {
-		raw, readErr = a.queries.PublicCatalogueWithPickup(r.Context(), id)
 	} else {
-		raw, readErr = a.queries.PublicCentralCatalogue(r.Context(), id)
+		raw, readErr = a.queries.PublicCatalogue(r.Context(), id)
 	}
 	var items []httpapi.PublicCatalogItem
 	if readErr != nil || json.Unmarshal(raw, &items) != nil || items == nil {
