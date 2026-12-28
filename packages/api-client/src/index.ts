@@ -325,6 +325,13 @@ export type {
   StaleCaptainEvaluation,
 } from './domains/fulfillment/location-freshness';
 
+export { parseCaptainShift } from './domains/fulfillment/captain-shifts';
+export type {
+  CaptainShift,
+  CaptainShiftAction,
+  ScheduleCaptainShiftInput,
+} from './domains/fulfillment/captain-shifts';
+
 export {
   parseDraftOrder,
   parseConfirmDraftOrderResult,

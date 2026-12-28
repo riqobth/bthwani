@@ -180,3 +180,33 @@ SELECT fulfillment.evaluate_stale_captains(
 SELECT fulfillment.list_stale_captains(
     sqlc.arg(subject)::uuid, sqlc.arg(threshold_minutes)::integer
 )::jsonb AS result;
+
+-- name: ScheduleCaptainShift :one
+SELECT fulfillment.schedule_captain_shift(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(captain_id)::bigint,
+    sqlc.arg(starts_at)::timestamptz,
+    sqlc.arg(ends_at)::timestamptz,
+    sqlc.narg(note)::text
+)::jsonb AS result;
+
+-- name: ListCaptainShifts :one
+SELECT fulfillment.list_captain_shifts(
+    sqlc.arg(subject)::uuid,
+    sqlc.narg(captain_id)::bigint,
+    sqlc.arg(limit_count)::integer
+)::jsonb AS result;
+
+-- name: ListMyCaptainShifts :one
+SELECT fulfillment.list_my_captain_shifts(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(limit_count)::integer
+)::jsonb AS result;
+
+-- name: TransitionCaptainShift :one
+SELECT fulfillment.transition_captain_shift(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(shift_id)::bigint,
+    sqlc.arg(expected_revision)::integer,
+    sqlc.arg(action)::text
+)::jsonb AS result;

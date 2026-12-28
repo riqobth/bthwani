@@ -360,6 +360,27 @@ func (q *Queries) GetStoreCaptain(ctx context.Context, arg GetStoreCaptainParams
 	return i, err
 }
 
+const listCaptainShifts = `-- name: ListCaptainShifts :one
+SELECT fulfillment.list_captain_shifts(
+    $1::uuid,
+    $2::bigint,
+    $3::integer
+)::jsonb AS result
+`
+
+type ListCaptainShiftsParams struct {
+	Subject    pgtype.UUID
+	CaptainID  pgtype.Int8
+	LimitCount int32
+}
+
+func (q *Queries) ListCaptainShifts(ctx context.Context, arg ListCaptainShiftsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listCaptainShifts, arg.Subject, arg.CaptainID, arg.LimitCount)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const listDeliveryArrivalEscalations = `-- name: ListDeliveryArrivalEscalations :one
 SELECT fulfillment.arrival_queue($1::uuid,$2::bigint)::jsonb AS result
 `
@@ -371,6 +392,25 @@ type ListDeliveryArrivalEscalationsParams struct {
 
 func (q *Queries) ListDeliveryArrivalEscalations(ctx context.Context, arg ListDeliveryArrivalEscalationsParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, listDeliveryArrivalEscalations, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const listMyCaptainShifts = `-- name: ListMyCaptainShifts :one
+SELECT fulfillment.list_my_captain_shifts(
+    $1::uuid,
+    $2::integer
+)::jsonb AS result
+`
+
+type ListMyCaptainShiftsParams struct {
+	Subject    pgtype.UUID
+	LimitCount int32
+}
+
+func (q *Queries) ListMyCaptainShifts(ctx context.Context, arg ListMyCaptainShiftsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listMyCaptainShifts, arg.Subject, arg.LimitCount)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -786,6 +826,37 @@ func (q *Queries) ReviewRegisteredVehicle(ctx context.Context, arg ReviewRegiste
 	return result, err
 }
 
+const scheduleCaptainShift = `-- name: ScheduleCaptainShift :one
+SELECT fulfillment.schedule_captain_shift(
+    $1::uuid,
+    $2::bigint,
+    $3::timestamptz,
+    $4::timestamptz,
+    $5::text
+)::jsonb AS result
+`
+
+type ScheduleCaptainShiftParams struct {
+	Subject   pgtype.UUID
+	CaptainID int64
+	StartsAt  pgtype.Timestamptz
+	EndsAt    pgtype.Timestamptz
+	Note      pgtype.Text
+}
+
+func (q *Queries) ScheduleCaptainShift(ctx context.Context, arg ScheduleCaptainShiftParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, scheduleCaptainShift,
+		arg.Subject,
+		arg.CaptainID,
+		arg.StartsAt,
+		arg.EndsAt,
+		arg.Note,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const selectRegisteredVehicle = `-- name: SelectRegisteredVehicle :one
 SELECT fulfillment.select_registered_vehicle($1::uuid,$2::uuid,
  $3::bigint,$4::bigint)::jsonb AS result
@@ -897,6 +968,34 @@ func (q *Queries) SubmitVehicleInspection(ctx context.Context, arg SubmitVehicle
 	var report []byte
 	err := row.Scan(&report)
 	return report, err
+}
+
+const transitionCaptainShift = `-- name: TransitionCaptainShift :one
+SELECT fulfillment.transition_captain_shift(
+    $1::uuid,
+    $2::bigint,
+    $3::integer,
+    $4::text
+)::jsonb AS result
+`
+
+type TransitionCaptainShiftParams struct {
+	Subject          pgtype.UUID
+	ShiftID          int64
+	ExpectedRevision int32
+	Action           string
+}
+
+func (q *Queries) TransitionCaptainShift(ctx context.Context, arg TransitionCaptainShiftParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, transitionCaptainShift,
+		arg.Subject,
+		arg.ShiftID,
+		arg.ExpectedRevision,
+		arg.Action,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const updateRegisteredVehicle = `-- name: UpdateRegisteredVehicle :one

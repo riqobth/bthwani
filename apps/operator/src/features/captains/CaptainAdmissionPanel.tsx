@@ -21,6 +21,7 @@ import {
 } from '@bthwani/api-client';
 import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
 import { StaleCaptainsPanel } from './StaleCaptainsPanel';
+import { CaptainShiftsPanel } from './CaptainShiftsPanel';
 
 type OperatorClient = ReturnType<typeof productClient>;
 
@@ -221,6 +222,7 @@ export function CaptainAdmissionPanel({
         }}
       />
       <StaleCaptainsPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} />
+      <CaptainShiftsPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} />
     </Space>
   );
 }

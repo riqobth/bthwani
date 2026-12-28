@@ -432,6 +432,28 @@ def main():
             sql((ROOT / "backend/internal/modules/commerce/testdata/draft_orders_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/subscription_entitlements_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_location_freshness_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_shifts_verify.sql").read_text(), "refund_check")
+
+            # Independent connections race to schedule overlapping shifts for the same Captain.
+            sql("CREATE DATABASE shift_check TEMPLATE refund_check;")
+            sql(
+                "INSERT INTO identity.people(id) VALUES (909661), (909662) ON CONFLICT (id) DO NOTHING;"
+                "INSERT INTO identity.identity_links(provider_subject, person_id) VALUES ('00000000-0000-4000-8000-000000909661', 909661), ('00000000-0000-4000-8000-000000909662', 909662) ON CONFLICT (provider_subject) DO NOTHING;"
+                "INSERT INTO operators.operators(id, person_id, state) VALUES (909661, 909661, 'active') ON CONFLICT (id) DO NOTHING;"
+                "INSERT INTO fulfillment.captains(person_id, active, availability_revision) VALUES (909662, true, 1) ON CONFLICT (person_id) DO UPDATE SET active = true;",
+                "shift_check",
+            )
+            shift_barrier = Barrier(2)
+            def compete_shift(note):
+                shift_barrier.wait(timeout=15)
+                return sql(
+                    f"SELECT fulfillment.schedule_captain_shift('00000000-0000-4000-8000-000000909661', 909662, '2026-12-29T08:00:00Z', '2026-12-29T16:00:00Z', '{note}')::text;",
+                    "shift_check",
+                )
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                shift_results = list(pool.map(compete_shift, ["Race shift A", "Race shift B"]))
+            if sum(1 for r in shift_results if r == "409") != 1 or sum(1 for r in shift_results if r.startswith("{")) != 1:
+                raise RuntimeError(f"Expected exactly one scheduled shift and one 409 conflict: {shift_results}")
 
             # Independent connections race to evaluate stale Captains concurrently.
             sql("CREATE DATABASE stale_cap_check TEMPLATE refund_check;")
