@@ -75429,6 +75429,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "requestId",
           "pickupAreaId",
           "pickupAddress",
           "dropoffAreaId",

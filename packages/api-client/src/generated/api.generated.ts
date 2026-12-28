@@ -10332,7 +10332,7 @@ export interface components {
         };
         RequestRideInput: {
             /** Format: uuid */
-            requestId?: string;
+            requestId: string;
             /** Format: int64 */
             pickupAreaId: number;
             pickupAddress: string;

@@ -435,6 +435,21 @@ def main():
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_shifts_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/dispatch_radius_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/mobility/testdata/ride_fare_estimate_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/mobility/testdata/ride_submission_verify.sql").read_text(), "refund_check")
+
+            # A lost response can cause two independent submissions of the same ride.
+            ride_barrier = Barrier(2)
+            def compete_ride(_i):
+                ride_barrier.wait(timeout=15)
+                return json.loads(sql(
+                    "SET ROLE scope_runtime; SELECT mobility.request_ride('00000000-0000-4000-8000-000000916002', 916011, 'A', 916011, 'B', 'economy', '00000000-0000-4000-8000-000000916004', NULL, NULL, NULL, NULL, NULL, NULL)::text;",
+                    "refund_check",
+                ))
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                ride_results = list(pool.map(compete_ride, [1, 2]))
+            ride_count = sql("SELECT count(*) FROM mobility.rides WHERE customer_person_id = 916002 AND request_id = '00000000-0000-4000-8000-000000916004';", "refund_check")
+            if ride_results[0] != ride_results[1] or ride_count != "1":
+                raise RuntimeError("Concurrent ride submission did not resolve to one ride")
 
             # Independent connections race to expand the same delivery search ring.
             sql("CREATE DATABASE ring_check TEMPLATE refund_check;")

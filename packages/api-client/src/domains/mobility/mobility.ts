@@ -89,7 +89,7 @@ export function mobilityOperations(context: ClientContext) {
       bounded(async (signal): Promise<Ride> => {
         if (!storeId(body.pickupAreaId) || !storeId(body.dropoffAreaId) || !classes.has(body.vehicleClass) ||
           !validAccessAndPins(body as unknown as Record<string, unknown>) ||
-          (body.requestId !== undefined && !isNonNilUuid(body.requestId))) {
+          !isNonNilUuid(body.requestId)) {
           throw new ServiceError(400);
         }
         const r = await api.POST("/mobility/rides", { signal, headers: writeHeaders(s), body });

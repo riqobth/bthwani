@@ -9,6 +9,25 @@ import (
 	"github.com/google/uuid"
 )
 
+func TestRequestRideRequiresNonemptyRequestID(t *testing.T) {
+	module := Mobility{requireLinkedSubject: func(http.ResponseWriter, *http.Request) (uuid.UUID, bool) {
+		return uuid.MustParse("11111111-1111-4111-8111-111111111111"), true
+	}}
+	for _, body := range []string{
+		`{"pickupAreaId":1,"pickupAddress":"A","dropoffAreaId":2,"dropoffAddress":"B","vehicleClass":"economy"}`,
+		`{"requestId":null,"pickupAreaId":1,"pickupAddress":"A","dropoffAreaId":2,"dropoffAddress":"B","vehicleClass":"economy"}`,
+		`{"requestId":"00000000-0000-0000-0000-000000000000","pickupAreaId":1,"pickupAddress":"A","dropoffAreaId":2,"dropoffAddress":"B","vehicleClass":"economy"}`,
+	} {
+		r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		module.RequestRide(w, r)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("status = %d, want 400", w.Code)
+		}
+	}
+}
+
 func TestCancelRideRejectsInvalidBodiesBeforeWriting(t *testing.T) {
 	module := Mobility{requireLinkedSubject: func(http.ResponseWriter, *http.Request) (uuid.UUID, bool) {
 		return uuid.MustParse("11111111-1111-4111-8111-111111111111"), true

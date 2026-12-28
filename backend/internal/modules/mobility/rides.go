@@ -79,14 +79,11 @@ func (a Mobility) RequestRide(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	var requestID pgtype.UUID
-	if body.RequestId != nil {
-		if *body.RequestId == uuid.Nil {
-			httpapi.WriteError(w, 400)
-			return
-		}
-		requestID = pgtype.UUID{Bytes: *body.RequestId, Valid: true}
+	if body.RequestId == uuid.Nil {
+		httpapi.WriteError(w, 400)
+		return
 	}
+	requestID := pgtype.UUID{Bytes: body.RequestId, Valid: true}
 	pickupNote, ok := optionalRideAccessNote(body.PickupAccessNote)
 	if !ok {
 		httpapi.WriteError(w, 400)

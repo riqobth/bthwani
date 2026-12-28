@@ -6,7 +6,7 @@ SELECT mobility.request_ride(
     sqlc.arg(dropoff_area_id)::bigint,
     sqlc.arg(dropoff_address)::text,
     sqlc.arg(vehicle_class)::text,
-    sqlc.narg(request_id)::uuid,
+    sqlc.arg(request_id)::uuid,
     sqlc.narg(pickup_access_note)::text,
     sqlc.narg(pickup_latitude)::double precision,
     sqlc.narg(pickup_longitude)::double precision,
