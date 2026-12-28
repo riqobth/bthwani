@@ -112,6 +112,11 @@ def main():
             tips = (ROOT / "infra/dev/captain-tip-demo.sql").read_text()
             sql(tips)
             sql(tips)
+            ratings = (ROOT / "infra/dev/ride-rating-appeal-demo.sql").read_text()
+            sql(ratings)
+            sql(ratings)
+            if sql("SELECT rating FROM mobility.rides WHERE customer_person_id=7101 AND status='completed';") != "4":
+                raise AssertionError("Ride rating replay changed the recorded score")
             if sql("SELECT count(*) FROM mobility.rides WHERE customer_person_id=7101 AND status='completed';") != "1":
                 raise AssertionError("Tip scenario did not retain one completed ride")
             shifts = (ROOT / "infra/dev/captain-shift-demo.sql").read_text()

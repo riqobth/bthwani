@@ -518,6 +518,7 @@ def ensure_shared(selected_roles):
         execute_seed_sql(Path("infra/dev/captain-shift-demo.sql").read_text())
     if args.tip_demo:
         execute_seed_sql(Path("infra/dev/captain-tip-demo.sql").read_text())
+        execute_seed_sql(Path("infra/dev/ride-rating-appeal-demo.sql").read_text())
     if initialize_market:
         execute_seed_sql(Path("infra/dev/market-demo.sql").read_text())
     payment_tokens = json.loads((state / "synthetic-payment-tokens.json").read_text())

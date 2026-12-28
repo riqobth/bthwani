@@ -1,4 +1,5 @@
 import Feather from '@expo/vector-icons/Feather';
+import {RideRatingAppeal} from '../support/RideRatingAppeal';
 import { DirectionsButton } from '../delivery/navigation/DirectionsButton';
 import { rideDestination } from '../delivery/navigation/transport-directions';
 import {
@@ -107,6 +108,8 @@ export function CaptainRidesPanel({rides, busy, commit, client, session}: Props)
         {'fareMinor' in ride && ride.fareMinor != null && ride.fareCurrency ? (
           <Body emphasis="strong">{`الأجرة: ${formatMoney(ride.fareMinor, ride.fareCurrency)}`}</Body>
         ) : null}
+        {ride.status==='completed'&&'rating' in ride&&ride.rating!=null?
+          <RideRatingAppeal key={ride.id+':rating'} rideId={ride.id} score={ride.rating} client={client} session={session}/>:null}
         {destination ? <DirectionsButton context={`ride:${ride.id}:${ride.status}:${destination}`}
           destination={destination} busy={busy} label={`الاتجاهات إلى ${ride.status === 'assigned' || ride.status === 'arrived' ? 'نقطة الانطلاق' : 'الوجهة'}`} /> : null}
         {step ? (
