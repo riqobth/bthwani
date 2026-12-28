@@ -11,6 +11,8 @@ Describe the usable outcome, owning domain and affected journeys.
 
 List the observable behavior, dependencies and required evidence.
 
+For settings or rule changes, record the kind, responsible domain, scope, write authority and affected enforcement points under [platform policy ownership](https://github.com/riqobth/bthwani/blob/main/docs/ARCHITECTURE.md#platform-policy-ownership). Name the owner and affected domains for shared rules.
+
 ## Structural review
 
 Follow the [issue acceptance policy](https://github.com/riqobth/bthwani/blob/main/docs/DEVELOPMENT.md#work-and-acceptance). Complete applicable items during execution. Record a reason for any item that does not apply.

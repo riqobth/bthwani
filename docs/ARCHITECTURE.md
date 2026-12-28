@@ -522,6 +522,10 @@ The Operator Policy Center composes authorized readbacks of effective and shared
 
 Separate platform rules from Merchant Store settings and daily commands. A local setting may narrow an allowed choice only where the owning domain supports it. The server resolves and enforces applicable constraints at the protected operation. Keep fixed invariants outside editable policy values. For material changes preserve applicable historical terms or decision context as required by the owner. Use revision checks, audit and review proportional to the effect. Add scope, scheduling or versioning where the domain needs them.
 
+When placing or changing a rule, first distinguish business data, local settings, executable rules, agreements, access grants, daily commands and fixed safeguards. Put each in the domain that owns its meaning and lifecycle. An agreement remains with its commercial owner, grants with Identity, and a fixed safeguard with the protected operation. A screen may link to another domain without owning its writes.
+
+For a rule shared across domains, name one responsible owner at the scope covering the affected domains. That owner defines the rule and its changes, while each affected domain enforces the applicable constraints at its own operation. Resolve unclear ownership in the product decision and owning issue before implementing the affected rule. The Policy Center reads authorized domain results and links to the same management workflow. It does not create a second copy of the rule or grant authority to change it.
+
 ### Interactive experience and simulation
 
 Expose editing and experiments from the relevant Operator or Merchant workspace when authorized. Reuse the shared experience state, presentation controls and actual product components where their semantics match. Each domain owns its editable values, validation, simulation calculations, permissions and commit operations. A shared experience must not become a second policy, pricing, inventory or financial authority.
