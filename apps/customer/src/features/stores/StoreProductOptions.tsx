@@ -1,3 +1,4 @@
+import {ProductReportButton} from '../support/ProductReportButton';
 import {useEffect,useRef,useState} from 'react';
 import {View} from 'react-native';
 import {formatMoney,ServiceError,type Offer,type productClient} from '@bthwani/api-client';
@@ -66,6 +67,7 @@ export function StoreProductOptions({api,storeId,anchor,cart,busy,locked,selecti
      <Button compact touchTarget variant="tonal" aria-label={`إنقاص ${offer.title} من التفاصيل`} disabled={busy||locked||status!=='ready'||quantity===null||quantity===0||changed} onPress={()=>onChange(offer,-1)}>−</Button>
     </Row>:<Button compact variant="primary" disabled={disabled} onPress={()=>onChange(offer,1)}>إضافة للسلة</Button>}
     {line?<Button compact variant="ghost" disabled={busy||locked} onPress={()=>onRemove(offer.id)}>إزالة من السلة</Button>:null}
+    {selectionSheet||offer.id!==anchor.id?<ProductReportButton storeId={storeId} offerId={offer.id}/>:null}
    </Stack>;
    return selectionSheet?
     <Row key={offer.id} testID={`store-product-option-${offer.id}`} alignItems="center" flexWrap="wrap" gap="sm" padding="sm" borderTopWidth={1} borderColor="border">

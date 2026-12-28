@@ -1,3 +1,4 @@
+import {ProductReportsPanel} from './ProductReportsPanel';
 import {ProductCategorySelect} from './categories/ProductCategorySelect';
 import {categoryOptions,suggestCategories} from './categories/catalogue-category-suggestions';
 import {ProductCategoriesPanel} from './categories/ProductCategoriesPanel';
@@ -7,7 +8,7 @@ import {CatalogueImport} from './imports/CatalogueImport';
 import {VariantImageEditor} from './identity/VariantImageEditor';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Form,Input,Modal,Select,Space,Table,Tabs,Typography} from 'antd';
-import {normalizeGTIN,ServiceError,productCategoryTree,type ProductCategory,type CatalogueProductInput,type Session,type CatalogueStore,type CatalogueVariant,type CatalogueReviewMatch,type productClient} from '@bthwani/api-client';
+import {normalizeGTIN,ServiceError,productCategoryTree,type ProductCategory,type CatalogueProductInput,type Session,type CatalogueStore,type CatalogueVariant,type ProductReportSnapshot,type CatalogueReviewMatch,type productClient} from '@bthwani/api-client';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;onUnauthorized:()=>void;onForbidden:()=>void};
@@ -18,6 +19,7 @@ type Fields={title:string;brand:string;label:string;gtin:string;attributes:Attri
 export function CataloguePanel({client,session,onUnauthorized,onForbidden}:Props){
  const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
  const [rows,setRows]=useState<CatalogueVariant[]>([]);
+ const [activeTab,setActiveTab]=useState('products');
  const [categories,setCategories]=useState<ProductCategory[]|null>(null);
  const [categoryRefresh,setCategoryRefresh]=useState(0);
  const [createUncertain,setCreateUncertain]=useState(false);
@@ -145,6 +147,21 @@ export function CataloguePanel({client,session,onUnauthorized,onForbidden}:Props
    report(e)
   }finally{savingRef.current=false;setSaving(false)}
  }
+ async function editReportedProduct(snapshot:ProductReportSnapshot){
+  if(snapshot.scopeStoreId!==null)throw new ServiceError(403);
+  let after=0;
+  for(;;){
+   const page=await client.operatorCatalogue(session,snapshot.title,after);
+   const row=page.find(v=>v.productId===snapshot.productId&&v.variantId===snapshot.variantId);
+   if(row){
+    setActiveTab('products');setQuery(snapshot.title);void load(snapshot.title);
+    open({kind:'edit',row});return;
+   }
+   const last=page.at(-1);
+   if(page.length<50||!last||last.variantId<=after)throw new ServiceError(404);
+   after=last.variantId;
+  }
+ }
  const paths=new Map(productCategoryTree(categories??[]).map(({category,path})=>[category.id,{path,active:category.active}]));
  const products=<Space orientation="vertical" size="middle" style={{width:'100%'}}>
    <Space wrap><Button type="primary" disabled={!categories?.some(c=>c.active)} onClick={()=>open({kind:'create'})}>إضافة منتج</Button>
@@ -166,7 +183,7 @@ export function CataloguePanel({client,session,onUnauthorized,onForbidden}:Props
   </Space>;
  return <Card title="كتالوج المنتجات">
   {categoryNotice?<Alert type="info" title={categoryNotice} closable={{onClose:()=>setCategoryNotice('')}} showIcon/>:null}
-  <Tabs defaultActiveKey="products" items={[
+  <Tabs activeKey={activeTab} onChange={setActiveTab} items={[
    {key:'products',label:'المنتجات',children:products},
    {key:'categories',label:'التصنيفات',forceRender:true,children:<ProductCategoriesPanel key={categoryRefresh} client={client} session={session} target={categoryTarget} onTarget={setCategoryTarget}
    onCategories={setCategories} onNotice={setCategoryNotice}
@@ -174,6 +191,8 @@ export function CataloguePanel({client,session,onUnauthorized,onForbidden}:Props
    {key:'proposals',label:'اقتراحات المنتجات',children:<CatalogueProposalsPanel key={proposalVersion} client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}
     onProduct={v=>open({kind:'edit',row:v})} onManage={v=>open({kind:'editVariant',row:v})}
     onImage={setImageVariant} onCategory={setCategoryTarget}/>},
+   {key:'reports',label:'بلاغات بيانات المنتجات',children:<ProductReportsPanel client={client} session={session}
+    onUnauthorized={onUnauthorized} onForbidden={onForbidden} onEdit={editReportedProduct}/>},
    {key:'requests',label:'طلبات التصنيف',children:<ProductCategoryRequestsPanel client={client} session={session} onChanged={async()=>{setCategoryRefresh(n=>n+1);await load(term)}}
     onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>}
   ]}/>

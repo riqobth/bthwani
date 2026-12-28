@@ -1,3 +1,4 @@
+import {ProductReportButton} from '../support/ProductReportButton';
 import type {useStorePolicyReview} from '../checkout/StorePolicyReview';
 import {OfferAlertControl} from '../discovery/OfferAlertControl';
 import {InvoiceFooter,InvoiceFooterContext,type InvoiceAction} from '../checkout/InvoiceFooter';
@@ -440,6 +441,7 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
         <Button compact variant="secondary" disabled={!!session&&!!scope&&(!offerFavorites.saved||offerFavorites.isPending(inspectedOffer.id))}
          onPress={()=>void toggleFavorite(inspectedOffer.id)}>{offerFavorites.saved?.has(inspectedOffer.id)?'إزالة من المفضلة':'حفظ في المفضلة'}</Button>
        </Row>
+       <ProductReportButton storeId={store.id} offerId={inspectedOffer.id}/>
        <OfferAlertControl key={`${String(scope)}:${inspectedOffer.id}`} client={api} session={session} scope={scope} storeId={store.id} itemId={inspectedOffer.id}/>
        </>}
        <StoreProductOptions key={inspectedOffer.id} api={api} storeId={store.id} anchor={inspectedOffer}

@@ -217,3 +217,10 @@ SELECT catalog.private_item_image(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bi
 -- name: SetPrivateItemImage :one
 SELECT catalog.set_private_item_image(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,sqlc.arg(item)::bigint,
  sqlc.arg(expected)::text,sqlc.arg(content)::bytea,sqlc.arg(rights)::text,sqlc.arg(confirmed)::boolean)::integer AS status;
+
+-- name: ProductReportQueue :one
+SELECT catalog.product_report_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: ReviewProductReport :one
+SELECT catalog.review_product_report(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(version)::text,sqlc.arg(decision)::text,sqlc.arg(reason)::text)::jsonb AS result;

@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/jackc/pgx/v5/pgtype"
+	openapiTypes "github.com/oapi-codegen/runtime/types"
 
 	"github.com/riqobth/bthwani/backend/internal/modules/support/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -11,7 +12,9 @@ import (
 
 func validCase(c httpapi.SupportCase) bool {
 	return httpapi.ValidSafeID(c.Id) &&
-		httpapi.ValidSafeID(c.OrderId) &&
+		((c.OrderId != nil && httpapi.ValidSafeID(*c.OrderId) && c.ProductReport == nil) ||
+			(c.OrderId == nil && c.ProductReport != nil && httpapi.ValidProductReportSnapshot(*c.ProductReport) &&
+				c.WarrantyItemId == nil && c.WarrantyPolicyRevision == nil)) &&
 		httpapi.ValidSafeID(c.LatestMessageId) &&
 		(c.WarrantyItemId == nil && c.WarrantyPolicyRevision == nil ||
 			c.WarrantyItemId != nil && httpapi.ValidSafeID(*c.WarrantyItemId) &&
@@ -58,7 +61,7 @@ func (s Support) list(w http.ResponseWriter, r *http.Request, operator bool, bef
 			return false
 		}
 		for i, c := range p.Items {
-			if !validCase(c) || (order != nil && c.OrderId != *order) || (operator && state != "all" && ((state == "escalated" && c.State != httpapi.SupportCaseStateOpen) || (state != "escalated" && string(c.State) != state))) || (before != nil && c.LatestMessageId >= *before) || (i > 0 && p.Items[i-1].LatestMessageId <= c.LatestMessageId) {
+			if !validCase(c) || (order != nil && (c.OrderId == nil || *c.OrderId != *order)) || (operator && state != "all" && ((state == "escalated" && c.State != httpapi.SupportCaseStateOpen) || (state != "escalated" && string(c.State) != state))) || (before != nil && c.LatestMessageId >= *before) || (i > 0 && p.Items[i-1].LatestMessageId <= c.LatestMessageId) {
 				return false
 			}
 		}
@@ -134,7 +137,7 @@ func (s Support) CreateCustomerSupportCase(w http.ResponseWriter, r *http.Reques
 	}
 	raw, err := s.queries.CreateCase(r.Context(), queries.CreateCaseParams{Subject: subject, TargetOrder: order, RequestKey: key, Title: title, Message: body, Item: item})
 	respond(w, raw, err, func(c httpapi.SupportCase) bool {
-		return validCase(c) && c.OrderId == order && c.Subject == title &&
+		return validCase(c) && c.OrderId != nil && *c.OrderId == order && c.Subject == title &&
 			(item.Valid && c.WarrantyItemId != nil && *c.WarrantyItemId == item.Int64 || !item.Valid && c.WarrantyItemId == nil)
 	})
 }
@@ -210,5 +213,62 @@ func (s Support) ResolveOperatorSupportCase(w http.ResponseWriter, r *http.Reque
 	respond(w, raw, err, func(c httpapi.SupportCase) bool {
 		return validCase(c) && c.Id == id && c.State == httpapi.SupportCaseStateResolved &&
 			c.Resolution != nil && *c.Resolution == fields["explanation"]
+	})
+}
+
+func (s Support) CreateCustomerProductReport(w http.ResponseWriter, r *http.Request) {
+	subject, ok := s.subject(w, r, false)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	f, ok := httpapi.DecodeStrictObjectFieldsWithOptional(r.Body, 8192, []string{"offerId", "requestId", "body", "version"}, nil)
+	offer, valid := httpapi.ParseStrictInt64(f["offerId"], 1, 9007199254740991)
+	keyText, _ := f["requestId"].(string)
+	key, keyOK := requestKey(keyText)
+	body, _ := f["body"].(string)
+	version, _ := f["version"].(string)
+	if !httpapi.ValidProductReportVersion(version) || !ok || !valid || !keyOK || !httpapi.ValidTextField(body, 1000) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := s.queries.CreateProductReport(r.Context(), queries.CreateProductReportParams{
+		Subject: subject, Offer: offer, RequestKey: key, Version: version, Message: body})
+	respond(w, raw, err, func(c httpapi.SupportCase) bool {
+		return validCase(c) && c.ProductReport != nil && c.ProductReport.OfferId == offer && c.Subject == "بلاغ عن بيانات المنتج"
+	})
+}
+
+func (s Support) PrepareCustomerProductReport(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := s.subject(w, r, false)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := s.queries.PrepareProductReport(r.Context(), queries.PrepareProductReportParams{Subject: subject, Offer: id})
+	respond(w, raw, err, func(p httpapi.ProductReportPreparation) bool {
+		return p.Report.OfferId == id && httpapi.ValidProductReportSnapshot(p.Report) && httpapi.ValidProductReportVersion(p.Version)
+	})
+}
+
+func (s Support) ReadCustomerProductReportRequest(w http.ResponseWriter, r *http.Request, requestID openapiTypes.UUID) {
+	subject, ok := s.subject(w, r, false)
+	if !ok {
+		return
+	}
+	key, ok := requestKey(requestID.String())
+	if !ok {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := s.queries.ProductReportByRequest(r.Context(), queries.ProductReportByRequestParams{Subject: subject, RequestKey: key})
+	respond(w, raw, err, func(c httpapi.SupportCase) bool {
+		return validCase(c) && c.ProductReport != nil
 	})
 }

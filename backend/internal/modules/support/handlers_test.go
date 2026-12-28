@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
+	openapiTypes "github.com/oapi-codegen/runtime/types"
 	"github.com/riqobth/bthwani/backend/internal/modules/support/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
@@ -210,5 +211,93 @@ func TestCustomerSupportListBindsAndChecksOrder(t *testing.T) {
 	db.value = "404"
 	if status := call(7); status != 404 {
 		t.Fatalf("unavailable order returned %d", status)
+	}
+}
+
+func TestProductReportHandlers(t *testing.T) {
+	subject := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+	version := strings.Repeat("a", 64)
+	snapshot := `{"offerId":12,"storeId":2,"productId":3,"variantId":4,"productRevision":1,"offerRevision":2,"scopeStoreId":null,"title":"Item","label":"Unit","unit":"piece"}`
+	db := &supportQuerySpy{}
+	allowed := true
+	app := Support{queries: queries.New(db), customer: func(w http.ResponseWriter, _ *http.Request) (uuid.UUID, bool) {
+		if !allowed {
+			w.WriteHeader(403)
+		}
+		return subject, allowed
+	}}
+	call := func(body string, prepare bool) int {
+		r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		if prepare {
+			app.PrepareCustomerProductReport(w, r, 12)
+		} else {
+			app.CreateCustomerProductReport(w, r)
+		}
+		return w.Code
+	}
+	body := `{"offerId":12,"requestId":"33333333-3333-4333-8333-333333333333","version":"` + version + `","body":"Wrong unit"}`
+	allowed = false
+	if call(body, false) != 403 || db.calls != 0 {
+		t.Fatal("denied customer reached storage")
+	}
+	allowed = true
+	for _, bad := range []string{`{"offerId":12,"body":"Wrong"}`, strings.Replace(body, version, "bad", 1),
+		strings.Replace(body, `"offerId":12`, `"offerId":12,"offerId":13`, 1)} {
+		if call(bad, false) != 400 || db.calls != 0 {
+			t.Fatal("invalid input reached storage")
+		}
+	}
+	db.value = `{"report":` + snapshot + `,"version":"` + version + `"}`
+	if call("", true) != 200 || !strings.Contains(db.query, "support.prepare_product_report") {
+		t.Fatal("preparation failed")
+	}
+	db.value = `{"id":9,"orderId":null,"productReport":` + snapshot + `,"subject":"بلاغ عن بيانات المنتج","state":"open","createdAt":"2026-01-01T00:00:00Z","latestMessageId":10,"resolution":null}`
+	if call(body, false) != 200 || !strings.Contains(db.query, "support.create_product_report") {
+		t.Fatal("report creation failed")
+	}
+	db.value = strings.Replace(db.value.(string), `"orderId":null`, `"orderId":7`, 1)
+	if call(body, false) != 503 {
+		t.Fatal("mixed subject accepted")
+	}
+}
+
+func TestProductReportRecoveryIsScopedAndValidated(t *testing.T) {
+	subject := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+	request := openapiTypes.UUID(uuid.MustParse("33333333-3333-4333-8333-333333333333"))
+	db := &supportQuerySpy{value: `{"id":9,"orderId":null,"productReport":{"offerId":12,"storeId":2,"productId":3,"variantId":4,"productRevision":1,"offerRevision":2,"scopeStoreId":null,"title":"Item","label":"Unit","unit":"piece"},"subject":"بلاغ عن بيانات المنتج","state":"open","createdAt":"2026-01-01T00:00:00Z","latestMessageId":10,"resolution":null}`}
+	allowed := false
+	app := Support{queries: queries.New(db), customer: func(w http.ResponseWriter, _ *http.Request) (uuid.UUID, bool) {
+		if !allowed {
+			w.WriteHeader(http.StatusForbidden)
+		}
+		return subject, allowed
+	}}
+	call := func(id openapiTypes.UUID) int {
+		w := httptest.NewRecorder()
+		app.ReadCustomerProductReportRequest(w, httptest.NewRequest(http.MethodGet, "/", nil), id)
+		return w.Code
+	}
+	if call(request) != 403 || db.calls != 0 {
+		t.Fatal("denied recovery reached storage")
+	}
+	allowed = true
+	if call(openapiTypes.UUID{}) != 400 || db.calls != 0 {
+		t.Fatal("invalid recovery reached storage")
+	}
+	if call(request) != 200 || !strings.Contains(db.query, "support.product_report_by_request") {
+		t.Fatal("recovery failed")
+	}
+	if actor, ok := db.args[0].(pgtype.UUID); !ok || actor.Bytes != subject {
+		t.Fatal("recovery was not bound to the authenticated subject")
+	}
+	db.value = "404"
+	if call(request) != 404 {
+		t.Fatal("missing recovery did not return 404")
+	}
+	db.value = `{"id":9,"orderId":7,"subject":"Help","state":"open","createdAt":"2026-01-01T00:00:00Z","latestMessageId":10,"resolution":null}`
+	if call(request) != 503 {
+		t.Fatal("an order case was accepted as a product report")
 	}
 }

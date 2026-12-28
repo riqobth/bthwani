@@ -1,3 +1,5 @@
+import {productReportOperations} from './domains/catalog/product-reports';
+export type {ProductReportSnapshot,ProductReportDecision,ProductReportReview,ProductReportEntry,ProductReportPage} from './domains/catalog/product-report-contract';
 import {shoppingGroupOperations} from './domains/shopping/shopping-groups';
 export type {ShoppingGroupHubItem,ShoppingGroupReadyRequest,ShoppingGroupCandidate,ShoppingGroup,ShoppingGroupItem,ShoppingGroupDelivery,ShoppingGroupDeliveryDetails,
  CreateShoppingGroupInput,ShoppingGroupActionInput,ShoppingGroupItemActionInput,ShoppingGroupCustodyInput,ShoppingGroupConfirmInput,
@@ -150,6 +152,7 @@ export function productClient(
     ...inventoryOperations(context),
     ...bundleRecipeOperations(context),
     ...catalogueOperations(context),
+    ...productReportOperations(context),
     ...categoryIconOperations(context),
     ...productCategoryOperations(context),
     ...discoveryCategoryOperations(context),

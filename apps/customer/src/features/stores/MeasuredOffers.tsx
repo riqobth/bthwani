@@ -1,3 +1,4 @@
+import {ProductReportButton} from '../support/ProductReportButton';
 import {
  formatMoney,measurementBase,measurementInput,measurementUnit,reviewedMeasurement,
  type StorePolicyRevisions,type MeasureUnit,type MeasuredQuantity,type PublishedStore,type VariableOffer,type productClient,
@@ -120,6 +121,7 @@ export function MeasuredOffers({policies,api,store,initialCode,initialItem,busy,
    {offer?<Stack gap="sm">
     <Body emphasis="strong">{offer.title}</Body>
     {renderOfferAlert?.(offer.itemId)}
+    <ProductReportButton storeId={store.id} offerId={offer.itemId}/>
     <Body color="muted">اختر موقع الاستلام والمقدار المطلوب. يُحسب السعر دون تقريب.</Body>
     <Row gap="sm" flexWrap="wrap">
      <Button selected={pickup?.type==='central'&&pickupCurrent} variant={pickup?.type==='central'&&pickupCurrent?'tonal':'secondary'} disabled={busy||!!submitted||!offer.centralPickup}

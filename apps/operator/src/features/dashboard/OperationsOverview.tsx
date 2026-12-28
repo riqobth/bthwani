@@ -146,7 +146,7 @@ export function OperationsOverview({client,session,submissions,loading,queueFail
     {cases===undefined?<Skeleton active paragraph={{rows:3}} title={false}/>:cases===null?<Typography.Text type="secondary">تعذّر تحميل الحالات.</Typography.Text>:
      cases.items.length?cases.items.slice(0,5).map(c=><div className="operator-overview-case" key={c.id}>
       <Button type="link" style={{padding:0,height:"auto",whiteSpace:"normal",textAlign:"start"}} onClick={()=>onNavigate("support",c.id)}>{c.subject}</Button>
-      <Typography.Text type="secondary">حالة #{c.id} · طلب #{c.orderId}</Typography.Text>
+      <Typography.Text type="secondary">حالة #{c.id} · {c.orderId!==null?'طلب #'+c.orderId:'بلاغ منتج'}</Typography.Text>
      </div>):<Typography.Text type="secondary">لا توجد حالات مفتوحة.</Typography.Text>}
     <Button block style={{marginTop:spacing.md}} onClick={()=>onNavigate('support')}>فتح الدعم</Button>
    </Card>

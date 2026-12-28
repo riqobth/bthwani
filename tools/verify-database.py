@@ -418,6 +418,46 @@ def main():
             sql((ROOT / "backend/internal/modules/content/testdata/store_pages_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/store_policy_snapshot_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/support/testdata/order_cases_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/support/testdata/product_reports_verify.sql").read_text(), "refund_check")
+
+            # Independent connections compete for the same report and review.
+            sql("CREATE DATABASE product_report_check TEMPLATE refund_check;")
+            report_customer = "00000000-0000-4000-8000-000000902001"
+            report_operator = "00000000-0000-4000-8000-000000000101"
+            report_version = sql(
+                f"SELECT support.prepare_product_report('{report_customer}',902002)->>'version';",
+                "product_report_check")
+            report_key = "00000000-0000-4000-8000-000000982001"
+            def compete_report(body):
+                report_barrier.wait(timeout=15)
+                return json.loads(sql(
+                    f"SELECT support.create_product_report('{report_customer}',902002,'{report_key}',"
+                    f"'{report_version}','{body}');", "product_report_check"))
+            report_barrier = Barrier(2)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                report_results = list(pool.map(compete_report, ["Wrong unit", "Wrong unit"]))
+            if report_results[0] != report_results[1] or not isinstance(report_results[0], dict):
+                raise RuntimeError("Concurrent product report replay failed")
+            report_id = report_results[0]["id"]
+            review_version = sql(
+                f"SELECT entry->>'version' FROM jsonb_array_elements(catalog.product_report_queue("
+                f"'{report_operator}',NULL)->'items') entry WHERE (entry->>'caseId')::bigint={report_id};",
+                "product_report_check")
+            def compete_review(index):
+                review_barrier.wait(timeout=15)
+                key = f"00000000-0000-4000-8000-{982010 + index:012d}"
+                return json.loads(sql(
+                    f"SELECT catalog.review_product_report('{report_operator}',{report_id},'{key}',"
+                    f"'{review_version}','confirmed','Reviewed');", "product_report_check"))
+            review_barrier = Barrier(2)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                review_results = list(pool.map(compete_review, [0, 1]))
+            if sum(isinstance(result, dict) for result in review_results) != 1 or 409 not in review_results:
+                raise RuntimeError("Concurrent product report decisions did not conflict")
+            if sql("SELECT count(*) FROM catalog.product_report_reviews;", "product_report_check") != "1":
+                raise RuntimeError("Concurrent product report decisions duplicated the review")
+            sql("DROP DATABASE product_report_check;")
+
             # Concurrent first publication and exact replay share the same Store lock.
             sql("INSERT INTO identity.identity_links(provider_subject,person_id) "
                 "VALUES ('00000000-0000-4000-8000-000000902002',902002); "

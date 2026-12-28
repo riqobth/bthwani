@@ -706,6 +706,22 @@ func (q *Queries) ProductCategoryRequestPage(ctx context.Context, arg ProductCat
 	return result, err
 }
 
+const productReportQueue = `-- name: ProductReportQueue :one
+SELECT catalog.product_report_queue($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ProductReportQueueParams struct {
+	Subject  pgtype.UUID
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) ProductReportQueue(ctx context.Context, arg ProductReportQueueParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, productReportQueue, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const publicBundleRecipes = `-- name: PublicBundleRecipes :one
 SELECT catalog.public_bundle_recipes($1::bigint,$2::uuid)::jsonb AS result
 `
@@ -1008,6 +1024,34 @@ func (q *Queries) ReviewCatalogue(ctx context.Context, arg ReviewCatalogueParams
 		arg.Label,
 		arg.Gtin,
 		arg.Excluded,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const reviewProductReport = `-- name: ReviewProductReport :one
+SELECT catalog.review_product_report($1::uuid,$2::bigint,
+ $3::uuid,$4::text,$5::text,$6::text)::jsonb AS result
+`
+
+type ReviewProductReportParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	RequestKey pgtype.UUID
+	Version    string
+	Decision   string
+	Reason     string
+}
+
+func (q *Queries) ReviewProductReport(ctx context.Context, arg ReviewProductReportParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, reviewProductReport,
+		arg.Subject,
+		arg.Target,
+		arg.RequestKey,
+		arg.Version,
+		arg.Decision,
+		arg.Reason,
 	)
 	var result []byte
 	err := row.Scan(&result)

@@ -86,6 +86,32 @@ func (q *Queries) CreateCase(ctx context.Context, arg CreateCaseParams) ([]byte,
 	return result, err
 }
 
+const createProductReport = `-- name: CreateProductReport :one
+SELECT support.create_product_report($1::uuid,$2::bigint,
+ $3::uuid,$4::text,$5::text)::jsonb AS result
+`
+
+type CreateProductReportParams struct {
+	Subject    pgtype.UUID
+	Offer      int64
+	RequestKey pgtype.UUID
+	Version    string
+	Message    string
+}
+
+func (q *Queries) CreateProductReport(ctx context.Context, arg CreateProductReportParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, createProductReport,
+		arg.Subject,
+		arg.Offer,
+		arg.RequestKey,
+		arg.Version,
+		arg.Message,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const escalate = `-- name: Escalate :one
 SELECT support.escalate($1::uuid,$2::bigint,$3::uuid,$4::text)::jsonb AS result
 `
@@ -178,6 +204,38 @@ type OperatorQueueParams struct {
 
 func (q *Queries) OperatorQueue(ctx context.Context, arg OperatorQueueParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, operatorQueue, arg.Subject, arg.BeforeID, arg.FilterState)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const prepareProductReport = `-- name: PrepareProductReport :one
+SELECT support.prepare_product_report($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type PrepareProductReportParams struct {
+	Subject pgtype.UUID
+	Offer   int64
+}
+
+func (q *Queries) PrepareProductReport(ctx context.Context, arg PrepareProductReportParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, prepareProductReport, arg.Subject, arg.Offer)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const productReportByRequest = `-- name: ProductReportByRequest :one
+SELECT support.product_report_by_request($1::uuid,$2::uuid)::jsonb AS result
+`
+
+type ProductReportByRequestParams struct {
+	Subject    pgtype.UUID
+	RequestKey pgtype.UUID
+}
+
+func (q *Queries) ProductReportByRequest(ctx context.Context, arg ProductReportByRequestParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, productReportByRequest, arg.Subject, arg.RequestKey)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

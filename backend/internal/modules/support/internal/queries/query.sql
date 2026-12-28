@@ -47,3 +47,13 @@ SELECT support.write_responsibility(sqlc.arg(subject)::uuid,sqlc.arg(target)::bi
  sqlc.arg(expected)::bigint,sqlc.arg(version)::text,sqlc.arg(proposal)::text,sqlc.arg(reason)::text,sqlc.arg(referred)::boolean)::jsonb AS result;
 -- name: ResponsibilityQueue :one
 SELECT support.responsibility_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: CreateProductReport :one
+SELECT support.create_product_report(sqlc.arg(subject)::uuid,sqlc.arg(offer)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(version)::text,sqlc.arg(message)::text)::jsonb AS result;
+
+-- name: PrepareProductReport :one
+SELECT support.prepare_product_report(sqlc.arg(subject)::uuid,sqlc.arg(offer)::bigint)::jsonb AS result;
+
+-- name: ProductReportByRequest :one
+SELECT support.product_report_by_request(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid)::jsonb AS result;
