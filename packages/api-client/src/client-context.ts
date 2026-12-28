@@ -52,15 +52,13 @@ export function createClientContext(
     return {
       ...(s.mode === "native" ? { "X-Session-Token": s.token } : {}),
       ...(scope ? { "X-Merchant-Context": scope } : {}),
-      "X-BTHWANI-Mixed-Tender": "v1",
     };
   };
   function writeHeaders(s: Session) {
     return headers(s);
   }
   function customerOrderHeaders(s: Session) {
-    return { ...writeHeaders(s), "X-BTHWANI-Order-Payment": "cash-coverage-v1", "X-BTHWANI-Delivery-Pin":"v1",
-      "X-BTHWANI-Measured-Quantity":"v1", "X-BTHWANI-Campaign-Source":"v1" };
+    return { ...writeHeaders(s) };
   }
   async function bounded<T>(
     run: (signal: AbortSignal) => Promise<T>,

@@ -39,7 +39,7 @@ function parseOrderPaymentAttempt(value: unknown, id: number, requestId: string)
 
 export function checkoutOperations(context: ClientContext) {
   const { api, contexts, writeHeaders: baseWriteHeaders, customerOrderHeaders, bounded } = context;
-  const writeHeaders=(s:Session)=>({...baseWriteHeaders(s),"X-BTHWANI-Delivery-Pin":"v1","X-BTHWANI-Measured-Quantity":"v1","X-BTHWANI-Campaign-Source":"v1"});
+  const writeHeaders=(s:Session)=>({...baseWriteHeaders(s)});
   return {
     checkoutPaymentReadiness: (id: number, currency: string) =>
       bounded(async signal => {

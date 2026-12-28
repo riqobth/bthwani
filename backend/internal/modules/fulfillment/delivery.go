@@ -112,18 +112,12 @@ func (a Fulfillment) ListCaptainTasks(w http.ResponseWriter, r *http.Request, pa
 		httpapi.WriteError(w, 503)
 		return
 	}
-	w.Header().Add("Vary", "X-BTHWANI-Delivery-Pin")
-	pins := r.Header.Values("X-BTHWANI-Delivery-Pin")
-	includePin := len(pins) == 1 && pins[0] == "v1"
-	w.Header().Add("Vary", "X-BTHWANI-Mixed-Tender")
-	tenders := r.Header.Values("X-BTHWANI-Mixed-Tender")
-	includeTender := len(tenders) == 1 && tenders[0] == "v1"
 	tasks := make([]httpapi.CaptainTask, 0, len(rows))
 	includeSource := params.IncludeDeliverySource != nil && *params.IncludeDeliverySource
 	includePickup := params.IncludePickupLocation != nil && *params.IncludePickupLocation
 	for _, row := range rows {
 		task := buildCaptainTask(row, includeSource, includePickup)
-		if includeTender && len(row.CashDue) > 0 && string(row.CashDue) != "null" {
+		if len(row.CashDue) > 0 && string(row.CashDue) != "null" {
 			var due httpapi.OrderCashDue
 			if json.Unmarshal(row.CashDue, &due) != nil || !httpapi.ValidSafeID(due.AmountMinor) ||
 				!httpapi.ValidCurrencyCodeSyntax(due.Currency) {
@@ -138,7 +132,7 @@ func (a Fulfillment) ListCaptainTasks(w http.ResponseWriter, r *http.Request, pa
 			httpapi.WriteError(w, 503)
 			return
 		}
-		if includePin && task.DeliveryDestination != nil && len(row.DeliveryPin) > 0 && string(row.DeliveryPin) != "null" {
+		if task.DeliveryDestination != nil && len(row.DeliveryPin) > 0 && string(row.DeliveryPin) != "null" {
 			var pin struct {
 				Latitude  *float64 `json:"latitude"`
 				Longitude *float64 `json:"longitude"`

@@ -20,8 +20,7 @@ func decodeReviewedCheckout(r *http.Request) (httpapi.CreateOrderInput, []int64,
 		return httpapi.CreateOrderInput{}, nil, nil, false
 	}
 	input, ids, quantities, ok := decodeCreateOrder(r.Body)
-	if !ok || !validReviewedCheckout(input) || input.CampaignId != nil && !campaignSourceRequested(r) ||
-		input.WalletMinor != nil && !mixedTenderRequested(r) || input.Items[0].MeasuredQuantity != nil && !measuredQuantityRequested(r) {
+	if !ok || !validReviewedCheckout(input) {
 		return httpapi.CreateOrderInput{}, nil, nil, false
 	}
 	return input, ids, quantities, true

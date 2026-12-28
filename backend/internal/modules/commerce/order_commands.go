@@ -219,7 +219,7 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	case orderID < 0:
 		httpapi.WriteError(w, 409)
 	default:
-		order, err := a.loadCustomerOrder(r.Context(), subj, orderID, customerPaymentCapabilities(r))
+		order, err := a.loadCustomerOrder(r.Context(), subj, orderID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			httpapi.WriteError(w, 404)
 			return
@@ -236,7 +236,7 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 			httpapi.WriteError(w, 503)
 			return
 		}
-		writeCustomerOrderJSON(w, order, r)
+		httpapi.WriteJSON(w, 200, order)
 	}
 }
 
@@ -268,7 +268,7 @@ func (a Commerce) CancelCustomerOrder(w http.ResponseWriter, r *http.Request, id
 	case next < 0:
 		httpapi.WriteError(w, 409)
 	default:
-		order, err := a.loadCustomerOrder(r.Context(), subj, id, customerPaymentCapabilities(r))
+		order, err := a.loadCustomerOrder(r.Context(), subj, id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			httpapi.WriteError(w, 404)
 			return
@@ -277,7 +277,7 @@ func (a Commerce) CancelCustomerOrder(w http.ResponseWriter, r *http.Request, id
 			httpapi.WriteError(w, 503)
 			return
 		}
-		writeCustomerOrderJSON(w, order, r)
+		httpapi.WriteJSON(w, 200, order)
 	}
 }
 
@@ -320,6 +320,6 @@ func (a Commerce) TransitionStoreOrder(w http.ResponseWriter, r *http.Request, i
 			httpapi.WriteError(w, 503)
 			return
 		}
-		writePackOrderJSON(w, order, r)
+		httpapi.WriteJSON(w, 200, order)
 	}
 }

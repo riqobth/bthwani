@@ -29,7 +29,7 @@ import {validOperatorOrderMonitorFilters,validOperatorOrderMonitorPage,type Oper
 export type {OperatorOrderMonitorRow,OperatorOrderMonitorPage,OperatorOrderMonitorFilters} from "./operator-order-monitor-validation";
 export function ordersOperations(context: ClientContext) {
   const { api, headers: sessionHeaders, contexts, writeHeaders: sessionWriteHeaders, customerOrderHeaders: sessionCustomerHeaders, bounded } = context;
-  const packHeader={"X-BTHWANI-Pack-Measurement":"v1","X-BTHWANI-Delivery-Pin":"v1","X-BTHWANI-Measured-Quantity":"v1"};
+  const packHeader={};
   const headers=(s:Session)=>({...sessionHeaders(s),...packHeader});
   const writeHeaders=(s:Session)=>({...sessionWriteHeaders(s),...packHeader});
   const customerOrderHeaders=(s:Session)=>({...sessionCustomerHeaders(s),...packHeader});

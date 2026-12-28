@@ -76,17 +76,7 @@ func (a Commerce) GetCheckoutAttempt(w http.ResponseWriter, r *http.Request, par
 		httpapi.WriteError(w, 404)
 		return
 	}
-	if !allowPinnedCheckout(w, r, raw) {
-		return
-	}
 	if params.IncludeHandover == nil || !*params.IncludeHandover {
-		var reviewed map[string]any
-		if json.Unmarshal(raw, &reviewed) != nil || hasMixedCheckout(reviewed) || hasCampaignSource(reviewed) {
-			httpapi.WriteError(w, 409)
-			return
-		}
-		// Match the legacy projection after checking whether the full intent can
-		// safely be represented by this client.
 		var projected map[string]json.RawMessage
 		if json.Unmarshal(raw, &projected) != nil || projected == nil {
 			httpapi.WriteError(w, 503)
@@ -118,9 +108,6 @@ func (a Commerce) ListCheckoutAttempts(w http.ResponseWriter, r *http.Request) {
 	var reviews []json.RawMessage
 	if err != nil || json.Unmarshal(raw, &reviews) != nil || reviews == nil || len(reviews) > 20 {
 		httpapi.WriteError(w, 503)
-		return
-	}
-	if !allowPinnedCheckout(w, r, raw) {
 		return
 	}
 	result := make([]httpapi.CreateOrderInput, 0, len(reviews))
@@ -157,9 +144,6 @@ func (a Commerce) GetCheckoutJourney(w http.ResponseWriter, r *http.Request, par
 		httpapi.WriteError(w, 404)
 		return
 	}
-	if !allowPinnedCheckout(w, r, raw) {
-		return
-	}
 	httpapi.WriteJSON(w, 200, json.RawMessage(raw))
 }
 
@@ -190,9 +174,6 @@ func (a Commerce) ListCheckoutJourneys(w http.ResponseWriter, r *http.Request, p
 	var journeys []json.RawMessage
 	if err != nil || json.Unmarshal(raw, &journeys) != nil || journeys == nil || len(journeys) > limit {
 		httpapi.WriteError(w, 503)
-		return
-	}
-	if !allowPinnedCheckout(w, r, raw) {
 		return
 	}
 	httpapi.WriteJSON(w, 200, json.RawMessage(raw))
