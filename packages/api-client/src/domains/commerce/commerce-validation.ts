@@ -5,6 +5,7 @@ import { ServiceError } from '../../service-error';
 import {parseMeasuredQuantity,sameMeasuredQuantity} from '../catalog/measured-quantity';
 import { parseCentralPickup,parsePickupLocation,parsePickupSelection } from '../merchants/branches-validation';
 import { orderStatuses } from './order-status-validation';
+import {parseStorePolicies,parseStorePolicyRevisions,storePolicyRevisions} from '../content/store-pages';
 import { parseOrderTenderSplit } from './order-payment-validation';
 import { isNonNilUuid,nonnegativeMinor,record,storeId,trimmedText } from '../../validation/primitives';
 
@@ -76,6 +77,8 @@ function parseAppliedOrderCoupon(value:unknown):AppliedOrderCoupon{
 
 export function parseOrder(value:unknown):Order{
  if(!record(value)||Array.isArray(value))throw new ServiceError(503);
+ if(!storeId(value.storeId))throw new ServiceError(503);
+ const storePolicies=value.storePolicies===undefined?undefined:parseStorePolicies(value.storePolicies,value.storeId);
  const delivery=value.deliveryStatus;
  if(delivery!==undefined&&(
   typeof delivery!=='string'||!['offered','assigned','authorized','picked_up','delivered','expired','withdrawn'].includes(delivery)||
@@ -109,7 +112,7 @@ export function parseOrder(value:unknown):Order{
  const review=value.afterDeliveryReview===undefined?undefined:parseAfterDeliveryReview(value.afterDeliveryReview);
  if(review&&(value.status!=='completed'||review.orderId!==value.id))throw new ServiceError(503);
  const appliedCoupon=value.appliedCoupon===undefined?undefined:parseAppliedOrderCoupon(value.appliedCoupon);
- if(Object.keys(value).length!==7+Number(review!==undefined)+Number(value.returnedItems!==undefined)+Number(delivery!==undefined)+Number(payment!==undefined)+Number(handoverMethod!==undefined)+Number(hasDestination)+Number(deliverySource!==undefined)+Number(pickupLocation!==undefined)+Number(centralPickup!==undefined)+Number(appliedCoupon!==undefined)+Number(assignedVehicle!==undefined)+Number(paymentSplit!==undefined)||
+ if(Object.keys(value).length!==7+Number(storePolicies!==undefined)+Number(review!==undefined)+Number(value.returnedItems!==undefined)+Number(delivery!==undefined)+Number(payment!==undefined)+Number(handoverMethod!==undefined)+Number(hasDestination)+Number(deliverySource!==undefined)+Number(pickupLocation!==undefined)+Number(centralPickup!==undefined)+Number(appliedCoupon!==undefined)+Number(assignedVehicle!==undefined)+Number(paymentSplit!==undefined)||
   !storeId(value.id)||!storeId(value.storeId)||!nonnegativeMinor(value.totalMinor)||
   typeof value.status!=='string'||!orderStatuses.has(value.status)||
   typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
@@ -135,6 +138,7 @@ export function parseOrder(value:unknown):Order{
  return {
   id:value.id,
   storeId:value.storeId,
+  ...(storePolicies===undefined?{}:{storePolicies}),
   ...(assignedVehicle===undefined?{}:{assignedVehicle}),
   status:value.status as Order['status'],
   ...(paymentSplit===undefined?{}:{paymentSplit}),
@@ -187,6 +191,7 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
  const walletMinor=value.walletMinor;
  const expectedTotalMinor=value.expectedTotalMinor;
  if(!nonnegativeMinor(expectedTotalMinor))throw new ServiceError(status);
+ const storePolicyRevisions=value.storePolicyRevisions===undefined?undefined:parseStorePolicyRevisions(value.storePolicyRevisions,status);
  const campaignId=value.campaignId;
  if(campaignId!==undefined&&!storeId(campaignId))throw new ServiceError(status);
  if(riskConfirmed!==undefined&&(typeof riskConfirmed!=='boolean'||(riskConfirmed&&paymentMode!=='cash'&&paymentMode!=='mixed')))throw new ServiceError(status);
@@ -198,7 +203,7 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
  if(hasCoupon&&(!couponCode||!/^[A-Z0-9_-]{3,32}$/.test(couponCode)))throw new ServiceError(status);
  if(hasSource&&deliverySource!=='bthwani'&&deliverySource!=='store')throw new ServiceError(status);
  if(value.handoverMethod!=='delivery'&&hasSource)throw new ServiceError(status);
- if(Object.keys(value).length!==4+Number(hasHandover)+Number(hasDest)+Number(hasSource)+Number(pickupSelection!==undefined)+Number(centralPickup!==undefined)+Number(hasCoupon)+Number(paymentMode!==undefined)+Number(riskConfirmed!==undefined)+Number(savedAddressId!==undefined)+Number(walletMinor!==undefined)+Number(campaignId!==undefined))throw new ServiceError(status);
+ if(Object.keys(value).length!==4+Number(storePolicyRevisions!==undefined)+Number(hasHandover)+Number(hasDest)+Number(hasSource)+Number(pickupSelection!==undefined)+Number(centralPickup!==undefined)+Number(hasCoupon)+Number(paymentMode!==undefined)+Number(riskConfirmed!==undefined)+Number(savedAddressId!==undefined)+Number(walletMinor!==undefined)+Number(campaignId!==undefined))throw new ServiceError(status);
  const handoverMethod=value.handoverMethod;
  if(hasHandover&&handoverMethod!=='pickup'&&handoverMethod!=='delivery')throw new ServiceError(status);
  if((pickupSelection||centralPickup)&&handoverMethod!=='pickup'||pickupSelection&&centralPickup)throw new ServiceError(status);
@@ -227,6 +232,7 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
   !Number.isSafeInteger(total)||(typeof walletMinor==='number'&&walletMinor>=expectedTotalMinor)||(handoverMethod==='delivery'&&expectedTotalMinor===0))throw new ServiceError(status);
  return {
   requestId:value.requestId.toLowerCase(),
+  ...(storePolicyRevisions===undefined?{}:{storePolicyRevisions}),
   storeId:value.storeId,
   ...(campaignId===undefined?{}:{campaignId:campaignId as number}),
   items:items.sort((a,b)=>a.itemId-b.itemId),
@@ -247,6 +253,10 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
 
 export function reviewedOrder(value:unknown,body:Checkout):Order{
  const order=customerOrder(value);
+ const actual=order.storePolicies===undefined?undefined:storePolicyRevisions(order.storePolicies);
+ const expected=body.storePolicyRevisions;
+ if(actual===undefined?expected!==undefined:expected===undefined?Object.values(actual).some(n=>n!==0):
+   Object.keys(actual).some(k=>actual[k as keyof typeof actual]!==expected[k as keyof typeof expected]))throw new ServiceError(503);
  if(body.expectedTotalMinor!==order.totalMinor)throw new ServiceError(503);
  if(order.handoverMethod!==body.handoverMethod)throw new ServiceError(503);
  if((body.pickupSelection===undefined)!==(order.pickupLocation===undefined)||

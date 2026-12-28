@@ -96,7 +96,7 @@ export default function Customer() {
   const [orderPages, setOrderPages] = useState<{scope:string; cursors:number[]}|null>(null);
   const pathname = usePathname();
   const routeSegment = pathname.split('/').filter(Boolean)[0];
-  const { order,fromBasket,orders:qOrders,subscriptions:qSubscriptions,cart:qCart,browse,search:qSearch,favorites,account:qAccount,accountSection,conversation,supportOrder,support:qSupport,parcels:qParcels,rides:qRides,shopping,from,id,savedLists } = useGlobalSearchParams<{order?:string;fromBasket?:string;orders?:string;subscriptions?:string;cart?:string;browse?:string;search?:string;favorites?:string;account?:string;accountSection?:string;conversation?:string;supportOrder?:string;support?:string;parcels?:string;rides?:string;shopping?:string;from?:string;id?:string;savedLists?:string}>();
+  const { order,fromBasket,orders:qOrders,subscriptions:qSubscriptions,cart:qCart,browse,search:qSearch,favorites,account:qAccount,accountSection,conversation,supportOrder,warrantyItem,support:qSupport,parcels:qParcels,rides:qRides,shopping,from,id,savedLists } = useGlobalSearchParams<{order?:string;fromBasket?:string;orders?:string;subscriptions?:string;cart?:string;browse?:string;search?:string;favorites?:string;account?:string;accountSection?:string;conversation?:string;supportOrder?:string;warrantyItem?:string;support?:string;parcels?:string;rides?:string;shopping?:string;from?:string;id?:string;savedLists?:string}>();
   const orders = qOrders ?? (routeSegment === 'orders' ? '1' : undefined);
   const subscriptions = qSubscriptions ?? (routeSegment === 'subscriptions' ? '1' : undefined);
   const searchMode = qSearch === '1';
@@ -131,7 +131,9 @@ export default function Customer() {
         </Stack>
       </Stack>
     );
-    return <CustomerSupportPage key={String(id)} orderId={id} onLogout={onLogout}/>;
+    const item=warrantyItem===undefined?undefined:/^[1-9][0-9]*$/.test(warrantyItem)?Number(warrantyItem):Number.NaN;
+    if(item!==undefined&&!Number.isSafeInteger(item))return <Body role="alert">رابط الضمان غير صالح.</Body>;
+    return <CustomerSupportPage key={String(id)+':'+String(item)} orderId={id} warrantyItemId={item} onLogout={onLogout}/>;
   }
   if(support!==undefined)return <CustomerSupportPage onLogout={onLogout} fromMore={from==='more'}/>;
   if(shopping==='1')return <CustomerShoppingPage onLogout={onLogout} fromMore={from==='more'}/>;

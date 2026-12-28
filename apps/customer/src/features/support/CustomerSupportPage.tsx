@@ -5,7 +5,7 @@ import {DeliveryBoard,type Client} from '@bthwani/ui/delivery-board';
 import type {Session} from '@bthwani/api-client';
 import {CustomerSupport} from './CustomerSupport';
 
-export function CustomerSupportPage({orderId,onLogout,fromMore=false}:{orderId?:number;onLogout:()=>void;fromMore?:boolean}){
+export function CustomerSupportPage({orderId,warrantyItemId,onLogout,fromMore=false}:{orderId?:number;warrantyItemId?:number;onLogout:()=>void;fromMore?:boolean}){
  const load=useCallback(async(client:Client,session:Session)=>{
   const profile=await client.me(session);
   return [profile.personId];
@@ -15,6 +15,6 @@ export function CustomerSupportPage({orderId,onLogout,fromMore=false}:{orderId?:
   subtitle="تابع حالات الدعم وإشعاراتها." empty="الدعم غير متاح." load={load} onLogout={onLogout}
   renderWorkspace={()=> <Button variant="ghost" onPress={back}>{fromMore?'العودة إلى إدارة الحساب':'العودة إلى المتاجر'}</Button>}
   render={([personId],_send,_busy,_commit,reader)=>personId?
-   <CustomerSupport key={reader.scope+':'+personId+':'+String(orderId)} client={reader.client} session={reader.session} personId={personId} orderId={orderId}/>:
+   <CustomerSupport key={reader.scope+':'+personId+':'+String(orderId)+':'+String(warrantyItemId)} client={reader.client} session={reader.session} personId={personId} orderId={orderId} warrantyItemId={warrantyItemId}/>:
    <EmptyState role="status" title="الدعم غير متاح."/>}/>;
 }

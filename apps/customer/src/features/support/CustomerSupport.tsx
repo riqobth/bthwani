@@ -7,6 +7,7 @@ import {isDefiniteWriteRejection, ServiceError,parseIntegerInput,validOrderMessa
 import {Badge,Banner,Body,Button,Card,EmptyState,Field,ItemTitle,Row,SkeletonCard,Stack} from '@bthwani/ui/components';
 import type { ProductClient as Client } from '@bthwani/api-client';
 import {searchSupportPage} from './support-page-search';
+import {StorePageContent} from '@bthwani/ui/store-page-content';
 import {useProductDateTime} from '@bthwani/ui/date-time';
 import {orderStatusLabel} from '../orders/order-receipt-text';
 
@@ -22,19 +23,19 @@ function save<T>(owners:Map<string,Map<string,T>>,session:string,key:string,valu
  if(!entries){entries=new Map();owners.set(session,entries)}
  if(value===null)entries.delete(key);else entries.set(key,value);
 }
-type Props={client:Client;session:Session;personId:number;orderId?:number};
+type Props={client:Client;session:Session;personId:number;orderId?:number;warrantyItemId?:number};
 export function CustomerSupport(props:Props){
- const {client,session,orderId}=props;
+ const {client,session,orderId,warrantyItemId}=props;
  const scope=client.context(session);
  if(!scope)return <Banner tone="warning" role="alert">تعذّر التحقق من الحساب.</Banner>;
  const owner=`${scope}:${props.personId}`;
- return <ScopedCustomerSupport key={`${owner}:${orderId??'none'}`} {...props} owner={owner}/>;
+ return <ScopedCustomerSupport key={`${owner}:${orderId??'none'}:${warrantyItemId??'none'}`} {...props} owner={owner}/>;
 }
-function ScopedCustomerSupport({client,session,owner,personId,orderId}:Props&{owner:string}){
+function ScopedCustomerSupport({client,session,owner,personId,orderId,warrantyItemId}:Props&{owner:string}){
  const formatDate=useProductDateTime();
  // The browser session object can outlive a cookie identity switch. Bind all
  // retained state to the person returned by the current account read as well.
- const viewKey=String(orderId??'none');
+ const viewKey=String(orderId??'none')+':'+String(warrantyItemId??'none');
  const savedView=views.get(owner)?.get(viewKey);
  const [selected,setSelected]=useState<number|undefined>(savedView?.selected);
  const [lookup,setLookup]=useState('');
@@ -127,8 +128,12 @@ function ScopedCustomerSupport({client,session,owner,personId,orderId}:Props&{ow
    try{
     if(creating&&orderId){
      const order=await client.customerOrderByID(session,orderId);
-     if(!order)throw new ServiceError(404);
-     if(current())setCreateOrder({id:order.id,storeId:order.storeId,status:order.status,items:order.items});
+     if(!order||warrantyItemId!==undefined&&(order.status!=='completed'||!order.items.some(i=>i.itemId===warrantyItemId)))throw new ServiceError(404);
+     if(current()){
+      setCreateOrder({id:order.id,storeId:order.storeId,status:order.status,items:order.items});
+      const item=order.items.find(i=>i.itemId===warrantyItemId);
+      if(item&&!pending.get(owner)?.get(key)&&!drafts.get(owner)?.get(key))setSubject(('طلب ضمان · '+item.title).slice(0,120));
+     }
     }else{
      const result=selected?await client.supportCase(session,selected,false,before):await client.supportCases(session,false,before);
      if(current()){if('case' in result)setDetail(result);else setList(result)}
@@ -142,7 +147,7 @@ function ScopedCustomerSupport({client,session,owner,personId,orderId}:Props&{ow
   }
   if(active.current)void load();
   return ()=>{live=false};
- },[client,session,selected,creating,orderId,before,version,lifecycle,clearPrivate,scopeDenied,denyScope]);
+ },[client,session,selected,creating,orderId,warrantyItemId,owner,key,before,version,lifecycle,clearPrivate,scopeDenied,denyScope]);
  const titleValid=validOrderMessageBody(subject.trim())&&Array.from(subject.trim()).length<=120;
  const bodyValid=validOrderMessageBody(body.trim());
  async function submit(){
@@ -156,7 +161,7 @@ function ScopedCustomerSupport({client,session,owner,personId,orderId}:Props&{ow
   remember(intent);writing.current=true;setBusy(true);setNotice('');
   try{
    if(creating&&orderId){
-    const c=await client.createSupportCase(session,orderId,intent.requestId,intent.subject,intent.body);
+    const c=await client.createSupportCase(session,orderId,intent.requestId,intent.subject,intent.body,warrantyItemId);
     if(!current())return;
     clearPrivate();reset(c.id);setNotice('سُجّلت حالة الدعم.');
    }else if(selected){
@@ -203,6 +208,7 @@ function ScopedCustomerSupport({client,session,owner,personId,orderId}:Props&{ow
   {error?<Stack gap="xs"><Banner tone="warning" role="alert">{error}</Banner><Button variant="secondary" onPress={refreshView}>إعادة القراءة</Button></Stack>:null}
   {creating?createOrder?<Card gap="xs" padding="sm">
    <Body emphasis="strong">حالة دعم للطلب {createOrder.id}</Body>
+   {warrantyItemId!==undefined?<Body color="muted">الصنف المطلوب مراجعته للضمان · {createOrder.items.find(i=>i.itemId===warrantyItemId)?.title}</Body>:null}
    <Body color="muted">متجر رقم {createOrder.storeId} · {orderStatusLabel[createOrder.status]}</Body>
    {createOrder.items.slice(0,3).map(item=><Body key={item.itemId} color="muted">{item.title} · {item.unit}</Body>)}
    {createOrder.items.length>3?<Body color="muted">وأصناف أخرى · {createOrder.items.length-3}</Body>:null}
@@ -213,6 +219,8 @@ function ScopedCustomerSupport({client,session,owner,personId,orderId}:Props&{ow
      <Body emphasis="strong">{detail.case.subject}</Body>
      <Badge tone={detail.case.state==='open'?'accent':'success'}>{detail.case.state==='open'?'مفتوحة':'محلولة'}</Badge>
     </Row>
+    {detail.case.warrantyItemId!==undefined?<Body color="muted">حالة ضمان للصنف #{detail.case.warrantyItemId}</Body>:null}
+    {detail.warrantyPolicy?<StorePageContent page={detail.warrantyPolicy}/>:null}
     {detail.case.state==='resolved'?<Banner tone="success">{`سبب الحل · ${detail.case.resolution??'غير مسجل'}`}</Banner>:null}
     {[...detail.items].reverse().map(m=><Card key={m.id} gap="xs" padding="sm">
      <Row justifyContent="space-between" alignItems="center" gap="xs" flexWrap="wrap">

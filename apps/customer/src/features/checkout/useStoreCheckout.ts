@@ -1,4 +1,4 @@
-import { ServiceError, type MeasuredQuantity, type ReviewedCheckout, type Session, type VariableOffer } from '@bthwani/api-client';
+import { ServiceError, type StorePolicyRevisions, type MeasuredQuantity, type ReviewedCheckout, type Session, type VariableOffer } from '@bthwani/api-client';
 import type { Client, Commit } from '@bthwani/ui/delivery-board';
 import {useDeviceActionVerification} from '@bthwani/ui/device-action';
 import { confirmationFeedback } from '@bthwani/ui/feedback';
@@ -16,10 +16,12 @@ export function measuredCheckoutBody(
  measurement: MeasuredQuantity,
  pickup: MeasuredPickup,
  requestId: string,
+ storePolicyRevisions:StorePolicyRevisions,
 ): ReviewedCheckout {
  return {
   storeId,
   requestId,
+  storePolicyRevisions,
   expectedTotalMinor: measurement.amountMinor,
   items: [{
    itemId: offer.itemId,

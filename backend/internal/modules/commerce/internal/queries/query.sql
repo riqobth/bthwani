@@ -43,7 +43,8 @@ SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, coales
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.delivery_latitude, o.delivery_longitude, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN sqlc.arg(include_review)::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN sqlc.arg(include_returns)::boolean THEN o.returned_items END::jsonb AS returned_items,
        promotions.order_redemption_for_customer(o.provider_subject, o.id)::jsonb AS applied_coupon,
-       finance.order_tender_for_party(o.provider_subject,o.id,NULL)::jsonb AS payment_split, lines.items
+       finance.order_tender_for_party(o.provider_subject,o.id,NULL)::jsonb AS payment_split,
+       CASE WHEN sqlc.narg(order_id)::bigint IS NOT NULL THEN commerce.customer_order_store_policies(o.provider_subject,o.id) END::jsonb AS store_policies, lines.items
 FROM commerce.customer_orders o
 CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(

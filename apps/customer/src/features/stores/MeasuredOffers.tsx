@@ -1,25 +1,23 @@
 import {
  formatMoney,measurementBase,measurementInput,measurementUnit,reviewedMeasurement,
- type MeasureUnit,type MeasuredQuantity,type PublishedStore,type VariableOffer,
+ type StorePolicyRevisions,type MeasureUnit,type MeasuredQuantity,type PublishedStore,type VariableOffer,type productClient,
 } from '@bthwani/api-client';
 import {Banner,Body,Button,Field,Row,Stack} from '@bthwani/ui/components';
 import {uuid} from 'expo';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {appendMeasuredPage,hasNextMeasuredPage} from '../discovery/products/measured-pagination';
+import {StorePolicyReview,type useStorePolicyReview} from '../checkout/StorePolicyReview';
 import {acceptsOrders} from '../discovery/stores/store-search';
 import {centralMeasuredPickup,currentMeasuredPickup,defaultMeasuredPickup,measuredPickupSelection,type MeasuredPickup} from './measured-pickup';
 
-type Reader={
- publicVariableOffers:(storeId:number,after:number,gtin?:string)=>Promise<VariableOffer[]>;
- checkoutPaymentReadiness:(storeId:number,currency:string)=>Promise<{state:'wallet'|'cash'|'mixed'|'agreement_gap'}>;
-};
+type Reader=ReturnType<typeof productClient>;
 
 // Measured requests use their own reviewed pickup. They never enter a cart
 // whose quantities describe discrete items.
-export function MeasuredOffers({api,store,initialCode,initialItem,busy,canCheckout,signedIn,onSubmit,onRecover,renderOfferAlert}:{
- api:Reader;store:PublishedStore;initialCode?:string;initialItem?:number;renderOfferAlert?:(itemId:number)=>ReactNode;busy:boolean;canCheckout:boolean;signedIn:boolean;
- onSubmit:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string)=>boolean;
- onRecover:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string)=>void;
+export function MeasuredOffers({policies,api,store,initialCode,initialItem,busy,canCheckout,signedIn,onSubmit,onRecover,renderOfferAlert}:{
+ policies:ReturnType<typeof useStorePolicyReview>;api:Reader;store:PublishedStore;initialCode?:string;initialItem?:number;renderOfferAlert?:(itemId:number)=>ReactNode;busy:boolean;canCheckout:boolean;signedIn:boolean;
+ onSubmit:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions)=>boolean;
+ onRecover:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions)=>void;
 }){
  const [open,setOpen]=useState(!!initialCode||!!initialItem);
  const [rows,setRows]=useState<VariableOffer[]>();
@@ -31,7 +29,7 @@ export function MeasuredOffers({api,store,initialCode,initialItem,busy,canChecko
  const [unit,setUnit]=useState<MeasureUnit>('standard');
  const [raw,setRaw]=useState('1');
  const [pickup,setPickup]=useState<MeasuredPickup>();
- const [submitted,setSubmitted]=useState<{requestId:string;offer:VariableOffer;measurement:MeasuredQuantity;pickup:MeasuredPickup}>();
+ const [submitted,setSubmitted]=useState<{requestId:string;offer:VariableOffer;measurement:MeasuredQuantity;pickup:MeasuredPickup;policies:StorePolicyRevisions}>();
  const [payment,setPayment]=useState<{key:string;state:'wallet'|'cash'|'mixed'|'agreement_gap'|'failed'}>();
  const [paymentRetry,setPaymentRetry]=useState(0);
  const reading=useRef(false);
@@ -75,7 +73,7 @@ export function MeasuredOffers({api,store,initialCode,initialItem,busy,canChecko
   reviewedMeasurement(offer,amount,branchId):null;
  const base=offer?measurementUnit(offer.kind):'';
  const standard=offer?.kind==='mass'?'كغ':offer?.kind==='volume'?'لتر':'متر';
- const canSubmit=!!measurement&&!!offer&&store.pickupEnabled&&acceptsOrders(store)&&signedIn&&canCheckout&&!busy&&paymentState==='wallet';
+ const canSubmit=!!measurement&&!!offer&&store.pickupEnabled&&acceptsOrders(store)&&signedIn&&canCheckout&&!busy&&paymentState==='wallet'&&policies.ready;
  async function more(){
   const last=rows?.at(-1);
   if(reading.current||!last)return;
@@ -101,10 +99,10 @@ export function MeasuredOffers({api,store,initialCode,initialItem,busy,canChecko
   setRaw(measurementInput(amount,next));setUnit(next);
  }
  function submit(){
-  if(submitted){if(!busy&&canCheckout&&acceptsOrders(store))onSubmit(submitted.offer,submitted.measurement,submitted.pickup,submitted.requestId);return}
-  if(!canSubmit||!offer||!measurement||!pickup)return;
-  const intent={requestId:uuid.v4(),offer,measurement,pickup};
-  if(onSubmit(offer,measurement,pickup,intent.requestId))setSubmitted(intent);
+  if(submitted){if(!busy&&canCheckout&&acceptsOrders(store))onSubmit(submitted.offer,submitted.measurement,submitted.pickup,submitted.requestId,submitted.policies);return}
+  if(!canSubmit||!offer||!measurement||!pickup||!policies.revisions)return;
+  const intent={requestId:uuid.v4(),offer,measurement,pickup,policies:policies.revisions};
+  if(onSubmit(offer,measurement,pickup,intent.requestId,intent.policies))setSubmitted(intent);
  }
  return <Stack gap="sm" testID="measured-offers">
   <Button variant="secondary" expanded={open} disabled={busy||!!submitted} onPress={()=>setOpen(v=>!v)}>المنتجات بالقياس المتغير</Button>
@@ -152,10 +150,11 @@ export function MeasuredOffers({api,store,initialCode,initialItem,busy,canChecko
      </Stack>:<Body color="muted">طريقة الدفع المتاحة لهذا الطلب هي المحفظة.</Body>}
     {!store.pickupEnabled?<Body role="alert" color="warning">الاستلام من المتجر غير متاح حاليًا.</Body>:null}
     {!acceptsOrders(store)?<Body role="alert" color="warning">المتجر لا يستقبل الطلبات حاليًا.</Body>:null}
+    {signedIn&&!submitted?<StorePolicyReview review={policies}/>:null}
     <Button variant="primary" disabled={submitted?busy||!canCheckout||!acceptsOrders(store):!canSubmit} onPress={submit}>
-     {submitted?'متابعة المحاولة نفسها':'تأكيد طلب القياس والاستلام'}
+     {submitted?'متابعة المحاولة نفسها':policies.revisions&&Object.values(policies.revisions).some(Boolean)?'تأكيد طلب القياس وفق الشروط المعروضة':'تأكيد طلب القياس والاستلام'}
     </Button>
-    {submitted?<Button variant="secondary" disabled={busy} onPress={()=>onRecover(submitted.offer,submitted.measurement,submitted.pickup,submitted.requestId)}>عرض محاولات الشراء المحفوظة</Button>:null}
+    {submitted?<Button variant="secondary" disabled={busy} onPress={()=>onRecover(submitted.offer,submitted.measurement,submitted.pickup,submitted.requestId,submitted.policies)}>عرض محاولات الشراء المحفوظة</Button>:null}
     {!submitted?<Button variant="ghost" disabled={busy} onPress={()=>setSelected(undefined)}>إغلاق المراجعة</Button>:null}
    </Stack>:null}
   </>:null}

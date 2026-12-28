@@ -59729,6 +59729,9 @@
             "format": "int64",
             "minimum": 1,
             "maximum": 9007199254740991
+          },
+          "storePolicyRevisions": {
+            "$ref": "#/components/schemas/StorePolicyRevisions"
           }
         }
       },
@@ -59915,6 +59918,14 @@
           },
           "paymentSplit": {
             "$ref": "#/components/schemas/OrderTenderSplit"
+          },
+          "storePolicies": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "$ref": "#/components/schemas/StorePage"
+            },
+            "description": "Immutable policy snapshot on authorized order detail. Omitted for orders predating capture and list responses."
           }
         }
       },
@@ -61464,6 +61475,9 @@
             "format": "int64",
             "minimum": 1,
             "maximum": 9007199254740991
+          },
+          "storePolicyRevisions": {
+            "$ref": "#/components/schemas/StorePolicyRevisions"
           }
         }
       },
@@ -63001,6 +63015,19 @@
             "nullable": true,
             "minLength": 1,
             "maxLength": 1000
+          },
+          "warrantyItemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "warrantyPolicyRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Captured warranty revision, or zero if none was published."
           }
         }
       },
@@ -63067,6 +63094,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 1000
+          },
+          "warrantyItemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Optional delivered order item for a warranty Support review."
           }
         }
       },
@@ -63130,6 +63164,10 @@
           },
           "more": {
             "type": "boolean"
+          },
+          "warrantyPolicy": {
+            "$ref": "#/components/schemas/StorePage",
+            "description": "Captured warranty page for this item case, when available."
           }
         }
       },
@@ -80210,6 +80248,43 @@
         "maxItems": 50,
         "items": {
           "$ref": "#/components/schemas/StorePage"
+        }
+      },
+      "StorePolicyRevisions": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "returns",
+          "warranty",
+          "privacy",
+          "terms"
+        ],
+        "description": "Exact published Store policy revisions reviewed before confirmation. Zero means no published page.",
+        "properties": {
+          "returns": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "warranty": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "privacy": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "terms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
         }
       }
     },

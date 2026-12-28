@@ -469,11 +469,11 @@ WITH search AS MATERIALIZED (
       'أإآٱ٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹ـًٌٍَُِّْٰ','اااا01234567890123456789')),'') AS value
 ), page AS MATERIALIZED (
     SELECT CASE WHEN $6::text='' AND $7::text='' THEN
-      commerce.customer_order_page_ids($3::uuid,$5::text,
+      commerce.customer_order_page_ids($4::uuid,$5::text,
         $8::bigint)
     ELSE ARRAY(
       SELECT candidate.id FROM commerce.customer_orders candidate CROSS JOIN search s
-      WHERE candidate.provider_subject=$3::uuid
+      WHERE candidate.provider_subject=$4::uuid
         AND ($7::text='' OR candidate.handover_method::text=$7::text)
         AND ($6::text='' OR s.value IS NOT NULL)
         AND ($8::bigint IS NULL OR candidate.id<$8::bigint)
@@ -500,7 +500,8 @@ SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, coales
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.delivery_latitude, o.delivery_longitude, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items,
        promotions.order_redemption_for_customer(o.provider_subject, o.id)::jsonb AS applied_coupon,
-       finance.order_tender_for_party(o.provider_subject,o.id,NULL)::jsonb AS payment_split, lines.items
+       finance.order_tender_for_party(o.provider_subject,o.id,NULL)::jsonb AS payment_split,
+       CASE WHEN $3::bigint IS NOT NULL THEN commerce.customer_order_store_policies(o.provider_subject,o.id) END::jsonb AS store_policies, lines.items
 FROM commerce.customer_orders o
 CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -510,8 +511,8 @@ CROSS JOIN LATERAL (
     FROM commerce.customer_order_items
     WHERE provider_subject = o.provider_subject AND order_id = o.id
 ) lines
-WHERE o.provider_subject = $3::uuid
-  AND ($4::bigint IS NULL OR o.id = $4::bigint)
+WHERE o.provider_subject = $4::uuid
+  AND ($3::bigint IS NULL OR o.id = $3::bigint)
   AND ($5::text='' OR o.id=ANY(coalesce((SELECT order_ids FROM page),'{}'::bigint[])))
 ORDER BY o.id
 `
@@ -519,8 +520,8 @@ ORDER BY o.id
 type ReadCustomerOrdersParams struct {
 	IncludeReview   bool
 	IncludeReturns  bool
-	ProviderSubject pgtype.UUID
 	OrderID         pgtype.Int8
+	ProviderSubject pgtype.UUID
 	PageState       string
 	SearchText      string
 	HandoverMethod  string
@@ -551,6 +552,7 @@ type ReadCustomerOrdersRow struct {
 	ReturnedItems           []byte
 	AppliedCoupon           []byte
 	PaymentSplit            []byte
+	StorePolicies           []byte
 	Items                   []byte
 }
 
@@ -558,8 +560,8 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 	rows, err := q.db.Query(ctx, readCustomerOrders,
 		arg.IncludeReview,
 		arg.IncludeReturns,
-		arg.ProviderSubject,
 		arg.OrderID,
+		arg.ProviderSubject,
 		arg.PageState,
 		arg.SearchText,
 		arg.HandoverMethod,
@@ -596,6 +598,7 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 			&i.ReturnedItems,
 			&i.AppliedCoupon,
 			&i.PaymentSplit,
+			&i.StorePolicies,
 			&i.Items,
 		); err != nil {
 			return nil, err

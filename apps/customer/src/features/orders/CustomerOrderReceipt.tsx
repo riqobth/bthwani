@@ -13,6 +13,7 @@ import {LiveDeliveryLocation} from './LiveDeliveryLocation';
 import {shareOrderReceipt} from './share-order-receipt';
 import {InspectedRefundReadback} from '@bthwani/ui/inspected-refund';
 import {localSimulation} from '@bthwani/ui/local-simulation';
+import {StorePageContent,storePageLabels} from '@bthwani/ui/store-page-content';
 import {orderReceiptText} from './order-receipt-text';
 
 type Receipt = Order | 'missing' | 'unavailable';
@@ -74,6 +75,14 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,book}:{raw
      {entry.status==='ready'&&entry.deliveryStatus==='picked_up'?
       <CustomerArrivalNotice client={reader.client} session={reader.session} id={entry.id}/>:null}
      <ReceiptDownload order={entry}/>
+     <ReceiptPolicies order={entry}/>
+     {entry.status==='completed'?<Stack gap="xs">
+      <Body emphasis="strong">طلب مراجعة الضمان</Body>
+      <Body color="muted">يراجع الدعم أهلية الصنف. إرسال الطلب لا يوافق على استبدال أو استرداد.</Body>
+      {entry.items.map(item=><Button key={item.itemId} variant="secondary" onPress={()=>router.replace({
+       pathname:'/',params:{supportOrder:String(entry.id),warrantyItem:String(item.itemId)}
+      })}>{'طلب ضمان · '+item.title}</Button>)}
+     </Stack>:null}
      {reader.scope?<ReorderButton order={entry} client={reader.client} scope={reader.scope} book={book} busy={busy}/>:null}
      {entry.status==='ready'&&['authorized','picked_up'].includes(entry.deliveryStatus??'')?
       <LiveDeliveryLocation client={reader.client} session={reader.session} id={entry.id}/>:null}
@@ -87,6 +96,19 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,book}:{raw
   </Card>}/>;
 }
 
+
+function ReceiptPolicies({order}:{order:Order}){
+ const [open,setOpen]=useState<string>();
+ if(order.storePolicies===undefined)return <Body color="muted">لا تتوفر نسخة محفوظة من شروط المتجر لهذا الطلب القديم.</Body>;
+ if(!order.storePolicies.length)return <Body color="muted">لم تكن هناك صفحات شروط منشورة عند تأكيد الطلب.</Body>;
+ return <Stack gap="xs">
+  <Body emphasis="strong">شروط المتجر عند تأكيد الطلب</Body>
+  {order.storePolicies.map(page=><Stack key={page.kind} gap="xs">
+   <Button variant="secondary" expanded={open===page.kind} onPress={()=>setOpen(open===page.kind?undefined:page.kind)}>{storePageLabels[page.kind]}</Button>
+   {open===page.kind?<StorePageContent page={page}/>:null}
+  </Stack>)}
+ </Stack>;
+}
 
 const reasonLabel:Record<AfterDeliveryReason,string>={
  missing_item:'صنف ناقص',wrong_item:'صنف مختلف',damaged_item:'صنف تالف',

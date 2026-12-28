@@ -1,3 +1,4 @@
+import {useStorePolicyReview} from '../checkout/StorePolicyReview';
 import {StoreOfferFollowControl} from './StoreOfferFollowControl';
 import {applyBudgetPlan} from '../cart/budget-plan';
 import {StoreMetadata} from '../stores/metadata/StoreMetadata';
@@ -46,6 +47,9 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
  const formatDate=useProductDateTime();
  const {id,item:sharedItem,campaign:sharedCampaign,cart:cartPage,browse,favorites,location,campaigns:campaignPage,campaignCursor,bannerOffers,bannerCursor,from,gtin,measuredItem,sharedList,savedLists,quantity:requestedQuantity}=useGlobalSearchParams<{id?:string;item?:string;campaign?:string;cart?:string;browse?:string;favorites?:string;location?:string;campaigns?:string;campaignCursor?:string;bannerOffers?:string;bannerCursor?:string;from?:string;gtin?:string;measuredItem?:string;sharedList?:string;savedLists?:string;quantity?:string}>();
  const shop=id;
+ // Retain the reviewed publication across checkout attempt and account refreshes.
+ const policyStoreId=shop&&/^[1-9][0-9]*$/.test(shop)?Number(shop):0;
+ const policies=useStorePolicyReview(api,policyStoreId,owner,busy);
  const sharedId=typeof sharedItem==='string'&&/^[1-9][0-9]*$/.test(sharedItem)&&Number.isSafeInteger(Number(sharedItem))?Number(sharedItem):undefined;
  const measuredId=typeof measuredItem==='string'&&/^[1-9][0-9]*$/.test(measuredItem)&&Number.isSafeInteger(Number(measuredItem))?Number(measuredItem):undefined;
  const sharedCampaignId=typeof sharedCampaign==='string'&&/^[1-9][0-9]*$/.test(sharedCampaign)&&Number.isSafeInteger(Number(sharedCampaign))?Number(sharedCampaign):undefined;
@@ -487,7 +491,7 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
     {missingCart&&failedLookup?<Stack gap="sm"><Body role="alert">تعذر تحديث منتجات السلة.</Body><Button onPress={()=>{setLookup(undefined);setLookupAttempt(n=>n+1)}}>إعادة تحديث السلة</Button></Stack>:null}
     <StoreExperience onBack={returnToDiscovery} backLabel={storeBackLabel} onRefresh={()=>setRefresh(n=>n+1)} refreshDisabled={busy||loading} onRefreshSavedAddresses={onRetryCheckoutRead} sharedId={sharedId} sharedCampaignId={sharedCampaignId} initialMeasuredItem={measuredId} initialInvoiceOpen={cartPage==='1'} initialQuantity={gtin&&/^[0-9]{14}$/.test(gtin)&&requestedQuantity&&/^[1-9][0-9]{0,4}$/.test(requestedQuantity)&&Number(requestedQuantity)<=10000?Number(requestedQuantity):undefined} initialQuery={gtin&&/^[0-9]{14}$/.test(gtin)?gtin:undefined} api={api} session={session} scope={scope} key={`${String(owner??'guest')}:${detail.store.id}:${sharedId??''}:${sharedCampaignId??''}:${gtin??''}:${requestedQuantity??''}:${measuredItem??''}`} ratingControl={<StoreRatingSummary compact client={api} id={detail.store.id}/>} favoriteControl={<Stack gap="sm"><FavoriteButton compact key={`${scope??'guest'}:${detail.store.id}`} client={api} session={session} id={detail.store.id} onSignIn={()=>router.push({pathname:'/',params:{account:'1'}})}/>
      <StoreOfferFollowControl key={`${scope??'guest'}:${detail.store.id}:follow`} client={api} session={session} storeId={detail.store.id}/></Stack>} store={detail.store} offers={detail.offers} complete={detail.complete} onNextPage={nextCataloguePage} onRequestAll={requestAll} cart={cart} review={review}
-    busy={busy||loading||missingCart||checkingStore} locked={!draftReady||missingCart} canCheckout={canCheckout} signedIn={!!scope} savedAddresses={savedAddresses} onChange={change}
+    policies={policies} busy={busy||loading||missingCart||checkingStore} locked={!draftReady||missingCart} canCheckout={canCheckout} signedIn={!!scope} savedAddresses={savedAddresses} onChange={change}
     onAddBundle={bundle=>{
      if(!draftReady||!canCheckout||missingCart||busy)return false;
      const next=addBundleToCart(cart,bundle);
@@ -510,14 +514,14 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
      },true);
      return applied&&saved;
     }}
-    onMeasuredRecovery={(offer,measurement,pickup,requestId)=>{
+    onMeasuredRecovery={(offer,measurement,pickup,requestId,policies)=>{
      if(!scope)return;
-     setMeasuredRecovery({scope,body:measuredCheckoutBody(detail.store.id,offer,measurement,pickup,requestId)});
+     setMeasuredRecovery({scope,body:measuredCheckoutBody(detail.store.id,offer,measurement,pickup,requestId,policies)});
      showRecovery(requestId);
     }}
-    onMeasuredCheckout={(offer,measurement,pickup,requestId)=>{
+    onMeasuredCheckout={(offer,measurement,pickup,requestId,policies)=>{
      if(loading||checkingStore||busy||!scope||!canCheckout||!detail.store.pickupEnabled||!acceptsOrders(detail.store))return false;
-     reserve(measuredCheckoutBody(detail.store.id,offer,measurement,pickup,requestId));
+     reserve(measuredCheckoutBody(detail.store.id,offer,measurement,pickup,requestId,policies));
      return true;
     }}
     onCheckout={choice=>{if(!loading&&!checkingStore&&!missingCart&&review.valid&&choice.expectedTotalMinor!==undefined&&acceptsOrders(detail.store))reserve({storeId:detail.store.id,requestId:uuid.v4(),items:review.items,...choice,expectedTotalMinor:choice.expectedTotalMinor})}}/>

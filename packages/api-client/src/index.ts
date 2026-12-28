@@ -245,4 +245,6 @@ export type {DeliveryStudyPlan,DeliveryStudyOffer,DeliveryStudyStore,DeliveryStu
 export type ProductClient = ReturnType<typeof productClient>;
 
 export {storePageKinds} from './domains/content/store-pages';
-export type {StorePage,StorePageKind,StorePageChange} from './domains/content/store-pages';
+export type {StorePage,StorePageKind,StorePageChange,StorePolicyRevisions} from './domains/content/store-pages';
+
+export {storePolicyRevisions} from './domains/content/store-pages';

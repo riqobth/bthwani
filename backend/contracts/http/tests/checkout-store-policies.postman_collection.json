@@ -1,0 +1,327 @@
+{
+  "info": {
+    "name": "BTHWANI Checkout Store policies",
+    "description": "Local synthetic customer and published Store only. Supply loopback apiUrl and identityUrl, loginIdentifier, loginPassword, storeId, itemId, offerTitle, offerUnit, offerCurrency and offerPriceMinor. Creates one unpaid reservation. Run with --report-events=false.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for(const key of ['apiUrl','identityUrl']){",
+          "  if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get(key)||'')){",
+          "    pm.execution.skipRequest();throw new Error('Loopback origins required');",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Read published Store policies",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/content/stores/{{storeId}}/pages",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Public response is uncached',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "const rev={returns:0,warranty:0,privacy:0,terms:0}; for(const p of pm.response.json())if(Object.hasOwn(rev,p.kind))rev[p.kind]=p.revision;",
+              "pm.collectionVariables.set('policyRevisions',JSON.stringify(rev));",
+              "const body={requestId:pm.variables.replaceIn('{{$guid}}'),storeId:Number(pm.variables.get('storeId')),expectedTotalMinor:Number(pm.variables.get('offerPriceMinor')),handoverMethod:'pickup',items:[{itemId:Number(pm.variables.get('itemId')),quantity:1,expected:{title:pm.variables.get('offerTitle'),unit:pm.variables.get('offerUnit'),currency:pm.variables.get('offerCurrency'),priceMinor:Number(pm.variables.get('offerPriceMinor'))}}],storePolicyRevisions:rev};",
+              "pm.collectionVariables.set('checkoutBody',JSON.stringify(body)); body.requestId=pm.variables.replaceIn('{{$guid}}');body.storePolicyRevisions={...rev,returns:rev.returns+1};pm.collectionVariables.set('staleBody',JSON.stringify(body));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject anonymous checkout",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/orders",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{staleBody}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401',()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Start local login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic customer",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{loginIdentifier}}\",\"password\":\"{{loginPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('sessionToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bind customer account",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Account scope present',()=>pm.expect(pm.response.headers.get('X-Merchant-Context')).to.match(/^[a-f0-9]{64}$/));",
+              "pm.collectionVariables.set('accountScope',pm.response.headers.get('X-Merchant-Context'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject stale published policy revision",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/orders",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{staleBody}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409',()=>pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Confirm reviewed checkout",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/orders",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{checkoutBody}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "const o=pm.response.json();pm.test('Order matches reviewed offer and policies',()=>{pm.expect(o.storeId).to.eql(Number(pm.variables.get('storeId')));pm.expect(o.items[0].itemId).to.eql(Number(pm.variables.get('itemId')));pm.expect(o.storePolicies).to.be.an('array');for(const p of o.storePolicies)pm.expect(p.revision).to.eql(JSON.parse(pm.collectionVariables.get('policyRevisions'))[p.kind]);});",
+              "pm.collectionVariables.set('orderId',o.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay identical checkout",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/orders",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{checkoutBody}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Same order and captured policies',()=>{const o=pm.response.json();pm.expect(o.id).to.eql(Number(pm.collectionVariables.get('orderId')));pm.expect(o.storePolicies).to.be.an('array');});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read owned receipt with captured policies",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/orders/{{orderId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Receipt matches captured revisions',()=>{const o=pm.response.json(),r=JSON.parse(pm.collectionVariables.get('policyRevisions'));pm.expect(o.id).to.eql(Number(pm.collectionVariables.get('orderId')));pm.expect(o.storePolicies).to.be.an('array');for(const p of o.storePolicies)pm.expect(p.revision).to.eql(r[p.kind]);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject warranty for unfinished order",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/me/support/cases",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\":\"{{$guid}}\",\"orderId\":{{orderId}},\"warrantyItemId\":{{itemId}},\"subject\":\"Synthetic warranty\",\"body\":\"Synthetic warranty review\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404',()=>pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

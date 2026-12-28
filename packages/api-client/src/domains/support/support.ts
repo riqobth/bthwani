@@ -1,3 +1,4 @@
+import {parseStorePolicies,type StorePage} from '../content/store-pages';
 import type {ClientContext} from '../../client-context';
 import type {Session} from '../identity/contracts';
 import {ServiceError} from '../../service-error';
@@ -11,7 +12,7 @@ export function supportOrderMatches(items:readonly {orderId:number}[],orderId:nu
  return orderId===undefined||items.every(item=>item.orderId===orderId);
 }
 
-export type SupportCase={id:number;orderId:number;subject:string;state:'open'|'resolved';createdAt:string;latestMessageId:number;resolution:string|null};
+export type SupportCase={id:number;orderId:number;subject:string;state:'open'|'resolved';createdAt:string;latestMessageId:number;resolution:string|null;warrantyItemId?:number;warrantyPolicyRevision?:number};
 export type SupportMessage={id:number;role:'customer'|'operator';body:string;createdAt:string};
 export type SupportNotification={id:number;caseId:number;kind:'reply'|'resolved';createdAt:string};
 export type SupportNotificationHistoryItem=SupportNotification&{read:boolean};
@@ -21,12 +22,13 @@ export type SupportEscalation={caseId:number;actorId:number;reason:string;create
 export type SupportNote={id:number;body:string;createdAt:string};
 export type SupportNotePage={items:SupportNote[];more:boolean};
 export type SupportCaseList={items:SupportCase[];more:boolean};
-export type SupportCasePage={case:SupportCase;items:SupportMessage[];more:boolean};
+export type SupportCasePage={case:SupportCase;items:SupportMessage[];more:boolean;warrantyPolicy?:StorePage};
 function parseCase(v:unknown):SupportCase{
- if(!record(v)||Object.keys(v).length!==7||!storeId(v.id)||!storeId(v.orderId)||
+ if(!record(v)||Object.keys(v).length!==7+Number(v.warrantyItemId!==undefined)*2||!storeId(v.id)||!storeId(v.orderId)||
   !storeId(v.latestMessageId)||(v.state!=='open'&&v.state!=='resolved')||!date(v.createdAt))throw new ServiceError(503);
+ if((v.warrantyItemId===undefined)!==(v.warrantyPolicyRevision===undefined)||v.warrantyItemId!==undefined&&(!storeId(v.warrantyItemId)||typeof v.warrantyPolicyRevision!=='number'||!Number.isSafeInteger(v.warrantyPolicyRevision)||v.warrantyPolicyRevision<0))throw new ServiceError(503);
  if(v.state==='open'&&v.resolution!==null)throw new ServiceError(503);
- return {id:v.id,orderId:v.orderId,subject:trimmedText(v.subject,120,503),state:v.state,createdAt:v.createdAt,latestMessageId:v.latestMessageId,resolution:v.resolution===null?null:trimmedText(v.resolution,1000,503)};
+ return {id:v.id,orderId:v.orderId,...(v.warrantyItemId===undefined?{}:{warrantyItemId:v.warrantyItemId as number,warrantyPolicyRevision:v.warrantyPolicyRevision as number}),subject:trimmedText(v.subject,120,503),state:v.state,createdAt:v.createdAt,latestMessageId:v.latestMessageId,resolution:v.resolution===null?null:trimmedText(v.resolution,1000,503)};
 }
 function parseEscalation(v:unknown,id:number):SupportEscalation{
  if(!record(v)||Object.keys(v).length!==4||v.caseId!==id||!storeId(v.actorId)||!date(v.createdAt))throw new ServiceError(503);
@@ -71,15 +73,23 @@ export function supportOperations({api,writeHeaders,bounded}:ClientContext){
    ids(id,before);const params={path:{id},query:before===undefined?{}:{before}};const headers=writeHeaders(s);
    const r=operator?await api.GET('/operator/support/cases/{id}',{signal,headers,params}):await api.GET('/me/support/cases/{id}',{signal,headers,params});
    if(!r.response.ok)throw new ServiceError(r.response.status);
-   if(!record(r.data)||Object.keys(r.data).length!==3)throw new ServiceError(503);
+   if(!record(r.data)||Object.keys(r.data).length!==3+Number(r.data.warrantyPolicy!==undefined))throw new ServiceError(503);
    const c=parseCase(r.data.case);if(c.id!==id||!supportOrderMatches([c],orderId))throw new ServiceError(503);
-   return {case:c,...page(r.data,parseMessage,before)};
+   let policy:StorePage|undefined;
+   if(r.data.warrantyPolicy!==undefined){
+    const raw=r.data.warrantyPolicy;
+    if(!record(raw)||!storeId(raw.storeId))throw new ServiceError(503);
+    policy=parseStorePolicies([raw],raw.storeId)[0];
+    if(!policy||policy.kind!=='warranty'||policy.revision!==c.warrantyPolicyRevision)throw new ServiceError(503);
+   }
+   if(!!c.warrantyPolicyRevision!==!!policy)throw new ServiceError(503);
+   return {case:c,...page(r.data,parseMessage,before),...(policy?{warrantyPolicy:policy}:{})};
   }),
-  createSupportCase:(s:Session,orderId:number,requestId:string,subject:string,body:string)=>bounded(async(signal)=>{
-   ids(orderId);key(requestId);trimmedText(subject,120,400);trimmedText(body,1000,400);
-   const r=await api.POST('/me/support/cases',{signal,headers:writeHeaders(s),body:{orderId,requestId,subject,body}});
+  createSupportCase:(s:Session,orderId:number,requestId:string,subject:string,body:string,warrantyItemId?:number)=>bounded(async(signal)=>{
+   ids(orderId,warrantyItemId);key(requestId);trimmedText(subject,120,400);trimmedText(body,1000,400);
+   const r=await api.POST('/me/support/cases',{signal,headers:writeHeaders(s),body:{orderId,requestId,subject,body,...(warrantyItemId===undefined?{}:{warrantyItemId})}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
-   const c=parseCase(r.data);if(c.orderId!==orderId||c.subject!==subject)throw new ServiceError(503);return c;
+   const c=parseCase(r.data);if(c.orderId!==orderId||c.subject!==subject||c.warrantyItemId!==warrantyItemId)throw new ServiceError(503);return c;
   }),
   replySupportCase:(s:Session,id:number,operator:boolean,requestId:string,body:string)=>bounded(async(signal)=>{
    ids(id);key(requestId);trimmedText(body,1000,400);

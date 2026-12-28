@@ -7553,6 +7553,7 @@ export interface components {
             walletMinor?: number;
             /** Format: int64 */
             campaignId?: number;
+            storePolicyRevisions?: components["schemas"]["StorePolicyRevisions"];
         };
         OrderLineItem: {
             /** Format: int64 */
@@ -7603,6 +7604,8 @@ export interface components {
             appliedCoupon?: components["schemas"]["AppliedOrderCoupon"];
             assignedVehicle?: components["schemas"]["AssignedVehicle"];
             paymentSplit?: components["schemas"]["OrderTenderSplit"];
+            /** @description Immutable policy snapshot on authorized order detail. Omitted for orders predating capture and list responses. */
+            storePolicies?: components["schemas"]["StorePage"][];
         };
         AppliedOrderCoupon: {
             code: string;
@@ -8024,6 +8027,7 @@ export interface components {
             walletMinor?: number;
             /** Format: int64 */
             campaignId?: number;
+            storePolicyRevisions?: components["schemas"]["StorePolicyRevisions"];
         };
         CheckoutAttemptClosure: {
             /** Format: uuid */
@@ -8400,6 +8404,13 @@ export interface components {
             /** Format: int64 */
             latestMessageId: number;
             resolution: string | null;
+            /** Format: int64 */
+            warrantyItemId?: number;
+            /**
+             * Format: int64
+             * @description Captured warranty revision, or zero if none was published.
+             */
+            warrantyPolicyRevision?: number;
         };
         SupportMessage: {
             /** Format: int64 */
@@ -8417,6 +8428,11 @@ export interface components {
             requestId: string;
             subject: string;
             body: string;
+            /**
+             * Format: int64
+             * @description Optional delivered order item for a warranty Support review.
+             */
+            warrantyItemId?: number;
         };
         SupportReply: {
             /** Format: uuid */
@@ -8431,6 +8447,8 @@ export interface components {
             case: components["schemas"]["SupportCase"];
             items: components["schemas"]["SupportMessage"][];
             more: boolean;
+            /** @description Captured warranty page for this item case, when available. */
+            warrantyPolicy?: components["schemas"]["StorePage"];
         };
         SupportResolve: {
             explanation: string;
@@ -12767,6 +12785,17 @@ export interface components {
         };
         StorePageList: components["schemas"]["StorePage"][];
         StorePageHistory: components["schemas"]["StorePage"][];
+        /** @description Exact published Store policy revisions reviewed before confirmation. Zero means no published page. */
+        StorePolicyRevisions: {
+            /** Format: int64 */
+            returns: number;
+            /** Format: int64 */
+            warranty: number;
+            /** Format: int64 */
+            privacy: number;
+            /** Format: int64 */
+            terms: number;
+        };
     };
     responses: never;
     parameters: never;

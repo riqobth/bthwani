@@ -55,6 +55,23 @@ func (a Commerce) readCustomerOrderRows(ctx context.Context, params commercequer
 		if err := attachAppliedCoupon(&order, row.AppliedCoupon); err != nil {
 			return nil, err
 		}
+		if row.StorePolicies != nil {
+			var policies []httpapi.StorePage
+			if err := json.Unmarshal(row.StorePolicies, &policies); err != nil || policies == nil || len(policies) > 4 {
+				return nil, errors.New("invalid store policy snapshot")
+			}
+			seen := make(map[httpapi.StorePageKind]bool)
+			for _, page := range policies {
+				if page.StoreId != order.StoreId || page.Status != httpapi.StorePageStatusPublished ||
+					!page.Kind.Valid() || (page.Kind != httpapi.Returns && page.Kind != httpapi.Warranty &&
+					page.Kind != httpapi.Privacy && page.Kind != httpapi.Terms) ||
+					seen[page.Kind] || !httpapi.ValidSafeID(page.Revision) || page.EffectiveAt.IsZero() {
+					return nil, errors.New("invalid store policy snapshot")
+				}
+				seen[page.Kind] = true
+			}
+			order.StorePolicies = &policies
+		}
 		payment := httpapi.OrderPaymentStatus(row.PaymentStatus)
 		order.PaymentStatus = &payment
 		out = append(out, order)

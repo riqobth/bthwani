@@ -416,11 +416,50 @@ def main():
             sql((ROOT / "backend/internal/modules/notifications/testdata/offer_price_alerts_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/notifications/testdata/store_offer_marketing_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/content/testdata/store_pages_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/store_policy_snapshot_verify.sql").read_text(), "refund_check")
             # Concurrent first publication and exact replay share the same Store lock.
             sql("INSERT INTO identity.identity_links(provider_subject,person_id) "
                 "VALUES ('00000000-0000-4000-8000-000000902002',902002); "
                 "INSERT INTO identity.store_access_grants(person_id,store_id) VALUES (902002,902002);",
                 "refund_check")
+            # Checkout waits for an in-flight publication before capturing its version.
+            def wait_for_policy_writer():
+                deadline = time.monotonic() + 12
+                while time.monotonic() < deadline:
+                    if sql("SELECT pg_try_advisory_xact_lock(910299);", "refund_check") == "f":
+                        return
+                    time.sleep(0.05)
+                raise RuntimeError("Policy concurrency fixture did not acquire its lock")
+
+            def publish_while_locked():
+                return sql("""
+                    BEGIN;
+                    DO $$ BEGIN
+                     PERFORM content.change_store_page('00000000-0000-4000-8000-000000902002',902002,
+                      'terms',0,'00000000-0000-4000-8000-000000980110','published','شروط أولى','');
+                     PERFORM pg_advisory_xact_lock(910299);
+                     PERFORM pg_sleep(2);
+                    END $$;
+                    COMMIT;
+                """, "refund_check")
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                writer = pool.submit(publish_while_locked)
+                wait_for_policy_writer()
+                sql("""
+                    BEGIN;
+                    DO $$ DECLARE created bigint; pages jsonb; BEGIN
+                     created:=commerce.create_order_on_stock_typed('00000000-0000-4000-8000-000000902001',902002,
+                      '00000000-0000-4000-8000-000000980111',ARRAY[902002::bigint],ARRAY[1],
+                      NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL);
+                     pages:=commerce.customer_order_store_policies('00000000-0000-4000-8000-000000902001',created);
+                     IF created<=0 OR NOT coalesce(pages @> '[{"kind":"terms","revision":1}]'::jsonb,false)
+                     THEN RAISE EXCEPTION 'Checkout missed the committed publication: %',pages; END IF;
+                    END $$;
+                    ROLLBACK;
+                """, "refund_check")
+                writer.result(timeout=15)
+
             page_barrier = Barrier(2)
 
             def publish_page(index):

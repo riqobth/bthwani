@@ -55,7 +55,7 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
   contentContainerStyle={{paddingHorizontal:spacing.lg,paddingTop:hasWorkspaceHeader?spacing.lg:spacing.xxl,paddingBottom:floating?Math.max(spacing.page,footerHeight+spacing.xl):spacing.page}}>
   <Stack width="100%" maxWidth={hasWorkspaceHeader?layout.workspace.maxContent:layout.mobile.maxContent} alignSelf="center" gap="lg">
    {hasWorkspaceHeader?(typeof workspaceHeader==='function'?(client?workspaceHeader(client,logoutPending?undefined:session??undefined,logoutPending?undefined:verifiedScope):null):workspaceHeader):<Stack background="brand" radius="panel" padding="xl" gap="sm">
-    <Body color="brandHighlight" emphasis="wordmark">BTHWANI</Body>
+    <Body color="onBrand" emphasis="wordmark">BTHWANI</Body>
     <Title color="onBrand">{title}</Title>
     <Body color="onBrandMuted">{subtitle}</Body>
    </Stack>}

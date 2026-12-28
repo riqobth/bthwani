@@ -6,6 +6,7 @@ import type {Session} from '../identity/contracts';
 
 export type StorePage = components['schemas']['StorePage'];
 export type StorePageKind = components['schemas']['StorePageKind'];
+export type StorePolicyRevisions = components['schemas']['StorePolicyRevisions'];
 export type StorePageChange = components['schemas']['StorePageChange'];
 export const storePageKinds: readonly StorePageKind[] = ['about','returns','warranty','faq','privacy','terms'];
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -30,6 +31,31 @@ function pages(value:unknown,id:number,publicOnly:boolean,kind?:StorePageKind,be
     (p.kind!==kind||(i>0&&p.revision>=(rows[i-1]?.revision??0))||(before!==undefined&&p.revision>=before)))||
     (!kind&&new Set(rows.map(p=>p.kind)).size!==rows.length))throw new ServiceError(503);
   return rows;
+}
+
+export function storePolicyRevisions(pages:readonly StorePage[]):StorePolicyRevisions {
+  const result:StorePolicyRevisions={returns:0,warranty:0,privacy:0,terms:0};
+  for(const p of pages){
+    if(p.status!=='published'||p.kind==='about'||p.kind==='faq')continue;
+    result[p.kind]=p.revision;
+  }
+  return result;
+}
+
+export function parseStorePolicies(value:unknown,id:number):StorePage[] {
+  const result=pages(value,id,true);
+  if(result.length>4||result.some(p=>p.kind==='about'||p.kind==='faq'))throw new ServiceError(503);
+  return result;
+}
+
+export function parseStorePolicyRevisions(value:unknown,status=503):StorePolicyRevisions {
+  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==4)throw new ServiceError(status);
+  const v=value as Record<string,unknown>;
+  for(const key of ['returns','warranty','privacy','terms']){
+    const n=v[key];
+    if(typeof n!=='number'||!Number.isSafeInteger(n)||n<0)throw new ServiceError(status);
+  }
+  return {returns:v.returns as number,warranty:v.warranty as number,privacy:v.privacy as number,terms:v.terms as number};
 }
 
 export function storePageOperations({api,headers,writeHeaders,bounded}:ClientContext) {

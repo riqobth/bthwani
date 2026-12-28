@@ -132,6 +132,12 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
   {error?<Alert type="error" title={error}/>:null}
   {notice?<Typography.Text role="status">{notice}</Typography.Text>:null}
   {selected?detail?<><Typography.Title level={4}>{detail.case.subject} · طلب {detail.case.orderId}</Typography.Title>
+   {detail.case.warrantyItemId!==undefined?<Typography.Text type="secondary">
+    طلب ضمان للصنف #{detail.case.warrantyItemId} · {detail.case.warrantyPolicyRevision?('نسخة الضمان '+detail.case.warrantyPolicyRevision):'لا توجد نسخة ضمان محفوظة'}
+   </Typography.Text>:null}
+   {detail.warrantyPolicy?<Card size="small" title="شروط الضمان المحفوظة">
+    <Typography.Text>{detail.warrantyPolicy.arabic}</Typography.Text>
+   </Card>:null}
    <Button disabled={busy||locked||resolutionLocked||!!body.trim()||!!explanation.trim()}
     onClick={()=>onOpenOrder(detail.case.orderId)}>عرض الطلب #{detail.case.orderId}</Button>
    {body.trim()||explanation.trim()?<Typography.Text type="secondary">احفظ الرد أو امسح النص قبل فتح الطلب.</Typography.Text>:null}

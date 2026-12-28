@@ -60,7 +60,7 @@ func (q *Queries) ContactDeliveryArrival(ctx context.Context, arg ContactDeliver
 
 const createCase = `-- name: CreateCase :one
 SELECT support.create_case($1::uuid,$2::bigint,$3::uuid,
- $4::text,$5::text)::jsonb AS result
+ $4::text,$5::text,$6::bigint)::jsonb AS result
 `
 
 type CreateCaseParams struct {
@@ -69,6 +69,7 @@ type CreateCaseParams struct {
 	RequestKey  pgtype.UUID
 	Title       string
 	Message     string
+	Item        pgtype.Int8
 }
 
 func (q *Queries) CreateCase(ctx context.Context, arg CreateCaseParams) ([]byte, error) {
@@ -78,6 +79,7 @@ func (q *Queries) CreateCase(ctx context.Context, arg CreateCaseParams) ([]byte,
 		arg.RequestKey,
 		arg.Title,
 		arg.Message,
+		arg.Item,
 	)
 	var result []byte
 	err := row.Scan(&result)

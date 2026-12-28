@@ -14,7 +14,35 @@ import (
 	"reflect"
 )
 
+func matchesStorePolicies(input *httpapi.StorePolicyRevisions, pages *[]httpapi.StorePage) bool {
+	if pages == nil {
+		return input == nil
+	}
+	actual := httpapi.StorePolicyRevisions{}
+	for _, page := range *pages {
+		switch page.Kind {
+		case httpapi.Returns:
+			actual.Returns = page.Revision
+		case httpapi.Warranty:
+			actual.Warranty = page.Revision
+		case httpapi.Privacy:
+			actual.Privacy = page.Revision
+		case httpapi.Terms:
+			actual.Terms = page.Revision
+		default:
+			return false
+		}
+	}
+	if input == nil {
+		return actual == (httpapi.StorePolicyRevisions{})
+	}
+	return *input == actual
+}
+
 func matchesOffers(input httpapi.CreateOrderInput, order httpapi.Order) bool {
+	if !matchesStorePolicies(input.StorePolicyRevisions, order.StorePolicies) {
+		return false
+	}
 	if input.StoreId != order.StoreId || input.ExpectedTotalMinor != order.TotalMinor {
 		return false
 	}
