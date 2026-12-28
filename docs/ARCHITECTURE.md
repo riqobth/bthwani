@@ -461,6 +461,16 @@ Merchant setup coordinates Identity grants, Merchants' versioned Store draft and
 
 Fulfillment owns task offers, assignment and custody. For ordinary tasks, offer to a configurable number of eligible nearby Captains in bounded rounds, widening only under policy. Reserve COD coverage with assignment and prevent competing acceptance. For local distribution of global shopping orders, an authorized Operator manually selects one Captain for multiple orders; each order retains its own custody and outcome. Store-affiliated Captain membership is separate from task assignment. Mobility and point-to-point logistics own their own lifecycles and require validated map points for both ends where applicable.
 
+Captain Management belongs to the Operator Operations navigation group. It
+composes authorized joining-interest, eligibility review and approved Captain
+views from their owning domains. Fulfillment owns operational eligibility and
+dispatch, Identity owns verified role grants and sessions. A public interest
+submission is contact intake only and must not grant either authority. Enforce
+scoped Operator access and audit review actions at the owners. Operations
+summary links to the same authorized review queue. Order Management retains
+daily order actions, and the Policy Center links to applicable domain rules.
+Define privacy, retention and abuse controls before public intake activation.
+
 For shopping groups, selection requires the group grant and verified purchase
 and hub receipt for each request. Selection alone transfers no custody. On
 acceptance, recheck current eligibility and reserve the Captain and vehicle

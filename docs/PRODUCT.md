@@ -55,6 +55,20 @@ The [owner decision](BTHWANI-PRODUCT-AUDIT.ar.md) records the scope.
 
 ## Platform policies and daily operations
 
+Place Captain Management under Operations in Operator. Its joining view lets
+authorized staff review prospective Captains and record contact attempts, with
+direct access from the Operations summary when new submissions need attention.
+Keep daily order handling in Order Management. Captain eligibility review and
+approved Captain records remain in Captain Management, with permissions for
+each action. Provide a public interest form in the Captain app to collect minimal
+contact and vehicle information with a clear purpose and receipt. Submission
+does not create an account, grant the Captain role or authorize dispatch.
+Verified identity and the owning eligibility decision are required before
+activation. Show applicants the next authorized step and reuse verified
+context where appropriate. Availability and assignment remain separate.
+The Policy Center links to the responsible domain for applicable rules.
+See the [owner decision](BTHWANI-PRODUCT-AUDIT.ar.md#قرار-المالك-بشأن-انضمام-الكباتن-وموقعه-في-التشغيل).
+
 The authorized primary Operator manages the broad rules that govern how services are offered. Each rule is managed in its responsible domain workspace, in a distinct management view when it requires authority beyond routine work. The Policy Center provides a permission-scoped reference to effective and shared rules, showing their scope, responsible domain, permitted changes and available publication or history information. It links to the same domain editor. Expose sensitive changes only to the authority required for that decision. Routine staff work stays in the relevant Orders, Finance, Fulfillment, Store or other workspace, with no policy visit required.
 
 Merchants manage their own authorized Store settings in the relevant Store workflows. Show platform restrictions and the reason for unavailable options in context. Do not add a general Merchant policy console. Customers and Captains see the applicable outcome and an appropriate explanation in their own journeys. Distinguish platform policy, local settings and fixed safeguards. Introduce adjustable rules for demonstrated business needs and keep technical details out of daily work. Commercial, legal and privacy decisions remain subject to owner authorization.
