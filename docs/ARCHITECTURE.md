@@ -405,6 +405,12 @@ Catalogue owns one Product and Variant model. Visibility belongs to the Product 
 
 Commerce preserves the requested quantity and accepted price and terms on the order. When fulfillment changes a measured quantity, obtain any required Customer consent through Commerce, coordinate physical stock through Inventory and record financial effects through Finance. Preserve the original references and reconcile uncertain writes before retrying.
 
+Finance captures the approved Captain pay policy on each eligible Store delivery
+claim. Confirmation binds to the current claim and verifies the applicable wallet
+and cash postings before recording earnings. Repeated confirmation preserves the
+same ledger entry. Disposable development rebuilds do not retain a separate
+pre-installation pay reconciliation workflow.
+
 The Go `inventory` module (`backend/internal/modules/inventory`) owns Store stock, locations, counts, lots, transfers, expiry review, stock receipts, order stock review, bundle availability previews, and prepacked bundle assembly, backed by its own `sqlc` queries against the `inventory` SQL schema. Inventory also owns Store-scoped supplier records and purchase orders used for internal tracking. Record actual receipts against stock once and track the remaining quantities. Supplier communication, negotiation and settlement are outside scope. Verify the existing paths under #24. The Go `catalog` module (`backend/internal/modules/catalog`) owns product identities, variants, GTINs, images, search, proposals, Store Offers, and bundle recipes/publication against the `catalog` SQL schema. Fleet vehicle and inspection operations currently live in Fulfillment. Personal Captain maintenance reminders are scoped to the authenticated Captain in Fulfillment. They have no Operator workflow or dispatch authority. Inspection records are observations tied to the submitted vehicle revision, not roadworthiness or dispatch authorization. Communication projections currently include Commerce order messages. Allocate further communication or fleet responsibilities by their actual lifecycle and permissions before extracting modules.
 
 Fulfillment must enforce vehicle eligibility at assignment using the current

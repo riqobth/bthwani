@@ -9,27 +9,10 @@ export type CaptainPendingEarning={orderId:number;assignmentRevision:number;curr
 export type CaptainEarningReceipt=CaptainPendingEarning & {entryId:number;confirmedAt:string};
 export type OperatorCaptainEarningReceipt=CaptainEarningReceipt & {captainId:number};
 export type CaptainEarnings={balances:{currency:string;confirmedMinor:number;codReservedMinor:number;availableMinor:number}[];receipts:CaptainEarningReceipt[];pending:CaptainPendingEarning[]};
-export type CaptainLegacyPayCandidate={orderId:number;assignmentRevision:number;captainId:number;currency:string;stage:'assigned'|'authorized'|'picked_up'|'delivered'};
-export type CaptainLegacyPayInput={requestId:string;orderId:number;assignmentRevision:number;policyVersion:number;reason:string};
-export type CaptainLegacyPayResolution=CaptainLegacyPayInput & {captainId:number;resolvedAt:string};
 
 const invalid=():never=>{throw new ServiceError(503)};
 const object=(v:unknown):v is Record<string,unknown>=>record(v)&&!Array.isArray(v);
 const uuid=(v:unknown):v is string=>isNonNilUuid(v)&&v===v.toLowerCase();
-const reason=(v:unknown):v is string=>typeof v==='string'&&!!v&&v===v.trim()&&Array.from(v).length<=500&&!/\p{Cc}/u.test(v);
-function legacyCandidate(v:unknown):CaptainLegacyPayCandidate{
- if(!object(v)||Object.keys(v).length!==5||!storeId(v.orderId)||!storeId(v.assignmentRevision)||!storeId(v.captainId)||
-  !validCurrencyCode(v.currency)||typeof v.stage!=='string'||!['assigned','authorized','picked_up','delivered'].includes(v.stage))return invalid();
- return v as CaptainLegacyPayCandidate;
-}
-export function validCaptainLegacyPayInput(v:unknown):v is CaptainLegacyPayInput{
- return object(v)&&Object.keys(v).length===5&&uuid(v.requestId)&&storeId(v.orderId)&&storeId(v.assignmentRevision)&&storeId(v.policyVersion)&&reason(v.reason);
-}
-function legacyResolution(v:unknown):CaptainLegacyPayResolution{
- if(!object(v)||Object.keys(v).length!==7||!uuid(v.requestId)||!storeId(v.orderId)||!storeId(v.assignmentRevision)||
-  !storeId(v.captainId)||!storeId(v.policyVersion)||!reason(v.reason)||!isTimestamp(v.resolvedAt))return invalid();
- return v as CaptainLegacyPayResolution;
-}
 export function validCaptainPayPolicyInput(v:unknown):v is CaptainPayPolicyInput{
  return object(v)&&Object.keys(v).length===3&&uuid(v.requestId)&&validCurrencyCode(v.currency)&&storeId(v.amountMinor);
 }
@@ -79,30 +62,6 @@ export function captainEarningsOperations({api,headers,writeHeaders,bounded}:Cli
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const result=earning(r.data,'operator') as OperatorCaptainEarningReceipt;
    if(result.orderId!==orderId)return invalid();
-   return result;
-  }),
-  operatorLegacyCaptainPay:(s:Session,orderId:number)=>bounded(async signal=>{
-   if(!storeId(orderId))throw new ServiceError(400);
-   const r=await api.GET('/operator/captain-legacy-pay/{orderId}',{signal,headers:writeHeaders(s),params:{path:{orderId}}});
-   if(!r.response.ok)throw new ServiceError(r.response.status);
-   const result=legacyCandidate(r.data);
-   if(result.orderId!==orderId)return invalid();
-   return result;
-  }),
-  captainLegacyPay:(s:Session)=>bounded(async signal=>{
-   const r=await api.GET('/operator/captain-legacy-pay',{signal,headers:writeHeaders(s)});
-   if(!r.response.ok)throw new ServiceError(r.response.status);
-   const rows=array(r.data,legacyCandidate);
-   if(new Set(rows.map(x=>x.orderId)).size!==rows.length)return invalid();
-   return rows;
-  }),
-  resolveCaptainLegacyPay:(s:Session,body:CaptainLegacyPayInput)=>bounded(async signal=>{
-   if(!validCaptainLegacyPayInput(body))throw new ServiceError(400);
-   const r=await api.POST('/operator/captain-legacy-pay',{signal,headers:writeHeaders(s),body});
-   if(!r.response.ok)throw new ServiceError(r.response.status);
-   const result=legacyResolution(r.data);
-   if(result.requestId!==body.requestId||result.orderId!==body.orderId||result.assignmentRevision!==body.assignmentRevision||
-    result.policyVersion!==body.policyVersion||result.reason!==body.reason)return invalid();
    return result;
   }),
   captainEarnings:(s:Session)=>bounded(async signal=>{

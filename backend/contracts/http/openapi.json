@@ -38313,311 +38313,6 @@
         }
       }
     },
-    "/operator/captain-legacy-pay": {
-      "get": {
-        "operationId": "ListLegacyCaptainPay",
-        "responses": {
-          "200": {
-            "description": "Unresolved legacy Captain assignments",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/SyntheticCaptainLegacyPayCandidate"
-                  }
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Valid session required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Active authorized role required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Account unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflicting request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "ResolveLegacyCaptainPay",
-        "responses": {
-          "200": {
-            "description": "Approved synthetic platform funded policy",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SyntheticCaptainLegacyPayResolution"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Valid session required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Active authorized role required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Account unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflicting request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SyntheticCaptainLegacyPayInput"
-              }
-            }
-          }
-        }
-      }
-    },
     "/captain/earnings/{orderId}": {
       "get": {
         "operationId": "GetCaptainEarning",
@@ -38788,166 +38483,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OperatorSyntheticCaptainEarningReceipt"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Valid session required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Active authorized role required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Account unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflicting request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "orderId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            }
-          }
-        ]
-      }
-    },
-    "/operator/captain-legacy-pay/{orderId}": {
-      "get": {
-        "operationId": "GetOperatorLegacyCaptainPay",
-        "responses": {
-          "200": {
-            "description": "Unresolved legacy Captain assignments",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SyntheticCaptainLegacyPayCandidate"
                 }
               }
             },
@@ -50453,19 +49988,38 @@
         }
       }
     },
-      "/shopping/sites": {
-        "get": {
-          "operationId": "ListShoppingSites",
-          "responses": {
-            "200": {
-              "description": "Success",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/components/schemas/ShoppingSite"
-                    }
+    "/shopping/sites": {
+      "get": {
+        "operationId": "ListShoppingSites",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShoppingSite"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/operator/shopping/sites": {
+      "get": {
+        "operationId": "ListOperatorShoppingSites",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShoppingSite"
                   }
                 }
               }
@@ -50473,91 +50027,72 @@
           }
         }
       },
-      "/operator/shopping/sites": {
-        "get": {
-          "operationId": "ListOperatorShoppingSites",
-          "responses": {
-            "200": {
-              "description": "Success",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/components/schemas/ShoppingSite"
-                    }
-                  }
-                }
+      "post": {
+        "operationId": "CreateOperatorShoppingSite",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingSiteCreate"
               }
             }
           }
         },
-        "post": {
-          "operationId": "CreateOperatorShoppingSite",
-          "requestBody": {
-            "required": true,
+        "responses": {
+          "200": {
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ShoppingSiteCreate"
-                }
-              }
-            }
-          },
-          "responses": {
-            "200": {
-              "description": "Success",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/ShoppingSite"
-                  }
+                  "$ref": "#/components/schemas/ShoppingSite"
                 }
               }
             }
           }
         }
-      },
-      "/operator/shopping/sites/{id}": {
-        "put": {
-          "operationId": "UpdateOperatorShoppingSite",
-          "parameters": [
-            {
-              "name": "id",
-              "in": "path",
-              "required": true,
+      }
+    },
+    "/operator/shopping/sites/{id}": {
+      "put": {
+        "operationId": "UpdateOperatorShoppingSite",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
               "schema": {
-                "type": "integer",
-                "format": "int64",
-                "minimum": 1,
-                "maximum": 9007199254740991
+                "$ref": "#/components/schemas/ShoppingSiteUpdate"
               }
             }
-          ],
-          "requestBody": {
-            "required": true,
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ShoppingSiteUpdate"
-                }
-              }
-            }
-          },
-          "responses": {
-            "200": {
-              "description": "Success",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/ShoppingSite"
-                  }
+                  "$ref": "#/components/schemas/ShoppingSite"
                 }
               }
             }
           }
         }
-      },
+      }
+    },
     "/shopping/requests": {
       "get": {
         "operationId": "ListCustomerShoppingRequests",
@@ -57676,7 +57211,10 @@
           },
           "outsidePlatformHoursPolicy": {
             "type": "string",
-            "enum": ["delivery_only", "all_orders"]
+            "enum": [
+              "delivery_only",
+              "all_orders"
+            ]
           },
           "storeDeliveryEnabled": {
             "type": "boolean"
@@ -57738,7 +57276,10 @@
           },
           "outsidePlatformHoursPolicy": {
             "type": "string",
-            "enum": ["delivery_only", "all_orders"]
+            "enum": [
+              "delivery_only",
+              "all_orders"
+            ]
           },
           "storeDeliveryEnabled": {
             "type": "boolean"
@@ -57829,12 +57370,30 @@
       "UpdateCatalogItemInput": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["priceMinor", "currency", "available", "revision"],
+        "required": [
+          "priceMinor",
+          "currency",
+          "available",
+          "revision"
+        ],
         "properties": {
-          "priceMinor": {"type": "integer", "format": "int64", "minimum": 0, "maximum": 9007199254740991},
-          "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
-          "available": {"type": "boolean"},
-          "revision": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          "priceMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          }
         }
       },
       "DiscoveryOffer": {
@@ -60967,11 +60526,31 @@
           "paymentAllocation": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["walletMinor", "cashMinor", "collectionEntryId"],
+            "required": [
+              "walletMinor",
+              "cashMinor",
+              "collectionEntryId"
+            ],
             "properties": {
-              "walletMinor": { "type": "integer", "format": "int64", "minimum": 0, "maximum": 9007199254740991 },
-              "cashMinor": { "type": "integer", "format": "int64", "minimum": 1, "maximum": 9007199254740991 },
-              "collectionEntryId": { "type": "integer", "format": "int64", "minimum": 1, "maximum": 9007199254740991, "nullable": true }
+              "walletMinor": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "cashMinor": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "collectionEntryId": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "nullable": true
+              }
             },
             "description": "Captured cash and wallet payment shares and verified cash collection reference."
           },
@@ -62438,12 +62017,26 @@
       "PrivateVariantImageInput": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["expected", "base64", "rightsReference", "rightsConfirmed"],
+        "required": [
+          "expected",
+          "base64",
+          "rightsReference",
+          "rightsConfirmed"
+        ],
         "properties": {
-          "expected": {"type": "string"},
-          "base64": {"type": "string"},
-          "rightsReference": {"type": "string", "maxLength": 240},
-          "rightsConfirmed": {"type": "boolean"}
+          "expected": {
+            "type": "string"
+          },
+          "base64": {
+            "type": "string"
+          },
+          "rightsReference": {
+            "type": "string",
+            "maxLength": 240
+          },
+          "rightsConfirmed": {
+            "type": "boolean"
+          }
         }
       },
       "CatalogImageInput": {
@@ -69156,142 +68749,6 @@
           }
         }
       },
-      "SyntheticCaptainLegacyPayCandidate": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "orderId",
-          "assignmentRevision",
-          "captainId",
-          "currency",
-          "stage"
-        ],
-        "properties": {
-          "orderId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "assignmentRevision": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "captainId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "currency": {
-            "type": "string",
-            "pattern": "^[A-Z]{3}$"
-          },
-          "stage": {
-            "type": "string",
-            "enum": [
-              "assigned",
-              "authorized",
-              "picked_up",
-              "delivered"
-            ]
-          }
-        }
-      },
-      "SyntheticCaptainLegacyPayInput": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "requestId",
-          "orderId",
-          "assignmentRevision",
-          "policyVersion",
-          "reason"
-        ],
-        "properties": {
-          "requestId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "orderId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "assignmentRevision": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "policyVersion": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "reason": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 500
-          }
-        }
-      },
-      "SyntheticCaptainLegacyPayResolution": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "requestId",
-          "orderId",
-          "assignmentRevision",
-          "captainId",
-          "policyVersion",
-          "reason",
-          "resolvedAt"
-        ],
-        "properties": {
-          "requestId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "orderId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "assignmentRevision": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "captainId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "policyVersion": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "reason": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 500
-          },
-          "resolvedAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
       "SyntheticCaptainPayoutInput": {
         "type": "object",
         "additionalProperties": false,
@@ -70542,11 +69999,27 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["index", "itemId", "revision"],
+              "required": [
+                "index",
+                "itemId",
+                "revision"
+              ],
               "properties": {
-                "index": { "type": "integer", "minimum": 0, "maximum": 99 },
-                "itemId": { "type": "integer", "format": "int64", "minimum": 1, "maximum": 9007199254740991 },
-                "revision": { "type": "string", "pattern": "^[1-9][0-9]{0,17}$" }
+                "index": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 99
+                },
+                "itemId": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "revision": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,17}$"
+                }
               }
             }
           }
@@ -75134,86 +74607,86 @@
           }
         }
       },
-        "ShoppingSite": {
-          "type": "object",
-          "required": [
-            "id",
-            "name",
-            "domain",
-            "active",
-            "revision"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "id": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "name": {
-              "type": "string"
-            },
-            "domain": {
-              "type": "string"
-            },
-            "active": {
-              "type": "boolean"
-            },
-            "revision": {
-              "type": "string"
-            }
+      "ShoppingSite": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "domain",
+          "active",
+          "revision"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "string"
           }
-        },
-        "ShoppingSiteCreate": {
-          "type": "object",
-          "required": [
-            "requestId",
-            "name",
-            "domain",
-            "active"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "requestId": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "name": {
-              "type": "string"
-            },
-            "domain": {
-              "type": "string"
-            },
-            "active": {
-              "type": "boolean"
-            }
+        }
+      },
+      "ShoppingSiteCreate": {
+        "type": "object",
+        "required": [
+          "requestId",
+          "name",
+          "domain",
+          "active"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
           }
-        },
-        "ShoppingSiteUpdate": {
-          "type": "object",
-          "required": [
-            "revision",
-            "name",
-            "domain",
-            "active"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "revision": {
-              "type": "string"
-            },
-            "name": {
-              "type": "string"
-            },
-            "domain": {
-              "type": "string"
-            },
-            "active": {
-              "type": "boolean"
-            }
+        }
+      },
+      "ShoppingSiteUpdate": {
+        "type": "object",
+        "required": [
+          "revision",
+          "name",
+          "domain",
+          "active"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
           }
-        },
+        }
+      },
       "ShoppingRequest": {
         "type": "object",
         "required": [
@@ -75277,7 +74750,10 @@
           "updatedAt": {
             "type": "string"
           },
-          "siteName": {"type": "string", "nullable": true},
+          "siteName": {
+            "type": "string",
+            "nullable": true
+          },
           "destination": {
             "allOf": [
               {
@@ -75314,7 +74790,12 @@
         ],
         "additionalProperties": false,
         "properties": {
-          "siteId": {"type": "integer", "format": "int64", "minimum": 1, "maximum": 9007199254740991},
+          "siteId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
           "requestId": {
             "type": "string",
             "format": "uuid"

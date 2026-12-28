@@ -19,7 +19,7 @@ from sql_sources import check_definition_ownership, check_function_privileges, c
 
 MIGRATIONS = ROOT / "backend/database/migrations"
 IMAGE = "postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
-RETURN_TESTS = ROOT / "backend/internal/modules/finance/testdata"
+FINANCE_TESTS = ROOT / "backend/internal/modules/finance/testdata"
 
 
 def run(args, **kwargs):
@@ -177,21 +177,40 @@ def main():
             sql((ROOT / "backend/internal/modules/merchants/testdata/discovery_categories_verify.sql").read_text())
             sql((ROOT / "backend/internal/modules/catalog/testdata/product_categories_verify.sql").read_text())
             before = fingerprint()
-            sql((RETURN_TESTS / "return_evidence_seed.sql").read_text())
+            sql((FINANCE_TESTS / "return_evidence_seed.sql").read_text())
             snapshots = ("SELECT jsonb_agg(finance.return_evidence_snapshot(id,id) ORDER BY id) "
                          "FROM commerce.orders WHERE id IN (900001,900002);")
             if sql(snapshots) in ("", "null"):
                 raise RuntimeError("Return evidence fixture was not readable after installation")
-            sql((RETURN_TESTS / "return_evidence_verify.sql").read_text())
-            sql((RETURN_TESTS / "return_evidence_cleanup.sql").read_text())
+            sql((FINANCE_TESTS / "return_evidence_verify.sql").read_text())
+            sql((FINANCE_TESTS / "return_evidence_cleanup.sql").read_text())
             if fingerprint() != before:
                 raise RuntimeError("Reference data changed during verification")
             migrate(expected=0)
             privileges()
+            # Isolate captain-pay evidence and competing confirmations from other fixtures.
+            sql("CREATE DATABASE captain_pay_check TEMPLATE stores;")
+            captain_fixture = (FINANCE_TESTS / "captain_pay_verify.sql").read_text()
+            if not captain_fixture.endswith("ROLLBACK;\n"):
+                raise RuntimeError("Captain pay fixture must end with rollback")
+            sql(captain_fixture.removesuffix("ROLLBACK;\n") + "COMMIT;\n", "captain_pay_check")
+            pay_barrier = Barrier(2)
+
+            def confirm_captain_pay(_):
+                pay_barrier.wait(timeout=15)
+                sql("SELECT finance.confirm_captain_earnings(990106);", "captain_pay_check")
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                list(pool.map(confirm_captain_pay, range(2)))
+            if sql("SELECT count(*) FROM finance.synthetic_captain_earnings WHERE order_id=990106;",
+                   "captain_pay_check") != "1" or sql(
+                    "SELECT count(*) FROM finance.journal_entries WHERE reference_type='captain_earn' AND reference_id=990106;",
+                    "captain_pay_check") != "1":
+                raise RuntimeError("Concurrent Captain pay confirmation produced duplicate postings")
 
             # Keep committed concurrent refund fixtures out of the restore database.
             sql("CREATE DATABASE refund_check TEMPLATE stores;")
-            sql((RETURN_TESTS / "refund_seed.sql").read_text(), "refund_check")
+            sql((FINANCE_TESTS / "refund_seed.sql").read_text(), "refund_check")
             # Schedule tests enable a platform-wide policy. Keep them isolated
             # from the checkout and refund fixtures.
             sql("CREATE DATABASE geography_check TEMPLATE refund_check;")
@@ -244,8 +263,8 @@ def main():
             if sql(f"SELECT count(*) FROM shopping.site_revisions WHERE site_id={site_id};", "refund_check") != "2":
                 raise RuntimeError("Concurrent site commands created extra revisions")
             sql("UPDATE shopping.site_publishers SET active=false WHERE person_id=900101;", "refund_check")
-            sql((RETURN_TESTS / "payment_readback_verify.sql").read_text(), "refund_check")
-            sql((RETURN_TESTS / "refund_verify.sql").read_text(), "refund_check")
+            sql((FINANCE_TESTS / "payment_readback_verify.sql").read_text(), "refund_check")
+            sql((FINANCE_TESTS / "refund_verify.sql").read_text(), "refund_check")
             subject = "00000000-0000-4000-8000-000000000101"
             version = sql(
                 "SELECT finance.return_evidence_version(finance.return_evidence_snapshot(900103,900103));",
@@ -386,9 +405,9 @@ def main():
             sql((ROOT / "backend/internal/modules/catalog/testdata/offer_creation_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/inventory/testdata/stock_count_approvals_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/import_receipts_verify.sql").read_text(), "refund_check")
-            sql((RETURN_TESTS / "mixed_return_evidence_verify.sql").read_text(), "refund_check")
-            sql((RETURN_TESTS / "discounted_refund_seed.sql").read_text(), "refund_check")
-            sql((RETURN_TESTS / "discounted_refund_verify.sql").read_text(), "refund_check")
+            sql((FINANCE_TESTS / "mixed_return_evidence_verify.sql").read_text(), "refund_check")
+            sql((FINANCE_TESTS / "discounted_refund_seed.sql").read_text(), "refund_check")
+            sql((FINANCE_TESTS / "discounted_refund_verify.sql").read_text(), "refund_check")
 
             dump = run(["docker", "exec", container, "pg_dump", "-U", "postgres", "-d", "stores", "-Fc"],
                        capture_output=True).stdout

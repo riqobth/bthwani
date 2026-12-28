@@ -50,7 +50,7 @@ import { partialInspectedWalletRefundOperations } from "./domains/finance/partia
 import { inspectedWalletRefundOperations } from "./domains/finance/inspected-wallet-refund";
 import { captainPayoutOperations } from "./domains/finance/captain-payouts";
 import { captainEarningsOperations } from "./domains/finance/captain-earnings";
-export type {CaptainPayPolicy,CaptainPayPolicyInput,CaptainPendingEarning,CaptainEarningReceipt,OperatorCaptainEarningReceipt,CaptainEarnings,CaptainLegacyPayCandidate,CaptainLegacyPayInput,CaptainLegacyPayResolution} from "./domains/finance/captain-earnings";
+export type {CaptainPayPolicy,CaptainPayPolicyInput,CaptainPendingEarning,CaptainEarningReceipt,OperatorCaptainEarningReceipt,CaptainEarnings} from "./domains/finance/captain-earnings";
 import { fleetComplianceOperations, fleetOperations } from "./domains/fulfillment/fleet";
 import { vehicleRegistryOperations } from "./domains/fulfillment/vehicle-registry";
 export type {RegisteredVehicle,VehicleRegistrySelection,CaptainVehicleRegistryPage,OperatorVehicleRegistryPage,VehicleIdentityAuthority,RegisterVehicleInput,UpdateRegisteredVehicleInput,SelectRegisteredVehicleInput,ReviewRegisteredVehicleInput} from "./domains/fulfillment/vehicle-registry";

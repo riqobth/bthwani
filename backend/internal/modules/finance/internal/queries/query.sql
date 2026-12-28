@@ -229,22 +229,11 @@ SELECT finance.list_operator_captain_pay_policies(sqlc.arg(subject)::uuid)::json
 SELECT finance.approve_captain_pay_policy(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
  sqlc.arg(currency)::text,sqlc.arg(amount)::bigint)::jsonb AS receipt;
 
--- name: ListLegacyCaptainPay :one
-SELECT finance.list_operator_legacy_captain_pay(sqlc.arg(subject)::uuid)::jsonb AS receipts;
-
--- name: ResolveLegacyCaptainPay :one
-SELECT finance.resolve_legacy_captain_pay(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
- sqlc.arg(order_id)::bigint,sqlc.arg(assignment_revision)::bigint,sqlc.arg(policy_version)::bigint,
- sqlc.arg(reason)::text)::jsonb AS receipt;
-
 -- name: GetCaptainEarning :one
 SELECT finance.captain_earning(sqlc.arg(subject)::uuid,sqlc.arg(order_id)::bigint)::jsonb AS receipt;
 
 -- name: GetOperatorCaptainEarning :one
 SELECT finance.operator_captain_earning(sqlc.arg(subject)::uuid,sqlc.arg(order_id)::bigint)::jsonb AS receipt;
-
--- name: GetOperatorLegacyCaptainPay :one
-SELECT finance.operator_legacy_captain_pay(sqlc.arg(subject)::uuid,sqlc.arg(order_id)::bigint)::jsonb AS receipt;
 
 -- name: RequestCaptainSyntheticPayout :one
 SELECT finance.request_captain_synthetic_payout(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,

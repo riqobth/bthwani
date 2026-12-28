@@ -28,8 +28,6 @@ CREATE TRIGGER preserve_captain_earnings BEFORE DELETE OR UPDATE ON finance.synt
 
 CREATE TRIGGER preserve_captain_pay_assignment BEFORE DELETE OR UPDATE ON finance.synthetic_captain_pay_assignments FOR EACH ROW EXECUTE FUNCTION finance.preserve_agreement_evidence();
 
-CREATE TRIGGER preserve_captain_pay_cutover BEFORE DELETE OR UPDATE ON finance.captain_pay_cutover FOR EACH ROW EXECUTE FUNCTION finance.preserve_agreement_evidence();
-
 CREATE TRIGGER preserve_captain_pay_policy BEFORE DELETE OR UPDATE ON finance.synthetic_captain_pay_policies FOR EACH ROW EXECUTE FUNCTION finance.preserve_agreement_evidence();
 
 CREATE TRIGGER preserve_captain_payout BEFORE DELETE OR UPDATE ON finance.synthetic_captain_payouts FOR EACH ROW EXECUTE FUNCTION finance.preserve_synthetic_wallet_change();
@@ -49,8 +47,6 @@ CREATE TRIGGER preserve_cod_source_allocation BEFORE DELETE OR UPDATE ON finance
 CREATE TRIGGER preserve_customer_wallet_owner BEFORE DELETE OR UPDATE ON finance.synthetic_customer_wallet_bindings FOR EACH ROW EXECUTE FUNCTION finance.preserve_synthetic_wallet_change();
 
 CREATE TRIGGER preserve_inspected_wallet_refund BEFORE DELETE OR UPDATE ON finance.inspected_wallet_refunds FOR EACH ROW EXECUTE FUNCTION finance.preserve_agreement_evidence();
-
-CREATE TRIGGER preserve_legacy_captain_pay_resolution BEFORE DELETE OR UPDATE ON finance.legacy_captain_pay_resolutions FOR EACH ROW EXECUTE FUNCTION finance.preserve_agreement_evidence();
 
 CREATE TRIGGER preserve_merchant_wallet_binding BEFORE DELETE OR UPDATE ON finance.synthetic_merchant_wallet_bindings FOR EACH ROW EXECUTE FUNCTION finance.preserve_synthetic_wallet_change();
 
