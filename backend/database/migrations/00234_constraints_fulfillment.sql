@@ -158,27 +158,6 @@ ALTER TABLE ONLY fulfillment.vehicle_service_policies
 ALTER TABLE ONLY fulfillment.vehicle_service_policy_heads
     ADD CONSTRAINT vehicle_service_policy_heads_pkey PRIMARY KEY (service);
 
-ALTER TABLE ONLY logistics.parcel_policy_head
-    ADD CONSTRAINT parcel_policy_head_pkey PRIMARY KEY (singleton);
-
-ALTER TABLE ONLY logistics.parcel_policy_versions
-    ADD CONSTRAINT parcel_policy_versions_pkey PRIMARY KEY (version);
-
-ALTER TABLE ONLY logistics.parcel_policy_versions
-    ADD CONSTRAINT parcel_policy_versions_request_id_key UNIQUE (request_id);
-
-ALTER TABLE ONLY logistics.parcel_requests
-    ADD CONSTRAINT parcel_requests_customer_person_id_request_id_key UNIQUE (customer_person_id, request_id);
-
-ALTER TABLE ONLY logistics.parcel_requests
-    ADD CONSTRAINT parcel_requests_pkey PRIMARY KEY (id);
-
-ALTER TABLE ONLY mobility.rides
-    ADD CONSTRAINT rides_customer_person_id_request_id_key UNIQUE (customer_person_id, request_id);
-
-ALTER TABLE ONLY mobility.rides
-    ADD CONSTRAINT rides_pkey PRIMARY KEY (id);
-
 CREATE INDEX assignment_documents_captain_idx ON fulfillment.assignment_documents USING btree (captain_person_id, id DESC);
 
 CREATE INDEX assignment_documents_vehicle_idx ON fulfillment.assignment_documents USING btree (vehicle_id, id DESC) WHERE (vehicle_id IS NOT NULL);
@@ -212,11 +191,3 @@ CREATE INDEX vehicle_inspection_history_captain_idx ON fulfillment.vehicle_inspe
 CREATE INDEX vehicle_inspection_history_idx ON fulfillment.vehicle_inspection_reports USING btree (reported_at DESC, id DESC);
 
 CREATE UNIQUE INDEX vehicle_safety_holds_active_captain_idx ON fulfillment.vehicle_safety_holds USING btree (captain_person_id) WHERE (released_at IS NULL);
-
-CREATE INDEX parcel_requests_captain_idx ON logistics.parcel_requests USING btree (captain_person_id, id DESC) WHERE (captain_person_id IS NOT NULL);
-
-CREATE INDEX parcel_requests_customer_idx ON logistics.parcel_requests USING btree (customer_person_id, id DESC);
-
-CREATE INDEX rides_captain_idx ON mobility.rides USING btree (captain_person_id, id DESC) WHERE (captain_person_id IS NOT NULL);
-
-CREATE INDEX rides_customer_idx ON mobility.rides USING btree (customer_person_id, id DESC);
