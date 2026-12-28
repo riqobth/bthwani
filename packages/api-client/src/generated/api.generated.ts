@@ -7059,8 +7059,7 @@ export interface components {
             availableAfter: number;
         };
         StockCountInput: {
-            /** @description Required for new counts. Omit only to replay a historical receipt. */
-            reason?: string;
+            reason: string;
             /** Format: uuid */
             branchId?: string;
             /** Format: uuid */
@@ -7072,9 +7071,9 @@ export interface components {
             physicalQty: number;
         };
         StockCountReceipt: {
-            reason?: string;
-            differenceQty?: string;
-            approvedBy?: string;
+            reason: string;
+            differenceQty: string;
+            approvedBy: string;
             /** Format: uuid */
             branchId?: string;
             /** Format: uuid */
@@ -10625,8 +10624,7 @@ export interface components {
         };
         PartialInspectedWalletRefund: components["schemas"]["PartialInspectedWalletRefundPreview"] | components["schemas"]["PartialInspectedWalletRefundReceipt"];
         StockLotCountInput: {
-            /** @description Required for new counts. Omit only to replay a historical receipt. */
-            reason?: string;
+            reason: string;
             /** Format: uuid */
             requestId: string;
             expectedMovement: string;
@@ -10636,9 +10634,9 @@ export interface components {
             physicalQty: number;
         };
         StockLotCountReceipt: {
-            reason?: string;
-            differenceQty?: string;
-            approvedBy?: string;
+            reason: string;
+            differenceQty: string;
+            approvedBy: string;
             /** Format: uuid */
             requestId: string;
             /** Format: int64 */

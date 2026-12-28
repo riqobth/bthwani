@@ -111,6 +111,18 @@ def main():
                 """, database)
                 if private_access != "f|f|f":
                     raise RuntimeError("Runtime access must go through the owning authorization routines")
+                count_access = sql("""
+                    SELECT has_function_privilege('scope_runtime',
+                        'inventory.count_branch_stock(uuid,bigint,bigint,uuid,uuid,uuid,bigint,integer)','EXECUTE'),
+                        has_function_privilege('scope_runtime',
+                        'inventory.count_central_stock(uuid,bigint,bigint,uuid,uuid,bigint,integer)','EXECUTE'),
+                        has_function_privilege('scope_runtime',
+                        'inventory.count_stock_lot(uuid,bigint,bigint,uuid,uuid,uuid,bigint,integer)','EXECUTE'),
+                        has_function_privilege('scope_runtime',
+                        'inventory.approve_stock_count(uuid,bigint,bigint,uuid,uuid,uuid,uuid,boolean,bigint,integer,text)','EXECUTE');
+                """, database)
+                if count_access != "f|f|f|t":
+                    raise RuntimeError("Stock counts must go through the approval routines")
 
             def validate_routines():
                 # Function groups can refer to views and routines created later in the
@@ -366,6 +378,7 @@ def main():
                    "lot_id='00000000-0000-4000-8000-000000902008';", "refund_check") != "7":
                 raise RuntimeError("Concurrent checkout consumed expired stock")
             sql((ROOT / "backend/internal/modules/catalog/testdata/shared_offer_creation_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/inventory/testdata/stock_count_approvals_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/import_receipts_verify.sql").read_text(), "refund_check")
             sql((RETURN_TESTS / "mixed_return_evidence_verify.sql").read_text(), "refund_check")
             sql((RETURN_TESTS / "discounted_refund_seed.sql").read_text(), "refund_check")

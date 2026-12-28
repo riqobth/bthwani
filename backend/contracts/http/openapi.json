@@ -56982,14 +56982,14 @@
           "requestId",
           "stockId",
           "expectedMovement",
-          "physicalQty"
+          "physicalQty",
+          "reason"
         ],
         "properties": {
           "reason": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 240,
-            "description": "Required for new counts. Omit only to replay a historical receipt."
+            "maxLength": 240
           },
           "branchId": {
             "type": "string",
@@ -57029,7 +57029,10 @@
           "physicalQty",
           "heldQty",
           "availableBefore",
-          "availableAfter"
+          "availableAfter",
+          "reason",
+          "differenceQty",
+          "approvedBy"
         ],
         "properties": {
           "reason": {
@@ -70488,14 +70491,14 @@
           "requestId",
           "expectedMovement",
           "lotId",
-          "physicalQty"
+          "physicalQty",
+          "reason"
         ],
         "properties": {
           "reason": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 240,
-            "description": "Required for new counts. Omit only to replay a historical receipt."
+            "maxLength": 240
           },
           "requestId": {
             "type": "string",
@@ -70532,7 +70535,10 @@
           "held",
           "availableBefore",
           "availableAfter",
-          "unit"
+          "unit",
+          "reason",
+          "differenceQty",
+          "approvedBy"
         ],
         "properties": {
           "reason": {

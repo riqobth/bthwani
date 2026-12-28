@@ -9,7 +9,7 @@ const text=(v:unknown,max:number):v is string=>typeof v==='string'&&v.length>0&&
 function fail():never{throw new ServiceError(503)}
 export function validStockLotCountInput(v:unknown):v is StockLotCountInput{
  return record(v)&&Object.keys(v).every(k=>['requestId','expectedMovement','lotId','physicalQty','reason'].includes(k))&&
-  (v.reason===undefined||validCountReason(v.reason))&&isNonNilUuid(v.requestId)&&validStockMovementCursor(v.expectedMovement)&&
+  validCountReason(v.reason)&&isNonNilUuid(v.requestId)&&validStockMovementCursor(v.expectedMovement)&&
   (v.lotId===null||isNonNilUuid(v.lotId))&&quantity(v.physicalQty);
 }
 export function parseStockLotCountPage(v:unknown,stock:string,after?:string):StockLotCountPage{

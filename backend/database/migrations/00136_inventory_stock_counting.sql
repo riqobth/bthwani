@@ -14,7 +14,7 @@ BEGIN
  IF request_key IS NULL OR request_key='00000000-0000-0000-0000-000000000000'::uuid OR
   target_stock IS NULL OR lot_count IS NULL OR (lot_count AND branch IS NOT NULL) OR
   (NOT lot_count AND lot IS NOT NULL) OR expected IS NULL OR expected<1 OR physical IS NULL OR physical<0 OR
-  (reason IS NOT NULL AND (length(reason) NOT BETWEEN 1 AND 240 OR reason<>btrim(reason) OR reason ~ '[[:cntrl:]]'))
+  (reason IS NULL OR length(reason) NOT BETWEEN 1 AND 240 OR reason<>btrim(reason) OR reason ~ '[[:cntrl:]]')
  THEN RETURN '400'::jsonb; END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('inventory.count-approval:'||request_key::text,0));
  command:=jsonb_build_object('store',target_store,'offer',target_offer,'stock',target_stock,'branch',branch,
@@ -23,17 +23,6 @@ BEGIN
  IF FOUND THEN
   IF prior.actor_id=actor AND prior.command=command THEN RETURN prior.receipt; END IF;
   RETURN '409'::jsonb;
- END IF;
- -- Old clients may recover a committed receipt. They cannot create a new count.
- IF reason IS NULL THEN
-  IF lot_count AND EXISTS(SELECT FROM inventory.lot_counts WHERE request_id=request_key) THEN
-   RETURN inventory.count_stock_lot(subject,target_store,target_offer,request_key,target_stock,lot,expected,physical);
-  ELSIF NOT lot_count AND branch IS NULL AND EXISTS(SELECT FROM inventory.central_counts WHERE request_id=request_key) THEN
-   RETURN inventory.count_central_stock(subject,target_store,target_offer,request_key,target_stock,expected,physical);
-  ELSIF NOT lot_count AND branch IS NOT NULL AND EXISTS(SELECT FROM inventory.branch_counts WHERE request_id=request_key) THEN
-   RETURN inventory.count_branch_stock(subject,target_store,target_offer,request_key,target_stock,branch,expected,physical);
-  END IF;
-  RETURN '400'::jsonb;
  END IF;
  IF EXISTS(SELECT FROM inventory.central_counts WHERE request_id=request_key)
   OR EXISTS(SELECT FROM inventory.branch_counts WHERE request_id=request_key)
@@ -69,8 +58,6 @@ CREATE FUNCTION inventory.count_branch_stock(subject uuid, target_store bigint, 
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
-BEGIN
- IF inventory.is_variable_offer(target_store,target_offer) THEN RETURN '404'::jsonb; END IF;
 DECLARE actor bigint; parent uuid; s inventory.stock%ROWTYPE; prior inventory.branch_counts%ROWTYPE;
  latest bigint; held numeric; remaining numeric; receipt jsonb;
 BEGIN
@@ -115,19 +102,15 @@ BEGIN
  VALUES(request_key,actor,target_store,target_offer,s.id,branch,expected_movement,physical,receipt);
  RETURN receipt;
 END;
-END;
 $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION inventory.count_branch_stock(subject uuid, target_store bigint, target_offer bigint, request_key uuid, target_stock uuid, branch uuid, expected_movement bigint, physical integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION inventory.count_branch_stock(subject uuid, target_store bigint, target_offer bigint, request_key uuid, target_stock uuid, branch uuid, expected_movement bigint, physical integer) TO scope_runtime;
 
 -- +goose StatementBegin
 CREATE FUNCTION inventory.count_central_stock(subject uuid, target_store bigint, target_offer bigint, request_key uuid, target_stock uuid, expected_movement bigint, physical integer) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
-BEGIN
- IF inventory.is_variable_offer(target_store,target_offer) THEN RETURN '404'::jsonb; END IF;
 DECLARE actor bigint; s inventory.stock%ROWTYPE; prior inventory.central_counts%ROWTYPE;
  latest bigint; held numeric; remaining numeric; receipt jsonb;
 BEGIN
@@ -169,11 +152,9 @@ BEGIN
  VALUES(request_key,actor,target_store,target_offer,s.id,expected_movement,physical,receipt);
  RETURN receipt;
 END;
-END;
 $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION inventory.count_central_stock(subject uuid, target_store bigint, target_offer bigint, request_key uuid, target_stock uuid, expected_movement bigint, physical integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION inventory.count_central_stock(subject uuid, target_store bigint, target_offer bigint, request_key uuid, target_stock uuid, expected_movement bigint, physical integer) TO scope_runtime;
 
 -- +goose StatementBegin
 CREATE FUNCTION inventory.count_stock_lot(subject uuid, target_store bigint, target_offer bigint, request_key uuid, target_stock uuid, lot uuid, expected bigint, physical integer) RETURNS jsonb

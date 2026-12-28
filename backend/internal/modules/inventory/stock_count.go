@@ -11,26 +11,18 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
-// A missing reason is accepted only for replay of a historical receipt.
 func countReason(fields map[string]any) (pgtype.Text, bool) {
-	value, present := fields["reason"]
-	if !present {
-		return pgtype.Text{}, true
-	}
-	reason, ok := value.(string)
+	reason, ok := fields["reason"].(string)
 	if !ok || reason == "" || !httpapi.ValidTextField(reason, 240) {
 		return pgtype.Text{}, false
 	}
 	return pgtype.Text{String: reason, Valid: true}, true
 }
 
-func validCountEvidence(reason pgtype.Text, returned, difference, approved *string, physical, before, held int32) bool {
-	if !reason.Valid {
-		return returned == nil && difference == nil && approved == nil
-	}
-	return returned != nil && *returned == reason.String && difference != nil &&
-		*difference == strconv.FormatInt(int64(physical)-int64(before)-int64(held), 10) &&
-		approved != nil && validCountMovementText(*approved)
+func validCountEvidence(reason pgtype.Text, returned, difference, approved string, physical, before, held int32) bool {
+	return reason.Valid && returned == reason.String &&
+		difference == strconv.FormatInt(int64(physical)-int64(before)-int64(held), 10) &&
+		validCountMovementText(approved)
 }
 
 func validCountMovementText(value string) bool {
@@ -48,7 +40,7 @@ func (a Inventory) CountStoreItemStock(w http.ResponseWriter, r *http.Request, s
 		return
 	}
 	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 4096,
-		[]string{"requestId", "stockId", "expectedMovement", "physicalQty"}, []string{"branchId", "reason"})
+		[]string{"requestId", "stockId", "expectedMovement", "physicalQty", "reason"}, []string{"branchId"})
 	reason, reasonOK := countReason(fields)
 	request, requestOK := httpapi.ParseCanonicalUUID(fields["requestId"])
 	stock, stockOK := httpapi.ParseCanonicalUUID(fields["stockId"])

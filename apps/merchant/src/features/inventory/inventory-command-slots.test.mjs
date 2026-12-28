@@ -29,6 +29,7 @@ const command = {
     expectedMovement: "1",
     lotId: null,
     physicalQty: 3,
+    reason: "Synthetic count",
   },
 };
 
@@ -49,6 +50,8 @@ test("lot count recovery accepts branch locations and rejects invalid stock iden
     false,
   );
   // A branch stock location can differ from the central stock used as the slot key.
+  const { reason, ...withoutReason } = command.input;
+  assert.equal(slot.write({ ...command, input: withoutReason }), false);
   const branchCommand = { ...command, stockId: other };
   assert.equal(slot.write(branchCommand), true);
   assert.deepEqual(slot.read(), branchCommand);
@@ -67,7 +70,7 @@ test("inventory command slots preserve stored keys and reject invalid intents", 
     ["stock-transfer", stockTransferSlot("account", root, storage), root,
       { ...base, input: { requestId, branchId: other, direction: "to_branch", quantity: 2, revision: "1" } }],
     ["stock-count", stockCountSlot("account", root, storage), root,
-      { ...base, input: { requestId, stockId: root, expectedMovement: "1", physicalQty: 2 } }],
+      { ...base, input: { requestId, stockId: root, expectedMovement: "1", physicalQty: 2, reason: "Synthetic count" } }],
     ["stock-receipt", stockReceiptSlot("account", root, storage, undefined, other), `${root}.${other}`,
       { ...base, input: { requestId, stockId: root, branchId: other, quantity: 2, reference: "receipt" } }],
     ["stock-lot", stockLotSlot("account", root, storage), root,

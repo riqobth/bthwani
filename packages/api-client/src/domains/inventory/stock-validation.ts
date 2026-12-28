@@ -47,14 +47,13 @@ export function validStockMovementCursor(value:unknown):value is string{
 
 export function validStockCountInput(value:unknown):value is StockCountInput{
  return record(value)&&Object.keys(value).every(k=>['requestId','stockId','expectedMovement','physicalQty','branchId','reason'].includes(k))&&
-  (value.branchId===undefined||isNonNilUuid(value.branchId))&&(value.reason===undefined||validCountReason(value.reason))&&isNonNilUuid(value.requestId)&&isNonNilUuid(value.stockId)&&
+  (value.branchId===undefined||isNonNilUuid(value.branchId))&&validCountReason(value.reason)&&isNonNilUuid(value.requestId)&&isNonNilUuid(value.stockId)&&
   validStockMovementCursor(value.expectedMovement)&&qty(value.physicalQty);
 }
 export function validCountReason(v:unknown):v is string{
  return typeof v==='string'&&v.length>0&&Array.from(v).length<=240&&v.trim()===v&&validDraftText(v);
 }
 export function validCountEvidence(v:Record<string,unknown>,held:number):boolean{
- if(v.reason===undefined&&v.differenceQty===undefined&&v.approvedBy===undefined)return true;
  return validCountReason(v.reason)&&typeof v.approvedBy==='string'&&/^[1-9][0-9]{0,18}$/.test(v.approvedBy)&&
   v.differenceQty===String(Number(v.physicalQty)-Number(v.availableBefore)-held);
 }
