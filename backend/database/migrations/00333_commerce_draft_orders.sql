@@ -328,11 +328,32 @@ BEGIN
     FROM commerce.draft_order_items di
     WHERE di.draft_order_id = d.id;
 
-    v_order_id := commerce.create_order_with_coupon(
-        subject, d.store_id, p_request_key, v_item_ids, v_quantities,
-        p_handover_method, p_service_area_id, p_delivery_address, p_recipient_name,
-        p_delivery_source, NULL, NULL, NULL
-    );
+    -- The canonical checkout locks and prices the current items. Roll back its
+    -- writes if that snapshot differs from the prices the customer reviewed.
+    BEGIN
+        v_order_id := commerce.create_order_with_coupon(
+            subject, d.store_id, p_request_key, v_item_ids, v_quantities,
+            p_handover_method, p_service_area_id, p_delivery_address, p_recipient_name,
+            p_delivery_source, NULL, NULL, NULL
+        );
+        IF v_order_id > 0 AND (
+            NOT EXISTS (SELECT FROM commerce.orders o WHERE o.id = v_order_id AND o.currency = d.currency)
+            OR EXISTS (
+                SELECT FROM commerce.draft_order_items di
+                WHERE di.draft_order_id = d.id AND NOT EXISTS (
+                    SELECT FROM commerce.order_items oi
+                    WHERE oi.order_id = v_order_id AND oi.item_id = di.item_id
+                      AND oi.quantity = di.quantity AND oi.unit_price_minor = di.unit_price_minor
+                )
+            )
+            OR (SELECT count(*) FROM commerce.order_items WHERE order_id = v_order_id)
+               <> (SELECT count(*) FROM commerce.draft_order_items WHERE draft_order_id = d.id)
+        ) THEN
+            RAISE EXCEPTION USING ERRCODE = 'BTH01', MESSAGE = 'Draft prices changed';
+        END IF;
+    EXCEPTION WHEN SQLSTATE 'BTH01' THEN
+        RETURN '409'::jsonb;
+    END;
     IF v_order_id = 0 THEN RETURN '403'::jsonb; END IF;
     IF v_order_id IS NULL OR v_order_id < 0 THEN RETURN '409'::jsonb; END IF;
 

@@ -27,8 +27,8 @@ export function DispatchRadiusPanel({
 }: DispatchRadiusPanelProps) {
   const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [state, setState] = useState<DispatchRadiusState | null>(null);
-  const [lat, setLat] = useState(15.3694);
-  const [lng, setLng] = useState(44.1910);
+  const [lat, setLat] = useState<number | null>(null);
+  const [lng, setLng] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [expanding, setExpanding] = useState(false);
   const [notice, setNotice] = useState<{ type: 'success' | 'warning' | 'error'; text: string } | null>(null);
@@ -54,6 +54,11 @@ export function DispatchRadiusPanel({
   }, [load]);
 
   const handleExpand = async () => {
+    if (lat === null || lng === null || !Number.isFinite(lat) || !Number.isFinite(lng) ||
+      lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      setNotice({ type: 'warning', text: 'أدخل إحداثيات نقطة انطلاق الطلب الصحيحة أولًا.' });
+      return;
+    }
     setExpanding(true);
     setNotice(null);
     try {
@@ -102,10 +107,10 @@ export function DispatchRadiusPanel({
           <Typography.Text type="secondary">لم يبدأ توسيع نطاق البحث لهذا الطلب بعد.</Typography.Text>
         )}
         <Space wrap>
-          <InputNumber aria-label="خط عرض نقطة الانطلاق" value={lat} onChange={(v) => { if (typeof v === 'number') setLat(v); }} step={0.001} style={{ width: 120 }} />
-          <InputNumber aria-label="خط طول نقطة الانطلاق" value={lng} onChange={(v) => { if (typeof v === 'number') setLng(v); }} step={0.001} style={{ width: 120 }} />
+          <InputNumber aria-label="خط عرض نقطة الانطلاق" placeholder="خط العرض" min={-90} max={90} value={lat} onChange={setLat} step={0.001} style={{ width: 120 }} />
+          <InputNumber aria-label="خط طول نقطة الانطلاق" placeholder="خط الطول" min={-180} max={180} value={lng} onChange={setLng} step={0.001} style={{ width: 120 }} />
           <Button size="small" onClick={() => void load()} loading={loading}>تحديث</Button>
-          <Button size="small" type="primary" disabled={Boolean(state?.atMaxRadius)} loading={expanding} onClick={() => void handleExpand()}>
+          <Button size="small" type="primary" disabled={Boolean(state?.atMaxRadius) || lat === null || lng === null} loading={expanding} onClick={() => void handleExpand()}>
             {state ? 'توسيع النطاق (+1.5 كم)' : 'بدء البحث (2 كم)'}
           </Button>
         </Space>

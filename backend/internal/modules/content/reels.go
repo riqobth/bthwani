@@ -3,6 +3,7 @@ package content
 import (
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
@@ -57,8 +58,68 @@ func validReelReviewAction(v string) bool {
 	}
 }
 
+// mp4Boxes walks a bounded ISO BMFF box sequence. A malformed length rejects
+// the whole sequence, including boxes whose declared size exceeds the input.
+func mp4Boxes(data []byte, visit func(string, []byte)) bool {
+	for len(data) > 0 {
+		if len(data) < 8 {
+			return false
+		}
+		size := uint64(binary.BigEndian.Uint32(data[:4]))
+		header := uint64(8)
+		if size == 1 {
+			if len(data) < 16 {
+				return false
+			}
+			size, header = binary.BigEndian.Uint64(data[8:16]), 16
+		} else if size == 0 {
+			size = uint64(len(data))
+		}
+		if size < header || size > uint64(len(data)) {
+			return false
+		}
+		visit(string(data[4:8]), data[header:size])
+		data = data[size:]
+	}
+	return true
+}
+
 func isValidMP4(data []byte) bool {
-	return len(data) >= 16 && len(data) <= maxReelVideoBytes && string(data[4:8]) == "ftyp"
+	if len(data) < 16 || len(data) > maxReelVideoBytes || string(data[4:8]) != "ftyp" {
+		return false
+	}
+	var fileType, mediaData, videoTrack bool
+	valid := true
+	walk := func(data []byte, visit func(string, []byte)) {
+		if !mp4Boxes(data, visit) {
+			valid = false
+		}
+	}
+	walk(data, func(kind string, body []byte) {
+		switch kind {
+		case "ftyp":
+			fileType = len(body) >= 8 && len(body)%4 == 0
+		case "mdat":
+			mediaData = mediaData || len(body) > 0
+		case "moov":
+			walk(body, func(kind string, body []byte) {
+				if kind != "trak" {
+					return
+				}
+				walk(body, func(kind string, body []byte) {
+					if kind != "mdia" {
+						return
+					}
+					walk(body, func(kind string, body []byte) {
+						if kind == "hdlr" && len(body) >= 12 && string(body[8:12]) == "vide" {
+							videoTrack = true
+						}
+					})
+				})
+			})
+		}
+	})
+	return valid && fileType && mediaData && videoTrack
 }
 
 func sha256Hex(data []byte) string {
@@ -150,7 +211,7 @@ func (a Content) GetPublishedReelVideo(w http.ResponseWriter, r *http.Request, i
 		Kind:   "video",
 		Sha256: digest,
 	})
-	writeReelMedia(w, data, err, "video/mp4", "public, max-age=31536000, immutable")
+	writeReelMedia(w, data, err, "video/mp4", "no-store")
 }
 
 func (a Content) GetPublishedReelCover(w http.ResponseWriter, r *http.Request, id int64, digest string) {
@@ -163,7 +224,7 @@ func (a Content) GetPublishedReelCover(w http.ResponseWriter, r *http.Request, i
 		Kind:   "cover",
 		Sha256: digest,
 	})
-	writeReelMedia(w, data, err, "image/png", "public, max-age=31536000, immutable")
+	writeReelMedia(w, data, err, "image/png", "no-store")
 }
 
 func (a Content) ListOperatorReels(w http.ResponseWriter, r *http.Request, params httpapi.ListOperatorReelsParams) {
@@ -180,6 +241,14 @@ func (a Content) ListOperatorReels(w http.ResponseWriter, r *http.Request, param
 		limit = int32(*params.Limit)
 	}
 	var status pgtype.Text
+	var before pgtype.Int8
+	if params.Before != nil {
+		if *params.Before < 1 || *params.Before > 9007199254740991 {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		before = pgtype.Int8{Int64: *params.Before, Valid: true}
+	}
 	if params.Status != nil {
 		s := string(*params.Status)
 		if !validReelStatus(s) {
@@ -192,6 +261,7 @@ func (a Content) ListOperatorReels(w http.ResponseWriter, r *http.Request, param
 		Subject:    pgtype.UUID{Bytes: subject, Valid: true},
 		Status:     status,
 		LimitCount: limit,
+		BeforeID:   before,
 	})
 	writeReelJSON[[]httpapi.ManagedDiscoveryReel](w, raw, err)
 }
@@ -280,7 +350,7 @@ func (a Content) CreateOperatorReel(w http.ResponseWriter, r *http.Request) {
 	rawRights, okR := fields["rightsReference"].(string)
 	rights, validRights := validReelText(rawRights, 2, 200)
 	rightsConfirmed, okRC := fields["rightsConfirmed"].(bool)
-	sortOrder, okSO := httpapi.ParseStrictInt64(fields["sortOrder"], 0, 10000)
+	sortOrder, okSO := httpapi.ParseStrictInt32(fields["sortOrder"], 0, 10000)
 	publish, okPub := fields["publish"].(bool)
 	if !okID || !okStore || !okTT || !validReelTargetType(targetType) || !okTID ||
 		!okTitle || !validTitle || !okVid || !okR || !validRights || !okRC || !rightsConfirmed || !okSO || !okPub {
@@ -337,7 +407,7 @@ func (a Content) CreateOperatorReel(w http.ResponseWriter, r *http.Request) {
 		CoverSha256:     coverHash,
 		RightsReference: rights,
 		RightsConfirmed: true,
-		SortOrder:       int32(sortOrder),
+		SortOrder:       sortOrder,
 		StartsAt:        startsAt,
 		EndsAt:          endsAt,
 		Publish:         publish,
@@ -364,7 +434,7 @@ func (a Content) ReviewOperatorReel(w http.ResponseWriter, r *http.Request, id i
 		httpapi.WriteError(w, 400)
 		return
 	}
-	rev, okRev := httpapi.ParseStrictInt64(fields["expectedRevision"], 1, 2_000_000_000)
+	rev, okRev := httpapi.ParseStrictInt32(fields["expectedRevision"], 1, 2_000_000_000)
 	action, okAct := fields["action"].(string)
 	if !okRev || !okAct || !validReelReviewAction(action) {
 		httpapi.WriteError(w, 400)
@@ -392,12 +462,12 @@ func (a Content) ReviewOperatorReel(w http.ResponseWriter, r *http.Request, id i
 	}
 	var sortOrder pgtype.Int4
 	if rawSO, exists := fields["sortOrder"]; exists && rawSO != nil {
-		so, okSO := httpapi.ParseStrictInt64(rawSO, 0, 10000)
+		so, okSO := httpapi.ParseStrictInt32(rawSO, 0, 10000)
 		if !okSO {
 			httpapi.WriteError(w, 400)
 			return
 		}
-		sortOrder = pgtype.Int4{Int32: int32(so), Valid: true}
+		sortOrder = pgtype.Int4{Int32: so, Valid: true}
 	}
 	startsAt, okStart := parseOptionalTime(fields["startsAt"])
 	endsAt, okEnd := parseOptionalTime(fields["endsAt"])
@@ -408,7 +478,7 @@ func (a Content) ReviewOperatorReel(w http.ResponseWriter, r *http.Request, id i
 	raw, err := a.queries.OperatorReviewReel(r.Context(), queries.OperatorReviewReelParams{
 		Subject:          pgtype.UUID{Bytes: subject, Valid: true},
 		ReelID:           id,
-		ExpectedRevision: int32(rev),
+		ExpectedRevision: rev,
 		Action:           action,
 		Note:             note,
 		SortOrder:        sortOrder,

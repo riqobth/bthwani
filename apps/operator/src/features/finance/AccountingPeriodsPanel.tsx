@@ -4,6 +4,7 @@ import {
   ServiceError,
   type AccountingPeriod,
   type PeriodAdjustment,
+  type PostPeriodAdjustmentInput,
   type productClient,
   type Session,
   validLockAccountingPeriodInput,
@@ -11,7 +12,8 @@ import {
 } from "@bthwani/api-client";
 import { Alert, Button, Card, Input, Popconfirm, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useOperatorScopedAccess } from "../session/useOperatorScopedAccess";
 
 type OperatorClient = ReturnType<typeof productClient>;
 
@@ -30,6 +32,21 @@ function monthWindow(periodKey: string): { startsAt: string; endsAt: string } | 
   const startsAt = new Date(Date.UTC(y, m - 1, 1, 0, 0, 0)).toISOString();
   const endsAt = new Date(Date.UTC(y, m, 1, 0, 0, 0)).toISOString();
   return { startsAt, endsAt };
+}
+
+function adjustmentCheckpoint(client: OperatorClient, session: Session): string | null {
+  const scope = client.context(session);
+  return typeof scope === "string" && /^[a-f0-9]{64}$/.test(scope) ? `bthwani.accounting.adjustment.${scope}` : null;
+}
+
+async function clearAdjustmentCheckpoint(key: string, request: string): Promise<void> {
+  if (!navigator.locks) return;
+  await navigator.locks.request(key, () => {
+    const raw = localStorage.getItem(key);
+    if (!raw) return;
+    const saved: unknown = JSON.parse(raw);
+    if (validPostPeriodAdjustmentInput(saved) && saved.requestId === request) localStorage.removeItem(key);
+  });
 }
 
 function requestId(): string {
@@ -56,6 +73,37 @@ export function AccountingPeriodsPanel({
   const [creditAccountId, setCreditAccountId] = useState("");
   const [amountMinor, setAmountMinor] = useState("");
   const [adjReason, setAdjReason] = useState("");
+  const [pendingAdjustment, setPendingAdjustment] = useState<PostPeriodAdjustmentInput | null>(null);
+  const adjusting = useRef(false);
+  const { capture } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
+
+  useEffect(() => {
+    adjusting.current = false;
+    setBusy(false);
+    setPendingAdjustment(null);
+    setOrigEntryId("");
+    setDebitAccountId("");
+    setCreditAccountId("");
+    setAmountMinor("");
+    setAdjReason("");
+    try {
+      const key = adjustmentCheckpoint(client, session);
+      if (!key) return;
+      const raw = localStorage.getItem(key);
+      if (!raw) return;
+      const saved: unknown = JSON.parse(raw);
+      if (!validPostPeriodAdjustmentInput(saved)) throw new Error("Invalid adjustment checkpoint");
+      setPendingAdjustment(saved);
+      setOrigEntryId(String(saved.originalEntryId));
+      setDebitAccountId(String(saved.debitAccountId));
+      setCreditAccountId(String(saved.creditAccountId));
+      setAmountMinor(String(saved.amountMinor));
+      setAdjReason(saved.reason);
+      setNotice({ type: "warning", text: "توجد تسوية لم تتأكد نتيجتها. أعد التحقق منها قبل ترحيل تسوية أخرى." });
+    } catch {
+      setNotice({ type: "error", text: "تعذر استعادة بيانات التسوية المعلقة." });
+    }
+  }, [client, session]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -129,7 +177,9 @@ export function AccountingPeriodsPanel({
   }
 
   async function handleAdjust() {
-    const body = {
+    if (adjusting.current) return;
+    const current = capture();
+    const body = pendingAdjustment ?? {
       requestId: requestId(),
       originalEntryId: Number(origEntryId.trim()),
       debitAccountId: Number(debitAccountId.trim()),
@@ -141,10 +191,50 @@ export function AccountingPeriodsPanel({
       setNotice({ type: "warning", text: "تحقق من أرقام القيود والحسابات المختلفة والمبلغ والسبب." });
       return;
     }
+    const key = adjustmentCheckpoint(client, session);
+    if (!key || !navigator.locks) {
+      setNotice({ type: "error", text: "تعذر تأمين استعادة التسوية. لم يتم الترحيل." });
+      return;
+    }
+    adjusting.current = true;
+    let submission: PostPeriodAdjustmentInput;
+    try {
+      submission = await navigator.locks.request(key, () => {
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          const saved: unknown = JSON.parse(raw);
+          if (!validPostPeriodAdjustmentInput(saved)) throw new Error("Invalid adjustment checkpoint");
+          return saved;
+        }
+        localStorage.setItem(key, JSON.stringify(body));
+        return body;
+      });
+      if (!current()) return;
+      setPendingAdjustment(submission);
+      setOrigEntryId(String(submission.originalEntryId));
+      setDebitAccountId(String(submission.debitAccountId));
+      setCreditAccountId(String(submission.creditAccountId));
+      setAmountMinor(String(submission.amountMinor));
+      setAdjReason(submission.reason);
+      if (submission.requestId !== body.requestId) {
+        setNotice({ type: "warning", text: "توجد تسوية معلقة لهذا الحساب. تحقق من بياناتها وأعد المحاولة." });
+        adjusting.current = false;
+        return;
+      }
+    } catch {
+      if (current()) {
+        adjusting.current = false;
+        setNotice({ type: "error", text: "تعذر حفظ بيانات استعادة التسوية. لم يتم الترحيل." });
+      }
+      return;
+    }
     setBusy(true);
     setNotice(null);
     try {
-      await client.postOperatorPeriodAdjustment(session, body);
+      await client.postOperatorPeriodAdjustment(session, submission);
+      await clearAdjustmentCheckpoint(key, submission.requestId);
+      if (!current()) return;
+      setPendingAdjustment(null);
       setOrigEntryId("");
       setDebitAccountId("");
       setCreditAccountId("");
@@ -153,6 +243,12 @@ export function AccountingPeriodsPanel({
       setNotice({ type: "success", text: "تم ترحيل قيد التسوية في الفترة المفتوحة." });
       await load();
     } catch (err) {
+      if (!current()) return;
+      if (err instanceof ServiceError && [400, 404, 409, 422].includes(err.status)) {
+        await clearAdjustmentCheckpoint(key, submission.requestId);
+        if (!current()) return;
+        setPendingAdjustment(null);
+      }
       setNotice({
         type: "error",
         text:
@@ -163,7 +259,10 @@ export function AccountingPeriodsPanel({
               : "تعذّر ترحيل قيد التسوية.",
       });
     } finally {
-      setBusy(false);
+      if (current()) {
+        adjusting.current = false;
+        setBusy(false);
+      }
     }
   }
 
@@ -238,20 +337,20 @@ export function AccountingPeriodsPanel({
           scroll={{ x: "max-content" }}
           locale={{ emptyText: <Typography.Text type="secondary">لا توجد فترات محاسبية مقفلة بعد.</Typography.Text> }}
         />
-        <Typography.Title level={5} style={{ marginBottom: 0 }}>ترحيل قيد تسوية في الفترة المفتوحة</Typography.Title>
+        <Typography.Title level={2} style={{ marginBottom: 0 }}>ترحيل قيد تسوية في الفترة المفتوحة</Typography.Title>
         <Space wrap>
-          <Input aria-label="رقم القيد الأصلي المغلق" placeholder="القيد الأصلي" value={origEntryId} onChange={(e) => setOrigEntryId(e.target.value)} style={{ width: 130 }} />
-          <Input aria-label="رقم حساب المدين" placeholder="حساب المدين" value={debitAccountId} onChange={(e) => setDebitAccountId(e.target.value)} style={{ width: 130 }} />
-          <Input aria-label="رقم حساب الدائن" placeholder="حساب الدائن" value={creditAccountId} onChange={(e) => setCreditAccountId(e.target.value)} style={{ width: 130 }} />
-          <Input aria-label="مبلغ التسوية بالوحدة الصغرى" placeholder="المبلغ" value={amountMinor} onChange={(e) => setAmountMinor(e.target.value)} style={{ width: 120 }} />
-          <Input aria-label="سبب قيد التسوية" placeholder="سبب التسوية" value={adjReason} onChange={(e) => setAdjReason(e.target.value)} style={{ width: 220 }} />
+          <Input aria-label="رقم القيد الأصلي المغلق" placeholder="القيد الأصلي" value={origEntryId} disabled={!!pendingAdjustment} onChange={(e) => setOrigEntryId(e.target.value)} style={{ width: 130 }} />
+          <Input aria-label="رقم حساب المدين" placeholder="حساب المدين" value={debitAccountId} disabled={!!pendingAdjustment} onChange={(e) => setDebitAccountId(e.target.value)} style={{ width: 130 }} />
+          <Input aria-label="رقم حساب الدائن" placeholder="حساب الدائن" value={creditAccountId} disabled={!!pendingAdjustment} onChange={(e) => setCreditAccountId(e.target.value)} style={{ width: 130 }} />
+          <Input aria-label="مبلغ التسوية بالوحدة الصغرى" placeholder="المبلغ" value={amountMinor} disabled={!!pendingAdjustment} onChange={(e) => setAmountMinor(e.target.value)} style={{ width: 120 }} />
+          <Input aria-label="سبب قيد التسوية" placeholder="سبب التسوية" value={adjReason} disabled={!!pendingAdjustment} onChange={(e) => setAdjReason(e.target.value)} style={{ width: 220 }} />
           <Button
             type="primary"
             loading={busy}
-            disabled={!origEntryId.trim() || !debitAccountId.trim() || !creditAccountId.trim() || !amountMinor.trim() || !adjReason.trim()}
+            disabled={!pendingAdjustment && (!origEntryId.trim() || !debitAccountId.trim() || !creditAccountId.trim() || !amountMinor.trim() || !adjReason.trim())}
             onClick={() => void handleAdjust()}
           >
-            ترحيل التسوية
+            {pendingAdjustment ? "التحقق من التسوية المعلقة" : "ترحيل التسوية"}
           </Button>
         </Space>
         <Table<PeriodAdjustment>

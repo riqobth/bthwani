@@ -6,6 +6,7 @@ DECLARE
     op_person bigint := 909881;
     op_id bigint := 909881;
     non_op_subject uuid := '00000000-0000-4000-8000-000000902003';
+    request_id uuid := gen_random_uuid();
     sub_json jsonb;
     sub_id bigint;
     inv_id bigint;
@@ -28,25 +29,29 @@ BEGIN
     IF finance.list_service_subscriptions(non_op_subject, 10) <> '403'::jsonb THEN
         RAISE EXCEPTION 'expected 403 for non-operator list';
     END IF;
-    IF finance.create_service_subscription(non_op_subject, 'store', 902002, 'pro', 'Pro', 'YER', 10000, 7) <> '403'::jsonb THEN
+    IF finance.create_service_subscription(non_op_subject, gen_random_uuid(), 'store', 902002, 'pro', 'Pro', 'YER', 10000, 7) <> '403'::jsonb THEN
         RAISE EXCEPTION 'expected 403 for non-operator create';
     END IF;
 
     -- Validation checks.
-    IF finance.create_service_subscription(op_subject, 'store', 902002, 'BAD!', 'Pro', 'YER', 10000, 7) <> '400'::jsonb THEN
+    IF finance.create_service_subscription(op_subject, gen_random_uuid(), 'store', 902002, 'BAD!', 'Pro', 'YER', 10000, 7) <> '400'::jsonb THEN
         RAISE EXCEPTION 'expected 400 for invalid plan code';
     END IF;
-    IF finance.create_service_subscription(op_subject, 'store', 902002, 'pro', 'Pro', 'YER', 10000, 0) <> '400'::jsonb THEN
+    IF finance.create_service_subscription(op_subject, gen_random_uuid(), 'store', 902002, 'pro', 'Pro', 'YER', 10000, 0) <> '400'::jsonb THEN
         RAISE EXCEPTION 'expected 400 for grace days 0';
     END IF;
 
     -- Create subscription: entitlement active, invoice open.
-    sub_json := finance.create_service_subscription(op_subject, 'store', 902002, 'merchant_pro', 'باقة التاجر التجريبية', 'YER', 500000, 7);
+    sub_json := finance.create_service_subscription(op_subject, request_id, 'store', 902002, 'merchant_pro', 'باقة التاجر التجريبية', 'YER', 500000, 7);
     IF (sub_json->>'entitlementState') <> 'active'
        OR (sub_json->>'entitlementActive')::boolean IS NOT TRUE
        OR (sub_json->'invoices'->0->>'invoiceState') <> 'open' THEN
         RAISE EXCEPTION 'unexpected create result: %', sub_json;
     END IF;
+    res := finance.create_service_subscription(op_subject, request_id, 'store', 902002, 'merchant_pro', 'باقة التاجر التجريبية', 'YER', 500000, 7);
+    IF (res->>'id') IS DISTINCT FROM (sub_json->>'id') THEN RAISE EXCEPTION 'subscription replay failed'; END IF;
+    IF finance.create_service_subscription(op_subject, request_id, 'store', 902002, 'merchant_pro', 'باقة التاجر التجريبية', 'YER', 500001, 7)
+       IS DISTINCT FROM '409'::jsonb THEN RAISE EXCEPTION 'changed subscription replay accepted'; END IF;
     sub_id := (sub_json->>'id')::bigint;
     inv_id := (sub_json->'invoices'->0->>'id')::bigint;
 
@@ -79,7 +84,18 @@ BEGIN
     END IF;
 
     -- Second subscription: simulate elapsed grace period and confirm suspension succeeds.
-    sub_json := finance.create_service_subscription(op_subject, 'customer', 902001, 'delivery_pass', 'باقة توصيل تجريبية', 'YER', 100000, 3);
+    sub_json := finance.create_service_subscription(op_subject, gen_random_uuid(), 'customer', 902001, 'delivery_pass', 'باقة توصيل تجريبية', 'YER', 100000, 3);
+    res := finance.list_service_subscriptions(op_subject, 1);
+    IF (res->0->>'id')::bigint IS DISTINCT FROM (sub_json->>'id')::bigint THEN
+        RAISE EXCEPTION 'expected newest subscription on first page';
+    END IF;
+    res := finance.list_service_subscriptions(op_subject, 1, (sub_json->>'id')::bigint);
+    IF jsonb_array_length(res) IS DISTINCT FROM 1 OR (res->0->>'id')::bigint >= (sub_json->>'id')::bigint THEN
+        RAISE EXCEPTION 'expected older subscription on next page';
+    END IF;
+    IF finance.list_service_subscriptions(op_subject, 1, 0) IS DISTINCT FROM '400'::jsonb THEN
+        RAISE EXCEPTION 'expected invalid cursor rejection';
+    END IF;
     sub_id := (sub_json->>'id')::bigint;
     inv_id := (sub_json->'invoices'->0->>'id')::bigint;
     res := finance.mark_subscription_invoice_past_due(op_subject, inv_id, 'انتهت محاولة التجديد');

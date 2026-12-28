@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Card, Form, Input, InputNumber, Modal, Select, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   formatMoney,
   type ServiceSubscription,
+  type CreateServiceSubscriptionInput,
   ServiceError,
   type Session,
   type SubscriptionInvoice,
@@ -19,6 +20,34 @@ interface SubscriptionEntitlementsPanelProps {
   session: Session;
   onUnauthorized: () => void;
   onForbidden: () => void;
+}
+
+function readPendingSubscription(key: string): CreateServiceSubscriptionInput | null {
+  const raw = localStorage.getItem(key);
+  if (!raw) return null;
+  const value: unknown = JSON.parse(raw);
+  if (!value || typeof value !== 'object') throw new Error('Invalid subscription checkpoint');
+  const body = value as CreateServiceSubscriptionInput;
+  if (!readValidSubscription(body)) throw new Error('Invalid subscription checkpoint');
+  return body;
+}
+
+function readValidSubscription(body: CreateServiceSubscriptionInput): boolean {
+  if (typeof body.requestId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(body.requestId) ||
+    (body.subscriberKind !== 'store' && body.subscriberKind !== 'customer') ||
+    !Number.isSafeInteger(body.subscriberId) || body.subscriberId < 1 ||
+    typeof body.planCode !== 'string' || !/^[a-z0-9][a-z0-9_-]{1,63}$/.test(body.planCode) ||
+    typeof body.planLabel !== 'string' || body.planLabel.trim() !== body.planLabel || body.planLabel.length < 2 ||
+    body.planLabel.length > 120 || Array.from(body.planLabel).some(char => {
+      const code = char.charCodeAt(0);
+      return code < 32 || code === 127;
+    }) ||
+    typeof body.currency !== 'string' || !/^[A-Z]{3}$/.test(body.currency) ||
+    !Number.isSafeInteger(body.priceMinor) || body.priceMinor < 0 ||
+    (body.gracePeriodDays !== undefined && (!Number.isInteger(body.gracePeriodDays) || body.gracePeriodDays < 1 || body.gracePeriodDays > 60))) {
+    return false;
+  }
+  return true;
 }
 
 const entitlementTagColor: Record<ServiceSubscription['entitlementState'], string> = {
@@ -55,15 +84,34 @@ export function SubscriptionEntitlementsPanel({
   onUnauthorized,
   onForbidden,
 }: SubscriptionEntitlementsPanelProps) {
-  const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
+  const { handle: handleScopedError, capture } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [rows, setRows] = useState<ServiceSubscription[]>([]);
   const [loading, setLoading] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const readGeneration = useRef(0);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ type: 'success' | 'error' | 'warning'; text: string } | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [pending, setPending] = useState<CreateServiceSubscriptionInput | null>(null);
+  const submitting = useRef(false);
+  const scope = client.context(session);
+  const checkpointKey = typeof scope === 'string' && /^[a-f0-9]{64}$/.test(scope)
+    ? `bthwani.finance.subscription.create.${scope}` : null;
   const [pastDueInvoice, setPastDueInvoice] = useState<SubscriptionInvoice | null>(null);
   const [failureReason, setFailureReason] = useState('');
   const [form] = Form.useForm();
+
+  useEffect(() => {
+    submitting.current = false;
+    setBusyKey(null);
+    setPending(null);
+    if (!checkpointKey) return;
+    try {
+      setPending(readPendingSubscription(checkpointKey));
+    } catch {
+      setNotice({ type: 'error', text: 'تعذر استعادة بيانات إنشاء الاشتراك المعلق.' });
+    }
+  }, [checkpointKey]);
 
   const handleError = useCallback(
     (err: unknown, fallback: string) => {
@@ -91,44 +139,120 @@ export function SubscriptionEntitlementsPanel({
   );
 
   const load = useCallback(async () => {
+    const generation = ++readGeneration.current;
     setLoading(true);
+    setHasMore(false);
     try {
       const data = await client.listServiceSubscriptions(session, 30);
+      if (generation !== readGeneration.current) return;
       setRows(data);
+      setHasMore(data.length === 30);
     } catch (err) {
-      handleError(err, 'تعذّر تحميل الاشتراكات.');
+      if (generation === readGeneration.current) handleError(err, 'تعذّر تحميل الاشتراكات.');
     } finally {
-      setLoading(false);
+      if (generation === readGeneration.current) setLoading(false);
     }
   }, [client, session, handleError]);
 
   useEffect(() => {
     void load();
+    return () => { readGeneration.current++; };
   }, [load]);
 
-  const handleCreate = async () => {
-    const values = await form.validateFields();
+  const loadMore = async () => {
+    const before = rows.at(-1)?.id;
+    if (!before || loading) return;
+    const generation = ++readGeneration.current;
+    setLoading(true);
+    try {
+      const data = await client.listServiceSubscriptions(session, 30, before);
+      if (generation !== readGeneration.current) return;
+      setRows(previous => [...previous, ...data]);
+      setHasMore(data.length === 30);
+    } catch (err) {
+      if (generation === readGeneration.current) handleError(err, 'تعذّر تحميل المزيد من الاشتراكات.');
+    } finally {
+      if (generation === readGeneration.current) setLoading(false);
+    }
+  };
+
+  const submitSubscription = async (body: CreateServiceSubscriptionInput) => {
+    if (submitting.current) return;
+    if (!readValidSubscription(body)) {
+      setNotice({ type: 'warning', text: 'تحقق من بيانات الاشتراك والمبالغ قبل الإرسال.' });
+      return;
+    }
+    const current = capture();
+    if (!checkpointKey || !navigator.locks) {
+      setNotice({ type: 'error', text: 'تعذر تأمين استعادة إنشاء الاشتراك. لم يتم الإرسال.' });
+      return;
+    }
+    submitting.current = true;
     setBusyKey('create');
     setNotice(null);
+    let submission: CreateServiceSubscriptionInput;
     try {
-      await client.createServiceSubscription(session, {
-        subscriberKind: values.subscriberKind,
-        subscriberId: Number(values.subscriberId),
-        planCode: String(values.planCode).trim(),
-        planLabel: String(values.planLabel).trim(),
-        currency: String(values.currency),
-        priceMinor: Number(values.priceMinor),
-        gracePeriodDays: Number(values.gracePeriodDays ?? 7),
+      submission = await navigator.locks.request(checkpointKey, () => {
+        const saved = readPendingSubscription(checkpointKey);
+        if (saved) return saved;
+        localStorage.setItem(checkpointKey, JSON.stringify(body));
+        return body;
       });
+      if (!current()) return;
+      setPending(submission);
+      if (submission.requestId !== body.requestId) {
+        setNotice({ type: 'warning', text: 'توجد محاولة إنشاء معلقة. تحقق منها قبل إنشاء اشتراك آخر.' });
+        return;
+      }
+      await client.createServiceSubscription(session, submission);
+      await navigator.locks.request(checkpointKey, () => {
+        if (readPendingSubscription(checkpointKey)?.requestId === submission.requestId) localStorage.removeItem(checkpointKey);
+      });
+      if (!current()) return;
+      setPending(null);
       setCreateOpen(false);
       form.resetFields();
       setNotice({ type: 'success', text: 'تم إنشاء الاشتراك التجريبي مع فاتورة مستقلة.' });
       await load();
     } catch (err) {
-      handleError(err, 'تعذّر إنشاء الاشتراك.');
+      if (!current()) return;
+      if (err instanceof ServiceError && [400, 404, 409].includes(err.status)) {
+        try {
+          await navigator.locks.request(checkpointKey, () => {
+            if (readPendingSubscription(checkpointKey)?.requestId === body.requestId) localStorage.removeItem(checkpointKey);
+          });
+          setPending(null);
+        } catch {
+          setNotice({ type: 'warning', text: 'تعذر تحديث بيانات الاستعادة.' });
+        }
+        handleError(err, 'تعذّر إنشاء الاشتراك.');
+      } else {
+        handleError(err, 'لم تتأكد نتيجة إنشاء الاشتراك. تحقق من المحاولة المعلقة.');
+      }
     } finally {
-      setBusyKey(null);
+      if (current()) {
+        submitting.current = false;
+        setBusyKey(null);
+      }
     }
+  };
+
+  const handleCreate = async () => {
+    const values = await form.validateFields();
+    if (!globalThis.crypto?.randomUUID) {
+      setNotice({ type: 'error', text: 'تعذر إنشاء معرف آمن للمحاولة.' });
+      return;
+    }
+    await submitSubscription({
+      requestId: crypto.randomUUID(),
+      subscriberKind: values.subscriberKind,
+      subscriberId: Number(values.subscriberId),
+      planCode: String(values.planCode).trim(),
+      planLabel: String(values.planLabel).trim(),
+      currency: String(values.currency),
+      priceMinor: Number(values.priceMinor),
+      gracePeriodDays: Number(values.gracePeriodDays ?? 7),
+    });
   };
 
   const handleMarkPastDue = async () => {
@@ -285,6 +409,11 @@ export function SubscriptionEntitlementsPanel({
           description="تأخر الفاتورة لا يقطع الاستحقاق فورًا؛ تنتقل الخدمة إلى مهلة معلنة ويبقى الاستحقاق نشطًا حتى انتهائها. لا تؤثر هذه السجلات على قيود الدفتر التجاري."
         />
         {notice ? <Alert type={notice.type} showIcon title={notice.text} closable onClose={() => setNotice(null)} /> : null}
+        {pending ? <Alert type="warning" showIcon title="توجد محاولة إنشاء اشتراك لم تتأكد نتيجتها"
+          description={<Space wrap>
+            <Typography.Text>{pending.planLabel} · {pending.subscriberKind === 'store' ? 'متجر' : 'عميل'} #{pending.subscriberId}</Typography.Text>
+            <Button loading={busyKey === 'create'} onClick={() => void submitSubscription(pending)}>التحقق من محاولة الإنشاء</Button>
+          </Space>} /> : null}
         <Table<ServiceSubscription>
           rowKey="id"
           columns={columns}
@@ -294,6 +423,7 @@ export function SubscriptionEntitlementsPanel({
           scroll={{ x: 'max-content' }}
           locale={{ emptyText: <Typography.Text type="secondary">لا توجد اشتراكات مسجلة.</Typography.Text> }}
         />
+        {hasMore ? <Button loading={loading} onClick={() => void loadMore()}>تحميل المزيد من الاشتراكات</Button> : null}
       </Space>
 
       <Modal

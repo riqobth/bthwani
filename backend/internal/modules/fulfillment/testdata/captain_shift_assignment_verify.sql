@@ -21,7 +21,8 @@ BEGIN
  BEGIN
   UPDATE mobility.rides SET captain_person_id=917002,status='assigned',fare_minor=30000,fare_currency='YER' WHERE id=ride;
   RAISE EXCEPTION 'ride assigned outside shift';
- EXCEPTION WHEN serialization_failure THEN NULL;
+ EXCEPTION WHEN serialization_failure THEN
+  IF SQLERRM <> 'Captain is outside the active shift' THEN RAISE; END IF;
  END;
  IF fulfillment.transition_captain_shift('00000000-0000-4000-8000-000000917002',(shift->>'id')::bigint,1,'start') <> '409'::jsonb THEN
   RAISE EXCEPTION 'future shift started'; END IF;

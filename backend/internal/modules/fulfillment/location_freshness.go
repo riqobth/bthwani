@@ -1,8 +1,10 @@
 package fulfillment
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"math"
 	"net/http"
 
@@ -138,30 +140,40 @@ func (a Fulfillment) ListStaleCaptains(w http.ResponseWriter, r *http.Request, p
 	writeFreshnessResult[[]httpapi.CaptainFreshnessStatus](w, raw, err)
 }
 
+// An optional body may arrive with an unknown length when chunked.
+func staleEvaluationThreshold(r *http.Request) (int32, bool) {
+	if r.Body == nil {
+		return 15, true
+	}
+	raw, err := io.ReadAll(io.LimitReader(r.Body, 257))
+	if err != nil || len(raw) > 256 {
+		return 0, false
+	}
+	if len(raw) == 0 {
+		return 15, true
+	}
+	if !httpapi.ValidJSONContentType(r) {
+		return 0, false
+	}
+	fields, valid := httpapi.DecodeObjectFieldsWithOptional(bytes.NewReader(raw), 256, nil, []string{"thresholdMinutes"})
+	if !valid {
+		return 0, false
+	}
+	if value, exists := fields["thresholdMinutes"]; exists {
+		return httpapi.ParseStrictInt32(value, 1, 120)
+	}
+	return 15, true
+}
+
 func (a Fulfillment) EvaluateStaleCaptains(w http.ResponseWriter, r *http.Request) {
 	subject, ok := a.requireOperator(w, r)
 	if !ok {
 		return
 	}
-	threshold := int32(15)
-	if r.ContentLength > 0 {
-		if !httpapi.ValidJSONContentType(r) {
-			httpapi.WriteError(w, 400)
-			return
-		}
-		fields, valid := httpapi.DecodeObjectFieldsWithOptional(r.Body, 256, nil, []string{"thresholdMinutes"})
-		if !valid {
-			httpapi.WriteError(w, 400)
-			return
-		}
-		if rawT, exists := fields["thresholdMinutes"]; exists {
-			t, okT := httpapi.ParseStrictInt32(rawT, 1, 120)
-			if !okT {
-				httpapi.WriteError(w, 400)
-				return
-			}
-			threshold = t
-		}
+	threshold, valid := staleEvaluationThreshold(r)
+	if !valid {
+		httpapi.WriteError(w, 400)
+		return
 	}
 	raw, err := a.queries.EvaluateStaleCaptains(r.Context(), queries.EvaluateStaleCaptainsParams{
 		Subject:          pgtype.UUID{Bytes: subject, Valid: true},

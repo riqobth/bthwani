@@ -12,7 +12,8 @@ SELECT content.get_published_reel_media(
 SELECT content.operator_list_reels(
     sqlc.arg(subject)::uuid,
     sqlc.narg(status)::text,
-    sqlc.arg(limit_count)::integer
+    sqlc.arg(limit_count)::integer,
+    sqlc.narg(before_id)::bigint
 )::jsonb AS result;
 
 -- name: OperatorGetReelMedia :one

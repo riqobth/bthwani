@@ -53726,6 +53726,7 @@ export interface operations {
     ListServiceSubscriptions: {
         parameters: {
             query?: {
+                before?: number;
                 limit?: number;
             };
             header?: never;
@@ -53796,6 +53797,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
                     /** @enum {string} */
                     subscriberKind: "store" | "customer";
                     /** Format: int64 */
@@ -53849,6 +53852,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+            /** @description Request identifier was used for a different subscription */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Service unavailable */
             503: {
@@ -56235,6 +56245,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: components["schemas"]["DiscoveryReelStatus"];
+                before?: number;
                 limit?: number;
             };
             header?: never;

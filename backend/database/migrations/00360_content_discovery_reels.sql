@@ -7,6 +7,7 @@
 CREATE TABLE content.discovery_reels (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     request_id uuid NOT NULL UNIQUE,
+    creation_options jsonb NOT NULL DEFAULT '{}'::jsonb,
     origin text NOT NULL CHECK (origin IN ('operator', 'merchant')),
     store_id bigint NOT NULL REFERENCES merchants.stores(id),
     target_type text NOT NULL CHECK (target_type IN ('store', 'product', 'offer')),
@@ -180,7 +181,7 @@ REVOKE ALL ON FUNCTION content.get_published_reel_media(p_reel_id bigint, p_kind
 GRANT ALL ON FUNCTION content.get_published_reel_media(p_reel_id bigint, p_kind text, p_sha256 text) TO scope_runtime;
 
 -- +goose StatementBegin
-CREATE FUNCTION content.operator_list_reels(subject uuid, p_status text DEFAULT NULL, p_limit integer DEFAULT 50) RETURNS jsonb
+CREATE FUNCTION content.operator_list_reels(subject uuid, p_status text DEFAULT NULL, p_limit integer DEFAULT 50, p_before bigint DEFAULT NULL) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
@@ -195,24 +196,26 @@ BEGIN
     FOR SHARE OF l, o;
     IF NOT FOUND THEN RETURN '403'::jsonb; END IF;
 
+    IF p_before IS NOT NULL AND p_before < 1 THEN RETURN '400'::jsonb; END IF;
+
     IF p_status IS NOT NULL AND p_status NOT IN ('draft', 'pending_review', 'published', 'rejected', 'taken_down') THEN
         RETURN '400'::jsonb;
     END IF;
 
     RETURN coalesce((
-        SELECT jsonb_agg(content.discovery_reel_json(r, true) ORDER BY (r.status = 'pending_review') DESC, r.sort_order ASC, r.id DESC)
+        SELECT jsonb_agg(content.discovery_reel_json(r, true) ORDER BY r.id DESC)
         FROM (
             SELECT * FROM content.discovery_reels
-            WHERE (p_status IS NULL OR status = p_status)
-            ORDER BY (status = 'pending_review') DESC, sort_order ASC, id DESC
+            WHERE (p_status IS NULL OR status = p_status) AND (p_before IS NULL OR id < p_before)
+            ORDER BY id DESC
             LIMIT lim
         ) r
     ), '[]'::jsonb);
 END;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION content.operator_list_reels(subject uuid, p_status text, p_limit integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION content.operator_list_reels(subject uuid, p_status text, p_limit integer) TO scope_runtime;
+REVOKE ALL ON FUNCTION content.operator_list_reels(subject uuid, p_status text, p_limit integer, p_before bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION content.operator_list_reels(subject uuid, p_status text, p_limit integer, p_before bigint) TO scope_runtime;
 
 -- +goose StatementBegin
 CREATE FUNCTION content.operator_get_reel_media(subject uuid, p_reel_id bigint, p_kind text, p_sha256 text) RETURNS bytea
@@ -256,6 +259,8 @@ DECLARE
     v_desc text := NULLIF(btrim(coalesce(p_description, '')), '');
     v_rights text := btrim(coalesce(p_rights_reference, ''));
     v_sort integer := coalesce(p_sort_order, 100);
+    v_options jsonb := jsonb_build_object('sortOrder', v_sort, 'startsAt', extract(epoch FROM p_starts_at),
+        'endsAt', extract(epoch FROM p_ends_at), 'publish', coalesce(p_publish, false));
     existing content.discovery_reels%ROWTYPE;
     created content.discovery_reels%ROWTYPE;
     now_ts timestamp with time zone := clock_timestamp();
@@ -290,10 +295,15 @@ BEGIN
     IF FOUND THEN
         IF existing.origin = 'operator'
            AND existing.store_id = p_store_id
+           AND existing.submitted_by_person_id = actor
            AND existing.target_type = p_target_type
            AND existing.target_id = p_target_id
            AND existing.title = v_title
-           AND existing.video_sha256 = p_video_sha256 THEN
+           AND existing.description IS NOT DISTINCT FROM v_desc
+           AND existing.video_sha256 = p_video_sha256
+           AND existing.cover_sha256 IS NOT DISTINCT FROM p_cover_sha256
+           AND existing.rights_reference = v_rights
+           AND existing.creation_options = v_options THEN
             RETURN content.discovery_reel_json(existing, true);
         END IF;
         RETURN '409'::jsonb;
@@ -308,14 +318,14 @@ BEGIN
     END IF;
 
     INSERT INTO content.discovery_reels (
-        request_id, origin, store_id, target_type, target_id,
+        request_id, creation_options, origin, store_id, target_type, target_id,
         title, description, video_data, video_sha256,
         cover_image, cover_sha256, rights_reference, rights_confirmed,
         status, sort_order, starts_at, ends_at,
         submitted_by_person_id, reviewed_by_person_id, reviewed_at,
         created_at, updated_at
     ) VALUES (
-        p_request_id, 'operator', p_store_id, p_target_type, p_target_id,
+        p_request_id, v_options, 'operator', p_store_id, p_target_type, p_target_id,
         v_title, v_desc, p_video_data, p_video_sha256,
         p_cover_image, p_cover_sha256, v_rights, true,
         CASE WHEN coalesce(p_publish, false) THEN 'published' ELSE 'draft' END,
@@ -476,10 +486,28 @@ BEGIN
         IF existing.origin = 'merchant'
            AND existing.store_id = p_store_id
            AND existing.submitted_by_person_id = actor
+           AND existing.target_type = p_target_type
+           AND existing.target_id = p_target_id
            AND existing.title = v_title
-           AND existing.video_sha256 = p_video_sha256 THEN
+           AND existing.description IS NOT DISTINCT FROM v_desc
+           AND existing.video_sha256 = p_video_sha256
+           AND existing.cover_sha256 IS NOT DISTINCT FROM p_cover_sha256
+           AND existing.rights_reference = v_rights THEN
             RETURN content.discovery_reel_json(existing, true);
         END IF;
+        RETURN '409'::jsonb;
+    END IF;
+
+    -- A pending submission must already refer to this merchant's own Store.
+    -- Publication separately checks current availability and Store visibility.
+    IF (p_target_type = 'offer' AND NOT EXISTS (
+            SELECT FROM catalog.store_items i WHERE i.id = p_target_id AND i.store_id = p_store_id
+        )) OR (p_target_type = 'product' AND NOT EXISTS (
+            SELECT FROM catalog.store_items i
+            JOIN catalog.store_skus sk ON sk.id = i.sku_id AND sk.store_id = i.store_id
+            JOIN catalog.variants v ON v.id = sk.variant_id
+            WHERE v.product_id = p_target_id AND i.store_id = p_store_id
+        )) THEN
         RETURN '409'::jsonb;
     END IF;
 
@@ -509,7 +537,7 @@ DROP FUNCTION IF EXISTS content.merchant_list_store_reels(uuid, bigint);
 DROP FUNCTION IF EXISTS content.operator_review_reel(uuid, bigint, integer, text, text, integer, timestamp with time zone, timestamp with time zone);
 DROP FUNCTION IF EXISTS content.operator_create_reel(uuid, uuid, bigint, text, bigint, text, text, bytea, text, bytea, text, text, boolean, integer, timestamp with time zone, timestamp with time zone, boolean);
 DROP FUNCTION IF EXISTS content.operator_get_reel_media(uuid, bigint, text, text);
-DROP FUNCTION IF EXISTS content.operator_list_reels(uuid, text, integer);
+DROP FUNCTION IF EXISTS content.operator_list_reels(uuid, text, integer, bigint);
 DROP FUNCTION IF EXISTS content.get_published_reel_media(bigint, text, text);
 DROP FUNCTION IF EXISTS content.list_published_reels(integer);
 DROP FUNCTION IF EXISTS content.discovery_reel_json(content.discovery_reels, boolean);

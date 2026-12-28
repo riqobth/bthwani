@@ -354,12 +354,14 @@ SELECT finance.acknowledge_provider_reconciliation_discrepancy(
 -- name: ListServiceSubscriptions :one
 SELECT finance.list_service_subscriptions(
     sqlc.arg(subject)::uuid,
-    sqlc.arg(limit_count)::integer
+    sqlc.arg(limit_count)::integer,
+    sqlc.narg(before_id)::bigint
 )::jsonb AS result;
 
 -- name: CreateServiceSubscription :one
 SELECT finance.create_service_subscription(
     sqlc.arg(subject)::uuid,
+    sqlc.arg(request_id)::uuid,
     sqlc.arg(subscriber_kind)::text,
     sqlc.arg(subscriber_id)::bigint,
     sqlc.arg(plan_code)::text,

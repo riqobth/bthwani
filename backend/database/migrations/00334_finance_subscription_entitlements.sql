@@ -10,6 +10,7 @@ SET LOCAL check_function_bodies = off;
 
 CREATE TABLE finance.service_subscriptions (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    request_id uuid NOT NULL UNIQUE,
     subscriber_kind text NOT NULL CHECK (subscriber_kind IN ('store', 'customer')),
     subscriber_id bigint NOT NULL CHECK (subscriber_id > 0),
     plan_code text NOT NULL CHECK (
@@ -141,7 +142,7 @@ $$;
 REVOKE ALL ON FUNCTION finance.service_subscription_json(s finance.service_subscriptions) FROM PUBLIC;
 
 -- +goose StatementBegin
-CREATE FUNCTION finance.list_service_subscriptions(subject uuid, p_limit integer DEFAULT 30) RETURNS jsonb
+CREATE FUNCTION finance.list_service_subscriptions(subject uuid, p_limit integer DEFAULT 30, p_before bigint DEFAULT NULL) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
@@ -156,10 +157,13 @@ BEGIN
     FOR SHARE OF l, o;
     IF NOT FOUND THEN RETURN '403'::jsonb; END IF;
 
+    IF p_before IS NOT NULL AND p_before < 1 THEN RETURN '400'::jsonb; END IF;
+
     RETURN coalesce((
         SELECT jsonb_agg(finance.service_subscription_json(s) ORDER BY s.id DESC)
         FROM (
             SELECT * FROM finance.service_subscriptions
+            WHERE p_before IS NULL OR id < p_before
             ORDER BY id DESC
             LIMIT lim
         ) s
@@ -167,11 +171,11 @@ BEGIN
 END;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION finance.list_service_subscriptions(subject uuid, p_limit integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION finance.list_service_subscriptions(subject uuid, p_limit integer) TO scope_runtime;
+REVOKE ALL ON FUNCTION finance.list_service_subscriptions(subject uuid, p_limit integer, p_before bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION finance.list_service_subscriptions(subject uuid, p_limit integer, p_before bigint) TO scope_runtime;
 
 -- +goose StatementBegin
-CREATE FUNCTION finance.create_service_subscription(subject uuid, p_subscriber_kind text, p_subscriber_id bigint, p_plan_code text, p_plan_label text, p_currency text, p_price_minor bigint, p_grace_period_days integer DEFAULT 7) RETURNS jsonb
+CREATE FUNCTION finance.create_service_subscription(subject uuid, p_request_id uuid, p_subscriber_kind text, p_subscriber_id bigint, p_plan_code text, p_plan_label text, p_currency text, p_price_minor bigint, p_grace_period_days integer DEFAULT 7) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
@@ -190,7 +194,7 @@ BEGIN
     FOR SHARE OF l, o;
     IF NOT FOUND THEN RETURN '403'::jsonb; END IF;
 
-    IF p_subscriber_kind NOT IN ('store', 'customer')
+    IF p_request_id IS NULL OR p_subscriber_kind IS NULL OR p_subscriber_kind NOT IN ('store', 'customer')
        OR p_subscriber_id IS NULL OR p_subscriber_id < 1
        OR char_length(norm_code) NOT BETWEEN 2 AND 64
        OR norm_code !~ '^[a-z0-9][a-z0-9_-]*$'
@@ -202,13 +206,24 @@ BEGIN
         RETURN '400'::jsonb;
     END IF;
 
+    PERFORM pg_advisory_xact_lock(hashtextextended('finance.service_subscription:' || p_request_id::text, 0));
+    SELECT * INTO s FROM finance.service_subscriptions WHERE request_id = p_request_id;
+    IF FOUND THEN
+        IF s.created_by = actor AND s.subscriber_kind = p_subscriber_kind AND s.subscriber_id = p_subscriber_id
+           AND s.plan_code = norm_code AND s.plan_label = norm_label AND s.currency = p_currency
+           AND s.price_minor = p_price_minor AND s.grace_period_days = grace_days THEN
+            RETURN finance.service_subscription_json(s);
+        END IF;
+        RETURN '409'::jsonb;
+    END IF;
+
     INSERT INTO finance.service_subscriptions (
-        subscriber_kind, subscriber_id, plan_code, plan_label,
+        request_id, subscriber_kind, subscriber_id, plan_code, plan_label,
         currency, price_minor, entitlement_state, grace_period_days,
         current_period_start, current_period_end, grace_ends_at,
         revision, created_by, created_at, updated_at
     ) VALUES (
-        p_subscriber_kind, p_subscriber_id, norm_code, norm_label,
+        p_request_id, p_subscriber_kind, p_subscriber_id, norm_code, norm_label,
         p_currency, p_price_minor, 'active', grace_days,
         now_ts, now_ts + interval '30 days', NULL,
         1, actor, now_ts, now_ts
@@ -227,8 +242,8 @@ BEGIN
 END;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION finance.create_service_subscription(subject uuid, p_subscriber_kind text, p_subscriber_id bigint, p_plan_code text, p_plan_label text, p_currency text, p_price_minor bigint, p_grace_period_days integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION finance.create_service_subscription(subject uuid, p_subscriber_kind text, p_subscriber_id bigint, p_plan_code text, p_plan_label text, p_currency text, p_price_minor bigint, p_grace_period_days integer) TO scope_runtime;
+REVOKE ALL ON FUNCTION finance.create_service_subscription(subject uuid, p_request_id uuid, p_subscriber_kind text, p_subscriber_id bigint, p_plan_code text, p_plan_label text, p_currency text, p_price_minor bigint, p_grace_period_days integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION finance.create_service_subscription(subject uuid, p_request_id uuid, p_subscriber_kind text, p_subscriber_id bigint, p_plan_code text, p_plan_label text, p_currency text, p_price_minor bigint, p_grace_period_days integer) TO scope_runtime;
 
 -- +goose StatementBegin
 CREATE FUNCTION finance.mark_subscription_invoice_past_due(subject uuid, p_invoice_id bigint, p_failure_reason text) RETURNS jsonb

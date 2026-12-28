@@ -54,8 +54,11 @@ BEGIN
 
     -- Operator list includes the excluded captain and does NOT expose raw coordinates.
     list_res := fulfillment.list_stale_captains(op_subject, 15);
-    IF list_res::text LIKE '%lastHeartbeatLat%' OR list_res::text LIKE '%lastHeartbeatLng%' THEN
-        RAISE EXCEPTION 'operator stale list must not expose raw coordinates';
+    IF jsonb_typeof(list_res) IS DISTINCT FROM 'array'
+       OR NOT EXISTS (SELECT FROM jsonb_array_elements(list_res) e
+                      WHERE e->>'captainId' = cap_person::text AND e->>'staleLocationExcluded' = 'true')
+       OR list_res::text LIKE '%lastHeartbeatLat%' OR list_res::text LIKE '%lastHeartbeatLng%' THEN
+        RAISE EXCEPTION 'operator stale list must include the excluded captain without raw coordinates';
     END IF;
 
     -- Captain sends fresh heartbeat -> immediately clears stale exclusion and alert!

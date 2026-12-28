@@ -128,12 +128,12 @@ func (a Inventory) SetStoreItemReorderThreshold(w http.ResponseWriter, r *http.R
 	var input httpapi.SetReorderThresholdInput
 	input.Revision, input.Unit = revisionText, unit
 	if fields["threshold"] != nil {
-		n, valid := httpapi.ParseStrictInt64(fields["threshold"], 1, math.MaxInt32)
+		n, valid := httpapi.ParseStrictInt32(fields["threshold"], 1, math.MaxInt32)
 		if !valid {
 			httpapi.WriteError(w, 400)
 			return
 		}
-		value := int32(n)
+		value := n
 		threshold = pgtype.Int4{Int32: value, Valid: true}
 		input.Threshold = &value
 	}

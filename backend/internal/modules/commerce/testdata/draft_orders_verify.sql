@@ -60,6 +60,16 @@ BEGIN
         RAISE EXCEPTION 'Unexpected review link payload: %', res;
     END IF;
 
+    -- A changed price must not create an order or reserve stock.
+    UPDATE catalog.store_items SET price_minor = price_minor + 1 WHERE id = 902002;
+    confirm_conflict := commerce.confirm_draft_order(customer, draft_tok,
+        '00000000-0000-4000-8000-000000916100', 'pickup', NULL, NULL, NULL, NULL);
+    IF confirm_conflict IS DISTINCT FROM '409'::jsonb
+       OR (SELECT count(*) FROM commerce.orders) IS DISTINCT FROM orders_before
+       OR (SELECT available_qty FROM inventory.stock WHERE id = (SELECT stock_id FROM catalog.store_items WHERE id = 902002)) IS DISTINCT FROM stock_before
+    THEN RAISE EXCEPTION 'Changed draft price was accepted or changed stock: %', confirm_conflict; END IF;
+    UPDATE catalog.store_items SET price_minor = price_minor - 1 WHERE id = 902002;
+
     -- Confirm draft order as Customer -> creates real order via canonical create_order_with_coupon
     confirm_res := commerce.confirm_draft_order(
         customer, draft_tok,
@@ -74,7 +84,7 @@ BEGIN
         customer, draft_tok,
         '00000000-0000-4000-8000-000000916101', 'pickup', NULL, NULL, NULL, NULL
     );
-    IF confirm_replay->>'orderId' <> confirm_res->>'orderId' THEN
+    IF confirm_replay->>'orderId' IS DISTINCT FROM confirm_res->>'orderId' THEN
         RAISE EXCEPTION 'Expected idempotent replay orderId %, got %', confirm_res->>'orderId', confirm_replay->>'orderId';
     END IF;
 

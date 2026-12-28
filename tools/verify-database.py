@@ -433,6 +433,7 @@ def main():
             sql((ROOT / "backend/internal/modules/commerce/testdata/draft_orders_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/subscription_entitlements_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_location_freshness_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/fulfillment/testdata/vehicle_registry_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_shifts_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/dispatch_radius_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/mobility/testdata/ride_fare_estimate_verify.sql").read_text(), "refund_check")
@@ -546,9 +547,23 @@ def main():
                 "INSERT INTO identity.people(id) VALUES (909881) ON CONFLICT (id) DO NOTHING;"
                 "INSERT INTO identity.identity_links(provider_subject, person_id) VALUES ('00000000-0000-4000-8000-000000909881', 909881) ON CONFLICT (provider_subject) DO NOTHING;"
                 "INSERT INTO operators.operators(id, person_id, state) VALUES (909881, 909881, 'active') ON CONFLICT (id) DO NOTHING;"
-                "SELECT finance.create_service_subscription('00000000-0000-4000-8000-000000909881', 'store', 902002, 'race_plan', 'باقة سباق', 'YER', 100000, 7)::text;",
+                "SELECT finance.create_service_subscription('00000000-0000-4000-8000-000000909881', gen_random_uuid(), 'store', 902002, 'race_plan', 'باقة سباق', 'YER', 100000, 7)::text;",
                 "sub_check",
             ))
+            create_sub_barrier = Barrier(2)
+            def retry_subscription_creation(_):
+                create_sub_barrier.wait(timeout=15)
+                return json.loads(sql(
+                    "SET ROLE scope_runtime; SELECT finance.create_service_subscription("
+                    "'00000000-0000-4000-8000-000000909881','20000000-0000-4000-8000-000000909881',"
+                    "'store',902002,'retry_plan','باقة إعادة المحاولة','YER',100000,7)::text;", "sub_check"
+                ))
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                created_subs = list(pool.map(retry_subscription_creation, (1, 2)))
+            if created_subs[0]["id"] != created_subs[1]["id"] or sql(
+                f"SELECT count(*) FROM finance.subscription_invoices WHERE subscription_id={created_subs[0]['id']};", "sub_check"
+            ) != "1":
+                raise RuntimeError("Concurrent subscription creation produced duplicate records")
             sub_inv_id = sub_created["invoices"][0]["id"]
             sub_barrier = Barrier(2)
             def compete_sub_past_due(reason):

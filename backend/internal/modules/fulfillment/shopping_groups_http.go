@@ -60,6 +60,10 @@ func groupCursor(w http.ResponseWriter, r *http.Request) (*int64, bool) {
 }
 
 func groupFields(w http.ResponseWriter, r *http.Request, fields ...string) (map[string]any, bool) {
+	if !httpapi.ValidJSONContentType(r) || r.Body == nil {
+		http.Error(w, "invalid request", 400)
+		return nil, false
+	}
 	data, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 16384, fields, nil)
 	if !ok {
 		http.Error(w, "invalid request", 400)

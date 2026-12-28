@@ -218,7 +218,7 @@ func (a Fulfillment) RecordCaptainJoinContactAttempt(w http.ResponseWriter, r *h
 		httpapi.WriteError(w, 400)
 		return
 	}
-	rev, okRev := httpapi.ParseStrictInt64(fields["expectedRevision"], 1, 2_000_000_000)
+	rev, okRev := httpapi.ParseStrictInt32(fields["expectedRevision"], 1, 2_000_000_000)
 	if !okRev {
 		httpapi.WriteError(w, 400)
 		return
@@ -252,7 +252,7 @@ func (a Fulfillment) RecordCaptainJoinContactAttempt(w http.ResponseWriter, r *h
 	raw, err := a.queries.RecordCaptainJoinContactAttempt(r.Context(), queries.RecordCaptainJoinContactAttemptParams{
 		Subject:          pgtype.UUID{Bytes: subject, Valid: true},
 		JoinRequestID:    joinRequestId,
-		ExpectedRevision: int32(rev),
+		ExpectedRevision: rev,
 		Channel:          channel,
 		Outcome:          outcome,
 		Note:             note,
@@ -279,7 +279,7 @@ func (a Fulfillment) DecideCaptainJoinRequest(w http.ResponseWriter, r *http.Req
 		httpapi.WriteError(w, 400)
 		return
 	}
-	rev, okRev := httpapi.ParseStrictInt64(fields["expectedRevision"], 1, 2_000_000_000)
+	rev, okRev := httpapi.ParseStrictInt32(fields["expectedRevision"], 1, 2_000_000_000)
 	if !okRev {
 		httpapi.WriteError(w, 400)
 		return
@@ -312,7 +312,7 @@ func (a Fulfillment) DecideCaptainJoinRequest(w http.ResponseWriter, r *http.Req
 	raw, err := a.queries.DecideCaptainJoinRequest(r.Context(), queries.DecideCaptainJoinRequestParams{
 		Subject:          pgtype.UUID{Bytes: subject, Valid: true},
 		JoinRequestID:    joinRequestId,
-		ExpectedRevision: int32(rev),
+		ExpectedRevision: rev,
 		Decision:         decision,
 		Note:             note,
 	})

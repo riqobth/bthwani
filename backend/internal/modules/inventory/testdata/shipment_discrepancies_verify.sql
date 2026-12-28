@@ -38,20 +38,20 @@ BEGIN
  shipped := inventory.record_stock_shipment_lot(
   actor, 902002, 902002, ship_id, NULL, root, branch, 'dispatch', 10, 'DISP-VERIFY-1', NULL, false
  );
- IF shipped->>'id' <> ship_id::text OR (shipped->>'quantity')::integer <> 10 THEN
+ IF shipped->>'id' IS DISTINCT FROM ship_id::text OR (shipped->>'quantity')::integer IS DISTINCT FROM 10 THEN
   RAISE EXCEPTION 'Dispatch failed: %', shipped;
  END IF;
 
  -- Unauthorized actor denied
- IF inventory.list_shipment_discrepancies(other, 902002, 902002, ship_id, NULL) <> '404'::jsonb
-  OR inventory.report_shipment_discrepancy(other, 902002, 902002, ship_id, disc_damaged, 'damaged', 2, 'Crushed box', NULL, false) <> '404'::jsonb
+ IF inventory.list_shipment_discrepancies(other, 902002, 902002, ship_id, NULL) IS DISTINCT FROM '404'::jsonb
+  OR inventory.report_shipment_discrepancy(other, 902002, 902002, ship_id, disc_damaged, 'damaged', 2, 'Crushed box', NULL, false) IS DISTINCT FROM '404'::jsonb
  THEN
   RAISE EXCEPTION 'Unauthorized discrepancy access allowed';
  END IF;
 
  -- Invalid kind / lot on over
- IF inventory.report_shipment_discrepancy(actor, 902002, 902002, ship_id, disc_damaged, 'invalid', 1, 'Bad kind', NULL, false) <> '400'::jsonb
-  OR inventory.report_shipment_discrepancy(actor, 902002, 902002, ship_id, disc_over, 'over', 1, 'Over with untracked', NULL, true) <> '400'::jsonb
+ IF inventory.report_shipment_discrepancy(actor, 902002, 902002, ship_id, disc_damaged, 'invalid', 1, 'Bad kind', NULL, false) IS DISTINCT FROM '400'::jsonb
+  OR inventory.report_shipment_discrepancy(actor, 902002, 902002, ship_id, disc_over, 'over', 1, 'Over with untracked', NULL, true) IS DISTINCT FROM '400'::jsonb
  THEN
   RAISE EXCEPTION 'Invalid discrepancy input accepted';
  END IF;
@@ -66,6 +66,9 @@ BEGIN
  d1_replay := inventory.report_shipment_discrepancy(actor, 902002, 902002, ship_id, disc_damaged, 'damaged', 2, 'Crushed box', '00000000-0000-4000-8000-000000902009', false);
  IF jsonb_typeof(d1) IS DISTINCT FROM 'object' OR d1 IS DISTINCT FROM d1_replay OR d1->>'status' IS DISTINCT FROM 'pending_review' OR d1->>'kind' IS DISTINCT FROM 'damaged' OR d1->>'lotId' IS DISTINCT FROM '00000000-0000-4000-8000-000000902009' THEN
   RAISE EXCEPTION 'Damaged report or replay failed: % / replay=%', d1, d1_replay;
+ END IF;
+ IF inventory.report_shipment_discrepancy(actor, 902002, 902002, ship_id, disc_damaged, 'damaged', 3, 'Crushed box', '00000000-0000-4000-8000-000000902009', false) IS DISTINCT FROM '409'::jsonb THEN
+  RAISE EXCEPTION 'Conflicting report quantity was not rejected';
  END IF;
  IF inventory.report_shipment_discrepancy(actor, 902002, 902002, ship_id, disc_damaged, 'short', 2, 'Different kind', '00000000-0000-4000-8000-000000902009', false) IS DISTINCT FROM '409'::jsonb THEN
   RAISE EXCEPTION 'Conflicting report replay was not rejected';
@@ -83,12 +86,12 @@ BEGIN
  END IF;
 
  listed := inventory.list_shipment_discrepancies(actor, 902002, 902002, ship_id, NULL);
- IF jsonb_array_length(listed) <> 3 THEN
+ IF jsonb_array_length(listed) IS DISTINCT FROM 3 THEN
   RAISE EXCEPTION 'Expected 3 discrepancies, got %', listed;
  END IF;
 
  -- Unauthorized actor cannot review
- IF inventory.review_shipment_discrepancy(other, 902002, 902002, ship_id, disc_damaged, rev_damaged, 'approve', 'Unauthorized') <> '404'::jsonb THEN
+ IF inventory.review_shipment_discrepancy(other, 902002, 902002, ship_id, disc_damaged, rev_damaged, 'approve', 'Unauthorized') IS DISTINCT FROM '404'::jsonb THEN
   RAISE EXCEPTION 'Unauthorized review allowed';
  END IF;
 
@@ -98,11 +101,14 @@ BEGIN
  IF jsonb_typeof(r1) IS DISTINCT FROM 'object' OR r1 IS DISTINCT FROM r1_replay OR r1->>'status' IS DISTINCT FROM 'approved' OR r1->>'shipmentEventId' IS DISTINCT FROM rev_damaged::text OR r1->>'reviewedBy' IS DISTINCT FROM '902002' THEN
   RAISE EXCEPTION 'Damaged approval or replay failed: %', r1;
  END IF;
+ IF inventory.review_shipment_discrepancy(actor, 902002, 902002, ship_id, disc_damaged, rev_damaged, 'reject', 'Confirmed damaged') IS DISTINCT FROM '409'::jsonb
+  OR inventory.review_shipment_discrepancy(actor, 902002, 902002, ship_id, disc_damaged, rev_damaged, 'approve', 'Changed note') IS DISTINCT FROM '409'::jsonb
+ THEN RAISE EXCEPTION 'Conflicting review intent was not rejected'; END IF;
  SELECT lost INTO lost_qty FROM inventory.stock_shipments WHERE id = ship_id;
- IF lost_qty <> 2 THEN
+ IF lost_qty IS DISTINCT FROM 2 THEN
   RAISE EXCEPTION 'Expected lost=2 after damaged approval, got %', lost_qty;
  END IF;
- IF (SELECT quantity FROM inventory.shipment_lot_balances WHERE shipment_id = ship_id AND lot_id = '00000000-0000-4000-8000-000000902009') <> 1 THEN
+ IF (SELECT quantity FROM inventory.shipment_lot_balances WHERE shipment_id = ship_id AND lot_id = '00000000-0000-4000-8000-000000902009') IS DISTINCT FROM 1 THEN
   RAISE EXCEPTION 'Expected shipment_lot_balances quantity=1 after damaged lot approval';
  END IF;
 
@@ -115,7 +121,7 @@ BEGIN
   RAISE EXCEPTION 'Re-review of rejected discrepancy was allowed';
  END IF;
  SELECT lost INTO lost_qty FROM inventory.stock_shipments WHERE id = ship_id;
- IF lost_qty <> 2 THEN
+ IF lost_qty IS DISTINCT FROM 2 THEN
   RAISE EXCEPTION 'Expected lost=2 after short rejection, got %', lost_qty;
  END IF;
 
@@ -125,18 +131,18 @@ BEGIN
   RAISE EXCEPTION 'Over approval failed: %', r3;
  END IF;
  SELECT available_qty INTO branch_qty FROM inventory.stock WHERE parent_stock_id = root AND branch_id = branch;
- IF branch_qty <> 4 THEN
+ IF branch_qty IS DISTINCT FROM 4 THEN
   RAISE EXCEPTION 'Expected branch available_qty=4, got %', branch_qty;
  END IF;
  SELECT count(*) INTO mov_count FROM inventory.movements
   WHERE id = (r3->>'movementId')::bigint AND kind = 'transfer_in' AND quantity = 4;
- IF mov_count <> 1 THEN
+ IF mov_count IS DISTINCT FROM 1 THEN
   RAISE EXCEPTION 'Expected transfer_in movement for over approval';
  END IF;
 
  -- Revoked grant denied immediately
  UPDATE identity.store_access_grants SET revoked_at = clock_timestamp() WHERE person_id = 902002 AND store_id = 902002;
- IF inventory.list_shipment_discrepancies(actor, 902002, 902002, ship_id, NULL) <> '404'::jsonb THEN
+ IF inventory.list_shipment_discrepancies(actor, 902002, 902002, ship_id, NULL) IS DISTINCT FROM '404'::jsonb THEN
   RAISE EXCEPTION 'Revoked grant still allowed discrepancy read';
  END IF;
 END;

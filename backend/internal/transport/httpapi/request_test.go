@@ -61,3 +61,25 @@ func TestDecodeStringFields(t *testing.T) {
 		t.Fatalf("optional fields: %v, %v", fields, ok)
 	}
 }
+
+func TestParseStrictInt32Boundaries(t *testing.T) {
+	for _, tc := range []struct {
+		value string
+		want  int32
+		ok    bool
+	}{
+		{"0", 0, false},
+		{"1", 1, true},
+		{"2000000000", 2000000000, true},
+		{"2000000001", 0, false},
+		{"2147483648", 0, false},
+		{"999999999999999999999", 0, false},
+		{"01", 0, false},
+		{"1.0", 0, false},
+	} {
+		got, ok := ParseStrictInt32(json.Number(tc.value), 1, 2000000000)
+		if got != tc.want || ok != tc.ok {
+			t.Errorf("ParseStrictInt32(%q) = %d, %v; want %d, %v", tc.value, got, ok, tc.want, tc.ok)
+		}
+	}
+}

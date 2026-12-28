@@ -1,17 +1,38 @@
 package content
 
-import "testing"
+import (
+	"encoding/binary"
+	"os"
+	"testing"
+)
 
 func TestValidMP4(t *testing.T) {
-	valid := []byte{0x00, 0x00, 0x00, 0x18, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm', 0x00, 0x00, 0x02, 0x00}
+	actual, err := os.ReadFile("testdata/synthetic-video.mp4")
+	if err != nil || !isValidMP4(actual) {
+		t.Fatalf("expected synthetic MP4 to pass container validation: %v", err)
+	}
+	box := func(kind string, body []byte) []byte {
+		result := make([]byte, 8, 8+len(body))
+		binary.BigEndian.PutUint32(result[:4], uint32(8+len(body)))
+		copy(result[4:], kind)
+		return append(result, body...)
+	}
+	fileType := box("ftyp", []byte("isom\x00\x00\x02\x00"))
+	handler := box("hdlr", []byte("\x00\x00\x00\x00\x00\x00\x00\x00vide"))
+	movie := box("moov", box("trak", box("mdia", handler)))
+	media := box("mdat", []byte{1, 2, 3})
+	valid := append(append(append([]byte{}, fileType...), movie...), media...)
 	if !isValidMP4(valid) {
-		t.Fatalf("expected minimal ftyp MP4 header to be valid")
+		t.Fatal("expected structurally valid video container")
 	}
-	if isValidMP4([]byte("not an mp4 file at all")) {
-		t.Fatalf("expected non-MP4 payload to be rejected")
-	}
-	if isValidMP4([]byte{0, 0, 0, 8, 'f', 't', 'y', 'p'}) {
-		t.Fatalf("expected too-short MP4 payload to be rejected")
+	for _, invalid := range [][]byte{
+		fileType, append(append([]byte{}, fileType...), media...),
+		append(append([]byte{}, fileType...), movie...), valid[:len(valid)-1],
+		[]byte("not an mp4 file at all"),
+	} {
+		if isValidMP4(invalid) {
+			t.Errorf("accepted incomplete video container: %x", invalid)
+		}
 	}
 }
 

@@ -81,15 +81,15 @@ export function reelOperations(context: ClientContext) {
         if (!Array.isArray(r.data)) throw new ServiceError(503);
         return r.data.map(parsePublicDiscoveryReel);
       }),
-    listOperatorReels: (s: Session, status?: DiscoveryReelStatus, limit = 50) =>
+    listOperatorReels: (s: Session, status?: DiscoveryReelStatus, limit = 50, before?: number) =>
       bounded(async (signal) => {
-        if ((status !== undefined && !statuses.has(status)) || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+        if ((status !== undefined && !statuses.has(status)) || !Number.isInteger(limit) || limit < 1 || limit > 100 || (before !== undefined && !storeId(before))) {
           throw new ServiceError(400);
         }
         const r = await api.GET("/operator/content/reels", {
           signal,
           headers: headers(s),
-          params: { query: { status, limit } },
+          params: { query: { status, limit, before } },
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         if (!Array.isArray(r.data)) throw new ServiceError(503);

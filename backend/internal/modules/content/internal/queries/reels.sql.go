@@ -216,7 +216,8 @@ const operatorListReels = `-- name: OperatorListReels :one
 SELECT content.operator_list_reels(
     $1::uuid,
     $2::text,
-    $3::integer
+    $3::integer,
+    $4::bigint
 )::jsonb AS result
 `
 
@@ -224,10 +225,16 @@ type OperatorListReelsParams struct {
 	Subject    pgtype.UUID
 	Status     pgtype.Text
 	LimitCount int32
+	BeforeID   pgtype.Int8
 }
 
 func (q *Queries) OperatorListReels(ctx context.Context, arg OperatorListReelsParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, operatorListReels, arg.Subject, arg.Status, arg.LimitCount)
+	row := q.db.QueryRow(ctx, operatorListReels,
+		arg.Subject,
+		arg.Status,
+		arg.LimitCount,
+		arg.BeforeID,
+	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

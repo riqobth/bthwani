@@ -318,18 +318,20 @@ func (q *Queries) ConsentMerchantAgreementVersion(ctx context.Context, arg Conse
 const createServiceSubscription = `-- name: CreateServiceSubscription :one
 SELECT finance.create_service_subscription(
     $1::uuid,
-    $2::text,
-    $3::bigint,
-    $4::text,
+    $2::uuid,
+    $3::text,
+    $4::bigint,
     $5::text,
     $6::text,
-    $7::bigint,
-    $8::integer
+    $7::text,
+    $8::bigint,
+    $9::integer
 )::jsonb AS result
 `
 
 type CreateServiceSubscriptionParams struct {
 	Subject         pgtype.UUID
+	RequestID       pgtype.UUID
 	SubscriberKind  string
 	SubscriberID    int64
 	PlanCode        string
@@ -342,6 +344,7 @@ type CreateServiceSubscriptionParams struct {
 func (q *Queries) CreateServiceSubscription(ctx context.Context, arg CreateServiceSubscriptionParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, createServiceSubscription,
 		arg.Subject,
+		arg.RequestID,
 		arg.SubscriberKind,
 		arg.SubscriberID,
 		arg.PlanCode,
@@ -905,17 +908,19 @@ func (q *Queries) ListProviderReconciliationRuns(ctx context.Context, arg ListPr
 const listServiceSubscriptions = `-- name: ListServiceSubscriptions :one
 SELECT finance.list_service_subscriptions(
     $1::uuid,
-    $2::integer
+    $2::integer,
+    $3::bigint
 )::jsonb AS result
 `
 
 type ListServiceSubscriptionsParams struct {
 	Subject    pgtype.UUID
 	LimitCount int32
+	BeforeID   pgtype.Int8
 }
 
 func (q *Queries) ListServiceSubscriptions(ctx context.Context, arg ListServiceSubscriptionsParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, listServiceSubscriptions, arg.Subject, arg.LimitCount)
+	row := q.db.QueryRow(ctx, listServiceSubscriptions, arg.Subject, arg.LimitCount, arg.BeforeID)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

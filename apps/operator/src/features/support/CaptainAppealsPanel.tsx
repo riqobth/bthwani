@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Input, Select, Space, Tag, Typography } from "antd";
 import { formatProductDateTime } from "@bthwani/ui/shared/product-date-time";
 import {
@@ -36,6 +36,8 @@ export function CaptainAppealsPanel({
   const [page, setPage] = useState<CaptainAppealPage | null>();
   const [stateFilter, setStateFilter] = useState<CaptainAppealState | undefined>();
   const [version, setVersion] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const readGeneration = useRef(0);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<number>();
   const [notes, setNotes] = useState<Record<number, string>>({});
@@ -43,6 +45,8 @@ export function CaptainAppealsPanel({
   // biome-ignore lint/correctness/useExhaustiveDependencies: version triggers refresh.
   useEffect(() => {
     let live = true;
+    readGeneration.current++;
+    setLoadingMore(false);
     setPage(undefined);
     setError("");
     void client
@@ -64,8 +68,28 @@ export function CaptainAppealsPanel({
       });
     return () => {
       live = false;
+      readGeneration.current++;
     };
   }, [client, session, stateFilter, version, onUnauthorized]);
+
+  async function loadMore() {
+    const before = page?.items.at(-1)?.id;
+    if (!before || loadingMore) return;
+    const generation = readGeneration.current;
+    setLoadingMore(true);
+    try {
+      const next = await client.listOperatorCaptainAppeals(session, { before, ...(stateFilter ? { state: stateFilter } : {}) });
+      if (generation === readGeneration.current) {
+        setPage(previous => previous ? { items: [...previous.items, ...next.items], more: next.more } : next);
+      }
+    } catch (err) {
+      if (generation !== readGeneration.current) return;
+      if (err instanceof ServiceError && err.status === 401) onUnauthorized();
+      else setError("تعذّر تحميل المزيد من الاعتراضات.");
+    } finally {
+      if (generation === readGeneration.current) setLoadingMore(false);
+    }
+  }
 
   async function review(
     appealId: number,
@@ -195,6 +219,7 @@ export function CaptainAppealsPanel({
             );
           })
         )}
+        {page?.more && page.items.length > 0 ? <Button loading={loadingMore} onClick={() => void loadMore()}>تحميل المزيد</Button> : null}
       </Space>
     </section>
   );

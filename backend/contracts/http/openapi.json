@@ -62171,6 +62171,17 @@
         "operationId": "ListServiceSubscriptions",
         "parameters": [
           {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -62297,6 +62308,7 @@
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
+                  "requestId",
                   "subscriberKind",
                   "subscriberId",
                   "planCode",
@@ -62305,6 +62317,10 @@
                   "priceMinor"
                 ],
                 "properties": {
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
                   "subscriberKind": {
                     "type": "string",
                     "enum": [
@@ -62426,6 +62442,9 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Request identifier was used for a different subscription"
           },
           "503": {
             "description": "Service unavailable",
@@ -66517,6 +66536,17 @@
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/DiscoveryReelStatus"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
             }
           },
           {

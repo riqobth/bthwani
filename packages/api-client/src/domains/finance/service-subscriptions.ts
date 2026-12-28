@@ -8,6 +8,7 @@ export type SubscriptionInvoice = components["schemas"]["SubscriptionInvoice"];
 export type ServiceSubscription = components["schemas"]["ServiceSubscription"];
 
 export interface CreateServiceSubscriptionInput {
+  requestId: string;
   subscriberKind: "store" | "customer";
   subscriberId: number;
   planCode: string;
@@ -108,15 +109,15 @@ export function parseServiceSubscription(value: unknown): ServiceSubscription {
 export function serviceSubscriptionOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
   return {
-    listServiceSubscriptions: (s: Session, limit = 30) =>
+    listServiceSubscriptions: (s: Session, limit = 30, before?: number) =>
       bounded(async (signal) => {
-        if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+        if (!Number.isInteger(limit) || limit < 1 || limit > 100 || (before !== undefined && (!Number.isSafeInteger(before) || before < 1))) {
           throw new ServiceError(400);
         }
         const r = await api.GET("/operator/finance/subscriptions", {
           signal,
           headers: headers(s),
-          params: { query: { limit } },
+          params: { query: { limit, before } },
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         if (!Array.isArray(r.data)) throw new ServiceError(503);
@@ -128,6 +129,8 @@ export function serviceSubscriptionOperations(context: ClientContext) {
     ) =>
       bounded(async (signal) => {
         if (
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(input.requestId) ||
+          input.requestId === '00000000-0000-0000-0000-000000000000' ||
           !storeId(input.subscriberId) ||
           !planCodePattern.test(input.planCode.trim()) ||
           !currencyPattern.test(input.currency) ||

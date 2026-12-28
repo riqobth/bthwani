@@ -76,4 +76,3 @@ func (s *Fulfillment) ListOperatorShoppingGroupHubItems(w http.ResponseWriter, r
 	result, err := s.groups.groups.ListGroupHubItems(r.Context(), subject, before)
 	writeGroupResult(w, result, err)
 }
-

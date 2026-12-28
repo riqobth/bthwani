@@ -1,6 +1,5 @@
 -- Unified vehicle registry verification (Issue #55).
 -- Run inside a transaction that rolls back at the end.
-\set ON_ERROR_STOP on
 BEGIN;
 
 DO $$
@@ -87,6 +86,7 @@ BEGIN
     PERFORM fulfillment.select_registered_vehicle(cap_sub, '55555555-5555-4555-8555-555555555501', veh1_id, 0);
     hold_res := fulfillment.place_registered_vehicle_hold(rev_sub, '66666666-6666-4666-8666-666666666601', veh1_id, 1, 'Brake inspection required', 'Submit brake clearance');
     hold_id := (hold_res->>'id')::bigint;
+    IF hold_id IS NULL THEN RAISE EXCEPTION 'hold was not created: %', hold_res; END IF;
 
     SELECT * INTO elig FROM fulfillment.eligible_store_vehicle(cap_id);
     IF FOUND THEN

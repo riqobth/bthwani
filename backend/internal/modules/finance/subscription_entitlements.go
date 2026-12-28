@@ -79,9 +79,18 @@ func (a Finance) ListServiceSubscriptions(w http.ResponseWriter, r *http.Request
 		}
 		limit = int32(*params.Limit)
 	}
+	var before pgtype.Int8
+	if params.Before != nil {
+		if *params.Before < 1 || *params.Before > 9007199254740991 {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		before = pgtype.Int8{Int64: *params.Before, Valid: true}
+	}
 	raw, err := a.queries.ListServiceSubscriptions(r.Context(), queries.ListServiceSubscriptionsParams{
 		Subject:    pgtype.UUID{Bytes: subject, Valid: true},
 		LimitCount: limit,
+		BeforeID:   before,
 	})
 	writeSubscriptionResult[[]httpapi.ServiceSubscription](w, raw, err)
 }
@@ -98,10 +107,16 @@ func (a Finance) CreateServiceSubscription(w http.ResponseWriter, r *http.Reques
 	fields, valid := httpapi.DecodeObjectFieldsWithOptional(
 		r.Body,
 		2048,
-		[]string{"subscriberKind", "subscriberId", "planCode", "planLabel", "currency", "priceMinor"},
+		[]string{"requestId", "subscriberKind", "subscriberId", "planCode", "planLabel", "currency", "priceMinor"},
 		[]string{"gracePeriodDays"},
 	)
 	if !valid {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	request, okRequest := fields["requestId"].(string)
+	requestID, validRequest := httpapi.ParseCanonicalUUID(request)
+	if !okRequest || !validRequest {
 		httpapi.WriteError(w, 400)
 		return
 	}
@@ -148,6 +163,7 @@ func (a Finance) CreateServiceSubscription(w http.ResponseWriter, r *http.Reques
 	}
 	raw, err := a.queries.CreateServiceSubscription(r.Context(), queries.CreateServiceSubscriptionParams{
 		Subject:         pgtype.UUID{Bytes: subject, Valid: true},
+		RequestID:       pgtype.UUID{Bytes: requestID, Valid: true},
 		SubscriberKind:  kind,
 		SubscriberID:    subID,
 		PlanCode:        planCode,
