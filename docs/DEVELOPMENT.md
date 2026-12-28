@@ -89,7 +89,7 @@ owner decisions and host restrictions remain in force.
 
 ## Local development
 
-The [local synthetic data policy](LOCAL-DEVELOPMENT-demo-DATA.md) owns market initialization, scenario replay and reset behavior.
+The [local synthetic data policy](LOCAL-DEVELOPMENT-demo-DATA.md) owns market initialization, scenario replay and reset behavior. Feature work includes preparing and verifying affected scenarios when needed under [development alongside product changes](LOCAL-DEVELOPMENT-demo-DATA.md#development-alongside-product-changes).
 
 ### Local performance checks
 

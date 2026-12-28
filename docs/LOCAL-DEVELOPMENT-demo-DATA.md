@@ -12,6 +12,28 @@ Use the owning domain operations for business changes, including publication, co
 
 Ordinary restarts preserve data, user edits, revoked consent and completed operations. Repeated initialization must not duplicate records or overwrite edits. Detect conflicts and expose partial failures with a safe retry path. The local profile records successful initialization. Later starts leave the market alone, even when the seed source changes. A scoped reset recreates it from the current source. Additional scenarios are explicit and bounded. Automated market activity is optional and must not alter the daily market unexpectedly.
 
+## Development alongside product changes
+
+When a feature needs data to exercise its behavior, the implementer owns the
+affected synthetic scenarios as part of the same development work. Identify
+the required starting states during design, update the scenarios with the
+domain and schema changes, and make them available while the feature is being
+developed. Include relevant success, failure and recovery states according to
+the feature's impact. Document why no scenario change is needed when existing
+data already covers the affected journey or the change has no user-facing
+effect.
+
+Verify the scenario through the affected applications and owning operations
+before accepting the feature. Check persisted results and applicable permission,
+financial and custody invariants. Record the evidence or the specific remaining
+gap in the owning issue under [engineering acceptance](DEVELOPMENT.md#work-and-acceptance).
+
+Keep scenario definitions compatible with the current product. Existing daily
+data remains intact during ordinary refresh and restart. Provide an explicit,
+scoped way to prepare newly needed scenarios in an existing local profile, or
+use an isolated profile or an explicit reset when appropriate. Do not create
+orders on every source save or silently reset a developer's market.
+
 ## Schema changes and reset
 
 Synthetic data may be deleted and recreated without owner approval in the confirmed disposable local profile. Update affected scenarios alongside domain or schema changes. A compatible migration may retain local data. An incompatible applied history requires a scoped reset and recreation under the [migration policy](DEVELOPMENT.md#development-and-test-data). Do not retain obsolete schemas or compatibility paths solely for synthetic records.
