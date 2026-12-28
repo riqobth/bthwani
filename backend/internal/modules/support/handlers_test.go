@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riqobth/bthwani/backend/internal/modules/support/internal/queries"
+	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
 type supportQuerySpy struct {
@@ -164,5 +165,50 @@ func TestSupportHandlersRespectRoleAndValidateBeforeQuery(t *testing.T) {
 				t.Fatalf("database failure returned %d", status)
 			}
 		})
+	}
+}
+
+func TestCustomerSupportListRejectsRepeatedOrderFilter(t *testing.T) {
+	db := &supportQuerySpy{value: `{"items":[],"more":false}`}
+	guard := func(http.ResponseWriter, *http.Request) (uuid.UUID, bool) {
+		return uuid.MustParse("11111111-1111-4111-8111-111111111111"), true
+	}
+	app := Support{queries: queries.New(db), customer: guard}
+	r := httptest.NewRequest(http.MethodGet, "/me/support/cases?orderId=7&orderId=8", nil)
+	w := httptest.NewRecorder()
+	app.ListCustomerSupportCases(w, r, httpapi.ListCustomerSupportCasesParams{})
+	if w.Code != http.StatusBadRequest || db.calls != 0 {
+		t.Fatalf("repeated order filter returned %d with %d queries", w.Code, db.calls)
+	}
+}
+
+func TestCustomerSupportListBindsAndChecksOrder(t *testing.T) {
+	order := int64(7)
+	db := &supportQuerySpy{value: `{"items":[{"id":1,"orderId":7,"latestMessageId":2,"subject":"Help","state":"open","resolution":null,"createdAt":"2026-01-01T00:00:00Z"}],"more":false}`}
+	guard := func(http.ResponseWriter, *http.Request) (uuid.UUID, bool) {
+		return uuid.MustParse("11111111-1111-4111-8111-111111111111"), true
+	}
+	app := Support{queries: queries.New(db), customer: guard}
+	call := func(id int64) int {
+		r := httptest.NewRequest(http.MethodGet, "/me/support/cases?orderId=7", nil)
+		w := httptest.NewRecorder()
+		app.ListCustomerSupportCases(w, r, httpapi.ListCustomerSupportCasesParams{OrderId: &id})
+		return w.Code
+	}
+	if status := call(order); status != 200 || db.calls != 1 {
+		t.Fatalf("valid scoped list returned %d with %d queries", status, db.calls)
+	}
+	if target, ok := db.args[2].(pgtype.Int8); !ok || !target.Valid || target.Int64 != order {
+		t.Fatalf("order was not bound: %v", db.args)
+	}
+	if status := call(8); status != 503 {
+		t.Fatalf("cross-order projection returned %d", status)
+	}
+	if status := call(0); status != 400 || db.calls != 2 {
+		t.Fatalf("invalid order returned %d with %d queries", status, db.calls)
+	}
+	db.value = "404"
+	if status := call(7); status != 404 {
+		t.Fatalf("unavailable order returned %d", status)
 	}
 }

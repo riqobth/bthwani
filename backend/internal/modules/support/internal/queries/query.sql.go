@@ -109,18 +109,18 @@ func (q *Queries) Escalate(ctx context.Context, arg EscalateParams) ([]byte, err
 	return result, err
 }
 
-const listCases = `-- name: ListCases :one
-SELECT support.list_cases($1::uuid,$2::boolean,$3::bigint)::jsonb AS result
+const listCustomerCases = `-- name: ListCustomerCases :one
+SELECT support.customer_cases($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
 `
 
-type ListCasesParams struct {
-	Subject    pgtype.UUID
-	AsOperator bool
-	BeforeID   pgtype.Int8
+type ListCustomerCasesParams struct {
+	Subject     pgtype.UUID
+	BeforeID    pgtype.Int8
+	TargetOrder pgtype.Int8
 }
 
-func (q *Queries) ListCases(ctx context.Context, arg ListCasesParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, listCases, arg.Subject, arg.AsOperator, arg.BeforeID)
+func (q *Queries) ListCustomerCases(ctx context.Context, arg ListCustomerCasesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listCustomerCases, arg.Subject, arg.BeforeID, arg.TargetOrder)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

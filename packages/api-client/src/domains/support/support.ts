@@ -4,11 +4,7 @@ import type {Session} from '../identity/contracts';
 import {ServiceError} from '../../service-error';
 import {isNonNilUuid,isTimestamp as date,record,storeId,trimmedText} from '../../validation/primitives';
 
-// Validate an optional Operator-only filter and reject cross-order responses.
-export function validSupportOrderFilter(operator:boolean,orderId:number|undefined):boolean {
- return orderId===undefined||(operator&&Number.isSafeInteger(orderId)&&orderId>0);
-}
-export function supportOrderMatches(items:readonly {orderId:number}[],orderId:number|undefined):boolean {
+function supportOrderMatches(items:readonly {orderId:number}[],orderId:number|undefined):boolean {
  return orderId===undefined||items.every(item=>item.orderId===orderId);
 }
 
@@ -57,11 +53,10 @@ export function supportOperations({api,writeHeaders,bounded}:ClientContext){
  function key(v:string){if(!isNonNilUuid(v)||v!==v.toLowerCase())throw new ServiceError(400)}
  return {
   supportCases:(s:Session,operator=false,before?:number,state?:'all'|'open'|'resolved'|'escalated',orderId?:number)=>bounded(async(signal):Promise<SupportCaseList>=>{
-   ids(undefined,before);
-   if(!validSupportOrderFilter(operator,orderId))throw new ServiceError(400);
+   ids(orderId,before);
    if(state!==undefined&&(!operator||!['all','open','resolved','escalated'].includes(state)))throw new ServiceError(400);
-   const params={query:before===undefined?{}:{before}};const headers=writeHeaders(s);
-   const r=operator?await api.GET('/operator/support/cases',{signal,headers,params:{query:{...params.query,...(state?{state}:{}),...(orderId===undefined?{}:{orderId})}}}):await api.GET('/me/support/cases',{signal,headers,params});
+   const params={query:{...(before===undefined?{}:{before}),...(orderId===undefined?{}:{orderId})}};const headers=writeHeaders(s);
+   const r=operator?await api.GET('/operator/support/cases',{signal,headers,params:{query:{...params.query,...(state?{state}:{})}}}):await api.GET('/me/support/cases',{signal,headers,params});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const result=page(r.data,parseCase,before,c=>c.latestMessageId);
    if(!supportOrderMatches(result.items,orderId))throw new ServiceError(503);
@@ -69,7 +64,7 @@ export function supportOperations({api,writeHeaders,bounded}:ClientContext){
    return result;
   }),
   supportCase:(s:Session,id:number,operator=false,before?:number,orderId?:number)=>bounded(async(signal):Promise<SupportCasePage>=>{
-   ids(id,before);if(!validSupportOrderFilter(operator,orderId))throw new ServiceError(400);
+   ids(orderId);ids(id,before);
    ids(id,before);const params={path:{id},query:before===undefined?{}:{before}};const headers=writeHeaders(s);
    const r=operator?await api.GET('/operator/support/cases/{id}',{signal,headers,params}):await api.GET('/me/support/cases/{id}',{signal,headers,params});
    if(!r.response.ok)throw new ServiceError(r.response.status);

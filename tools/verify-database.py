@@ -417,6 +417,7 @@ def main():
             sql((ROOT / "backend/internal/modules/notifications/testdata/store_offer_marketing_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/content/testdata/store_pages_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/store_policy_snapshot_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/support/testdata/order_cases_verify.sql").read_text(), "refund_check")
             # Concurrent first publication and exact replay share the same Store lock.
             sql("INSERT INTO identity.identity_links(provider_subject,person_id) "
                 "VALUES ('00000000-0000-4000-8000-000000902002',902002); "

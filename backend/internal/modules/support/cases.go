@@ -30,15 +30,14 @@ func (s Support) list(w http.ResponseWriter, r *http.Request, operator bool, bef
 		return
 	}
 	cut, ok := cursor(r, before)
-	if !ok {
+	if !ok || len(r.URL.Query()["orderId"]) > 1 || (order != nil && !httpapi.ValidSafeID(*order)) {
 		httpapi.WriteError(w, 400)
 		return
 	}
 	var raw []byte
 	var err error
 	if operator {
-		if len(r.URL.Query()["state"]) > 1 || len(r.URL.Query()["orderId"]) > 1 ||
-			(order != nil && !httpapi.ValidSafeID(*order)) || (state != "all" && state != "open" && state != "resolved" && state != "escalated") {
+		if len(r.URL.Query()["state"]) > 1 || (state != "all" && state != "open" && state != "resolved" && state != "escalated") {
 			httpapi.WriteError(w, 400)
 			return
 		}
@@ -48,7 +47,11 @@ func (s Support) list(w http.ResponseWriter, r *http.Request, operator bool, bef
 			raw, err = s.queries.OperatorQueue(r.Context(), queries.OperatorQueueParams{Subject: subject, BeforeID: cut, FilterState: state})
 		}
 	} else {
-		raw, err = s.queries.ListCases(r.Context(), queries.ListCasesParams{Subject: subject, AsOperator: false, BeforeID: cut})
+		var target pgtype.Int8
+		if order != nil {
+			target = pgtype.Int8{Int64: *order, Valid: true}
+		}
+		raw, err = s.queries.ListCustomerCases(r.Context(), queries.ListCustomerCasesParams{Subject: subject, BeforeID: cut, TargetOrder: target})
 	}
 	respond(w, raw, err, func(p httpapi.SupportCaseList) bool {
 		if p.Items == nil || len(p.Items) > 50 || (p.More && len(p.Items) != 50) {
@@ -162,7 +165,7 @@ func (s Support) reply(w http.ResponseWriter, r *http.Request, operator bool, id
 }
 
 func (s Support) ListCustomerSupportCases(w http.ResponseWriter, r *http.Request, p httpapi.ListCustomerSupportCasesParams) {
-	s.list(w, r, false, p.Before, "all", nil)
+	s.list(w, r, false, p.Before, "all", p.OrderId)
 }
 
 func (s Support) ListOperatorSupportCases(w http.ResponseWriter, r *http.Request, p httpapi.ListOperatorSupportCasesParams) {

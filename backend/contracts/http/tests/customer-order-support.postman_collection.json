@@ -1,0 +1,449 @@
+{
+  "info": {
+    "name": "BTHWANI Customer order support",
+    "description": "Local synthetic Customer and two owned orders only. Supply loopback apiUrl and identityUrl, loginIdentifier, loginPassword, orderId, otherOrderId and unavailableOrderId. Creates two support cases and one reply. Run with --report-events=false.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for(const key of ['apiUrl','identityUrl']){",
+          "  if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get(key)||'')){",
+          "    pm.execution.skipRequest();throw new Error('Loopback origins required');",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Start local login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic customer",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{loginIdentifier}}\",\"password\":\"{{loginPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('sessionToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bind customer account",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Account scope present',()=>pm.expect(pm.response.headers.get('X-Merchant-Context')).to.match(/^[a-f0-9]{64}$/));",
+              "pm.collectionVariables.set('accountScope',pm.response.headers.get('X-Merchant-Context'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject unauthenticated order cases",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/support/cases?orderId={{orderId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401',()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read owned order cases",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/support/cases?orderId={{orderId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Only the selected order is returned',()=>{for(const c of pm.response.json().items)pm.expect(c.orderId).to.eql(Number(pm.variables.get('orderId')));});",
+              "const id=()=>pm.variables.replaceIn('{{$guid}}');const body={requestId:id(),orderId:Number(pm.variables.get('orderId')),subject:'Synthetic support problem',body:'Initial details'};pm.collectionVariables.set('createBody',JSON.stringify(body));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create a case",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/me/support/cases",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{createBody}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "const c=pm.response.json();pm.test('Case belongs to the order',()=>pm.expect(c.orderId).to.eql(Number(pm.variables.get('orderId'))));pm.collectionVariables.set('caseId',c.id);",
+              "pm.collectionVariables.set('replyBody',JSON.stringify({requestId:pm.variables.replaceIn('{{$guid}}'),body:'Additional details'}));",
+              "pm.collectionVariables.set('separateBody',JSON.stringify({requestId:pm.variables.replaceIn('{{$guid}}'),orderId:Number(pm.variables.get('orderId')),subject:'Separate synthetic problem',body:'Separate details'}));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay case creation",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/me/support/cases",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{createBody}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Original case is reused',()=>pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('caseId'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reply to the original case",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/me/support/cases/{{caseId}}/replies",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{replyBody}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('messageId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay the reply",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/me/support/cases/{{caseId}}/replies",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{replyBody}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Original message is reused',()=>pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('messageId'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create a distinct case on the same order",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/me/support/cases",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{separateBody}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "const c=pm.response.json();pm.test('Distinct case and same order',()=>{pm.expect(c.id).not.to.eql(Number(pm.collectionVariables.get('caseId')));pm.expect(c.orderId).to.eql(Number(pm.variables.get('orderId')));});pm.collectionVariables.set('otherCaseId',c.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read original case and reply",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/support/cases/{{caseId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "const p=pm.response.json();pm.test('Reply is durable',()=>{pm.expect(p.case.id).to.eql(Number(pm.collectionVariables.get('caseId')));pm.expect(p.items.some(m=>m.id===Number(pm.collectionVariables.get('messageId')))).to.eql(true);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read other order without mixing cases",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/support/cases?orderId={{otherOrderId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Other order remains isolated',()=>{for(const c of pm.response.json().items)pm.expect(c.orderId).to.eql(Number(pm.variables.get('otherOrderId')));});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject repeated order filters",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/support/cases?orderId={{orderId}}&orderId={{otherOrderId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400',()=>pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject unavailable order",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/support/cases?orderId={{unavailableOrderId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404',()=>pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
