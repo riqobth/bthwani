@@ -89,6 +89,22 @@ owner decisions and host restrictions remain in force.
 
 ## Local development
 
+### Local performance checks
+
+With the synthetic payment simulator running, use
+`pnpm run check:performance:local` for the bounded k6 health smoke test.
+It targets loopback only, disables usage reporting and redirects, and fails on
+unsuccessful responses. This checks simulator availability under a small
+concurrent load. It does not establish checkout latency or production capacity.
+Add journey-specific scenarios and latency thresholds only when the owning
+domain has representative synthetic fixtures and agreed performance objectives.
+Do not run load tests against shared or production environments without authorization.
+
+The locally installed `govulncheck` is available for authorized Go dependency
+verification. Its default database is external. Qualify the execution environment
+and data handling before use. Installation alone does not establish a passing
+security check or CI coverage.
+
 Local live development uses synthetic users, cities, hours, prices, subscription and funding terms, and simulated payments and settlements. Choose and change these values freely. Implement and test the complete journeys. Make values that change during normal operation configurable by the authorized actor. Selecting a store or pickup city needs no separate owner decision.
 
 All local development and test data are disposable. Delete, replace or regenerate them as needed without requesting owner approval. See [development and test data](#development-and-test-data) for database resets and migration rebuilds.
