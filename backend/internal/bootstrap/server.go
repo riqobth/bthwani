@@ -44,13 +44,19 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 	a := newAPI(db, config.identity.String(), client)
 	alertsCtx, stopAlerts := context.WithCancel(stop)
 	alertsDone := make(chan struct{})
+	marketingDone := make(chan struct{})
 	go func() {
 		defer close(alertsDone)
 		a.Notifications.RunOfferAlertReconciliation(alertsCtx)
 	}()
+	go func() {
+		defer close(marketingDone)
+		a.Notifications.RunStoreOfferMarketing(alertsCtx)
+	}()
 	defer func() {
 		stopAlerts()
 		<-alertsDone
+		<-marketingDone
 	}()
 	if config.paymentProvider != nil {
 		a.Finance.ConfigureSyntheticPaymentProvider(config.paymentProvider.String(), config.paymentToken, client)

@@ -77,6 +77,8 @@ import {orderQualificationOperations} from "./domains/commerce/order-qualificati
 export type {OrderQualification} from "./domains/commerce/order-qualification";
 import { identityOperations, identitySessionOperations } from "./domains/identity/identity";
 export type { AccountSession, AccountSessionPage } from "./domains/identity/identity";
+import {storeOfferMarketingOperations} from "./domains/notifications/store-offer-marketing";
+export type {StoreOfferFollow,FollowedOfferStore,StoreOfferMessage,StoreOfferInboxPage} from "./domains/notifications/store-offer-marketing";
 import {offerAlertOperations} from "./domains/notifications/offer-alerts";
 export type {OfferAlert,OfferPriceAlert,CustomerNotificationPreferences} from "./domains/notifications/offer-alerts";
 import { pushDeviceOperations } from "./domains/notifications/push-devices";
@@ -155,6 +157,7 @@ export function productClient(
     ...mobilityOperations(context),
     ...pushDeviceOperations(context),
     ...offerAlertOperations(context),
+    ...storeOfferMarketingOperations(context),
     ...liveLocationOperations(context),
     ...deliveryArrivalOperations(context),
     ...logisticsOperations(context),

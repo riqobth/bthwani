@@ -51,4 +51,36 @@ SELECT notifications.customer_preferences(sqlc.arg(subject)::uuid)::jsonb AS res
 
 -- name: SetCustomerPreferences :one
 SELECT notifications.set_customer_preferences(sqlc.arg(subject)::uuid,sqlc.arg(expected)::bigint,
- sqlc.arg(enabled)::boolean)::jsonb AS result;
+ sqlc.arg(offer_enabled)::boolean,sqlc.arg(marketing_enabled)::boolean)::jsonb AS result;
+
+-- name: StoreOfferFollow :one
+SELECT notifications.store_offer_follow(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.narg(desired)::boolean)::jsonb AS result;
+
+-- name: FollowedOfferStores :one
+SELECT notifications.followed_offer_stores(sqlc.arg(subject)::uuid)::jsonb AS result;
+
+-- name: StoreOfferInbox :one
+SELECT notifications.store_offer_inbox(sqlc.arg(subject)::uuid,sqlc.narg(before_item)::bigint)::jsonb AS result;
+
+-- name: ReadStoreOfferMessage :one
+SELECT notifications.read_store_offer_message(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: NextStoreOfferEvents :many
+SELECT notifications.next_store_offer_events()::bigint AS item_id;
+
+-- name: FanoutStoreOffer :one
+SELECT notifications.fanout_store_offer(sqlc.arg(item_id)::bigint)::boolean AS processed;
+
+-- name: DeferStoreOfferEvent :exec
+SELECT notifications.defer_store_offer_event(sqlc.arg(item_id)::bigint);
+
+-- name: NextStoreOfferMessages :many
+SELECT m.customer_id::bigint AS customer_id,m.item_id::bigint AS item_id
+ FROM notifications.next_store_offer_messages() m;
+
+-- name: ProcessStoreOfferMessage :one
+SELECT notifications.process_store_offer_message(sqlc.arg(customer_id)::bigint,sqlc.arg(item_id)::bigint)::boolean AS processed;
+
+-- name: DeferStoreOfferMessage :exec
+SELECT notifications.defer_store_offer_message(sqlc.arg(customer_id)::bigint,sqlc.arg(item_id)::bigint);

@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react';
+import {readOfferAlertUnread} from './offer-alert-unread';
 import {AppState} from 'react-native';
 import type {ProductClient,Session} from '@bthwani/api-client';
 
@@ -12,11 +13,8 @@ export function useOfferAlertUnread(client:ProductClient,session:Session|undefin
   async function poll(){
    const request=++generation;
    try{
-    const [availability,prices]=await Promise.all([client.offerAlerts(currentSession),client.offerPriceAlerts(currentSession)]);
-    const items=[...availability,...prices];
-    if(live&&active&&request===generation)setResult({scope:currentScope,count:items.filter(x=>x.notified&&!x.read).length});
-   }catch{
-    if(live&&active&&request===generation)setResult(undefined);
+    const count=await readOfferAlertUnread(client,currentSession);
+    if(live&&active&&request===generation)setResult(count===undefined?undefined:{scope:currentScope,count});
    }finally{
     if(live&&active&&request===generation)timer=setTimeout(()=>void poll(),15000);
    }

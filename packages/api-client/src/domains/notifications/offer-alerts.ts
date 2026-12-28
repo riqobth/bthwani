@@ -6,7 +6,7 @@ import {record,storeId,trimmedText} from '../../validation/primitives';
 export type OfferAlert={itemId:number;storeId:number;title:string;measured:boolean;withdrawn:boolean;subscribed:boolean;notified:boolean;read:boolean};
 
 export type OfferPriceAlert=OfferAlert&{referencePriceMinor:number;referenceCurrency:string;referenceUnit:string;notifiedPriceMinor:number|null;comparisonValid:boolean};
-export type CustomerNotificationPreferences={offerAlertsEnabled:boolean;revision:string};
+export type CustomerNotificationPreferences={offerAlertsEnabled:boolean;storeMarketingEnabled:boolean;revision:string};
 
 export function offerAlertOperations({api,writeHeaders,bounded}:ClientContext){
  function id(value:number){if(!storeId(value))throw new ServiceError(400)}
@@ -30,9 +30,9 @@ export function offerAlertOperations({api,writeHeaders,bounded}:ClientContext){
   return {...alert,referencePriceMinor,referenceCurrency,referenceUnit:trimmedText(referenceUnit,40,503),notifiedPriceMinor,comparisonValid};
  }
  function parsePreferences(value:unknown):CustomerNotificationPreferences{
-  if(!record(value)||Object.keys(value).length!==2||typeof value.offerAlertsEnabled!=='boolean'||
+  if(!record(value)||Object.keys(value).length!==3||typeof value.offerAlertsEnabled!=='boolean'||typeof value.storeMarketingEnabled!=='boolean'||
    typeof value.revision!=='string'||!/^(0|[1-9][0-9]{0,18})$/.test(value.revision)||BigInt(value.revision)>=9223372036854775807n)throw new ServiceError(503);
-  return {offerAlertsEnabled:value.offerAlertsEnabled,revision:value.revision};
+  return {offerAlertsEnabled:value.offerAlertsEnabled,storeMarketingEnabled:value.storeMarketingEnabled,revision:value.revision};
  }
  return {
   offerPriceAlerts:(s:Session)=>bounded(async(signal)=>{
@@ -66,7 +66,7 @@ export function offerAlertOperations({api,writeHeaders,bounded}:ClientContext){
    parsePreferences(preferences);
    const r=await api.PUT('/me/notification-preferences',{signal,headers:writeHeaders(s),body:preferences});
    if(!r.response.ok)throw new ServiceError(r.response.status);
-   const result=parsePreferences(r.data);if(result.offerAlertsEnabled!==preferences.offerAlertsEnabled)throw new ServiceError(503);
+   const result=parsePreferences(r.data);if(result.offerAlertsEnabled!==preferences.offerAlertsEnabled||result.storeMarketingEnabled!==preferences.storeMarketingEnabled)throw new ServiceError(503);
    return result;
   }),
   offerAlerts:(s:Session)=>bounded(async(signal)=>{

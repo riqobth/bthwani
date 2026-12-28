@@ -14,7 +14,7 @@ const groups=[
  {label:'التسوق',items:[
   {id:'favorites',label:'المفضلة',icon:'heart'},
   {id:'savedLists',label:'قوائم التسوق',icon:'list'},
-  {id:'offerAlerts',label:'تنبيهات المنتجات',icon:'bell'},
+  {id:'offerAlerts',label:'الإشعارات والتنبيهات',icon:'bell'},
   {id:'wallet',label:'رصيدي',icon:'credit-card'},
   {id:'addresses',label:'إدارة العناوين',icon:'map-pin'},
  ]},

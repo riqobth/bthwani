@@ -107,19 +107,20 @@ func (a *Notifications) UpdateCustomerNotificationPreferences(w http.ResponseWri
 		httpapi.WriteError(w, 400)
 		return
 	}
-	fields, ok := httpapi.DecodeObjectFields(r.Body, 2048, "offerAlertsEnabled", "revision")
+	fields, ok := httpapi.DecodeObjectFields(r.Body, 2048, "offerAlertsEnabled", "storeMarketingEnabled", "revision")
 	if !ok {
 		httpapi.WriteError(w, 400)
 		return
 	}
 	enabled, enabledOK := fields["offerAlertsEnabled"].(bool)
+	marketing, marketingOK := fields["storeMarketingEnabled"].(bool)
 	revision, revisionOK := fields["revision"].(string)
 	expected, valid := parsePreferenceRevision(revision)
-	if !enabledOK || !revisionOK || !valid {
+	if !enabledOK || !marketingOK || !revisionOK || !valid {
 		httpapi.WriteError(w, 400)
 		return
 	}
 	raw, err := a.queries.SetCustomerPreferences(r.Context(), queries.SetCustomerPreferencesParams{
-		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Expected: expected, Enabled: enabled})
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Expected: expected, OfferEnabled: enabled, MarketingEnabled: marketing})
 	writeCustomerPreferences(w, raw, err)
 }

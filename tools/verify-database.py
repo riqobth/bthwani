@@ -167,7 +167,27 @@ def main():
                     raise RuntimeError("No product routines were validated")
                 return checked
 
-            migrate(expected=len(versions))
+            # The publication migration must preserve unknown history while
+            # recognizing an unchanged, initially hidden Offer as never public.
+            migrate(291, expected=291)
+            sql("""BEGIN; SET LOCAL session_replication_role=replica;
+              INSERT INTO merchants.stores(id,name) VALUES(990000,'Synthetic migration Store');
+              INSERT INTO catalog.store_items(id,store_id,request_id,unit,price_minor,currency,sku_id,stock_id,available,revision)
+               SELECT n,990000,('00000000-0000-4000-8000-000000'||n)::uuid,'unit',100,'USD',
+                ('00000000-0000-4000-8000-000000'||n)::uuid,('00000000-0000-4000-8000-000000'||n)::uuid,false,
+                CASE WHEN n=990001 THEN 1 ELSE 2 END FROM generate_series(990001,990002) n;
+              INSERT INTO catalog.offer_creation_receipts(offer_id,variant_id,unit,price_minor,currency,stock_qty,available)
+               SELECT n,990000,'unit',100,'USD',10,false FROM generate_series(990001,990002) n;
+              COMMIT;""")
+            migrate(expected=len(versions)-291)
+            if sql("SELECT count(*) FROM catalog.offer_publications WHERE item_id=990001;") != "0" or sql(
+                "SELECT first_public_at IS NULL FROM catalog.offer_publications WHERE item_id=990002;") != "t":
+                raise RuntimeError("Publication migration misclassified historical Offers")
+            sql("""BEGIN; SET LOCAL session_replication_role=replica;
+              DELETE FROM catalog.offer_publications WHERE item_id IN (990001,990002);
+              DELETE FROM catalog.offer_creation_receipts WHERE offer_id IN (990001,990002);
+              DELETE FROM catalog.store_items WHERE id IN (990001,990002);
+              DELETE FROM merchants.stores WHERE id=990000; COMMIT;""")
             checked_routines = validate_routines()
             if not fingerprint().startswith("0:") or sql("SELECT count(*) FROM catalog.product_category_terms;") != "0":
                 raise RuntimeError("Product categories must be created by an Operator")
@@ -394,6 +414,7 @@ def main():
             sql((ROOT / "backend/internal/modules/discovery/testdata/shopping_lists_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/notifications/testdata/offer_alerts_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/notifications/testdata/offer_price_alerts_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/notifications/testdata/store_offer_marketing_verify.sql").read_text(), "refund_check")
             alert_barrier = Barrier(2)
 
             def compete_for_offer_alert(_):
@@ -670,12 +691,12 @@ def main():
                    "WHERE customer_id=902001 AND item_id=902002 AND kind='price';", "refund_check") != "t":
                 raise RuntimeError("Checkout lock ordering produced a stale alert")
             sql("UPDATE catalog.store_items SET price_minor=80 WHERE id=902002;", "refund_check")
-            process_while_writer_holds_lock(f"SELECT notifications.set_customer_preferences({actor},0,false)",
+            process_while_writer_holds_lock(f"SELECT notifications.set_customer_preferences({actor},0,false,true)",
                                            "bthwani-price-preference")
             if sql("SELECT notified_at IS NULL FROM notifications.offer_alerts "
                    "WHERE customer_id=902001 AND item_id=902002 AND kind='price';", "refund_check") != "t":
                 raise RuntimeError("A concurrent preference change delivered an alert")
-            sql(f"SELECT notifications.set_customer_preferences({actor},1,true); "
+            sql(f"SELECT notifications.set_customer_preferences({actor},1,true,true); "
                 "SELECT notifications.reconcile_offer_alert(902002);", "refund_check")
             sql("DO $$ DECLARE e bigint; BEGIN FOR e IN SELECT id FROM notifications.next_offer_alert_events() id "
                 "LOOP PERFORM notifications.process_offer_alert_event(e); END LOOP; END $$;", "refund_check")
@@ -686,6 +707,135 @@ def main():
                 "DELETE FROM notifications.customer_notification_preferences WHERE customer_id=902001; "
                 "DELETE FROM notifications.offer_alert_events WHERE item_id=902002; "
                 "UPDATE catalog.store_items SET price_minor=100 WHERE id=902002;", "refund_check")
+
+            # Store publication and consent boundaries must follow commit order.
+            # A delivery also skips a locked withdrawal and rechecks after commit.
+            sql(f"SELECT notifications.store_offer_follow({actor},902002,true); "
+                f"SELECT notifications.set_customer_preferences({actor},0,true,false);", "refund_check")
+            sql("""BEGIN; SET LOCAL session_replication_role=replica;
+              INSERT INTO catalog.variants(id,product_id,label) OVERRIDING SYSTEM VALUE
+               SELECT n,902003,'Synthetic marketing '||n FROM generate_series(980001,980004) n;
+              INSERT INTO catalog.store_skus(id,variant_id,store_id)
+               SELECT ('00000000-0000-4000-8000-000000'||n)::uuid,n,902002 FROM generate_series(980001,980004) n;
+              INSERT INTO inventory.stock(id,sku_id,unit,available_qty)
+               SELECT ('00000000-0000-4000-8000-000000'||n)::uuid,
+                ('00000000-0000-4000-8000-000000'||n)::uuid,'unit',10 FROM generate_series(980001,980004) n
+               ON CONFLICT DO NOTHING;
+              COMMIT;""", "refund_check")
+            # Stock and SKU UUIDs must differ, while retaining reproducible IDs.
+            sql("""BEGIN; SET LOCAL session_replication_role=replica;
+              UPDATE inventory.stock SET id=('00000000-0000-4000-8000-000000'||(n+100))::uuid
+               FROM generate_series(980001,980004) n WHERE sku_id=('00000000-0000-4000-8000-000000'||n)::uuid;
+              INSERT INTO catalog.store_items(id,store_id,request_id,unit,price_minor,currency,sku_id,stock_id,available)
+               SELECT n,902002,('00000000-0000-4000-8000-000000'||n)::uuid,'unit',100,'USD',
+                ('00000000-0000-4000-8000-000000'||n)::uuid,
+                ('00000000-0000-4000-8000-000000'||(n+100))::uuid,false FROM generate_series(980001,980004) n;
+              COMMIT;""", "refund_check")
+
+            def store_writer_with_lock(write_sql, application, action):
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    writer = pool.submit(sql, f"BEGIN; SET LOCAL application_name='{application}'; "
+                                         f"{write_sql}; SELECT pg_sleep(1.5); COMMIT;", "refund_check")
+                    deadline = time.monotonic() + 10
+                    while sql("SELECT EXISTS(SELECT FROM pg_stat_activity WHERE application_name="
+                              f"'{application}' AND wait_event='PgSleep');", "refund_check") != "t":
+                        if writer.done():
+                            writer.result()
+                            raise RuntimeError("Store writer did not retain its lock")
+                        if time.monotonic() >= deadline:
+                            raise RuntimeError("Store writer did not acquire its lock")
+                        time.sleep(0.02)
+                    result = action(writer)
+                    writer.result()
+                    return result
+
+            store_writer_with_lock(
+                f"SELECT notifications.set_customer_preferences({actor},1,true,true)",
+                "bthwani-store-reenable",
+                lambda _: sql("SET lock_timeout='5s'; UPDATE catalog.store_items SET available=true WHERE id=980001;",
+                              "refund_check"))
+            if sql("SELECT p.first_public_at>=n.store_marketing_since FROM catalog.offer_publications p "
+                   "JOIN notifications.customer_notification_preferences n ON n.customer_id=902001 "
+                   "WHERE p.item_id=980001;", "refund_check") != "t":
+                raise RuntimeError("Publication crossed the re-enable boundary")
+            sql(f"SELECT notifications.set_customer_preferences({actor},2,true,false);", "refund_check")
+            store_writer_with_lock(
+                "SET CONSTRAINTS catalog.flush_offer_publications IMMEDIATE; "
+                "UPDATE catalog.store_items SET available=true WHERE id=980002",
+                "bthwani-store-publication",
+                lambda _: sql(f"SET lock_timeout='5s'; SELECT notifications.set_customer_preferences({actor},3,true,true);",
+                              "refund_check"))
+            sql("SELECT notifications.fanout_store_offer(980002);", "refund_check")
+            if sql("SELECT EXISTS(SELECT FROM notifications.store_offer_messages "
+                   "WHERE customer_id=902001 AND item_id=980002);", "refund_check") != "f":
+                raise RuntimeError("A publication made while disabled was delivered after re-enable")
+            sql("UPDATE catalog.store_items SET available=true WHERE id=980003; "
+                "SELECT notifications.fanout_store_offer(980003); "
+                "UPDATE notifications.store_offer_messages SET expires_at='2030-01-03 12:00+03' "
+                "WHERE customer_id=902001 AND item_id=980003;", "refund_check")
+
+            def deliver_during_withdrawal(writer):
+                result = sql("SET lock_timeout='500ms'; SELECT notifications.deliver_store_offer("
+                             "902001,980003,'2030-01-02 12:00+03');", "refund_check")
+                if writer.done() or result != "t":
+                    raise RuntimeError("Delivery waited on a locked withdrawal")
+            store_writer_with_lock("UPDATE catalog.store_items SET available=false WHERE id=980003",
+                                   "bthwani-store-withdrawal", deliver_during_withdrawal)
+            sql("SELECT notifications.deliver_store_offer(902001,980003,'2030-01-02 12:01+03');", "refund_check")
+            if sql("SELECT EXISTS(SELECT FROM notifications.store_offer_messages "
+                   "WHERE customer_id=902001 AND item_id=980003);", "refund_check") != "f":
+                raise RuntimeError("A withdrawn offer was delivered")
+
+            sql("UPDATE catalog.store_items SET available=true WHERE id=980004; "
+                "SELECT notifications.fanout_store_offer(980004); "
+                "UPDATE notifications.store_offer_messages SET expires_at='2030-01-03 12:00+03' "
+                "WHERE customer_id=902001 AND item_id=980004;", "refund_check")
+            store_writer_with_lock(
+                f"SELECT notifications.set_customer_preferences({actor},4,true,false)",
+                "bthwani-store-optout",
+                lambda _: sql("SET lock_timeout='5s'; SELECT notifications.deliver_store_offer("
+                              "902001,980004,'2030-01-02 12:00+03');", "refund_check"))
+            if sql("SELECT EXISTS(SELECT FROM notifications.store_offer_messages "
+                   "WHERE customer_id=902001 AND item_id=980004);", "refund_check") != "f":
+                raise RuntimeError("A concurrent opt-out delivered an offer")
+
+            # Publishing an empty Store concurrently with its first Offer must
+            # record visibility whichever transaction commits last.
+            sql("""BEGIN; SET LOCAL session_replication_role=replica;
+              INSERT INTO merchants.stores(id,name)
+               SELECT n,'Synthetic concurrent Store '||n FROM generate_series(980010,980011) n;
+              INSERT INTO merchants.store_owners(store_id,merchant_id)
+               SELECT n,902002 FROM generate_series(980010,980011) n;
+              INSERT INTO merchants.store_drafts(store_id,request_id,original_name,city,address,stage)
+               SELECT n,('00000000-0000-4000-8000-000000'||n)::uuid,'Synthetic Store','City','Address','submitted'
+               FROM generate_series(980010,980011) n;
+              INSERT INTO merchants.store_availability(store_id,pickup_enabled,delivery_enabled)
+               SELECT n,true,false FROM generate_series(980010,980011) n;
+              INSERT INTO catalog.store_skus(id,variant_id,store_id)
+               SELECT ('00000000-0000-4000-8000-000000'||(n+100))::uuid,n-9,n
+               FROM generate_series(980010,980011) n;
+              INSERT INTO inventory.stock(id,sku_id,unit,available_qty)
+               SELECT ('00000000-0000-4000-8000-000000'||(n+200))::uuid,
+                ('00000000-0000-4000-8000-000000'||(n+100))::uuid,'unit',10
+               FROM generate_series(980010,980011) n;
+              COMMIT;""", "refund_check")
+
+            def first_offer(store):
+                return ("INSERT INTO catalog.store_items(id,store_id,request_id,unit,price_minor,currency,sku_id,stock_id) "
+                        f"VALUES ({store},{store},'00000000-0000-4000-8000-000000{store+300}','unit',100,'USD',"
+                        f"'00000000-0000-4000-8000-000000{store+100}',"
+                        f"'00000000-0000-4000-8000-000000{store+200}')")
+
+            def publish_store(store):
+                return f"UPDATE merchants.store_drafts SET stage='published',published_at=now() WHERE store_id={store}"
+
+            store_writer_with_lock(publish_store(980010), "bthwani-empty-store-first",
+                                   lambda _: sql(first_offer(980010) + ";", "refund_check"))
+            store_writer_with_lock(first_offer(980011), "bthwani-first-offer-first",
+                                   lambda _: sql(publish_store(980011) + ";", "refund_check"))
+            if sql("SELECT count(*) FROM catalog.offer_publications WHERE item_id IN (980010,980011) "
+                   "AND first_public_at IS NOT NULL;", "refund_check") != "2":
+                raise RuntimeError("Concurrent Store publication missed its first Offer")
 
             list_barrier = Barrier(2)
 

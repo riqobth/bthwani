@@ -1,0 +1,408 @@
+{
+  "info": {
+    "name": "BTHWANI customer Store offer marketing",
+    "description": "Local synthetic verification. Supply loopback apiUrl and identityUrl, loginIdentifier, loginPassword, storeId and a delivered itemId. Run with --report-events=false.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for(const key of ['apiUrl','identityUrl']){",
+          "  if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get(key)||'')){",
+          "    pm.execution.skipRequest();throw new Error('Loopback origins required');",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Reject anonymous access",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/store-offer-follows",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401',()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Start local login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic customer",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{loginIdentifier}}\",\"password\":\"{{loginPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('sessionToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read preferences",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/notification-preferences",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Private, uncached state',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "if(pm.response.code===200){const p=pm.response.json();pm.collectionVariables.set('originalMarketing',String(p.storeMarketingEnabled));pm.collectionVariables.set('offerEnabled',String(p.offerAlertsEnabled));pm.collectionVariables.set('revision',p.revision);}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Enable Store marketing",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/me/notification-preferences",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"offerAlertsEnabled\":{{offerEnabled}},\"storeMarketingEnabled\":true,\"revision\":\"{{revision}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200){const p=pm.response.json();pm.test('Marketing enabled',()=>pm.expect(p.storeMarketingEnabled).to.eql(true));pm.collectionVariables.set('revision',p.revision);}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clear previous follow",
+      "request": {
+        "method": "DELETE",
+        "url": "{{apiUrl}}/me/store-offer-follows/{{storeId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Follow Store",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/me/store-offer-follows/{{storeId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Private, uncached state',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.test('Consent saved',()=>pm.expect(pm.response.json().following).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Retry follow",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/me/store-offer-follows/{{storeId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Idempotent follow',()=>pm.expect(pm.response.json().following).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read own followed Stores",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/store-offer-follows",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Contains Store',()=>pm.expect(pm.response.json().some(x=>String(x.storeId)===pm.variables.get('storeId'))).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read private inbox",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/store-offer-inbox",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Private, uncached state',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.test('Delivered synthetic message',()=>pm.expect(pm.response.json().items.some(x=>String(x.itemId)===pm.variables.get('itemId'))).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject foreign cursor",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/store-offer-inbox?before=1",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400',()=>pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read own message",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/me/store-offer-inbox/{{itemId}}/read",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Read receipt',()=>pm.expect(pm.response.json().read).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject missing message",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/me/store-offer-inbox/999999999/read",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404',()=>pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Stop following",
+      "request": {
+        "method": "DELETE",
+        "url": "{{apiUrl}}/me/store-offer-follows/{{storeId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Consent revoked',()=>pm.expect(pm.response.json().following).to.eql(false));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Restore preferences",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/me/notification-preferences",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"offerAlertsEnabled\":{{offerEnabled}},\"storeMarketingEnabled\":{{originalMarketing}},\"revision\":\"{{revision}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Preference restored',()=>pm.expect(String(pm.response.json().storeMarketingEnabled)).to.eql(pm.variables.get('originalMarketing')));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

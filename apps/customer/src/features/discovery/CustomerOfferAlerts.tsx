@@ -1,3 +1,4 @@
+import {CustomerStoreOfferNotifications} from './CustomerStoreOfferNotifications';
 import {useEffect,useState} from 'react';
 import {router} from 'expo-router';
 import {AppState} from 'react-native';
@@ -69,9 +70,11 @@ export function CustomerOfferAlerts({client,session,scope}:{client:ProductClient
  }
  function refresh(){setWriteFailed(false);setAttempt(n=>n+1)}
  return <Stack gap="md" width="100%" maxWidth={620} alignSelf="center">
+  <SectionTitle>الإشعارات والتنبيهات</SectionTitle>
+  <CustomerNotificationPreferences client={client} session={session}/>
+  <CustomerStoreOfferNotifications client={client} session={session}/>
   <SectionTitle>تنبيهات المنتجات</SectionTitle>
   <Body color="muted">تابع عودة المنتجات للتوفر أو انخفاض أسعارها من تفاصيل العرض.</Body>
-  <CustomerNotificationPreferences client={client} session={session}/>
   {failed||writeFailed?<><Body role="alert" color="warning">تعذر تأكيد التحديث. أعد تحميل التنبيهات للتحقق.</Body>
    <Button variant="secondary" onPress={refresh}>إعادة تحميل التنبيهات</Button></>:null}
   {!items&&!failed?<Body role="status">جارٍ تحميل التنبيهات…</Body>:null}

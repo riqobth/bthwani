@@ -113,11 +113,11 @@ UPDATE catalog.store_items SET price_minor=100 WHERE id=902002;
 SELECT notifications.offer_price_alert('00000000-0000-4000-8000-000000902001',902002,false,false);
 SELECT notifications.offer_price_alert('00000000-0000-4000-8000-000000902001',902002,true,false);
 SELECT notifications.offer_alert('00000000-0000-4000-8000-000000902001',902002,true,false);
-SELECT notifications.set_customer_preferences('00000000-0000-4000-8000-000000902001',0,false);
+SELECT notifications.set_customer_preferences('00000000-0000-4000-8000-000000902001',0,false,true);
 DO $test$
 BEGIN
  IF notifications.customer_preferences('00000000-0000-4000-8000-000000902003')->>'offerAlertsEnabled' IS DISTINCT FROM 'true'
-  OR notifications.set_customer_preferences('00000000-0000-4000-8000-000000902001',0,true)<>'409'::jsonb
+  OR notifications.set_customer_preferences('00000000-0000-4000-8000-000000902001',0,true,true)<>'409'::jsonb
  THEN RAISE EXCEPTION 'Preference ownership or revision failed'; END IF;
 END;
 $test$;
@@ -135,7 +135,7 @@ BEGIN
  THEN RAISE EXCEPTION 'Disabled preferences lost state or delivered'; END IF;
 END;
 $test$;
-SELECT notifications.set_customer_preferences('00000000-0000-4000-8000-000000902001',1,true);
+SELECT notifications.set_customer_preferences('00000000-0000-4000-8000-000000902001',1,true,true);
 SELECT notifications.reconcile_offer_alert(902002);
 SELECT pg_temp.drain_price_alerts();
 DO $test$

@@ -281,7 +281,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
-              "if(pm.response.code===200){const p=pm.response.json();pm.collectionVariables.set('preferenceRevision',p.revision);pm.collectionVariables.set('originalEnabled',String(p.offerAlertsEnabled));pm.collectionVariables.set('nextEnabled',String(!p.offerAlertsEnabled));}"
+              "if(pm.response.code===200){const p=pm.response.json();pm.collectionVariables.set('preferenceRevision',p.revision);pm.collectionVariables.set('marketingEnabled',String(p.storeMarketingEnabled));pm.collectionVariables.set('originalEnabled',String(p.offerAlertsEnabled));pm.collectionVariables.set('nextEnabled',String(!p.offerAlertsEnabled));}"
             ]
           }
         }
@@ -304,7 +304,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\"offerAlertsEnabled\":{{nextEnabled}},\"revision\":\"{{preferenceRevision}}\"}"
+          "raw": "{\"offerAlertsEnabled\":{{nextEnabled}},\"storeMarketingEnabled\":{{marketingEnabled}},\"revision\":\"{{preferenceRevision}}\"}"
         }
       },
       "event": [
@@ -337,7 +337,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\"offerAlertsEnabled\":{{originalEnabled}},\"revision\":\"{{preferenceRevision}}\"}"
+          "raw": "{\"offerAlertsEnabled\":{{originalEnabled}},\"storeMarketingEnabled\":{{marketingEnabled}},\"revision\":\"{{preferenceRevision}}\"}"
         }
       },
       "event": [

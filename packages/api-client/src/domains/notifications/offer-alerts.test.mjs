@@ -64,7 +64,7 @@ test('validates price comparisons, notification amounts and private writes',asyn
 });
 
 test('validates notification preference revisions and sends the expected version',async()=>{
- let data={offerAlertsEnabled:false,revision:'1'},seen;
+ let data={offerAlertsEnabled:false,storeMarketingEnabled:true,revision:'1'},seen;
  const operations=offerAlertOperations({api:{
   GET:async()=>({response:{ok:true},data}),
   PUT:async(path,options)=>{seen={path,options};return {response:{ok:true},data}},
@@ -73,8 +73,8 @@ test('validates notification preference revisions and sends the expected version
  assert.deepEqual(await operations.setCustomerNotificationPreferences({token:'test'},data),data);
  assert.equal(seen.path,'/me/notification-preferences');
  assert.equal(seen.options.body.revision,'1');
- for(const invalid of [{offerAlertsEnabled:false,revision:'01'},
-  {offerAlertsEnabled:true,revision:'9223372036854775807'},{offerAlertsEnabled:'false',revision:'1'}]){
+ for(const invalid of [{offerAlertsEnabled:false,storeMarketingEnabled:true,revision:'01'},
+  {offerAlertsEnabled:true,storeMarketingEnabled:true,revision:'9223372036854775807'},{offerAlertsEnabled:'false',storeMarketingEnabled:true,revision:'1'}]){
   data=invalid;await assert.rejects(()=>operations.customerNotificationPreferences({token:'test'}));
  }
 });
