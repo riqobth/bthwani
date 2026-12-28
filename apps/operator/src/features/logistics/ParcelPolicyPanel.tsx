@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Button, Card, Checkbox, Form, Input, Modal, Space, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Checkbox, Form, Input, Modal, Space, Typography } from 'antd';
 import { ServiceError, type ParcelPolicy, type PublishParcelPolicyInput, type Session, type productClient } from '@bthwani/api-client';
 import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
 import {ParcelPolicySummary, itemLabels, sizeLabels, reasonLabels} from './ParcelPolicySummary';

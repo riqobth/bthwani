@@ -1,6 +1,6 @@
 import {Space, Tag, Typography} from 'antd';
 import type {ParcelPolicy} from '@bthwani/api-client';
-import {parcelItems, parcelSizes, parcelReturnReasons} from './parcel-policy-state';
+import type {parcelItems, parcelSizes, parcelReturnReasons} from './parcel-policy-state';
 
 type Item = typeof parcelItems[number];
 type Size = typeof parcelSizes[number];

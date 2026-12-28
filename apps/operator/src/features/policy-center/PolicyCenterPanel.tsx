@@ -201,7 +201,6 @@ export function PolicyCenterPanel(props: Props) {
       <Typography.Text type="secondary">راجع القواعد السارية ونطاقها، وافتح القسم المسؤول لإدارتها.</Typography.Text>
       <Button icon={<OperatorIcon name="refresh" size={17}/>} onClick={() => setRefresh(n => n + 1)}>تحديث السياسات</Button>
     </div>
-    <Typography.Title level={4} style={{margin: 0}}>مركز السياسات</Typography.Title>
     <Row gutter={[16, 16]}>
       <Col xs={24} xl={12}><AppearanceReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><CommissionReference {...props} refresh={refresh}/></Col>
