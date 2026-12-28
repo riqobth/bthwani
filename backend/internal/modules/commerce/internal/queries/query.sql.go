@@ -47,6 +47,32 @@ func (q *Queries) CancelCustomerOrder(ctx context.Context, arg CancelCustomerOrd
 	return revision, err
 }
 
+const cancelStoreDraftOrder = `-- name: CancelStoreDraftOrder :one
+SELECT commerce.cancel_store_draft_order(
+    $1::uuid, $2::bigint,
+    $3::bigint, $4::bigint
+)::jsonb AS result
+`
+
+type CancelStoreDraftOrderParams struct {
+	Subject          pgtype.UUID
+	TargetStore      int64
+	DraftID          int64
+	ExpectedRevision int64
+}
+
+func (q *Queries) CancelStoreDraftOrder(ctx context.Context, arg CancelStoreDraftOrderParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, cancelStoreDraftOrder,
+		arg.Subject,
+		arg.TargetStore,
+		arg.DraftID,
+		arg.ExpectedRevision,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const closeCheckoutAttempt = `-- name: CloseCheckoutAttempt :one
 SELECT commerce.close_checkout_attempt($1::uuid, $2::uuid)::bigint AS result
 `
@@ -59,6 +85,42 @@ type CloseCheckoutAttemptParams struct {
 func (q *Queries) CloseCheckoutAttempt(ctx context.Context, arg CloseCheckoutAttemptParams) (int64, error) {
 	row := q.db.QueryRow(ctx, closeCheckoutAttempt, arg.Subject, arg.RequestKey)
 	var result int64
+	err := row.Scan(&result)
+	return result, err
+}
+
+const confirmDraftOrder = `-- name: ConfirmDraftOrder :one
+SELECT commerce.confirm_draft_order(
+    $1::uuid, $2::uuid, $3::uuid,
+    $4::text, $5::bigint,
+    $6::text, $7::text,
+    $8::text
+)::jsonb AS result
+`
+
+type ConfirmDraftOrderParams struct {
+	Subject         pgtype.UUID
+	Token           pgtype.UUID
+	RequestKey      pgtype.UUID
+	HandoverMethod  string
+	ServiceAreaID   pgtype.Int8
+	DeliveryAddress pgtype.Text
+	RecipientName   pgtype.Text
+	DeliverySource  pgtype.Text
+}
+
+func (q *Queries) ConfirmDraftOrder(ctx context.Context, arg ConfirmDraftOrderParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, confirmDraftOrder,
+		arg.Subject,
+		arg.Token,
+		arg.RequestKey,
+		arg.HandoverMethod,
+		arg.ServiceAreaID,
+		arg.DeliveryAddress,
+		arg.RecipientName,
+		arg.DeliverySource,
+	)
+	var result []byte
 	err := row.Scan(&result)
 	return result, err
 }
@@ -219,6 +281,37 @@ func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (int64
 	return order_id, err
 }
 
+const createStoreDraftOrder = `-- name: CreateStoreDraftOrder :one
+SELECT commerce.create_store_draft_order(
+    $1::uuid, $2::bigint,
+    $3::bigint[], $4::integer[],
+    $5::text, $6::integer
+)::jsonb AS result
+`
+
+type CreateStoreDraftOrderParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	ItemIds     []int64
+	Quantities  []int32
+	Note        pgtype.Text
+	TtlHours    int32
+}
+
+func (q *Queries) CreateStoreDraftOrder(ctx context.Context, arg CreateStoreDraftOrderParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, createStoreDraftOrder,
+		arg.Subject,
+		arg.TargetStore,
+		arg.ItemIds,
+		arg.Quantities,
+		arg.Note,
+		arg.TtlHours,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const customerOrderQualification = `-- name: CustomerOrderQualification :one
 SELECT commerce.customer_order_qualification($1::uuid)::jsonb AS result
 `
@@ -244,6 +337,17 @@ func (q *Queries) GetCustomerOrderRequestID(ctx context.Context, arg GetCustomer
 	var order_id int64
 	err := row.Scan(&order_id)
 	return order_id, err
+}
+
+const getDraftOrderByToken = `-- name: GetDraftOrderByToken :one
+SELECT commerce.get_draft_order_by_token($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) GetDraftOrderByToken(ctx context.Context, token pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getDraftOrderByToken, token)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const guardCheckoutAttempt = `-- name: GuardCheckoutAttempt :one
@@ -290,6 +394,24 @@ func (q *Queries) ListCheckoutJourneys(ctx context.Context, arg ListCheckoutJour
 	var journeys []byte
 	err := row.Scan(&journeys)
 	return journeys, err
+}
+
+const listStoreDraftOrders = `-- name: ListStoreDraftOrders :one
+SELECT commerce.list_store_draft_orders(
+    $1::uuid, $2::bigint
+)::jsonb AS result
+`
+
+type ListStoreDraftOrdersParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+}
+
+func (q *Queries) ListStoreDraftOrders(ctx context.Context, arg ListStoreDraftOrdersParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listStoreDraftOrders, arg.Subject, arg.TargetStore)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const markOrderMessagesRead = `-- name: MarkOrderMessagesRead :one

@@ -262,3 +262,32 @@ SELECT jsonb_build_object('asOf',statement_timestamp(),
  'items',coalesce(jsonb_agg(jsonb_build_object('id',id,'storeId',store_id,
   'storeName',store_name,'createdAt',created_at) ORDER BY created_at,id) FILTER (WHERE n<=5),'[]'::jsonb),
  'more',count(*)>5)::jsonb AS attention FROM ranked;
+
+-- name: CreateStoreDraftOrder :one
+SELECT commerce.create_store_draft_order(
+    sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
+    sqlc.arg(item_ids)::bigint[], sqlc.arg(quantities)::integer[],
+    sqlc.narg(note)::text, sqlc.arg(ttl_hours)::integer
+)::jsonb AS result;
+
+-- name: ListStoreDraftOrders :one
+SELECT commerce.list_store_draft_orders(
+    sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint
+)::jsonb AS result;
+
+-- name: CancelStoreDraftOrder :one
+SELECT commerce.cancel_store_draft_order(
+    sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
+    sqlc.arg(draft_id)::bigint, sqlc.arg(expected_revision)::bigint
+)::jsonb AS result;
+
+-- name: GetDraftOrderByToken :one
+SELECT commerce.get_draft_order_by_token(sqlc.arg(token)::uuid)::jsonb AS result;
+
+-- name: ConfirmDraftOrder :one
+SELECT commerce.confirm_draft_order(
+    sqlc.arg(subject)::uuid, sqlc.arg(token)::uuid, sqlc.arg(request_key)::uuid,
+    sqlc.arg(handover_method)::text, sqlc.narg(service_area_id)::bigint,
+    sqlc.narg(delivery_address)::text, sqlc.narg(recipient_name)::text,
+    sqlc.narg(delivery_source)::text
+)::jsonb AS result;

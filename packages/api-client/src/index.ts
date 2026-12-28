@@ -303,3 +303,15 @@ export type {
   ProviderReconciliationRun,
   RunProviderReconciliationInput,
 } from './domains/finance/provider-reconciliation';
+
+export {
+  parseDraftOrder,
+  parseConfirmDraftOrderResult,
+} from './domains/commerce/draft-orders';
+export type {
+  DraftOrderItem,
+  DraftOrder,
+  CreateDraftOrderInput,
+  ConfirmDraftOrderInput,
+  ConfirmDraftOrderResult,
+} from './domains/commerce/draft-orders';

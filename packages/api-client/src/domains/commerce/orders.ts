@@ -26,6 +26,7 @@ import {parseStoreOrderAttention} from "./store-order-attention-validation";
 import { validReturnInspectionInput } from "./return-inspection-validation";
 import {parseOperatorOrderItems} from "./operator-order-items-validation";
 import {validOperatorOrderMonitorFilters,validOperatorOrderMonitorPage,type OperatorOrderMonitorFilters,type OperatorOrderMonitorPage} from "./operator-order-monitor-validation";
+import {draftOrderOperations} from "./draft-orders";
 export type {OperatorOrderMonitorRow,OperatorOrderMonitorPage,OperatorOrderMonitorFilters} from "./operator-order-monitor-validation";
 export function ordersOperations(context: ClientContext) {
   const { api, headers: sessionHeaders, contexts, writeHeaders: sessionWriteHeaders, customerOrderHeaders: sessionCustomerHeaders, bounded } = context;
@@ -34,6 +35,7 @@ export function ordersOperations(context: ClientContext) {
   const writeHeaders=(s:Session)=>({...sessionWriteHeaders(s),...packHeader});
   const customerOrderHeaders=(s:Session)=>({...sessionCustomerHeaders(s),...packHeader});
   return {
+    ...draftOrderOperations(context),
     operatorExpiredOfferAttention:(s:Session)=>bounded(async(signal):Promise<OperatorExpiredOfferAttention>=>{
       const r=await api.GET("/operator/orders/expired-offer-attention",{signal,headers:headers(s)});
       if(!r.response.ok)throw new ServiceError(r.response.status);

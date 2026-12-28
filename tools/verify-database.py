@@ -429,6 +429,32 @@ def main():
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/peak_multi_assignment_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/geography/testdata/service_area_geofences_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/provider_reconciliation_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/draft_orders_verify.sql").read_text(), "refund_check")
+
+            # Independent connections race to confirm the same open draft order.
+            sql("CREATE DATABASE draft_check TEMPLATE refund_check;")
+            draft_created = json.loads(sql(
+                "INSERT INTO identity.identity_links(provider_subject, person_id) VALUES ('00000000-0000-4000-8000-000000902002', 902002);"
+                "INSERT INTO identity.store_access_grants(person_id, store_id) VALUES (902002, 902002);"
+                "SELECT commerce.create_store_draft_order('00000000-0000-4000-8000-000000902002', 902002, ARRAY[902002::bigint], ARRAY[1], 'Race draft', 24)::text;",
+                "draft_check",
+            ))
+            draft_tok = draft_created["reviewToken"]
+            def compete_draft(req_key):
+                draft_barrier.wait(timeout=15)
+                return sql(
+                    f"SELECT commerce.confirm_draft_order('00000000-0000-4000-8000-000000902001', '{draft_tok}', '{req_key}', 'pickup', NULL, NULL, NULL, NULL)::text;",
+                    "draft_check",
+                )
+            draft_barrier = Barrier(2)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                draft_results = list(pool.map(compete_draft, [
+                    "00000000-0000-4000-8000-000000916901",
+                    "00000000-0000-4000-8000-000000916902",
+                ]))
+            if sum(1 for r in draft_results if r == "409") != 1 or sum(1 for r in draft_results if r.startswith("{")) != 1:
+                raise RuntimeError(f"Concurrent draft confirm race failed: {draft_results}")
+            sql("DROP DATABASE draft_check;")
 
             # Independent connections race the same scheduled daily provider reconciliation run.
             sql("CREATE DATABASE recon_check TEMPLATE refund_check;")
