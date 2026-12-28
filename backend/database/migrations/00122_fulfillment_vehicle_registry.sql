@@ -16,7 +16,6 @@ BEGIN
     SELECT * INTO v FROM fulfillment.registered_vehicles WHERE id = sel.vehicle_id;
     IF NOT FOUND OR v.captain_person_id <> p_captain OR v.verification_state <> 'verified' THEN RETURN; END IF;
     IF EXISTS (SELECT FROM fulfillment.registered_vehicle_holds h WHERE h.vehicle_id = v.id AND h.released_at IS NULL)
-       OR EXISTS (SELECT FROM fulfillment.vehicle_safety_holds h WHERE h.captain_person_id = p_captain AND h.released_at IS NULL)
        OR EXISTS (SELECT FROM fulfillment.legacy_active_task_inventory i WHERE i.captain_person_id = p_captain AND i.resolved_at IS NULL)
        OR EXISTS (SELECT FROM fulfillment.vehicle_assignment_reservations r WHERE r.captain_person_id = p_captain AND r.released_at IS NULL)
     THEN RETURN; END IF;
@@ -29,33 +28,6 @@ END;
 $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION fulfillment.eligible_store_vehicle(p_captain bigint) FROM PUBLIC;
-
--- +goose StatementBegin
-CREATE FUNCTION fulfillment.get_captain_vehicle(subject uuid) RETURNS jsonb
-    LANGUAGE plpgsql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE
-    cap_id bigint;
-    row_out fulfillment.captain_vehicles;
-BEGIN
-    SELECT c.person_id INTO cap_id
-    FROM identity.identity_links l
-    JOIN fulfillment.captains c ON c.person_id = l.person_id
-    WHERE l.provider_subject = subject;
-    IF cap_id IS NULL THEN
-        RETURN NULL;
-    END IF;
-    SELECT * INTO row_out FROM fulfillment.captain_vehicles WHERE captain_person_id = cap_id;
-    IF NOT FOUND THEN
-        RETURN NULL;
-    END IF;
-    RETURN fulfillment.vehicle_json(row_out);
-END;
-$$;
--- +goose StatementEnd
-REVOKE ALL ON FUNCTION fulfillment.get_captain_vehicle(subject uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION fulfillment.get_captain_vehicle(subject uuid) TO scope_runtime;
 
 -- +goose StatementBegin
 CREATE FUNCTION fulfillment.list_registered_vehicles(subject uuid, before_id bigint) RETURNS jsonb
@@ -90,22 +62,6 @@ REVOKE ALL ON FUNCTION fulfillment.list_registered_vehicles(subject uuid, before
 GRANT ALL ON FUNCTION fulfillment.list_registered_vehicles(subject uuid, before_id bigint) TO scope_runtime;
 
 -- +goose StatementBegin
-CREATE FUNCTION fulfillment.operator_list_vehicles() RETURNS jsonb
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
-    AS $$
-    SELECT coalesce(jsonb_agg(
-        fulfillment.vehicle_json(v) || jsonb_build_object('captainActive', c.active)
-        ORDER BY (v.verification_state = 'pending') DESC, v.updated_at DESC, v.captain_person_id ASC
-    ), '[]'::jsonb)
-    FROM fulfillment.captain_vehicles v
-    JOIN fulfillment.captains c ON c.person_id = v.captain_person_id;
-$$;
--- +goose StatementEnd
-REVOKE ALL ON FUNCTION fulfillment.operator_list_vehicles() FROM PUBLIC;
-GRANT ALL ON FUNCTION fulfillment.operator_list_vehicles() TO scope_runtime;
-
--- +goose StatementBegin
 CREATE FUNCTION fulfillment.registered_vehicle_json(v fulfillment.registered_vehicles, operator_view boolean) RETURNS jsonb
     LANGUAGE sql STABLE
     SET search_path TO 'pg_catalog'
@@ -120,23 +76,3 @@ CREATE FUNCTION fulfillment.registered_vehicle_json(v fulfillment.registered_veh
 $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION fulfillment.registered_vehicle_json(v fulfillment.registered_vehicles, operator_view boolean) FROM PUBLIC;
-
--- +goose StatementBegin
-CREATE FUNCTION fulfillment.vehicle_json(v fulfillment.captain_vehicles) RETURNS jsonb
-    LANGUAGE sql IMMUTABLE
-    SET search_path TO 'pg_catalog'
-    AS $$
-    SELECT jsonb_build_object(
-        'captainPersonId', v.captain_person_id,
-        'vehicleType', v.vehicle_type,
-        'plateNumber', v.plate_number,
-        'makeModel', v.make_model,
-        'color', v.color,
-        'verificationState', v.verification_state,
-        'reviewNote', v.review_note,
-        'revision', v.revision,
-        'updatedAt', v.updated_at
-    );
-$$;
--- +goose StatementEnd
-REVOKE ALL ON FUNCTION fulfillment.vehicle_json(v fulfillment.captain_vehicles) FROM PUBLIC;

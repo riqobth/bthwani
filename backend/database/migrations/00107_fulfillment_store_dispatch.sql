@@ -24,11 +24,13 @@ BEGIN
     ) THEN RETURN NULL; END IF;
     SELECT active INTO gate_active FROM fulfillment.vehicle_assignment_activation WHERE id = 1 FOR SHARE;
     FOR candidate IN
-        SELECT c.person_id, c.available_until, v.vehicle_type
-        FROM fulfillment.captains c LEFT JOIN fulfillment.captain_vehicles v ON v.captain_person_id = c.person_id
+        SELECT c.person_id, c.available_until, v.vehicle_type, v.id AS vehicle_id
+        FROM fulfillment.captains c
+        LEFT JOIN fulfillment.vehicle_registry_selections sel ON sel.captain_person_id = c.person_id
+        LEFT JOIN fulfillment.registered_vehicles v ON v.id = sel.vehicle_id AND v.captain_person_id = c.person_id
         WHERE c.active AND c.person_id <> owner_person AND c.available_until > clock_timestamp()
-          AND NOT EXISTS (SELECT FROM fulfillment.vehicle_safety_holds h
-              WHERE h.captain_person_id = c.person_id AND h.released_at IS NULL)
+          AND (v.id IS NULL OR NOT EXISTS (SELECT FROM fulfillment.registered_vehicle_holds h
+              WHERE h.vehicle_id = v.id AND h.released_at IS NULL))
         ORDER BY c.available_until DESC, c.person_id
     LOOP
         selected_type := candidate.vehicle_type;
@@ -126,19 +128,18 @@ BEGIN
     WHERE c.person_id = selected_captain AND c.active AND c.available_until > clock_timestamp()
     FOR SHARE OF c;
     IF NOT FOUND THEN RETURN -1; END IF;
-    PERFORM 1 FROM fulfillment.captain_vehicles cv
-    WHERE cv.captain_person_id = selected_captain FOR SHARE;
-    IF EXISTS (
-        SELECT 1 FROM fulfillment.vehicle_safety_holds h
-        WHERE h.captain_person_id = selected_captain AND h.released_at IS NULL
-    ) THEN RETURN -1; END IF;
-
     IF gate_active THEN
         SELECT * INTO eligible FROM fulfillment.eligible_store_vehicle(selected_captain);
         IF NOT FOUND THEN RETURN -1; END IF;
         t_vid := eligible.vehicle_id;
         t_srev := eligible.selection_revision;
         t_irev := eligible.identity_revision;
+    ELSE
+        IF EXISTS (
+            SELECT 1 FROM fulfillment.vehicle_registry_selections sel
+            JOIN fulfillment.registered_vehicle_holds h ON h.vehicle_id = sel.vehicle_id AND h.released_at IS NULL
+            WHERE sel.captain_person_id = selected_captain
+        ) THEN RETURN -1; END IF;
     END IF;
 
     INSERT INTO fulfillment.deliveries(
@@ -232,8 +233,9 @@ BEGIN
            WHERE c.active AND c.person_id NOT IN (ord.customer_person_id, owner_person)
              AND c.available_until > clock_timestamp()
              AND NOT EXISTS (
-                 SELECT 1 FROM fulfillment.vehicle_safety_holds h
-                 WHERE h.captain_person_id = c.person_id AND h.released_at IS NULL
+                 SELECT 1 FROM fulfillment.vehicle_registry_selections sel
+                 JOIN fulfillment.registered_vehicle_holds h ON h.vehicle_id = sel.vehicle_id AND h.released_at IS NULL
+                 WHERE sel.captain_person_id = c.person_id
              )
              AND (NOT gate_active OR EXISTS (SELECT FROM fulfillment.eligible_store_vehicle(c.person_id))))
     THEN RETURN -1; END IF;

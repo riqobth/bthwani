@@ -56,10 +56,6 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
   const [releaseNote, setReleaseNote] = useState("");
 
   // Legacy hold reconciliation state
-  const [legacyHoldId, setLegacyHoldId] = useState("");
-  const [legacyVehicleId, setLegacyVehicleId] = useState("");
-  const [legacyIdentityRev, setLegacyIdentityRev] = useState("1");
-  const [legacyNote, setLegacyNote] = useState("");
 
   // Policy publication state
   const [policyService, setPolicyService] = useState<VehicleServicePolicyService>("store");
@@ -74,7 +70,6 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
   const clearSafety = useCallback(() => {
     setSafetyAccess(false); setHoldVehicleId(null); setHolds([]);
     setHoldReason(""); setHoldConditions(""); setReleaseNote("");
-    setLegacyHoldId(""); setLegacyVehicleId(""); setLegacyNote("");
   }, []);
   const clearAccess = useCallback(() => {
     setActivation(null); setDocs([]); setCanReviewDocs(false); setPolicies({});
@@ -241,40 +236,6 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
     }
   }
 
-  async function reconcileLegacy() {
-    const current = capture();
-    if (!safetyAccess) return;
-    const holdId = Number(legacyHoldId);
-    const vehicleId = Number(legacyVehicleId);
-    const identityRevision = Number(legacyIdentityRev);
-    if (!Number.isSafeInteger(holdId) || holdId < 1 || !Number.isSafeInteger(vehicleId) || vehicleId < 1 ||
-        !Number.isSafeInteger(identityRevision) || identityRevision < 1 || !legacyNote.trim()) {
-      setError("أكمل حقول مصالحة الإيقاف القديم.");
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      await client.reconcileLegacyVehicleHold(session, holdId, {
-        requestId: newRequestId(),
-        vehicleId,
-        identityRevision,
-        note: legacyNote.trim(),
-      });
-      if (!current()) return;
-      setLegacyHoldId("");
-      setLegacyVehicleId("");
-      setLegacyNote("");
-      setNotice("تم ربط مصالحة الإيقاف القديم بالمركبة.");
-    } catch (err) {
-      if (!current()) return;
-      if (!handleAuthError(err, "safety")) setError("تعذر مصالحة الإيقاف القديم.");
-    } finally {
-      if (current()) setBusy(false);
-    }
-  }
-
   async function publishPolicy(rules: VehicleServicePolicyRules) {
     const current = capture();
     if (!selectedPolicyService) return;
@@ -426,10 +387,6 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
           holdConditions={holdConditions}
           releaseNote={releaseNote}
           holds={holds}
-          legacyHoldId={legacyHoldId}
-          legacyVehicleId={legacyVehicleId}
-          legacyIdentityRev={legacyIdentityRev}
-          legacyNote={legacyNote}
           onVehicleIdInputChange={(value) => { setVehicleIdInput(value); setHoldVehicleId(null); setHolds([]); }}
           onLookupHolds={() => void lookupHolds()}
           onHoldIdentityRevChange={setHoldIdentityRev}
@@ -438,11 +395,6 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
           onPlaceHold={() => void placeHold()}
           onReleaseNoteChange={setReleaseNote}
           onReleaseHold={(h) => void releaseHold(h)}
-          onLegacyHoldIdChange={setLegacyHoldId}
-          onLegacyVehicleIdChange={setLegacyVehicleId}
-          onLegacyIdentityRevChange={setLegacyIdentityRev}
-          onLegacyNoteChange={setLegacyNote}
-          onReconcileLegacy={() => void reconcileLegacy()}
         />
       </Space>
     </Card>

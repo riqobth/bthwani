@@ -239,34 +239,6 @@ func (q *Queries) PublishVehicleServicePolicy(ctx context.Context, arg PublishVe
 	return result, err
 }
 
-const reconcileLegacyVehicleHold = `-- name: ReconcileLegacyVehicleHold :one
-SELECT fulfillment.reconcile_legacy_vehicle_hold($1::uuid,$2::uuid,
- $3::bigint,$4::bigint,$5::bigint,$6::text)::jsonb AS result
-`
-
-type ReconcileLegacyVehicleHoldParams struct {
-	Subject          pgtype.UUID
-	RequestID        pgtype.UUID
-	HoldID           int64
-	VehicleID        int64
-	IdentityRevision int64
-	Note             string
-}
-
-func (q *Queries) ReconcileLegacyVehicleHold(ctx context.Context, arg ReconcileLegacyVehicleHoldParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, reconcileLegacyVehicleHold,
-		arg.Subject,
-		arg.RequestID,
-		arg.HoldID,
-		arg.VehicleID,
-		arg.IdentityRevision,
-		arg.Note,
-	)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
 const releaseRegisteredVehicleHold = `-- name: ReleaseRegisteredVehicleHold :one
 SELECT fulfillment.release_registered_vehicle_hold($1::uuid,$2::uuid,
  $3::bigint,$4::bigint,$5::text)::jsonb AS result

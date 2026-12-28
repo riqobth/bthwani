@@ -51,11 +51,11 @@ import { inspectedWalletRefundOperations } from "./domains/finance/inspected-wal
 import { captainPayoutOperations } from "./domains/finance/captain-payouts";
 import { captainEarningsOperations } from "./domains/finance/captain-earnings";
 export type {CaptainPayPolicy,CaptainPayPolicyInput,CaptainPendingEarning,CaptainEarningReceipt,OperatorCaptainEarningReceipt,CaptainEarnings} from "./domains/finance/captain-earnings";
-import { fleetComplianceOperations, fleetOperations } from "./domains/fulfillment/fleet";
+import { fleetComplianceOperations } from "./domains/fulfillment/fleet";
 import { vehicleRegistryOperations } from "./domains/fulfillment/vehicle-registry";
 export type {RegisteredVehicle,VehicleRegistrySelection,CaptainVehicleRegistryPage,OperatorVehicleRegistryPage,VehicleIdentityAuthority,RegisterVehicleInput,UpdateRegisteredVehicleInput,SelectRegisteredVehicleInput,ReviewRegisteredVehicleInput} from "./domains/fulfillment/vehicle-registry";
 import { vehicleAssignmentOperations } from "./domains/fulfillment/vehicle-assignment";
-export type {VehicleAssignmentContext,VehicleAssignmentActivation,ActivateVehicleAssignmentInput,AssignmentDocumentType,AssignmentDocument,AssignmentDocumentPage,SubmitAssignmentDocumentInput,ReviewAssignmentDocumentInput,RegisteredVehicleHold,RegisteredVehicleHoldPage,PlaceRegisteredVehicleHoldInput,ReleaseRegisteredVehicleHoldInput,ReconcileLegacyVehicleHoldInput,LegacyVehicleHoldBinding,VehicleServicePolicyService,VehicleAssignmentDocumentRule,VehicleServicePolicyRules,VehicleServicePolicy,PublishVehicleServicePolicyInput} from "./domains/fulfillment/vehicle-assignment";
+export type {VehicleAssignmentContext,VehicleAssignmentActivation,ActivateVehicleAssignmentInput,AssignmentDocumentType,AssignmentDocument,AssignmentDocumentPage,SubmitAssignmentDocumentInput,ReviewAssignmentDocumentInput,RegisteredVehicleHold,RegisteredVehicleHoldPage,PlaceRegisteredVehicleHoldInput,ReleaseRegisteredVehicleHoldInput,VehicleServicePolicyService,VehicleAssignmentDocumentRule,VehicleServicePolicyRules,VehicleServicePolicy,PublishVehicleServicePolicyInput} from "./domains/fulfillment/vehicle-assignment";
 import { merchantCaptainSelectionOperations } from "./domains/fulfillment/merchant-captain-selection";
 import { catalogImageOperations } from "./domains/catalog/catalog-images";
 export { validCatalogBase64 } from "./domains/catalog/catalog-images";
@@ -176,7 +176,6 @@ export function productClient(
     ...captainPayoutOperations(context),
     ...inspectedWalletRefundOperations(context),
     ...partialInspectedWalletRefundOperations(context),
-    ...fleetOperations(context),
     ...vehicleRegistryOperations(context),
     ...vehicleAssignmentOperations(context),
     ...fleetComplianceOperations(context),

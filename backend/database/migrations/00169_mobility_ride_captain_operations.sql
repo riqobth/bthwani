@@ -19,8 +19,9 @@ BEGIN
         RETURN NULL;
     END IF;
     SELECT EXISTS (
-        SELECT 1 FROM fulfillment.vehicle_safety_holds h
-        WHERE h.captain_person_id = cap_id AND h.released_at IS NULL
+        SELECT 1 FROM fulfillment.vehicle_registry_selections sel
+        JOIN fulfillment.registered_vehicle_holds h ON h.vehicle_id = sel.vehicle_id AND h.released_at IS NULL
+        WHERE sel.captain_person_id = cap_id
     ) INTO has_hold;
     RETURN coalesce((
         SELECT jsonb_agg(CASE WHEN r.captain_person_id = cap_id THEN mobility.ride_json(r)
@@ -81,11 +82,10 @@ BEGIN
         IF available_until IS NULL OR available_until <= clock_timestamp() THEN
             RAISE EXCEPTION 'captain is unavailable for new offers' USING ERRCODE = '40001';
         END IF;
-        PERFORM 1 FROM fulfillment.captain_vehicles v
-        WHERE v.captain_person_id = cap_id FOR SHARE;
         IF EXISTS (
-            SELECT 1 FROM fulfillment.vehicle_safety_holds h
-            WHERE h.captain_person_id = cap_id AND h.released_at IS NULL
+            SELECT 1 FROM fulfillment.vehicle_registry_selections sel
+            JOIN fulfillment.registered_vehicle_holds h ON h.vehicle_id = sel.vehicle_id AND h.released_at IS NULL
+            WHERE sel.captain_person_id = cap_id
         ) THEN
             RAISE EXCEPTION 'captain vehicle is under safety hold' USING ERRCODE = '40001';
         END IF;

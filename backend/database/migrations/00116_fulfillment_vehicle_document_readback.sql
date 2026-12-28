@@ -59,35 +59,6 @@ REVOKE ALL ON FUNCTION fulfillment.list_captain_assignment_documents(subject uui
 GRANT ALL ON FUNCTION fulfillment.list_captain_assignment_documents(subject uuid, p_vehicle_id bigint, before_id bigint) TO scope_runtime;
 
 -- +goose StatementBegin
-CREATE FUNCTION fulfillment.list_captain_vehicle_documents(subject uuid) RETURNS jsonb
-    LANGUAGE plpgsql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE
-    cap_id bigint;
-BEGIN
-    SELECT c.person_id INTO cap_id
-    FROM identity.identity_links l
-    JOIN fulfillment.captains c ON c.person_id = l.person_id
-    WHERE l.provider_subject = subject;
-    IF cap_id IS NULL THEN
-        RETURN NULL;
-    END IF;
-    RETURN coalesce((
-        SELECT jsonb_agg(
-            fulfillment.vehicle_document_json(d)
-            ORDER BY d.doc_type ASC
-        )
-        FROM fulfillment.captain_vehicle_documents d
-        WHERE d.captain_person_id = cap_id
-    ), '[]'::jsonb);
-END;
-$$;
--- +goose StatementEnd
-REVOKE ALL ON FUNCTION fulfillment.list_captain_vehicle_documents(subject uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION fulfillment.list_captain_vehicle_documents(subject uuid) TO scope_runtime;
-
--- +goose StatementBegin
 CREATE FUNCTION fulfillment.list_operator_assignment_documents(subject uuid, p_captain_id bigint, p_vehicle_id bigint, before_id bigint) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'pg_catalog'
@@ -116,42 +87,3 @@ $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION fulfillment.list_operator_assignment_documents(subject uuid, p_captain_id bigint, p_vehicle_id bigint, before_id bigint) FROM PUBLIC;
 GRANT ALL ON FUNCTION fulfillment.list_operator_assignment_documents(subject uuid, p_captain_id bigint, p_vehicle_id bigint, before_id bigint) TO scope_runtime;
-
--- +goose StatementBegin
-CREATE FUNCTION fulfillment.operator_list_vehicle_documents() RETURNS jsonb
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
-    AS $$
-    SELECT coalesce(jsonb_agg(
-        fulfillment.vehicle_document_json(d)
-        ORDER BY (d.verification_state = 'pending') DESC,
-                 (d.expires_on IS NULL) ASC,
-                 d.expires_on ASC,
-                 d.updated_at DESC,
-                 d.captain_person_id ASC,
-                 d.doc_type ASC
-    ), '[]'::jsonb)
-    FROM fulfillment.captain_vehicle_documents d;
-$$;
--- +goose StatementEnd
-REVOKE ALL ON FUNCTION fulfillment.operator_list_vehicle_documents() FROM PUBLIC;
-GRANT ALL ON FUNCTION fulfillment.operator_list_vehicle_documents() TO scope_runtime;
-
--- +goose StatementBegin
-CREATE FUNCTION fulfillment.vehicle_document_json(d fulfillment.captain_vehicle_documents) RETURNS jsonb
-    LANGUAGE sql IMMUTABLE
-    SET search_path TO 'pg_catalog'
-    AS $$
-    SELECT jsonb_build_object(
-        'captainPersonId', d.captain_person_id,
-        'docType', d.doc_type,
-        'documentNumber', d.document_number,
-        'expiresOn', CASE WHEN d.expires_on IS NULL THEN NULL ELSE to_char(d.expires_on, 'YYYY-MM-DD') END,
-        'verificationState', d.verification_state,
-        'reviewNote', d.review_note,
-        'revision', d.revision,
-        'updatedAt', d.updated_at
-    );
-$$;
--- +goose StatementEnd
-REVOKE ALL ON FUNCTION fulfillment.vehicle_document_json(d fulfillment.captain_vehicle_documents) FROM PUBLIC;

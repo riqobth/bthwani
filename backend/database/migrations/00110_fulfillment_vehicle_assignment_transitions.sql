@@ -101,11 +101,10 @@ BEGIN
         FOR SHARE OF c;
         IF NOT FOUND THEN RETURN 0; END IF;
         IF action = 'claim' THEN
-            PERFORM 1 FROM fulfillment.captain_vehicles v
-            WHERE v.captain_person_id = actor FOR SHARE;
-            IF EXISTS (
-                SELECT 1 FROM fulfillment.vehicle_safety_holds h
-                WHERE h.captain_person_id = actor AND h.released_at IS NULL
+            IF NOT gate_active AND EXISTS (
+                SELECT 1 FROM fulfillment.vehicle_registry_selections sel
+                JOIN fulfillment.registered_vehicle_holds h ON h.vehicle_id = sel.vehicle_id AND h.released_at IS NULL
+                WHERE sel.captain_person_id = actor
             ) THEN RETURN 0; END IF;
         END IF;
     ELSE
@@ -143,8 +142,9 @@ BEGIN
                  AND c.available_until > clock_timestamp()
                  AND (ord.delivery_source = 'bthwani' OR ms.person_id IS NOT NULL)
                  AND NOT EXISTS (
-                     SELECT 1 FROM fulfillment.vehicle_safety_holds h
-                     WHERE h.captain_person_id = c.person_id AND h.released_at IS NULL
+                     SELECT 1 FROM fulfillment.vehicle_registry_selections sel
+                     JOIN fulfillment.registered_vehicle_holds h ON h.vehicle_id = sel.vehicle_id AND h.released_at IS NULL
+                     WHERE sel.captain_person_id = c.person_id
                  )
                  AND (NOT gate_active OR EXISTS (SELECT FROM fulfillment.eligible_store_vehicle(c.person_id))))
         THEN RETURN -1; END IF;
@@ -246,12 +246,6 @@ BEGIN
               FOR SHARE OF ms))
         FOR SHARE OF c;
         IF NOT FOUND THEN RETURN -1; END IF;
-        PERFORM 1 FROM fulfillment.captain_vehicles v
-        WHERE v.captain_person_id = task.captain_id FOR SHARE;
-        IF EXISTS (
-            SELECT 1 FROM fulfillment.vehicle_safety_holds h
-            WHERE h.captain_person_id = task.captain_id AND h.released_at IS NULL
-        ) THEN RETURN -1; END IF;
         IF task.reservation_id IS NOT NULL AND EXISTS (
             SELECT 1 FROM fulfillment.vehicle_assignment_reservations vr
             JOIN fulfillment.registered_vehicle_holds h ON h.vehicle_id = vr.vehicle_id AND h.released_at IS NULL

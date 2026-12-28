@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { uuid } from 'expo';
 import {
-  ServiceError, type CaptainVehicle, type Session, type SubmitVehicleInspectionInput,
+  ServiceError, type RegisteredVehicle, type Session, type SubmitVehicleInspectionInput,
   type VehicleInspectionFindings, type VehicleInspectionReport, type productClient,
 } from '@bthwani/api-client';
 import { Badge, Banner, Body, Button, Card, Field, Row, SectionTitle, SkeletonCard, Stack } from '@bthwani/ui/components';
@@ -11,7 +11,7 @@ import { InvalidInspectionDraft, readInspectionDraft, saveInspectionDraft } from
 type Props = {
   client: ReturnType<typeof productClient>;
   session: Session;
-  vehicle: CaptainVehicle;
+  vehicle: RegisteredVehicle;
   onRefreshVehicle: () => Promise<void>;
 };
 
@@ -100,7 +100,7 @@ export function VehicleInspectionsPanel({ client, session, vehicle, onRefreshVeh
     let command = pending;
     try {
       if (!command && finding) {
-        command = { requestId: uuid.v4(), vehicleRevision: vehicle.revision, findings: finding, notes: notes.trim() };
+        command = { requestId: uuid.v4(), vehicleId: vehicle.id, vehicleRevision: vehicle.revision, findings: finding, notes: notes.trim() };
         await saveInspectionDraft(vehicle.captainPersonId, command);
         setPending(command);
       }

@@ -133,7 +133,7 @@ BEGIN
         RAISE EXCEPTION 'captain has unresolved legacy active task' USING ERRCODE = '40001';
     END IF;
 
-    -- Shared registry lock (legacy vehicle row lock must already be held by caller).
+    -- Shared registry lock.
     PERFORM pg_advisory_xact_lock_shared(81312, 1);
 
     SELECT * INTO sel FROM fulfillment.vehicle_registry_selections
@@ -153,13 +153,6 @@ BEGIN
         WHERE h.vehicle_id = p_vehicle_id AND h.released_at IS NULL
     ) THEN
         RAISE EXCEPTION 'vehicle is under safety hold' USING ERRCODE = '40001';
-    END IF;
-
-    IF EXISTS (
-        SELECT 1 FROM fulfillment.vehicle_safety_holds h
-        WHERE h.captain_person_id = p_captain AND h.released_at IS NULL
-    ) THEN
-        RAISE EXCEPTION 'captain has legacy safety hold' USING ERRCODE = '40001';
     END IF;
 
     pol_ver := fulfillment.check_vehicle_assignment_policy(task_kind, v, p_ride_class);

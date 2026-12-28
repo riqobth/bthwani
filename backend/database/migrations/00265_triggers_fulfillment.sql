@@ -18,12 +18,8 @@ CREATE TRIGGER guard_reserved_vehicle_identity BEFORE UPDATE OF vehicle_type, pl
 
 CREATE TRIGGER guard_vehicle_assignment_task BEFORE INSERT OR UPDATE OF stage, captain_id, reservation_id ON fulfillment.deliveries FOR EACH ROW EXECUTE FUNCTION fulfillment.guard_vehicle_assignment_task();
 
-CREATE TRIGGER invalidate_vehicle_document_reviews AFTER UPDATE OF vehicle_type, plate_number, make_model ON fulfillment.captain_vehicles FOR EACH ROW EXECUTE FUNCTION fulfillment.invalidate_vehicle_document_reviews();
-
 CREATE TRIGGER lock_delivery_stock_for_count BEFORE UPDATE OF stage ON fulfillment.deliveries FOR EACH ROW EXECUTE FUNCTION inventory.lock_delivery_stock_for_count();
 
 CREATE TRIGGER rotate_proof BEFORE UPDATE OF stage ON fulfillment.deliveries FOR EACH ROW WHEN ((old.stage <> new.stage)) EXECUTE FUNCTION fulfillment.rotate_proof();
-
-CREATE TRIGGER sync_legacy_vehicle_registry AFTER INSERT OR UPDATE ON fulfillment.captain_vehicles FOR EACH ROW EXECUTE FUNCTION fulfillment.sync_legacy_vehicle_registry();
 
 CREATE TRIGGER vehicle_registry_snapshot AFTER INSERT OR UPDATE ON fulfillment.registered_vehicles FOR EACH ROW EXECUTE FUNCTION fulfillment.vehicle_registry_snapshot();

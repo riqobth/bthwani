@@ -2,22 +2,6 @@
 SET LOCAL check_function_bodies = off;
 
 -- +goose StatementBegin
-CREATE FUNCTION fulfillment.legacy_vehicle_hold_binding_json(b fulfillment.legacy_vehicle_hold_bindings) RETURNS jsonb
-    LANGUAGE sql IMMUTABLE
-    SET search_path TO 'pg_catalog'
-    AS $$
-    SELECT jsonb_build_object(
-        'legacyHoldId', b.legacy_hold_id,
-        'vehicleId', b.vehicle_id,
-        'identityRevision', b.identity_revision,
-        'note', b.note,
-        'reconciledAt', b.reconciled_at
-    );
-$$;
--- +goose StatementEnd
-REVOKE ALL ON FUNCTION fulfillment.legacy_vehicle_hold_binding_json(b fulfillment.legacy_vehicle_hold_bindings) FROM PUBLIC;
-
--- +goose StatementBegin
 CREATE FUNCTION fulfillment.list_captain_registered_vehicle_holds(subject uuid, p_vehicle_id bigint, before_id bigint) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'pg_catalog'
@@ -127,60 +111,6 @@ $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION fulfillment.place_registered_vehicle_hold(subject uuid, request_id uuid, p_vehicle_id bigint, p_identity_revision bigint, p_reason text, p_return_conditions text) FROM PUBLIC;
 GRANT ALL ON FUNCTION fulfillment.place_registered_vehicle_hold(subject uuid, request_id uuid, p_vehicle_id bigint, p_identity_revision bigint, p_reason text, p_return_conditions text) TO scope_runtime;
-
--- +goose StatementBegin
-CREATE FUNCTION fulfillment.reconcile_legacy_vehicle_hold(subject uuid, request_id uuid, p_hold_id bigint, p_vehicle_id bigint, p_identity_revision bigint, p_note text) RETURNS jsonb
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE
-    actor bigint;
-    norm_note text := btrim(coalesce(p_note, ''));
-    intent jsonb;
-    replay jsonb;
-    lh fulfillment.vehicle_safety_holds;
-    v fulfillment.registered_vehicles;
-    saved fulfillment.legacy_vehicle_hold_bindings;
-    result jsonb;
-BEGIN
-    actor := fulfillment.vehicle_assignment_actor(subject, 'safety');
-    IF actor IS NULL THEN RAISE EXCEPTION 'safety officer grant required' USING ERRCODE = '42501'; END IF;
-    IF p_hold_id IS NULL OR p_hold_id < 1 OR p_vehicle_id IS NULL OR p_vehicle_id < 1
-       OR p_identity_revision IS NULL OR p_identity_revision < 1
-       OR char_length(norm_note) NOT BETWEEN 1 AND 500 OR norm_note ~ '[[:cntrl:]]' THEN
-        RAISE EXCEPTION 'invalid legacy hold reconciliation' USING ERRCODE = '22023';
-    END IF;
-    intent := jsonb_build_object('holdId', p_hold_id, 'vehicleId', p_vehicle_id, 'identityRevision', p_identity_revision, 'note', norm_note);
-    PERFORM pg_advisory_xact_lock(hashtextextended('fulfillment.va_cmd:' || actor::text || ':' || request_id::text, 0));
-    replay := fulfillment.vehicle_assignment_replay(actor, request_id, 'reconcile_legacy_hold', intent);
-    IF replay IS NOT NULL THEN RETURN replay; END IF;
-
-    PERFORM pg_advisory_xact_lock(81312, 1);
-    SELECT * INTO lh FROM fulfillment.vehicle_safety_holds WHERE id = p_hold_id;
-    IF NOT FOUND THEN RETURN NULL; END IF;
-    SELECT * INTO v FROM fulfillment.registered_vehicles WHERE id = p_vehicle_id;
-    IF NOT FOUND THEN RETURN NULL; END IF;
-    IF v.identity_revision <> p_identity_revision THEN
-        RAISE EXCEPTION 'vehicle identity revision conflict' USING ERRCODE = '40001';
-    END IF;
-    IF EXISTS (SELECT 1 FROM fulfillment.legacy_vehicle_hold_bindings b WHERE b.legacy_hold_id = p_hold_id) THEN
-        RAISE EXCEPTION 'legacy hold already reconciled' USING ERRCODE = '40001';
-    END IF;
-    INSERT INTO fulfillment.legacy_vehicle_hold_bindings(
-        legacy_hold_id, vehicle_id, identity_revision, note, reconciled_by
-    ) VALUES (
-        p_hold_id, p_vehicle_id, p_identity_revision, norm_note, actor
-    ) RETURNING * INTO saved;
-
-    result := fulfillment.legacy_vehicle_hold_binding_json(saved);
-    INSERT INTO fulfillment.vehicle_assignment_commands(actor_id, request_id, scope, command, result)
-    VALUES (actor, request_id, 'reconcile_legacy_hold', intent, result);
-    RETURN result;
-END;
-$$;
--- +goose StatementEnd
-REVOKE ALL ON FUNCTION fulfillment.reconcile_legacy_vehicle_hold(subject uuid, request_id uuid, p_hold_id bigint, p_vehicle_id bigint, p_identity_revision bigint, p_note text) FROM PUBLIC;
-GRANT ALL ON FUNCTION fulfillment.reconcile_legacy_vehicle_hold(subject uuid, request_id uuid, p_hold_id bigint, p_vehicle_id bigint, p_identity_revision bigint, p_note text) TO scope_runtime;
 
 -- +goose StatementBegin
 CREATE FUNCTION fulfillment.registered_vehicle_hold_json(h fulfillment.registered_vehicle_holds) RETURNS jsonb

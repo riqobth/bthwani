@@ -227,17 +227,6 @@ func (q *Queries) CaptainVehicleInspectionsBefore(ctx context.Context, arg Capta
 	return reports, err
 }
 
-const captainVehicleSafetyHolds = `-- name: CaptainVehicleSafetyHolds :one
-SELECT fulfillment.captain_vehicle_safety_holds($1::uuid)::jsonb AS holds
-`
-
-func (q *Queries) CaptainVehicleSafetyHolds(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
-	row := q.db.QueryRow(ctx, captainVehicleSafetyHolds, subject)
-	var holds []byte
-	err := row.Scan(&holds)
-	return holds, err
-}
-
 const clearLiveLocationSession = `-- name: ClearLiveLocationSession :one
 SELECT fulfillment.clear_live_location_session($1::uuid,$2::bigint,
  $3::uuid)::integer AS status
@@ -282,17 +271,6 @@ func (q *Queries) DeliveryAction(ctx context.Context, arg DeliveryActionParams) 
 	return revision, err
 }
 
-const getCaptainVehicle = `-- name: GetCaptainVehicle :one
-SELECT fulfillment.get_captain_vehicle($1::uuid)::jsonb AS vehicle
-`
-
-func (q *Queries) GetCaptainVehicle(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
-	row := q.db.QueryRow(ctx, getCaptainVehicle, subject)
-	var vehicle []byte
-	err := row.Scan(&vehicle)
-	return vehicle, err
-}
-
 const getStoreCaptain = `-- name: GetStoreCaptain :one
 SELECT person_id, active, captain_active
 FROM fulfillment.store_captains
@@ -316,17 +294,6 @@ func (q *Queries) GetStoreCaptain(ctx context.Context, arg GetStoreCaptainParams
 	var i GetStoreCaptainRow
 	err := row.Scan(&i.PersonID, &i.Active, &i.CaptainActive)
 	return i, err
-}
-
-const listCaptainVehicleDocuments = `-- name: ListCaptainVehicleDocuments :one
-SELECT fulfillment.list_captain_vehicle_documents($1::uuid)::jsonb AS documents
-`
-
-func (q *Queries) ListCaptainVehicleDocuments(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
-	row := q.db.QueryRow(ctx, listCaptainVehicleDocuments, subject)
-	var documents []byte
-	err := row.Scan(&documents)
-	return documents, err
 }
 
 const listDeliveryArrivalEscalations = `-- name: ListDeliveryArrivalEscalations :one
@@ -470,98 +437,6 @@ func (q *Queries) OfferToBthwaniCaptain(ctx context.Context, arg OfferToBthwaniC
 	return revision, err
 }
 
-const operatorListVehicleDocuments = `-- name: OperatorListVehicleDocuments :one
-SELECT fulfillment.operator_list_vehicle_documents()::jsonb AS documents
-`
-
-func (q *Queries) OperatorListVehicleDocuments(ctx context.Context) ([]byte, error) {
-	row := q.db.QueryRow(ctx, operatorListVehicleDocuments)
-	var documents []byte
-	err := row.Scan(&documents)
-	return documents, err
-}
-
-const operatorListVehicles = `-- name: OperatorListVehicles :one
-SELECT fulfillment.operator_list_vehicles()::jsonb AS vehicles
-`
-
-func (q *Queries) OperatorListVehicles(ctx context.Context) ([]byte, error) {
-	row := q.db.QueryRow(ctx, operatorListVehicles)
-	var vehicles []byte
-	err := row.Scan(&vehicles)
-	return vehicles, err
-}
-
-const operatorReviewVehicle = `-- name: OperatorReviewVehicle :one
-SELECT fulfillment.operator_review_vehicle(
-    $1::bigint,
-    $2::bigint,
-    $3::text,
-    $4::text
-)::jsonb AS vehicle
-`
-
-type OperatorReviewVehicleParams struct {
-	TargetCaptain    int64
-	ExpectedRevision int64
-	NextState        string
-	Note             string
-}
-
-func (q *Queries) OperatorReviewVehicle(ctx context.Context, arg OperatorReviewVehicleParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, operatorReviewVehicle,
-		arg.TargetCaptain,
-		arg.ExpectedRevision,
-		arg.NextState,
-		arg.Note,
-	)
-	var vehicle []byte
-	err := row.Scan(&vehicle)
-	return vehicle, err
-}
-
-const operatorReviewVehicleDocument = `-- name: OperatorReviewVehicleDocument :one
-SELECT fulfillment.operator_review_vehicle_document(
-    $1::bigint,
-    $2::text,
-    $3::bigint,
-    $4::text,
-    $5::text
-)::jsonb AS document
-`
-
-type OperatorReviewVehicleDocumentParams struct {
-	TargetCaptain    int64
-	DocType          string
-	ExpectedRevision int64
-	NextState        string
-	Note             string
-}
-
-func (q *Queries) OperatorReviewVehicleDocument(ctx context.Context, arg OperatorReviewVehicleDocumentParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, operatorReviewVehicleDocument,
-		arg.TargetCaptain,
-		arg.DocType,
-		arg.ExpectedRevision,
-		arg.NextState,
-		arg.Note,
-	)
-	var document []byte
-	err := row.Scan(&document)
-	return document, err
-}
-
-const operatorVehicleDocumentContexts = `-- name: OperatorVehicleDocumentContexts :one
-SELECT fulfillment.operator_vehicle_document_contexts()::jsonb AS contexts
-`
-
-func (q *Queries) OperatorVehicleDocumentContexts(ctx context.Context) ([]byte, error) {
-	row := q.db.QueryRow(ctx, operatorVehicleDocumentContexts)
-	var contexts []byte
-	err := row.Scan(&contexts)
-	return contexts, err
-}
-
 const operatorVehicleInspections = `-- name: OperatorVehicleInspections :one
 SELECT fulfillment.operator_vehicle_inspections()::jsonb AS reports
 `
@@ -587,52 +462,6 @@ func (q *Queries) OperatorVehicleInspectionsBefore(ctx context.Context, arg Oper
 	var reports []byte
 	err := row.Scan(&reports)
 	return reports, err
-}
-
-const operatorVehicleSafetyHolds = `-- name: OperatorVehicleSafetyHolds :one
-SELECT fulfillment.operator_vehicle_safety_holds($1::uuid, $2::bigint)::jsonb AS holds
-`
-
-type OperatorVehicleSafetyHoldsParams struct {
-	Subject pgtype.UUID
-	Captain pgtype.Int8
-}
-
-func (q *Queries) OperatorVehicleSafetyHolds(ctx context.Context, arg OperatorVehicleSafetyHoldsParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, operatorVehicleSafetyHolds, arg.Subject, arg.Captain)
-	var holds []byte
-	err := row.Scan(&holds)
-	return holds, err
-}
-
-const placeVehicleSafetyHold = `-- name: PlaceVehicleSafetyHold :one
-SELECT fulfillment.place_vehicle_safety_hold(
-    $1::uuid, $2::uuid, $3::bigint,
-    $4::bigint, $5::text, $6::text
-)::jsonb AS hold
-`
-
-type PlaceVehicleSafetyHoldParams struct {
-	Subject          pgtype.UUID
-	RequestID        pgtype.UUID
-	Captain          int64
-	ExpectedRevision int64
-	Reason           string
-	ReturnConditions string
-}
-
-func (q *Queries) PlaceVehicleSafetyHold(ctx context.Context, arg PlaceVehicleSafetyHoldParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, placeVehicleSafetyHold,
-		arg.Subject,
-		arg.RequestID,
-		arg.Captain,
-		arg.ExpectedRevision,
-		arg.Reason,
-		arg.ReturnConditions,
-	)
-	var hold []byte
-	err := row.Scan(&hold)
-	return hold, err
 }
 
 const readDeliveryArrival = `-- name: ReadDeliveryArrival :one
@@ -696,14 +525,15 @@ func (q *Queries) RecordDeliveryArrival(ctx context.Context, arg RecordDeliveryA
 
 const recordVehicleFuel = `-- name: RecordVehicleFuel :one
 SELECT fulfillment.record_vehicle_fuel($1::uuid,$2::uuid,$3::bigint,
- $4::bigint,$5::text,$6::bigint,$7::bigint,
- $8::date,$9::text)::jsonb AS record
+ $4::bigint,$5::bigint,$6::text,$7::bigint,$8::bigint,
+ $9::date,$10::text)::jsonb AS record
 `
 
 type RecordVehicleFuelParams struct {
 	Subject         pgtype.UUID
 	RequestID       pgtype.UUID
 	Captain         int64
+	VehicleID       int64
 	VehicleRevision int64
 	Fuel            string
 	Volume          int64
@@ -717,6 +547,7 @@ func (q *Queries) RecordVehicleFuel(ctx context.Context, arg RecordVehicleFuelPa
 		arg.Subject,
 		arg.RequestID,
 		arg.Captain,
+		arg.VehicleID,
 		arg.VehicleRevision,
 		arg.Fuel,
 		arg.Volume,
@@ -755,34 +586,6 @@ func (q *Queries) RegisterVehicle(ctx context.Context, arg RegisterVehicleParams
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
-}
-
-const releaseVehicleSafetyHold = `-- name: ReleaseVehicleSafetyHold :one
-SELECT fulfillment.release_vehicle_safety_hold(
-    $1::uuid, $2::uuid, $3::bigint,
-    $4::bigint, $5::text
-)::jsonb AS hold
-`
-
-type ReleaseVehicleSafetyHoldParams struct {
-	Subject          pgtype.UUID
-	RequestID        pgtype.UUID
-	HoldID           int64
-	ExpectedRevision int64
-	ReleaseNote      string
-}
-
-func (q *Queries) ReleaseVehicleSafetyHold(ctx context.Context, arg ReleaseVehicleSafetyHoldParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, releaseVehicleSafetyHold,
-		arg.Subject,
-		arg.RequestID,
-		arg.HoldID,
-		arg.ExpectedRevision,
-		arg.ReleaseNote,
-	)
-	var hold []byte
-	err := row.Scan(&hold)
-	return hold, err
 }
 
 const reofferAutomatic = `-- name: ReofferAutomatic :one
@@ -949,14 +752,15 @@ func (q *Queries) StartLiveLocation(ctx context.Context, arg StartLiveLocationPa
 
 const submitVehicleInspection = `-- name: SubmitVehicleInspection :one
 SELECT fulfillment.submit_vehicle_inspection(
-    $1::uuid, $2::uuid, $3::bigint,
-    $4::text, $5::text
+    $1::uuid, $2::uuid, $3::bigint, $4::bigint,
+    $5::text, $6::text
 )::jsonb AS report
 `
 
 type SubmitVehicleInspectionParams struct {
 	Subject         pgtype.UUID
 	RequestID       pgtype.UUID
+	VehicleID       int64
 	VehicleRevision int64
 	Findings        string
 	Notes           string
@@ -966,6 +770,7 @@ func (q *Queries) SubmitVehicleInspection(ctx context.Context, arg SubmitVehicle
 	row := q.db.QueryRow(ctx, submitVehicleInspection,
 		arg.Subject,
 		arg.RequestID,
+		arg.VehicleID,
 		arg.VehicleRevision,
 		arg.Findings,
 		arg.Notes,
@@ -1006,71 +811,6 @@ func (q *Queries) UpdateRegisteredVehicle(ctx context.Context, arg UpdateRegiste
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
-}
-
-const upsertCaptainVehicle = `-- name: UpsertCaptainVehicle :one
-SELECT fulfillment.upsert_captain_vehicle(
-    $1::uuid,
-    $2::text,
-    $3::text,
-    $4::text,
-    $5::text,
-    $6::bigint
-)::jsonb AS vehicle
-`
-
-type UpsertCaptainVehicleParams struct {
-	Subject          pgtype.UUID
-	VehicleType      string
-	PlateNumber      string
-	MakeModel        string
-	Color            string
-	ExpectedRevision int64
-}
-
-func (q *Queries) UpsertCaptainVehicle(ctx context.Context, arg UpsertCaptainVehicleParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, upsertCaptainVehicle,
-		arg.Subject,
-		arg.VehicleType,
-		arg.PlateNumber,
-		arg.MakeModel,
-		arg.Color,
-		arg.ExpectedRevision,
-	)
-	var vehicle []byte
-	err := row.Scan(&vehicle)
-	return vehicle, err
-}
-
-const upsertCaptainVehicleDocument = `-- name: UpsertCaptainVehicleDocument :one
-SELECT fulfillment.upsert_captain_vehicle_document(
-    $1::uuid,
-    $2::text,
-    $3::text,
-    $4::date,
-    $5::bigint
-)::jsonb AS document
-`
-
-type UpsertCaptainVehicleDocumentParams struct {
-	Subject          pgtype.UUID
-	DocType          string
-	DocumentNumber   string
-	ExpiresOn        pgtype.Date
-	ExpectedRevision int64
-}
-
-func (q *Queries) UpsertCaptainVehicleDocument(ctx context.Context, arg UpsertCaptainVehicleDocumentParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, upsertCaptainVehicleDocument,
-		arg.Subject,
-		arg.DocType,
-		arg.DocumentNumber,
-		arg.ExpiresOn,
-		arg.ExpectedRevision,
-	)
-	var document []byte
-	err := row.Scan(&document)
-	return document, err
 }
 
 const vehicleFuelPage = `-- name: VehicleFuelPage :one

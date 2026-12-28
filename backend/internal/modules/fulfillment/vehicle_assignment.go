@@ -276,35 +276,6 @@ func (a Fulfillment) ReleaseRegisteredVehicleHold(w http.ResponseWriter, r *http
 	writeAssignmentRaw(w, raw, err)
 }
 
-func (a Fulfillment) ReconcileLegacyVehicleHold(w http.ResponseWriter, r *http.Request, holdId int64) {
-	subject, ok := a.requireOperator(w, r)
-	if !ok {
-		return
-	}
-	if !httpapi.ValidSafeID(holdId) {
-		httpapi.WriteError(w, 400)
-		return
-	}
-	var body httpapi.ReconcileLegacyVehicleHoldInput
-	ok = httpapi.DecodeJSONBody(r, 8192, &body)
-	note := strings.TrimSpace(body.Note)
-	if !ok || !validAssignmentUUID(uuid.UUID(body.RequestId)) ||
-		!httpapi.ValidSafeID(body.VehicleId) || !httpapi.ValidSafeID(body.IdentityRevision) ||
-		note == "" || !httpapi.ValidTextField(note, 500) {
-		httpapi.WriteError(w, 400)
-		return
-	}
-	raw, err := a.queries.ReconcileLegacyVehicleHold(r.Context(), queries.ReconcileLegacyVehicleHoldParams{
-		Subject:          registrySubject(subject),
-		RequestID:        registrySubject(uuid.UUID(body.RequestId)),
-		HoldID:           holdId,
-		VehicleID:        body.VehicleId,
-		IdentityRevision: body.IdentityRevision,
-		Note:             note,
-	})
-	writeAssignmentRaw(w, raw, err)
-}
-
 func (a Fulfillment) GetCaptainVehicleServicePolicy(w http.ResponseWriter, r *http.Request, service httpapi.VehicleServicePolicyService) {
 	subject, ok := a.linkedSubject(w, r)
 	if !ok {

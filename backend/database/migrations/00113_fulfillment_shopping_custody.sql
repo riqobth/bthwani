@@ -123,7 +123,6 @@ CREATE FUNCTION fulfillment.shopping_vehicle_for(captain bigint, own_reservation
     AS $$
 BEGIN
  PERFORM 1 FROM fulfillment.captains WHERE person_id=captain FOR SHARE;
- PERFORM 1 FROM fulfillment.captain_vehicles WHERE captain_person_id=captain FOR SHARE;
  PERFORM pg_advisory_xact_lock_shared(81312,1);
  PERFORM 1 FROM fulfillment.vehicle_service_policy_heads WHERE service='shopping' FOR SHARE;
  RETURN fulfillment.shopping_vehicle_snapshot(captain,own_reservation);
@@ -147,7 +146,6 @@ BEGIN
  SELECT * INTO v FROM fulfillment.registered_vehicles WHERE id=sel.vehicle_id;
  IF NOT FOUND OR v.captain_person_id<>captain OR v.verification_state<>'verified' THEN RETURN NULL; END IF;
  IF EXISTS (SELECT FROM fulfillment.registered_vehicle_holds WHERE vehicle_id=v.id AND released_at IS NULL)
- OR EXISTS (SELECT FROM fulfillment.vehicle_safety_holds WHERE captain_person_id=captain AND released_at IS NULL)
  OR EXISTS (SELECT FROM fulfillment.legacy_active_task_inventory WHERE captain_person_id=captain AND resolved_at IS NULL)
  OR EXISTS (SELECT FROM fulfillment.shopping_legacy_custody WHERE person_id=captain AND old_state IN ('grouped_assigned','delivered') AND resolved_at IS NULL)
  OR EXISTS (SELECT FROM fulfillment.vehicle_assignment_reservations WHERE captain_person_id=captain AND released_at IS NULL

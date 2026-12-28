@@ -38,8 +38,9 @@ CREATE VIEW fulfillment.captain_tasks AS
      LEFT JOIN fulfillment.memberships ms ON (((ms.person_id = c.person_id) AND (ms.store_id = o.store_id) AND ms.active)))
      JOIN identity.identity_links l ON ((l.person_id = c.person_id)))
   WHERE ((o.status = 'ready'::text) AND ((c.person_id <> o.customer_person_id) AND (c.person_id <> m.person_id)) AND ((o.delivery_source = 'bthwani'::text) OR (ms.person_id IS NOT NULL) OR ((d.stage = 'picked_up'::text) AND (d.captain_id = c.person_id))) AND ((d.captain_id = c.person_id) OR ((d.stage = 'offered'::text) AND (m.state = 'active'::text) AND (d.offer_expires_at > statement_timestamp()) AND (c.available_until > statement_timestamp()) AND ((d.target_captain_id IS NULL) OR (d.target_captain_id = c.person_id)) AND (NOT (EXISTS ( SELECT 1
-           FROM fulfillment.vehicle_safety_holds h
-          WHERE ((h.captain_person_id = c.person_id) AND (h.released_at IS NULL))))))));
+           FROM (fulfillment.vehicle_registry_selections sel
+             JOIN fulfillment.registered_vehicle_holds h ON (((h.vehicle_id = sel.vehicle_id) AND (h.released_at IS NULL))))
+          WHERE (sel.captain_person_id = c.person_id)))))));
 GRANT SELECT ON TABLE fulfillment.captain_tasks TO scope_runtime;
 
 CREATE VIEW fulfillment.captain_board AS

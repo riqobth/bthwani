@@ -8,12 +8,6 @@ ALTER TABLE ONLY fulfillment.assignment_documents
 ALTER TABLE ONLY fulfillment.captain_maintenance_reminders
     ADD CONSTRAINT captain_maintenance_reminders_pkey PRIMARY KEY (captain_person_id);
 
-ALTER TABLE ONLY fulfillment.captain_vehicle_documents
-    ADD CONSTRAINT captain_vehicle_documents_pkey PRIMARY KEY (captain_person_id, doc_type);
-
-ALTER TABLE ONLY fulfillment.captain_vehicles
-    ADD CONSTRAINT captain_vehicles_pkey PRIMARY KEY (captain_person_id);
-
 ALTER TABLE ONLY fulfillment.captains
     ADD CONSTRAINT captains_pkey PRIMARY KEY (person_id);
 
@@ -28,9 +22,6 @@ ALTER TABLE ONLY fulfillment.events
 
 ALTER TABLE ONLY fulfillment.legacy_active_task_inventory
     ADD CONSTRAINT legacy_active_task_inventory_pkey PRIMARY KEY (kind, task_id);
-
-ALTER TABLE ONLY fulfillment.legacy_vehicle_hold_bindings
-    ADD CONSTRAINT legacy_vehicle_hold_bindings_pkey PRIMARY KEY (legacy_hold_id);
 
 ALTER TABLE ONLY fulfillment.live_locations
     ADD CONSTRAINT live_locations_pkey PRIMARY KEY (order_id);
@@ -49,9 +40,6 @@ ALTER TABLE ONLY fulfillment.pickup_locations
 
 ALTER TABLE ONLY fulfillment.registered_vehicle_holds
     ADD CONSTRAINT registered_vehicle_holds_pkey PRIMARY KEY (id);
-
-ALTER TABLE ONLY fulfillment.registered_vehicles
-    ADD CONSTRAINT registered_vehicles_legacy_captain_id_key UNIQUE (legacy_captain_id);
 
 ALTER TABLE ONLY fulfillment.registered_vehicles
     ADD CONSTRAINT registered_vehicles_pkey PRIMARY KEY (id);
@@ -104,9 +92,6 @@ ALTER TABLE ONLY fulfillment.vehicle_assignment_reservations
 ALTER TABLE ONLY fulfillment.vehicle_assignment_reservations
     ADD CONSTRAINT vehicle_assignment_reservations_pkey PRIMARY KEY (id);
 
-ALTER TABLE ONLY fulfillment.vehicle_document_review_history
-    ADD CONSTRAINT vehicle_document_review_history_pkey PRIMARY KEY (id);
-
 ALTER TABLE ONLY fulfillment.vehicle_fuel_reports
     ADD CONSTRAINT vehicle_fuel_reports_pkey PRIMARY KEY (id);
 
@@ -139,15 +124,6 @@ ALTER TABLE ONLY fulfillment.vehicle_registry_reviewers
 
 ALTER TABLE ONLY fulfillment.vehicle_registry_selections
     ADD CONSTRAINT vehicle_registry_selections_pkey PRIMARY KEY (captain_person_id);
-
-ALTER TABLE ONLY fulfillment.vehicle_safety_holds
-    ADD CONSTRAINT vehicle_safety_holds_pkey PRIMARY KEY (id);
-
-ALTER TABLE ONLY fulfillment.vehicle_safety_holds
-    ADD CONSTRAINT vehicle_safety_holds_place_request_id_key UNIQUE (place_request_id);
-
-ALTER TABLE ONLY fulfillment.vehicle_safety_holds
-    ADD CONSTRAINT vehicle_safety_holds_release_request_id_key UNIQUE (release_request_id);
 
 ALTER TABLE ONLY fulfillment.vehicle_safety_officers
     ADD CONSTRAINT vehicle_safety_officers_pkey PRIMARY KEY (person_id);
@@ -190,4 +166,4 @@ CREATE INDEX vehicle_inspection_history_captain_idx ON fulfillment.vehicle_inspe
 
 CREATE INDEX vehicle_inspection_history_idx ON fulfillment.vehicle_inspection_reports USING btree (reported_at DESC, id DESC);
 
-CREATE UNIQUE INDEX vehicle_safety_holds_active_captain_idx ON fulfillment.vehicle_safety_holds USING btree (captain_person_id) WHERE (released_at IS NULL);
+CREATE INDEX vehicle_inspection_history_vehicle_idx ON fulfillment.vehicle_inspection_reports USING btree (vehicle_id, reported_at DESC, id DESC);

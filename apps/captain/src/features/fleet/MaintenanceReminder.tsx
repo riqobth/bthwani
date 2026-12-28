@@ -1,35 +1,35 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {ServiceError,type CaptainVehicle,type CaptainMaintenanceReminder,type Session,type productClient} from '@bthwani/api-client';
+import {ServiceError,type CaptainMaintenanceReminder,type Session,type productClient} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,Field,Row,Stack} from '@bthwani/ui/components';
 import {maintenanceToday,maintenanceAfter,validMaintenanceDate} from './maintenance-date';
 
-type Props={client:ReturnType<typeof productClient>;session:Session;vehicle:CaptainVehicle;initialOpen?:boolean};
-export function MaintenanceReminder({client,session,vehicle,initialOpen=false}:Props){
+type Props={client:ReturnType<typeof productClient>;session:Session;captainPersonId:number;initialOpen?:boolean};
+export function MaintenanceReminder({client,session,captainPersonId,initialOpen=false}:Props){
  const [open,setOpen]=useState(initialOpen),[saved,setSaved]=useState<CaptainMaintenanceReminder|null>(null);
  const [date,setDate]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const lock=useRef(false);
  const load=useCallback(async()=>{
   const value=await client.captainMaintenanceReminder(session);
-  if(value.captainPersonId!==vehicle.captainPersonId)throw new ServiceError(503);
+  if(value.captainPersonId!==captainPersonId)throw new ServiceError(503);
   setSaved(value);setDate(value.nextDue??'');return value;
- },[client,session,vehicle.captainPersonId]);
+ },[client,session,captainPersonId]);
  useEffect(()=>{
   if(!open)return;
   let live=true;setSaved(null);setBusy(true);setMessage('');
   void client.captainMaintenanceReminder(session).then(value=>{
    if(!live)return;
-   if(value.captainPersonId!==vehicle.captainPersonId)throw new ServiceError(503);
+   if(value.captainPersonId!==captainPersonId)throw new ServiceError(503);
    setSaved(value);setDate(value.nextDue??'');
   }).catch(()=>{if(live)setMessage('تعذر تحميل التذكير. أعد المحاولة.')})
    .finally(()=>{if(live)setBusy(false)});
   return ()=>{live=false};
- },[open,client,session,vehicle.captainPersonId]);
+ },[open,client,session,captainPersonId]);
  async function save(nextDue:string|null){
   if(!saved||lock.current)return;
   lock.current=true;setBusy(true);setMessage('');
   try{
    const out=await client.updateCaptainMaintenanceReminder(session,{revision:saved.revision,nextDue});
-   if(out.captainPersonId!==vehicle.captainPersonId)throw new ServiceError(503);
+   if(out.captainPersonId!==captainPersonId)throw new ServiceError(503);
    setSaved(out);setDate(out.nextDue??'');setMessage(nextDue?'حُفظ تذكير الصيانة.':'مُسح التذكير.');
   }catch{
    try{

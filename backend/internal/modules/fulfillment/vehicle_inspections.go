@@ -84,7 +84,7 @@ func (a Fulfillment) SubmitCaptainVehicleInspection(w http.ResponseWriter, r *ht
 	}
 	var body httpapi.SubmitVehicleInspectionInput
 	if !httpapi.DecodeJSONBody(r, 4096, &body) ||
-		uuid.UUID(body.RequestId) == uuid.Nil || !httpapi.ValidSafeID(body.VehicleRevision) ||
+		uuid.UUID(body.RequestId) == uuid.Nil || !httpapi.ValidSafeID(body.VehicleId) || !httpapi.ValidSafeID(body.VehicleRevision) ||
 		!body.Findings.Valid() || utf8.RuneCountInString(body.Notes) > 500 {
 		httpapi.WriteError(w, 400)
 		return
@@ -97,6 +97,7 @@ func (a Fulfillment) SubmitCaptainVehicleInspection(w http.ResponseWriter, r *ht
 	raw, err := a.queries.SubmitVehicleInspection(r.Context(), queries.SubmitVehicleInspectionParams{
 		Subject:         pgtype.UUID{Bytes: subject, Valid: true},
 		RequestID:       pgtype.UUID{Bytes: [16]byte(body.RequestId), Valid: true},
+		VehicleID:       body.VehicleId,
 		VehicleRevision: body.VehicleRevision, Findings: string(body.Findings), Notes: notes,
 	})
 	if err != nil {

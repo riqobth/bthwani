@@ -17,12 +17,6 @@ ALTER TABLE ONLY fulfillment.assignment_documents
 ALTER TABLE ONLY fulfillment.captain_maintenance_reminders
     ADD CONSTRAINT captain_maintenance_reminders_captain_person_id_fkey FOREIGN KEY (captain_person_id) REFERENCES fulfillment.captains(person_id);
 
-ALTER TABLE ONLY fulfillment.captain_vehicle_documents
-    ADD CONSTRAINT captain_vehicle_documents_captain_person_id_fkey FOREIGN KEY (captain_person_id) REFERENCES fulfillment.captain_vehicles(captain_person_id);
-
-ALTER TABLE ONLY fulfillment.captain_vehicles
-    ADD CONSTRAINT captain_vehicles_captain_person_id_fkey FOREIGN KEY (captain_person_id) REFERENCES fulfillment.captains(person_id);
-
 ALTER TABLE ONLY fulfillment.captains
     ADD CONSTRAINT captains_person_id_fkey FOREIGN KEY (person_id) REFERENCES identity.people(id);
 
@@ -61,15 +55,6 @@ ALTER TABLE ONLY fulfillment.events
 
 ALTER TABLE ONLY fulfillment.legacy_active_task_inventory
     ADD CONSTRAINT legacy_active_task_inventory_captain_person_id_fkey FOREIGN KEY (captain_person_id) REFERENCES fulfillment.captains(person_id);
-
-ALTER TABLE ONLY fulfillment.legacy_vehicle_hold_bindings
-    ADD CONSTRAINT legacy_vehicle_hold_bindings_legacy_hold_id_fkey FOREIGN KEY (legacy_hold_id) REFERENCES fulfillment.vehicle_safety_holds(id);
-
-ALTER TABLE ONLY fulfillment.legacy_vehicle_hold_bindings
-    ADD CONSTRAINT legacy_vehicle_hold_bindings_reconciled_by_fkey FOREIGN KEY (reconciled_by) REFERENCES identity.people(id);
-
-ALTER TABLE ONLY fulfillment.legacy_vehicle_hold_bindings
-    ADD CONSTRAINT legacy_vehicle_hold_bindings_vehicle_id_fkey FOREIGN KEY (vehicle_id) REFERENCES fulfillment.registered_vehicles(id);
 
 ALTER TABLE ONLY fulfillment.live_locations
     ADD CONSTRAINT live_locations_captain_id_fkey FOREIGN KEY (captain_id) REFERENCES fulfillment.captains(person_id);
@@ -115,9 +100,6 @@ ALTER TABLE ONLY fulfillment.registered_vehicles
 
 ALTER TABLE ONLY fulfillment.registered_vehicles
     ADD CONSTRAINT registered_vehicles_identity_namespace_fkey FOREIGN KEY (identity_namespace) REFERENCES fulfillment.vehicle_identity_authorities(namespace);
-
-ALTER TABLE ONLY fulfillment.registered_vehicles
-    ADD CONSTRAINT registered_vehicles_legacy_captain_id_fkey FOREIGN KEY (legacy_captain_id) REFERENCES fulfillment.captain_vehicles(captain_person_id);
 
 ALTER TABLE ONLY fulfillment.shopping_group_commands
     ADD CONSTRAINT shopping_group_commands_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES identity.people(id);
@@ -185,17 +167,20 @@ ALTER TABLE ONLY fulfillment.vehicle_assignment_reservations
 ALTER TABLE ONLY fulfillment.vehicle_assignment_reservations
     ADD CONSTRAINT vehicle_assignment_reservations_vehicle_id_fkey FOREIGN KEY (vehicle_id) REFERENCES fulfillment.registered_vehicles(id);
 
-ALTER TABLE ONLY fulfillment.vehicle_document_review_history
-    ADD CONSTRAINT vehicle_document_review_history_captain_person_id_fkey FOREIGN KEY (captain_person_id) REFERENCES fulfillment.captain_vehicles(captain_person_id);
-
 ALTER TABLE ONLY fulfillment.vehicle_fuel_reports
-    ADD CONSTRAINT vehicle_fuel_reports_captain_person_id_fkey FOREIGN KEY (captain_person_id) REFERENCES fulfillment.captain_vehicles(captain_person_id);
+    ADD CONSTRAINT vehicle_fuel_reports_captain_person_id_fkey FOREIGN KEY (captain_person_id) REFERENCES fulfillment.captains(person_id);
 
 ALTER TABLE ONLY fulfillment.vehicle_fuel_reports
     ADD CONSTRAINT vehicle_fuel_reports_operator_person_id_fkey FOREIGN KEY (operator_person_id) REFERENCES identity.people(id);
 
+ALTER TABLE ONLY fulfillment.vehicle_fuel_reports
+    ADD CONSTRAINT vehicle_fuel_reports_vehicle_id_fkey FOREIGN KEY (vehicle_id) REFERENCES fulfillment.registered_vehicles(id);
+
 ALTER TABLE ONLY fulfillment.vehicle_inspection_reports
-    ADD CONSTRAINT vehicle_inspection_reports_captain_person_id_fkey FOREIGN KEY (captain_person_id) REFERENCES fulfillment.captain_vehicles(captain_person_id);
+    ADD CONSTRAINT vehicle_inspection_reports_captain_person_id_fkey FOREIGN KEY (captain_person_id) REFERENCES fulfillment.captains(person_id);
+
+ALTER TABLE ONLY fulfillment.vehicle_inspection_reports
+    ADD CONSTRAINT vehicle_inspection_reports_vehicle_id_fkey FOREIGN KEY (vehicle_id) REFERENCES fulfillment.registered_vehicles(id);
 
 ALTER TABLE ONLY fulfillment.vehicle_policy_publishers
     ADD CONSTRAINT vehicle_policy_publishers_person_id_fkey FOREIGN KEY (person_id) REFERENCES identity.people(id);
@@ -214,15 +199,6 @@ ALTER TABLE ONLY fulfillment.vehicle_registry_selections
 
 ALTER TABLE ONLY fulfillment.vehicle_registry_selections
     ADD CONSTRAINT vehicle_registry_selections_vehicle_id_fkey FOREIGN KEY (vehicle_id) REFERENCES fulfillment.registered_vehicles(id);
-
-ALTER TABLE ONLY fulfillment.vehicle_safety_holds
-    ADD CONSTRAINT vehicle_safety_holds_captain_person_id_fkey FOREIGN KEY (captain_person_id) REFERENCES fulfillment.captain_vehicles(captain_person_id);
-
-ALTER TABLE ONLY fulfillment.vehicle_safety_holds
-    ADD CONSTRAINT vehicle_safety_holds_placed_by_operator_id_fkey FOREIGN KEY (placed_by_operator_id) REFERENCES identity.people(id);
-
-ALTER TABLE ONLY fulfillment.vehicle_safety_holds
-    ADD CONSTRAINT vehicle_safety_holds_released_by_operator_id_fkey FOREIGN KEY (released_by_operator_id) REFERENCES identity.people(id);
 
 ALTER TABLE ONLY fulfillment.vehicle_safety_officers
     ADD CONSTRAINT vehicle_safety_officers_person_id_fkey FOREIGN KEY (person_id) REFERENCES identity.people(id);

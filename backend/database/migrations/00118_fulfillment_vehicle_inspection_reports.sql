@@ -59,7 +59,7 @@ CREATE FUNCTION fulfillment.inspection_report_json(r fulfillment.vehicle_inspect
     SET search_path TO 'pg_catalog'
     AS $$
     SELECT jsonb_build_object(
-        'id', r.id, 'captainPersonId', r.captain_person_id, 'requestId', r.request_id,
+        'id', r.id, 'captainPersonId', r.captain_person_id, 'vehicleId', r.vehicle_id, 'requestId', r.request_id,
         'vehicleRevision', r.vehicle_revision, 'vehicleType', r.vehicle_type,
         'plateNumber', r.plate_number, 'makeModel', r.make_model,
         'findings', r.findings, 'notes', r.notes, 'reportedAt', r.reported_at
@@ -111,17 +111,17 @@ REVOKE ALL ON FUNCTION fulfillment.operator_vehicle_inspections_before(subject u
 GRANT ALL ON FUNCTION fulfillment.operator_vehicle_inspections_before(subject uuid, before_id bigint) TO scope_runtime;
 
 -- +goose StatementBegin
-CREATE FUNCTION fulfillment.submit_vehicle_inspection(subject uuid, request uuid, expected_vehicle_revision bigint, finding text, observation text) RETURNS jsonb
+CREATE FUNCTION fulfillment.submit_vehicle_inspection(subject uuid, request uuid, p_vehicle_id bigint, expected_vehicle_revision bigint, finding text, observation text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
 DECLARE
     cap_id bigint;
-    v fulfillment.captain_vehicles;
+    v fulfillment.registered_vehicles;
     existing fulfillment.vehicle_inspection_reports;
     normalized text := btrim(coalesce(observation, ''));
 BEGIN
-    IF request IS NULL OR request = '00000000-0000-0000-0000-000000000000'::uuid OR expected_vehicle_revision IS NULL OR expected_vehicle_revision < 1
+    IF request IS NULL OR request = '00000000-0000-0000-0000-000000000000'::uuid OR p_vehicle_id IS NULL OR p_vehicle_id < 1 OR expected_vehicle_revision IS NULL OR expected_vehicle_revision < 1
        OR finding IS NULL OR finding NOT IN ('none', 'reported')
        OR char_length(normalized) > 500 OR normalized ~ '[[:cntrl:]]'
        OR (finding = 'reported' AND normalized = '') THEN
@@ -131,12 +131,13 @@ BEGIN
     JOIN fulfillment.captains c ON c.person_id = l.person_id AND c.active
     WHERE l.provider_subject = subject FOR SHARE OF c;
     IF NOT FOUND THEN RETURN NULL; END IF;
-    SELECT * INTO v FROM fulfillment.captain_vehicles WHERE captain_person_id = cap_id FOR UPDATE;
+    SELECT * INTO v FROM fulfillment.registered_vehicles WHERE id = p_vehicle_id AND captain_person_id = cap_id FOR UPDATE;
     IF NOT FOUND THEN RETURN NULL; END IF;
     SELECT * INTO existing FROM fulfillment.vehicle_inspection_reports
     WHERE captain_person_id = cap_id AND request_id = request;
     IF FOUND THEN
-        IF existing.vehicle_revision IS DISTINCT FROM expected_vehicle_revision
+        IF existing.vehicle_id IS DISTINCT FROM p_vehicle_id
+           OR existing.vehicle_revision IS DISTINCT FROM expected_vehicle_revision
            OR existing.findings IS DISTINCT FROM finding OR existing.notes IS DISTINCT FROM normalized THEN
             RAISE EXCEPTION 'inspection request conflict' USING ERRCODE = '40001';
         END IF;
@@ -146,12 +147,12 @@ BEGIN
         RAISE EXCEPTION 'vehicle revision conflict' USING ERRCODE = '40001';
     END IF;
     INSERT INTO fulfillment.vehicle_inspection_reports
-        (captain_person_id, request_id, vehicle_revision, vehicle_type, plate_number, make_model, findings, notes)
-    VALUES (cap_id, request, v.revision, v.vehicle_type, v.plate_number, v.make_model, finding, normalized)
+        (captain_person_id, vehicle_id, request_id, vehicle_revision, vehicle_type, plate_number, make_model, findings, notes)
+    VALUES (cap_id, v.id, request, v.revision, v.vehicle_type, v.plate_number, v.make_model, finding, normalized)
     RETURNING * INTO existing;
     RETURN fulfillment.inspection_report_json(existing);
 END;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION fulfillment.submit_vehicle_inspection(subject uuid, request uuid, expected_vehicle_revision bigint, finding text, observation text) FROM PUBLIC;
-GRANT ALL ON FUNCTION fulfillment.submit_vehicle_inspection(subject uuid, request uuid, expected_vehicle_revision bigint, finding text, observation text) TO scope_runtime;
+REVOKE ALL ON FUNCTION fulfillment.submit_vehicle_inspection(subject uuid, request uuid, p_vehicle_id bigint, expected_vehicle_revision bigint, finding text, observation text) FROM PUBLIC;
+GRANT ALL ON FUNCTION fulfillment.submit_vehicle_inspection(subject uuid, request uuid, p_vehicle_id bigint, expected_vehicle_revision bigint, finding text, observation text) TO scope_runtime;

@@ -30,44 +30,6 @@ REVOKE ALL ON FUNCTION fulfillment.list_vehicle_registry_reviews(subject uuid, b
 GRANT ALL ON FUNCTION fulfillment.list_vehicle_registry_reviews(subject uuid, before_id bigint) TO scope_runtime;
 
 -- +goose StatementBegin
-CREATE FUNCTION fulfillment.operator_review_vehicle(target_captain bigint, expected_revision bigint, next_state text, note text) RETURNS jsonb
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE
-    norm_note text := btrim(coalesce(note, ''));
-    existing fulfillment.captain_vehicles;
-    cap_active boolean;
-BEGIN
-    IF next_state IS NULL OR next_state NOT IN ('verified', 'rejected') THEN
-        RAISE EXCEPTION 'invalid verification state' USING ERRCODE = '22023';
-    END IF;
-    IF char_length(norm_note) > 240 OR norm_note ~ '[[:cntrl:]]' OR (next_state = 'rejected' AND norm_note = '') THEN
-        RAISE EXCEPTION 'invalid review note' USING ERRCODE = '22023';
-    END IF;
-    SELECT * INTO existing FROM fulfillment.captain_vehicles WHERE captain_person_id = target_captain FOR UPDATE;
-    IF NOT FOUND THEN
-        RETURN NULL;
-    END IF;
-    IF existing.revision <> expected_revision THEN
-        RAISE EXCEPTION 'vehicle revision conflict' USING ERRCODE = '40001';
-    END IF;
-    UPDATE fulfillment.captain_vehicles
-    SET verification_state = next_state,
-        review_note = norm_note,
-        revision = revision + 1,
-        updated_at = clock_timestamp()
-    WHERE captain_person_id = target_captain
-    RETURNING * INTO existing;
-    SELECT active INTO cap_active FROM fulfillment.captains WHERE person_id = target_captain;
-    RETURN fulfillment.vehicle_json(existing) || jsonb_build_object('captainActive', cap_active);
-END;
-$$;
--- +goose StatementEnd
-REVOKE ALL ON FUNCTION fulfillment.operator_review_vehicle(target_captain bigint, expected_revision bigint, next_state text, note text) FROM PUBLIC;
-GRANT ALL ON FUNCTION fulfillment.operator_review_vehicle(target_captain bigint, expected_revision bigint, next_state text, note text) TO scope_runtime;
-
--- +goose StatementBegin
 CREATE FUNCTION fulfillment.review_registered_vehicle(subject uuid, request_id uuid, vehicle_id bigint, expected_revision bigint, decision text, note text, identity_namespace text, identity_reference text, canonical_vehicle_id bigint) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'

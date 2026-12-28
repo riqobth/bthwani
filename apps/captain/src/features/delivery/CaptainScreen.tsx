@@ -9,7 +9,7 @@ import Feather from '@expo/vector-icons/Feather';
 import {useDesignTheme} from '@bthwani/ui/theme';
 import {AvailabilityControl} from '../availability/AvailabilityControl';
 import {AccountMenuRow,Body,Button,Card,EmptyState,SectionTitle,Stack} from '@bthwani/ui/components';
-import type {CaptainCodCustodySummary,CaptainMissionHistoryPage,CaptainTask,CaptainVehicle,CaptainParcel,CaptainRide,Session} from '@bthwani/api-client';
+import type {CaptainCodCustodySummary,CaptainMissionHistoryPage,CaptainTask,CaptainParcel,CaptainRide,Session} from '@bthwani/api-client';
 import {DeliveryBoard,type Send,type Commit} from '@bthwani/ui/delivery-board';
 import {Mission} from './missions/Mission';
 import {offerSecondsLeft,prioritizeMissions} from './missions/mission-priority';
@@ -22,14 +22,13 @@ import {CaptainRidesPanel} from '../mobility/CaptainRidesPanel';
 import {CaptainShoppingGroups} from '../shopping/CaptainShoppingGroups';
 import {CaptainParcelsPanel} from '../logistics/CaptainParcelsPanel';
 import {VehiclePanel} from '../fleet/VehiclePanel';
-import {VehicleRegistryPanel} from '../fleet/VehicleRegistryPanel';
 import {MaintenanceDueNotice} from '../fleet/MaintenanceDueNotice';
 import {matchesOffer,selectionReady,useAssignmentSelection,VehicleConfirmation} from '../fleet/AssignmentBinding';
 
 type AvailabilityState={status:'ready';revision:string;start:number;expires:number}|{status:'error'};
 type TasksState={status:'ready';tasks:CaptainTask[]}|{status:'error'};
 type DispatchBoard={kind:'mission';availability:AvailabilityState;tasksState:TasksState};
-type Board=DispatchBoard|{kind:'earnings';earnings:Awaited<ReturnType<ReturnType<typeof import('@bthwani/api-client').productClient>['captainEarnings']>>}|{kind:'account'}|{kind:'shopping'}|{kind:'history';page:CaptainMissionHistoryPage}|{kind:'cod';summary:CaptainCodCustodySummary}|{kind:'vehicle';vehicle:CaptainVehicle|null}|{kind:'rides';rides:CaptainRide[]}|{kind:'parcels';parcels:CaptainParcel[]};
+type Board=DispatchBoard|{kind:'earnings';earnings:Awaited<ReturnType<ReturnType<typeof import('@bthwani/api-client').productClient>['captainEarnings']>>}|{kind:'account'}|{kind:'shopping'}|{kind:'history';page:CaptainMissionHistoryPage}|{kind:'cod';summary:CaptainCodCustodySummary}|{kind:'vehicle'}|{kind:'rides';rides:CaptainRide[]}|{kind:'parcels';parcels:CaptainParcel[]};
 type AccountSection='wallet'|'security';
 function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:DispatchBoard;send:Send;busy:boolean;commit:Commit;session:Session;
  client:ReturnType<typeof import('@bthwani/api-client').productClient>;onReminder:()=>void}){
@@ -121,7 +120,7 @@ export default function Captain(){
   if(page==='earnings')return [{kind:'earnings' as const,earnings:await client.captainEarnings(session)}];
   if(page==='cod')return [{kind:'cod' as const,summary:await client.captainCodCustody(session)}];
   if(page==='history')return [{kind:'history' as const,page:await client.captainMissionHistory(session)}];
-  if(page==='vehicle')return [{kind:'vehicle' as const,vehicle:await client.captainVehicle(session)}];
+  if(page==='vehicle')return [{kind:'vehicle' as const}];
   const start=performance.now();
   const [availabilityRes,tasksRes]=await Promise.allSettled([client.availability(session),client.captainTasks(session)]);
   if(availabilityRes.status==='rejected'&&tasksRes.status==='rejected')throw tasksRes.reason;
@@ -154,8 +153,7 @@ export default function Captain(){
    page==='shopping'?(reader.scope?<CaptainShoppingGroups key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope}/>:null):
    page==='parcels'?rows.map(board=>board.kind==='parcels'?<CaptainParcelsPanel key="parcels" parcels={board.parcels} busy={busy} commit={commit} client={reader.client} session={reader.session}/>:null):
    page==='vehicle'?rows.map(board=>board.kind==='vehicle'?
-   <Stack key="vehicle" gap="lg"><VehicleRegistryPanel client={reader.client} session={reader.session}/><VehiclePanel client={reader.client} session={reader.session} initialVehicle={board.vehicle}
-    initialOpenReminder={openReminder}/></Stack>:null):
+   <VehiclePanel key="vehicle" client={reader.client} session={reader.session} initialOpenReminder={openReminder}/>:null):
    page==='mission'?rows.map(board=>board.kind==='mission'?
     <Dispatch key="dispatch" board={board} send={send} busy={busy} commit={commit} session={reader.session} client={reader.client}
      onReminder={()=>{setPage('vehicle');setOpenReminder(true)}}/>:null):null}/>;

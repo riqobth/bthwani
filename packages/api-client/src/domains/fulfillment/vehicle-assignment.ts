@@ -19,8 +19,6 @@ export type RegisteredVehicleHold = Schemas['RegisteredVehicleHold'];
 export type RegisteredVehicleHoldPage = Schemas['RegisteredVehicleHoldPage'];
 export type PlaceRegisteredVehicleHoldInput = Schemas['PlaceRegisteredVehicleHoldInput'];
 export type ReleaseRegisteredVehicleHoldInput = Schemas['ReleaseRegisteredVehicleHoldInput'];
-export type ReconcileLegacyVehicleHoldInput = Schemas['ReconcileLegacyVehicleHoldInput'];
-export type LegacyVehicleHoldBinding = Schemas['LegacyVehicleHoldBinding'];
 export type VehicleServicePolicyService = Schemas['VehicleServicePolicyService'];
 export type VehicleAssignmentDocumentRule = Schemas['VehicleAssignmentDocumentRule'];
 export type VehicleServicePolicyRules = Schemas['VehicleServicePolicyRules'];
@@ -209,23 +207,6 @@ export function vehicleAssignmentOperations({ api, headers, writeHeaders, bounde
           signal, headers: writeHeaders(s), params: { path: { holdId } }, body,
         });
         return parseHold(result(r.response, r.data));
-      }),
-    reconcileLegacyVehicleHold: (s: Session, holdId: number, body: ReconcileLegacyVehicleHoldInput) =>
-      bounded(async signal => {
-        assertId(holdId);
-        assertUuid(body.requestId);
-        assertId(body.vehicleId);
-        assertId(body.identityRevision);
-        trimmedText(body.note, 500, 400);
-        const r = await api.POST('/operator/fleet/legacy-vehicle-holds/{holdId}/reconcile', {
-          signal, headers: writeHeaders(s), params: { path: { holdId } }, body,
-        });
-        const data = result(r.response, r.data);
-        if (!record(data) || !storeId(data.legacyHoldId) || !storeId(data.vehicleId) ||
-          !storeId(data.identityRevision) || typeof data.note !== 'string' || !isTimestamp(data.reconciledAt)) {
-          return invalid();
-        }
-        return data as LegacyVehicleHoldBinding;
       }),
     captainVehicleServicePolicy: (s: Session, service: VehicleServicePolicyService) =>
       bounded(async signal => {

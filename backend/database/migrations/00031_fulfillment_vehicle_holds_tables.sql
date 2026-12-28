@@ -1,16 +1,5 @@
 -- +goose Up
 
-CREATE TABLE fulfillment.legacy_vehicle_hold_bindings (
-    legacy_hold_id bigint NOT NULL,
-    vehicle_id bigint NOT NULL,
-    identity_revision bigint NOT NULL,
-    note text NOT NULL,
-    reconciled_by bigint NOT NULL,
-    reconciled_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    CONSTRAINT legacy_vehicle_hold_bindings_identity_revision_check CHECK ((identity_revision > 0)),
-    CONSTRAINT legacy_vehicle_hold_bindings_note_check CHECK (((char_length(note) >= 1) AND (char_length(note) <= 500) AND (note = btrim(note)) AND (note !~ '[[:cntrl:]]'::text)))
-);
-
 CREATE TABLE fulfillment.registered_vehicle_holds (
     id bigint NOT NULL,
     vehicle_id bigint NOT NULL,
