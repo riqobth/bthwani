@@ -65278,6 +65278,87 @@
           }
         }
       }
+    },
+    "/stores/{id}/smart-collections/{collectionKey}": {
+      "get": {
+        "operationId": "getStoreSmartCollection",
+        "summary": "Get a dynamic storefront smart collection (newest or discounted) from eligible offers",
+        "tags": [
+          "Catalog"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "collectionKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SmartCollectionKey"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 24
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dynamic smart collection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SmartCollectionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Store not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -91505,6 +91586,106 @@
             "nullable": true,
             "minLength": 1,
             "maxLength": 1000
+          }
+        }
+      },
+      "SmartCollectionKey": {
+        "type": "string",
+        "enum": [
+          "newest",
+          "discounted"
+        ]
+      },
+      "SmartCollectionDiscount": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "campaignId",
+          "campaignTitle",
+          "code",
+          "discountType",
+          "discountValue",
+          "estimatedDiscountMinor",
+          "estimatedPriceMinor"
+        ],
+        "properties": {
+          "campaignId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "campaignTitle": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "discountType": {
+            "type": "string",
+            "enum": [
+              "fixed_minor",
+              "percent_bps"
+            ]
+          },
+          "discountValue": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "estimatedDiscountMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "estimatedPriceMinor": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SmartCollectionItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "offer",
+          "discount"
+        ],
+        "properties": {
+          "offer": {
+            "$ref": "#/components/schemas/PublicCatalogItem"
+          },
+          "discount": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SmartCollectionDiscount"
+              }
+            ]
+          }
+        }
+      },
+      "SmartCollectionResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "storeId",
+          "collectionKey",
+          "titleAr",
+          "items"
+        ],
+        "properties": {
+          "storeId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "collectionKey": {
+            "$ref": "#/components/schemas/SmartCollectionKey"
+          },
+          "titleAr": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SmartCollectionItem"
+            }
           }
         }
       }

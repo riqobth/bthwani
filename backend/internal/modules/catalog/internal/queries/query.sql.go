@@ -936,6 +936,27 @@ func (q *Queries) PublicRelatedCatalogue(ctx context.Context, arg PublicRelatedC
 	return catalogue, err
 }
 
+const publicSmartCollection = `-- name: PublicSmartCollection :one
+SELECT catalog.public_smart_collection(
+ $1::bigint,
+ $2::text,
+ $3::integer
+)::jsonb AS result
+`
+
+type PublicSmartCollectionParams struct {
+	Target        int64
+	CollectionKey string
+	PageLimit     int32
+}
+
+func (q *Queries) PublicSmartCollection(ctx context.Context, arg PublicSmartCollectionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicSmartCollection, arg.Target, arg.CollectionKey, arg.PageLimit)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const publicVariableOffers = `-- name: PublicVariableOffers :one
 SELECT catalog.public_variable_offers($1::bigint,$2::bigint,
  $3::text)::jsonb AS result

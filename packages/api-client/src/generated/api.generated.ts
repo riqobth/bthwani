@@ -7704,6 +7704,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/smart-collections/{collectionKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a dynamic storefront smart collection (newest or discounted) from eligible offers */
+        get: operations["getStoreSmartCollection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -14406,6 +14423,33 @@ export interface components {
             /** @enum {string} */
             state: "under_review" | "upheld" | "overturned";
             outcomeNote?: string | null;
+        };
+        /** @enum {string} */
+        SmartCollectionKey: "newest" | "discounted";
+        SmartCollectionDiscount: {
+            /** Format: int64 */
+            campaignId: number;
+            campaignTitle: string;
+            code: string;
+            /** @enum {string} */
+            discountType: "fixed_minor" | "percent_bps";
+            /** Format: int64 */
+            discountValue: number;
+            /** Format: int64 */
+            estimatedDiscountMinor: number;
+            /** Format: int64 */
+            estimatedPriceMinor: number;
+        };
+        SmartCollectionItem: {
+            offer: components["schemas"]["PublicCatalogItem"];
+            discount: components["schemas"]["SmartCollectionDiscount"] | null;
+        };
+        SmartCollectionResponse: {
+            /** Format: int64 */
+            storeId: number;
+            collectionKey: components["schemas"]["SmartCollectionKey"];
+            titleAr: string;
+            items: components["schemas"]["SmartCollectionItem"][];
         };
     };
     responses: never;
@@ -54753,6 +54797,58 @@ export interface operations {
             };
             /** @description Invalid state transition */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getStoreSmartCollection: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+                collectionKey: components["schemas"]["SmartCollectionKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dynamic smart collection */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SmartCollectionResponse"];
+                };
+            };
+            /** @description Invalid parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

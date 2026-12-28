@@ -88,6 +88,13 @@ SELECT catalog.submit_categorized_proposal(sqlc.arg(subject)::uuid,sqlc.arg(stor
  sqlc.arg(scope)::text,sqlc.arg(title)::text,sqlc.arg(brand)::text,sqlc.arg(label)::text,
  sqlc.arg(attributes)::jsonb,sqlc.arg(gtin)::text,sqlc.arg(category_id)::bigint)::jsonb AS result;
 
+-- name: PublicSmartCollection :one
+SELECT catalog.public_smart_collection(
+ sqlc.arg(target)::bigint,
+ sqlc.arg(collection_key)::text,
+ sqlc.arg(page_limit)::integer
+)::jsonb AS result;
+
 -- name: CatalogueProposalPage :one
 SELECT catalog.proposal_page(sqlc.arg(subject)::uuid,sqlc.narg(store_id)::bigint,sqlc.arg(after_id)::bigint)::jsonb AS result;
 
