@@ -6,6 +6,15 @@ Edit, verify and preview the actual sources of riqobth/bthwani directly. This is
 
 Research by decision impact, adopt by cohesive lifecycle value, and choose coherent outcomes and integration scope for the best overall result. Reuse valid evidence and stop comparison once sufficient for a decision; test the smallest material uncertainty. Do not wait for full-stack qualification or recreate proven components merely to complete a comparison.
 
+Verify completeness in both directions during material capability work. Trace
+approved requirements to implemented behavior and integrated acceptance, with
+unmet requirements and deferrals visible at the owning issue. Review relevant
+reference capabilities for omissions and record whether each material candidate
+is already covered, required, proposed for approval, deferred or rejected and
+why. Reuse valid evidence and assess the affected responsibility without requiring
+an exhaustive portfolio audit. A reference feature does not become approved
+scope through comparison alone.
+
 For material reference-led work, record a compact decision in the existing
 owning issue. Identify the user outcome, present product behavior, exact reference
 revision and relevant paths, meaningful differences, alternatives and the reason

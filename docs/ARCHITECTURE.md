@@ -557,6 +557,16 @@ Operator development administration is the authorized surface for integration ma
 
 ## Reference-driven adoption
 
+BTHWANI product requirements and owner decisions govern scope. Reference priority
+guides discovery and comparison. It gives no external project authority over
+BTHWANI governance, domain ownership or acceptance. For each affected
+responsibility, examine useful capabilities, user journeys, rules, data models,
+architecture, code, tests and recovery behavior as relevant. Select the
+coherent unit that best serves the approved outcome. Reuse or adapt qualified
+code when rights, security, compatibility and lifecycle cost support it. Otherwise
+implement the behavior within BTHWANI's owning domains. Do not inherit a
+reference stack or introduce a competing authority by default.
+
 ### Choosing a coherent responsibility
 
 Fleetbase is the first external reference for responsibilities it covers.
