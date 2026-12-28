@@ -61,3 +61,37 @@ CREATE FUNCTION fulfillment.transition(subject uuid, target_order bigint, expect
 $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION fulfillment.transition(subject uuid, target_order bigint, expected bigint, action text, target_store bigint) FROM PUBLIC;
+
+-- +goose StatementBegin
+CREATE FUNCTION fulfillment.withdraw_expired_order_offer(target_order bigint, cutoff timestamptz) RETURNS boolean
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+BEGIN
+    -- The caller holds the order lock used by delivery transitions.
+    IF EXISTS (SELECT FROM fulfillment.deliveries d WHERE d.order_id=target_order AND d.stage<>'withdrawn'
+      AND NOT (d.stage='offered' AND d.offer_expires_at IS NOT NULL AND d.offer_expires_at<=cutoff))
+    THEN RETURN false; END IF;
+    UPDATE fulfillment.deliveries SET stage='withdrawn',offer_expires_at=NULL
+    WHERE order_id=target_order AND stage='offered' AND offer_expires_at<=cutoff;
+    RETURN true;
+END;
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION fulfillment.withdraw_expired_order_offer(target_order bigint, cutoff timestamptz) FROM PUBLIC;
+
+-- +goose StatementBegin
+CREATE FUNCTION fulfillment.attach_arrival_case(target_order bigint, target_case bigint) RETURNS fulfillment.delivery_arrivals
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+DECLARE arrival fulfillment.delivery_arrivals;
+BEGIN
+    UPDATE fulfillment.delivery_arrivals SET contact_case_id=target_case
+    WHERE order_id=target_order AND contact_case_id IS NULL
+    RETURNING * INTO STRICT arrival;
+    RETURN arrival;
+END;
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION fulfillment.attach_arrival_case(target_order bigint, target_case bigint) FROM PUBLIC;

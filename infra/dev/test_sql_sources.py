@@ -2,10 +2,58 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from sql_sources import check_function_privileges, check_schema, check_schema_state, refresh_schema_manifest
+from sql_sources import check_function_privileges, check_query_ownership, check_schema, check_schema_state, check_trigger_ownership, check_write_ownership, refresh_schema_manifest
 
 
 class MigrationManifestTests(unittest.TestCase):
+    def test_query_writes_follow_the_domain_owner(self):
+        with tempfile.TemporaryDirectory(prefix="bthwani-query-ownership-") as temporary:
+            queries = Path(temporary) / "internal/modules/inventory/internal/queries"
+            queries.mkdir(parents=True)
+            query = queries / "query.sql"
+            query.write_text("-- name: UpdateStock :exec\nUPDATE inventory.stock SET quantity = 1;")
+            check_query_ownership(temporary)
+            for statement in (
+                "UPDATE commerce.orders SET total = 1;",
+                "INSERT INTO finance.entries VALUES (1);",
+                "DELETE FROM stock;",
+                "EXECUTE 'DELETE FROM inventory.stock';",
+            ):
+                with self.subTest(statement=statement):
+                    query.write_text(statement)
+                    with self.assertRaises(ValueError):
+                        check_query_ownership(temporary)
+
+    def test_trigger_migration_follows_the_table_owner(self):
+        with tempfile.TemporaryDirectory(prefix="bthwani-trigger-ownership-") as temporary:
+            path = Path(temporary)
+            statement = "CREATE TRIGGER guard BEFORE UPDATE ON inventory.stock FOR EACH ROW EXECUTE FUNCTION inventory.guard();"
+            (path / "00001_triggers_inventory.sql").write_text(statement)
+            check_trigger_ownership(path)
+            (path / "00002_triggers_commerce.sql").write_text(statement)
+            with self.assertRaises(ValueError):
+                check_trigger_ownership(path)
+
+    def test_function_writes_stay_in_the_owning_schema(self):
+        with tempfile.TemporaryDirectory(prefix="bthwani-write-ownership-") as temporary:
+            migration = Path(temporary) / "00001_test.sql"
+            def source(body):
+                return f"-- +goose StatementBegin\nCREATE FUNCTION catalog.change() RETURNS void " \
+                    f"LANGUAGE plpgsql AS $$ BEGIN {body} END; $$;\n-- +goose StatementEnd\n"
+            migration.write_text(source("UPDATE catalog.products p SET title='UPDATE inventory.stock SET';"))
+            check_write_ownership(temporary)
+            for body in (
+                "UPDATE inventory.stock s SET quantity=1;",
+                "INSERT INTO finance.entries VALUES (1);",
+                "DELETE FROM products;",
+                "EXECUTE 'UPDATE inventory.stock SET quantity=1';",
+                "TRUNCATE catalog.products;",
+            ):
+                with self.subTest(body=body):
+                    migration.write_text(source(body))
+                    with self.assertRaises(ValueError):
+                        check_write_ownership(temporary)
+
     def test_function_privileges_follow_the_matching_definition(self):
         definition = """-- +goose StatementBegin
 CREATE FUNCTION finance.read_value(subject uuid, include_all boolean DEFAULT false) RETURNS boolean

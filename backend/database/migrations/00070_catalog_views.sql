@@ -1,49 +1,24 @@
 -- +goose Up
-CREATE VIEW catalog.effective_products AS
- SELECT p.id,
-    p.store_id,
-    COALESCE(p.title, ((s.title || ' · '::text) || v.label)) AS title,
-    p.shared_variant_id
-   FROM ((catalog.products p
-     LEFT JOIN catalog.shared_variants v ON ((v.id = p.shared_variant_id)))
-     LEFT JOIN catalog.shared_products s ON ((s.id = v.product_id)));
+CREATE VIEW catalog.variant_details AS
+ SELECT v.id,v.product_id,p.title||' · '||v.label AS title,p.scope_store_id
+ FROM catalog.variants v JOIN catalog.products p ON p.id=v.product_id;
 
 CREATE VIEW catalog.effective_sku_gtins AS
- SELECT sku_gtins.sku_id,
-    sku_gtins.store_id,
-    sku_gtins.gtin
-   FROM catalog.sku_gtins
-UNION ALL
- SELECT k.id AS sku_id,
-    k.store_id,
-    sv.gtin
-   FROM (((catalog.store_skus k
-     JOIN catalog.variants v ON (((v.id = k.variant_id) AND (v.store_id = k.store_id))))
-     JOIN catalog.products p ON (((p.id = v.product_id) AND (p.store_id = v.store_id))))
-     JOIN catalog.shared_variants sv ON ((sv.id = p.shared_variant_id)))
-  WHERE (sv.gtin IS NOT NULL);
+ SELECT k.id AS sku_id,k.store_id,v.gtin
+ FROM catalog.store_skus k JOIN catalog.variants v ON v.id=k.variant_id
+ WHERE v.gtin IS NOT NULL;
 
 CREATE VIEW catalog.owner_items_all AS
- SELECT l.provider_subject,
-    i.id,
-    i.store_id,
-    p.title,
-    i.unit,
-    i.price_minor,
-    i.currency,
-    s.available_qty AS stock_qty,
-    i.available,
-    i.revision,
-    p.shared_variant_id
-   FROM ((((((((catalog.store_items i
-     JOIN catalog.store_skus k ON (((k.id = i.sku_id) AND (k.store_id = i.store_id))))
-     JOIN catalog.variants v ON (((v.id = k.variant_id) AND (v.store_id = k.store_id))))
-     JOIN catalog.effective_products p ON (((p.id = v.product_id) AND (p.store_id = v.store_id))))
-     JOIN inventory.stock s ON ((s.id = i.stock_id)))
-     JOIN merchants.store_owners o ON ((o.store_id = i.store_id)))
-     JOIN merchants.merchants m ON (((m.id = o.merchant_id) AND (m.state = 'active'::text))))
-     JOIN identity.identity_links l ON ((l.person_id = m.person_id)))
-     JOIN identity.store_access_grants g ON (((g.store_id = i.store_id) AND (g.person_id = m.person_id) AND (g.revoked_at IS NULL))));
+ SELECT l.provider_subject,i.id,i.store_id,p.title,i.unit,i.price_minor,i.currency,
+  s.available_qty AS stock_qty,i.available,i.revision,p.id AS variant_id
+ FROM catalog.store_items i
+ JOIN catalog.store_skus k ON k.id=i.sku_id AND k.store_id=i.store_id
+ JOIN catalog.variant_details p ON p.id=k.variant_id
+ JOIN inventory.stock s ON s.id=i.stock_id
+ JOIN merchants.store_owners o ON o.store_id=i.store_id
+ JOIN merchants.merchants m ON m.id=o.merchant_id AND m.state='active'
+ JOIN identity.identity_links l ON l.person_id=m.person_id
+ JOIN identity.store_access_grants g ON g.store_id=i.store_id AND g.person_id=m.person_id AND g.revoked_at IS NULL;
 
 CREATE VIEW catalog.owner_items AS
  SELECT o.provider_subject,
@@ -56,7 +31,7 @@ CREATE VIEW catalog.owner_items AS
     o.stock_qty,
     o.available,
     o.revision,
-    o.shared_variant_id
+    o.variant_id
    FROM (catalog.owner_items_all o
      JOIN catalog.store_items i ON ((i.id = o.id)))
   WHERE (NOT (EXISTS ( SELECT

@@ -92,8 +92,7 @@ CREATE FUNCTION catalog.public_variable_offer(target_store bigint, target_item b
  FROM merchants.published_stores store
  JOIN catalog.store_items i ON i.store_id=store.id AND i.available
  JOIN catalog.store_skus k ON k.id=i.sku_id AND k.store_id=i.store_id
- JOIN catalog.variants variant ON variant.id=k.variant_id AND variant.store_id=k.store_id
- JOIN catalog.effective_products p ON p.id=variant.product_id AND p.store_id=variant.store_id
+ JOIN catalog.variant_details p ON p.id=k.variant_id
  JOIN inventory.stock s ON s.id=i.stock_id
  JOIN inventory.variable_sale_units v ON v.stock_id=s.id
  JOIN catalog.variable_offer_terms terms ON terms.item_id=i.id

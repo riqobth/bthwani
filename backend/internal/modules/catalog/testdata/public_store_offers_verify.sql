@@ -8,8 +8,6 @@ INSERT INTO merchants.store_branches(store_id,id,name,address,service_area_id,en
 INSERT INTO inventory.stock(id,sku_id,unit,available_qty,parent_stock_id,branch_store_id,branch_id)
  VALUES ('00000000-0000-4000-8000-000000905011','00000000-0000-4000-8000-000000902005','unit',5,
  '00000000-0000-4000-8000-000000902006',902002,'00000000-0000-4000-8000-000000905010');
-INSERT INTO catalog.sku_gtins(sku_id,store_id,gtin)
- SELECT sku_id,store_id,'04006381333931' FROM catalog.store_items WHERE id=902002;
 SET LOCAL session_replication_role=origin;
 DO $test$
 DECLARE offer jsonb; favorite jsonb;

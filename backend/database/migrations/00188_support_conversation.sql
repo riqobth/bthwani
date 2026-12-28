@@ -55,7 +55,7 @@ BEGIN
  VALUES(target,customer,key,'متابعة وصول التوصيل') ON CONFLICT(customer_id,request_id) DO NOTHING RETURNING * INTO c;
  IF NOT FOUND THEN RETURN '409'::jsonb; END IF;
  INSERT INTO support.messages(case_id,actor_id,role,request_id,body) VALUES(c.id,person,'operator',key,message);
- UPDATE fulfillment.delivery_arrivals SET contact_case_id=c.id WHERE order_id=target RETURNING * INTO a;
+ a:=fulfillment.attach_arrival_case(target,c.id);
  RETURN fulfillment.arrival_json(a,'operator');
 END;
 $$;

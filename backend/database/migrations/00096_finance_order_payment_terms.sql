@@ -199,3 +199,23 @@ $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION finance.order_tender_for_party(subject uuid, target_order bigint, target_store bigint) FROM PUBLIC;
 GRANT ALL ON FUNCTION finance.order_tender_for_party(subject uuid, target_order bigint, target_store bigint) TO scope_runtime;
+
+-- +goose StatementBegin
+CREATE FUNCTION finance.record_order_tender(target_order bigint, selected_mode text, wallet_minor bigint, cash_minor bigint, currency text) RETURNS void
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+BEGIN
+    IF selected_mode NOT IN ('cash','mixed') OR selected_mode IS NULL OR
+      (selected_mode='cash' AND (wallet_minor IS NOT NULL OR cash_minor IS NOT NULL OR currency IS NOT NULL)) OR
+      (selected_mode='mixed' AND (wallet_minor IS NULL OR wallet_minor<=0 OR cash_minor IS NULL OR cash_minor<=0 OR currency IS NULL))
+    THEN RAISE EXCEPTION 'Invalid tender selection' USING ERRCODE='22023'; END IF;
+    INSERT INTO finance.order_tenders(order_id,mode) VALUES(target_order,selected_mode);
+    IF selected_mode='mixed' THEN
+      INSERT INTO finance.order_tender_splits(order_id,wallet_minor,cash_minor,currency)
+      VALUES(target_order,wallet_minor,cash_minor,currency);
+    END IF;
+END;
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION finance.record_order_tender(target_order bigint, selected_mode text, wallet_minor bigint, cash_minor bigint, currency text) FROM PUBLIC;

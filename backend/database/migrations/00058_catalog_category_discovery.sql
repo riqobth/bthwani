@@ -13,10 +13,8 @@ CREATE FUNCTION catalog.discovery_category_offers(category bigint, page_offset b
   SELECT i.id,i.store_id FROM merchants.discoverable_stores store
   JOIN catalog.store_items i ON i.store_id=store.id AND i.available
   JOIN catalog.store_skus k ON k.id=i.sku_id AND k.store_id=i.store_id
-  JOIN catalog.variants v ON v.id=k.variant_id AND v.store_id=k.store_id
-  JOIN catalog.products p ON p.id=v.product_id AND p.store_id=v.store_id
-  JOIN catalog.shared_variants sv ON sv.id=p.shared_variant_id
-  JOIN catalog.shared_products sp ON sp.id=sv.product_id JOIN subtree t ON t.id=sp.category_id
+  JOIN catalog.variants sv ON sv.id=k.variant_id
+  JOIN catalog.products sp ON sp.id=sv.product_id JOIN subtree t ON t.id=sp.category_id
   WHERE page_offset BETWEEN 0 AND 1000
     AND NOT EXISTS(SELECT FROM inventory.variable_sale_units m WHERE m.stock_id=i.stock_id)
  ), entries AS (
@@ -36,7 +34,7 @@ CREATE FUNCTION catalog.product_category_page(subject uuid, after_id bigint) RET
     SET search_path TO 'pg_catalog'
     AS $$
 BEGIN
- IF NOT catalog.shared_operator(subject) THEN RETURN NULL; END IF;
+ IF NOT catalog.is_operator(subject) THEN RETURN NULL; END IF;
  IF after_id IS NULL OR after_id<0 THEN RETURN '400'::jsonb; END IF;
  RETURN coalesce((SELECT jsonb_agg(catalog.category_json(c) ORDER BY c.id)
  FROM (SELECT * FROM catalog.product_categories WHERE id>after_id ORDER BY id LIMIT 100) c),'[]'::jsonb);
@@ -47,17 +45,17 @@ REVOKE ALL ON FUNCTION catalog.product_category_page(subject uuid, after_id bigi
 GRANT ALL ON FUNCTION catalog.product_category_page(subject uuid, after_id bigint) TO scope_runtime;
 
 -- +goose StatementBegin
-CREATE FUNCTION catalog.public_offer_category(shared_variant bigint) RETURNS jsonb
+CREATE FUNCTION catalog.public_offer_category(variant bigint) RETURNS jsonb
     LANGUAGE sql STABLE
     SET search_path TO 'pg_catalog'
     AS $$
  SELECT jsonb_build_object('id',c.id,'nameAr',c.name_ar,'nameEn',c.name_en,'aliases',c.aliases,
   'parentId',c.parent_id,'sortOrder',c.sort_order,'icon',c.icon)
- FROM catalog.shared_variants v JOIN catalog.shared_products p ON p.id=v.product_id
- JOIN catalog.product_categories c ON c.id=p.category_id AND c.active WHERE v.id=shared_variant;
+ FROM catalog.variants v JOIN catalog.products p ON p.id=v.product_id
+ JOIN catalog.product_categories c ON c.id=p.category_id AND c.active WHERE v.id=variant;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION catalog.public_offer_category(shared_variant bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION catalog.public_offer_category(variant bigint) FROM PUBLIC;
 
 -- +goose StatementBegin
 CREATE FUNCTION catalog.public_product_categories(after_id bigint) RETURNS jsonb
@@ -79,7 +77,7 @@ CREATE FUNCTION catalog.suggest_product_categories(subject uuid, target_store bi
     AS $$
 DECLARE title jsonb; normalized text; result jsonb:='[]'; matches jsonb;
 BEGIN
- IF NOT catalog.shared_store_access(subject,target_store) THEN RETURN NULL; END IF;
+ IF NOT catalog.store_access(subject,target_store) THEN RETURN NULL; END IF;
  IF titles IS NULL OR jsonb_typeof(titles)<>'array' THEN RETURN '400'::jsonb; END IF;
  IF jsonb_array_length(titles) NOT BETWEEN 1 AND 100 THEN RETURN '400'::jsonb; END IF;
  FOR title IN SELECT value FROM jsonb_array_elements(titles) LOOP

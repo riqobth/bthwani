@@ -36,38 +36,6 @@ REVOKE ALL ON FUNCTION shopping.cancel_request(subject uuid, request_id bigint, 
 GRANT ALL ON FUNCTION shopping.cancel_request(subject uuid, request_id bigint, expected_revision bigint) TO scope_runtime;
 
 -- +goose StatementBegin
-CREATE FUNCTION shopping.confirm_legacy_delivery(subject uuid, key uuid, target bigint, expected bigint) RETURNS jsonb
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE actor bigint; args jsonb; prior jsonb; result jsonb; req shopping.requests; legacy fulfillment.shopping_legacy_custody;
-BEGIN
- SELECT person_id INTO actor FROM identity.identity_links WHERE provider_subject=subject FOR SHARE;
- IF NOT FOUND THEN RAISE EXCEPTION 'Customer access denied' USING ERRCODE='42501'; END IF;
- IF target IS NULL OR target<1 OR expected IS NULL OR expected<1 THEN
-  RAISE EXCEPTION 'Invalid legacy confirmation' USING ERRCODE='22023'; END IF;
- args:=jsonb_build_array(target,expected);
- prior:=fulfillment.shopping_group_replay(actor,key,'confirm_legacy',args);
- IF prior IS NOT NULL THEN RETURN prior; END IF;
- SELECT * INTO req FROM shopping.requests WHERE id=target AND customer_person_id=actor FOR UPDATE;
- IF NOT FOUND THEN RETURN NULL; END IF;
- SELECT * INTO legacy FROM fulfillment.shopping_legacy_custody WHERE request_id=target FOR UPDATE;
- IF NOT FOUND OR legacy.old_state<>'delivered' OR legacy.resolved_at IS NOT NULL
-  OR req.state<>'delivery_unverified' OR req.revision<>expected THEN
-  RAISE EXCEPTION 'Legacy delivery changed' USING ERRCODE='40001'; END IF;
- UPDATE fulfillment.shopping_legacy_custody SET resolved_by=actor,resolution_note='Customer confirmed receipt',
-  resolution_kind='customer',resolved_at=clock_timestamp() WHERE request_id=target;
- UPDATE shopping.requests SET state='legacy_delivery_confirmed',revision=revision+1,updated_at=clock_timestamp() WHERE id=target;
- result:=jsonb_build_object('id',target,'revision',expected+1);
- INSERT INTO fulfillment.shopping_group_commands VALUES(actor,key,'confirm_legacy',args,result);
- RETURN result;
-END;
-$$;
--- +goose StatementEnd
-REVOKE ALL ON FUNCTION shopping.confirm_legacy_delivery(subject uuid, key uuid, target bigint, expected bigint) FROM PUBLIC;
-GRANT ALL ON FUNCTION shopping.confirm_legacy_delivery(subject uuid, key uuid, target bigint, expected bigint) TO scope_runtime;
-
--- +goose StatementBegin
 CREATE FUNCTION shopping.create_request_with_destination(subject uuid, target_key uuid, target_url text, target_options text, target_quantity bigint, selection jsonb) RETURNS TABLE(id bigint, state text, revision bigint)
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
@@ -98,3 +66,59 @@ END;
 $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION shopping.create_request_with_destination(subject uuid, target_key uuid, target_url text, target_options text, target_quantity bigint, selection jsonb) FROM PUBLIC;
+
+-- +goose StatementBegin
+CREATE FUNCTION shopping.transition_group_request(target bigint, previous_state text, next_state text, expected bigint) RETURNS void
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+BEGIN
+ IF NOT ((previous_state='grouped_assigned' AND next_state IN ('received_hub','delivered'))
+  OR (previous_state='received_hub' AND next_state='grouped_assigned')
+  OR (previous_state='delivery_unverified' AND next_state='legacy_delivery_confirmed')
+  OR (previous_state IN ('group_assignment_unverified','delivery_unverified')
+      AND next_state IN ('received_hub','legacy_hub_unverified'))) THEN
+  RAISE EXCEPTION 'Invalid shopping request transition' USING ERRCODE='22023';
+ END IF;
+ UPDATE shopping.requests SET state=next_state,revision=revision+1,updated_at=clock_timestamp()
+ WHERE id=target AND state=previous_state AND revision=expected;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Shopping request changed' USING ERRCODE='40001'; END IF;
+END;
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION shopping.transition_group_request(target bigint, previous_state text, next_state text, expected bigint) FROM PUBLIC;
+
+-- +goose StatementBegin
+CREATE FUNCTION shopping.reconcile_legacy_hub_receipt(target bigint, actor bigint, clean text) RETURNS boolean
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+DECLARE req shopping.requests; verified_attempt bigint; matches bigint;
+ old_receipt shopping.hub_receipts; receipt_id bigint; previous_receipt jsonb;
+BEGIN
+ SELECT * INTO STRICT req FROM shopping.requests WHERE id=target FOR UPDATE;
+ -- A physical count cannot establish a missing quote, purchase, or destination.
+ SELECT min(p.id),count(*) INTO verified_attempt,matches
+  FROM shopping.quotes q JOIN shopping.confirmed_hub_purchases p ON p.request_id=q.request_id
+  JOIN shopping.delivery_destinations d ON d.request_id=q.request_id
+  WHERE q.request_id=target AND q.revision=req.accepted_quote_revision AND q.accepted_at IS NOT NULL;
+ IF matches=1 THEN
+  SELECT * INTO old_receipt FROM shopping.hub_receipts WHERE request_id=target FOR UPDATE;
+  IF FOUND THEN
+   previous_receipt:=to_jsonb(old_receipt);
+   UPDATE shopping.hub_receipts SET purchase_attempt_id=verified_attempt,from_revision=req.revision,
+    received_by=actor,condition_note=clean,received_at=clock_timestamp()
+    WHERE request_id=target RETURNING id INTO receipt_id;
+  ELSE
+   INSERT INTO shopping.hub_receipts(request_id,purchase_attempt_id,from_revision,received_by,condition_note)
+    VALUES(target,verified_attempt,req.revision,actor,clean) RETURNING id INTO receipt_id;
+  END IF;
+  INSERT INTO shopping.legacy_hub_attestations(request_id,purchase_attempt_id,hub_receipt_id,actor_id,condition_note,previous_receipt)
+   VALUES(target,verified_attempt,receipt_id,actor,clean,previous_receipt);
+ END IF;
+
+ RETURN matches=1;
+END;
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION shopping.reconcile_legacy_hub_receipt(target bigint, actor bigint, clean text) FROM PUBLIC;

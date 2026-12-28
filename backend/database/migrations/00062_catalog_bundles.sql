@@ -84,8 +84,7 @@ BEGIN
   FROM catalog.bundle_recipe_components c
   JOIN catalog.store_items i ON i.id=c.item_id AND i.store_id=c.store_id AND i.available
   JOIN catalog.store_skus k ON k.id=i.sku_id AND k.store_id=i.store_id
-  JOIN catalog.variants v ON v.id=k.variant_id AND v.store_id=k.store_id
-  JOIN catalog.effective_products p ON p.id=v.product_id AND p.store_id=v.store_id
+  JOIN catalog.variant_details p ON p.id=k.variant_id
   JOIN inventory.stock s ON s.id=i.stock_id
   WHERE c.recipe_id=target AND c.store_id=target_store
  ), demands AS (

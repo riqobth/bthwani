@@ -225,3 +225,40 @@ END;
 $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION inventory.recount_available(target_stock uuid, stock_unit text, new_quantity integer) FROM PUBLIC;
+
+-- +goose StatementBegin
+CREATE FUNCTION inventory.define_fixed_sale_pack(target_stock uuid, kind text, base_amount bigint) RETURNS void
+ LANGUAGE plpgsql SET search_path TO 'pg_catalog' AS $$
+ BEGIN
+  PERFORM 1 FROM inventory.stock WHERE id=target_stock AND parent_stock_id IS NULL FOR UPDATE;
+  IF NOT FOUND OR kind NOT IN ('mass','volume','length') OR base_amount IS NULL OR base_amount<1
+  THEN RAISE EXCEPTION 'Invalid fixed sale pack'; END IF;
+  INSERT INTO inventory.fixed_sale_packs(stock_id,kind,base_amount) VALUES(target_stock,kind,base_amount);
+ END;
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION inventory.define_fixed_sale_pack(target_stock uuid, kind text, base_amount bigint) FROM PUBLIC;
+
+-- +goose StatementBegin
+CREATE FUNCTION inventory.define_variable_sale_unit(target_stock uuid, kind text) RETURNS void
+ LANGUAGE plpgsql SET search_path TO 'pg_catalog' AS $$
+ BEGIN
+  PERFORM 1 FROM inventory.stock WHERE id=target_stock AND parent_stock_id IS NULL FOR UPDATE;
+  IF NOT FOUND OR kind NOT IN ('mass','volume','length') THEN RAISE EXCEPTION 'Invalid variable sale unit'; END IF;
+  INSERT INTO inventory.variable_sale_units(stock_id,kind,basis_base) VALUES(target_stock,kind,1000);
+ END;
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION inventory.define_variable_sale_unit(target_stock uuid, kind text) FROM PUBLIC;
+
+-- +goose StatementBegin
+CREATE FUNCTION inventory.preserve_measurement_evidence() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+BEGIN
+    RAISE EXCEPTION 'Inventory measurement evidence is immutable' USING ERRCODE='23514';
+END;
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION inventory.preserve_measurement_evidence() FROM PUBLIC;

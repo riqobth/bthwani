@@ -39,46 +39,6 @@ func (q *Queries) AcceptQuote(ctx context.Context, arg AcceptQuoteParams) (int64
 	return next_revision, err
 }
 
-const actGroupItem = `-- name: ActGroupItem :one
-SELECT shopping.act_group_item(
-    $1::uuid,
-    $2::uuid,
-    $3::bigint,
-    $4::bigint,
-    $5::bigint,
-    $6::bigint,
-    $7::text,
-    $8::text
-)::jsonb AS result
-`
-
-type ActGroupItemParams struct {
-	Subject       pgtype.UUID
-	TargetKey     pgtype.UUID
-	Target        int64
-	Request       int64
-	ExpectedGroup int64
-	ExpectedItem  int64
-	Action        string
-	Note          pgtype.Text
-}
-
-func (q *Queries) ActGroupItem(ctx context.Context, arg ActGroupItemParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, actGroupItem,
-		arg.Subject,
-		arg.TargetKey,
-		arg.Target,
-		arg.Request,
-		arg.ExpectedGroup,
-		arg.ExpectedItem,
-		arg.Action,
-		arg.Note,
-	)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
 const attachDestination = `-- name: AttachDestination :one
 SELECT shopping.attach_destination(
     $1::uuid,
@@ -135,40 +95,6 @@ func (q *Queries) BeginPurchase(ctx context.Context, arg BeginPurchaseParams) (i
 	return next_revision, err
 }
 
-const cancelGroupItem = `-- name: CancelGroupItem :one
-SELECT shopping.cancel_group_item(
-    $1::uuid,
-    $2::uuid,
-    $3::bigint,
-    $4::bigint,
-    $5::bigint,
-    $6::bigint
-)::jsonb AS result
-`
-
-type CancelGroupItemParams struct {
-	Subject       pgtype.UUID
-	TargetKey     pgtype.UUID
-	Target        int64
-	Request       int64
-	ExpectedGroup int64
-	ExpectedItem  int64
-}
-
-func (q *Queries) CancelGroupItem(ctx context.Context, arg CancelGroupItemParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, cancelGroupItem,
-		arg.Subject,
-		arg.TargetKey,
-		arg.Target,
-		arg.Request,
-		arg.ExpectedGroup,
-		arg.ExpectedItem,
-	)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
 const cancelRequest = `-- name: CancelRequest :one
 SELECT shopping.cancel_request(
     $1::uuid,
@@ -188,126 +114,6 @@ func (q *Queries) CancelRequest(ctx context.Context, arg CancelRequestParams) (i
 	var next_revision int64
 	err := row.Scan(&next_revision)
 	return next_revision, err
-}
-
-const captainGroupItemDetails = `-- name: CaptainGroupItemDetails :one
-SELECT shopping.captain_group_item_details(
-    $1::uuid,
-    $2::bigint,
-    $3::bigint
-)::jsonb AS result
-`
-
-type CaptainGroupItemDetailsParams struct {
-	Subject pgtype.UUID
-	Target  int64
-	Request int64
-}
-
-func (q *Queries) CaptainGroupItemDetails(ctx context.Context, arg CaptainGroupItemDetailsParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, captainGroupItemDetails, arg.Subject, arg.Target, arg.Request)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
-const confirmGroupDelivery = `-- name: ConfirmGroupDelivery :one
-SELECT shopping.confirm_group_delivery(
-    $1::uuid,
-    $2::uuid,
-    $3::bigint,
-    $4::bigint,
-    $5::bigint,
-    $6::text
-)::jsonb AS result
-`
-
-type ConfirmGroupDeliveryParams struct {
-	Subject      pgtype.UUID
-	TargetKey    pgtype.UUID
-	Target       int64
-	Request      int64
-	ExpectedItem int64
-	Proof        string
-}
-
-func (q *Queries) ConfirmGroupDelivery(ctx context.Context, arg ConfirmGroupDeliveryParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, confirmGroupDelivery,
-		arg.Subject,
-		arg.TargetKey,
-		arg.Target,
-		arg.Request,
-		arg.ExpectedItem,
-		arg.Proof,
-	)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
-const confirmLegacyDelivery = `-- name: ConfirmLegacyDelivery :one
-SELECT shopping.confirm_legacy_delivery(
-    $1::uuid,
-    $2::uuid,
-    $3::bigint,
-    $4::bigint
-)::jsonb AS result
-`
-
-type ConfirmLegacyDeliveryParams struct {
-	Subject   pgtype.UUID
-	TargetKey pgtype.UUID
-	Target    int64
-	Expected  int64
-}
-
-func (q *Queries) ConfirmLegacyDelivery(ctx context.Context, arg ConfirmLegacyDeliveryParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, confirmLegacyDelivery,
-		arg.Subject,
-		arg.TargetKey,
-		arg.Target,
-		arg.Expected,
-	)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
-const createGroup = `-- name: CreateGroup :one
-SELECT shopping.create_group(
-    $1::uuid,
-    $2::uuid,
-    $3::bigint,
-    $4::bigint,
-    $5::bigint,
-    $6::bigint,
-    $7::jsonb
-)::jsonb AS result
-`
-
-type CreateGroupParams struct {
-	Subject      pgtype.UUID
-	TargetKey    pgtype.UUID
-	Captain      int64
-	Vehicle      int64
-	SelectionRev int64
-	IdentityRev  int64
-	Requests     []byte
-}
-
-func (q *Queries) CreateGroup(ctx context.Context, arg CreateGroupParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, createGroup,
-		arg.Subject,
-		arg.TargetKey,
-		arg.Captain,
-		arg.Vehicle,
-		arg.SelectionRev,
-		arg.IdentityRev,
-		arg.Requests,
-	)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
 }
 
 const createRequestForSite = `-- name: CreateRequestForSite :one
@@ -346,25 +152,6 @@ func (q *Queries) CreateRequestForSite(ctx context.Context, arg CreateRequestFor
 	var row_json []byte
 	err := row.Scan(&row_json)
 	return row_json, err
-}
-
-const customerGroupDeliveries = `-- name: CustomerGroupDeliveries :one
-SELECT shopping.customer_group_deliveries(
-    $1::uuid,
-    $2::bigint
-)::jsonb AS result
-`
-
-type CustomerGroupDeliveriesParams struct {
-	Subject  pgtype.UUID
-	BeforeID pgtype.Int8
-}
-
-func (q *Queries) CustomerGroupDeliveries(ctx context.Context, arg CustomerGroupDeliveriesParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, customerGroupDeliveries, arg.Subject, arg.BeforeID)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
 }
 
 const customerRequestByKey = `-- name: CustomerRequestByKey :one
@@ -549,84 +336,6 @@ func (q *Queries) ListCustomerRequests(ctx context.Context, arg ListCustomerRequ
 	return items, nil
 }
 
-const listGroupCandidates = `-- name: ListGroupCandidates :one
-SELECT shopping.list_group_candidates(
-    $1::uuid,
-    $2::bigint
-)::jsonb AS result
-`
-
-type ListGroupCandidatesParams struct {
-	Subject  pgtype.UUID
-	BeforeID pgtype.Int8
-}
-
-func (q *Queries) ListGroupCandidates(ctx context.Context, arg ListGroupCandidatesParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, listGroupCandidates, arg.Subject, arg.BeforeID)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
-const listGroupHubItems = `-- name: ListGroupHubItems :one
-SELECT shopping.list_group_hub_items(
-    $1::uuid,
-    $2::bigint
-)::jsonb AS result
-`
-
-type ListGroupHubItemsParams struct {
-	Subject  pgtype.UUID
-	BeforeID pgtype.Int8
-}
-
-func (q *Queries) ListGroupHubItems(ctx context.Context, arg ListGroupHubItemsParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, listGroupHubItems, arg.Subject, arg.BeforeID)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
-const listGroupReadyRequests = `-- name: ListGroupReadyRequests :one
-SELECT shopping.list_group_ready_requests(
-    $1::uuid,
-    $2::bigint
-)::jsonb AS result
-`
-
-type ListGroupReadyRequestsParams struct {
-	Subject  pgtype.UUID
-	BeforeID pgtype.Int8
-}
-
-func (q *Queries) ListGroupReadyRequests(ctx context.Context, arg ListGroupReadyRequestsParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, listGroupReadyRequests, arg.Subject, arg.BeforeID)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
-const listGroups = `-- name: ListGroups :one
-SELECT shopping.list_groups(
-    $1::uuid,
-    $2::text,
-    $3::bigint
-)::jsonb AS result
-`
-
-type ListGroupsParams struct {
-	Subject  pgtype.UUID
-	Audience string
-	BeforeID pgtype.Int8
-}
-
-func (q *Queries) ListGroups(ctx context.Context, arg ListGroupsParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, listGroups, arg.Subject, arg.Audience, arg.BeforeID)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
 const listHubRequests = `-- name: ListHubRequests :many
 SELECT
     id,
@@ -681,19 +390,6 @@ func (q *Queries) ListHubRequests(ctx context.Context, arg ListHubRequestsParams
 		return nil, err
 	}
 	return items, nil
-}
-
-const listLegacyGroups = `-- name: ListLegacyGroups :one
-SELECT shopping.list_legacy_groups(
-    $1::uuid
-)::jsonb AS result
-`
-
-func (q *Queries) ListLegacyGroups(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
-	row := q.db.QueryRow(ctx, listLegacyGroups, subject)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
 }
 
 const listOperatorRequests = `-- name: ListOperatorRequests :many
@@ -871,68 +567,6 @@ func (q *Queries) RecordPurchaseOutcome(ctx context.Context, arg RecordPurchaseO
 	var next_revision int64
 	err := row.Scan(&next_revision)
 	return next_revision, err
-}
-
-const resolveLegacyGroup = `-- name: ResolveLegacyGroup :one
-SELECT shopping.resolve_legacy_group(
-    $1::uuid,
-    $2::uuid,
-    $3::bigint,
-    $4::bigint,
-    $5::text
-)::jsonb AS result
-`
-
-type ResolveLegacyGroupParams struct {
-	Subject   pgtype.UUID
-	TargetKey pgtype.UUID
-	Target    int64
-	Expected  int64
-	Note      string
-}
-
-func (q *Queries) ResolveLegacyGroup(ctx context.Context, arg ResolveLegacyGroupParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, resolveLegacyGroup,
-		arg.Subject,
-		arg.TargetKey,
-		arg.Target,
-		arg.Expected,
-		arg.Note,
-	)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
-const respondGroup = `-- name: RespondGroup :one
-SELECT shopping.respond_group(
-    $1::uuid,
-    $2::uuid,
-    $3::bigint,
-    $4::bigint,
-    $5::text
-)::jsonb AS result
-`
-
-type RespondGroupParams struct {
-	Subject   pgtype.UUID
-	TargetKey pgtype.UUID
-	Target    int64
-	Expected  int64
-	Action    string
-}
-
-func (q *Queries) RespondGroup(ctx context.Context, arg RespondGroupParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, respondGroup,
-		arg.Subject,
-		arg.TargetKey,
-		arg.Target,
-		arg.Expected,
-		arg.Action,
-	)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
 }
 
 const saveSite = `-- name: SaveSite :one

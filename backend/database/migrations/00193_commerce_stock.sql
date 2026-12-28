@@ -32,15 +32,7 @@ BEGIN
         -- Fulfillment transitions also hold this order lock. Do not release
         -- stock or funds if an offer is active or any Captain is committed.
         cutoff := clock_timestamp();
-        IF EXISTS (
-            SELECT FROM fulfillment.deliveries d
-            WHERE d.order_id = target_order AND d.stage <> 'withdrawn'
-              AND NOT (d.stage = 'offered' AND d.offer_expires_at IS NOT NULL AND d.offer_expires_at <= cutoff)
-        ) THEN RETURN -1; END IF;
-        -- A stale unclaimed offer no longer appears as live progress, but its
-        -- historic offer and events remain. This rolls back with any release failure.
-        UPDATE fulfillment.deliveries SET stage = 'withdrawn', offer_expires_at = NULL
-        WHERE order_id = target_order AND stage = 'offered' AND offer_expires_at <= cutoff;
+        IF NOT fulfillment.withdraw_expired_order_offer(target_order,cutoff) THEN RETURN -1; END IF;
     END IF;
 
     PERFORM commerce.restore_order_stock(target_order);

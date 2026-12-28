@@ -5,8 +5,8 @@ import {
 import {Banner,Body,Button,Field,Row,Stack} from '@bthwani/ui/components';
 import {uuid} from 'expo';
 import {useEffect,useRef,useState} from 'react';
-import {appendMeasuredPage,hasNextMeasuredPage} from '../discovery/measured-pagination';
-import {acceptsOrders} from '../discovery/store-search';
+import {appendMeasuredPage,hasNextMeasuredPage} from '../discovery/products/measured-pagination';
+import {acceptsOrders} from '../discovery/stores/store-search';
 import {centralMeasuredPickup,currentMeasuredPickup,defaultMeasuredPickup,measuredPickupSelection,type MeasuredPickup} from './measured-pickup';
 
 type Reader={

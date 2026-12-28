@@ -22,7 +22,7 @@ const { validOperatorOrderMonitorPage } = await import("../domains/commerce/oper
 const { ServiceError } = await import("../service-error.ts");
 const { parseReviewedCheckout } = await import("../domains/commerce/commerce-validation.ts");
 const { parseReturnPaymentEvidence } = await import("../domains/finance/finance-validation.ts");
-const { parseCatalogueImportJob } = await import("../domains/catalog/shared-catalogue.ts");
+const { parseCatalogueImportJob } = await import("../domains/catalog/catalogue-operations.ts");
 const { validPurchaseCancellationInput } = await import("../domains/inventory/inventory-purchases-validation.ts");
 
 const invalid = fn => assert.throws(fn, error => error instanceof ServiceError && error.status === 503);

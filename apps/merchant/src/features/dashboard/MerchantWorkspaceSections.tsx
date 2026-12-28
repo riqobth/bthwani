@@ -17,7 +17,6 @@ import { View } from 'react-native';
 import { FinancePanel } from '../agreements/FinancePanel';
 import { StoreAgreementReadiness } from '../agreements/StoreAgreementReadiness';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
-import { visibleCatalogAttempt, type CatalogAttempt } from '../catalog/catalog-attempt';
 import type { StockReviewFilter } from '../catalog/catalog-list';
 import { CatalogPanel } from '../catalog/CatalogPanel';
 import type { useMerchantCatalog } from '../catalog/useMerchantCatalog';
@@ -26,10 +25,10 @@ import { OrdersPanel } from '../orders/OrdersPanel';
 import type { useMerchantOrders } from '../orders/useMerchantOrders';
 import { MarketingWorkspace } from '../promotions/MarketingWorkspace';
 import { StoreStaffPanel } from '../staff/StoreStaffPanel';
-import { AvailabilityRecovery } from '../stores/AvailabilityRecovery';
-import type { BranchSave } from '../stores/BranchesPanel';
-import { StoreSettingsPanel } from '../stores/StoreSettingsPanel';
-import type { useStoreAvailability } from '../stores/useStoreAvailability';
+import { AvailabilityRecovery } from '../stores/availability/AvailabilityRecovery';
+import type { BranchSave } from '../stores/locations/BranchesPanel';
+import { StoreSettingsPanel } from '../stores/settings/StoreSettingsPanel';
+import type { useStoreAvailability } from '../stores/availability/useStoreAvailability';
 import { MerchantOverview } from './MerchantOverview';
 import type { StoreSettingsSection } from './StoreSettingsNavigation';
 import type { useStoreOrderSummary } from './useStoreOrderSummary';
@@ -76,7 +75,6 @@ type Props = {
  items: CatalogItem[] | null;
  catalogStockRequest: {scope: string; storeId: number; itemId: number | StockReviewFilter} | null;
  onStockRequestHandled: () => void;
- catalogueAttempt: CatalogAttempt | null;
  stockDetail: StockInspection | null;
  onCloseStock: () => void;
  catalog: CatalogApi;
@@ -122,7 +120,6 @@ export function MerchantWorkspaceSections({
  items,
  catalogStockRequest,
  onStockRequestHandled,
- catalogueAttempt,
  stockDetail,
  onCloseStock,
  catalog,
@@ -144,7 +141,6 @@ export function MerchantWorkspaceSections({
  onSetStoreCaptain,
 }: Props) {
  const scope = client.context(session);
- const visibleAttempt = visibleCatalogAttempt(catalogueAttempt, scope, selected.id);
  const {availability, availabilityVerified, pendingAvailability} = availabilityOps;
  const {orders} = orderOps;
  return (
@@ -252,10 +248,8 @@ export function MerchantWorkspaceSections({
       items={items}
       gtinAccess={{client, session, storeId: selected.id, active: section === 'catalog' && !logoutPending}}
       busy={busy}
-      pending={visibleAttempt}
-      creationBlocked={!scope || (!!catalogueAttempt && !visibleAttempt)}
-      onCreateShared={catalog.createSharedOffer}
-      onCatalogueChanged={catalog.refreshSharedCatalogue}
+      creationBlocked={!scope}
+      onCatalogueChanged={catalog.refreshCatalogue}
       detail={stockDetail?.storeId === selected.id ? stockDetail : null}
       onStock={catalog.loadStock}
       active={section === 'catalog' && !logoutPending}

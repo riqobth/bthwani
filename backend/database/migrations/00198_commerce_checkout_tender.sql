@@ -55,8 +55,7 @@ BEGIN
     IF split.cash_minor<>ord.total_minor-wallet_minor OR split.currency<>ord.currency THEN
       RAISE EXCEPTION 'Conflicting mixed tender' USING ERRCODE='BT003'; END IF;
   ELSE
-    INSERT INTO finance.order_tenders(order_id,mode) VALUES(result,'mixed');
-    INSERT INTO finance.order_tender_splits VALUES(result,wallet_minor,ord.total_minor-wallet_minor,ord.currency);
+    PERFORM finance.record_order_tender(result,'mixed',wallet_minor,ord.total_minor-wallet_minor,ord.currency);
     IF risk_confirmed IS TRUE THEN
       INSERT INTO commerce.cash_order_confirmations(order_id,required_at_creation) VALUES(result,required);
     END IF;
@@ -144,7 +143,7 @@ BEGIN
         IF existing AND NOT EXISTS (SELECT FROM finance.order_tenders s WHERE s.order_id=result AND s.mode='cash') THEN
             RAISE EXCEPTION 'Missing original cash selection' USING ERRCODE='BT002';
         END IF;
-        INSERT INTO finance.order_tenders VALUES(result,'cash') ON CONFLICT DO NOTHING;
+        IF NOT existing THEN PERFORM finance.record_order_tender(result,'cash',NULL,NULL,NULL); END IF;
     ELSIF EXISTS (SELECT FROM finance.order_tenders WHERE order_id=result) THEN
         RAISE EXCEPTION 'Conflicting tender' USING ERRCODE='BT002';
     END IF;

@@ -26,7 +26,7 @@ BEGIN
     IF jsonb_typeof(category) IS DISTINCT FROM 'object' THEN
         RAISE EXCEPTION 'Category creation failed: %',category;
     END IF;
-    product := catalog.create_categorized_shared_product(operator_subject,
+    product := catalog.create_categorized_public_product(operator_subject,
         '00000000-0000-4000-8000-000000906003',(category->>'id')::bigint,
         'Synthetic measured product','','Unit','{}','');
     IF jsonb_typeof(product) IS DISTINCT FROM 'object' THEN

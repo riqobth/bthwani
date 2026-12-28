@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -16,46 +15,22 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
-func validCatalogFields(fields map[string]any) (title, unit, currency string, priceMinor int64, stockQty int32, available bool, ok bool) {
-	t, okT := fields["title"].(string)
-	u, okU := fields["unit"].(string)
-	c, okC := fields["currency"].(string)
-	avail, okA := fields["available"].(bool)
-	price, okP := httpapi.ParseStrictInt64(fields["priceMinor"], 0, 9007199254740991)
-	stock, okS := httpapi.ParseStrictInt32(fields["stockQty"], 0, math.MaxInt32)
-	if !okT || !okU || !okC || !okA || !okP || !okS {
-		return "", "", "", 0, 0, false, false
-	}
-	if t == "" || !httpapi.ValidTextField(t, 120) || u == "" || !httpapi.ValidTextField(u, 40) || !httpapi.ValidCurrencyCodeSyntax(c) {
-		return "", "", "", 0, 0, false, false
-	}
-	return t, u, c, price, stock, avail, true
-}
-
 func decodeUpdateCatalogItem(body io.Reader) (httpapi.UpdateCatalogItemInput, int64, bool) {
 	var out httpapi.UpdateCatalogItemInput
-	fields, ok := httpapi.DecodeObjectFields(body, 8192, "title", "unit", "priceMinor", "currency", "stockQty", "available", "revision")
+	fields, ok := httpapi.DecodeObjectFields(body, 8192, "priceMinor", "currency", "available", "revision")
 	if !ok {
 		return out, 0, false
 	}
 	revStr, okRev := fields["revision"].(string)
 	rev, err := strconv.ParseInt(revStr, 10, 64)
-	if !okRev || err != nil || rev < 1 || strconv.FormatInt(rev, 10) != revStr {
+	price, okPrice := httpapi.ParseStrictInt64(fields["priceMinor"], 0, 9007199254740991)
+	currency, okCurrency := fields["currency"].(string)
+	available, okAvailable := fields["available"].(bool)
+	if !okRev || err != nil || rev < 1 || strconv.FormatInt(rev, 10) != revStr ||
+		!okPrice || !okCurrency || !httpapi.ValidCurrencyCodeSyntax(currency) || !okAvailable {
 		return out, 0, false
 	}
-	title, unit, currency, priceMinor, stockQty, available, ok := validCatalogFields(fields)
-	if !ok {
-		return out, 0, false
-	}
-	return httpapi.UpdateCatalogItemInput{
-		Title:      title,
-		Unit:       unit,
-		PriceMinor: priceMinor,
-		Currency:   currency,
-		StockQty:   stockQty,
-		Available:  available,
-		Revision:   revStr,
-	}, rev, true
+	return httpapi.UpdateCatalogItemInput{PriceMinor: price, Currency: currency, Available: available, Revision: revStr}, rev, true
 }
 
 // StockAttention reports the catalogue's existing stock review condition.
@@ -71,9 +46,10 @@ func StockAttention(available bool, stockQty int32) *httpapi.CatalogItemStockAtt
 	return attention
 }
 
-func catalogItemFromOwner(id, storeID int64, title, unit string, priceMinor int64, currency string, stockQty int32, available bool, revision int64) httpapi.CatalogItem {
+func catalogItemFromOwner(id, storeID, variantID int64, title, unit string, priceMinor int64, currency string, stockQty int32, available bool, revision int64) httpapi.CatalogItem {
 	return httpapi.CatalogItem{
 		StockAttention: StockAttention(available, stockQty),
+		VariantId:      variantID,
 		Id:             id,
 		StoreId:        storeID,
 		Title:          title,
@@ -84,13 +60,6 @@ func catalogItemFromOwner(id, storeID int64, title, unit string, priceMinor int6
 		Available:      available,
 		Revision:       strconv.FormatInt(revision, 10),
 	}
-}
-
-func withSharedIdentity(item httpapi.CatalogItem, shared pgtype.Int8) httpapi.CatalogItem {
-	if shared.Valid {
-		item.SharedVariantId = &shared.Int64
-	}
-	return item
 }
 
 func (a Catalog) ListStoreItems(w http.ResponseWriter, r *http.Request, id int64) {
@@ -126,7 +95,7 @@ func (a Catalog) ListStoreItems(w http.ResponseWriter, r *http.Request, id int64
 			httpapi.WriteError(w, 503)
 			return
 		}
-		out = append(out, withSharedIdentity(catalogItemFromOwner(v.ID, v.StoreID, v.Title, v.Unit, v.PriceMinor, v.Currency, v.StockQty, v.Available, v.Revision), v.SharedVariantID))
+		out = append(out, catalogItemFromOwner(v.ID, v.StoreID, v.VariantID, v.Title, v.Unit, v.PriceMinor, v.Currency, v.StockQty, v.Available, v.Revision))
 	}
 	httpapi.WriteJSON(w, 200, out)
 }
@@ -151,11 +120,8 @@ func (a Catalog) UpdateStoreItem(w http.ResponseWriter, r *http.Request, id int6
 		TargetStore: id,
 		TargetItem:  itemId,
 		Expected:    revision,
-		Title:       input.Title,
-		Unit:        input.Unit,
 		PriceMinor:  input.PriceMinor,
 		Currency:    input.Currency,
-		StockQty:    input.StockQty,
 		Available:   input.Available,
 	})
 	switch {
@@ -183,7 +149,7 @@ func (a Catalog) UpdateStoreItem(w http.ResponseWriter, r *http.Request, id int6
 			httpapi.WriteError(w, 503)
 			return
 		}
-		httpapi.WriteJSON(w, 200, withSharedIdentity(catalogItemFromOwner(row.ID, row.StoreID, row.Title, row.Unit, row.PriceMinor, row.Currency, row.StockQty, row.Available, row.Revision), row.SharedVariantID))
+		httpapi.WriteJSON(w, 200, catalogItemFromOwner(row.ID, row.StoreID, row.VariantID, row.Title, row.Unit, row.PriceMinor, row.Currency, row.StockQty, row.Available, row.Revision))
 	}
 }
 

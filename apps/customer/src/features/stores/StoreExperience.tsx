@@ -6,7 +6,7 @@ import type {BudgetQuantities} from '../cart/budget-plan';
 import {StoreSections} from '@bthwani/ui/store-sections';
 import {StoreBundles} from './StoreBundles';
 import type {PublicBundle} from '@bthwani/api-client';
-import {StoreMarketingCampaigns} from '../discovery/MarketingCampaigns';
+import {StoreMarketingCampaigns} from '../discovery/content/MarketingCampaigns';
 import {OfferCard,StorefrontOfferGrid,offerDisplayTitle} from '@bthwani/ui/offer-card';
 import {formatMoney,formatComparisonPrice,type StoreAppearance} from '@bthwani/api-client';
 import { CartReview,useCartReviewDraft,type CheckoutChoice } from "../checkout/CartReview";
@@ -24,7 +24,7 @@ import Feather from '@expo/vector-icons/Feather';
 import {useDesignTheme} from '@bthwani/ui/theme';
 
 import { draftQuantity,type reviewCart,sameOffer,type Cart } from '../cart/cart';
-import { browseStoreOffers,filterProductCategory,storeProductCategories,type OfferOrder } from "../discovery/offer-search";
+import { browseStoreOffers,filterProductCategory,storeProductCategories,type OfferOrder } from "../discovery/products/offer-search";
 import {useProductCategories} from '../discovery/useProductCategories';
 import {useStoreMedia} from '../discovery/useStoreMedia';
 import { StoreOverview } from '@bthwani/ui/storefront-overview';
@@ -36,7 +36,7 @@ import {preferredHandover} from '@bthwani/ui/storefront-fulfillment';
 import {availableHandover} from '@bthwani/api-client';
 import { NextOpening } from './NextOpening';
 import {useCustomerCartDock} from '../home/CustomerCartDock';
-import {useOfferFavorites} from '../discovery/FavoriteOffers';
+import {useOfferFavorites} from '../discovery/favorites/FavoriteOffers';
 import {useStoreOfferCollection,type StoreOfferCollection} from './useStoreOfferCollection';
 import {router} from 'expo-router';
 

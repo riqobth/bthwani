@@ -1,19 +1,19 @@
 import type { StockInspection, ReadStockHistory, StockLocationActions, StockCountActions, ShipmentActions, PurchaseActions, StockReceivingActions } from './contracts';
-import { LotCountPanel } from './LotCountPanel';
-import { StockLotPanel } from './StockLotPanel';
+import { LotCountPanel } from './counts/LotCountPanel';
+import { StockLotPanel } from './lots/StockLotPanel';
 import type { StockDetail } from '@bthwani/api-client';
 import { Banner, Body, Button, Card, MetricTile, Row, SectionTitle } from '@bthwani/ui/components';
 import { useRef, useState } from 'react';
-import { StockTransferPanel } from './StockTransferPanel';
+import { StockTransferPanel } from './locations/StockTransferPanel';
 
-import { CountApprovalHistoryPanel } from './CountApprovalHistoryPanel';
-import { StockCountPanel } from './StockCountPanel';
+import { CountApprovalHistoryPanel } from './counts/CountApprovalHistoryPanel';
+import { StockCountPanel } from './counts/StockCountPanel';
 
-import { StockShipmentsPanel } from './StockShipmentsPanel';
+import { StockShipmentsPanel } from './locations/StockShipmentsPanel';
 
-import { PurchaseOrdersPanel } from './PurchaseOrdersPanel';
+import { PurchaseOrdersPanel } from './purchases/PurchaseOrdersPanel';
 
-import { StockReceivingPanel } from './StockReceivingPanel';
+import { StockReceivingPanel } from './receiving/StockReceivingPanel';
 
 const kinds={opening:'رصيد افتتاحي',recount:'جرد الكمية',unit_recount:'جرد بوحدة جديدة',reserve:'حجز',release:'تحرير',consume:'استهلاك',transfer_in:'وارد من نقل',transfer_out:'صادر في نقل',receive:'استلام مخزون'};
 const states={held:'محجوز',released:'محرر',consumed:'مستهلك'};

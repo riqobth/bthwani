@@ -13,8 +13,8 @@ BEGIN
  cat:=catalog.manage_product_category(operator_subject,'create',0,'00000000-0000-4000-8000-000000907002',NULL,
   '{"nameAr":"تصنيف قياس تجريبي","nameEn":"Measured probe","aliases":[],"active":true,"parentId":null,"sortOrder":10,"icon":"grid"}');
  IF jsonb_typeof(cat) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'Category: %',cat; END IF;
- product:=catalog.create_categorized_shared_product(operator_subject,'00000000-0000-4000-8000-000000907003',
-  (cat->>'id')::bigint,'Synthetic measured product','','Unit','{}','04006381333931');
+ product:=catalog.create_categorized_public_product(operator_subject,'00000000-0000-4000-8000-000000907003',
+  (cat->>'id')::bigint,'Synthetic measured product','','Unit','{}','04006381333948');
  IF jsonb_typeof(product) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'Product: %',product; END IF;
  offer:=catalog.create_variable_sale_offer(owner,902002,(product->>'variantId')::bigint,
   '00000000-0000-4000-8000-000000907004','mass',200,'USD',10000,true);
@@ -32,7 +32,7 @@ BEGIN
  IF NOT EXISTS(SELECT FROM jsonb_array_elements(catalog.discovery_search_offers('Synthetic',0)) x WHERE x=snapshot) OR
     NOT EXISTS(SELECT FROM jsonb_array_elements(catalog.discovery_search_offers('Synthetic',0)) x WHERE x->>'id'='902002') OR
     catalog.discovery_category_offers(category_id,0) IS DISTINCT FROM jsonb_build_array(snapshot) OR
-    catalog.discovery_variable_barcode_offers('04006381333931',0) IS DISTINCT FROM jsonb_build_array(snapshot) THEN
+    catalog.discovery_variable_barcode_offers('04006381333948',0) IS DISTINCT FROM jsonb_build_array(snapshot) THEN
   RAISE EXCEPTION 'Discovery does not return the same measured offer alongside discrete offers';
  END IF;
  IF catalog.discovery_category_offers(category_id,1) IS DISTINCT FROM '[]'::jsonb THEN
@@ -44,7 +44,7 @@ BEGIN
  IF catalog.public_variable_offer(902002,item) IS DISTINCT FROM snapshot OR
     catalog.discovery_search_offers('Synthetic measured product',0) IS DISTINCT FROM '[]'::jsonb OR
     catalog.discovery_category_offers(category_id,0) IS DISTINCT FROM '[]'::jsonb OR
-    catalog.discovery_variable_barcode_offers('04006381333931',0) IS DISTINCT FROM '[]'::jsonb THEN
+    catalog.discovery_variable_barcode_offers('04006381333948',0) IS DISTINCT FROM '[]'::jsonb THEN
   RAISE EXCEPTION 'Withdrawal did not affect only discovery';
  END IF;
 END $test$;

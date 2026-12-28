@@ -242,8 +242,7 @@ BEGIN
     LEFT JOIN inventory.stock located ON located.parent_stock_id=i.stock_id
         AND located.branch_store_id=target_store AND located.branch_id=req_stock_branch
     JOIN catalog.store_skus k ON k.id = i.sku_id AND k.store_id = i.store_id
-    JOIN catalog.variants v ON v.id = k.variant_id AND v.store_id = k.store_id
-    JOIN catalog.effective_products p ON p.id = v.product_id AND p.store_id = v.store_id
+    JOIN catalog.variant_details p ON p.id=k.variant_id
     ORDER BY i.id;
 
     IF req_kind IS NOT NULL THEN
@@ -307,10 +306,30 @@ BEGIN
         requested_source, pickup_branch, pickup_revision
     );
     IF result > 0 AND existing_order <= 0 AND norm_code IS NOT NULL THEN
-        PERFORM promotions.redeem_order_coupon(target_store, norm_code, result);
+        PERFORM commerce.apply_order_coupon(target_store, norm_code, result);
     END IF;
     RETURN result;
 END;
 $_$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION commerce.create_order_with_coupon(subject uuid, target_store bigint, request_key uuid, item_ids bigint[], quantities integer[], handover_method text, service_area_id bigint, delivery_address text, recipient_name text, requested_source text, pickup_branch uuid, pickup_revision bigint, coupon_code text) FROM PUBLIC;
+
+-- +goose StatementBegin
+CREATE FUNCTION commerce.apply_order_coupon(target_store bigint, coupon_code text, target_order bigint) RETURNS bigint
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+DECLARE discount bigint;
+BEGIN
+    PERFORM 1 FROM commerce.orders WHERE id=target_order AND store_id=target_store FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Order not found' USING ERRCODE='22023'; END IF;
+    SELECT r.discount_minor INTO discount FROM promotions.order_redemptions r
+    WHERE r.order_id=target_order AND r.store_id=target_store AND r.code=upper(btrim(coupon_code));
+    IF FOUND THEN RETURN discount; END IF;
+    discount:=promotions.redeem_order_coupon(target_store,coupon_code,target_order);
+    UPDATE commerce.orders SET total_minor=total_minor-discount WHERE id=target_order;
+    RETURN discount;
+END;
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION commerce.apply_order_coupon(target_store bigint, coupon_code text, target_order bigint) FROM PUBLIC;

@@ -1059,23 +1059,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/stores/{id}/items/{itemId}/shared-offers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Create one offer from an existing owned Store SKU/stock using an exact source revision. No new product, SKU, stock or balance. Replay the same request with identical input to receive the immutable creation receipt even after later edits; conflicting reuse is rejected. */
-        post: operations["CreateSharedStoreOffer"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/public/service-areas": {
         parameters: {
             query?: never;
@@ -2875,7 +2858,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["ListOperatorSharedVariantStores"];
+        get: operations["ListOperatorVariantStores"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2892,7 +2875,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["UpdateOperatorSharedVariant"];
+        put: operations["UpdateOperatorVariant"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2907,41 +2890,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["GetOperatorSharedVariantImage"];
-        put: operations["SetOperatorSharedVariantImage"];
+        get: operations["GetOperatorVariantImage"];
+        put: operations["SetOperatorVariantImage"];
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/operator/catalogue/legacy": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["ListOperatorLegacyCatalogue"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/operator/catalogue/legacy/{storeId}/items/{itemId}/link": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["OperatorLinkSharedIdentity"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2957,7 +2908,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["ReviewOperatorSharedCatalogue"];
+        post: operations["ReviewOperatorCatalogue"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2971,7 +2922,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["ListOperatorSharedCatalogue"];
+        get: operations["ListOperatorCatalogue"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2989,7 +2940,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["CreateOperatorSharedProduct"];
+        post: operations["CreateOperatorPublicProduct"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3005,7 +2956,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["AddOperatorSharedVariant"];
+        post: operations["AddOperatorVariant"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3020,7 +2971,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["UpdateOperatorSharedProduct"];
+        put: operations["UpdateOperatorPublicProduct"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3028,14 +2979,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/stores/{id}/shared-catalogue": {
+    "/stores/{id}/catalogue/variants": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["ListStoreSharedCatalogue"];
+        get: operations["ListStoreCatalogue"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3044,7 +2995,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/stores/{id}/shared-catalogue-offers": {
+    "/stores/{id}/catalogue/offers": {
         parameters: {
             query?: never;
             header?: never;
@@ -3053,7 +3004,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["CreateStoreSharedCatalogueOffer"];
+        post: operations["CreateStoreCatalogueOffer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6881,17 +6832,12 @@ export interface components {
             verifiedSuccessfulOrderCount: number;
             requiresReview: boolean;
         };
-        SharedCatalogueLinkInput: {
-            /** Format: int64 */
-            variantId: number;
-            revision: string;
-        };
-        SharedCatalogueStore: {
+        CatalogueStore: {
             /** Format: int64 */
             storeId: number;
             name: string;
         };
-        SharedCatalogueVariantUpdateInput: {
+        CatalogueVariantUpdateInput: {
             label: string;
             attributes: {
                 [key: string]: string | number | boolean;
@@ -6899,7 +6845,7 @@ export interface components {
             gtin: string;
             revision: string;
         };
-        SharedCatalogueReviewInput: {
+        CatalogueReviewInput: {
             title: string;
             brand: string;
             label: string;
@@ -6907,24 +6853,13 @@ export interface components {
             /** Format: int64 */
             excluded: number;
         };
-        SharedCatalogueReviewMatch: {
+        CatalogueReviewMatch: {
             /** @enum {string} */
             reason: "gtin" | "variant" | "product";
-            variant: components["schemas"]["SharedCatalogueVariant"];
+            variant: components["schemas"]["CatalogueVariant"];
         };
-        SharedCatalogueReviewPage: components["schemas"]["SharedCatalogueReviewMatch"][];
-        OperatorLegacyCatalogueItem: {
-            /** Format: int64 */
-            itemId: number;
-            /** Format: int64 */
-            storeId: number;
-            storeName: string;
-            title: string;
-            gtin: string;
-            revision: string;
-        };
-        OperatorLegacyCataloguePage: components["schemas"]["OperatorLegacyCatalogueItem"][];
-        SharedCatalogueVariant: {
+        CatalogueReviewPage: components["schemas"]["CatalogueReviewMatch"][];
+        CatalogueVariant: {
             /** Format: int64 */
             productId: number;
             /** Format: int64 */
@@ -6942,8 +6877,8 @@ export interface components {
             /** Format: int64 */
             categoryId?: number | null;
         };
-        SharedCataloguePage: components["schemas"]["SharedCatalogueVariant"][];
-        SharedCatalogueProductInput: {
+        CataloguePage: components["schemas"]["CatalogueVariant"][];
+        CatalogueProductInput: {
             title: string;
             brand: string;
             label: string;
@@ -6956,7 +6891,7 @@ export interface components {
             /** Format: int64 */
             categoryId: number;
         };
-        SharedCatalogueAddVariantInput: {
+        CatalogueAddVariantInput: {
             title: string;
             brand: string;
             label: string;
@@ -6966,15 +6901,15 @@ export interface components {
             gtin: string;
             revision: string;
         };
-        SharedCatalogueUpdateInput: {
+        CatalogueUpdateInput: {
             title: string;
             brand: string;
             revision: string;
         };
-        SharedCatalogueRevision: {
+        CatalogueRevision: {
             revision: string;
         };
-        SharedCatalogueOfferInput: {
+        CatalogueOfferInput: {
             /** Format: uuid */
             requestId: string;
             /** Format: int64 */
@@ -7013,7 +6948,7 @@ export interface components {
             available: boolean;
             measurement?: components["schemas"]["FixedSalePackMeasurement"];
         };
-        SharedCatalogueOfferReceipt: {
+        CatalogueOfferReceipt: {
             /** Format: int64 */
             storeId: number;
             /** Format: int64 */
@@ -7329,7 +7264,7 @@ export interface components {
         };
         CatalogItem: {
             /** Format: int64 */
-            sharedVariantId?: number;
+            variantId: number;
             /** Format: int64 */
             id: number;
             /** Format: int64 */
@@ -7350,13 +7285,9 @@ export interface components {
             stockAttention?: "empty" | "low";
         };
         UpdateCatalogItemInput: {
-            title: string;
-            unit: string;
             /** Format: int64 */
             priceMinor: number;
             currency: string;
-            /** Format: int32 */
-            stockQty: number;
             available: boolean;
             revision: string;
         };
@@ -7905,30 +7836,6 @@ export interface components {
             moreReservations: boolean;
             recentMovements: components["schemas"]["StockMovement"][];
             moreMovements: boolean;
-        };
-        CreateSharedOfferInput: {
-            /** Format: uuid */
-            requestId: string;
-            sourceRevision: string;
-            /** Format: int64 */
-            priceMinor: number;
-            currency: string;
-            available: boolean;
-        };
-        SharedOfferReceipt: {
-            /** Format: int64 */
-            storeId: number;
-            /** Format: int64 */
-            sourceItemId: number;
-            /** Format: int64 */
-            itemId: number;
-            /** Format: uuid */
-            requestId: string;
-            sourceRevision: string;
-            /** Format: int64 */
-            priceMinor: number;
-            currency: string;
-            available: boolean;
         };
         CheckoutReceipt: {
             /** Format: uuid */
@@ -9528,8 +9435,8 @@ export interface components {
             /** @enum {string} */
             state: "pending" | "approved" | "rejected";
             note: string;
-            variant: components["schemas"]["SharedCatalogueVariant"] | null;
-            promotionVariants: components["schemas"]["SharedCatalogueVariant"][] | null;
+            variant: components["schemas"]["CatalogueVariant"] | null;
+            promotionVariants: components["schemas"]["CatalogueVariant"][] | null;
             promotionImages: {
                 /** Format: int64 */
                 variantId: number;
@@ -17811,97 +17718,6 @@ export interface operations {
             };
             /** @description Store absent or not owned */
             404: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Dependency unavailable; no protected data returned */
-            503: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    CreateSharedStoreOffer: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Opaque identity context for matching in-memory requests after focus changes. Never authorizes access. */
-                "X-Merchant-Context"?: string;
-            };
-            path: {
-                id: number;
-                itemId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateSharedOfferInput"];
-            };
-        };
-        responses: {
-            /** @description Immutable shared offer creation receipt */
-            200: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SharedOfferReceipt"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Missing, invalid, expired or revoked session */
-            401: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Authenticated identity has no local mapping or invalid browser origin */
-            403: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Store absent or not owned */
-            404: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Source revision changed or request already used for different input */
-            409: {
                 headers: {
                     "Cache-Control"?: "no-store";
                     [name: string]: unknown;
@@ -27612,7 +27428,7 @@ export interface operations {
             };
         };
     };
-    ListOperatorSharedVariantStores: {
+    ListOperatorVariantStores: {
         parameters: {
             query: {
                 after: number;
@@ -27632,7 +27448,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SharedCatalogueStore"][];
+                    "application/json": components["schemas"]["CatalogueStore"][];
                 };
             };
             /** @description Invalid input */
@@ -27691,7 +27507,7 @@ export interface operations {
             };
         };
     };
-    UpdateOperatorSharedVariant: {
+    UpdateOperatorVariant: {
         parameters: {
             query?: never;
             header?: never;
@@ -27702,7 +27518,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SharedCatalogueVariantUpdateInput"];
+                "application/json": components["schemas"]["CatalogueVariantUpdateInput"];
             };
         };
         responses: {
@@ -27713,7 +27529,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SharedCatalogueVariant"];
+                    "application/json": components["schemas"]["CatalogueVariant"];
                 };
             };
             /** @description Invalid input */
@@ -27772,7 +27588,7 @@ export interface operations {
             };
         };
     };
-    GetOperatorSharedVariantImage: {
+    GetOperatorVariantImage: {
         parameters: {
             query?: never;
             header?: never;
@@ -27829,7 +27645,7 @@ export interface operations {
             };
         };
     };
-    SetOperatorSharedVariantImage: {
+    SetOperatorVariantImage: {
         parameters: {
             query?: never;
             header?: never;
@@ -27890,16 +27706,18 @@ export interface operations {
             };
         };
     };
-    ListOperatorLegacyCatalogue: {
+    ReviewOperatorCatalogue: {
         parameters: {
-            query: {
-                after: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogueReviewInput"];
+            };
+        };
         responses: {
             /** @description Catalogue result */
             200: {
@@ -27908,7 +27726,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OperatorLegacyCataloguePage"];
+                    "application/json": components["schemas"]["CatalogueReviewPage"];
                 };
             };
             /** @description Invalid input */
@@ -27967,177 +27785,7 @@ export interface operations {
             };
         };
     };
-    OperatorLinkSharedIdentity: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                storeId: number;
-                itemId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SharedCatalogueLinkInput"];
-            };
-        };
-        responses: {
-            /** @description Catalog item updated or replayed */
-            200: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** Format: int64 */
-                        itemId: number;
-                    };
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Missing, invalid, expired or revoked session */
-            401: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Authenticated identity has no local mapping or invalid browser origin */
-            403: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Store or item absent or not owned */
-            404: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Stale revision */
-            409: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Dependency unavailable; no protected data returned */
-            503: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    ReviewOperatorSharedCatalogue: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SharedCatalogueReviewInput"];
-            };
-        };
-        responses: {
-            /** @description Catalogue result */
-            200: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SharedCatalogueReviewPage"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Access denied */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unavailable */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Conflicting intent */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Dependency unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    ListOperatorSharedCatalogue: {
+    ListOperatorCatalogue: {
         parameters: {
             query: {
                 q: string;
@@ -28156,7 +27804,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SharedCataloguePage"];
+                    "application/json": components["schemas"]["CataloguePage"];
                 };
             };
             /** @description Invalid input */
@@ -28215,7 +27863,7 @@ export interface operations {
             };
         };
     };
-    CreateOperatorSharedProduct: {
+    CreateOperatorPublicProduct: {
         parameters: {
             query?: never;
             header?: never;
@@ -28224,7 +27872,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SharedCatalogueProductInput"];
+                "application/json": components["schemas"]["CatalogueProductInput"];
             };
         };
         responses: {
@@ -28235,7 +27883,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SharedCatalogueVariant"];
+                    "application/json": components["schemas"]["CatalogueVariant"];
                 };
             };
             /** @description Invalid input */
@@ -28294,7 +27942,7 @@ export interface operations {
             };
         };
     };
-    AddOperatorSharedVariant: {
+    AddOperatorVariant: {
         parameters: {
             query?: never;
             header?: never;
@@ -28305,7 +27953,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SharedCatalogueAddVariantInput"];
+                "application/json": components["schemas"]["CatalogueAddVariantInput"];
             };
         };
         responses: {
@@ -28316,7 +27964,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SharedCatalogueVariant"];
+                    "application/json": components["schemas"]["CatalogueVariant"];
                 };
             };
             /** @description Invalid input */
@@ -28375,7 +28023,7 @@ export interface operations {
             };
         };
     };
-    UpdateOperatorSharedProduct: {
+    UpdateOperatorPublicProduct: {
         parameters: {
             query?: never;
             header?: never;
@@ -28386,7 +28034,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SharedCatalogueUpdateInput"];
+                "application/json": components["schemas"]["CatalogueUpdateInput"];
             };
         };
         responses: {
@@ -28397,7 +28045,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SharedCatalogueRevision"];
+                    "application/json": components["schemas"]["CatalogueRevision"];
                 };
             };
             /** @description Invalid input */
@@ -28456,7 +28104,7 @@ export interface operations {
             };
         };
     };
-    ListStoreSharedCatalogue: {
+    ListStoreCatalogue: {
         parameters: {
             query: {
                 q: string;
@@ -28477,7 +28125,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SharedCataloguePage"];
+                    "application/json": components["schemas"]["CataloguePage"];
                 };
             };
             /** @description Invalid input */
@@ -28536,7 +28184,7 @@ export interface operations {
             };
         };
     };
-    CreateStoreSharedCatalogueOffer: {
+    CreateStoreCatalogueOffer: {
         parameters: {
             query?: never;
             header?: never;
@@ -28547,7 +28195,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SharedCatalogueOfferInput"];
+                "application/json": components["schemas"]["CatalogueOfferInput"];
             };
         };
         responses: {
@@ -28558,7 +28206,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SharedCatalogueOfferReceipt"];
+                    "application/json": components["schemas"]["CatalogueOfferReceipt"];
                 };
             };
             /** @description Invalid input */
@@ -28957,7 +28605,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SharedCataloguePage"];
+                    "application/json": components["schemas"]["CataloguePage"];
                 };
             };
             /** @description Invalid input */
@@ -38650,7 +38298,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SharedCatalogueRevision"];
+                    "application/json": components["schemas"]["CatalogueRevision"];
                 };
             };
             /** @description Invalid input */

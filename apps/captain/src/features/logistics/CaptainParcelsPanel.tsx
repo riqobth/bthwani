@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
-import { DirectionsButton } from '../delivery/DirectionsButton';
-import { parcelDestination } from '../delivery/transport-directions';
+import { DirectionsButton } from '../delivery/navigation/DirectionsButton';
+import { parcelDestination } from '../delivery/navigation/transport-directions';
 import {
   formatMoney,
   parcelQuoteExpired,

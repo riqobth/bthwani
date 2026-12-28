@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
-import { DirectionsButton } from '../delivery/DirectionsButton';
-import { rideDestination } from '../delivery/transport-directions';
+import { DirectionsButton } from '../delivery/navigation/DirectionsButton';
+import { rideDestination } from '../delivery/navigation/transport-directions';
 import {
   formatMoney,
   type CaptainRide,

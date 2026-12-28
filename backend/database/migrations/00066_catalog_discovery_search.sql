@@ -12,10 +12,9 @@ CREATE FUNCTION catalog.discovery_search_offers(query text, page_offset bigint) 
   JOIN merchants.discoverable_stores store ON q.needle<>''
   JOIN catalog.store_items i ON i.store_id=store.id AND i.available
   JOIN catalog.store_skus k ON k.id=i.sku_id AND k.store_id=i.store_id
-  JOIN catalog.variants v ON v.id=k.variant_id AND v.store_id=k.store_id
-  JOIN catalog.effective_products p ON p.id=v.product_id AND p.store_id=v.store_id
+  JOIN catalog.variant_details p ON p.id=k.variant_id
   CROSS JOIN LATERAL catalog.offer_search_score(i.id,p.title,i.unit,
-                         catalog.public_offer_category(p.shared_variant_id),q.needle,q.terms) score(rank)
+                         catalog.public_offer_category(p.id),q.needle,q.terms) score(rank)
   WHERE score.rank IS NOT NULL AND NOT EXISTS (
    SELECT FROM inventory.variable_sale_units measured WHERE measured.stock_id=i.stock_id)
  )

@@ -6,7 +6,7 @@ CREATE FUNCTION catalog.assign_product_category(subject uuid, product bigint, ex
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
-DECLARE p catalog.shared_products%ROWTYPE; c catalog.product_categories%ROWTYPE;
+DECLARE p catalog.products%ROWTYPE; c catalog.product_categories%ROWTYPE;
 BEGIN
  IF NOT catalog.lock_category_operator(subject) THEN RETURN NULL; END IF;
  IF category IS NULL THEN RETURN '400'::jsonb; END IF;
@@ -14,18 +14,16 @@ BEGIN
   SELECT * INTO c FROM catalog.product_categories WHERE id=category FOR SHARE;
   IF NOT FOUND THEN RETURN '409'::jsonb; END IF;
  END IF;
- SELECT * INTO p FROM catalog.shared_products WHERE id=product FOR UPDATE;
+ SELECT * INTO p FROM catalog.products WHERE id=product AND scope_store_id IS NULL FOR UPDATE;
  IF NOT FOUND THEN RETURN '404'::jsonb; END IF;
  IF expected IS NULL OR expected<>p.revision THEN RETURN '409'::jsonb; END IF;
  IF p.category_id IS NOT DISTINCT FROM category THEN RETURN jsonb_build_object('revision',p.revision::text); END IF;
  IF category IS NOT NULL AND NOT c.active THEN RETURN '409'::jsonb; END IF;
- UPDATE catalog.shared_products SET category_id=category,revision=revision+1 WHERE id=product;
+ UPDATE catalog.products SET category_id=category,revision=revision+1 WHERE id=product;
  UPDATE catalog.store_items i SET revision=i.revision+1 FROM catalog.store_skus k
- JOIN catalog.variants v ON v.id=k.variant_id AND v.store_id=k.store_id
- JOIN catalog.products pr ON pr.id=v.product_id AND pr.store_id=v.store_id
- JOIN catalog.shared_variants sv ON sv.id=pr.shared_variant_id
+ JOIN catalog.variants sv ON sv.id=k.variant_id
  WHERE i.sku_id=k.id AND sv.product_id=product;
- INSERT INTO catalog.shared_catalogue_events(product_id,actor,action,details)
+ INSERT INTO catalog.catalogue_events(product_id,actor,action,details)
  VALUES(product,subject,'assign_category',jsonb_build_object('previous',p.category_id,'categoryId',category));
  RETURN jsonb_build_object('revision',(p.revision+1)::text);
 END;
@@ -57,41 +55,41 @@ $$;
 REVOKE ALL ON FUNCTION catalog.category_term(value text) FROM PUBLIC;
 
 -- +goose StatementBegin
-CREATE FUNCTION catalog.create_categorized_shared_product(subject uuid, request_key uuid, category bigint, product_title text, product_brand text, variant_label text, attrs jsonb, code text) RETURNS jsonb
+CREATE FUNCTION catalog.create_categorized_public_product(subject uuid, request_key uuid, category bigint, product_title text, product_brand text, variant_label text, attrs jsonb, code text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
-DECLARE prior catalog.shared_product_creations%ROWTYPE; payload_value jsonb; result jsonb; assigned jsonb;
+DECLARE prior catalog.product_creation_receipts%ROWTYPE; payload_value jsonb; result jsonb; assigned jsonb;
 BEGIN
  IF NOT catalog.lock_category_operator(subject) THEN RETURN NULL; END IF;
  IF request_key IS NULL OR request_key='00000000-0000-0000-0000-000000000000' OR category IS NULL OR category<1
  THEN RETURN '400'::jsonb; END IF;
  payload_value:=jsonb_build_object('category',category,'title',product_title,'brand',product_brand,
   'label',variant_label,'attributes',attrs,'gtin',code);
- PERFORM pg_advisory_xact_lock(hashtextextended('catalog.shared-product-create:'||request_key::text,0));
- SELECT * INTO prior FROM catalog.shared_product_creations WHERE request_id=request_key;
+ PERFORM pg_advisory_xact_lock(hashtextextended('catalog.public-product-create:'||request_key::text,0));
+ SELECT * INTO prior FROM catalog.product_creation_receipts WHERE request_id=request_key;
  IF FOUND THEN
   IF prior.actor<>subject OR prior.payload<>payload_value THEN RETURN '409'::jsonb; END IF;
   RETURN prior.receipt;
  END IF;
  PERFORM 1 FROM catalog.product_categories WHERE id=category AND active FOR SHARE;
  IF NOT FOUND THEN RETURN '409'::jsonb; END IF;
- result:=catalog.save_shared_product(subject,0,0,product_title,product_brand,variant_label,attrs,code);
+ result:=catalog.save_public_product(subject,0,0,product_title,product_brand,variant_label,attrs,code);
  IF jsonb_typeof(result)<>'object' OR result IS NULL THEN RETURN result; END IF;
  assigned:=catalog.assign_product_category(subject,(result->>'productId')::bigint,
   (result->>'revision')::bigint,category);
  IF jsonb_typeof(assigned)<>'object' OR assigned IS NULL THEN
   RAISE EXCEPTION 'Category assignment failed during product creation';
  END IF;
- result:=catalog.shared_variant_json((result->>'variantId')::bigint);
- INSERT INTO catalog.shared_product_creations(request_id,actor,payload,receipt)
+ result:=catalog.variant_json((result->>'variantId')::bigint);
+ INSERT INTO catalog.product_creation_receipts(request_id,actor,payload,receipt)
  VALUES(request_key,subject,payload_value,result);
  RETURN result;
 END;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION catalog.create_categorized_shared_product(subject uuid, request_key uuid, category bigint, product_title text, product_brand text, variant_label text, attrs jsonb, code text) FROM PUBLIC;
-GRANT ALL ON FUNCTION catalog.create_categorized_shared_product(subject uuid, request_key uuid, category bigint, product_title text, product_brand text, variant_label text, attrs jsonb, code text) TO scope_runtime;
+REVOKE ALL ON FUNCTION catalog.create_categorized_public_product(subject uuid, request_key uuid, category bigint, product_title text, product_brand text, variant_label text, attrs jsonb, code text) FROM PUBLIC;
+GRANT ALL ON FUNCTION catalog.create_categorized_public_product(subject uuid, request_key uuid, category bigint, product_title text, product_brand text, variant_label text, attrs jsonb, code text) TO scope_runtime;
 
 -- +goose StatementBegin
 CREATE FUNCTION catalog.lock_category_operator(subject uuid) RETURNS boolean
@@ -113,7 +111,7 @@ CREATE FUNCTION catalog.lock_variant_category(target_store bigint, variant bigin
     SET search_path TO 'pg_catalog'
     AS $$
 BEGIN
- PERFORM 1 FROM catalog.shared_variants v JOIN catalog.shared_products p ON p.id=v.product_id
+ PERFORM 1 FROM catalog.variants v JOIN catalog.products p ON p.id=v.product_id
   JOIN catalog.product_categories c ON c.id=p.category_id AND c.active
   WHERE v.id=variant AND (p.scope_store_id IS NULL OR p.scope_store_id=target_store) FOR SHARE OF p,c;
  RETURN FOUND;

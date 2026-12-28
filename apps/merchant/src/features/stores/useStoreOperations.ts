@@ -11,7 +11,7 @@ import {
 } from '@bthwani/api-client';
 import { useCallback, useState } from 'react';
 import type { StoreSettingsSection } from '../dashboard/StoreSettingsNavigation';
-import type { BranchSave } from './BranchesPanel';
+import type { BranchSave } from './locations/BranchesPanel';
 
 export type ProfileEdit = {scope: string; id: number; profile: DraftProfile};
 

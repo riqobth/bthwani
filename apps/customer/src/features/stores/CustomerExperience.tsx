@@ -7,7 +7,7 @@ import {StorefrontHeader,StorefrontSurface} from '@bthwani/ui/storefront-header'
 import {StoreCategoryNavigation,type StoreOfferCollection} from '@bthwani/ui/storefront-categories';
 import {StorefrontRatingButton,StorefrontRatingDialog} from '@bthwani/ui/storefront-rating';
 import {useDesignTheme} from '@bthwani/ui/theme';
-import {DiscoveryBanner} from '../discovery/DiscoveryBanner';
+import {DiscoveryBanner} from '../discovery/content/DiscoveryBanner';
 import {DiscoveryHero} from '../discovery/DiscoveryHero';
 import {StoreSections,StoreSectionSample} from '@bthwani/ui/store-sections';
 import {StoreOverview} from '@bthwani/ui/storefront-overview';

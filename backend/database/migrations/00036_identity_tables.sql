@@ -1,4 +1,11 @@
 -- +goose Up
+
+CREATE SEQUENCE identity.person_id_seq
+    START WITH 10000
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
 CREATE TABLE identity.store_staff_grants (
     store_id bigint NOT NULL,
     person_id bigint NOT NULL,

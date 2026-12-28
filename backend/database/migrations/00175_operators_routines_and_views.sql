@@ -23,12 +23,7 @@ BEGIN
     PERFORM 1 FROM identity.people WHERE id = target_person FOR KEY SHARE;
     IF NOT FOUND THEN RETURN 0; END IF;
 
-    INSERT INTO fulfillment.captains (person_id, active, available_until)
-    VALUES (target_person, is_active, NULL)
-    ON CONFLICT (person_id) DO UPDATE
-        SET active = EXCLUDED.active,
-        application_pending = false,
-            available_until = CASE WHEN EXCLUDED.active THEN fulfillment.captains.available_until ELSE NULL END;
+    PERFORM fulfillment.set_captain_admission(target_person,is_active);
     RETURN target_person;
 END;
 $$;
@@ -43,7 +38,6 @@ CREATE FUNCTION operators.set_merchant_state(operator_subject uuid, target_perso
     AS $$
 DECLARE
     op_id bigint;
-    result_id bigint;
 BEGIN
     SELECT o.id INTO op_id
     FROM identity.identity_links l
@@ -59,19 +53,7 @@ BEGIN
     PERFORM 1 FROM identity.people WHERE id = target_person FOR KEY SHARE;
     IF NOT FOUND THEN RETURN 0; END IF;
 
-    SELECT m.id INTO result_id
-    FROM merchants.merchants m
-    WHERE m.person_id = target_person
-    FOR UPDATE;
-    IF FOUND THEN
-        UPDATE merchants.merchants SET state = new_state WHERE id = result_id;
-        RETURN result_id;
-    END IF;
-
-    INSERT INTO merchants.merchants (id, person_id, state)
-    VALUES (nextval('merchants.merchant_id_seq'::regclass), target_person, new_state)
-    RETURNING id INTO result_id;
-    RETURN result_id;
+    RETURN merchants.set_merchant_admission(target_person,new_state);
 END;
 $$;
 -- +goose StatementEnd

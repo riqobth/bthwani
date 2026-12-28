@@ -92,9 +92,6 @@ BEGIN
         c.discount_type, c.discount_value, ord.currency,
         ord.total_minor, discount, ord.total_minor - discount, now_ts
     );
-    UPDATE commerce.orders
-    SET total_minor = ord.total_minor - discount
-    WHERE id = ord.id;
     RETURN discount;
 END;
 $_$;

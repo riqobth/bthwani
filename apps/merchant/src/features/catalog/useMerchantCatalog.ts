@@ -1,9 +1,8 @@
-import { ServiceError, type CatalogItem, type CreateSharedOfferInput, type productClient, type Session, type Store, type UpdateCatalogItemInput } from '@bthwani/api-client';
+import { ServiceError, type CatalogItem, type productClient, type Session, type Store, type UpdateCatalogItemInput } from '@bthwani/api-client';
 import { useRef, type Dispatch, type SetStateAction } from 'react';
 import { createMerchantInventoryActions } from '../inventory/merchant-inventory-actions';
 import type { StockInspection } from '../inventory/contracts';
-import type { CatalogAttempt } from './catalog-attempt';
-import type { OfferUpdateOutcome } from './OfferEditForm';
+import type { OfferUpdateOutcome } from './offers/OfferEditForm';
 
 type Client = ReturnType<typeof productClient>;
 type Options = {
@@ -21,8 +20,6 @@ type Options = {
   setItems: (items: CatalogItem[] | null) => void;
   stockDetail: StockInspection | null;
   setStockDetail: Dispatch<SetStateAction<StockInspection | null>>;
-  beginCatalogue: (attempt: CatalogAttempt) => boolean;
-  rememberCatalogue: (attempt: CatalogAttempt | null) => void;
   explain: (error: unknown) => string;
   clearData: () => void;
 };
@@ -41,8 +38,6 @@ export function useMerchantCatalog({
   setItems: updateItems,
   stockDetail,
   setStockDetail: updateStockDetail,
-  beginCatalogue: startCatalogue,
-  rememberCatalogue: updateCatalogue,
   explain,
   clearData: resetData,
 }: Options) {
@@ -63,8 +58,6 @@ export function useMerchantCatalog({
   const setNotice = (value: string) => { if (isCurrentScope()) updateNotice(value); };
   const setItems = (value: CatalogItem[] | null) => { if (isCurrentScope()) updateItems(value); };
   const setStockDetail: typeof updateStockDetail = value => { if (isCurrentScope()) updateStockDetail(value); };
-  const beginCatalogue = (value: CatalogAttempt) => isCurrentScope() && startCatalogue(value);
-  const rememberCatalogue = (value: CatalogAttempt | null) => { if (isCurrentScope()) updateCatalogue(value); };
   const clearData = () => { if (isCurrentScope()) resetData(); };
   const catalogueRefresh=useRef(0);
   const stockRead = useRef(0);
@@ -92,68 +85,6 @@ export function useMerchantCatalog({
     client, session, selected, busy, logoutPending, isWeb, nativeApi, nativeIdentity,
     stockDetail, setBusy, setError, setItems, setStockDetail, explain, isCurrentScope,
   });
-  async function createSharedOffer(
-    itemId: number,
-    input: CreateSharedOfferInput,
-  ): Promise<"confirmed" | "rejected" | "unknown"> {
-    if (!client || !session || !selected || busy || logoutPending)
-      return "unknown";
-    const scope = client.context(session);
-    if (!scope) {
-      setError("لم يتم تأكيد سياق الحساب. حدّث المتاجر.");
-      return "unknown";
-    }
-    if (
-      !beginCatalogue({
-        kind: "shared",
-        scope,
-        storeId: selected.id,
-        sourceItemId: itemId,
-        input,
-      })
-    )
-      return "unknown";
-    setBusy(true);
-    setError("");
-    setNotice("");
-    setStockDetail(null);
-    try {
-      await client.createSharedOffer(session, selected.id, itemId, input);
-      // The immutable receipt confirms the command even if list refresh fails.
-      rememberCatalogue(null);
-      setNotice("تم إنشاء العرض المشترك دون إضافة مخزون.");
-      try {
-        setItems(await client.items(session, selected.id));
-      } catch (e) {
-        if (e instanceof ServiceError && [401, 403, 404].includes(e.status))
-          setError(explain(e));
-        else setError("تم إنشاء العرض، لكن تعذر تحديث الكتالوج. حدّث المتجر.");
-      }
-      return "confirmed";
-    } catch (e) {
-      if (e instanceof ServiceError && [400, 409].includes(e.status)) {
-        rememberCatalogue(null);
-        setError(
-          e.status === 409
-            ? "تغيّر الصنف أو تعارض الطلب. حدّث المتجر قبل إنشاء عرض جديد."
-            : "تحقق من سعر العرض.",
-        );
-        if (e.status === 409)
-          try {
-            setItems(await client.items(session, selected.id));
-          } catch {}
-        return "rejected";
-      }
-      if (e instanceof ServiceError && [401, 403, 404].includes(e.status)) {
-        setError(explain(e));
-        return "unknown";
-      }
-      setError("تعذر تأكيد إنشاء العرض. أعد تأكيد الطلب نفسه.");
-      return "unknown";
-    } finally {
-      setBusy(false);
-    }
-  }
   async function updateCatalogItem(
     itemId: number,
     input: UpdateCatalogItemInput,
@@ -216,7 +147,7 @@ export function useMerchantCatalog({
       setBusy(false);
     }
   }
-  async function refreshSharedCatalogue(){
+  async function refreshCatalogue(){
     if(!client||!session||!selected)throw new ServiceError(403);
     const request=++catalogueRefresh.current;
     const items=await client.items(session,selected.id);
@@ -225,7 +156,7 @@ export function useMerchantCatalog({
     setNotice("تم تحديث الكتالوج.");
   }
   return {
-    refreshSharedCatalogue,
+    refreshCatalogue,
     loadStock,
     stockHistory: inventory.stockHistory,
     stockLocations: inventory.stockLocations,
@@ -234,7 +165,6 @@ export function useMerchantCatalog({
     purchases: inventory.purchases,
     purchaseBatches: inventory.purchaseBatches,
     shipments: inventory.shipments,
-    createSharedOffer,
     updateCatalogItem,
   };
 }

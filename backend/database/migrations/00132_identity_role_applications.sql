@@ -15,9 +15,7 @@ BEGIN
     FOR SHARE;
     IF NOT FOUND THEN RETURN 0; END IF;
 
-    INSERT INTO fulfillment.captains (person_id, active, available_until, application_pending)
-    VALUES (actor_person, false, NULL, true)
-    ON CONFLICT (person_id) DO NOTHING;
+    PERFORM fulfillment.admit_captain(actor_person);
 
     RETURN actor_person;
 END;
@@ -33,7 +31,6 @@ CREATE FUNCTION identity.apply_merchant(subject uuid) RETURNS bigint
     AS $$
 DECLARE
     actor_person bigint;
-    result_id bigint;
 BEGIN
     SELECT person_id INTO actor_person
     FROM identity.identity_links
@@ -41,15 +38,7 @@ BEGIN
     FOR SHARE;
     IF NOT FOUND THEN RETURN 0; END IF;
 
-    SELECT m.id INTO result_id FROM merchants.merchants m WHERE m.person_id = actor_person;
-    IF FOUND THEN RETURN result_id; END IF;
-
-    INSERT INTO merchants.merchants (id, person_id, state)
-    VALUES (nextval('merchants.merchant_id_seq'::regclass), actor_person, 'pending')
-    ON CONFLICT (person_id) DO NOTHING;
-
-    SELECT m.id INTO result_id FROM merchants.merchants m WHERE m.person_id = actor_person;
-    RETURN result_id;
+    RETURN merchants.admit_merchant(actor_person);
 END;
 $$;
 -- +goose StatementEnd

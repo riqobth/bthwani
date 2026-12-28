@@ -11,7 +11,7 @@ import { Alert, Button, Space, Spin, Tabs } from "antd";
 import { OperationsOverview } from "./OperationsOverview";
 
 // Load each workspace when it is first opened. Tabs retain visited panels.
-const SharedCataloguePanel = lazy(() => import("../catalog/SharedCataloguePanel").then(module => ({ default: module.SharedCataloguePanel })));
+const CataloguePanel = lazy(() => import("../catalog/CataloguePanel").then(module => ({ default: module.CataloguePanel })));
 const AppearanceEditor = lazy(() => import("../appearance/AppearanceEditor").then(module => ({ default: module.AppearanceEditor })));
 const BannersPanel = lazy(() => import("../content/BannersPanel").then(module => ({ default: module.BannersPanel })));
 const PlatformAnalyticsPanel = lazy(() => import("../analytics/PlatformAnalyticsPanel").then(module => ({ default: module.PlatformAnalyticsPanel })));
@@ -72,7 +72,7 @@ export const sectionDescriptions: Record<string,string> = {
  appearance:"أدر مظهر التطبيقات وجميع المتاجر أو متجر محدد من مكان واحد.",
  overview:"متابعة قوائم المراجعة والوصول إلى أدوات التشغيل.",
  analytics:"مؤشرات المنصة المباشرة وحركة الطلبات والمبيعات المكتملة من مصادرها المعتمدة.",
- catalog:"إدارة هوية المنتجات المشتركة ومتغيراتها للمتاجر.",
+ catalog:"إدارة هويات المنتجات ومتغيراتها ونطاق إتاحتها للمتاجر.",
  "discovery-categories":"إدارة تصنيفات الصفحة الرئيسية ووجهاتها وربط المتاجر بها.",
  "marketing-campaigns":"إدارة ظهور الحملات التي سمح بها التجار في المنصة.",
  "marketing-results":"متابعة نتائج الطلبات المرتبطة بكوبونات الحملات.",
@@ -153,7 +153,7 @@ export function OperatorPanels({
           {key:"overview",label:"الرئيسية",children:<OperationsOverview active={activeKey==="overview"} onUnauthorized={onUnauthorized} onForbidden={onForbidden} storeTarget={storeTarget} client={client} session={session} submissions={submissions} loading={loadingQueue} queueFailed={queueFailed} onNavigate={onNavigate} onReload={loadQueue}/>},
           {key:"analytics",label:"التحليلات",children:<PlatformAnalyticsPanel client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"appearance",label:"محرر المظهر",children:<AppearanceEditor client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
-          {key:"catalog",label:"كتالوج المنتجات",children:<SharedCataloguePanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"catalog",label:"كتالوج المنتجات",children:<CataloguePanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"discovery-categories",label:"تصنيفات الصفحة الرئيسية",children:<DiscoveryCategoriesPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"marketing-campaigns",label:"حملات المنصة",children:<MarketingPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"marketing-overview",label:"نظرة عامة على التسويق",children:<MarketingOverview client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized}/>},

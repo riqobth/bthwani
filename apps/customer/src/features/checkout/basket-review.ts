@@ -1,6 +1,6 @@
 import type { Offer,PublishedStore } from '@bthwani/api-client';
 import { reviewCart,type Cart,type StoreCarts } from '../cart/cart';
-import { acceptsOrders } from '../discovery/store-search';
+import { acceptsOrders } from '../discovery/stores/store-search';
 
 export function basketPage(carts:StoreCarts,requested:number){
  const entries=Object.entries(carts).filter(([,cart])=>Object.keys(cart).length>0);

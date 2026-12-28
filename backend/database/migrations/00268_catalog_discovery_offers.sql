@@ -4,13 +4,12 @@ CREATE VIEW catalog.discovery_offers AS
  FROM catalog.public_store_items i
  JOIN merchants.discoverable_stores store ON store.id=i.store_id
  UNION ALL
- SELECT i.id,i.store_id,p.title,i.unit,catalog.public_offer_category(p.shared_variant_id),published.offer
+ SELECT i.id,i.store_id,p.title,i.unit,catalog.public_offer_category(p.id),published.offer
  FROM merchants.discoverable_stores store
  JOIN catalog.store_items i ON i.store_id=store.id AND i.available
  JOIN inventory.variable_sale_units v ON v.stock_id=i.stock_id
  JOIN catalog.store_skus k ON k.id=i.sku_id AND k.store_id=i.store_id
- JOIN catalog.variants variant ON variant.id=k.variant_id AND variant.store_id=k.store_id
- JOIN catalog.effective_products p ON p.id=variant.product_id AND p.store_id=variant.store_id
+ JOIN catalog.variant_details p ON p.id=k.variant_id
  CROSS JOIN LATERAL (SELECT catalog.public_variable_offer(i.store_id,i.id) AS offer OFFSET 0) published
  WHERE published.offer IS NOT NULL;
 

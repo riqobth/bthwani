@@ -14,14 +14,14 @@ import type {
 } from "./contracts";
 import type { MerchantInventoryOptions } from "./merchant-inventory-context";
 import { readBackMerchantStock } from "./merchant-stock-readback";
-import { createMerchantPurchaseActions } from "./merchant-purchase-actions";
+import { createMerchantPurchaseActions } from "./purchases/merchant-purchase-actions";
 
 import {
   shipmentSlot,
   stockCountSlot,
   stockReceiptSlot,
   stockTransferSlot,
-} from "./stock-command-slots";
+} from "./commands/stock-command-slots";
 
 export function createMerchantInventoryActions(
   options: MerchantInventoryOptions,

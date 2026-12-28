@@ -16,7 +16,6 @@ import { MerchantPayoutPanel } from '../agreements/MerchantPayoutPanel';
 import { useMerchantFinance } from '../agreements/useMerchantFinance';
 import { MerchantSignIn } from '../auth/MerchantSignIn';
 import { useMerchantSessionRestore } from '../auth/useMerchantSessionRestore';
-import { canRestoreCatalogAttempt, sameCatalogAttempt, type CatalogAttempt } from '../catalog/catalog-attempt';
 import type { StockReviewFilter } from '../catalog/catalog-list';
 import { useMerchantCatalog } from '../catalog/useMerchantCatalog';
 import type { StockInspection } from '../inventory/contracts';
@@ -24,8 +23,8 @@ import { useMerchantOrders } from '../orders/useMerchantOrders';
 import { supportsMerchantRequestId } from '../request-id';
 import { readStoreWorkspace } from '../stores/read-store-workspace';
 import { StoreList } from '../stores/StoreList';
-import { useStoreAvailability } from '../stores/useStoreAvailability';
-import { useStoreDraft, type DraftIntent } from '../stores/useStoreDraft';
+import { useStoreAvailability } from '../stores/availability/useStoreAvailability';
+import { useStoreDraft, type DraftIntent } from '../stores/settings/useStoreDraft';
 import { useStoreOperations, type ProfileEdit } from '../stores/useStoreOperations';
 import { MerchantAccountModals } from './MerchantAccountModals';
 import { MerchantHeader } from './MerchantHeader';
@@ -47,8 +46,6 @@ type ScreenProps = {
  remember: (session: Session | null) => void;
  unresolved: DraftIntent | null;
  retain: (intent: DraftIntent | null) => void;
- catalogueAttempt: CatalogAttempt | null;
- retainCatalogueAttempt: (attempt: CatalogAttempt | null) => void;
  retryLogout: boolean;
  markLogout: (pending: boolean) => void;
 };
@@ -60,7 +57,6 @@ export default function Merchant() {
  const generation = useRef(0);
  const [edit, setEdit] = useState<ProfileEdit | null>(null);
  const [intent, setIntent] = useState<DraftIntent | null>(null);
- const [catalogueAttempt, setCatalogueAttempt] = useState<CatalogAttempt | null>(null);
  const [retryLogout, setRetryLogout] = useState(false);
  const [nativeSession, setNativeSession] = useState<Session | null>(storedSession.read);
  useEffect(() => {
@@ -93,15 +89,13 @@ export default function Merchant() {
    remember={current<Session | null>(session => {storedSession.remember(session); setNativeSession(session);})}
    unresolved={intent}
    retain={current<DraftIntent | null>(setIntent)}
-   catalogueAttempt={catalogueAttempt}
-   retainCatalogueAttempt={current<CatalogAttempt | null>(setCatalogueAttempt)}
    retryLogout={retryLogout}
    markLogout={current<boolean>(setRetryLogout)}
   />
  ) : null;
 }
 
-function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial, remember, unresolved, retain, catalogueAttempt, retainCatalogueAttempt, retryLogout, markLogout}: ScreenProps) {
+function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial, remember, unresolved, retain, retryLogout, markLogout}: ScreenProps) {
  const {setPersonalAccent} = useDesignAppearance();
  const {width, height} = useWindowDimensions();
  const wide = width >= layout.workspace.breakpoint;
@@ -145,20 +139,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  const [busy, setBusy] = useState(isWeb);
  const [error, setError] = useState('');
  const [logoutPending, setLocalLogout] = useState(retryLogout);
- const catalogueRef = useRef<CatalogAttempt | null>(catalogueAttempt);
 
- function rememberCatalogue(attempt: CatalogAttempt | null) {
-  catalogueRef.current = attempt;
-  retainCatalogueAttempt(attempt);
- }
- function beginCatalogue(attempt: CatalogAttempt): boolean {
-  if (catalogueRef.current && !sameCatalogAttempt(catalogueRef.current, attempt)) {
-   setError('توجد محاولة إنشاء غير مؤكدة. أعد تأكيدها قبل طلب آخر.');
-   return false;
-  }
-  rememberCatalogue(attempt);
-  return true;
- }
  function setLogoutPending(value: boolean) {
   if (!isWeb) markLogout(value);
   setLocalLogout(value);
@@ -200,7 +181,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  });
  const catalog = useMerchantCatalog({
   client, session, selected, busy, logoutPending, isWeb, nativeApi, nativeIdentity, setBusy, setError, setNotice, setItems,
-  stockDetail, setStockDetail, beginCatalogue, rememberCatalogue, explain, clearData,
+  stockDetail, setStockDetail, explain, clearData,
  });
 
  function clearSelection(preserveSection = false, preserveEdit = false) {
@@ -214,14 +195,14 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  function clearData() {setStores([]); clearSelection();}
  function clearSession() {
   autoSelected.current = null; preferredStore.current = null; setPersonalOpen(false); setPersonalSaving(false);
-  setSecurityOpen(false); setWalletScope(undefined); rememberCatalogue(null); setAccount(undefined);
+  setSecurityOpen(false); setWalletScope(undefined); setAccount(undefined);
   draftOps.clearDraft(); remember(null); setSession(null); finance.clearWallets();
   clearData(); setQuery(''); setLogoutPending(false);
  }
  function explain(e: unknown) {
   if (e instanceof ServiceError) {
    if (e.status === 401) {clearSession(); return 'انتهت الجلسة أو بيانات الدخول غير صحيحة.';}
-   if (e.status === 403) {rememberCatalogue(null); clearData(); finance.clearWallets(); setQuery(''); return 'الحساب غير مخوّل لإدارة المتاجر.';}
+   if (e.status === 403) { clearData(); finance.clearWallets(); setQuery(''); return 'الحساب غير مخوّل لإدارة المتاجر.';}
    if (e.status === 404) {clearData(); return 'المتجر غير متاح لهذا الحساب. حدّث القائمة.';}
    if (e.status === 400) return 'تحقق من بيانات تسجيل الدخول ثم أعد المحاولة.';
   }
@@ -254,7 +235,6 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
 
  async function restoreWork(s: Session, rows: Store[]) {
   const scope = client?.context(s);
-  if (catalogueRef.current && !canRestoreCatalogAttempt(catalogueRef.current, scope, rows)) rememberCatalogue(null);
   if (edit && client) {
    const store = rows.find(row => row.id === edit.id);
    if (edit.scope !== scope || !store) rememberEdit(null);
@@ -268,7 +248,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
 
  const {restoreState, retryRestore} = useMerchantSessionRestore({
   client, isWeb, initial, retryLogout, setBusy, setError, setSession, setAccount,
-  setWallets: finance.setWallets, setStores, setSelected, setQuery, setIdentifier, refresh, restoreWork, explain, retain, rememberEdit, rememberCatalogue,
+  setWallets: finance.setWallets, setStores, setSelected, setQuery, setIdentifier, refresh, restoreWork, explain, retain, rememberEdit,
  });
 
  async function loadAccount(s: Session) {
@@ -361,7 +341,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  async function logout() {
   if (!client || !session || busy) return;
   setBusy(true); setError(''); clearData(); setQuery(''); setLogoutPending(true); draftOps.setPending(null);
-  rememberCatalogue(null); setAccount(undefined); finance.clearWallets();
+  setAccount(undefined); finance.clearWallets();
   clearOrderConversationDrafts(); storedSession.remember(null);
   try {await unlinkPushDevice(client, session, 'merchant'); await client.logout(session); clearSession();}
   catch {setError('تعذر تأكيد إبطال الجلسة. أعد محاولة تسجيل الخروج.');}
@@ -430,7 +410,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
              onSaveProfile={storeOps.saveProfile} activeServiceAreas={activeServiceAreas} onReloadAreas={storeOps.reloadActiveServiceAreas}
              availabilityOps={availabilityOps} onReadBranches={storeOps.readBranches} onSaveBranch={storeOps.saveBranch}
              items={items} catalogStockRequest={catalogStockRequest} onStockRequestHandled={() => setCatalogStockRequest(null)}
-             catalogueAttempt={catalogueAttempt} stockDetail={stockDetail} onCloseStock={() => setStockDetail(null)}
+             stockDetail={stockDetail} onCloseStock={() => setStockDetail(null)}
              catalog={catalog} orderSummary={orderSummary} orderOps={orderOps}
              onOpenCatalog={openCatalog} onClearCatalogAccess={clearCatalogAccess} onRefreshOrderStock={refreshOrderStock}
              onRefreshIntake={storeOps.refreshIntake} rawSectionIsOverview={() => !rawSectionRef.current || rawSectionRef.current === 'overview'}

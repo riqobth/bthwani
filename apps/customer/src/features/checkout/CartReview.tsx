@@ -11,7 +11,7 @@ import { useContext,useEffect,useMemo,useRef,useState } from 'react';
 import { AccessibilityInfo,Animated,Platform } from 'react-native';
 
 import { type reviewCart,shortageAtLocation } from '../cart/cart';
-import { acceptsOrders } from "../discovery/store-search";
+import { acceptsOrders } from "../discovery/stores/store-search";
 import {storeFulfillment} from "@bthwani/api-client";
 import { CouponPreview,type AppliedCouponPreview } from '@bthwani/ui/coupon-preview';
 import {BudgetPreview} from './BudgetPreview';

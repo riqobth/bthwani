@@ -1,4 +1,18 @@
 -- +goose Up
+
+CREATE SEQUENCE merchants.store_ids
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    MAXVALUE 9007199254740991
+    CACHE 1;
+
+CREATE SEQUENCE merchants.merchant_id_seq
+    START WITH 1000
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
 CREATE TABLE merchants.discovery_categories (
     id bigint NOT NULL,
     name_ar text NOT NULL,

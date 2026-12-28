@@ -5,7 +5,7 @@ import {isEmbeddedAppearancePreview} from '@bthwani/ui/shared/appearance-preview
 import {useEffect} from 'react';
 import {registerPwa} from '@bthwani/ui/pwa';
 import {PlatformDirection} from '@bthwani/ui/direction';
-import '../features/delivery/live-location';
+import '../features/delivery/navigation/live-location';
 import {useCalendars} from 'expo-localization';
 import {ProductTimeProvider} from '@bthwani/ui/date-time';
 import { Stack } from 'expo-router';

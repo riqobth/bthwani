@@ -35,3 +35,33 @@ $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION fulfillment.set_availability(subject uuid, expected bigint, duration_minutes integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION fulfillment.set_availability(subject uuid, expected bigint, duration_minutes integer) TO scope_runtime;
+
+-- +goose StatementBegin
+CREATE FUNCTION fulfillment.admit_captain(actor_person bigint) RETURNS void
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+BEGIN
+    INSERT INTO fulfillment.captains (person_id, active, available_until, application_pending)
+    VALUES (actor_person, false, NULL, true)
+    ON CONFLICT (person_id) DO NOTHING;
+END;
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION fulfillment.admit_captain(actor_person bigint) FROM PUBLIC;
+
+-- +goose StatementBegin
+CREATE FUNCTION fulfillment.set_captain_admission(target_person bigint, is_active boolean) RETURNS void
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+BEGIN
+    INSERT INTO fulfillment.captains (person_id, active, available_until)
+    VALUES (target_person, is_active, NULL)
+    ON CONFLICT (person_id) DO UPDATE SET active=EXCLUDED.active,
+        application_pending=false,
+        available_until=CASE WHEN EXCLUDED.active THEN fulfillment.captains.available_until ELSE NULL END;
+END;
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION fulfillment.set_captain_admission(target_person bigint, is_active boolean) FROM PUBLIC;

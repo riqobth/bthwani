@@ -8,7 +8,7 @@ CREATE FUNCTION catalog.offer_import_job(subject uuid, target_store bigint, acti
     AS $$
 DECLARE job catalog.offer_import_jobs%ROWTYPE; command jsonb; receipt jsonb; target jsonb; updated bigint;
 BEGIN
- IF NOT catalog.shared_store_access(subject,target_store) THEN RETURN NULL; END IF;
+ IF NOT catalog.store_access(subject,target_store) THEN RETURN NULL; END IF;
  IF action<>'read' THEN
   PERFORM m.id FROM merchants.store_owners o JOIN merchants.merchants m ON m.id=o.merchant_id AND m.state='active'
    JOIN identity.identity_links l ON l.person_id=m.person_id JOIN identity.store_access_grants g
@@ -27,7 +27,7 @@ BEGIN
  IF action='create' THEN
   IF NOT catalog.valid_offer_import_commands(commands) THEN RETURN '400'::jsonb; END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('catalog.offer-import:'||target_store::text,0));
-  IF NOT catalog.shared_store_access(subject,target_store) THEN RETURN NULL; END IF;
+  IF NOT catalog.store_access(subject,target_store) THEN RETURN NULL; END IF;
   SELECT * INTO job FROM catalog.offer_import_jobs WHERE id=request_key AND store_id=target_store FOR UPDATE;
   IF FOUND THEN
    IF job.commands<>commands THEN RETURN '409'::jsonb; END IF;
@@ -40,7 +40,7 @@ BEGIN
  ELSIF action IN ('advance','close') THEN
   SELECT * INTO job FROM catalog.offer_import_jobs WHERE id=request_key AND store_id=target_store FOR UPDATE;
   IF NOT FOUND THEN RETURN '404'::jsonb; END IF;
-  IF NOT catalog.shared_store_access(subject,target_store) THEN RETURN NULL; END IF;
+  IF NOT catalog.store_access(subject,target_store) THEN RETURN NULL; END IF;
   IF expected IS NULL OR expected<0 OR expected>jsonb_array_length(job.commands) THEN RETURN '400'::jsonb; END IF;
   IF action='close' THEN
    IF expected<>job.next_index THEN RETURN '409'::jsonb; END IF;
@@ -55,24 +55,27 @@ BEGIN
     target:=job.commands->expected->'update';
     IF target IS NULL THEN
      IF command ? 'measurement' THEN
-      receipt:=catalog.create_measured_shared_offer(subject,target_store,(command->>'variantId')::bigint,
+      receipt:=catalog.create_measured_offer(subject,target_store,(command->>'variantId')::bigint,
        (command->>'requestId')::uuid,command->>'unit',(command->>'priceMinor')::bigint,
        command->>'currency',(command->>'stockQty')::integer,(command->>'available')::boolean,
        command->'measurement'->>'kind',(command->'measurement'->>'baseAmount')::bigint,
        (command->'measurement'->>'availableBase')::bigint,(command->'measurement'->>'rateMinor')::bigint);
      ELSE
-     receipt:=catalog.create_shared_catalogue_offer(subject,target_store,(command->>'variantId')::bigint,
+     receipt:=catalog.create_catalogue_offer(subject,target_store,(command->>'variantId')::bigint,
       (command->>'requestId')::uuid,command->>'unit',(command->>'priceMinor')::bigint,
       command->>'currency',(command->>'stockQty')::integer,(command->>'available')::boolean);
      END IF;
     ELSE
      IF NOT EXISTS(SELECT FROM catalog.owner_items WHERE provider_subject=subject AND store_id=target_store
-      AND id=(target->>'itemId')::bigint AND shared_variant_id=(command->>'variantId')::bigint) THEN
+      AND id=(target->>'itemId')::bigint AND variant_id=(command->>'variantId')::bigint) THEN
       receipt:='404'::jsonb;
+     ELSIF NOT EXISTS(SELECT FROM catalog.store_items i JOIN inventory.stock s ON s.id=i.stock_id
+      WHERE i.id=(target->>'itemId')::bigint AND i.store_id=target_store
+       AND i.unit=command->>'unit' AND s.available_qty=(command->>'stockQty')::integer) THEN
+      receipt:='409'::jsonb;
      ELSE
       updated:=catalog.update_item(subject,target_store,(target->>'itemId')::bigint,(target->>'revision')::bigint,
-       target->>'title',command->>'unit',(command->>'priceMinor')::bigint,command->>'currency',
-       (command->>'stockQty')::integer,(command->>'available')::boolean);
+       (command->>'priceMinor')::bigint,command->>'currency',(command->>'available')::boolean);
       IF updated=0 THEN receipt:='404'::jsonb;
       ELSIF updated<0 THEN receipt:='409'::jsonb;
       ELSE receipt:=jsonb_build_object('revision',updated::text); END IF;

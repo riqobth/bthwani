@@ -38,7 +38,7 @@ BEGIN
     END LOOP;
     INSERT INTO merchants.store_owners VALUES (result, merchant);
     INSERT INTO merchants.store_drafts VALUES (result, request_key, display_name);
-    INSERT INTO identity.store_access_grants (store_id, person_id) VALUES (result, person);
+    PERFORM identity.grant_initial_store_access(result,person);
     RETURN result;
 EXCEPTION WHEN unique_violation THEN
     -- Concurrent use by a different Merchant rolls back all effects.
@@ -200,3 +200,37 @@ END;
 $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION merchants.valid_service_area_ids(target bigint[]) FROM PUBLIC;
+
+-- +goose StatementBegin
+CREATE FUNCTION merchants.admit_merchant(actor_person bigint) RETURNS bigint
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+DECLARE result_id bigint;
+BEGIN
+    INSERT INTO merchants.merchants (id, person_id, state)
+    VALUES (nextval('merchants.merchant_id_seq'::regclass), actor_person, 'pending')
+    ON CONFLICT (person_id) DO NOTHING;
+    SELECT id INTO result_id FROM merchants.merchants WHERE person_id=actor_person;
+    RETURN result_id;
+END;
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION merchants.admit_merchant(actor_person bigint) FROM PUBLIC;
+
+-- +goose StatementBegin
+CREATE FUNCTION merchants.set_merchant_admission(target_person bigint, new_state text) RETURNS bigint
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+DECLARE result_id bigint;
+BEGIN
+    INSERT INTO merchants.merchants (id,person_id,state)
+    VALUES (nextval('merchants.merchant_id_seq'::regclass),target_person,new_state)
+    ON CONFLICT (person_id) DO UPDATE SET state=EXCLUDED.state
+    RETURNING id INTO result_id;
+    RETURN result_id;
+END;
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION merchants.set_merchant_admission(target_person bigint, new_state text) FROM PUBLIC;

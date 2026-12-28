@@ -51,8 +51,8 @@ export function parseOffer(value:unknown):Offer{
  return {...offer,centralStockQty:value.centralStockQty,pickupStock};
 }
 export function parseCatalogItem(value:unknown):CatalogItem{
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==9+Number(Object.hasOwn(value,'stockAttention'))+Number(Object.hasOwn(value,'sharedVariantId'))||
-  (Object.hasOwn(value,'sharedVariantId')&&!storeId(value.sharedVariantId))||
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==10+Number(Object.hasOwn(value,'stockAttention'))||
+  !storeId(value.variantId)||
   (Object.hasOwn(value,'stockAttention')&&
    (!value.available||(value.stockAttention!=='empty'&&value.stockAttention!=='low')||
     (value.stockAttention==='empty'?value.stockQty!==0:typeof value.stockQty!=='number'||value.stockQty<1||value.stockQty>3)))||
@@ -71,7 +71,7 @@ export function parseCatalogItem(value:unknown):CatalogItem{
   stockQty:value.stockQty,
   available:value.available,
   ...(value.stockAttention==='empty'||value.stockAttention==='low'?{stockAttention:value.stockAttention}:{}),
-  ...(storeId(value.sharedVariantId)?{sharedVariantId:value.sharedVariantId}:{}),
+  variantId:value.variantId,
   revision:value.revision
  };
 }
@@ -82,9 +82,6 @@ export function parseCatalogItems(value:unknown):CatalogItem[]{
  return rows;
 }
 export function validateCatalogInput(body:UpdateCatalogItemInput){
- trimmedText(body.title,120,400);
- trimmedText(body.unit,40,400);
  if(!/^[A-Z]{3}$/.test(body.currency)||!nonnegativeMinor(body.priceMinor)||
-  !Number.isInteger(body.stockQty)||body.stockQty<0||body.stockQty>2147483647||
-  typeof body.available!=='boolean')throw new ServiceError(400);
+  typeof body.available!=='boolean'||!/^[1-9][0-9]{0,18}$/.test(body.revision))throw new ServiceError(400);
 }

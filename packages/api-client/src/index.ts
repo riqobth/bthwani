@@ -34,8 +34,8 @@ import { catalogOperations } from "./domains/catalog/catalog";
 import {categoryIconOperations} from "./domains/content/category-icons";
 import { discoveryCategoryOperations } from "./domains/merchants/discovery-categories";
 import { productCategoryOperations } from "./domains/catalog/product-categories";
-import { sharedCatalogueOperations } from "./domains/catalog/shared-catalogue";
-export { validSharedCatalogueOffer } from "./domains/catalog/shared-catalogue";
+import { catalogueOperations } from "./domains/catalog/catalogue-operations";
+export { validCatalogueOffer } from "./domains/catalog/catalogue-operations";
 import { checkoutOperations } from "./domains/commerce/checkout";
 import { contentOperations } from "./domains/content/content";
 import {basketComparisonOperations} from './domains/commerce/basket-comparison';
@@ -139,7 +139,7 @@ export function productClient(
     ...catalogOperations(context),
     ...inventoryOperations(context),
     ...bundleRecipeOperations(context),
-    ...sharedCatalogueOperations(context),
+    ...catalogueOperations(context),
     ...categoryIconOperations(context),
     ...productCategoryOperations(context),
     ...discoveryCategoryOperations(context),

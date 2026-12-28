@@ -1,5 +1,19 @@
 -- +goose Up
 
+CREATE SEQUENCE finance.entry_ids
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    MAXVALUE 9007199254740991
+    CACHE 1;
+
+CREATE SEQUENCE finance.account_ids
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    MAXVALUE 9007199254740991
+    CACHE 1;
+
 CREATE TABLE finance.journal_entries (
     id bigint NOT NULL,
     idempotency_key text NOT NULL,

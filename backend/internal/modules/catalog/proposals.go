@@ -20,7 +20,7 @@ func (a Catalog) proposalPage(w http.ResponseWriter, r *http.Request, store, aft
 	data, err := a.queries.CatalogueProposalPage(r.Context(), queries.CatalogueProposalPageParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, StoreID: pgtype.Int8{Int64: store, Valid: store != 0}, AfterID: after,
 	})
-	sharedCatalogueResponse(w, data, err)
+	catalogueResponse(w, data, err)
 }
 func (a Catalog) ListStoreCatalogueProposals(w http.ResponseWriter, r *http.Request, id int64, p httpapi.ListStoreCatalogueProposalsParams) {
 	if !httpapi.ValidSafeID(id) {
@@ -41,7 +41,7 @@ func (a Catalog) ListOperatorCatalogueProposals(w http.ResponseWriter, r *http.R
 	data, err := a.queries.OperatorCatalogueProposalPage(r.Context(), queries.OperatorCatalogueProposalPageParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, AfterID: p.After, Pending: p.Pending,
 	})
-	sharedCatalogueResponse(w, data, err)
+	catalogueResponse(w, data, err)
 }
 func (a Catalog) SubmitCatalogueProposal(w http.ResponseWriter, r *http.Request, id int64) {
 	subject, ok := a.requireLinkedSubject(w, r)
@@ -61,7 +61,7 @@ func (a Catalog) SubmitCatalogueProposal(w http.ResponseWriter, r *http.Request,
 	label, l := f["label"].(string)
 	code, c := f["gtin"].(string)
 	attrs, at := f["attributes"].(map[string]any)
-	raw, valid := sharedAttributes(attrs)
+	raw, valid := parseCatalogueAttributes(attrs)
 	category, categoryOK := httpapi.ParseStrictInt64(f["categoryId"], 1, 9007199254740991)
 	if !categoryOK || !ok || !k || !validRequest || !s || (scope != "shared" && scope != "store") ||
 		!t || title == "" || !httpapi.ValidTextField(title, 120) || !b || !httpapi.ValidTextField(brand, 120) ||
@@ -73,7 +73,7 @@ func (a Catalog) SubmitCatalogueProposal(w http.ResponseWriter, r *http.Request,
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, StoreID: id, RequestID: pgtype.UUID{Bytes: request, Valid: true},
 		Scope: scope, Title: title, Brand: brand, Label: label, Attributes: raw, Gtin: code, CategoryID: category,
 	})
-	sharedCatalogueResponse(w, data, err)
+	catalogueResponse(w, data, err)
 }
 func (a Catalog) ResolveCatalogueProposal(w http.ResponseWriter, r *http.Request, id int64) {
 	subject, ok := a.requireLinkedSubject(w, r)
@@ -96,7 +96,7 @@ func (a Catalog) ResolveCatalogueProposal(w http.ResponseWriter, r *http.Request
 	data, err := a.queries.ResolveCatalogueProposal(r.Context(), queries.ResolveCatalogueProposalParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, ProposalID: id, Action: action, Variant: variant, Note: note,
 	})
-	sharedCatalogueResponse(w, data, err)
+	catalogueResponse(w, data, err)
 }
 
 func (a Catalog) ListCatalogueProposalCandidates(w http.ResponseWriter, r *http.Request, id int64, p httpapi.ListCatalogueProposalCandidatesParams) {
@@ -111,7 +111,7 @@ func (a Catalog) ListCatalogueProposalCandidates(w http.ResponseWriter, r *http.
 	data, err := a.queries.CatalogueProposalCandidates(r.Context(), queries.CatalogueProposalCandidatesParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, ProposalID: id, Term: p.Q, AfterID: p.After,
 	})
-	sharedCatalogueResponse(w, data, err)
+	catalogueResponse(w, data, err)
 }
 
 func (a Catalog) RequestCataloguePromotion(w http.ResponseWriter, r *http.Request, id int64) {
@@ -136,5 +136,5 @@ func (a Catalog) RequestCataloguePromotion(w http.ResponseWriter, r *http.Reques
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, StoreID: id, RequestID: pgtype.UUID{Bytes: request, Valid: true},
 		VariantID: variant, Consent: consent,
 	})
-	sharedCatalogueResponse(w, data, err)
+	catalogueResponse(w, data, err)
 }

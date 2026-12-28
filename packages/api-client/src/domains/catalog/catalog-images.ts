@@ -46,13 +46,13 @@ export function catalogImageOperations({api,apiUrl,headers,writeHeaders,bounded}
    if((base64==='')!==(image.digest===''))throw new ServiceError(503);
    return image;
   }),
-  operatorSharedVariantImage:(session:Session,id:number)=>bounded(async signal=>{
+  operatorVariantImage:(session:Session,id:number)=>bounded(async signal=>{
    if(!storeId(id))throw new ServiceError(400);
    const r=await api.GET('/operator/catalogue/variants/{id}/image',{signal,headers:headers(session),params:{path:{id}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return imageResult(r.data);
   }),
-  setOperatorSharedVariantImage:(session:Session,id:number,expected:string,base64:string)=>bounded(async signal=>{
+  setOperatorVariantImage:(session:Session,id:number,expected:string,base64:string)=>bounded(async signal=>{
    if(!storeId(id)||(expected!==''&&!digestPattern.test(expected))||(base64!==''&&!validCatalogBase64(base64)))throw new ServiceError(400);
    const r=await api.PUT('/operator/catalogue/variants/{id}/image',{signal,headers:writeHeaders(session),params:{path:{id}},body:{expected,base64}});
    if(!r.response.ok)throw new ServiceError(r.response.status);

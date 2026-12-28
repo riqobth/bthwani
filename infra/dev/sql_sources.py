@@ -6,6 +6,51 @@ import shutil
 import tempfile
 
 
+WRITES = re.compile(
+    r"\b(?:INSERT\s+INTO|DELETE\s+FROM)\s+([a-z_]\w*(?:\.[a-z_]\w*)?)"
+    r"|\bUPDATE\s+([a-z_]\w*(?:\.[a-z_]\w*)?)(?:\s+(?:AS\s+)?(?!SET\b)[a-z_]\w*)?\s+SET\b",
+    re.IGNORECASE,
+)
+
+
+def check_sql_writes(source, owner, location):
+    """Require explicit writes to stay in the owning schema."""
+    body = re.sub(r"--[^\n]*|'(?:''|[^'])*'", " ", source)
+    if re.search(r"\b(?:EXECUTE|TRUNCATE|MERGE|COPY)\b", body, re.IGNORECASE):
+        raise ValueError(f"Unreviewed SQL write mechanism in {location}")
+    for write in WRITES.finditer(body):
+        table = write[1] or write[2]
+        if "." not in table or table.split(".", 1)[0].lower() != owner.lower():
+            raise ValueError(f"{location} writes {table}. Call the owning domain's routine.")
+
+
+def check_write_ownership(migrations):
+    """Require SQL routines to write only tables in their own domain schema."""
+    functions = re.compile(
+        r"(?m)^CREATE FUNCTION (\w+)\.(\w+)\s*\([\s\S]*?^-- [+]goose StatementEnd"
+    )
+    for path in sorted(Path(migrations).glob("*.sql")):
+        source = path.read_text()
+        for function in functions.finditer(source):
+            check_sql_writes(function[0], function[1], f"{function[1]}.{function[2]} ({path.name})")
+
+
+def check_query_ownership(backend):
+    """Apply the same ownership boundary to sqlc query sources."""
+    for path in sorted((Path(backend) / "internal/modules").glob("*/internal/queries/*.sql")):
+        owner = path.relative_to(Path(backend) / "internal/modules").parts[0]
+        check_sql_writes(path.read_text(), owner, str(path))
+
+
+def check_trigger_ownership(migrations):
+    """Keep trigger definitions with the schema owning the affected table."""
+    trigger = re.compile(r"(?m)^CREATE (?:CONSTRAINT )?TRIGGER\s+\w+[^;]*?\bON\s+(\w+)\.", re.IGNORECASE)
+    for path in sorted(Path(migrations).glob("*.sql")):
+        for match in trigger.finditer(path.read_text()):
+            if not re.fullmatch(rf"\d+_triggers_{re.escape(match[1])}\.sql", path.name, re.IGNORECASE):
+                raise ValueError(f"Trigger on {match[1]} belongs in its domain's trigger migration: {path.name}")
+
+
 def check_function_privileges(migrations):
     """Require each function's privileges directly after its definition."""
     definition = re.compile(
@@ -78,6 +123,9 @@ def check_schema(base=Path("."), manifest=Path("database/migrations.sha256")):
     for digest, name in entries:
         if hashlib.sha256((base / name).read_bytes()).hexdigest() != digest:
             raise SystemExit(f"Migration checksum changed in {name}; refresh the local manifest with ./dev live up.")
+    check_write_ownership(base / "database/migrations")
+    check_trigger_ownership(base / "database/migrations")
+    check_query_ownership(base)
     return source
 
 

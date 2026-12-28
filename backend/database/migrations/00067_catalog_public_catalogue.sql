@@ -66,18 +66,16 @@ CREATE FUNCTION catalog.public_related_catalogue(target bigint, anchor_id bigint
    FROM merchants.published_stores store
    JOIN catalog.store_items i ON i.store_id=store.id AND i.id=anchor_id AND i.available
    JOIN catalog.store_skus k ON k.id=i.sku_id AND k.store_id=i.store_id
-   JOIN catalog.variants v ON v.id=k.variant_id AND v.store_id=k.store_id
-   JOIN catalog.products p ON p.id=v.product_id AND p.store_id=v.store_id
-   LEFT JOIN catalog.shared_variants sv ON sv.id=p.shared_variant_id
+   JOIN catalog.variant_details p ON p.id=k.variant_id
+   LEFT JOIN catalog.variants sv ON sv.id=k.variant_id
    WHERE store.id=target AND jsonb_array_length(catalog.public_catalogue_selection(target,0,ARRAY[i.id]))=1
  ), candidates AS (
    SELECT i.id
    FROM anchor a
    JOIN catalog.store_items i ON i.store_id=target AND i.available AND i.id>after_id
    JOIN catalog.store_skus k ON k.id=i.sku_id AND k.store_id=i.store_id
-   JOIN catalog.variants v ON v.id=k.variant_id AND v.store_id=k.store_id
-   JOIN catalog.products p ON p.id=v.product_id AND p.store_id=v.store_id
-   LEFT JOIN catalog.shared_variants sv ON sv.id=p.shared_variant_id
+   JOIN catalog.variant_details p ON p.id=k.variant_id
+   LEFT JOIN catalog.variants sv ON sv.id=k.variant_id
    WHERE i.id<>a.id AND a.product_id IS NOT NULL AND sv.product_id=a.product_id
      AND jsonb_array_length(catalog.public_catalogue_selection(target,0,ARRAY[i.id]))=1
    ORDER BY i.id LIMIT CASE WHEN after_id=0 THEN 23 ELSE 24 END
@@ -94,10 +92,9 @@ CREATE FUNCTION catalog.public_related_catalogue(target bigint, anchor_id bigint
   FROM jsonb_array_elements(payload) entry(offer)
   JOIN catalog.store_items i ON i.id=(entry.offer->>'id')::bigint AND i.store_id=target
   JOIN catalog.store_skus k ON k.id=i.sku_id AND k.store_id=i.store_id
-  JOIN catalog.variants v ON v.id=k.variant_id AND v.store_id=k.store_id
-  JOIN catalog.products p ON p.id=v.product_id AND p.store_id=v.store_id
-  LEFT JOIN catalog.shared_variants sv ON sv.id=p.shared_variant_id
-  LEFT JOIN catalog.shared_products sp ON sp.id=sv.product_id
+  JOIN catalog.variant_details p ON p.id=k.variant_id
+  LEFT JOIN catalog.variants sv ON sv.id=k.variant_id
+  LEFT JOIN catalog.products sp ON sp.id=sv.product_id
  ),'[]'::jsonb) END FROM selected;
 $$;
 -- +goose StatementEnd

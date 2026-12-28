@@ -1,4 +1,4 @@
-import type { CatalogItem, CreateSharedOfferInput, UpdateCatalogItemInput } from '@bthwani/api-client';
+import type { CatalogItem, UpdateCatalogItemInput } from '@bthwani/api-client';
 import { formatMoney } from '@bthwani/api-client';
 import Feather from '@expo/vector-icons/Feather';
 import { Badge, Banner, Body, Button, Card, EmptyState, Field, ItemTitle, Row, SectionTitle, Stack } from '@bthwani/ui/components';
@@ -6,28 +6,25 @@ import { useDesignTheme } from '@bthwani/ui/theme';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { catalogPage, catalogPageSize, catalogNeedingStockReview, filterCatalog, orderCatalog, type CatalogOrder, type StockReviewFilter } from './catalog-list';
-import { CatalogExportPanel } from './CatalogExportPanel';
-import { CatalogImportPanel } from './CatalogImportPanel';
-import { BundleAvailabilityPreview } from './BundleAvailabilityPreview';
+import { CatalogExportPanel } from './imports/CatalogExportPanel';
+import { CatalogImportPanel } from './imports/CatalogImportPanel';
+import { BundleAvailabilityPreview } from './bundles/BundleAvailabilityPreview';
 import { StockDetailPanel } from '../inventory/StockDetailPanel';
 import type { ReadStockHistory, StockInspection, ShipmentActions, PurchaseBatchActions, PurchaseActions, StockLocationActions, StockCountActions, StockReceivingActions } from '../inventory/contracts';
 
-import { PurchaseBatchesPanel } from '../inventory/PurchaseBatchesPanel';
+import { PurchaseBatchesPanel } from '../inventory/purchases/PurchaseBatchesPanel';
 
-import { PurchaseLotSearch } from '../inventory/PurchaseLotSearch';
+import { PurchaseLotSearch } from '../inventory/purchases/PurchaseLotSearch';
 
-import type { CatalogAttempt } from './catalog-attempt';
-import { GTINLookup, type GTINAccess } from './GTINLookup';
-import { OfferEditForm, type OfferUpdateOutcome } from './OfferEditForm';
-import { SharedCataloguePicker } from './SharedCataloguePicker';
-import { AdditionalOfferForm } from './AdditionalOfferForm';
-import { MeasuredOfferManager } from './MeasuredOfferManager';
+import { GTINLookup, type GTINAccess } from './identity/GTINLookup';
+import { OfferEditForm, type OfferUpdateOutcome } from './offers/OfferEditForm';
+import { CataloguePicker } from './identity/CataloguePicker';
+import { MeasuredOfferManager } from './offers/MeasuredOfferManager';
 
 type Props = {
  items: CatalogItem[];
  gtinAccess:GTINAccess;
  busy: boolean;
- pending: CatalogAttempt|null;
  creationBlocked: boolean;
  detail: StockInspection|null;
  onCatalogueChanged: ()=>Promise<void>;
@@ -43,19 +40,15 @@ type Props = {
  purchases:PurchaseActions;
  purchaseBatches:PurchaseBatchActions;
  shipments:ShipmentActions;
- onCreateShared: (itemId:number,input:CreateSharedOfferInput)=>Promise<'confirmed'|'rejected'|'unknown'>;
  onUpdate: (itemId: number, input: UpdateCatalogItemInput) => Promise<OfferUpdateOutcome>;
 };
 
-export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked, detail, onStock, stockRequest, active, onStockRequestHandled, onCloseStock, stockHistory, stockLocations, stockCounts, stockReceiving, purchases, purchaseBatches, shipments, onCreateShared, onUpdate, onCatalogueChanged }: Props) {
+export function CatalogPanel({ items, gtinAccess, busy, creationBlocked, detail, onStock, stockRequest, active, onStockRequestHandled, onCloseStock, stockHistory, stockLocations, stockCounts, stockReceiving, purchases, purchaseBatches, shipments, onUpdate, onCatalogueChanged }: Props) {
  const theme=useDesignTheme();
- const sharedAttempt=pending?.kind==='shared'?pending:null;
  const [editingId,setEditingId]=useState<number|null>(null);
  const [actionsId,setActionsId]=useState<number|null>(null);
- const [sharedSource,setSharedSource]=useState<number|null>(sharedAttempt?.sourceItemId??null);
- const activeSharedSource=sharedAttempt?.sourceItemId??sharedSource;
- const [sharedCatalogueOpen,setSharedCatalogueOpen]=useState(false);
- const [sharedImagePending,setSharedImagePending]=useState(false);
+ const [catalogueOpen,setCatalogueOpen]=useState(false);
+ const [catalogueImagePending,setCatalogueImagePending]=useState(false);
  const [measuredPending,setMeasuredPending]=useState(false);
  const [query,setQuery]=useState('');
  const [stockReview,setStockReview]=useState<StockReviewFilter|null>(null);
@@ -67,8 +60,8 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
  const [order,setOrder]=useState<CatalogOrder>('original');
  const [orderOpen,setOrderOpen]=useState(false);
  const wideGrid=useWindowDimensions().width>=960;
- const activeItem=editingId??activeSharedSource;
- const listLocked=activeItem!==null||sharedImagePending;
+ const activeItem=editingId;
+ const listLocked=activeItem!==null||catalogueImagePending;
  const [stockRequestMissing,setStockRequestMissing]=useState(false);
  const handledStockRequest=useRef<number|StockReviewFilter|null>(null);
  const ordered=useMemo(()=>orderCatalog(items,order),[items,order]);
@@ -104,7 +97,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
   setPage(Math.max(0,Math.floor(ordered.findIndex(item=>item.id===id)/catalogPageSize)));
   onStock(id);
  }
- const formLocked=busy||creationBlocked||!!pending||measuredPending||sharedImagePending;
+ const formLocked=busy||creationBlocked||measuredPending||catalogueImagePending;
 
  return (
   <Stack gap="md">
@@ -145,7 +138,6 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
    <Button variant="secondary" expanded={lookupOpen} onPress={()=>setLookupOpen(v=>!v)}>البحث بباركود المنتج</Button>
    {lookupOpen?<GTINLookup access={gtinAccess} items={items} onStock={revealStock} canOpenStock={!listLocked}/>:null}
    {creationBlocked?<Banner tone="warning">توجد محاولة إنشاء غير مؤكدة في سياق آخر، أو لم يتم تأكيد سياق الحساب. حدّث المتاجر وارجع إلى المتجر المعني قبل إنشاء عرض جديد.</Banner>:null}
-   {sharedAttempt&&!items.some(item=>item.id===sharedAttempt.sourceItemId)?<Banner tone="warning">لم يعد الصنف المصدر ظاهرًا. حدّث المتجر للتحقق من محاولة إنشاء العرض السابقة.</Banner>:null}
    {items.length === 0 ? (
     <EmptyState icon={<Feather name="box" size={24} color={theme.accent}/>} title="لا توجد أصناف في هذا المتجر بعد."/>
    ) : filtered.length===0?(
@@ -154,7 +146,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
    ) : (
     <View style={{flexDirection:wideGrid?'row':'column',flexWrap:'wrap',gap:12}}>
     {visible.items.map(item => {
-     const expanded=editingId===item.id||activeSharedSource===item.id||detail?.itemId===item.id||actionsId===item.id;
+     const expanded=editingId===item.id||detail?.itemId===item.id||actionsId===item.id;
      return (
      <View key={item.id} style={{width:wideGrid&&!expanded?'49%':'100%'}}>
      <Card testID={"catalog-offer-"+item.id} gap="sm">
@@ -167,49 +159,24 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
       </Row>
       <Stack flexDirection="row" flexWrap="wrap" gap="sm">
        {editingId!==item.id?<Button disabled={busy||listLocked} onPress={()=>setEditingId(item.id)}>تحرير العرض — {item.title}</Button>:null}
-       <Button disabled={busy||sharedImagePending} onPress={()=>onStock(item.id)}>عرض المخزون — {item.title}</Button>
-       <Button variant="ghost" disabled={sharedImagePending} expanded={actionsId===item.id} onPress={()=>setActionsId(current=>current===item.id?null:item.id)}>إجراءات إضافية — {item.title}</Button>
+       <Button disabled={busy||catalogueImagePending} onPress={()=>onStock(item.id)}>عرض المخزون — {item.title}</Button>
+       <Button variant="ghost" disabled={catalogueImagePending} expanded={actionsId===item.id} onPress={()=>setActionsId(current=>current===item.id?null:item.id)}>إجراءات إضافية — {item.title}</Button>
       </Stack>
-      {actionsId===item.id?<Stack gap="sm">
-       <Stack flexDirection="row" flexWrap="wrap" gap="sm">
-        {activeSharedSource!==item.id?<Button disabled={busy||creationBlocked||measuredPending||activeSharedSource!==null} onPress={()=>setSharedSource(item.id)}>إنشاء عرض إضافي بالمخزون نفسه — {item.title}</Button>:null}
-       </Stack>
-      </Stack>:null}
       {detail?.itemId===item.id?<StockDetailPanel result={detail.result} busy={busy} onReload={()=>onStock(item.id)} onClose={onCloseStock} history={stockHistory} locations={stockLocations} counts={stockCounts} receiving={stockReceiving} purchases={purchases} shipments={shipments}/>:null}
-      {activeSharedSource===item.id?<AdditionalOfferForm item={item} pending={sharedAttempt?.sourceItemId===item.id?sharedAttempt.input:null} busy={busy||creationBlocked||measuredPending} onCreate={onCreateShared} onClose={()=>setSharedSource(null)}/>:null}
       {editingId===item.id?<OfferEditForm item={item} access={gtinAccess} busy={busy} onSave={onUpdate} onClose={()=>setEditingId(null)}/>:null}
       {actionsId===item.id?<Stack flexDirection="row" flexWrap="wrap" gap="sm">
        <Button
         disabled={busy||editingId===item.id}
         onPress={() =>
          onUpdate(item.id, {
-          title: item.title,
-          unit: item.unit,
           priceMinor: item.priceMinor,
           currency: item.currency,
-          stockQty: item.stockQty,
           available: !item.available,
           revision: item.revision
          })
         }
        >
         {item.available ? 'إيقاف' : 'تفعيل'}
-       </Button>
-       <Button
-        disabled={busy||editingId===item.id||item.stockQty>=2147483647}
-        onPress={() =>
-         onUpdate(item.id, {
-          title: item.title,
-          unit: item.unit,
-          priceMinor: item.priceMinor,
-          currency: item.currency,
-          stockQty: item.stockQty + 1,
-          available: item.available,
-          revision: item.revision
-         })
-        }
-       >
-        +1 مخزون
        </Button>
       </Stack>:null}
      </Card>
@@ -233,15 +200,15 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
      setPage(Math.max(0,Math.floor(ordered.findIndex(item=>item.id===id)/catalogPageSize)));setEditingId(id);
     }}/>
    {gtinAccess.active?<MeasuredOfferManager key={'measured:'+gtinAccess.storeId+':'+gtinAccess.client.context(gtinAccess.session)}
-    access={gtinAccess} blocked={busy||creationBlocked||!!pending||listLocked||sharedCatalogueOpen}
+    access={gtinAccess} blocked={busy||creationBlocked||listLocked||catalogueOpen}
     onPendingChange={setMeasuredPending} onChanged={onCatalogueChanged}/>:null}
    <Card gap="sm">
     <ItemTitle>إضافة عرض من الكتالوج</ItemTitle>
     <Body>اختر منتجًا من كتالوج المشغّل وحدد سعره ومخزونه في متجرك.</Body>
-    {!pending?<Button variant="secondary" expanded={sharedCatalogueOpen} disabled={formLocked}
-     onPress={()=>setSharedCatalogueOpen(v=>!v)}>إضافة من الكتالوج</Button>:null}
-    {sharedCatalogueOpen&&gtinAccess.active?<SharedCataloguePicker key={gtinAccess.storeId+':'+gtinAccess.client.context(gtinAccess.session)} access={gtinAccess} blocked={busy||creationBlocked||!!pending||measuredPending} onImagePendingChange={setSharedImagePending}
-     onChanged={async()=>{await onCatalogueChanged();setSharedCatalogueOpen(false)}}/>:null}
+    {<Button variant="secondary" expanded={catalogueOpen} disabled={formLocked}
+     onPress={()=>setCatalogueOpen(v=>!v)}>إضافة من الكتالوج</Button>}
+    {catalogueOpen&&gtinAccess.active?<CataloguePicker key={gtinAccess.storeId+':'+gtinAccess.client.context(gtinAccess.session)} access={gtinAccess} blocked={busy||creationBlocked||measuredPending} onImagePendingChange={setCatalogueImagePending}
+     onChanged={async()=>{await onCatalogueChanged();setCatalogueOpen(false)}}/>:null}
    </Card>
   </Stack>
  );

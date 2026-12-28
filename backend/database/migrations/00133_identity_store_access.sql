@@ -128,3 +128,15 @@ CREATE FUNCTION identity.store_staff_json(g identity.store_staff_grants) RETURNS
 $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION identity.store_staff_json(g identity.store_staff_grants) FROM PUBLIC;
+
+-- +goose StatementBegin
+CREATE FUNCTION identity.grant_initial_store_access(target_store bigint, target_person bigint) RETURNS void
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+BEGIN
+    INSERT INTO identity.store_access_grants (store_id,person_id) VALUES(target_store,target_person);
+END;
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION identity.grant_initial_store_access(target_store bigint, target_person bigint) FROM PUBLIC;

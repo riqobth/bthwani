@@ -53,7 +53,7 @@ func (a Catalog) ListOperatorProductCategories(w http.ResponseWriter, r *http.Re
 		return
 	}
 	data, err := a.queries.ProductCategoryPage(r.Context(), queries.ProductCategoryPageParams{Subject: pgtype.UUID{Bytes: subject, Valid: true}, AfterID: after})
-	sharedCatalogueResponse(w, data, err)
+	catalogueResponse(w, data, err)
 }
 
 func (a Catalog) CreateOperatorProductCategory(w http.ResponseWriter, r *http.Request) {
@@ -76,7 +76,7 @@ func (a Catalog) CreateOperatorProductCategory(w http.ResponseWriter, r *http.Re
 	data, err := a.queries.ManageProductCategory(r.Context(), queries.ManageProductCategoryParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Action: "create", RequestKey: pgtype.UUID{Bytes: id, Valid: true}, Payload: raw,
 	})
-	sharedCatalogueResponse(w, data, err)
+	catalogueResponse(w, data, err)
 }
 
 func (a Catalog) UpdateOperatorProductCategory(w http.ResponseWriter, r *http.Request, id int64) {
@@ -89,7 +89,7 @@ func (a Catalog) UpdateOperatorProductCategory(w http.ResponseWriter, r *http.Re
 		return
 	}
 	f, ok := httpapi.DecodeNullableObjectFields(r.Body, 8192, []string{"parentId"}, "revision", "nameAr", "nameEn", "aliases", "active", "parentId", "sortOrder", "icon")
-	rev, v := sharedRevision(f["revision"])
+	rev, v := parseCatalogueRevision(f["revision"])
 	raw, valid := categoryPayload(f)
 	if !ok || !v || !valid {
 		httpapi.WriteError(w, 400)
@@ -98,7 +98,7 @@ func (a Catalog) UpdateOperatorProductCategory(w http.ResponseWriter, r *http.Re
 	data, err := a.queries.ManageProductCategory(r.Context(), queries.ManageProductCategoryParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Action: "update", Target: id, Expected: pgtype.Int8{Int64: rev, Valid: true}, Payload: raw,
 	})
-	sharedCatalogueResponse(w, data, err)
+	catalogueResponse(w, data, err)
 }
 
 func (a Catalog) AssignOperatorProductCategory(w http.ResponseWriter, r *http.Request, id int64) {
@@ -111,7 +111,7 @@ func (a Catalog) AssignOperatorProductCategory(w http.ResponseWriter, r *http.Re
 		return
 	}
 	f, ok := httpapi.DecodeNullableObjectFields(r.Body, 4096, []string{"categoryId"}, "revision", "categoryId")
-	rev, v := sharedRevision(f["revision"])
+	rev, v := parseCatalogueRevision(f["revision"])
 	var category pgtype.Int8
 	if f["categoryId"] != nil {
 		number, good := f["categoryId"].(json.Number)
@@ -129,7 +129,7 @@ func (a Catalog) AssignOperatorProductCategory(w http.ResponseWriter, r *http.Re
 	data, err := a.queries.AssignProductCategory(r.Context(), queries.AssignProductCategoryParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Product: id, Expected: rev, Category: category,
 	})
-	sharedCatalogueResponse(w, data, err)
+	catalogueResponse(w, data, err)
 }
 
 func (a Catalog) SuggestStoreProductCategories(w http.ResponseWriter, r *http.Request, id int64) {
@@ -162,7 +162,7 @@ func (a Catalog) SuggestStoreProductCategories(w http.ResponseWriter, r *http.Re
 	data, err := a.queries.SuggestProductCategories(r.Context(), queries.SuggestProductCategoriesParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: id, Titles: raw,
 	})
-	sharedCatalogueResponse(w, data, err)
+	catalogueResponse(w, data, err)
 }
 
 func (a Catalog) ListProductCategories(w http.ResponseWriter, r *http.Request, p httpapi.ListProductCategoriesParams) {
@@ -175,7 +175,7 @@ func (a Catalog) ListProductCategories(w http.ResponseWriter, r *http.Request, p
 		return
 	}
 	data, err := a.queries.PublicProductCategories(r.Context(), after)
-	sharedCatalogueResponse(w, data, err)
+	catalogueResponse(w, data, err)
 }
 
 func (a Catalog) SubmitStoreProductCategoryRequest(w http.ResponseWriter, r *http.Request, id int64) {
@@ -206,7 +206,7 @@ func (a Catalog) SubmitStoreProductCategoryRequest(w http.ResponseWriter, r *htt
 	}
 	raw, err := a.queries.SubmitProductCategoryRequest(r.Context(), queries.SubmitProductCategoryRequestParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, StoreID: id, RequestID: pgtype.UUID{Bytes: request, Valid: true}, NameAr: name, ParentID: parent})
-	sharedCatalogueResponse(w, raw, err)
+	catalogueResponse(w, raw, err)
 }
 
 func (a Catalog) categoryRequestPage(w http.ResponseWriter, r *http.Request, store, after int64) {
@@ -220,7 +220,7 @@ func (a Catalog) categoryRequestPage(w http.ResponseWriter, r *http.Request, sto
 	}
 	raw, err := a.queries.ProductCategoryRequestPage(r.Context(), queries.ProductCategoryRequestPageParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, StoreID: pgtype.Int8{Int64: store, Valid: store != 0}, AfterID: after})
-	sharedCatalogueResponse(w, raw, err)
+	catalogueResponse(w, raw, err)
 }
 func (a Catalog) ListStoreProductCategoryRequests(w http.ResponseWriter, r *http.Request, id int64, p httpapi.ListStoreProductCategoryRequestsParams) {
 	if !httpapi.ValidSafeID(id) {
@@ -250,7 +250,7 @@ func (a Catalog) ResolveOperatorProductCategoryRequest(w http.ResponseWriter, r 
 		return
 	}
 	fields, ok := httpapi.DecodeNullableObjectFields(r.Body, 2048, []string{"categoryId"}, "revision", "decision", "categoryId", "note")
-	rev, v := sharedRevision(fields["revision"])
+	rev, v := parseCatalogueRevision(fields["revision"])
 	decision, d := fields["decision"].(string)
 	note, n := fields["note"].(string)
 	var category pgtype.Int8
@@ -269,5 +269,5 @@ func (a Catalog) ResolveOperatorProductCategoryRequest(w http.ResponseWriter, r 
 	}
 	raw, err := a.queries.ResolveProductCategoryRequest(r.Context(), queries.ResolveProductCategoryRequestParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Target: id, Expected: rev, Decision: decision, CategoryID: category, Note: note})
-	sharedCatalogueResponse(w, raw, err)
+	catalogueResponse(w, raw, err)
 }

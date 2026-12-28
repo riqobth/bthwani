@@ -62,7 +62,7 @@ func (a Catalog) catalogueImport(w http.ResponseWriter, r *http.Request, store i
 		}
 	}
 	data, err := a.queries.CatalogueImportJob(r.Context(), params)
-	sharedCatalogueResponse(w, data, err)
+	catalogueResponse(w, data, err)
 }
 
 func (a Catalog) GetStoreCatalogueImport(w http.ResponseWriter, r *http.Request, id int64) {

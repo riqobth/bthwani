@@ -1,4 +1,11 @@
 -- +goose Up
+
+CREATE SEQUENCE commerce.order_ids
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    MAXVALUE 9007199254740991
+    CACHE 1;
 CREATE TABLE commerce.order_messages (
     id bigint NOT NULL,
     order_id bigint NOT NULL,

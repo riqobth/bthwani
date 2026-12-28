@@ -15,7 +15,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "infra/dev"))
-from sql_sources import check_function_privileges
+from sql_sources import check_function_privileges, check_trigger_ownership, check_write_ownership
 
 MIGRATIONS = ROOT / "backend/database/migrations"
 IMAGE = "postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
@@ -37,6 +37,8 @@ def main():
     if not versions or versions != list(range(1, len(versions) + 1)):
         raise SystemExit("Migration versions must be nonempty and contiguous")
     check_function_privileges(MIGRATIONS)
+    check_write_ownership(MIGRATIONS)
+    check_trigger_ownership(MIGRATIONS)
 
     with tempfile.TemporaryDirectory(prefix="bthwani-db-check-") as temporary:
         executor = str(Path(temporary) / "migrate")
@@ -105,7 +107,7 @@ def main():
                 private_access = sql("""
                     SELECT has_function_privilege('scope_runtime','merchants.ensure_store_availability()','EXECUTE'),
                         has_function_privilege('scope_runtime',
-                            'catalog.insert_shared_catalogue_offer(uuid,bigint,bigint,uuid,text,bigint,text,integer,boolean)','EXECUTE'),
+                            'catalog.insert_catalogue_offer(uuid,bigint,bigint,uuid,text,bigint,text,integer,boolean)','EXECUTE'),
                         has_function_privilege('scope_runtime',
                             'inventory.apply_stock_receipt(uuid,bigint,bigint,uuid,uuid,integer,text)','EXECUTE');
                 """, database)
@@ -311,7 +313,7 @@ def main():
             redeem = """
                 CREATE FUNCTION pg_temp.try_redeem(target bigint) RETURNS text LANGUAGE plpgsql AS $$
                 BEGIN
-                    RETURN promotions.redeem_order_coupon(900104,'VERIFY',target)::text;
+                    RETURN commerce.apply_order_coupon(900104,'VERIFY',target)::text;
                 EXCEPTION WHEN serialization_failure THEN RETURN 'conflict';
                 END $$;
                 SELECT pg_temp.try_redeem(%d);
@@ -380,7 +382,7 @@ def main():
             if sql("SELECT quantity FROM inventory.stock_lot_balances WHERE "
                    "lot_id='00000000-0000-4000-8000-000000902008';", "refund_check") != "7":
                 raise RuntimeError("Concurrent checkout consumed expired stock")
-            sql((ROOT / "backend/internal/modules/catalog/testdata/shared_offer_creation_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/catalog/testdata/offer_creation_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/inventory/testdata/stock_count_approvals_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/import_receipts_verify.sql").read_text(), "refund_check")
             sql((RETURN_TESTS / "mixed_return_evidence_verify.sql").read_text(), "refund_check")

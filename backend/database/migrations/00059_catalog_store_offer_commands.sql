@@ -12,99 +12,36 @@ $$;
 REVOKE ALL ON FUNCTION catalog.bump_stock_offer_revisions(target_stock uuid) FROM PUBLIC;
 
 -- +goose StatementBegin
-CREATE FUNCTION catalog.update_item(subject uuid, target_store bigint, target_item bigint, expected bigint, item_title text, item_unit text, item_price bigint, item_currency text, item_stock integer, item_available boolean) RETURNS bigint
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
- IF inventory.is_variable_offer(target_store,target_item) THEN RETURN 0; END IF;
- RETURN catalog.update_store_item(subject,target_store,target_item,expected,item_title,item_unit,item_price,item_currency,item_stock,item_available);
-END;
+CREATE FUNCTION catalog.update_item(subject uuid, target_store bigint, target_item bigint, expected bigint, item_price bigint, item_currency text, item_available boolean) RETURNS bigint
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
+ DECLARE current_item catalog.store_items%ROWTYPE;
+ BEGIN
+  IF expected IS NULL OR expected<1 OR item_price IS NULL OR item_price NOT BETWEEN 0 AND 9007199254740991
+   OR item_currency IS NULL OR item_currency !~ '^[A-Z]{3}$' OR item_available IS NULL THEN RETURN -1; END IF;
+  SELECT i.* INTO current_item FROM catalog.store_items i
+   JOIN merchants.store_owners o ON o.store_id=i.store_id
+   JOIN merchants.merchants m ON m.id=o.merchant_id AND m.state='active'
+   JOIN identity.identity_links l ON l.person_id=m.person_id
+   JOIN identity.store_access_grants g ON g.store_id=i.store_id AND g.person_id=m.person_id AND g.revoked_at IS NULL
+   WHERE l.provider_subject=subject AND i.store_id=target_store AND i.id=target_item
+   FOR UPDATE OF i FOR SHARE OF o,m,l,g;
+  IF NOT FOUND THEN RETURN 0; END IF;
+  IF current_item.revision<>expected THEN
+   IF current_item.revision=expected+1 AND
+    (current_item.price_minor,current_item.currency,current_item.available)=(item_price,item_currency,item_available)
+   THEN RETURN current_item.revision; END IF;
+   RETURN -1;
+  END IF;
+  IF (current_item.price_minor,current_item.currency,current_item.available)=(item_price,item_currency,item_available)
+  THEN RETURN current_item.revision; END IF;
+  UPDATE catalog.store_items SET price_minor=item_price,currency=item_currency,available=item_available,
+   revision=revision+1 WHERE id=target_item;
+  RETURN expected+1;
+ END;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION catalog.update_item(subject uuid, target_store bigint, target_item bigint, expected bigint, item_title text, item_unit text, item_price bigint, item_currency text, item_stock integer, item_available boolean) FROM PUBLIC;
-GRANT ALL ON FUNCTION catalog.update_item(subject uuid, target_store bigint, target_item bigint, expected bigint, item_title text, item_unit text, item_price bigint, item_currency text, item_stock integer, item_available boolean) TO scope_runtime;
-
--- +goose StatementBegin
-CREATE FUNCTION catalog.update_store_item(subject uuid, target_store bigint, target_item bigint, expected bigint, item_title text, item_unit text, item_price bigint, item_currency text, item_stock integer, item_available boolean) RETURNS bigint
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE
-    current_item catalog.store_items%ROWTYPE;
-    current_stock integer;
-    current_title text;
-BEGIN
-    -- Scope the initial stock lock; repeat authorization when locking the offer.
-    PERFORM s.id
-    FROM inventory.stock s
-    JOIN catalog.store_items i ON i.stock_id=s.id
-    JOIN merchants.store_owners o ON o.store_id=i.store_id
-    JOIN merchants.merchants m ON m.id=o.merchant_id AND m.state='active'
-    JOIN identity.identity_links l ON l.person_id=m.person_id
-    JOIN identity.store_access_grants g ON g.store_id=i.store_id AND g.person_id=m.person_id AND g.revoked_at IS NULL
-    WHERE l.provider_subject=subject AND i.store_id=target_store AND i.id=target_item
-    FOR UPDATE OF s;
-    IF NOT FOUND THEN RETURN 0; END IF;
-    SELECT i.* INTO current_item
-    FROM catalog.store_items i
-    JOIN merchants.store_owners o ON o.store_id = i.store_id
-    JOIN merchants.merchants m ON m.id = o.merchant_id AND m.state = 'active'
-    JOIN identity.identity_links l ON l.person_id = m.person_id
-    JOIN identity.store_access_grants g ON g.store_id = i.store_id AND g.person_id = m.person_id AND g.revoked_at IS NULL
-    WHERE l.provider_subject = subject AND i.store_id = target_store AND i.id = target_item
-    FOR UPDATE OF i;
-    IF NOT FOUND THEN RETURN 0; END IF;
-
-    SELECT available_qty INTO STRICT current_stock FROM inventory.stock WHERE id = current_item.stock_id;
-    SELECT p.title INTO STRICT current_title
-    FROM catalog.store_items i
-    JOIN catalog.store_skus k ON k.id = i.sku_id AND k.store_id = i.store_id
-    JOIN catalog.variants v ON v.id = k.variant_id AND v.store_id = k.store_id
-    JOIN catalog.effective_products p ON p.id = v.product_id AND p.store_id = v.store_id
-    WHERE i.id = target_item;
-    IF item_title<>current_title
-    THEN RETURN -1; END IF;
-    IF current_item.revision <> expected THEN
-        IF current_item.revision - 1 = expected AND
-           (current_title, current_item.unit, current_item.price_minor, current_item.currency, current_stock, current_item.available)
-            = (item_title, item_unit, item_price, item_currency, item_stock, item_available)
-        THEN
-            RETURN current_item.revision;
-        END IF;
-        RETURN -1;
-    END IF;
-
-    IF (item_unit,item_stock) IS DISTINCT FROM (current_item.unit,current_stock)
-       AND (inventory.has_counted_lots(current_item.stock_id) OR inventory.stock_in_delivery_custody(current_item.stock_id))
-    THEN RETURN -1; END IF;
-
-    IF item_unit IS DISTINCT FROM current_item.unit AND EXISTS
-       (SELECT FROM inventory.fixed_sale_packs WHERE stock_id=current_item.stock_id)
-    THEN RETURN -1; END IF;
-
-    -- A shared stock's unit cannot be changed by a single offer editor.
-    IF item_unit <> current_item.unit THEN
-        IF EXISTS (SELECT FROM inventory.stock_shipments WHERE stock_id=current_item.stock_id
-            AND received::bigint+returned+lost<quantity)
-           OR EXISTS (SELECT FROM catalog.store_items WHERE stock_id=current_item.stock_id AND id<>target_item)
-           OR EXISTS (SELECT FROM inventory.stock WHERE parent_stock_id=current_item.stock_id)
-           OR EXISTS (SELECT FROM inventory.reservations WHERE stock_id=current_item.stock_id AND state='held')
-        THEN RETURN -1; END IF;
-    END IF;
-    UPDATE catalog.store_items
-    SET unit = item_unit,
-        price_minor = item_price,
-        currency = item_currency,
-        available = item_available
-    WHERE id = target_item;
-    PERFORM inventory.recount_available(current_item.stock_id, item_unit, item_stock);
-    PERFORM catalog.bump_stock_offer_revisions(current_item.stock_id);
-    RETURN expected + 1;
-END;
-$$;
--- +goose StatementEnd
-REVOKE ALL ON FUNCTION catalog.update_store_item(subject uuid, target_store bigint, target_item bigint, expected bigint, item_title text, item_unit text, item_price bigint, item_currency text, item_stock integer, item_available boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION catalog.update_item(subject uuid, target_store bigint, target_item bigint, expected bigint, item_price bigint, item_currency text, item_available boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION catalog.update_item(subject uuid, target_store bigint, target_item bigint, expected bigint, item_price bigint, item_currency text, item_available boolean) TO scope_runtime;
 
 -- +goose StatementBegin
 CREATE FUNCTION catalog.advance_variable_offer_terms() RETURNS trigger
@@ -123,7 +60,7 @@ $$;
 REVOKE ALL ON FUNCTION catalog.advance_variable_offer_terms() FROM PUBLIC;
 
 -- +goose StatementBegin
-CREATE FUNCTION catalog.create_measured_shared_offer(subject uuid, target_store bigint, variant bigint, request_key uuid, unit text, price bigint, currency text, quantity integer, available boolean, kind text, base_amount bigint, available_base bigint, rate_minor bigint) RETURNS jsonb
+CREATE FUNCTION catalog.create_measured_offer(subject uuid, target_store bigint, variant bigint, request_key uuid, unit text, price bigint, currency text, quantity integer, available boolean, kind text, base_amount bigint, available_base bigint, rate_minor bigint) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
@@ -153,17 +90,17 @@ BEGIN
  WHERE i.request_id=request_key AND i.store_id=target_store;
  IF FOUND AND (prior.kind IS DISTINCT FROM kind OR prior.base_amount IS DISTINCT FROM base_amount)
  THEN RETURN '409'::jsonb; END IF;
- result:=catalog.create_shared_catalogue_offer(subject,target_store,variant,request_key,unit,price,currency,quantity,available);
+ result:=catalog.create_catalogue_offer(subject,target_store,variant,request_key,unit,price,currency,quantity,available);
  IF jsonb_typeof(result)='object' AND prior.stock_id IS NULL THEN
   SELECT stock_id INTO STRICT stock FROM catalog.store_items WHERE id=(result->>'itemId')::bigint AND store_id=target_store;
-  INSERT INTO inventory.fixed_sale_packs(stock_id,kind,base_amount) VALUES(stock,kind,base_amount);
+  PERFORM inventory.define_fixed_sale_pack(stock,kind,base_amount);
  END IF;
  RETURN result;
 END;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION catalog.create_measured_shared_offer(subject uuid, target_store bigint, variant bigint, request_key uuid, unit text, price bigint, currency text, quantity integer, available boolean, kind text, base_amount bigint, available_base bigint, rate_minor bigint) FROM PUBLIC;
-GRANT ALL ON FUNCTION catalog.create_measured_shared_offer(subject uuid, target_store bigint, variant bigint, request_key uuid, unit text, price bigint, currency text, quantity integer, available boolean, kind text, base_amount bigint, available_base bigint, rate_minor bigint) TO scope_runtime;
+REVOKE ALL ON FUNCTION catalog.create_measured_offer(subject uuid, target_store bigint, variant bigint, request_key uuid, unit text, price bigint, currency text, quantity integer, available boolean, kind text, base_amount bigint, available_base bigint, rate_minor bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION catalog.create_measured_offer(subject uuid, target_store bigint, variant bigint, request_key uuid, unit text, price bigint, currency text, quantity integer, available boolean, kind text, base_amount bigint, available_base bigint, rate_minor bigint) TO scope_runtime;
 
 -- +goose StatementBegin
 CREATE FUNCTION catalog.create_variable_sale_offer(subject uuid, target_store bigint, variant bigint, request_key uuid, kind text, rate bigint, currency text, available_base integer, available boolean) RETURNS jsonb
@@ -187,12 +124,12 @@ BEGIN
  WHERE i.request_id=request_key AND i.store_id=target_store;
  IF FOUND AND prior_kind IS DISTINCT FROM kind THEN RETURN '409'::jsonb; END IF;
  IF prior IS NULL AND NOT catalog.lock_variant_category(target_store,variant) THEN RETURN '409'::jsonb; END IF;
- result:=catalog.insert_shared_catalogue_offer(subject,target_store,variant,request_key,
+ result:=catalog.insert_catalogue_offer(subject,target_store,variant,request_key,
   inventory.measured_base_unit(kind),rate,currency,available_base,available);
  IF jsonb_typeof(result)='object' AND prior IS NULL THEN
   SELECT stock_id INTO STRICT stock FROM catalog.store_items
    WHERE id=(result->>'itemId')::bigint AND store_id=target_store;
-  INSERT INTO inventory.variable_sale_units(stock_id,kind,basis_base) VALUES(stock,kind,1000);
+  PERFORM inventory.define_variable_sale_unit(stock,kind);
   INSERT INTO catalog.variable_offer_terms(item_id) VALUES((result->>'itemId')::bigint);
  END IF;
  RETURN result;
@@ -237,13 +174,12 @@ BEGIN
  IF terms_revision<>expected_revision OR terms_revision=9223372036854775807
    OR i.revision=9223372036854775807 THEN RETURN '409'::jsonb; END IF;
  SELECT p.title INTO STRICT title FROM catalog.store_skus k
- JOIN catalog.variants v ON v.id=k.variant_id AND v.store_id=k.store_id
- JOIN catalog.effective_products p ON p.id=v.product_id AND p.store_id=v.store_id
+ JOIN catalog.variant_details p ON p.id=k.variant_id
  WHERE k.id=i.sku_id AND k.store_id=target_store;
  IF (i.price_minor,i.currency,i.available) IS NOT DISTINCT FROM (rate,currency,available) THEN
   result:=terms_revision;
  ELSE
-  result:=catalog.update_store_item(subject,target_store,target_item,i.revision,title,s.unit,rate,currency,s.available_qty,available);
+  result:=catalog.update_item(subject,target_store,target_item,i.revision,rate,currency,available);
   IF result<=0 THEN RETURN '409'::jsonb; END IF;
   SELECT revision INTO STRICT result FROM catalog.variable_offer_terms WHERE item_id=i.id;
  END IF;
@@ -255,3 +191,15 @@ $_$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION catalog.update_variable_sale_offer(subject uuid, target_store bigint, target_item bigint, request_key uuid, expected_revision bigint, kind text, rate bigint, currency text, available boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION catalog.update_variable_sale_offer(subject uuid, target_store bigint, target_item bigint, request_key uuid, expected_revision bigint, kind text, rate bigint, currency text, available boolean) TO scope_runtime;
+
+-- +goose StatementBegin
+CREATE FUNCTION catalog.preserve_offer_update_receipt() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+BEGIN
+    RAISE EXCEPTION 'Offer update receipt is immutable' USING ERRCODE='23514';
+END;
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION catalog.preserve_offer_update_receipt() FROM PUBLIC;

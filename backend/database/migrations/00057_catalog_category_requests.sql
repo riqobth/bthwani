@@ -18,8 +18,8 @@ CREATE FUNCTION catalog.category_request_page(subject uuid, target_store bigint,
     SET search_path TO 'pg_catalog'
     AS $$
 BEGIN
- IF (target_store IS NULL AND NOT catalog.shared_operator(subject)) OR
-  (target_store IS NOT NULL AND NOT catalog.shared_store_access(subject,target_store)) THEN RETURN NULL; END IF;
+ IF (target_store IS NULL AND NOT catalog.is_operator(subject)) OR
+  (target_store IS NOT NULL AND NOT catalog.store_access(subject,target_store)) THEN RETURN NULL; END IF;
  IF after_id IS NULL OR after_id<0 THEN RETURN '400'::jsonb; END IF;
  RETURN coalesce((SELECT jsonb_agg(catalog.category_request_json(r) ORDER BY r.id) FROM
   (SELECT * FROM catalog.product_category_requests WHERE id>after_id AND (target_store IS NULL OR store_id=target_store)
@@ -73,7 +73,7 @@ CREATE FUNCTION catalog.submit_categorized_proposal(subject uuid, target_store b
     AS $$
 DECLARE result jsonb; p catalog.catalogue_proposals%ROWTYPE;
 BEGIN
- IF NOT catalog.shared_store_access(subject,target_store) THEN RETURN NULL; END IF;
+ IF NOT catalog.store_access(subject,target_store) THEN RETURN NULL; END IF;
  IF category IS NULL THEN RETURN '400'::jsonb; END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('catalog.proposals:'||target_store::text,0));
  SELECT * INTO p FROM catalog.catalogue_proposals WHERE store_id=target_store AND request_id=request_key;
@@ -102,7 +102,7 @@ CREATE FUNCTION catalog.submit_category_request(subject uuid, target_store bigin
     AS $$
 DECLARE r catalog.product_category_requests%ROWTYPE;
 BEGIN
- IF NOT catalog.shared_store_access(subject,target_store) THEN RETURN NULL; END IF;
+ IF NOT catalog.store_access(subject,target_store) THEN RETURN NULL; END IF;
  IF request_key IS NULL OR request_key='00000000-0000-0000-0000-000000000000'::uuid OR
   requested_name IS NULL OR char_length(requested_name) NOT BETWEEN 1 AND 120 OR requested_name<>btrim(requested_name)
   OR requested_name ~ '[[:cntrl:]]' OR catalog.category_term(requested_name)='' THEN RETURN '400'::jsonb; END IF;

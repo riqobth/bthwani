@@ -1,4 +1,5 @@
 -- +goose Up
+
 CREATE TRIGGER confirm_captain_pay_custody AFTER INSERT ON finance.cod_custody FOR EACH ROW EXECUTE FUNCTION finance.confirm_captain_pay_custody();
 
 CREATE TRIGGER immutable_agreement_activation BEFORE DELETE OR UPDATE ON finance.agreement_activations FOR EACH ROW EXECUTE FUNCTION finance.preserve_agreement_evidence();

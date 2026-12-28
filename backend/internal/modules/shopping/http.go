@@ -60,28 +60,9 @@ type Writer interface {
 	RecordHubReceipt(ctx context.Context, subject uuid.UUID, id, revision int64, note string) (int64, error)
 }
 
-// GroupStore abstracts authorized shopping group queries.
-type GroupStore interface {
-	ListGroupCandidates(ctx context.Context, subject uuid.UUID, beforeID *int64) ([]byte, error)
-	ListGroupReadyRequests(ctx context.Context, subject uuid.UUID, beforeID *int64) ([]byte, error)
-	ListGroups(ctx context.Context, subject uuid.UUID, audience string, beforeID *int64) ([]byte, error)
-	CreateGroup(ctx context.Context, subject, key uuid.UUID, captain, vehicle, selectionRev, identityRev int64, requests []byte) ([]byte, error)
-	RespondGroup(ctx context.Context, subject, key uuid.UUID, id, expectedRev int64, action string) ([]byte, error)
-	CancelGroupItem(ctx context.Context, subject, key uuid.UUID, id, requestID, expectedGroup, expectedItem int64) ([]byte, error)
-	ActGroupItem(ctx context.Context, subject, key uuid.UUID, id, requestID, expectedGroup, expectedItem int64, action string, note *string) ([]byte, error)
-	CaptainGroupItemDetails(ctx context.Context, subject uuid.UUID, id, requestID int64) ([]byte, error)
-	ConfirmGroupDelivery(ctx context.Context, subject, key uuid.UUID, id, requestID, expectedItem int64, proof string) ([]byte, error)
-	CustomerGroupDeliveries(ctx context.Context, subject uuid.UUID, beforeID *int64) ([]byte, error)
-	ListGroupHubItems(ctx context.Context, subject uuid.UUID, beforeID *int64) ([]byte, error)
-	ListLegacyGroups(ctx context.Context, subject uuid.UUID) ([]byte, error)
-	ResolveLegacyGroup(ctx context.Context, subject, key uuid.UUID, id, expectedRev int64, note string) ([]byte, error)
-	ConfirmLegacyDelivery(ctx context.Context, subject, key uuid.UUID, id, expectedRev int64) ([]byte, error)
-}
-
 // Handler serves Customer assisted global shopping read and write endpoints.
 type Handler struct {
 	reader          Reader
-	groups          GroupStore
 	sites           SiteStore
 	writer          Writer
 	requireCustomer func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)

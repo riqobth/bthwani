@@ -69,12 +69,12 @@ BEGIN
             END IF;
             product_category := (category_receipt->>'id')::bigint;
         END IF;
-        product_receipt := catalog.create_categorized_shared_product(reviewer,gen_random_uuid(),
+        product_receipt := catalog.create_categorized_public_product(reviewer,gen_random_uuid(),
             product_category,'خبز بر','','رغيف','{}'::jsonb,'');
         IF jsonb_typeof(product_receipt) IS DISTINCT FROM 'object' THEN
             RAISE EXCEPTION 'Demo catalogue product creation failed';
         END IF;
-        offer_receipt := catalog.create_shared_catalogue_offer(merchant,shop,
+        offer_receipt := catalog.create_catalogue_offer(merchant,shop,
             (product_receipt->>'variantId')::bigint,gen_random_uuid(),'رغيف',300,'YER',10,true);
         IF jsonb_typeof(offer_receipt) IS DISTINCT FROM 'object' THEN
             RAISE EXCEPTION 'Demo catalogue offer creation failed';

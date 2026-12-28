@@ -109,7 +109,7 @@ func (a Catalog) UpdateVariableOffer(w http.ResponseWriter, r *http.Request, id,
 	}
 	f, ok := httpapi.DecodeObjectFields(r.Body, 4096, "requestId", "revision", "kind", "rateMinor", "currency", "available")
 	key, k := stockVariableRequest(f["requestId"])
-	revision, v := sharedRevision(f["revision"])
+	revision, v := parseCatalogueRevision(f["revision"])
 	kind, t := variableKind(f["kind"])
 	rate, p := httpapi.ParseStrictInt64(f["rateMinor"], 0, 9007199254740991)
 	currency, c := f["currency"].(string)

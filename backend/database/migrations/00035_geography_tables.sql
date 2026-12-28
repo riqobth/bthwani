@@ -1,4 +1,25 @@
 -- +goose Up
+
+CREATE SEQUENCE geography.service_area_ids
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    MAXVALUE 9007199254740991
+    CACHE 1;
+
+CREATE SEQUENCE geography.customer_address_ids
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    MAXVALUE 9007199254740991
+    CACHE 1;
+
+CREATE SEQUENCE geography.city_ids
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    MAXVALUE 9007199254740991
+    CACHE 1;
 CREATE TABLE geography.cities (
     id bigint NOT NULL,
     country_code text NOT NULL,

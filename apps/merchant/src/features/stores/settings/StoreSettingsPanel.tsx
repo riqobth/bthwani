@@ -1,0 +1,153 @@
+import { StorePublicationConsentPanel } from '../publication/StorePublicationConsentPanel';
+import {StoreDiscoveryLocationPanel} from '../locations/StoreDiscoveryLocationPanel';
+import type { ReactNode } from 'react';
+import { View } from 'react-native';
+import type {
+  ActiveServiceArea,
+  DraftProfile,
+  Session,
+  SetStoreAvailabilityInput,
+  Store,
+  StoreAvailability,
+  StoreBranch,
+  StoreBranchInput,
+  productClient as merchantClient,
+} from '@bthwani/api-client';
+import { Body, Stack, Title } from '@bthwani/ui/components';
+import { StoreSettingsNavigation, type StoreSettingsSection } from '../../dashboard/StoreSettingsNavigation';
+import { AvailabilityPanel } from '../availability/AvailabilityPanel';
+import { BranchesPanel, type BranchSave } from '../locations/BranchesPanel';
+import { DraftEditor } from './DraftEditor';
+import { StoreAppearanceEditor } from '../appearance/StoreAppearanceEditor';
+import { StoreMediaEditor } from '../appearance/StoreMediaEditor';
+
+type MerchantClient = ReturnType<typeof merchantClient>;
+
+function SectionContent({ active, children }: { active: boolean; children: ReactNode }) {
+  return (
+    <View
+      style={{ display: active ? 'flex' : 'none' }}
+      accessibilityElementsHidden={!active}
+      importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
+    >
+      {children}
+    </View>
+  );
+}
+
+type Props = {
+  client: MerchantClient | null;
+  session: Session | null;
+  store: Store;
+  settingsSection: StoreSettingsSection;
+  onChangeSection: (section: StoreSettingsSection) => void;
+  profile: DraftProfile | null;
+  availability: StoreAvailability | null;
+  availabilityVerified: boolean;
+  availabilityBlocked: boolean;
+  availabilityRecovery: ReactNode;
+  activeServiceAreas: ActiveServiceArea[] | null;
+  busy: boolean;
+  onProfileChange: (next: DraftProfile) => void;
+  onSaveProfile: (input: DraftProfile) => Promise<void>;
+  onReloadAreas: () => void;
+  onSaveAvailability: (input: SetStoreAvailabilityInput) => Promise<void>;
+  onReadBranches: () => Promise<StoreBranch[] | null>;
+  onSaveBranch: (branchId: string, input: StoreBranchInput) => Promise<BranchSave>;
+};
+
+export function StoreSettingsPanel({
+  client,
+  session,
+  store,
+  settingsSection,
+  onChangeSection,
+  profile,
+  availability,
+  availabilityVerified,
+  availabilityBlocked,
+  availabilityRecovery,
+  activeServiceAreas,
+  busy,
+  onProfileChange,
+  onSaveProfile,
+  onReloadAreas,
+  onSaveAvailability,
+  onReadBranches,
+  onSaveBranch,
+}: Props) {
+  return (
+    <Stack gap="lg">
+      <Stack gap="xs">
+        <Title>إعدادات المتجر</Title>
+        <Body color="muted">إدارة بيانات المتجر واستقبال الطلبات ومواعيد العمل.</Body>
+      </Stack>
+      <StoreSettingsNavigation section={settingsSection} onChange={onChangeSection} />
+      <SectionContent active={settingsSection === 'details'}>
+        {profile ? (
+          <Stack gap="lg">
+            <DraftEditor client={client} profile={profile} busy={busy} change={onProfileChange} save={onSaveProfile} />
+            {client&&session&&profile.stage==='published'&&settingsSection==='details'?
+              <StoreDiscoveryLocationPanel key={store.id} client={client} session={session} storeId={store.id} busy={busy}/>:null}
+            {client&&session?(['marketplace','search'] as const).map(setting=><StorePublicationConsentPanel key={store.id+setting}
+              client={client} session={session} storeId={store.id} setting={setting} active={settingsSection==='details'} busy={busy}/>):null}
+          </Stack>
+        ) : (
+          <Body>لا توجد بيانات متجر متاحة.</Body>
+        )}
+      </SectionContent>
+      <SectionContent
+        active={
+          settingsSection === 'operations' ||
+          settingsSection === 'hours' ||
+          settingsSection === 'delivery'
+        }
+      >
+        {availabilityRecovery}
+        {availability ? <SectionContent active={availabilityVerified}>
+          <AvailabilityPanel
+            key={store.id}
+            client={client}
+            session={session}
+            storeId={store.id}
+            section={
+              settingsSection === 'hours' || settingsSection === 'delivery'
+                ? settingsSection
+                : 'operations'
+            }
+            availability={availability}
+            activeServiceAreas={activeServiceAreas}
+            busy={busy||availabilityBlocked}
+            onRetryAreas={onReloadAreas}
+            onSave={onSaveAvailability}
+          />
+        </SectionContent> : null}
+      </SectionContent>
+      <SectionContent active={settingsSection === 'appearance'}>
+        {settingsSection === 'appearance' && client && session ? (
+          <Stack gap="md">
+            <StoreAppearanceEditor key={store.id} client={client} session={session} id={store.id} name={store.name} />
+            <StoreMediaEditor key={`media-${store.id}`} client={client} session={session} id={store.id} />
+          </Stack>
+        ) : null}
+      </SectionContent>
+      <SectionContent active={settingsSection === 'branches'}>
+        {availability&&availabilityVerified ? (
+          <BranchesPanel
+            key={store.id}
+            client={client}
+            session={session}
+            storeId={store.id}
+            busy={busy}
+            areas={activeServiceAreas}
+            onRead={onReadBranches}
+            onSave={onSaveBranch}
+            onReloadAreas={onReloadAreas}
+          />
+        ) : (
+          <Body>بيانات الفروع غير متاحة حاليًا.</Body>
+        )}
+      </SectionContent>
+    </Stack>
+  );
+}

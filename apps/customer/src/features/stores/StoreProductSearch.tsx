@@ -1,4 +1,4 @@
-import {ProductThumbnail,useSearchProductImages} from '../discovery/SearchProductImages';
+import {ProductThumbnail,useSearchProductImages} from '../discovery/products/SearchProductImages';
 import {useState} from 'react';
 import {Pressable,ScrollView} from 'react-native';
 import {formatMoney,type Offer,type productClient} from '@bthwani/api-client';

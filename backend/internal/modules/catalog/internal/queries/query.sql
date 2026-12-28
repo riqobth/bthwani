@@ -1,22 +1,15 @@
 -- name: ListOwnerItems :many
-SELECT id, store_id, coalesce(title,'')::text AS title, unit, price_minor, currency, stock_qty, available, revision, shared_variant_id
+SELECT id, store_id, coalesce(title,'')::text AS title, unit, price_minor, currency, stock_qty, available, revision, variant_id
 FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 ORDER BY id;
 
 -- name: GetOwnerItem :one
-SELECT id, store_id, coalesce(title,'')::text AS title, unit, price_minor, currency, stock_qty, available, revision, shared_variant_id
+SELECT id, store_id, coalesce(title,'')::text AS title, unit, price_minor, currency, stock_qty, available, revision, variant_id
 FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 AND id = $3;
 
 -- name: UpdateCatalogItem :one
 SELECT catalog.update_item(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
  sqlc.arg(target_item)::bigint, sqlc.arg(expected)::bigint,
- sqlc.arg(title)::text, sqlc.arg(unit)::text,
- sqlc.arg(price_minor)::bigint, sqlc.arg(currency)::text,
- sqlc.arg(stock_qty)::integer, sqlc.arg(available)::boolean)::bigint AS revision;
-
--- name: CreateSharedOffer :one
-SELECT catalog.create_shared_offer(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
- sqlc.arg(target_item)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(expected)::bigint,
- sqlc.arg(price_minor)::bigint,sqlc.arg(currency)::text,sqlc.arg(available)::boolean)::bigint AS item_id;
+ sqlc.arg(price_minor)::bigint, sqlc.arg(currency)::text, sqlc.arg(available)::boolean)::bigint AS revision;
 
 -- name: PublicCatalogue :one
 SELECT catalog.public_catalogue(sqlc.arg(target_store)::bigint)::jsonb AS catalogue;
@@ -42,45 +35,45 @@ SELECT catalog.public_catalogue_page(sqlc.arg(target_store)::bigint,sqlc.arg(aft
 -- name: PublicItemImagesFor :one
 SELECT catalog.public_item_images_for(sqlc.arg(target_store)::bigint,sqlc.arg(items)::bigint[])::jsonb AS images;
 
--- name: OperatorSharedCatalogue :one
-SELECT catalog.shared_catalogue_page(sqlc.arg(subject)::uuid,NULL::bigint,sqlc.arg(term)::text,sqlc.arg(after_id)::bigint)::jsonb AS page;
+-- name: OperatorCatalogue :one
+SELECT catalog.catalogue_page(sqlc.arg(subject)::uuid,NULL::bigint,sqlc.arg(term)::text,sqlc.arg(after_id)::bigint)::jsonb AS page;
 
--- name: StoreSharedCatalogue :one
-SELECT catalog.shared_catalogue_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(term)::text,sqlc.arg(after_id)::bigint)::jsonb AS page;
+-- name: StoreCatalogue :one
+SELECT catalog.catalogue_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(term)::text,sqlc.arg(after_id)::bigint)::jsonb AS page;
 
--- name: AddSharedProductVariant :one
-SELECT catalog.add_shared_product_variant(sqlc.arg(subject)::uuid,sqlc.arg(product)::bigint,sqlc.arg(expected)::bigint,
+-- name: AddPublicProductVariant :one
+SELECT catalog.add_public_product_variant(sqlc.arg(subject)::uuid,sqlc.arg(product)::bigint,sqlc.arg(expected)::bigint,
  sqlc.arg(title)::text,sqlc.arg(brand)::text,sqlc.arg(label)::text,sqlc.arg(attributes)::jsonb,sqlc.arg(gtin)::text)::jsonb AS result;
 
--- name: CreateCategorizedSharedProduct :one
-SELECT catalog.create_categorized_shared_product(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid,
+-- name: CreateCategorizedPublicProduct :one
+SELECT catalog.create_categorized_public_product(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid,
  sqlc.arg(category)::bigint,sqlc.arg(title)::text,sqlc.arg(brand)::text,sqlc.arg(label)::text,
  sqlc.arg(attributes)::jsonb,sqlc.arg(gtin)::text)::jsonb AS result;
 
--- name: UpdateSharedProduct :one
-SELECT catalog.update_shared_product(sqlc.arg(subject)::uuid,sqlc.arg(product)::bigint,sqlc.arg(expected)::bigint,
+-- name: UpdatePublicProduct :one
+SELECT catalog.update_public_product(sqlc.arg(subject)::uuid,sqlc.arg(product)::bigint,sqlc.arg(expected)::bigint,
  sqlc.arg(title)::text,sqlc.arg(brand)::text)::jsonb AS result;
 
--- name: CreateSharedCatalogueOffer :one
-SELECT catalog.create_shared_catalogue_offer(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+-- name: CreateCatalogueOffer :one
+SELECT catalog.create_catalogue_offer(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(variant)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(unit)::text,sqlc.arg(price)::bigint,
  sqlc.arg(currency)::text,sqlc.arg(quantity)::integer,sqlc.arg(available)::boolean)::jsonb AS result;
 
--- name: CreateMeasuredSharedOffer :one
-SELECT catalog.create_measured_shared_offer(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+-- name: CreateMeasuredOffer :one
+SELECT catalog.create_measured_offer(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(variant)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(unit)::text,sqlc.arg(price)::bigint,
  sqlc.arg(currency)::text,sqlc.arg(quantity)::integer,sqlc.arg(available)::boolean,sqlc.arg(kind)::text,
  sqlc.arg(base_amount)::bigint,sqlc.arg(available_base)::bigint,sqlc.arg(rate_minor)::bigint)::jsonb AS result;
 
--- name: UpdateSharedVariant :one
-SELECT catalog.update_shared_variant(sqlc.arg(subject)::uuid,sqlc.arg(variant)::bigint,sqlc.arg(expected)::bigint,
+-- name: UpdateVariant :one
+SELECT catalog.update_variant(sqlc.arg(subject)::uuid,sqlc.arg(variant)::bigint,sqlc.arg(expected)::bigint,
  sqlc.arg(label)::text,sqlc.arg(attributes)::jsonb,sqlc.arg(gtin)::text)::jsonb AS result;
 
--- name: SharedVariantStores :one
-SELECT catalog.shared_variant_stores(sqlc.arg(subject)::uuid,sqlc.arg(variant)::bigint,sqlc.arg(after_id)::bigint)::jsonb AS result;
+-- name: VariantStores :one
+SELECT catalog.variant_stores(sqlc.arg(subject)::uuid,sqlc.arg(variant)::bigint,sqlc.arg(after_id)::bigint)::jsonb AS result;
 
--- name: ReviewSharedCatalogue :one
-SELECT catalog.review_shared_catalogue(sqlc.arg(subject)::uuid,sqlc.arg(title)::text,sqlc.arg(brand)::text,
+-- name: ReviewCatalogue :one
+SELECT catalog.review_catalogue(sqlc.arg(subject)::uuid,sqlc.arg(title)::text,sqlc.arg(brand)::text,
  sqlc.arg(label)::text,sqlc.arg(gtin)::text,sqlc.arg(excluded)::bigint)::jsonb AS result;
 
 -- name: OperatorVariantImage :one
@@ -89,13 +82,6 @@ SELECT catalog.operator_variant_image(sqlc.arg(subject)::uuid,sqlc.arg(variant):
 -- name: SetOperatorVariantImage :one
 SELECT catalog.set_operator_variant_image(sqlc.arg(subject)::uuid,sqlc.arg(variant)::bigint,
  sqlc.arg(expected)::text,sqlc.arg(content)::bytea)::integer AS status;
-
--- name: OperatorLegacyCatalogue :one
-SELECT catalog.operator_legacy_catalogue(sqlc.arg(subject)::uuid,sqlc.arg(after_id)::bigint)::jsonb AS result;
-
--- name: OperatorLinkSharedIdentity :one
-SELECT catalog.operator_link_shared_identity(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
- sqlc.arg(target_item)::bigint,sqlc.arg(variant)::bigint,sqlc.arg(expected)::bigint)::jsonb AS result;
 
 -- name: SubmitCatalogueProposal :one
 SELECT catalog.submit_categorized_proposal(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,sqlc.arg(request_id)::uuid,

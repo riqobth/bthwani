@@ -15,12 +15,12 @@ INSERT INTO geography.service_areas(id,city_id,name,created_by) OVERRIDING SYSTE
 INSERT INTO merchants.store_service_areas(store_id,service_area_id) VALUES (902002,902002);
 INSERT INTO promotions.coupons(id,store_id,code,title,discount_type,discount_value,currency) OVERRIDING SYSTEM VALUE
 VALUES (902002,902002,'FREE','Synthetic discount','fixed_minor',100,'USD');
-INSERT INTO catalog.products(id,store_id,title)
-VALUES ('00000000-0000-4000-8000-000000902003',902002,'Synthetic item');
-INSERT INTO catalog.variants(id,product_id,store_id)
-VALUES ('00000000-0000-4000-8000-000000902004','00000000-0000-4000-8000-000000902003',902002);
+INSERT INTO catalog.products(id,title,scope_store_id) OVERRIDING SYSTEM VALUE
+VALUES (902003,'Synthetic item',902002);
+INSERT INTO catalog.variants(id,product_id,label,gtin) OVERRIDING SYSTEM VALUE
+VALUES (902004,902003,'Unit','04006381333931');
 INSERT INTO catalog.store_skus(id,variant_id,store_id)
-VALUES ('00000000-0000-4000-8000-000000902005','00000000-0000-4000-8000-000000902004',902002);
+VALUES ('00000000-0000-4000-8000-000000902005',902004,902002);
 INSERT INTO inventory.stock(id,sku_id,unit,available_qty)
 VALUES ('00000000-0000-4000-8000-000000902006','00000000-0000-4000-8000-000000902005','unit',10);
 INSERT INTO catalog.store_items(id,store_id,request_id,unit,price_minor,currency,sku_id,stock_id)
