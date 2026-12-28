@@ -109,6 +109,17 @@ def main():
             sql(delivery)
             if sql("SELECT marketplace_consent FROM merchants.store_drafts WHERE original_name='مخبز التجربة';") != "f":
                 raise AssertionError("Delivery replay restored revoked consent")
+            shifts = (ROOT / "infra/dev/captain-shift-demo.sql").read_text()
+            sql(shifts)
+            sql(f"""DO $$ DECLARE s bigint; r integer; BEGIN
+              SELECT id,revision INTO STRICT s,r FROM fulfillment.captain_shifts
+                WHERE captain_person_id=7102 AND note='مناوبة التجربة المحلية';
+              IF fulfillment.transition_captain_shift('{subjects["captain"]}',s,r,'complete')->>'state'<>'completed'
+                THEN RAISE EXCEPTION 'Synthetic shift completion failed'; END IF;
+            END $$;""")
+            sql(shifts)
+            if sql("SELECT state FROM fulfillment.captain_shifts WHERE captain_person_id=7102 AND note='مناوبة التجربة المحلية';") != "completed":
+                raise AssertionError("Shift replay overwrote completion")
             print("PASS isolated market creation, replay, price and consent preservation", before)
         finally:
             if started:

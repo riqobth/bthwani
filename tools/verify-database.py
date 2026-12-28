@@ -452,6 +452,7 @@ def main():
             if ride_results[0] != ride_results[1] or ride_count != "1":
                 raise RuntimeError("Concurrent ride submission did not resolve to one ride")
             sql((ROOT / "backend/internal/modules/support/testdata/passenger_ride_case_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_shift_assignment_verify.sql").read_text(), "refund_check")
 
             # Independent connections race to expand the same delivery search ring.
             sql("CREATE DATABASE ring_check TEMPLATE refund_check;")

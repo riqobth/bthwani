@@ -7,8 +7,8 @@ DECLARE
     cap_subject uuid := '00000000-0000-4000-8000-000000909662';
     cap_person bigint := 909662;
     non_op_subject uuid := '00000000-0000-4000-8000-000000902003';
-    t_start timestamp with time zone := date_trunc('hour', clock_timestamp()) + interval '1 hour';
-    t_end timestamp with time zone := date_trunc('hour', clock_timestamp()) + interval '9 hours';
+    t_start timestamp with time zone := clock_timestamp() - interval '1 hour';
+    t_end timestamp with time zone := clock_timestamp() + interval '8 hours';
     res jsonb;
     shift_id bigint;
 BEGIN
@@ -40,6 +40,10 @@ BEGIN
         RAISE EXCEPTION 'unexpected shift schedule result: %', res;
     END IF;
     shift_id := (res->>'id')::bigint;
+    IF fulfillment.captain_shift_allows_assignment(cap_person)
+       OR fulfillment.set_availability(cap_subject, 1, 60) <> -1 THEN
+        RAISE EXCEPTION 'scheduled shift allowed availability before start';
+    END IF;
 
     -- Overlapping shift rejected with 409.
     IF fulfillment.schedule_captain_shift(op_subject, cap_person, t_start + interval '2 hours', t_end + interval '1 hour', 'overlap') <> '409'::jsonb THEN
@@ -56,6 +60,11 @@ BEGIN
     IF (res->>'state') <> 'active' OR (res->>'revision')::integer <> 2 THEN
         RAISE EXCEPTION 'expected active shift after start: %', res;
     END IF;
+    IF NOT fulfillment.captain_shift_allows_assignment(cap_person)
+       OR fulfillment.set_availability(cap_subject, 2, 1440) <> 3
+       OR (SELECT available_until FROM fulfillment.captains WHERE person_id=cap_person) > t_end THEN
+        RAISE EXCEPTION 'active shift did not constrain availability';
+    END IF;
 
     -- Stale revision returns 409.
     IF fulfillment.transition_captain_shift(cap_subject, shift_id, 1, 'complete') <> '409'::jsonb THEN
@@ -66,6 +75,14 @@ BEGIN
     res := fulfillment.transition_captain_shift(cap_subject, shift_id, 2, 'complete');
     IF (res->>'state') <> 'completed' OR (res->>'revision')::integer <> 3 THEN
         RAISE EXCEPTION 'expected completed shift: %', res;
+    END IF;
+    IF fulfillment.captain_shift_allows_assignment(cap_person)
+       OR (SELECT available_until FROM fulfillment.captains WHERE person_id=cap_person) IS NOT NULL THEN
+        RAISE EXCEPTION 'completed shift retained eligibility';
+    END IF;
+    res := fulfillment.schedule_captain_shift(op_subject, cap_person, t_end, t_end + interval '1 hour', 'future');
+    IF fulfillment.transition_captain_shift(cap_subject, (res->>'id')::bigint, 1, 'start') <> '409'::jsonb THEN
+        RAISE EXCEPTION 'future shift started early';
     END IF;
 END;
 $$;

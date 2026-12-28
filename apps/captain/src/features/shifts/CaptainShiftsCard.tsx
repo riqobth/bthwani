@@ -21,7 +21,7 @@ import { formatProductDateTime } from "@bthwani/ui/shared/product-date-time";
 
 const stateLabels: Record<CaptainShift["state"], string> = {
   scheduled: "مجدولة",
-  active: "نشطة الآن",
+  active: "بدأت",
   completed: "مكتملة",
   cancelled: "ملغاة",
 };
@@ -48,6 +48,12 @@ export function CaptainShiftsCard({
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [now, setNow] = useState(Date.now);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -162,13 +168,19 @@ export function CaptainShiftsCard({
                 {`${formatProductDateTime(shift.startsAt)} — ${formatProductDateTime(shift.endsAt)}`}
               </Body>
               {shift.note ? <Body>{shift.note}</Body> : null}
+              {shift.state === "scheduled" && now < Date.parse(shift.startsAt) ? (
+                <Body color="muted">يمكنك بدء المناوبة عند حلول موعدها.</Body>
+              ) : null}
+              {shift.state === "active" && now >= Date.parse(shift.endsAt) ? (
+                <Body color="muted">انتهى وقت المناوبة. أنهِها لتحديث حالتها.</Body>
+              ) : null}
               <Row gap="sm" flexWrap="wrap">
                 {shift.state === "scheduled" ? (
                   <>
                     <Button
                       compact
                       variant="primary"
-                      disabled={busyId !== null}
+                      disabled={busyId !== null || now < Date.parse(shift.startsAt) || now >= Date.parse(shift.endsAt)}
                       onPress={() => void transition(shift, "start")}
                     >
                       بدء المناوبة

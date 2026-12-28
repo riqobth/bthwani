@@ -54,4 +54,6 @@ Use `./dev live up all --no-market` to skip initialization without deleting exis
 
 Use `./dev live reset` to delete the owned daily profile. Start it again to rebuild the market. For a named profile, pass the same `--profile NAME` to reset and start. The optional `--delivery-demo` and `--wallet-demo` scenarios remain available.
 
+Use `./dev live up all --shift-demo` to prepare an active synthetic Captain shift and the delivery scenario. Repeating it preserves the Captain's subsequent shift decisions. The shift expires after eight hours. Reset the isolated profile to recreate its initial state.
+
 Run `python3 -B infra/dev/verify-market.py` to verify initialization and replay in a disposable PostgreSQL container. This check uses synthetic identities without starting the application or identity provider. Verify affected browser journeys separately.
