@@ -71,6 +71,7 @@
     "./storefront-overview": "./src/expo/storefront/storefront-overview.tsx",
     "./storefront-rating": "./src/expo/storefront/storefront-rating.tsx",
     "./storefront-fulfillment": "./src/expo/storefront/storefront-fulfillment.tsx",
+    "./store-page-content": "./src/expo/storefront/store-page-content.tsx",
     "./store-sections": "./src/expo/storefront/store-sections.tsx",
     "./location-pin-picker": "./src/expo/features/location-pin/LocationPinPicker.tsx",
     "./device-position": "./src/expo/features/location-pin/DevicePositionButton.tsx",

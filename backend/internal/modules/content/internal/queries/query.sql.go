@@ -11,6 +11,39 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const changeStorePage = `-- name: ChangeStorePage :one
+SELECT content.change_store_page($1::uuid,$2::bigint,$3::text,
+ $4::bigint,$5::uuid,$6::text,
+ $7::text,$8::text)::jsonb AS page
+`
+
+type ChangeStorePageParams struct {
+	Subject   pgtype.UUID
+	Target    int64
+	Kind      string
+	Expected  int64
+	RequestID pgtype.UUID
+	Status    string
+	Arabic    string
+	English   string
+}
+
+func (q *Queries) ChangeStorePage(ctx context.Context, arg ChangeStorePageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, changeStorePage,
+		arg.Subject,
+		arg.Target,
+		arg.Kind,
+		arg.Expected,
+		arg.RequestID,
+		arg.Status,
+		arg.Arabic,
+		arg.English,
+	)
+	var page []byte
+	err := row.Scan(&page)
+	return page, err
+}
+
 const listCategoryIcons = `-- name: ListCategoryIcons :one
 SELECT content.list_category_icons($1::uuid)::jsonb AS icons
 `
@@ -289,4 +322,45 @@ func (q *Queries) SetOperatorBannerImage(ctx context.Context, arg SetOperatorBan
 	var banner []byte
 	err := row.Scan(&banner)
 	return banner, err
+}
+
+const storePageHistory = `-- name: StorePageHistory :one
+SELECT content.store_page_history($1::uuid,$2::bigint,
+ $3::text,$4::bigint)::jsonb AS pages
+`
+
+type StorePageHistoryParams struct {
+	Subject        pgtype.UUID
+	Target         int64
+	Kind           string
+	BeforeRevision int64
+}
+
+func (q *Queries) StorePageHistory(ctx context.Context, arg StorePageHistoryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storePageHistory,
+		arg.Subject,
+		arg.Target,
+		arg.Kind,
+		arg.BeforeRevision,
+	)
+	var pages []byte
+	err := row.Scan(&pages)
+	return pages, err
+}
+
+const storePages = `-- name: StorePages :one
+SELECT content.store_pages($1::uuid,$2::bigint,$3::boolean)::jsonb AS pages
+`
+
+type StorePagesParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	PublicOnly bool
+}
+
+func (q *Queries) StorePages(ctx context.Context, arg StorePagesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storePages, arg.Subject, arg.Target, arg.PublicOnly)
+	var pages []byte
+	err := row.Scan(&pages)
+	return pages, err
 }

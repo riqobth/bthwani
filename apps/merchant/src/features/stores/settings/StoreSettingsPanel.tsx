@@ -150,8 +150,8 @@ export function StoreSettingsPanel({
         )}
       </SectionContent>
       <SectionContent active={settingsSection === 'pages'}>
-        {settingsSection === 'pages' ? (
-          <StoreInfoPagesEditor key={store.id} storeId={store.id} busy={busy} />
+        {settingsSection === 'pages' && client && session ? (
+          <StoreInfoPagesEditor client={client} session={session} storeId={store.id} busy={busy} />
         ) : null}
       </SectionContent>
     </Stack>

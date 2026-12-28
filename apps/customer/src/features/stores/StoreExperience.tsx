@@ -6,6 +6,7 @@ import type {MeasuredPickup} from './measured-pickup';
 import type {BudgetQuantities} from '../cart/budget-plan';
 import {StoreSections} from '@bthwani/ui/store-sections';
 import {StoreBundles} from './StoreBundles';
+import {StoreInformationPages} from './StoreInformationPages';
 import type {PublicBundle} from '@bthwani/api-client';
 import {StoreMarketingCampaigns} from '../discovery/content/MarketingCampaigns';
 import {OfferCard,StorefrontOfferGrid,offerDisplayTitle} from '@bthwani/ui/offer-card';
@@ -264,6 +265,7 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
    {ratingControl}{favoriteControl}
   </StoreOverview>
   </StorefrontSurface>
+  <StoreInformationPages key={store.id} api={api} storeId={store.id}/>
   {needsLookup&&!inspectedOffer?<Stack gap="xs">
    <Body role="status">{shared==='missing'?'المنتج غير متاح حاليًا.':shared==='failed'?'تعذر تحميل المنتج.':'جارٍ تحميل المنتج…'}</Body>
    {shared==='failed'?<Button onPress={()=>setShared(undefined)}>إعادة تحميل المنتج</Button>:null}

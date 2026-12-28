@@ -9,13 +9,14 @@ import (
 )
 
 type Content struct {
-	queries         *queries.Queries
-	requireOperator func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
+	queries                               *queries.Queries
+	requireOperator, requireLinkedSubject func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
 }
 
-func New(db *pgxpool.Pool, requireOperator func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)) *Content {
+func New(db *pgxpool.Pool, requireOperator, requireLinkedSubject func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)) *Content {
 	return &Content{
-		queries:         queries.New(db),
-		requireOperator: requireOperator,
+		queries:              queries.New(db),
+		requireOperator:      requireOperator,
+		requireLinkedSubject: requireLinkedSubject,
 	}
 }

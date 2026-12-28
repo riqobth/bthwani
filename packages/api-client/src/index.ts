@@ -39,6 +39,7 @@ export { validCatalogueOffer } from "./domains/catalog/catalogue-operations";
 import { checkoutOperations } from "./domains/commerce/checkout";
 import { deliveryStudyOperations } from './domains/feasibility/delivery-study';
 import { contentOperations } from "./domains/content/content";
+import {storePageOperations} from "./domains/content/store-pages";
 import {basketComparisonOperations} from './domains/commerce/basket-comparison';
 import { discoveryOperations } from "./domains/discovery/discovery";
 export type {DiscoveryOffer} from "./domains/discovery/discovery";
@@ -175,6 +176,7 @@ export function productClient(
     ...measuredStockOperations(context),
     ...measuredPurchaseOperations(context),
     ...contentOperations(context),
+    ...storePageOperations(context),
     ...discoveryOperations(context),
     ...basketComparisonOperations(context),
     ...favoriteOperations(context),
@@ -241,3 +243,6 @@ export type {DeliveryStudyPlan,DeliveryStudyOffer,DeliveryStudyStore,DeliveryStu
  DeliveryStudyScenario,DeliveryStudyScenarioResult} from './domains/feasibility/delivery-study';
 
 export type ProductClient = ReturnType<typeof productClient>;
+
+export {storePageKinds} from './domains/content/store-pages';
+export type {StorePage,StorePageKind,StorePageChange} from './domains/content/store-pages';

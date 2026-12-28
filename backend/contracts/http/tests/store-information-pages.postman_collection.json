@@ -1,0 +1,342 @@
+{
+  "info": {
+    "name": "BTHWANI Store information pages",
+    "description": "Local synthetic owner and published Store only. Supply loopback apiUrl and identityUrl, loginIdentifier, loginPassword and storeId. This collection publishes and withdraws the FAQ. Run with --report-events=false.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for(const key of ['apiUrl','identityUrl']){",
+          "  if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get(key)||'')){",
+          "    pm.execution.skipRequest();throw new Error('Loopback origins required');",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Anonymous public pages",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/content/stores/{{storeId}}/pages",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject anonymous owner read",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/stores/{{storeId}}/content/pages",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401',()=>pm.response.to.have.status(401));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Start local login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic customer",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{loginIdentifier}}\",\"password\":\"{{loginPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('sessionToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read owned pages",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/stores/{{storeId}}/content/pages",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "const p=pm.response.json().find(x=>x.kind==='faq');pm.collectionVariables.set('baseRevision',p?.revision||0);pm.collectionVariables.set('publishId',pm.variables.replaceIn('{{$guid}}'));pm.collectionVariables.set('withdrawId',pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Publish FAQ",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/content/pages/faq",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"expectedRevision\":{{baseRevision}},\"requestId\":\"{{publishId}}\",\"status\":\"published\",\"arabic\":\"سؤال تجريبي\",\"english\":\"Synthetic question\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "const p=pm.response.json();pm.test('Published',()=>{pm.expect(p.status).to.eql('published');pm.expect(p.arabic).to.eql('سؤال تجريبي');});pm.collectionVariables.set('publishedRevision',p.revision);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay publication",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/content/pages/faq",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"expectedRevision\":{{baseRevision}},\"requestId\":\"{{publishId}}\",\"status\":\"published\",\"arabic\":\"سؤال تجريبي\",\"english\":\"Synthetic question\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.test('Original revision',()=>pm.expect(pm.response.json().revision).to.eql(Number(pm.collectionVariables.get('publishedRevision'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject stale publication",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/content/pages/faq",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"expectedRevision\":{{baseRevision}},\"requestId\":\"00000000-0000-4000-8000-000000000901\",\"status\":\"published\",\"arabic\":\"سؤال تجريبي\",\"english\":\"Synthetic question\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409',()=>pm.response.to.have.status(409));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read public publication",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/content/stores/{{storeId}}/pages",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.test('FAQ is public',()=>pm.expect(pm.response.json().some(p=>p.kind==='faq'&&p.status==='published')).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Withdraw FAQ",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/content/pages/faq",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"expectedRevision\":{{publishedRevision}},\"requestId\":\"{{withdrawId}}\",\"status\":\"withdrawn\",\"arabic\":\"\",\"english\":\"\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.test('Withdrawn',()=>pm.expect(pm.response.json().status).to.eql('withdrawn'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read public after withdrawal",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/content/stores/{{storeId}}/pages",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.test('FAQ is hidden',()=>pm.expect(pm.response.json().some(p=>p.kind==='faq')).to.eql(false));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read owner history",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/stores/{{storeId}}/content/pages/faq/history",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached response',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.test('History retained',()=>{const rows=pm.response.json();pm.expect(rows[0].status).to.eql('withdrawn');pm.expect(rows[1].status).to.eql('published');});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

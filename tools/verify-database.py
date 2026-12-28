@@ -415,6 +415,47 @@ def main():
             sql((ROOT / "backend/internal/modules/notifications/testdata/offer_alerts_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/notifications/testdata/offer_price_alerts_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/notifications/testdata/store_offer_marketing_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/content/testdata/store_pages_verify.sql").read_text(), "refund_check")
+            # Concurrent first publication and exact replay share the same Store lock.
+            sql("INSERT INTO identity.identity_links(provider_subject,person_id) "
+                "VALUES ('00000000-0000-4000-8000-000000902002',902002); "
+                "INSERT INTO identity.store_access_grants(person_id,store_id) VALUES (902002,902002);",
+                "refund_check")
+            page_barrier = Barrier(2)
+
+            def publish_page(index):
+                page_barrier.wait(timeout=15)
+                return sql("SET ROLE scope_runtime; SELECT content.change_store_page("
+                           "'00000000-0000-4000-8000-000000902002',902002,'faq',0,"
+                           f"'00000000-0000-4000-8000-00000098003{index}','published','سؤال {index}','');",
+                           "refund_check")
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                page_results = list(pool.map(publish_page, (1, 2)))
+            if page_results.count("409") != 1 or sum(r.startswith("{") for r in page_results) != 1:
+                raise RuntimeError("Concurrent Store page publication did not enforce the revision")
+            winner = 1 if page_results[0] != "409" else 2
+            page_barrier = Barrier(2)
+
+            def replay_page(_):
+                page_barrier.wait(timeout=15)
+                return sql("SET ROLE scope_runtime; SELECT content.change_store_page("
+                           "'00000000-0000-4000-8000-000000902002',902002,'faq',0,"
+                           f"'00000000-0000-4000-8000-00000098003{winner}','published','سؤال {winner}','');",
+                           "refund_check")
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                replays = list(pool.map(replay_page, (1, 2)))
+            if replays != [page_results[winner - 1]] * 2 or sql(
+                "SELECT count(*) FROM content.store_page_events WHERE store_id=902002 AND kind='faq';",
+                "refund_check"
+            ) != "1":
+                raise RuntimeError("Store page replay changed the original publication")
+            sql("DELETE FROM content.store_page_events WHERE store_id=902002; "
+                "DELETE FROM identity.store_access_grants WHERE person_id=902002 AND store_id=902002; "
+                "DELETE FROM identity.identity_links WHERE provider_subject='00000000-0000-4000-8000-000000902002';",
+                "refund_check")
+
             alert_barrier = Barrier(2)
 
             def compete_for_offer_alert(_):
