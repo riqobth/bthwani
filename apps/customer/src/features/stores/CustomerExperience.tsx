@@ -20,8 +20,8 @@ import {CustomerAccountLinks,type AccountDestination} from '../account/CustomerA
 import {OfferCard} from '@bthwani/ui/offer-card';
 
 const offers:Offer[]=[
- {id:1,storeId:1,title:'خبز طازج',unit:'قطعة',priceMinor:250, currency:'YER',stockQty:12},
- {id:2,storeId:1,title:'حليب',unit:'عبوة',priceMinor:450,currency:'YER',stockQty:8},
+ {id:1,storeId:1,title:'خبز طازج',unit:'قطعة',priceMinor:250, currency:'YER',centralPickup:true,pickupBranchIds:[]},
+ {id:2,storeId:1,title:'حليب',unit:'عبوة',priceMinor:450,currency:'YER',centralPickup:true,pickupBranchIds:[]},
 ];
 const pages:CustomerPage[]=['home','browse','favorites','orders','cart','account'];
 function initialPage():string{
@@ -51,7 +51,7 @@ export function CustomerExperience(){
  const cart=offers.reduce<Cart>((c,o)=>editLine(c,o,String(state.quantities[o.id]??0)),{});
  const review=reviewCart(cart,offers);
  function navigate(next:CustomerPage){setAccountPanel(null);setInspected(null);setStore(false);setPanel(null);setQuery('');setCollection('all');dispatch({type:'navigate',screen:next})}
- function quantity(o:Offer,n:number){dispatch({type:'quantity',id:o.id,quantity:n,available:o.stockQty})}
+ function quantity(o:Offer,n:number){dispatch({type:'quantity',id:o.id,quantity:n,available:10000})}
  return <View style={{flex:1}}>
   <ScrollView contentContainerStyle={{padding:16,gap:16}}>
    {!store?<CustomerNavigation page={page} cartCount={review.lines.length} onNavigate={navigate}
@@ -82,7 +82,7 @@ export function CustomerExperience(){
    </>:null}
    {inspected?<Card gap="sm"><SectionTitle>{inspected.title}</SectionTitle>
     <Body>{inspected.unit} · {formatMoney(inspected.priceMinor,inspected.currency)}</Body>
-    <Body>المتاح {inspected.stockQty}</Body><Button onPress={()=>setInspected(null)}>إغلاق التفاصيل</Button>
+    <Button onPress={()=>setInspected(null)}>إغلاق التفاصيل</Button>
    </Card>:null}
    {store?<>
     <StorefrontSurface shopping appearance={preview?.store??defaultStoreAppearance}>

@@ -14,6 +14,8 @@ import {Body,BrandIconAction,Button,Card,Field,SectionTitle,Stack} from '@bthwan
 import {OfferCard,StorefrontOfferGrid} from '@bthwani/ui/offer-card';
 import {createCatalogPreview,updateCatalogPreview} from '@bthwani/ui/catalog-preview';
 
+export type CatalogPreviewOffer=Pick<Offer,'id'|'storeId'|'title'|'unit'|'priceMinor'|'currency'|'comparisonPrice'>&{stockQty:number};
+
 /** Preview the current form values with the same product card used by Customer. */
 function PreviewOfferCard({item,imageAccess,...props}:Omit<Parameters<typeof OfferCard>[0],'imageUri'>&{imageAccess?:GTINAccess}){
  const [imageUri,setImageUri]=useState<string>();
@@ -34,7 +36,7 @@ function PreviewOfferCard({item,imageAccess,...props}:Omit<Parameters<typeof Off
  return <OfferCard {...props} item={item} imageUri={imageUri}/>;
 }
 
-export function CatalogExperience({item,items,onClose,store,imageAccess}:{item:Offer;items?:Offer[];onClose:()=>void;imageAccess?:GTINAccess;store?:{name:string;appearance:StoreAppearance;published?:StoreAppearance;
+export function CatalogExperience({item,items,onClose,store,imageAccess}:{item:CatalogPreviewOffer;items?:CatalogPreviewOffer[];onClose:()=>void;imageAccess?:GTINAccess;store?:{name:string;appearance:StoreAppearance;published?:StoreAppearance;
  snapshot?:PublishedStore;media?:PublicStoreMedia;rating?:{count:number;total:number;counts:number[]};mediaImageUri?:(id:number,kind:StoreMediaKind,digest:string)=>string}}){
  const [details,setDetails]=useState<number>();
  const [baseline,setBaseline]=useState(false);
@@ -50,7 +52,7 @@ export function CatalogExperience({item,items,onClose,store,imageAccess}:{item:O
  const sampleOffer=offers[0];
  const [limit,setLimit]=useState(12);
  const quantity=(id:number)=>session.quantities[id]??0;
- function change(offer:Offer,n:number){
+ function change(offer:CatalogPreviewOffer,n:number){
   setSession(s=>updateCatalogPreview(s,{type:'quantity',id:offer.id,quantity:n,available:offer.stockQty}));
  }
  function resetPreview(){

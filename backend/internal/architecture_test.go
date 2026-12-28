@@ -69,8 +69,8 @@ const modulePrefix = "github.com/riqobth/bthwani/backend/internal/modules/"
 // allowedCrossModuleImports defines the explicit domain-to-domain import allowlist.
 // Cross-module imports outside this map require architectural review.
 var allowedCrossModuleImports = map[string]map[string]bool{
-	"commerce": {
-		"catalog": true,
+	"catalog": {
+		"inventory": true,
 	},
 }
 

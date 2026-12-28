@@ -69,9 +69,9 @@ func TestBudgetPreview(t *testing.T) {
 		BudgetMinor: 1000,
 		Items:       []httpapi.BudgetPreviewLine{{ItemId: 1, Quantity: 2}, {ItemId: 2, Quantity: 1}},
 	}
-	offers := []httpapi.PublicCatalogItem{
-		{Id: 1, StoreId: 7, Currency: "YER", PriceMinor: 400, StockQty: 5, Title: "A", Unit: "pc"},
-		{Id: 2, StoreId: 7, Currency: "YER", PriceMinor: 350, StockQty: 2, Title: "B", Unit: "pc"},
+	offers := []stockSnapshotOffer{
+		{PublicCatalogItem: httpapi.PublicCatalogItem{Id: 1, StoreId: 7, Currency: "YER", PriceMinor: 400, Title: "A", Unit: "pc"}, StockQty: 5},
+		{PublicCatalogItem: httpapi.PublicCatalogItem{Id: 2, StoreId: 7, Currency: "YER", PriceMinor: 350, Title: "B", Unit: "pc"}, StockQty: 2},
 	}
 	res, ok := budgetPreview(input, 7, offers)
 	if !ok || res.SubtotalMinor != 1150 || res.RemainingMinor != -150 || len(res.Items) != 2 {
@@ -81,17 +81,17 @@ func TestBudgetPreview(t *testing.T) {
 	if _, ok := budgetPreview(input, 8, offers); ok {
 		t.Fatal("expected wrong store rejected")
 	}
-	badCurr := []httpapi.PublicCatalogItem{offers[0], {Id: 2, StoreId: 7, Currency: "USD", PriceMinor: 350, StockQty: 2}}
+	badCurr := []stockSnapshotOffer{offers[0], {PublicCatalogItem: httpapi.PublicCatalogItem{Id: 2, StoreId: 7, Currency: "USD", PriceMinor: 350}, StockQty: 2}}
 	if _, ok := budgetPreview(input, 7, badCurr); ok {
 		t.Fatal("expected currency mismatch rejected")
 	}
-	lowStock := []httpapi.PublicCatalogItem{{Id: 1, StoreId: 7, Currency: "YER", PriceMinor: 400, StockQty: 1}, offers[1]}
+	lowStock := []stockSnapshotOffer{{PublicCatalogItem: httpapi.PublicCatalogItem{Id: 1, StoreId: 7, Currency: "YER", PriceMinor: 400}, StockQty: 1}, offers[1]}
 	if _, ok := budgetPreview(input, 7, lowStock); ok {
 		t.Fatal("expected quantity exceeding stock rejected")
 	}
-	overflowOffers := []httpapi.PublicCatalogItem{
-		{Id: 1, StoreId: 7, Currency: "YER", PriceMinor: maxBudgetMinor, StockQty: 5},
-		{Id: 2, StoreId: 7, Currency: "YER", PriceMinor: 1, StockQty: 2},
+	overflowOffers := []stockSnapshotOffer{
+		{PublicCatalogItem: httpapi.PublicCatalogItem{Id: 1, StoreId: 7, Currency: "YER", PriceMinor: maxBudgetMinor}, StockQty: 5},
+		{PublicCatalogItem: httpapi.PublicCatalogItem{Id: 2, StoreId: 7, Currency: "YER", PriceMinor: 1}, StockQty: 2},
 	}
 	if _, ok := budgetPreview(input, 7, overflowOffers); ok {
 		t.Fatal("expected overflow rejected")

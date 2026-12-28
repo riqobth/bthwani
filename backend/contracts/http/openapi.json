@@ -30035,8 +30035,7 @@
                     "required": [
                       "id",
                       "name",
-                      "components",
-                      "maxBundles"
+                      "components"
                     ],
                     "properties": {
                       "id": {
@@ -30066,64 +30065,10 @@
                               "maximum": 10000
                             },
                             "offer": {
-                              "type": "object",
-                              "additionalProperties": false,
-                              "required": [
-                                "id",
-                                "storeId",
-                                "title",
-                                "unit",
-                                "priceMinor",
-                                "currency",
-                                "stockQty"
-                              ],
-                              "properties": {
-                                "id": {
-                                  "type": "integer",
-                                  "format": "int64",
-                                  "minimum": 1,
-                                  "maximum": 9007199254740991
-                                },
-                                "storeId": {
-                                  "type": "integer",
-                                  "format": "int64",
-                                  "minimum": 1,
-                                  "maximum": 9007199254740991
-                                },
-                                "title": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 120
-                                },
-                                "unit": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 40
-                                },
-                                "priceMinor": {
-                                  "type": "integer",
-                                  "format": "int64",
-                                  "minimum": 0,
-                                  "maximum": 9007199254740991
-                                },
-                                "currency": {
-                                  "type": "string",
-                                  "pattern": "^[A-Z]{3}$"
-                                },
-                                "stockQty": {
-                                  "type": "integer",
-                                  "minimum": 1,
-                                  "maximum": 2147483647
-                                }
-                              }
+                              "$ref": "#/components/schemas/PublicCatalogItem"
                             }
                           }
                         }
-                      },
-                      "maxBundles": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 2147483647
                       }
                     }
                   }
@@ -57551,7 +57496,7 @@
         }
       },
       "DiscoveryOffer": {
-        "description": "A published Store offer in its original sale unit. Variable offers retain their measurement basis and availability.",
+        "description": "A published Store offer in its original sale unit. Variable offers retain their measurement basis.",
         "oneOf": [
           {
             "$ref": "#/components/schemas/PublicCatalogItem"
@@ -57571,7 +57516,8 @@
           "unit",
           "priceMinor",
           "currency",
-          "stockQty"
+          "centralPickup",
+          "pickupBranchIds"
         ],
         "properties": {
           "id": {
@@ -57605,24 +57551,6 @@
           "currency": {
             "type": "string",
             "pattern": "^[A-Z]{3}$"
-          },
-          "stockQty": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
-          },
-          "centralStockQty": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "maximum": 2147483647
-          },
-          "pickupStock": {
-            "type": "array",
-            "maxItems": 30,
-            "items": {
-              "$ref": "#/components/schemas/PublicPickupStock"
-            }
           },
           "comparisonPrice": {
             "type": "object",
@@ -57666,6 +57594,20 @@
             "minLength": 1,
             "maxLength": 120,
             "description": "The shared variant's label on related-offer reads."
+          },
+          "centralPickup": {
+            "type": "boolean",
+            "description": "The central location can be selected for pickup when the Store enables pickup."
+          },
+          "pickupBranchIds": {
+            "type": "array",
+            "maxItems": 30,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Pickup locations currently selectable for this offer."
           }
         }
       },
@@ -60501,26 +60443,6 @@
               }
             ],
             "nullable": true
-          }
-        }
-      },
-      "PublicPickupStock": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "branchId",
-          "stockQty"
-        ],
-        "properties": {
-          "branchId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "stockQty": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1,
-            "maximum": 2147483647
           }
         }
       },
@@ -73385,9 +73307,8 @@
           "rateMinor",
           "currency",
           "revision",
-          "availableBase",
-          "centralAvailableBase",
-          "pickupStock"
+          "centralPickup",
+          "pickupBranchIds"
         ],
         "properties": {
           "storeId": {
@@ -73434,41 +73355,19 @@
             "type": "string",
             "pattern": "^[1-9][0-9]{0,18}$"
           },
-          "availableBase": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "maximum": 2147483647
+          "centralPickup": {
+            "type": "boolean",
+            "description": "The central location can be selected for pickup when the Store enables pickup."
           },
-          "centralAvailableBase": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "maximum": 2147483647
-          },
-          "pickupStock": {
+          "pickupBranchIds": {
             "type": "array",
             "maxItems": 30,
+            "uniqueItems": true,
             "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "branchId",
-                "availableBase"
-              ],
-              "properties": {
-                "branchId": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "availableBase": {
-                  "type": "integer",
-                  "format": "int32",
-                  "minimum": 1,
-                  "maximum": 2147483647
-                }
-              }
-            }
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Pickup locations currently selectable for this offer."
           }
         }
       },

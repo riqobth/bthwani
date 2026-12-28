@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { retireReviewedCart, type Cart } from '../cart/cart';
 import { recordRecoveredReviewOutcome, recordReviewOutcome, type BasketReviewFlow } from './basket-review-flow';
+import { closeAndReadCheckout } from './close-checkout';
 import type { MeasuredPickup } from '../stores/measured-pickup';
 import type { CustomerPage } from '../home/CustomerNavigation';
 
@@ -152,11 +153,25 @@ export function useStoreCheckout({
      if (reconcile && error instanceof ServiceError && error.status === 409) {
       setBlockedReview({ scope, requestId: reviewed.requestId });
      }
+     // Closing shares the server's order lock. Another submission may have
+     // committed while this one was rejected, so read the receipt after closing.
+     if (!reconcile && error instanceof ServiceError && [400, 404, 409].includes(error.status)) {
+      const outcome = await closeAndReadCheckout(
+        () => client.closeCheckoutAttempt(session, reviewed.requestId),
+        () => client.checkoutReceipt(session, reviewed),
+      ).catch(() => { throw new ServiceError(503); });
+      if (!outcome.verified) {
+       onRefresh();
+       return 'أُنهِيت المحاولة وتعذّر التحقق من الطلب. راجع طلباتك قبل شراء السلة مجددًا.';
+      }
+      if (outcome.receipt) return finishCheckout(client, session, reviewed, outcome.receipt.id, false, true);
+      onRefresh();
+     }
      throw error;
     }
    }
    return finishCheckout(client, session, reviewed, saved.id, true, reconcile);
-  }, 'تعذّر تأكيد الحجز. راجع المحاولة المحفوظة والعرض قبل المتابعة.');
+  }, 'تعذّر إتمام الطلب بالشروط الحالية. راجع السلة وطريقة الاستلام قبل التأكيد.');
  }
 
  return {

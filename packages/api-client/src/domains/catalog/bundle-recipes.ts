@@ -33,20 +33,19 @@ function publication(v:unknown,id:string):BundlePublication{
  return v as BundlePublication;
 }
 function publicBundle(v:unknown,store:number):PublicBundle{
- if(!record(v)||Object.keys(v).length!==4||!isNonNilUuid(v.id)||v.id!==v.id.toLowerCase()||!validName(v.name)||
-  !Number.isInteger(v.maxBundles)||Number(v.maxBundles)<1||Number(v.maxBundles)>2147483647||
+ if(!record(v)||Object.keys(v).length!==3||!isNonNilUuid(v.id)||v.id!==v.id.toLowerCase()||!validName(v.name)||
   !Array.isArray(v.components)||v.components.length<1||v.components.length>50)throw new ServiceError(503);
  let previous=0,currency='',total=0n;
  const components=v.components.map(c=>{
   if(!record(c)||Object.keys(c).length!==2||!Number.isInteger(c.quantity)||Number(c.quantity)<1||Number(c.quantity)>10000)throw new ServiceError(503);
   const offer=parseOffer(c.offer),quantity=Number(c.quantity);
-  if(offer.storeId!==store||offer.id<=previous||BigInt(quantity)*BigInt(Number(v.maxBundles))>BigInt(offer.stockQty)||
+  if(offer.storeId!==store||offer.id<=previous||
    (currency&&currency!==offer.currency))throw new ServiceError(503);
   previous=offer.id;currency=offer.currency;total+=BigInt(offer.priceMinor)*BigInt(quantity);
   return {quantity,offer};
  });
  if(total>BigInt(Number.MAX_SAFE_INTEGER))throw new ServiceError(503);
- return {id:v.id,name:v.name,maxBundles:Number(v.maxBundles),components};
+ return {id:v.id,name:v.name,components};
 }
 export function bundleRecipeOperations({api,headers,writeHeaders,bounded}:ClientContext){
  return {

@@ -66,12 +66,12 @@ export function DiscoveryBarcode({api,stores,onOpen,onOpenMeasured,busy}:{
    <Body emphasis="strong">{offer.title}</Body>
    <Body>{stores.find(store=>store.id===offer.storeId)?.name??'متجر '+offer.storeId} · {offer.unit} · {formatMoney(offer.priceMinor,offer.currency)}</Body>
    {lowest.has(offer.id)?<Body color="success">أقل سعر في هذه الصفحة للوحدة والعملة نفسيهما</Body>:null}
-   {requested!==null&&requested<=offer.stockQty?<>
+   {requested!==null?<>
     <Body>تكلفة الكمية · {formatMoney(BigInt(offer.priceMinor)*BigInt(requested),offer.currency)}</Body>
     {currency===offer.currency&&budgetMinor!==null?<Body color="muted">
      {BigInt(offer.priceMinor)*BigInt(requested)<=BigInt(budgetMinor)?'ضمن الميزانية':'تتجاوز الميزانية'}
     </Body>:null}
-   </>:requested!==null?<Body color="warning">الكمية المطلوبة تتجاوز المتاح المعلن.</Body>:null}
+   </>:null}
    <Button variant="secondary" disabled={busy||requested===null} onPress={()=>onOpen(offer.storeId,search?.code,requested??undefined)}>فتح المتجر</Button>
   </Stack>)}
   {rows?.length===24&&search?<Button variant="ghost" onPress={()=>{const last=rows[23];if(last)setSearch({code:search.code,after:last.id});}}>العروض التالية</Button>:null}

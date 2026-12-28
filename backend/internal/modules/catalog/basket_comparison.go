@@ -57,20 +57,20 @@ func decodeBasketComparison(r *http.Request) (httpapi.BasketComparisonInput, boo
 }
 
 type basketComparisonSnapshot struct {
-	Source  []httpapi.PublicCatalogItem `json:"source"`
+	Source  []stockSnapshotOffer `json:"source"`
 	Matches []struct {
 		StoreID   int64  `json:"storeId"`
 		StoreName string `json:"storeName"`
 		Items     []struct {
-			SourceID int64                     `json:"sourceId"`
-			Offer    httpapi.PublicCatalogItem `json:"offer"`
+			SourceID int64              `json:"sourceId"`
+			Offer    stockSnapshotOffer `json:"offer"`
 		} `json:"items"`
 	} `json:"matches"`
 	NextAfter *int64 `json:"nextAfter"`
 }
 
 func compareBasketSnapshot(id, after int64, input httpapi.BasketComparisonInput, s basketComparisonSnapshot) (httpapi.BasketComparison, bool) {
-	out := httpapi.BasketComparison{Source: s.Source, Stores: []httpapi.BasketComparisonStore{}, NextAfter: s.NextAfter}
+	out := httpapi.BasketComparison{Source: publicOffers(s.Source), Stores: []httpapi.BasketComparisonStore{}, NextAfter: s.NextAfter}
 	if len(s.Source) != len(input.Items) || len(s.Matches) > 24 {
 		return out, false
 	}
@@ -78,7 +78,7 @@ func compareBasketSnapshot(id, after int64, input httpapi.BasketComparisonInput,
 	for _, line := range input.Items {
 		quantities[line.ItemId] = int64(line.Quantity)
 	}
-	source := map[int64]httpapi.PublicCatalogItem{}
+	source := map[int64]stockSnapshotOffer{}
 	for _, offer := range s.Source {
 		qty, ok := quantities[offer.Id]
 		if !ok || qty < 1 || offer.StoreId != id || int64(offer.StockQty) < qty || offer.PriceMinor < 0 || offer.PriceMinor > maxBudgetMinor/qty {
@@ -127,7 +127,7 @@ func compareBasketSnapshot(id, after int64, input httpapi.BasketComparisonInput,
 				continue
 			}
 			store.SubtotalMinor += amount
-			store.Items = append(store.Items, httpapi.BasketComparisonItem{SourceItemId: item.SourceID, Offer: offer})
+			store.Items = append(store.Items, httpapi.BasketComparisonItem{SourceItemId: item.SourceID, Offer: offer.public()})
 		}
 		if available {
 			out.Stores = append(out.Stores, store)

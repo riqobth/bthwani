@@ -9,15 +9,15 @@ import (
 )
 
 type basketReviewSnapshot struct {
-	Source       []httpapi.PublicCatalogItem `json:"source"`
-	Unidentified []int64                     `json:"unidentifiedSourceIds"`
+	Source       []stockSnapshotOffer `json:"source"`
+	Unidentified []int64              `json:"unidentifiedSourceIds"`
 	Matches      []struct {
 		StoreID   int64  `json:"storeId"`
 		StoreName string `json:"storeName"`
 		Items     []struct {
-			SourceID int64                      `json:"sourceId"`
-			Status   string                     `json:"status"`
-			Offer    *httpapi.PublicCatalogItem `json:"offer"`
+			SourceID int64               `json:"sourceId"`
+			Status   string              `json:"status"`
+			Offer    *stockSnapshotOffer `json:"offer"`
 		} `json:"items"`
 	} `json:"matches"`
 	NextAfter *int64 `json:"nextAfter"`
@@ -27,7 +27,7 @@ type basketReviewSnapshot struct {
 // complete quote. Delivery, discounts and checkout eligibility are not priced.
 func reviewBasket(id, after int64, input httpapi.BasketComparisonInput, snapshot basketReviewSnapshot) (httpapi.BasketReview, int) {
 	out := httpapi.BasketReview{
-		Source: snapshot.Source, UnidentifiedSourceIds: snapshot.Unidentified,
+		Source: publicOffers(snapshot.Source), UnidentifiedSourceIds: snapshot.Unidentified,
 		Stores: []httpapi.BasketReviewStore{}, NextAfter: snapshot.NextAfter,
 	}
 	if snapshot.Unidentified == nil || snapshot.Matches == nil || len(snapshot.Matches) > 24 {
@@ -84,7 +84,8 @@ func reviewBasket(id, after int64, input httpapi.BasketComparisonInput, snapshot
 					return out, 503
 				}
 				targets[offer.Id] = true
-				line.Offer = offer
+				public := offer.public()
+				line.Offer = &public
 				switch {
 				case offer.Unit != original.Unit || offer.Currency != out.Currency:
 					line.Status = httpapi.BasketReviewLineStatusIncompatible

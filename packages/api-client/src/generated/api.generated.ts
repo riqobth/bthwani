@@ -7291,7 +7291,7 @@ export interface components {
             available: boolean;
             revision: string;
         };
-        /** @description A published Store offer in its original sale unit. Variable offers retain their measurement basis and availability. */
+        /** @description A published Store offer in its original sale unit. Variable offers retain their measurement basis. */
         DiscoveryOffer: components["schemas"]["PublicCatalogItem"] | components["schemas"]["VariableOffer"];
         PublicCatalogItem: {
             /** Format: int64 */
@@ -7303,11 +7303,6 @@ export interface components {
             /** Format: int64 */
             priceMinor: number;
             currency: string;
-            /** Format: int32 */
-            stockQty: number;
-            /** Format: int32 */
-            centralStockQty?: number;
-            pickupStock?: components["schemas"]["PublicPickupStock"][];
             comparisonPrice?: {
                 /** @enum {string} */
                 kind: "mass" | "volume" | "length";
@@ -7321,6 +7316,10 @@ export interface components {
             productTitle?: string;
             /** @description The shared variant's label on related-offer reads. */
             optionLabel?: string;
+            /** @description The central location can be selected for pickup when the Store enables pickup. */
+            centralPickup: boolean;
+            /** @description Pickup locations currently selectable for this offer. */
+            pickupBranchIds: string[];
         };
         OrderItemInput: {
             /** Format: int64 */
@@ -8068,12 +8067,6 @@ export interface components {
             revision: string;
             branches: components["schemas"]["StockBranchBalance"][];
             lastTransfer: components["schemas"]["StockTransferReceipt"] | null;
-        };
-        PublicPickupStock: {
-            /** Format: uuid */
-            branchId: string;
-            /** Format: int32 */
-            stockQty: number;
         };
         AfterDeliveryReview: {
             /** Format: int64 */
@@ -11409,16 +11402,10 @@ export interface components {
             rateMinor: number;
             currency: string;
             revision: string;
-            /** Format: int32 */
-            availableBase: number;
-            /** Format: int32 */
-            centralAvailableBase: number;
-            pickupStock: {
-                /** Format: uuid */
-                branchId: string;
-                /** Format: int32 */
-                availableBase: number;
-            }[];
+            /** @description The central location can be selected for pickup when the Store enables pickup. */
+            centralPickup: boolean;
+            /** @description Pickup locations currently selectable for this offer. */
+            pickupBranchIds: string[];
         };
         OwnerVariableOffer: {
             /** Format: int64 */
@@ -30741,20 +30728,8 @@ export interface operations {
                         name: string;
                         components: {
                             quantity: number;
-                            offer: {
-                                /** Format: int64 */
-                                id: number;
-                                /** Format: int64 */
-                                storeId: number;
-                                title: string;
-                                unit: string;
-                                /** Format: int64 */
-                                priceMinor: number;
-                                currency: string;
-                                stockQty: number;
-                            };
+                            offer: components["schemas"]["PublicCatalogItem"];
                         }[];
-                        maxBundles: number;
                     }[];
                 };
             };

@@ -35,7 +35,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Store offers',()=>{pm.response.to.have.status(200); const rows=pm.response.json(); pm.expect(rows.length).to.be.above(0); const o=rows[0]; pm.collectionVariables.set('item',o.id); pm.collectionVariables.set('title',o.title); pm.collectionVariables.set('stock',o.stockQty); pm.collectionVariables.set('price',o.priceMinor);});"
+              "pm.test('Store offers',()=>{pm.response.to.have.status(200); const rows=pm.response.json(); pm.expect(rows.length).to.be.above(0); const o=rows[0]; pm.collectionVariables.set('item',o.id); pm.collectionVariables.set('title',o.title); pm.expect(o).not.to.have.property('stockQty');pm.expect(o).not.to.have.property('pickupStock');pm.expect(o.centralPickup).to.be.a('boolean');pm.expect(o.pickupBranchIds).to.be.an('array'); pm.collectionVariables.set('price',o.priceMinor);});"
             ]
           }
         }
@@ -53,7 +53,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Lookup agrees with Store',()=>{pm.response.to.have.status(200);const o=pm.response.json()[0];pm.expect(String(o.id)).to.eql(String(pm.collectionVariables.get('item')));pm.expect(String(o.stockQty)).to.eql(String(pm.collectionVariables.get('stock')));pm.expect(String(o.priceMinor)).to.eql(String(pm.collectionVariables.get('price')));});"
+              "pm.test('Lookup agrees with Store',()=>{pm.response.to.have.status(200);const o=pm.response.json()[0];pm.expect(String(o.id)).to.eql(String(pm.collectionVariables.get('item')));pm.expect(o).not.to.have.property('stockQty');pm.expect(o).not.to.have.property('pickupStock');pm.expect(String(o.priceMinor)).to.eql(String(pm.collectionVariables.get('price')));});"
             ]
           }
         }
@@ -71,7 +71,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Discovery matches Store offer',()=>{pm.response.to.have.status(200); const o=pm.response.json().find(x=>String(x.id)===String(pm.collectionVariables.get('item')));pm.expect(o).to.exist;pm.expect(String(o.stockQty)).to.eql(String(pm.collectionVariables.get('stock')));pm.expect(String(o.priceMinor)).to.eql(String(pm.collectionVariables.get('price')));});"
+              "pm.test('Discovery matches Store offer',()=>{pm.response.to.have.status(200); const o=pm.response.json().find(x=>String(x.id)===String(pm.collectionVariables.get('item')));pm.expect(o).to.exist;pm.expect(o).not.to.have.property('stockQty');pm.expect(o).not.to.have.property('pickupStock');pm.expect(String(o.priceMinor)).to.eql(String(pm.collectionVariables.get('price')));});"
             ]
           }
         }

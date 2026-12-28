@@ -44,8 +44,8 @@ import {router} from 'expo-router';
 // Enatega CartItem uses a quantity-change scale response. Adapt the same
 // interaction to the authoritative reviewed total with no timeout, no change
 // to its text/amount, and system reduced-motion support.
-export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQuantity,initialMeasuredItem,api,session,scope,store,offers,cartOffers,complete,onNextPage,onRequestAll,cart,review,busy,locked,canCheckout,signedIn,savedAddresses,onRefreshSavedAddresses,onChange,onEdit,onReview,onRemove,onClear,onApplyBudget,onCheckout,onMeasuredCheckout,onMeasuredRecovery,onAddBundle,favoriteControl,ratingControl,onBack,backLabel,onRefresh,refreshDisabled}:{
- sharedId?:number;sharedCampaignId?:number;initialQuery?:string;initialQuantity?:number;initialMeasuredItem?:number;api:ReturnType<typeof productClient>;session?:Session;scope?:string;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];cartOffers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
+export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQuantity,initialMeasuredItem,api,session,scope,store,offers,complete,onNextPage,onRequestAll,cart,review,busy,locked,canCheckout,signedIn,savedAddresses,onRefreshSavedAddresses,onChange,onEdit,onReview,onRemove,onClear,onApplyBudget,onCheckout,onMeasuredCheckout,onMeasuredRecovery,onAddBundle,favoriteControl,ratingControl,onBack,backLabel,onRefresh,refreshDisabled}:{
+ sharedId?:number;sharedCampaignId?:number;initialQuery?:string;initialQuantity?:number;initialMeasuredItem?:number;api:ReturnType<typeof productClient>;session?:Session;scope?:string;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
  onAddBundle:(bundle:PublicBundle)=>boolean;
  onRefreshSavedAddresses:()=>void;
  onMeasuredCheckout:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string)=>boolean;
@@ -153,7 +153,7 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
     {source==='failed'?<Button compact onPress={()=>{setSource(undefined);setSourceRetry(n=>n+1)}}>إعادة التحقق</Button>:null}
    </>}
   </Stack>:null}
-  <CartReview key={store.id} draft={checkoutDraft} api={api} session={session} scope={scope} review={review} offers={cartOffers} busy={busy} locked={locked} canCheckout={canCheckout} signedIn={signedIn} store={store} handoverMethod={availableMethod} onHandoverMethodChange={setHandoverMethod} savedAddresses={savedAddresses} onRefreshSavedAddresses={onRefreshSavedAddresses} onRemove={onRemove} onClear={onClear} onApplyBudget={onApplyBudget}
+  <CartReview key={store.id} draft={checkoutDraft} api={api} session={session} scope={scope} review={review} busy={busy} locked={locked} canCheckout={canCheckout} signedIn={signedIn} store={store} handoverMethod={availableMethod} onHandoverMethodChange={setHandoverMethod} savedAddresses={savedAddresses} onRefreshSavedAddresses={onRefreshSavedAddresses} onRemove={onRemove} onClear={onClear} onApplyBudget={onApplyBudget}
    onCheckout={choice=>onCheckout({...choice,...(selectedSource===undefined?{}:{campaignId:selectedSource})})}/>
  </Stack>:null;
  const [searchFailed,setSearchFailed]=useState<{storeId:number;query:string}|null>(null);
@@ -339,14 +339,14 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
       {initialQuantity&&initialQuery===normalizedQuery&&currentSearch?(()=>{
        const line=cart[item.id];
        const existing=line?draftQuantity(line):0;
-       const canAdd=existing!==null&&existing+initialQuantity<=Math.min(item.stockQty,10000)&&
+       const canAdd=existing!==null&&existing+initialQuantity<=10000&&
         (!line?review.lines.length<50:sameOffer(line,item)&&!review.errors[item.id]);
        return <Stack gap="xs">
         <Body color="muted">الكمية التي قارنتها · {initialQuantity}</Body>
         <Button variant="secondary" disabled={busy||locked||!canAdd} onPress={()=>{
          if(canAdd)onChange(item,initialQuantity);
         }}>إضافة الكمية المقارنة إلى السلة</Button>
-        {!canAdd?<Body color="warning">راجع كمية السلة والمتاح قبل الإضافة.</Body>:null}
+        {!canAdd?<Body color="warning">راجع كمية السلة قبل الإضافة.</Body>:null}
        </Stack>;
       })():null}
      </View>)}
@@ -428,16 +428,8 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
          <Body color="muted">{inspectedOffer.unit}</Body>
          <Body emphasis="strong" color="accent">{formatMoney(inspectedOffer.priceMinor,inspectedOffer.currency)}</Body>
          {inspectedOffer.comparisonPrice?<Body color="muted">{formatComparisonPrice(inspectedOffer.comparisonPrice,inspectedOffer.currency)}</Body>:null}
-         <Body color="muted">{inspectedOffer.pickupStock?.length?'أكبر كمية في موقع واحد':'المتاح'} {inspectedOffer.stockQty}</Body>
         </Stack>
        </Stack>
-       {inspectedOffer.pickupStock?.length?<Stack gap="xs" borderTopWidth={1} borderColor="border" padding="sm">
-        <Body emphasis="strong">التوفر في فروع الاستلام</Body>
-        {inspectedOffer.pickupStock.map(ps=>{
-         const branchName=store.pickupLocations?.find(l=>l.branchId===ps.branchId)?.name??ps.branchId;
-         return <Body key={ps.branchId} color="muted">{`${branchName}: ${ps.stockQty}`}</Body>;
-        })}
-       </Stack>:null}
        <Row gap="sm" flexWrap="wrap">
         <StoreShare key={inspectedOffer.id} storeId={store.id} itemId={inspectedOffer.id}/>
         <Button compact variant="secondary" disabled={!!session&&!!scope&&(!offerFavorites.saved||offerFavorites.isPending(inspectedOffer.id))}

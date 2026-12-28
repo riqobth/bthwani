@@ -78,17 +78,9 @@ CREATE FUNCTION catalog.public_image_visible(target_store bigint, target_item bi
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
- SELECT EXISTS(
-  SELECT FROM catalog.store_items i
-  JOIN merchants.published_stores store ON store.id=i.store_id
-  JOIN inventory.stock s ON s.id=i.stock_id
-  WHERE i.store_id=target_store AND i.id=target_item AND i.available AND
-   (s.available_qty>0 OR (store.pickup_enabled AND EXISTS(
-    SELECT FROM inventory.stock located
-    JOIN merchants.available_pickup_branches pub ON pub.store_id=located.branch_store_id AND pub.id=located.branch_id
-    WHERE located.parent_stock_id=s.id AND located.available_qty>0
-   )))
- );
+ SELECT EXISTS(SELECT FROM catalog.public_store_items
+  WHERE store_id=target_store AND id=target_item)
+  OR catalog.public_variable_offer(target_store,target_item) IS NOT NULL;
 $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION catalog.public_image_visible(target_store bigint, target_item bigint) FROM PUBLIC;
@@ -129,34 +121,47 @@ REVOKE ALL ON FUNCTION catalog.public_item_images_for(target_store bigint, items
 GRANT ALL ON FUNCTION catalog.public_item_images_for(target_store bigint, items bigint[]) TO scope_runtime;
 
 -- +goose StatementBegin
+CREATE FUNCTION catalog.write_variant_image(variant bigint, expected text, content_value bytea) RETURNS integer
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
+ DECLARE old_digest text; next_digest text;
+ BEGIN
+  IF expected IS NULL OR (expected<>'' AND expected !~ '^[0-9a-f]{64}$') OR content_value IS NULL
+   OR octet_length(content_value)>2097152 OR (octet_length(content_value)>0 AND
+   (octet_length(content_value)<16 OR substring(content_value FROM 1 FOR 3)<>decode('ffd8ff','hex')))
+  THEN RETURN 400; END IF;
+  PERFORM 1 FROM catalog.variants WHERE id=variant FOR UPDATE;
+  IF NOT FOUND THEN RETURN 404; END IF;
+  SELECT digest INTO old_digest FROM catalog.variant_images WHERE variant_id=variant;
+  old_digest:=coalesce(old_digest,'');
+  next_digest:=CASE WHEN octet_length(content_value)=0 THEN '' ELSE encode(sha256(content_value),'hex') END;
+  IF old_digest=next_digest THEN RETURN 200; END IF;
+  IF old_digest<>expected THEN RETURN 409; END IF;
+  INSERT INTO catalog.variant_images(variant_id,content,digest)
+  VALUES(variant,nullif(content_value,''::bytea),nullif(next_digest,''))
+  ON CONFLICT(variant_id) DO UPDATE SET content=excluded.content,digest=excluded.digest;
+  -- The callers use 201 to distinguish a change from an idempotent replay.
+  RETURN 201;
+ END;
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION catalog.write_variant_image(variant bigint, expected text, content_value bytea) FROM PUBLIC;
+
+-- +goose StatementBegin
 CREATE FUNCTION catalog.set_operator_variant_image(subject uuid, variant bigint, expected text, content_value bytea) RETURNS integer
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
-    AS $_$
-DECLARE old_digest text; next_digest text;
-BEGIN
- IF NOT catalog.is_operator(subject) THEN RETURN 403; END IF;
- IF expected IS NULL OR (expected<>'' AND expected !~ '^[0-9a-f]{64}$') OR content_value IS NULL
- OR octet_length(content_value)>2097152 OR (octet_length(content_value)>0 AND
- (octet_length(content_value)<16 OR substring(content_value FROM 1 FOR 3)<>decode('ffd8ff','hex'))) THEN RETURN 400; END IF;
- PERFORM p.id FROM catalog.products p JOIN catalog.variants v ON v.product_id=p.id
- WHERE v.id=variant AND p.scope_store_id IS NULL FOR UPDATE OF p;
- IF NOT FOUND THEN RETURN 404; END IF;
- PERFORM 1 FROM catalog.variants WHERE id=variant FOR UPDATE;
- SELECT digest INTO old_digest FROM catalog.variant_images WHERE variant_id=variant;
- old_digest:=coalesce(old_digest,'');
- next_digest:=CASE WHEN octet_length(content_value)=0 THEN '' ELSE encode(sha256(content_value),'hex') END;
- IF old_digest<>next_digest AND old_digest<>expected THEN RETURN 409; END IF;
- INSERT INTO catalog.variant_images(variant_id,content,digest)
- VALUES(variant,nullif(content_value,''::bytea),nullif(next_digest,''))
- ON CONFLICT(variant_id) DO UPDATE SET content=excluded.content,digest=excluded.digest;
- RETURN 200;
-END;
-$_$;
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
+ DECLARE result integer;
+ BEGIN
+  IF NOT catalog.is_operator(subject) THEN RETURN 403; END IF;
+  PERFORM p.id FROM catalog.products p JOIN catalog.variants v ON v.product_id=p.id
+  WHERE v.id=variant AND p.scope_store_id IS NULL FOR UPDATE OF p;
+  IF NOT FOUND THEN RETURN 404; END IF;
+  result:=catalog.write_variant_image(variant,expected,content_value);
+  RETURN CASE WHEN result=201 THEN 200 ELSE result END;
+ END;
+$$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION catalog.set_operator_variant_image(subject uuid, variant bigint, expected text, content_value bytea) FROM PUBLIC;
 GRANT ALL ON FUNCTION catalog.set_operator_variant_image(subject uuid, variant bigint, expected text, content_value bytea) TO scope_runtime;
-
 
 -- +goose StatementBegin
 CREATE FUNCTION catalog.set_private_item_image(subject uuid, target_store bigint, target_item bigint, expected text, content_value bytea, rights text, confirmed boolean) RETURNS integer
@@ -180,7 +185,7 @@ CREATE FUNCTION catalog.set_private_variant_image(subject uuid, target_store big
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $_$
-DECLARE product bigint; old_digest text; next_digest text;
+DECLARE product bigint; result integer; next_digest text;
 BEGIN
  PERFORM m.id FROM merchants.store_owners o JOIN merchants.merchants m ON m.id=o.merchant_id AND m.state='active'
  JOIN identity.identity_links l ON l.person_id=m.person_id
@@ -190,22 +195,13 @@ BEGIN
  IF rights IS NULL OR confirmed IS NULL OR (octet_length(content_value)=0 AND (rights<>'' OR confirmed))
  OR (octet_length(content_value)>0 AND
   (NOT confirmed OR char_length(rights) NOT BETWEEN 1 AND 240 OR rights<>btrim(rights) OR rights ~ '[[:cntrl:]]'))
- OR expected IS NULL OR (expected<>'' AND expected !~ '^[0-9a-f]{64}$') OR content_value IS NULL
- OR octet_length(content_value)>2097152 OR (octet_length(content_value)>0 AND
- (octet_length(content_value)<16 OR substring(content_value FROM 1 FOR 3)<>decode('ffd8ff','hex'))) THEN RETURN 400; END IF;
+ THEN RETURN 400; END IF;
  SELECT p.id INTO product FROM catalog.products p JOIN catalog.variants v ON v.product_id=p.id
  WHERE v.id=variant AND p.scope_store_id=target_store FOR UPDATE OF p;
  IF NOT FOUND THEN RETURN 404; END IF;
- PERFORM 1 FROM catalog.variants WHERE id=variant AND product_id=product FOR UPDATE;
- IF NOT FOUND THEN RETURN 404; END IF;
- SELECT digest INTO old_digest FROM catalog.variant_images WHERE variant_id=variant;
- old_digest:=coalesce(old_digest,'');
+ result:=catalog.write_variant_image(variant,expected,content_value);
+ IF result<>201 THEN RETURN result; END IF;
  next_digest:=CASE WHEN octet_length(content_value)=0 THEN '' ELSE encode(sha256(content_value),'hex') END;
- IF old_digest=next_digest THEN RETURN 200; END IF;
- IF old_digest<>expected THEN RETURN 409; END IF;
- INSERT INTO catalog.variant_images(variant_id,content,digest)
- VALUES(variant,nullif(content_value,''::bytea),nullif(next_digest,''))
- ON CONFLICT(variant_id) DO UPDATE SET content=excluded.content,digest=excluded.digest;
  INSERT INTO catalog.catalogue_events(product_id,actor,action,details)
  VALUES(product,subject,'private_variant_image',jsonb_build_object('variantId',variant,'digest',next_digest,'storeId',target_store,'rightsReference',rights,'rightsConfirmed',confirmed));
  RETURN 200;

@@ -38,7 +38,7 @@ export function StoreProductSearch({api,query,rows,failed,onChange,onRetry,onClo
          <ProductThumbnail key={images?.get(offer.id)??'placeholder'} uri={images?.get(offer.id)} title={offer.title}/>
          <Stack flex={1} gap="xs"><Body emphasis="strong">{offer.title}</Body>
          <Body color="accent">{formatMoney(offer.priceMinor,offer.currency)}</Body>
-         <Body size="caption" color="muted">{offer.unit} · المتاح {offer.stockQty}</Body>
+         <Body size="caption" color="muted">{offer.unit}</Body>
         </Stack></Row>
        </Pressable>)}
        {rows.length>limit?<Button variant="secondary" onPress={()=>setLimit(value=>value+24)}>عرض المزيد من النتائج</Button>:null}

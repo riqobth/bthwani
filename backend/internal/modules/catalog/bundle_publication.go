@@ -73,7 +73,7 @@ func (a Catalog) SetStoreBundlePublication(w http.ResponseWriter, r *http.Reques
 	httpapi.WriteJSON(w, 200, out)
 }
 
-type publicBundleOffer struct {
+type bundleStockSnapshotOffer struct {
 	ID       int64  `json:"id"`
 	StoreID  int64  `json:"storeId"`
 	Title    string `json:"title"`
@@ -82,17 +82,27 @@ type publicBundleOffer struct {
 	Currency string `json:"currency"`
 	Stock    int32  `json:"stockQty"`
 }
-type publicBundle struct {
+type bundleStockSnapshot struct {
 	ID         uuid.UUID `json:"id"`
 	Name       string    `json:"name"`
 	Max        int32     `json:"maxBundles"`
 	Components []struct {
-		Quantity int32             `json:"quantity"`
-		Offer    publicBundleOffer `json:"offer"`
+		Quantity int32                    `json:"quantity"`
+		Offer    bundleStockSnapshotOffer `json:"offer"`
 	} `json:"components"`
 }
 
-func validPublicBundle(v publicBundle, store int64) bool {
+type publicBundleComponent struct {
+	Quantity int32                     `json:"quantity"`
+	Offer    httpapi.PublicCatalogItem `json:"offer"`
+}
+type publicBundleResponse struct {
+	ID         uuid.UUID               `json:"id"`
+	Name       string                  `json:"name"`
+	Components []publicBundleComponent `json:"components"`
+}
+
+func validPublicBundle(v bundleStockSnapshot, store int64) bool {
 	if v.ID == uuid.Nil || v.Name == "" || !httpapi.ValidTextField(v.Name, 120) || v.Max < 1 || len(v.Components) < 1 || len(v.Components) > 50 {
 		return false
 	}
@@ -126,7 +136,7 @@ func (a Catalog) ListPublicStoreBundleRecipes(w http.ResponseWriter, r *http.Req
 	if !writeBundleStatus(w, raw, err) {
 		return
 	}
-	var out []publicBundle
+	var out []bundleStockSnapshot
 	if json.Unmarshal(raw, &out) != nil || out == nil || len(out) > 24 {
 		httpapi.WriteError(w, 503)
 		return
@@ -138,5 +148,17 @@ func (a Catalog) ListPublicStoreBundleRecipes(w http.ResponseWriter, r *http.Req
 		}
 		previous = v.ID
 	}
-	httpapi.WriteJSON(w, 200, out)
+	public := make([]publicBundleResponse, 0, len(out))
+	for _, bundle := range out {
+		response := publicBundleResponse{ID: bundle.ID, Name: bundle.Name, Components: make([]publicBundleComponent, 0, len(bundle.Components))}
+		for _, component := range bundle.Components {
+			offer := component.Offer
+			response.Components = append(response.Components, publicBundleComponent{Quantity: component.Quantity, Offer: httpapi.PublicCatalogItem{
+				Id: offer.ID, StoreId: offer.StoreID, Title: offer.Title, Unit: offer.Unit,
+				PriceMinor: offer.Price, Currency: offer.Currency, CentralPickup: offer.Stock > 0, PickupBranchIds: []uuid.UUID{},
+			}})
+		}
+		public = append(public, response)
+	}
+	httpapi.WriteJSON(w, 200, public)
 }

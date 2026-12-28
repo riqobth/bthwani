@@ -21,7 +21,7 @@ export function MeasuredReorderReview({order,line,client,busy,onClose}:{
    const rows=await client.publicVariableOffers(snapshot.storeId,snapshot.line.itemId-1);
    if(current!==generation.current)return;
    const offer=rows.find(row=>row.itemId===snapshot.line.itemId&&row.kind===snapshot.quantity?.kind);
-   verified.current=!!offer&&offer.availableBase>0;
+   verified.current=!!offer;
    setRead({state:'ready',offer});
   }catch{if(current===generation.current)setRead({state:'failed'})}
  },[client,snapshot]);
@@ -45,11 +45,10 @@ export function MeasuredReorderReview({order,line,client,busy,onClose}:{
    <Body color="muted">السعر السابق لكل 1000 {quantity.baseUnit} · {formatMoney(quantity.rateMinor,quantity.currency)}</Body>
    {read.state==='loading'?<Body role="status">جارٍ قراءة عرض القياس الحالي…</Body>:
     read.state==='failed'?<Body role="alert" color="warning">تعذّر تحديث عرض القياس.</Body>:
-    !offer||offer.availableBase<1?<Body role="status" color="muted">عرض القياس غير متاح حاليًا.</Body>:<>
+    !offer?<Body role="status" color="muted">عرض القياس غير متاح حاليًا.</Body>:<>
      <Body>الحالي · {offer.title}</Body>
      {offer.title!==snapshot.line.title?<Body color="warning">تغيّر اسم عرض القياس منذ الطلب السابق.</Body>:null}
      <Body>السعر الحالي لكل 1000 {offer.baseUnit} · {formatMoney(offer.rateMinor,offer.currency)}</Body>
-     <Body color="muted">أكبر رصيد متاح في مواقع الاستلام · {offer.availableBase} {offer.baseUnit}</Body>
      {changed?<Body color="warning">تغيّر سعر القياس أو العملة. راجع السعر الحالي قبل تحديد مقدار جديد.</Body>:null}
      <Body color="muted">اختر مقدارًا وموقع استلام جديدين في المتجر قبل تأكيد الطلب.</Body>
      <Button variant="primary" disabled={busy} onPress={()=>{

@@ -73,14 +73,14 @@ func writeDiscoveryOffers(w http.ResponseWriter, raw []byte, readErr error) {
 		}
 		switch {
 		case httpapi.ValidSafeID(identity.ID) && identity.ItemID == 0:
-			var item httpapi.PublicCatalogItem
-			if json.Unmarshal(row, &item) != nil || offer.FromPublicCatalogItem(item) != nil {
+			var item stockSnapshotOffer
+			if json.Unmarshal(row, &item) != nil || offer.FromPublicCatalogItem(item.public()) != nil {
 				httpapi.WriteError(w, 503)
 				return
 			}
 		case httpapi.ValidSafeID(identity.ItemID) && identity.ID == 0:
-			var item httpapi.VariableOffer
-			if json.Unmarshal(row, &item) != nil || offer.FromVariableOffer(item) != nil {
+			var item measuredStockSnapshot
+			if json.Unmarshal(row, &item) != nil || offer.FromVariableOffer(item.public()) != nil {
 				httpapi.WriteError(w, 503)
 				return
 			}

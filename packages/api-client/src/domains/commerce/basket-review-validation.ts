@@ -18,7 +18,7 @@ export function parseBasketReview(value:Review,id:number,input:Input):Review {
  let total=0n;
  for(const item of source){
   const qty=quantities.get(item.id);
-  if(!qty||item.storeId!==id||item.currency!==value.currency||item.stockQty<qty)return fail();
+  if(!qty||item.storeId!==id||item.currency!==value.currency)return fail();
   total+=BigInt(item.priceMinor)*BigInt(qty);
  }
  if(total!==BigInt(value.sourceSubtotalMinor))return fail();
@@ -42,12 +42,11 @@ export function parseBasketReview(value:Review,id:number,input:Input):Review {
    }
    if(!['matched','incompatible','insufficient'].includes(line.status)||!line.offer)return fail();
    const offer=parseOffer(line.offer);
-   if(offer.storeId!==store.storeId||targets.has(offer.id)||offer.stockQty<=0)return fail();
+   if(offer.storeId!==store.storeId||targets.has(offer.id))return fail();
    targets.add(offer.id);
-   const status=offer.unit!==original.unit||offer.currency!==value.currency?'incompatible':
-    offer.stockQty<qty?'insufficient':'matched';
-   if(line.status!==status)return fail();
-   if(status==='matched'){subtotal+=BigInt(offer.priceMinor)*BigInt(qty);matched++}
+   const compatible=offer.unit===original.unit&&offer.currency===value.currency;
+   if((!compatible&&line.status!=='incompatible')||(compatible&&line.status!=='matched'&&line.status!=='insufficient'))return fail();
+   if(line.status==='matched'){subtotal+=BigInt(offer.priceMinor)*BigInt(qty);matched++}
    return {...line,offer};
   });
   const known=matched?subtotal:null,complete=matched===source.length?subtotal:null;

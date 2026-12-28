@@ -34,7 +34,7 @@ export function basketComparisonOperations(context:ClientContext){
       let total=0n;
       for(const offer of source){
        const qty=quantities.get(offer.id);
-       if(!qty||offer.storeId!==id||offer.currency!==v.currency||offer.stockQty<qty)throw new ServiceError(503);
+       if(!qty||offer.storeId!==id||offer.currency!==v.currency)throw new ServiceError(503);
        total+=BigInt(offer.priceMinor)*BigInt(qty);
       }
       if(total!==BigInt(v.sourceSubtotalMinor))throw new ServiceError(503);
@@ -49,7 +49,7 @@ export function basketComparisonOperations(context:ClientContext){
        const items=store.items.map(item=>{
         const original=originals.get(item.sourceItemId),qty=quantities.get(item.sourceItemId),offer=parseOffer(item.offer);
         if(!original||!qty||seen.has(item.sourceItemId)||targets.has(offer.id)||offer.storeId!==store.storeId||
-         offer.unit!==original.unit||offer.currency!==v.currency||offer.stockQty<qty)throw new ServiceError(503);
+         offer.unit!==original.unit||offer.currency!==v.currency)throw new ServiceError(503);
         seen.add(item.sourceItemId);targets.add(offer.id);subtotal+=BigInt(offer.priceMinor)*BigInt(qty);
         return {...item,offer};
        });

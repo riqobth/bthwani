@@ -98,12 +98,11 @@ function ReorderReview({order,client,scope,book,busy,onClose}:Props&{onClose:()=
     <Body emphasis="strong">{row.line.title} × {row.line.quantity}</Body>
     <Body color="muted">السابق · {row.line.unit} · {formatMoney(row.line.unitPriceMinor,snapshot.currency)}</Body>
     {row.line.packMeasurement?<Body color="muted">{orderPackLabel(row.line.packMeasurement,row.line.quantity)}</Body>:null}
-    {row.offer?<Body>الحالي · {row.offer.title} · {row.offer.unit} · {formatMoney(row.offer.priceMinor,row.offer.currency)} · المتاح {row.offer.stockQty}</Body>:null}
+    {row.offer?<Body>الحالي · {row.offer.title} · {row.offer.unit} · {formatMoney(row.offer.priceMinor,row.offer.currency)}</Body>:null}
     {cart[row.line.itemId]?<Body color="muted">في سلتك الحالية {cart[row.line.itemId]?.raw}</Body>:null}
     {row.offer&&suggestReorderQuantity(row,cart)===0?<Body color="warning">لا يمكن إضافة المزيد من هذا الصنف إلى السلة الحالية. راجع الكمية أو تفاصيل الصنف في السلة.</Body>:null}
     {row.state==='changed'||row.termsChanged?<Body color="warning">تغيرت تفاصيل الصنف. راجع السعر والوحدة قبل الإضافة.</Body>:null}
-    {row.state==='unavailable'?<Body color="warning">الصنف غير متاح حاليًا.</Body>:
-     row.state==='quantity'?<Body color="warning">الكمية السابقة تتجاوز المتاح. راجع الكمية المقترحة.</Body>:null}
+    {row.state==='unavailable'?<Body color="warning">الصنف غير متاح حاليًا.</Body>:null}
     {row.offer&&row.state!=='unavailable'?<>
      <Field label={'كمية الإضافة · '+row.line.title} aria-label={'كمية الإضافة · '+row.line.title}
       keyboardType="numeric" value={quantities.get(row.line.itemId)??''} disabled={busy||suggestReorderQuantity(row,cart)===0}

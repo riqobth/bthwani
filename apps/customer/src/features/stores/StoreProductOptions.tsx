@@ -50,12 +50,12 @@ export function StoreProductOptions({api,storeId,anchor,cart,busy,locked,selecti
    const line=cart[offer.id],quantity=line?draftQuantity(line):0;
    const changed=!!line&&!sameOffer(line,offer);
    const limit=!line&&Object.keys(cart).length>=50;
-   const disabled=busy||locked||status!=='ready'||quantity===null||quantity>=Math.min(offer.stockQty,10000)||changed||limit;
+   const disabled=busy||locked||status!=='ready'||quantity===null||quantity>=10000||changed||limit;
    const price=<Body key="price" color="accent" background="tint" radius="control" padding="xs">{formatMoney(offer.priceMinor,offer.currency)}</Body>;
    const description=<View key="description" style={{flex:1,minWidth:selectionSheet?64:110,flexBasis:selectionSheet?0:150}}><Stack gap="xs">
     {grouped||selectionSheet?<Body emphasis="strong">{offer.optionLabel??offer.title}</Body>:null}
     {!selectionSheet?price:null}
-    <Body size="caption" color="muted">{offer.unit} · المتاح {offer.stockQty}</Body>
+    <Body size="caption" color="muted">{offer.unit}</Body>
     {changed&&line?<Body color="warning">تغير العرض المحفوظ. السابق {line.expected.title} · {line.expected.unit} · {formatMoney(line.expected.priceMinor,line.expected.currency)}</Body>:null}
    </Stack></View>;
    const actions=<Stack key="actions" gap="xs">

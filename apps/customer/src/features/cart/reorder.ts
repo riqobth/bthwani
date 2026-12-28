@@ -1,7 +1,7 @@
 import {parseIntegerInput,type Offer,type Order} from '@bthwani/api-client';
 import {draftQuantity,editLine,sameOffer,type Cart} from './cart';
 
-export type ReorderRow={line:Order['items'][number];offer?:Offer;state:'available'|'changed'|'unavailable'|'quantity';termsChanged?:boolean};
+export type ReorderRow={line:Order['items'][number];offer?:Offer;state:'available'|'changed'|'unavailable';termsChanged?:boolean};
 export function suggestReorderQuantity(row:ReorderRow,cart:Cart){
  const offer=row.offer;
  if(!offer)return 0;
@@ -9,16 +9,15 @@ export function suggestReorderQuantity(row:ReorderRow,cart:Cart){
  if(current&&!sameOffer(current,offer))return 0;
  const quantity=current?draftQuantity(current):0;
  if(quantity===null)return 0;
- return Math.max(0,Math.min(row.line.quantity,Math.min(10000,offer.stockQty)-quantity));
+ return Math.max(0,Math.min(row.line.quantity,10000-quantity));
 }
 export function reorderRows(order:Order,offers:Offer[]):ReorderRow[]{
  const byId=new Map(offers.filter(o=>o.storeId===order.storeId).map(o=>[o.id,o]));
  return order.items.map(line=>{
   if(line.measuredQuantity)return {line,state:'unavailable'};
   const offer=byId.get(line.itemId);
-  if(!offer||offer.stockQty<1)return {line,state:'unavailable'};
+  if(!offer)return {line,state:'unavailable'};
   const changed=line.title!==offer.title||line.unit!==offer.unit||line.unitPriceMinor!==offer.priceMinor||order.currency!==offer.currency;
-  if(line.quantity>offer.stockQty)return {line,offer,state:'quantity',termsChanged:changed};
   return {line,offer,state:changed?'changed':'available'};
  });
 }
@@ -37,7 +36,7 @@ export function mergeReorder(cart:Cart,rows:ReorderRow[],selected:ReadonlySet<nu
   const current=next[offer.id];
   if(current&&!sameOffer(current,offer))return null;
   const quantity=current?draftQuantity(current):0;
-  if(quantity===null||quantity+requested>Math.min(10000,offer.stockQty))return null;
+  if(quantity===null||quantity+requested>10000)return null;
   if(Object.values(next).some(line=>line.expected.currency!==offer.currency))return null;
   next=editLine(next,offer,String(quantity+requested));
  }

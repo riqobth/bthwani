@@ -19,7 +19,7 @@ func (a Catalog) SearchDiscoveryBarcode(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	raw, err := a.queries.DiscoveryBarcodeOffers(r.Context(), queries.DiscoveryBarcodeOffersParams{Code: params.Gtin, AfterID: after})
-	var offers []httpapi.PublicCatalogItem
+	var offers []stockSnapshotOffer
 	if err != nil || json.Unmarshal(raw, &offers) != nil || offers == nil || len(offers) > 24 {
 		httpapi.WriteError(w, 503)
 		return
@@ -31,5 +31,5 @@ func (a Catalog) SearchDiscoveryBarcode(w http.ResponseWriter, r *http.Request, 
 		}
 		after = offer.Id
 	}
-	httpapi.WriteJSON(w, 200, offers)
+	httpapi.WriteJSON(w, 200, publicOffers(offers))
 }

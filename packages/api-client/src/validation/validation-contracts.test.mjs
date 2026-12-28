@@ -25,9 +25,37 @@ const { parseReturnPaymentEvidence } = await import("../domains/finance/finance-
 const { parseCatalogueImportJob } = await import("../domains/catalog/catalogue-operations.ts");
 const { validPurchaseCancellationInput } = await import("../domains/inventory/inventory-purchases-validation.ts");
 
+const { parseOffer } = await import("../domains/catalog/catalog-validation.ts");
+const { parseVariableOffer, reviewedMeasurement } = await import("../domains/catalog/measured-quantity.ts");
+
 const invalid = fn => assert.throws(fn, error => error instanceof ServiceError && error.status === 503);
 const area = { cityId: 1, countryCode: "YE", cityName: "مدينة", serviceAreaId: 2, serviceAreaName: "منطقة" };
 const split = { walletMinor: 30, cashMinor: 70, currency: "YER", state: "wallet_held" };
+
+test("public offers accept pickup identities and reject stock balances", () => {
+  const branch = "00000000-0000-4000-8000-000000000001";
+  const offer = { id: 1, storeId: 2, title: "Tea", unit: "piece", priceMinor: 100, currency: "YER",
+    centralPickup: false, pickupBranchIds: [branch] };
+  assert.deepEqual(parseOffer(offer), offer);
+  invalid(() => parseOffer({ ...offer, stockQty: 7 }));
+  invalid(() => parseOffer({ ...offer, pickupBranchIds: [branch, branch] }));
+  invalid(() => parseOffer({ ...offer, centralPickup: undefined }));
+});
+
+test("measured offers price the requested amount without exposing a stock balance", () => {
+  const branch = "00000000-0000-4000-8000-000000000001";
+  const offer = { storeId: 2, itemId: 1, title: "Rice", kind: "mass", baseUnit: "غ", basisBase: 1000,
+    rateMinor: 200, currency: "YER", revision: "1", centralPickup: false, pickupBranchIds: [branch] };
+  assert.deepEqual(parseVariableOffer(offer, 2), offer);
+  invalid(() => parseVariableOffer({ ...offer, availableBase: 5000 }, 2));
+  assert.equal(reviewedMeasurement(offer, 1000), null);
+  assert.equal(reviewedMeasurement(offer, 1000, branch)?.amountMinor, 200);
+  assert.equal(reviewedMeasurement(offer, 1001, branch), null);
+  const owner = { storeId: 2, itemId: 1, title: "Rice", kind: "mass", baseUnit: "غ", basisBase: 1000,
+    rateMinor: 200, currency: "YER", revision: "1", availableBase: 5000, centralAvailableBase: 5000,
+    pickupStock: [], stockId: branch, available: true };
+  assert.deepEqual(parseVariableOffer(owner, 2, true), owner);
+});
 
 test("purchase cancellation validates the same bounded input used by the API and recovery", () => {
   const input = {

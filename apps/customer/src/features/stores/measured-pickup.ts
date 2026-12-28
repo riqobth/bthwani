@@ -8,8 +8,8 @@ export function centralMeasuredPickup(store:PublishedStore):MeasuredPickup{
  return {type:'central',name:store.name,city:store.city,address:store.address};
 }
 export function defaultMeasuredPickup(store:PublishedStore,offer:VariableOffer):MeasuredPickup|undefined{
- if(offer.centralAvailableBase>0)return centralMeasuredPickup(store);
- const branches=(store.pickupLocations??[]).filter(location=>offer.pickupStock.some(s=>s.branchId===location.branchId));
+ if(offer.centralPickup)return centralMeasuredPickup(store);
+ const branches=(store.pickupLocations??[]).filter(location=>offer.pickupBranchIds.includes(location.branchId));
  const only=branches[0];
  return branches.length===1&&only?{type:'branch',location:only}:undefined;
 }

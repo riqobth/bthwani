@@ -3,14 +3,14 @@ import type {BudgetQuantities} from '../cart/budget-plan';
 // Store and cart composition adapted from Delivery Plus's ScreenHeader,
 // Card, QuantityStepper and CartScreen patterns. BTHWANI retains its exact
 // quantity drafts, offer review and server-owned checkout protocol.
-import { formatMoney,parseCoordinatePairInput,parseMoneyInput,validDraftText,type CustomerAddress,type DeliveryDestinationInput,type DeliverySource,type HandoverMethod,type Offer,type OrderQualification,type PickupSelection,type PublishedStore,type Session,type productClient } from '@bthwani/api-client';
+import { formatMoney,parseCoordinatePairInput,parseMoneyInput,validDraftText,type CustomerAddress,type DeliveryDestinationInput,type DeliverySource,type HandoverMethod,type OrderQualification,type PickupSelection,type PublishedStore,type Session,type productClient } from '@bthwani/api-client';
 import { motion } from '@bthwani/design-system';
 import { Body,Button,Field,Row,SectionTitle,Stack } from '@bthwani/ui/components';
 import { AddressLocation } from '@bthwani/ui/address-location';
 import { useContext,useEffect,useMemo,useRef,useState } from 'react';
 import { AccessibilityInfo,Animated,Platform } from 'react-native';
 
-import { type reviewCart,shortageAtLocation } from '../cart/cart';
+import { type reviewCart } from '../cart/cart';
 import { acceptsOrders } from "../discovery/stores/store-search";
 import {storeFulfillment} from "@bthwani/api-client";
 import { CouponPreview,type AppliedCouponPreview } from '@bthwani/ui/coupon-preview';
@@ -91,9 +91,9 @@ export function useCartReviewDraft(store:PublishedStore){
   pickupSelection,setPickupSelection,couponState,setCouponState,confirmedCash,setConfirmedCash,walletInput,setWalletInput,cashSelection,setCashSelection};
 }
 
-export function CartReview({api,session,scope,review,offers,busy,locked,canCheckout,signedIn,store,draft,handoverMethod,onHandoverMethodChange:setHandoverMethod,savedAddresses,onRefreshSavedAddresses,onRemove,onClear,onApplyBudget,onCheckout}:{
+export function CartReview({api,session,scope,review,busy,locked,canCheckout,signedIn,store,draft,handoverMethod,onHandoverMethodChange:setHandoverMethod,savedAddresses,onRefreshSavedAddresses,onRemove,onClear,onApplyBudget,onCheckout}:{
  draft:ReturnType<typeof useCartReviewDraft>;
- api?:ReturnType<typeof productClient>;session?:Session;scope?:string;review:Review;offers:Offer[];busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;store:PublishedStore;handoverMethod:HandoverMethod;onHandoverMethodChange:(method:HandoverMethod)=>void;savedAddresses:CustomerAddress[];onRefreshSavedAddresses:()=>void;onRemove:(id:number)=>void;onClear:()=>void;onApplyBudget:(quantities:BudgetQuantities,budget:number)=>boolean;onCheckout:(choice:CheckoutChoice)=>void;
+ api?:ReturnType<typeof productClient>;session?:Session;scope?:string;review:Review;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;store:PublishedStore;handoverMethod:HandoverMethod;onHandoverMethodChange:(method:HandoverMethod)=>void;savedAddresses:CustomerAddress[];onRefreshSavedAddresses:()=>void;onRemove:(id:number)=>void;onClear:()=>void;onApplyBudget:(quantities:BudgetQuantities,budget:number)=>boolean;onCheckout:(choice:CheckoutChoice)=>void;
 }){
  const [confirmClear,setConfirmClear]=useState(false);
  const fulfillment=storeFulfillment(store);
@@ -168,7 +168,6 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
  const branches=store.pickupLocations??[];
  const stalePickup=effectiveMethod==='pickup'&&pickupSelection!==undefined&&
   !branches.some(location=>location.branchId===pickupSelection.branchId&&location.revision===pickupSelection.revision);
- const locationShort=review.valid&&shortageAtLocation(review.items,offers,effectiveMethod==='pickup'?pickupSelection?.branchId:undefined);
  const pinDraft=selectedPin&&selectedPin.scope===scope&&selectedPin.areaId===effectiveAreaId&&selectedPin.address===trimmedAddress?selectedPin:undefined;
  const pinPair=pinDraft?parseCoordinatePairInput(pinDraft.latitude,pinDraft.longitude):'invalid';
  const pin=pinPair!=='invalid'&&pinPair.lat!==null&&pinPair.lng!==null?{latitude:pinPair.lat,longitude:pinPair.lng}:undefined;
@@ -211,7 +210,7 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
   (needsCashConfirmation&&!cashConfirmed));
  const checkoutChoice:CheckoutChoice={...baseCheckout,...(needsCashConfirmation&&cashConfirmed?{riskConfirmed:true}:{})};
  const setInvoiceFooter=useContext(InvoiceFooterContext);
- const checkoutDisabled=busy||locked||!canCheckout||!review.valid||!canOrder||pickupBlocked||stalePickup||locationShort||eligibilityBlocked||riskBlocked||destinationReviewBlocks(locationReview,locationKey)||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress));
+ const checkoutDisabled=busy||locked||!canCheckout||!review.valid||!canOrder||pickupBlocked||stalePickup||eligibilityBlocked||riskBlocked||destinationReviewBlocks(locationReview,locationKey)||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress));
  const submitRef=useRef(()=>{});
  submitRef.current=()=>onCheckout(checkoutChoice);
  const submit=useMemo(()=>()=>submitRef.current(),[]);
@@ -383,7 +382,6 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
        <Button compact variant="secondary" disabled={busy||locked||!review.valid||!deliveryValid||staleAddress} onPress={()=>setConfirmedCash(confirmationKey)}>أؤكد تفاصيل الطلب النقدي</Button>}
      </>:null}
    </Stack>:null}
-   {locationShort&&!stalePickup?<Body role="alert" color="warning">{effectiveMethod==='pickup'&&pickupSelection?'رصيد هذا الفرع لا يكفي لجميع الأصناف. اختر موقعًا آخر أو عدّل السلة.':'الرصيد المركزي لا يكفي لجميع الأصناف. اختر فرع استلام أو عدّل السلة.'}</Body>:null}
    {signedIn?(!setInvoiceFooter?<Button variant="primary" disabled={checkoutDisabled} onPress={submit}>تأكيد الطلب</Button>:null):<Body>سجّل الدخول لإتمام الطلب.</Body>}
   </Stack>
   {confirmClear?<Stack padding="md" radius="control" background="dangerSurface" gap="sm">

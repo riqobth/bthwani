@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Verify generated Go and TypeScript OpenAPI bindings match openapi.json."""
 import os
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -26,7 +27,54 @@ def resolve(env_names, fallback, cmd_name):
     raise SystemExit(f"Missing {cmd_name}; set {env_names[0]} or add it to PATH.")
 
 
+PUBLIC_STOCK_FIELDS = {
+    "stockQty", "centralStockQty", "pickupStock", "availableBase",
+    "centralAvailableBase", "maxBundles", "stockAttention", "stockId",
+}
+
+
+def public_stock_fields(schema, schemas, path=(), visited=frozenset()):
+    """Find Store-only stock fields in a public response, including referenced schemas."""
+    if not isinstance(schema, dict):
+        return
+    reference = schema.get("$ref", "")
+    if reference.startswith("#/components/schemas/"):
+        name = reference.rsplit("/", 1)[-1]
+        if name not in visited and name in schemas:
+            yield from public_stock_fields(schemas[name], schemas, path, visited | {name})
+    for name, child in schema.get("properties", {}).items():
+        if name in PUBLIC_STOCK_FIELDS:
+            yield ".".join((*path, name))
+        yield from public_stock_fields(child, schemas, (*path, name), visited)
+    if "items" in schema:
+        yield from public_stock_fields(schema["items"], schemas, (*path, "[]"), visited)
+    for composition in ("oneOf", "anyOf", "allOf"):
+        for child in schema.get(composition, []):
+            yield from public_stock_fields(child, schemas, path, visited)
+
+
+def check_public_stock_contracts():
+    spec = json.loads(SPEC.read_text())
+    schemas = spec["components"]["schemas"]
+    violations = []
+    for path, operations in spec["paths"].items():
+        if not path.startswith("/public/"):
+            continue
+        for method, operation in operations.items():
+            if not isinstance(operation, dict):
+                continue
+            for status, response in operation.get("responses", {}).items():
+                if not status.startswith("2"):
+                    continue
+                for media in response.get("content", {}).values():
+                    for field in public_stock_fields(media.get("schema", {}), schemas):
+                        violations.append(f"{method.upper()} {path} {field}")
+    if violations:
+        raise SystemExit("Store stock fields in public responses: " + ", ".join(violations))
+
+
 def main():
+    check_public_stock_contracts()
     oapi = resolve(("OAPI", "BTHWANI_OAPI"), TOOLCHAIN / "oapi-codegen-2.9.0/oapi-codegen", "oapi-codegen")
     ts_openapi = resolve(
         ("TS_OPENAPI", "BTHWANI_TS_OPENAPI"),

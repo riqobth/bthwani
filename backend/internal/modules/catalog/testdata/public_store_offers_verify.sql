@@ -52,4 +52,31 @@ BEGIN
  END IF;
 END;
 $test$;
+-- Image visibility follows the same saleable stock projection as the offer.
+SET LOCAL session_replication_role=replica;
+UPDATE inventory.stock SET available_qty=5 WHERE id='00000000-0000-4000-8000-000000902006';
+INSERT INTO inventory.stock_lot_balances(stock_id,lot_id,quantity)
+ VALUES ('00000000-0000-4000-8000-000000902006','00000000-0000-4000-8000-000000902008',5);
+SET LOCAL session_replication_role=origin;
+DO $test$
+BEGIN
+ IF catalog.public_image_visible(902002,902002) OR
+    EXISTS(SELECT FROM catalog.public_store_items WHERE id=902002) THEN
+  RAISE EXCEPTION 'Expired stock exposes an offer image';
+ END IF;
+END;
+$test$;
+SET LOCAL session_replication_role=replica;
+UPDATE inventory.stock_lot_balances SET quantity=0
+ WHERE stock_id='00000000-0000-4000-8000-000000902006' AND lot_id='00000000-0000-4000-8000-000000902008';
+INSERT INTO inventory.stock_lot_balances(stock_id,lot_id,quantity)
+ VALUES ('00000000-0000-4000-8000-000000902006','00000000-0000-4000-8000-000000902009',5);
+SET LOCAL session_replication_role=origin;
+DO $test$
+BEGIN
+ IF NOT catalog.public_image_visible(902002,902002) THEN
+  RAISE EXCEPTION 'Saleable stock does not expose its offer image';
+ END IF;
+END;
+$test$;
 ROLLBACK;

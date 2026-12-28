@@ -2,7 +2,7 @@ import {discoveryOfferDetails} from './discovery-offer';
 import {ProductThumbnail,useSearchProductImages} from './SearchProductImages';
 import {useRef,useState} from 'react';
 import {type DiscoveryOffer,type PublishedStore,type productClient} from '@bthwani/api-client';
-import {Badge,Banner,Body,Button,Card,EmptyState,ItemTitle,Row,Stack} from '@bthwani/ui/components';
+import {Banner,Body,Button,Card,EmptyState,ItemTitle,Row,Stack} from '@bthwani/ui/components';
 import {useDesignTheme} from '@bthwani/ui/theme';
 import Feather from '@expo/vector-icons/Feather';
 import {router} from 'expo-router';
@@ -93,7 +93,6 @@ export function DiscoveryProductSearch({api,search,stores,busy,onOpen}:{
       <Body emphasis="strong">{details.price}</Body>
      </Row>
      <Row alignItems="center" gap="xs" flexWrap="wrap">
-      <Badge tone="success">{details.availability}</Badge>
       <Button compact variant="tonal" aria-label={`عرض تفاصيل ${item.title}`} disabled={busy}
        onPress={()=>onOpen(item.storeId,details.id,details.measured)}>عرض التفاصيل</Button>
      </Row>

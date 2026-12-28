@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	catalogqueries "github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
+	"github.com/riqobth/bthwani/backend/internal/modules/inventory"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -33,22 +34,14 @@ func decodeUpdateCatalogItem(body io.Reader) (httpapi.UpdateCatalogItemInput, in
 	return httpapi.UpdateCatalogItemInput{PriceMinor: price, Currency: currency, Available: available, Revision: revStr}, rev, true
 }
 
-// StockAttention reports the catalogue's existing stock review condition.
-func StockAttention(available bool, stockQty int32) *httpapi.CatalogItemStockAttention {
-	var attention *httpapi.CatalogItemStockAttention
-	if available && stockQty <= 3 {
-		value := httpapi.CatalogItemStockAttentionLow
-		if stockQty == 0 {
-			value = httpapi.CatalogItemStockAttentionEmpty
-		}
-		attention = &value
-	}
-	return attention
-}
-
 func catalogItemFromOwner(id, storeID, variantID int64, title, unit string, priceMinor int64, currency string, stockQty int32, available bool, revision int64) httpapi.CatalogItem {
+	var attention *httpapi.CatalogItemStockAttention
+	if value, ok := inventory.ClassifyStock(stockQty); available && ok {
+		wire := httpapi.CatalogItemStockAttention(value)
+		attention = &wire
+	}
 	return httpapi.CatalogItem{
-		StockAttention: StockAttention(available, stockQty),
+		StockAttention: attention,
 		VariantId:      variantID,
 		Id:             id,
 		StoreId:        storeID,
@@ -174,9 +167,9 @@ func publicItemIDs(raw string) ([]int64, bool) {
 	return ids, true
 }
 
-func (a Catalog) writePublicStoreCatalogue(w http.ResponseWriter, r *http.Request, store int64, items []httpapi.PublicCatalogItem) {
+func (a Catalog) writePublicStoreCatalogue(w http.ResponseWriter, r *http.Request, store int64, items []stockSnapshotOffer) {
 	if len(items) == 0 {
-		httpapi.WriteJSON(w, 200, items)
+		httpapi.WriteJSON(w, 200, publicOffers(items))
 		return
 	}
 	ids := make([]int64, len(items))
@@ -200,7 +193,7 @@ func (a Catalog) writePublicStoreCatalogue(w http.ResponseWriter, r *http.Reques
 			items[i].HasOptions = &available
 		}
 	}
-	httpapi.WriteJSON(w, 200, items)
+	httpapi.WriteJSON(w, 200, publicOffers(items))
 }
 
 func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id int64, params httpapi.ListPublicStoreItemsParams) {
@@ -242,12 +235,12 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 			httpapi.WriteError(w, 404)
 			return
 		}
-		var items []httpapi.PublicCatalogItem
+		var items []stockSnapshotOffer
 		if json.Unmarshal(raw, &items) != nil || items == nil || len(items) > 24 {
 			httpapi.WriteError(w, 503)
 			return
 		}
-		httpapi.WriteJSON(w, 200, items)
+		httpapi.WriteJSON(w, 200, publicOffers(items))
 		return
 	}
 	if itemIDs, present := values["itemIds"]; present {
@@ -259,7 +252,7 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 		raw, readErr := a.queries.PublicCatalogueLookup(r.Context(), catalogqueries.PublicCatalogueLookupParams{
 			TargetStore: id, Items: ids,
 		})
-		var items []httpapi.PublicCatalogItem
+		var items []stockSnapshotOffer
 		if readErr != nil || json.Unmarshal(raw, &items) != nil || items == nil {
 			httpapi.WriteError(w, 503)
 			return
@@ -276,7 +269,7 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 		raw, readErr := a.queries.PublicCataloguePage(r.Context(), catalogqueries.PublicCataloguePageParams{
 			TargetStore: id, AfterID: *params.AfterId,
 		})
-		var items []httpapi.PublicCatalogItem
+		var items []stockSnapshotOffer
 		if readErr != nil || json.Unmarshal(raw, &items) != nil || items == nil {
 			httpapi.WriteError(w, 503)
 			return
@@ -288,7 +281,7 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 		raw, readErr := a.queries.PublicGTINCatalogue(r.Context(), catalogqueries.PublicGTINCatalogueParams{
 			TargetStore: id, Code: code,
 		})
-		var items []httpapi.PublicCatalogItem
+		var items []stockSnapshotOffer
 		if readErr != nil || json.Unmarshal(raw, &items) != nil || items == nil {
 			httpapi.WriteError(w, 503)
 			return
@@ -309,7 +302,7 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 	} else {
 		raw, readErr = a.queries.PublicCatalogue(r.Context(), id)
 	}
-	var items []httpapi.PublicCatalogItem
+	var items []stockSnapshotOffer
 	if readErr != nil || json.Unmarshal(raw, &items) != nil || items == nil {
 		httpapi.WriteError(w, 503)
 		return

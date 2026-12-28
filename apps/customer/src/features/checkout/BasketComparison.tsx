@@ -9,7 +9,7 @@ type Comparison=Awaited<ReturnType<ReturnType<typeof productClient>['reviewBaske
 const reasons={
  matched:'مطابق',missing:'لا يوجد عرض عام مطابق',ambiguous:'توجد عروض متعددة غير محسومة',
  unidentified:'لا يوجد معرّف موثوق للمطابقة',incompatible:'وحدة البيع أو العملة مختلفة',
- insufficient:'الكمية المتاحة أقل من المطلوبة'
+ insufficient:'تعذر طلب الكمية المطلوبة'
 } as const;
 
 export function BasketComparison({api,storeId,review,disabled}:{
@@ -64,7 +64,6 @@ export function BasketComparison({api,storeId,review,disabled}:{
      {store.items.map(item=><Body key={item.sourceItemId} color="muted">
       {current.source.find(source=>source.id===item.sourceItemId)?.title} · {reasons[item.status]}
       {item.offer?` · ${item.status==='incompatible'?item.offer.unit+' · ':''}سعر الوحدة ${formatMoney(item.offer.priceMinor,item.offer.currency)}`:''}
-      {item.status==='insufficient'&&item.offer?` · المتاح ${item.offer.stockQty}`:''}
      </Body>)}
      {store.subtotalMinor!==null?
       <Body>إجمالي الأصناف المطابقة · {formatMoney(store.subtotalMinor,current.currency)}</Body>:

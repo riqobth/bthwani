@@ -23,6 +23,9 @@ DECLARE
     private_variant bigint;
     private_product bigint;
     private_offer jsonb;
+    image_one bytea := decode('ffd8ff'||repeat('00',13),'hex');
+    image_two bytea := decode('ffd8ff'||repeat('01',13),'hex');
+    image_digest text := encode(sha256(image_one),'hex');
 BEGIN
     category := catalog.manage_product_category(operator_subject,'create',0,
         '00000000-0000-4000-8000-000000905003',NULL,
@@ -36,6 +39,14 @@ BEGIN
     IF jsonb_typeof(product) IS DISTINCT FROM 'object' THEN
         RAISE EXCEPTION 'Product creation failed: %',product;
     END IF;
+    IF catalog.set_operator_variant_image(operator_subject,(product->>'variantId')::bigint,'',image_one)<>200 THEN
+      RAISE EXCEPTION 'Public image write failed'; END IF;
+    IF catalog.set_operator_variant_image(operator_subject,(product->>'variantId')::bigint,'',image_one)<>200 THEN
+      RAISE EXCEPTION 'Public image replay failed'; END IF;
+    IF catalog.set_operator_variant_image(operator_subject,(product->>'variantId')::bigint,'',image_two)<>409 THEN
+      RAISE EXCEPTION 'Public image conflict failed'; END IF;
+    IF catalog.set_operator_variant_image(operator_subject,(product->>'variantId')::bigint,image_digest,'bad'::bytea)<>400 THEN
+      RAISE EXCEPTION 'Public image validation failed'; END IF;
     receipt := catalog.create_catalogue_offer(merchant,902002,
         (product->>'variantId')::bigint,request_key,'unit',100,'USD',10,true);
     IF jsonb_typeof(receipt) IS DISTINCT FROM 'object' THEN
@@ -81,6 +92,18 @@ BEGIN
        catalog.update_public_product(operator_subject,private_product,1,'Changed','') IS DISTINCT FROM '404'::jsonb OR
        catalog.update_variant(operator_subject,private_variant,1,'Changed','{}','') IS DISTINCT FROM '404'::jsonb
     THEN RAISE EXCEPTION 'Private identity was exposed through a public management operation'; END IF;
+    IF catalog.set_operator_variant_image(operator_subject,private_variant,'',image_one)<>404 THEN
+      RAISE EXCEPTION 'Operator could write a private image'; END IF;
+    IF catalog.set_private_variant_image(merchant,902002,private_variant,'',image_one,'Synthetic rights',false)<>400 THEN
+      RAISE EXCEPTION 'Private image without rights was accepted'; END IF;
+    IF catalog.set_private_variant_image(merchant,902002,private_variant,'',image_one,'Synthetic rights',true)<>200 THEN
+      RAISE EXCEPTION 'Private image write failed'; END IF;
+    IF catalog.set_private_variant_image(merchant,902002,private_variant,'',image_one,'Synthetic rights',true)<>200 THEN
+      RAISE EXCEPTION 'Private image replay failed'; END IF;
+    IF catalog.set_private_variant_image(merchant,902002,private_variant,'',image_two,'Synthetic rights',true)<>409 THEN
+      RAISE EXCEPTION 'Private image conflict failed'; END IF;
+    IF (SELECT count(*) FROM catalog.catalogue_events WHERE product_id=private_product AND action='private_variant_image')<>1 THEN
+      RAISE EXCEPTION 'Private image replay duplicated the audit event'; END IF;
     BEGIN
       INSERT INTO catalog.store_skus(variant_id,store_id) VALUES(private_variant,902099);
       RAISE EXCEPTION 'Private variant was attached to another Store';
@@ -96,6 +119,9 @@ BEGIN
       jsonb_typeof(catalog.operator_variant_image(operator_subject,private_variant)) IS DISTINCT FROM 'object'
     THEN RAISE EXCEPTION 'Consented publication review failed: %',proposal; END IF;
     proposal:=catalog.resolve_proposal(operator_subject,(proposal->>'id')::bigint,'create',0,'');
+    IF catalog.set_private_variant_image(merchant,902002,private_variant,image_digest,image_two,'Synthetic rights',true)<>404 OR
+       catalog.operator_variant_image(operator_subject,private_variant)->>'digest' IS DISTINCT FROM image_digest
+    THEN RAISE EXCEPTION 'Publication did not preserve image ownership and content'; END IF;
     IF (proposal->'variant'->>'variantId')::bigint IS DISTINCT FROM private_variant OR
        (SELECT scope_store_id FROM catalog.products WHERE id=private_product) IS NOT NULL OR
        NOT EXISTS(SELECT FROM catalog.store_items i JOIN catalog.store_skus k ON k.id=i.sku_id

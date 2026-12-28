@@ -1,3 +1,4 @@
+import {parsePickupBranches} from './pickup-branches';
 import { measuredPriceMinor } from './measurement-price';
 import type { components } from '../../generated/api.generated';
 import { ServiceError } from '../../service-error';
@@ -9,7 +10,7 @@ export type MeasuredBaseUnit = 'غ' | 'مل' | 'مم';
 type MeasuredFields={baseUnit:MeasuredBaseUnit;basisBase:1000};
 export type MeasuredQuantity = Omit<Schemas['MeasuredQuantity'],keyof MeasuredFields>&MeasuredFields;
 export type VariableOffer = Omit<Schemas['VariableOffer'],keyof MeasuredFields>&MeasuredFields;
-export type OwnerVariableOffer = VariableOffer & {stockId:string;available:boolean};
+export type OwnerVariableOffer = Omit<Schemas['OwnerVariableOffer'],keyof MeasuredFields>&MeasuredFields;
 export type CreateVariableOfferInput=Schemas['CreateVariableOfferInput'];
 export type UpdateVariableOfferInput=Schemas['UpdateVariableOfferInput'];
 
@@ -43,9 +44,8 @@ export function sameMeasuredQuantity(a:MeasuredQuantity|undefined,b:MeasuredQuan
   a.rateMinor===b.rateMinor&&a.currency===b.currency&&a.offerRevision===b.offerRevision&&a.amountMinor===b.amountMinor;
 }
 export function reviewedMeasurement(offer:VariableOffer,requestedBase:number,branchId?:string):MeasuredQuantity|null{
- const available=branchId===undefined?offer.centralAvailableBase:
-  (offer.pickupStock.find(branch=>branch.branchId===branchId)?.availableBase??0);
- if(!validBaseAmount(requestedBase)||requestedBase>available)return null;
+ const selectable=branchId===undefined?offer.centralPickup:offer.pickupBranchIds.includes(branchId);
+ if(!validBaseAmount(requestedBase)||!selectable)return null;
  const amountMinor=measuredPriceMinor(offer.rateMinor,requestedBase);
  return amountMinor===null?null:{kind:offer.kind,baseUnit:offer.baseUnit,requestedBase,basisBase:1000,
   rateMinor:offer.rateMinor,currency:offer.currency,offerRevision:offer.revision,amountMinor};
@@ -53,20 +53,27 @@ export function reviewedMeasurement(offer:VariableOffer,requestedBase:number,bra
 export function parseVariableOffer(value:unknown,store:number,owner:true):OwnerVariableOffer;
 export function parseVariableOffer(value:unknown,store:number,owner?:false):VariableOffer;
 export function parseVariableOffer(value:unknown,store:number,owner=false):VariableOffer|OwnerVariableOffer{
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==12+(owner?2:0)||
-  value.storeId!==store||!storeId(value.itemId)||typeof value.title!=='string'||!value.title.trim()||
-  Array.from(value.title).length>120||!validMeasurementKind(value.kind)||value.baseUnit!==measurementUnit(value.kind)||
-  value.basisBase!==1000||!nonnegativeMinor(value.rateMinor)||!validCurrencyCode(value.currency)||
-  !validOfferRevision(value.revision)||!validBaseAmount(value.availableBase,true)||
-  !validBaseAmount(value.centralAvailableBase,true)||!Array.isArray(value.pickupStock)||value.pickupStock.length>30||
-  (owner&&(!isNonNilUuid(value.stockId)||typeof value.available!=='boolean')))throw new ServiceError(503);
- let previous='',maximum=value.centralAvailableBase;
- for(const branch of value.pickupStock){
-  if(!record(branch)||Object.keys(branch).length!==2||!isNonNilUuid(branch.branchId)||
-   !validBaseAmount(branch.availableBase)||branch.branchId!==branch.branchId.toLowerCase()||branch.branchId<=previous)throw new ServiceError(503);
-  previous=branch.branchId;maximum=Math.max(maximum,branch.availableBase);
+ if(!record(value)||Array.isArray(value)||value.storeId!==store||!storeId(value.itemId)||
+  typeof value.title!=='string'||!value.title.trim()||Array.from(value.title).length>120||
+  !validMeasurementKind(value.kind)||value.baseUnit!==measurementUnit(value.kind)||value.basisBase!==1000||
+  !nonnegativeMinor(value.rateMinor)||!validCurrencyCode(value.currency)||!validOfferRevision(value.revision))
+  throw new ServiceError(503);
+ if(owner){
+  if(Object.keys(value).length!==14||!validBaseAmount(value.availableBase,true)||
+   !validBaseAmount(value.centralAvailableBase,true)||!Array.isArray(value.pickupStock)||value.pickupStock.length>30||
+   !isNonNilUuid(value.stockId)||typeof value.available!=='boolean')throw new ServiceError(503);
+  let previous='',maximum=value.centralAvailableBase;
+  for(const branch of value.pickupStock){
+   if(!record(branch)||Object.keys(branch).length!==2||!isNonNilUuid(branch.branchId)||
+    !validBaseAmount(branch.availableBase)||branch.branchId!==branch.branchId.toLowerCase()||branch.branchId<=previous)
+    throw new ServiceError(503);
+   previous=branch.branchId;maximum=Math.max(maximum,branch.availableBase);
+  }
+  if(value.availableBase!==maximum)throw new ServiceError(503);
+ }else{
+  if(Object.keys(value).length!==11)throw new ServiceError(503);
+  parsePickupBranches(value.centralPickup,value.pickupBranchIds);
  }
- if(value.availableBase!==maximum)throw new ServiceError(503);
  trimmedText(value.title,120,503);
  return value as VariableOffer|OwnerVariableOffer;
 }

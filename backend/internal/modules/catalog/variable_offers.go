@@ -24,6 +24,19 @@ func variableListResponse(w http.ResponseWriter, raw []byte, err error) {
 	}
 	httpapi.WriteJSON(w, 200, json.RawMessage(raw))
 }
+func publicVariableListResponse(w http.ResponseWriter, raw []byte, err error) {
+	w.Header().Set("Cache-Control", "no-store")
+	var rows []measuredStockSnapshot
+	if err != nil || json.Unmarshal(raw, &rows) != nil || rows == nil || len(rows) > 24 {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	out := make([]httpapi.VariableOffer, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, row.public())
+	}
+	httpapi.WriteJSON(w, 200, out)
+}
 func (a Catalog) ListPublicVariableOffers(w http.ResponseWriter, r *http.Request, id int64, p httpapi.ListPublicVariableOffersParams) {
 	if !httpapi.ValidSafeID(id) || !variablePage(p.After) || len(r.URL.Query()["gtin"]) > 1 ||
 		p.Gtin != nil && !validGTIN(*p.Gtin) {
@@ -35,7 +48,7 @@ func (a Catalog) ListPublicVariableOffers(w http.ResponseWriter, r *http.Request
 		code = pgtype.Text{String: *p.Gtin, Valid: true}
 	}
 	raw, err := a.queries.PublicVariableOffers(r.Context(), queries.PublicVariableOffersParams{TargetStore: id, AfterID: p.After, Code: code})
-	variableListResponse(w, raw, err)
+	publicVariableListResponse(w, raw, err)
 }
 func (a Catalog) SearchDiscoveryVariableBarcode(w http.ResponseWriter, r *http.Request, p httpapi.SearchDiscoveryVariableBarcodeParams) {
 	if !validGTIN(p.Gtin) || !variablePage(p.After) || len(r.URL.Query()["gtin"]) != 1 {
@@ -43,7 +56,7 @@ func (a Catalog) SearchDiscoveryVariableBarcode(w http.ResponseWriter, r *http.R
 		return
 	}
 	raw, err := a.queries.DiscoveryVariableBarcodeOffers(r.Context(), queries.DiscoveryVariableBarcodeOffersParams{Code: p.Gtin, AfterID: p.After})
-	variableListResponse(w, raw, err)
+	publicVariableListResponse(w, raw, err)
 }
 func (a Catalog) ListOwnerVariableOffers(w http.ResponseWriter, r *http.Request, id int64, p httpapi.ListOwnerVariableOffersParams) {
 	subject, ok := a.requireLinkedSubject(w, r)

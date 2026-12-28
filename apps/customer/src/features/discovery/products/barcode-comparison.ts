@@ -6,7 +6,7 @@ export function lowestBarcodePrices(offers: Offer[], quantity: number | null): S
  if(quantity===null||!Number.isSafeInteger(quantity)||quantity<1||quantity>10000)return best;
  const groups=new Map<string,Offer[]>();
  for(const offer of offers){
-  if(offer.stockQty<quantity||!Number.isSafeInteger(offer.priceMinor)||offer.priceMinor<0)continue;
+  if(!Number.isSafeInteger(offer.priceMinor)||offer.priceMinor<0)continue;
   const key=JSON.stringify([offer.currency,offer.unit]);
   const group=groups.get(key)??[];group.push(offer);groups.set(key,group);
  }

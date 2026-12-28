@@ -15,6 +15,7 @@ import type { CartDraftBook } from '../cart/useCartDraftBook';
 import type { CustomerPage } from '../home/CustomerNavigation';
 import {serviceCities,type BrowsingLocation} from '../home/browsing-location';
 import { BasketReview } from '../checkout/BasketReview';
+import { closeAndReadCheckout } from '../checkout/close-checkout';
 import type { BasketReviewFlow } from '../checkout/basket-review-flow';
 import { openOrderReceipt } from '../orders/CustomerOrderReceipt';
 import {CustomerOrderTabs} from '../orders/CustomerOrderTabs';
@@ -269,24 +270,21 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
   {confirmClose?<Stack gap="sm">
    <Body>إنهاء المحاولة يمنع إنشاء طلب جديد منها، ولا يلغي أي طلب مسجل.</Body>
    <Button disabled={busy} onPress={()=>commit(async(client,session)=>{
-    if(localOnly)await client.saveCheckoutAttempt(session,retry);
-    try{await client.closeCheckoutAttempt(session,retry.requestId)}
-    catch(error){
-     if(error instanceof ServiceError&&error.status<500)throw error;
-     // A lost reply may have closed the attempt. Read the owner's active
-     // attempts before deciding whether to inspect the order receipt.
-     const attempts=await client.listCheckoutAttempts(session);
-     if(attempts.some(attempt=>attempt.requestId===retry.requestId))throw error;
-    }
-    // Closure and order creation share the server's account lock. Read after
-    // closure to include a checkout that committed while this action waited.
-    let receipt:Awaited<ReturnType<Client['checkoutReceipt']>>;
-    try { receipt=await client.checkoutReceipt(session,retry); }
-    catch {
+    const outcome=await closeAndReadCheckout(async()=>{
+     if(localOnly)await client.saveCheckoutAttempt(session,retry);
+     try{await client.closeCheckoutAttempt(session,retry.requestId)}
+     catch(error){
+      if(error instanceof ServiceError&&error.status<500)throw error;
+      // A lost reply may have closed the attempt. Check the owner's active attempts.
+      const attempts=await client.listCheckoutAttempts(session);
+      if(attempts.some(attempt=>attempt.requestId===retry.requestId))throw error;
+     }
+    },()=>client.checkoutReceipt(session,retry));
+    if(!outcome.verified){
      setCloseConfirmation(undefined);setRefresh(n=>n+1);router.replace('/');
      return 'أُنهِيت المحاولة، وتعذّر التحقق من الطلب. راجع طلباتك قبل شراء السلة مجددًا.';
     }
-    if(receipt)return finishCheckout(client,session,retry,receipt.id,false,true);
+    if(outcome.receipt)return finishCheckout(client,session,retry,outcome.receipt.id,false,true);
     setMeasuredRecovery(undefined);setCloseConfirmation(undefined);setRefresh(n=>n+1);router.replace('/');
     return 'تم إنهاء المحاولة. راجع طلباتك.';
    },'لم يتأكد إنهاء المحاولة. راجع الحالة المحدّثة.')}>تأكيد إنهاء المحاولة</Button>
@@ -301,7 +299,7 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
    const qty=current?draftQuantity(current):0;
    if(qty===null)return prev;
    const next=qty+delta;
-   if(next<0||next>10000||(delta>0&&next>item.stockQty))return prev;
+   if(next<0||next>10000)return prev;
    return editLine(prev,item,String(next));
   });
  }
@@ -465,7 +463,7 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
     {loading?<Body role="status" color="muted">جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.</Body>:
      checkingStore?<Body role="status" color="muted">جارٍ التحقق من حالة المتجر. انتظر قبل تأكيد الطلب.</Body>:null}
     {missingCart&&failedLookup?<Stack gap="sm"><Body role="alert">تعذر تحديث منتجات السلة.</Body><Button onPress={()=>{setLookup(undefined);setLookupAttempt(n=>n+1)}}>إعادة تحديث السلة</Button></Stack>:null}
-    <StoreExperience onBack={returnToDiscovery} backLabel={storeBackLabel} onRefresh={()=>setRefresh(n=>n+1)} refreshDisabled={busy||loading} onRefreshSavedAddresses={onRetryCheckoutRead} sharedId={sharedId} sharedCampaignId={sharedCampaignId} initialMeasuredItem={measuredId} initialQuantity={gtin&&/^[0-9]{14}$/.test(gtin)&&requestedQuantity&&/^[1-9][0-9]{0,4}$/.test(requestedQuantity)&&Number(requestedQuantity)<=10000?Number(requestedQuantity):undefined} initialQuery={gtin&&/^[0-9]{14}$/.test(gtin)?gtin:undefined} api={api} session={session} scope={scope} key={`${String(owner??'guest')}:${detail.store.id}:${sharedId??''}:${sharedCampaignId??''}:${gtin??''}:${requestedQuantity??''}:${measuredItem??''}`} ratingControl={<StoreRatingSummary compact client={api} id={detail.store.id}/>} favoriteControl={<FavoriteButton compact key={`${scope??'guest'}:${detail.store.id}`} client={api} session={session} id={detail.store.id} onSignIn={()=>router.push({pathname:'/',params:{account:'1'}})}/> } store={detail.store} offers={detail.offers} cartOffers={offers} complete={detail.complete} onNextPage={nextCataloguePage} onRequestAll={requestAll} cart={cart} review={review}
+    <StoreExperience onBack={returnToDiscovery} backLabel={storeBackLabel} onRefresh={()=>setRefresh(n=>n+1)} refreshDisabled={busy||loading} onRefreshSavedAddresses={onRetryCheckoutRead} sharedId={sharedId} sharedCampaignId={sharedCampaignId} initialMeasuredItem={measuredId} initialQuantity={gtin&&/^[0-9]{14}$/.test(gtin)&&requestedQuantity&&/^[1-9][0-9]{0,4}$/.test(requestedQuantity)&&Number(requestedQuantity)<=10000?Number(requestedQuantity):undefined} initialQuery={gtin&&/^[0-9]{14}$/.test(gtin)?gtin:undefined} api={api} session={session} scope={scope} key={`${String(owner??'guest')}:${detail.store.id}:${sharedId??''}:${sharedCampaignId??''}:${gtin??''}:${requestedQuantity??''}:${measuredItem??''}`} ratingControl={<StoreRatingSummary compact client={api} id={detail.store.id}/>} favoriteControl={<FavoriteButton compact key={`${scope??'guest'}:${detail.store.id}`} client={api} session={session} id={detail.store.id} onSignIn={()=>router.push({pathname:'/',params:{account:'1'}})}/> } store={detail.store} offers={detail.offers} complete={detail.complete} onNextPage={nextCataloguePage} onRequestAll={requestAll} cart={cart} review={review}
     busy={busy||loading||missingCart||checkingStore} locked={!draftReady||missingCart} canCheckout={canCheckout} signedIn={!!scope} savedAddresses={savedAddresses} onChange={change}
     onAddBundle={bundle=>{
      if(!draftReady||!canCheckout||missingCart||busy)return false;

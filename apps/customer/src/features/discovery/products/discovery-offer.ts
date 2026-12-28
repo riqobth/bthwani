@@ -8,7 +8,6 @@ export function discoveryOfferDetails(offer:DiscoveryOffer){
    measured:true,
    unit,
    price:`${formatMoney(offer.rateMinor,offer.currency)} لكل 1 ${unit}`,
-   availability:`متاح (${offer.availableBase} ${offer.baseUnit})`,
   };
  }
  return {
@@ -16,6 +15,5 @@ export function discoveryOfferDetails(offer:DiscoveryOffer){
   measured:false,
   unit:offer.unit,
   price:formatMoney(offer.priceMinor,offer.currency),
-  availability:`متاح (${offer.stockQty})`,
  };
 }

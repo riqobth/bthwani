@@ -47,10 +47,7 @@ export function MeasuredOffers({api,store,initialCode,initialItem,busy,canChecko
    if(n===generation.current){setRows(data);setHasMore(!initialItem&&hasNextMeasuredPage(data.length));const only=data[0];if((initialCode||initialItem)&&data.length===1&&only){
     setSelected(only.itemId);
     const initialPickup=defaultMeasuredPickup(currentStore.current,only);
-    const initial=measuredPickupSelection(initialPickup)?.branchId;
-    const available=initial?only.pickupStock.find(stock=>stock.branchId===initial)?.availableBase:only.centralAvailableBase;
-    setPickup(initialPickup);setUnit(available!==undefined&&available<1000?'base':'standard');
-    setRaw(available!==undefined&&available>0&&available<1000?String(available):'1');
+    setPickup(initialPickup);setUnit('standard');setRaw('1');
    }}
   },()=>{if(n===generation.current)setFailed(true)}).finally(()=>{
    if(n===generation.current)setLoading(false);
@@ -70,7 +67,7 @@ export function MeasuredOffers({api,store,initialCode,initialItem,busy,canChecko
   return ()=>{active=false};
  },[api,store.id,paymentKey,paymentRetry,offer]);
  const paymentState=payment?.key===paymentKey?payment.state:undefined;
- const branches=(store.pickupLocations??[]).filter(branch=>offer?.pickupStock.some(stock=>stock.branchId===branch.branchId));
+ const branches=(store.pickupLocations??[]).filter(branch=>offer?.pickupBranchIds.includes(branch.branchId));
  const branchId=measuredPickupSelection(pickup)?.branchId;
  const pickupCurrent=currentMeasuredPickup(store,pickup);
  const amount=measurementBase(raw,unit);
@@ -96,10 +93,7 @@ export function MeasuredOffers({api,store,initialCode,initialItem,busy,canChecko
  function choose(id:number){
   const row=rows?.find(value=>value.itemId===id);
   const selectedPickup=row?defaultMeasuredPickup(store,row):undefined;
-  const initialBranch=measuredPickupSelection(selectedPickup)?.branchId;
-  const available=initialBranch?row?.pickupStock.find(stock=>stock.branchId===initialBranch)?.availableBase:row?.centralAvailableBase;
-  setSelected(id);setPickup(selectedPickup);setUnit(available!==undefined&&available<1000?'base':'standard');
-  setRaw(available!==undefined&&available>0&&available<1000?String(available):'1');
+  setSelected(id);setPickup(selectedPickup);setUnit('standard');setRaw('1');
  }
  function changeUnit(next:MeasureUnit){
   if(next===unit)return;
@@ -128,11 +122,11 @@ export function MeasuredOffers({api,store,initialCode,initialItem,busy,canChecko
     <Body emphasis="strong">{offer.title}</Body>
     <Body color="muted">اختر موقع الاستلام والمقدار المطلوب. يُحسب السعر دون تقريب.</Body>
     <Row gap="sm" flexWrap="wrap">
-     <Button selected={pickup?.type==='central'&&pickupCurrent} variant={pickup?.type==='central'&&pickupCurrent?'tonal':'secondary'} disabled={busy||!!submitted||offer.centralAvailableBase===0}
-      onPress={()=>setPickup(centralMeasuredPickup(store))}>الموقع المركزي · {offer.centralAvailableBase} {base}</Button>
+     <Button selected={pickup?.type==='central'&&pickupCurrent} variant={pickup?.type==='central'&&pickupCurrent?'tonal':'secondary'} disabled={busy||!!submitted||!offer.centralPickup}
+      onPress={()=>setPickup(centralMeasuredPickup(store))}>الموقع المركزي</Button>
      {branches.map(location=><Button key={location.branchId} selected={branchId===location.branchId&&pickupCurrent}
       variant={branchId===location.branchId&&pickupCurrent?'tonal':'secondary'} disabled={busy||!!submitted}
-      onPress={()=>setPickup({type:'branch',location})}>{location.name} · {offer.pickupStock.find(s=>s.branchId===location.branchId)?.availableBase} {base}</Button>)}
+      onPress={()=>setPickup({type:'branch',location})}>{location.name}</Button>)}
     </Row>
     {pickup?<Body>{pickup.type==='central'?pickup.name+' · '+pickup.city+' — '+pickup.address:
      pickup.location.name+' · '+pickup.location.cityName+' — '+pickup.location.serviceAreaName+' · '+pickup.location.address}</Body>:null}

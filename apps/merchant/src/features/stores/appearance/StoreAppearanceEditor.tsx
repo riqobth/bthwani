@@ -1,6 +1,7 @@
+import type {CatalogPreviewOffer} from '../../catalog/offers/CatalogExperience';
 import {CatalogExperience} from '../../catalog/offers/CatalogExperience';
 import {useEffect,useRef,useState} from 'react';
-import {defaultStoreAppearance,storeSections,sameStoreAppearance,moveStoreSection,ServiceError,validStoreAppearance,type Offer,type Session,type StoreAppearance,type StoreAppearanceState,type productClient,type PublishedStore,type PublicStoreMedia} from '@bthwani/api-client';
+import {defaultStoreAppearance,storeSections,sameStoreAppearance,moveStoreSection,ServiceError,validStoreAppearance,type Session,type StoreAppearance,type StoreAppearanceState,type productClient,type PublishedStore,type PublicStoreMedia} from '@bthwani/api-client';
 import {Badge,Banner,Body,Button,Card,Field,ItemTitle,Row} from '@bthwani/ui/components';
 import {StorefrontIdentity,StorefrontSurface} from '@bthwani/ui/storefront-header';
 import {AccentPresets} from '../../appearance/AccentPresets';
@@ -8,8 +9,8 @@ import {AccentPresets} from '../../appearance/AccentPresets';
 export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnType<typeof productClient>;session:Session;id:number;name:string}){
  const [preview,setPreview]=useState(false);
  const [published,setPublished]=useState<StoreAppearance>();
- const [previewItem,setPreviewItem]=useState<Offer>();
- const [previewItems,setPreviewItems]=useState<Offer[]>([]);
+ const [previewItem,setPreviewItem]=useState<CatalogPreviewOffer>();
+ const [previewItems,setPreviewItems]=useState<CatalogPreviewOffer[]>([]);
  const [itemsState,setItemsState]=useState<'loading'|'ready'|'error'>('loading');
  const [itemsRefresh,setItemsRefresh]=useState(0);
  const [publicStore,setPublicStore]=useState<PublishedStore>();

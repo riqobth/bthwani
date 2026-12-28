@@ -55,6 +55,35 @@ BEGIN
 END $$;
 ROLLBACK;
 BEGIN;
+DO $$
+DECLARE subject uuid := '00000000-0000-4000-8000-000000902001';
+ closed_request uuid := '00000000-0000-4000-8000-000000902015';
+ committed_request uuid := '00000000-0000-4000-8000-000000902016';
+ reviewed jsonb := '{"storeId":902002}'; result bigint;
+BEGIN
+ IF commerce.save_checkout_attempt(subject,closed_request,reviewed)<>1 THEN
+  RAISE EXCEPTION 'Could not save the checkout'; END IF;
+ IF commerce.close_checkout_attempt(subject,closed_request)<>1 THEN
+  RAISE EXCEPTION 'Could not close the saved checkout'; END IF;
+ IF commerce.guard_checkout_attempt(subject,closed_request,reviewed)<>-1 THEN
+  RAISE EXCEPTION 'A closed checkout could be submitted again'; END IF;
+ IF commerce.save_checkout_attempt(subject,closed_request,reviewed)<>-1 THEN
+  RAISE EXCEPTION 'A closed checkout could be submitted again'; END IF;
+ IF commerce.save_checkout_attempt(subject,committed_request,reviewed)<>1 THEN
+  RAISE EXCEPTION 'Could not save the committed checkout'; END IF;
+ IF commerce.guard_checkout_attempt(subject,committed_request,reviewed)<>1 THEN
+  RAISE EXCEPTION 'Could not prepare the committed checkout'; END IF;
+ result:=commerce.create_order_on_stock_typed(subject,902002,committed_request,ARRAY[902002::bigint],ARRAY[1],
+  NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL);
+ IF result<=0 THEN RAISE EXCEPTION 'Could not create the committed checkout: %',result; END IF;
+ IF commerce.close_checkout_attempt(subject,committed_request)<>1 THEN
+  RAISE EXCEPTION 'Could not close the committed checkout'; END IF;
+ IF commerce.guard_checkout_attempt(subject,committed_request,reviewed)<>1 OR
+   NOT EXISTS(SELECT FROM commerce.orders WHERE id=result AND request_id=committed_request) THEN
+  RAISE EXCEPTION 'Closing a committed checkout lost its receipt'; END IF;
+END $$;
+ROLLBACK;
+BEGIN;
 UPDATE merchants.store_availability SET delivery_enabled=true WHERE store_id=902002;
 DO $$
 DECLARE result bigint;

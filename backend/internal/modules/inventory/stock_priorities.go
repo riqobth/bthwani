@@ -1,4 +1,4 @@
-package commerce
+package inventory
 
 import (
 	"encoding/json"
@@ -7,8 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/riqobth/bthwani/backend/internal/modules/catalog"
-	commercequeries "github.com/riqobth/bthwani/backend/internal/modules/commerce/internal/queries"
+	"github.com/riqobth/bthwani/backend/internal/modules/inventory/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -57,13 +56,13 @@ func stockPriorities(raw []byte, storeID int64, days int) (httpapi.StoreStockPri
 			item.Unit != historical.Unit || !httpapi.ValidSafeID(historical.OrderCount) {
 			continue
 		}
-		attention := catalog.StockAttention(item.Available, item.StockQty)
-		if attention == nil {
+		attention, ok := ClassifyStock(item.StockQty)
+		if !item.Available || !ok {
 			continue
 		}
 		out.Priorities = append(out.Priorities, httpapi.StoreStockPriority{
 			ItemId: item.ID, Title: item.Title, Unit: item.Unit, StockQty: int64(item.StockQty),
-			OrderCount: historical.OrderCount, Attention: httpapi.StoreStockPriorityAttention(*attention),
+			OrderCount: historical.OrderCount, Attention: httpapi.StoreStockPriorityAttention(attention),
 		})
 	}
 	sort.Slice(out.Priorities, func(i, j int) bool {
@@ -83,7 +82,7 @@ func stockPriorities(raw []byte, storeID int64, days int) (httpapi.StoreStockPri
 	return out, true, false
 }
 
-func (a Commerce) GetStoreStockPriorities(w http.ResponseWriter, r *http.Request, id int64, params httpapi.GetStoreStockPrioritiesParams) {
+func (a Inventory) GetStoreStockPriorities(w http.ResponseWriter, r *http.Request, id int64, params httpapi.GetStoreStockPrioritiesParams) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
@@ -92,7 +91,7 @@ func (a Commerce) GetStoreStockPriorities(w http.ResponseWriter, r *http.Request
 		httpapi.WriteError(w, 400)
 		return
 	}
-	raw, err := a.queries.StoreStockPriorities(r.Context(), commercequeries.StoreStockPrioritiesParams{
+	raw, err := a.queries.StoreStockPriorities(r.Context(), queries.StoreStockPrioritiesParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, StoreID: id, WindowDays: int32(params.Days),
 	})
 	if err != nil {

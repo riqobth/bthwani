@@ -99,7 +99,7 @@ export function parseStoreStockPriorities(value:unknown,id:number,days:StorePerf
  let previous:{attention:string;orderCount:number;stockQty:number;itemId:number}|undefined;
  const priorities=value.priorities.map(row=>{
   if(!record(row)||Array.isArray(row)||Object.keys(row).length!==6||!storeId(row.itemId)||seen.has(row.itemId)||
-   !nonnegativeMinor(row.stockQty)||row.stockQty>3||!storeId(row.orderCount)||
+   !nonnegativeMinor(row.stockQty)||!storeId(row.orderCount)||
    (row.attention!=='empty'&&row.attention!=='low')||(row.attention==='empty')!==(row.stockQty===0))
    throw new ServiceError(503);
   const title=trimmedText(row.title,120,503),unit=trimmedText(row.unit,40,503);
