@@ -332,6 +332,24 @@ func (q *Queries) OfferPriceAlertList(ctx context.Context, subject pgtype.UUID) 
 	return result, err
 }
 
+const ownerReorderAlerts = `-- name: OwnerReorderAlerts :one
+SELECT notifications.owner_reorder_alerts($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type OwnerReorderAlertsParams struct {
+	Subject  pgtype.UUID
+	StoreID  int64
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) OwnerReorderAlerts(ctx context.Context, arg OwnerReorderAlertsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerReorderAlerts, arg.Subject, arg.StoreID, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const processOfferAlertEvent = `-- name: ProcessOfferAlertEvent :one
 SELECT notifications.process_offer_alert_event($1::bigint)::boolean AS processed
 `
@@ -357,6 +375,24 @@ func (q *Queries) ProcessStoreOfferMessage(ctx context.Context, arg ProcessStore
 	var processed bool
 	err := row.Scan(&processed)
 	return processed, err
+}
+
+const readReorderAlert = `-- name: ReadReorderAlert :one
+SELECT notifications.read_reorder_alert($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type ReadReorderAlertParams struct {
+	Subject pgtype.UUID
+	StoreID int64
+	AlertID int64
+}
+
+func (q *Queries) ReadReorderAlert(ctx context.Context, arg ReadReorderAlertParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readReorderAlert, arg.Subject, arg.StoreID, arg.AlertID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const readStoreOfferMessage = `-- name: ReadStoreOfferMessage :one

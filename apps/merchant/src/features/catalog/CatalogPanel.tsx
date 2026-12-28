@@ -5,7 +5,7 @@ import { Badge, Banner, Body, Button, Card, EmptyState, Field, ItemTitle, Row, S
 import { useDesignTheme } from '@bthwani/ui/theme';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
-import { catalogPage, catalogPageSize, catalogNeedingStockReview, catalogStatusCounts, filterCatalog, filterCatalogByStatus, orderCatalog, stockReviewCounts, type CatalogOrder, type CatalogStatusFilter, type StockReviewFilter } from './catalog-list';
+import { catalogPage, catalogPageSize, catalogNeedingStockReview, catalogStatusCounts, filterCatalog, filterCatalogByStatus, orderCatalog, stockReviewCounts, type CatalogOrder, type CatalogStatusFilter, type StockReviewFilter, type CatalogStockRequest } from './catalog-list';
 import { CatalogExportPanel } from './imports/CatalogExportPanel';
 import { CatalogImportPanel } from './imports/CatalogImportPanel';
 import { BundleAvailabilityPreview } from './bundles/BundleAvailabilityPreview';
@@ -30,7 +30,7 @@ type Props = {
  detail: StockInspection|null;
  onCatalogueChanged: ()=>Promise<void>;
  onStock: (itemId:number)=>void;
- stockRequest:number|StockReviewFilter|null;
+ stockRequest:CatalogStockRequest|null;
  active:boolean;
  onStockRequestHandled:()=>void;
  onCloseStock: ()=>void;
@@ -65,7 +65,8 @@ export function CatalogPanel({ items, gtinAccess, busy, creationBlocked, detail,
  const activeItem=editingId;
  const listLocked=activeItem!==null||catalogueImagePending;
  const [stockRequestMissing,setStockRequestMissing]=useState(false);
- const handledStockRequest=useRef<number|StockReviewFilter|null>(null);
+ const handledStockRequest=useRef<CatalogStockRequest|null>(null);
+ const [focus,setFocus]=useState<{itemId:number;stockId:string}>();
  const ordered=useMemo(()=>orderCatalog(items,order),[items,order]);
  const needsStock=useMemo(()=>catalogNeedingStockReview(items),[items]);
  const statusCounts=useMemo(()=>catalogStatusCounts(items),[items]);
@@ -78,17 +79,20 @@ export function CatalogPanel({ items, gtinAccess, busy, creationBlocked, detail,
  useEffect(()=>{
   if(stockRequest===null){handledStockRequest.current=null;return}
   if(!active||busy||listLocked||handledStockRequest.current===stockRequest)return;
+  if(typeof stockRequest==='object'&&stockRequest.measured)return;
   handledStockRequest.current=stockRequest;
   if(typeof stockRequest==='string'){
    setStockRequestMissing(false);setQuery('');setStatusFilter('all');setStockReview(stockRequest);setPage(0);setActionsId(null);
    onCloseStock();onStockRequestHandled();return;
   }
-  if(!items.some(item=>item.id===stockRequest)){
+  const itemId=typeof stockRequest==='object'?stockRequest.itemId:stockRequest;
+  if(!items.some(item=>item.id===itemId)){
    setStockRequestMissing(true);onStockRequestHandled();return;
   }
   setStockRequestMissing(false);setQuery('');setStatusFilter('all');setStockReview(null);setActionsId(null);
-  setPage(Math.max(0,Math.floor(ordered.findIndex(item=>item.id===stockRequest)/catalogPageSize)));
-  onStock(stockRequest);onStockRequestHandled();
+  setFocus(typeof stockRequest==='object'?{itemId,stockId:stockRequest.stockId}:undefined);
+  setPage(Math.max(0,Math.floor(ordered.findIndex(item=>item.id===itemId)/catalogPageSize)));
+  onStock(itemId);onStockRequestHandled();
  },[active,stockRequest,busy,listLocked,items,ordered,onStock,onCloseStock,onStockRequestHandled]);
  function search(value:string){
   if(listLocked)return;
@@ -188,10 +192,10 @@ export function CatalogPanel({ items, gtinAccess, busy, creationBlocked, detail,
       </Row>
       <Stack flexDirection="row" flexWrap="wrap" gap="sm">
        {editingId!==item.id?<Button disabled={busy||listLocked} onPress={()=>setEditingId(item.id)}>تحرير العرض — {item.title}</Button>:null}
-       <Button disabled={busy||catalogueImagePending} onPress={()=>onStock(item.id)}>عرض المخزون — {item.title}</Button>
+       <Button disabled={busy||catalogueImagePending} onPress={()=>{setFocus(undefined);onStock(item.id)}}>عرض المخزون — {item.title}</Button>
        <Button variant="ghost" disabled={catalogueImagePending} expanded={actionsId===item.id} onPress={()=>setActionsId(current=>current===item.id?null:item.id)}>إجراءات إضافية — {item.title}</Button>
       </Stack>
-      {detail?.itemId===item.id?<StockDetailPanel result={detail.result} busy={busy} onReload={()=>onStock(item.id)} onClose={onCloseStock} history={stockHistory} locations={stockLocations} counts={stockCounts} receiving={stockReceiving} purchases={purchases} shipments={shipments}/>:null}
+      {detail?.itemId===item.id?<StockDetailPanel access={gtinAccess} focusStock={focus?.itemId===item.id?focus.stockId:undefined} result={detail.result} busy={busy} onReload={()=>onStock(item.id)} onClose={onCloseStock} history={stockHistory} locations={stockLocations} counts={stockCounts} receiving={stockReceiving} purchases={purchases} shipments={shipments}/>:null}
       {editingId===item.id?<OfferEditForm item={item} access={gtinAccess} busy={busy} onSave={onUpdate} onClose={()=>setEditingId(null)}/>:null}
       {actionsId===item.id?<Stack flexDirection="row" flexWrap="wrap" gap="sm">
        <Button
@@ -230,7 +234,7 @@ export function CatalogPanel({ items, gtinAccess, busy, creationBlocked, detail,
      setPage(Math.max(0,Math.floor(ordered.findIndex(item=>item.id===id)/catalogPageSize)));setEditingId(id);
     }}/>
    {gtinAccess.active?<MeasuredOfferManager key={'measured:'+gtinAccess.storeId+':'+gtinAccess.client.context(gtinAccess.session)}
-    access={gtinAccess} blocked={busy||creationBlocked||listLocked||catalogueOpen}
+    access={gtinAccess} reorderRequest={stockRequest!==null&&typeof stockRequest==='object'&&stockRequest.measured?stockRequest:null} onReorderHandled={onStockRequestHandled} blocked={busy||creationBlocked||listLocked||catalogueOpen}
     onPendingChange={setMeasuredPending} onChanged={onCatalogueChanged}/>:null}
    <Card gap="sm">
     <ItemTitle>إضافة عرض من الكتالوج</ItemTitle>

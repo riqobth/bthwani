@@ -10,6 +10,7 @@ import { EnrollmentPanel, performEnrollment, readAccount, type AccountState, typ
 import { PushDeviceRegistration, unlinkPushDevice } from '@bthwani/ui/push-devices';
 import { ForegroundAlertMonitor } from '@bthwani/ui/foreground-alerts';
 import { OrderNotifications, clearOrderConversationDrafts } from '@bthwani/ui/order-conversation';
+import { ReorderNotifications } from '@bthwani/ui/reorder-notifications';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router, useGlobalSearchParams, usePathname } from 'expo-router';
 import { AppState, Platform, ScrollView, useWindowDimensions } from 'react-native';
@@ -17,7 +18,7 @@ import { MerchantPayoutPanel } from '../agreements/MerchantPayoutPanel';
 import { useMerchantFinance } from '../agreements/useMerchantFinance';
 import { MerchantSignIn } from '../auth/MerchantSignIn';
 import { useMerchantSessionRestore } from '../auth/useMerchantSessionRestore';
-import type { StockReviewFilter } from '../catalog/catalog-list';
+import type { CatalogStockRequest } from '../catalog/catalog-list';
 import { useMerchantCatalog } from '../catalog/useMerchantCatalog';
 import type { StockInspection } from '../inventory/contracts';
 import { useMerchantOrders } from '../orders/useMerchantOrders';
@@ -134,7 +135,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  const [items, setItems] = useState<CatalogItem[] | null>(null);
  const [stockDetail, setStockDetail] = useState<StockInspection | null>(null);
  const [notice, setNotice] = useState('');
- const [catalogStockRequest, setCatalogStockRequest] = useState<{scope: string; storeId: number; itemId: number | StockReviewFilter} | null>(null);
+ const [catalogStockRequest, setCatalogStockRequest] = useState<{scope: string; storeId: number; itemId: CatalogStockRequest} | null>(null);
  const [settingsSection, setSettingsSection] = useState<StoreSettingsSection>('details');
  const [securityOpen, setSecurityOpen] = useState(false);
  const [walletScope, setWalletScope] = useState<{client: ReturnType<typeof merchantClient>; session: Session; scope: string; view: 'wallet' | 'payout'}>();
@@ -366,21 +367,22 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
   setBusy(true);
   try {await readOrderStock(client, session, selected.id);} finally {if (isCurrentStoreScope()) setBusy(false);}
  }
- async function openCatalog(itemId: number | StockReviewFilter | null) {
+ async function openCatalog(itemId: CatalogStockRequest | null) {
   if (!client || !session || !selected || busy || logoutPending) return false;
   const scope = client.context(session);
   if (!scope) return false;
+  const origin = rawSectionRef.current;
   setBusy(true); setError('');
   try {
    const current = await client.items(session, selected.id);
    if (!isCurrentStoreScope()) return false;
-   if (rawSectionRef.current && rawSectionRef.current !== 'overview') return false;
+   if (rawSectionRef.current !== origin) return false;
    setItems(current); setCatalogStockRequest(itemId === null ? null : {scope, storeId: selected.id, itemId}); setSection('catalog');
    return true;
   } catch (err) {
    if (!isCurrentStoreScope()) return false;
    if (err instanceof ServiceError && [401, 403, 404].includes(err.status)) setError(explain(err));
-   else if (!rawSectionRef.current || rawSectionRef.current === 'overview') setError('تعذر تحديث الكتالوج. أعد المحاولة قبل فتح المخزون.');
+   else if (rawSectionRef.current === origin) setError('تعذر تحديث الكتالوج. أعد المحاولة قبل فتح المخزون.');
    return false;
   } finally {if (isCurrentStoreScope()) setBusy(false);}
  }
@@ -412,7 +414,11 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
    onWallet={account?.merchantState === 'active' && client ? () => void openWallet() : undefined}
    onPayout={account?.merchantState === 'active' && client ? () => void openWallet('payout') : undefined}
    onRefresh={refresh} onLogout={logout}
-   notifications={selected && client ? close => <OrderNotifications client={client} session={session} storeId={selected.id} busy={busy} onOpen={id => {close(); setSection('orders'); void orderOps.refreshOrders(orderOps.orderFilter, [], false, id);}} /> : undefined}
+   notifications={selected && client ? close => <>
+    <OrderNotifications client={client} session={session} storeId={selected.id} busy={busy} onOpen={id => {close(); setSection('orders'); void orderOps.refreshOrders(orderOps.orderFilter, [], false, id);}} />
+    <ReorderNotifications key={selected.id} client={client} session={session} storeId={selected.id} busy={busy}
+     onOpen={alert=>{close();void openCatalog({itemId:alert.itemId,stockId:alert.stockId,measured:alert.measured})}}/>
+   </> : undefined}
   />
  ) : null;
  const pendingOrderCount = orderSummary.summary ? orderSummary.summary.pending + orderSummary.summary.accepted + orderSummary.summary.ready : 0;

@@ -2,6 +2,8 @@ import type { StockInspection, ReadStockHistory, StockLocationActions, StockCoun
 import { LotCountPanel } from './counts/LotCountPanel';
 import { StockLotPanel } from './lots/StockLotPanel';
 import type { StockDetail } from '@bthwani/api-client';
+import type { GTINAccess } from '../catalog/identity/GTINLookup';
+import { ReorderSettings } from './reorder/ReorderSettings';
 import { Banner, Body, Button, Card, MetricTile, Row, SectionTitle } from '@bthwani/ui/components';
 import { useRef, useState } from 'react';
 import { StockTransferPanel } from './locations/StockTransferPanel';
@@ -18,7 +20,7 @@ import { StockReceivingPanel } from './receiving/StockReceivingPanel';
 const kinds={opening:'رصيد افتتاحي',recount:'جرد الكمية',unit_recount:'جرد بوحدة جديدة',reserve:'حجز',release:'تحرير',consume:'استهلاك',transfer_in:'وارد من نقل',transfer_out:'صادر في نقل',receive:'استلام مخزون'};
 const states={held:'محجوز',released:'محرر',consumed:'مستهلك'};
 
-export function StockDetailPanel({result,busy,onReload,onClose,history,locations,counts,receiving,purchases,shipments}:{result:StockInspection['result'];busy:boolean;onReload:()=>void;onClose:()=>void;history:ReadStockHistory;locations:StockLocationActions;counts:StockCountActions;receiving:StockReceivingActions;purchases:PurchaseActions;shipments:ShipmentActions}){
+export function StockDetailPanel({result,busy,onReload,onClose,history,locations,counts,receiving,purchases,shipments,access,focusStock}:{result:StockInspection['result'];busy:boolean;onReload:()=>void;onClose:()=>void;history:ReadStockHistory;locations:StockLocationActions;counts:StockCountActions;receiving:StockReceivingActions;purchases:PurchaseActions;shipments:ShipmentActions;access:GTINAccess;focusStock?:string}){
  const detail=typeof result==='object'?result:null;
  const identity=detail?`${detail.storeId}:${detail.itemId}:${detail.stockId}`:'';
  return <Card gap="sm" padding="md">
@@ -27,6 +29,7 @@ export function StockDetailPanel({result,busy,onReload,onClose,history,locations
   {result==='unavailable'?<Banner tone="warning" role="alert">تعذّر عرض تفاصيل المخزون. أعد المحاولة.</Banner>:null}
   <Button disabled={busy} onPress={onReload}>تحديث تفاصيل المخزون</Button>
   {detail?<>
+   <ReorderSettings key={`reorder-${identity}-${focusStock??""}`} access={access} itemId={detail.itemId} focusStock={focusStock}/>
    <StockTransferPanel key={identity} itemId={detail.itemId} stockId={detail.stockId} actions={locations} counts={counts} receiving={receiving} busy={busy} onReloadDetail={onReload}/>
    <StockCountPanel key={`count-${identity}`} detail={{...detail,expectedMovement:detail.recentMovements[0]?.id}} actions={counts} busy={busy} onReload={onReload}/>
    <CountApprovalHistoryPanel key={`approval-${identity}`} itemId={detail.itemId} stockId={detail.stockId} read={counts.history} busy={busy}/>

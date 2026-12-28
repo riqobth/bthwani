@@ -1,0 +1,368 @@
+{
+  "info": {
+    "name": "BTHWANI Store reorder alerts",
+    "description": "Local synthetic Merchant, item and stock. This collection changes and disables the synthetic threshold. Run with --report-events=false.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for(const key of ['apiUrl','identityUrl']){",
+          "  if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get(key)||'')){",
+          "    pm.execution.skipRequest();throw new Error('Loopback origins required');",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Start local login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic Merchant",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{merchantIdentifier}}\",\"password\":\"{{merchantPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('merchantToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bind Merchant Store context",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/stores",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Store owned',()=>pm.expect(pm.response.json().some(s=>s.id===Number(pm.variables.get('storeId')))).to.eql(true));",
+              "pm.collectionVariables.set('merchantScope',pm.response.headers.get('X-Merchant-Context'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read authorized locations",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/stores/{{storeId}}/items/{{offerId}}/reorder-locations",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 and no-store',()=>{pm.response.to.have.status(200);pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store')});",
+              "pm.test('Bound central stock',()=>{const v=pm.response.json();pm.expect(v.storeId).to.eql(Number(pm.variables.get('storeId')));pm.expect(v.itemId).to.eql(Number(pm.variables.get('offerId')));pm.expect(v.central.branchId).to.eql(null);pm.expect(v.central.threshold).to.eql(null);pm.collectionVariables.set('stockId',v.central.stockId);pm.collectionVariables.set('unit',v.central.unit);pm.collectionVariables.set('revision',v.central.revision);pm.collectionVariables.set('desired',v.central.availableQty+1)});",
+              "pm.collectionVariables.set('initialRevision',pm.response.json().central.revision);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject anonymous settings",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/stores/{{storeId}}/items/{{offerId}}/stocks/{{stockId}}/reorder-threshold",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401',()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Enable threshold",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/items/{{offerId}}/stocks/{{stockId}}/reorder-threshold",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"revision\":\"{{revision}}\",\"unit\":\"{{unit}}\",\"threshold\":{{desired}}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 and bound threshold',()=>{pm.response.to.have.status(200);const v=pm.response.json().location;pm.expect(v.stockId).to.eql(pm.variables.get('stockId'));pm.expect(v.threshold).to.eql(Number(pm.variables.get('desired')));pm.collectionVariables.set('revision',v.revision)});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject stale revision",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/items/{{offerId}}/stocks/{{stockId}}/reorder-threshold",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"revision\":\"{{initialRevision}}\",\"unit\":\"{{unit}}\",\"threshold\":{{desired}}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409',()=>pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read active alerts",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/stores/{{storeId}}/reorder-alerts",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 and one active alert',()=>{pm.response.to.have.status(200);const v=pm.response.json().items.find(a=>a.stockId===pm.variables.get('stockId'));pm.expect(v).to.be.an('object');pm.expect(v.read).to.eql(false);pm.expect(v.availableQty).to.be.below(v.threshold);pm.collectionVariables.set('alertId',v.id)});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acknowledge active alert",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/reorder-alerts/{{alertId}}/read",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 and read',()=>{pm.response.to.have.status(200);pm.expect(pm.response.json().read).to.eql(true)});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay acknowledgement",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/reorder-alerts/{{alertId}}/read",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 and still read',()=>{pm.response.to.have.status(200);pm.expect(pm.response.json().read).to.eql(true)});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Disable threshold",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/items/{{offerId}}/stocks/{{stockId}}/reorder-threshold",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"revision\":\"{{revision}}\",\"unit\":\"{{unit}}\",\"threshold\":null}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 and disabled',()=>{pm.response.to.have.status(200);pm.expect(pm.response.json().location.threshold).to.eql(null)});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify resolved alert",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/reorder-alerts/{{alertId}}/read",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409',()=>pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

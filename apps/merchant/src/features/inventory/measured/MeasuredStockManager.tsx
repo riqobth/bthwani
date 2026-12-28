@@ -7,6 +7,7 @@ import { createCommandSlot, nativeCommandEnvironment } from '../../../commands/c
 import { nativeCommandStorage, webCommandStorage } from '../../../commands/command-storage';
 import { merchantRequestId, supportsMerchantRequestId } from '../../../commands/request-id';
 import type { GTINAccess } from '../../catalog/identity/GTINLookup';
+import { ReorderSettings } from '../reorder/ReorderSettings';
 import { measuredStockSummary } from './measured-stock-summary';
 import { MeasuredPurchasesPanel } from '../purchases/MeasuredPurchasesPanel';
 import { measuredPurchaseSummary, validLocalSupplierCommand, type LocalSupplierCommand } from '../purchases/measured-purchase-command';
@@ -42,25 +43,25 @@ export function readMeasuredStockPending(access:GTINAccess):number|'unavailable'
 }
 
 export function MeasuredStockManager(props:{
- access:GTINAccess;offer:OwnerVariableOffer;blocked:boolean;
+ access:GTINAccess;offer:OwnerVariableOffer;blocked:boolean;focusStock?:string;
  onChanged:()=>Promise<void>;onPendingChange:(pending:boolean)=>void;
 }){
  const scope=props.access.client.context(props.access.session)??'unavailable';
- return <MeasuredStockEditor key={`${scope}.${props.access.storeId}.${props.offer.itemId}`} {...props}/>;
+ return <MeasuredStockEditor key={`${scope}.${props.access.storeId}.${props.offer.itemId}.${props.focusStock??""}`} {...props}/>;
 }
 
-function MeasuredStockEditor({access,offer,blocked,onChanged,onPendingChange}:{
- access:GTINAccess;offer:OwnerVariableOffer;blocked:boolean;
+function MeasuredStockEditor({access,offer,blocked,onChanged,onPendingChange,focusStock}:{
+ access:GTINAccess;offer:OwnerVariableOffer;blocked:boolean;focusStock?:string;
  onChanged:()=>Promise<void>;onPendingChange:(pending:boolean)=>void;
 }){
  const scope=access.client.context(access.session);
  const storeId=access.storeId;
  const slot=useMemo(()=>stockSlot(scope,storeId),[scope,storeId]);
  const [pending,setPending]=useState<Pending|null|'unavailable'>(()=>slot?.read()??(slot?null:'unavailable'));
- const [open,setOpen]=useState(()=>!!pending);
+ const [open,setOpen]=useState(()=>!!pending||!!focusStock);
  const [view,setView]=useState<MeasuredStockView>();
- const [stock,setStock]=useState(offer.stockId);
- const [mode,setMode]=useState<Mode>('receive');
+ const [stock,setStock]=useState(focusStock??offer.stockId);
+ const [mode,setMode]=useState<Mode>(focusStock?'count':'receive');
  const [branch,setBranch]=useState('');
  const [direction,setDirection]=useState<'to_branch'|'from_branch'>('to_branch');
  const [lot,setLot]=useState<string|null|undefined>();
@@ -187,6 +188,7 @@ function MeasuredStockEditor({access,offer,blocked,onChanged,onPendingChange}:{
  return <Stack gap="sm" testID={`measured-stock-${offer.itemId}`}>
   <Button variant="secondary" expanded={open} disabled={busy} onPress={()=>setOpen(v=>!v)}>إدارة مخزون القياس</Button>
   {open?<>
+   {!pending?<ReorderSettings access={access} itemId={offer.itemId} focusStock={focusStock}/>:null}
    {message?<Banner tone="info" role="status">{message}</Banner>:null}
    {pending==='unavailable'?<Banner tone="warning" role="alert">تعذر قراءة مرجع الحركة. استعد سياق الحساب قبل أي تغيير.</Banner>:
     otherPending?<Banner tone="warning" role="alert">توجد حركة معلقة للعرض رقم {pending?pending.itemId:''}. افتح ذلك العرض لاستعادتها.</Banner>:

@@ -225,3 +225,16 @@ SELECT inventory.approve_measured_stock_count(sqlc.arg(subject)::uuid,sqlc.arg(t
  sqlc.arg(target_offer)::bigint,sqlc.arg(kind)::text,sqlc.arg(request_key)::uuid,
  sqlc.arg(stock)::uuid,sqlc.narg(branch)::uuid,sqlc.narg(lot)::uuid,sqlc.arg(lot_count)::boolean,
  sqlc.arg(expected)::bigint,sqlc.arg(physical)::integer,sqlc.arg(reason)::text)::jsonb AS result;
+
+-- name: OwnerReorderLocations :one
+SELECT inventory.owner_reorder_locations(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
+ sqlc.arg(item_id)::bigint,sqlc.narg(after_id)::uuid)::jsonb AS result;
+
+-- name: OwnerReorderThreshold :one
+SELECT inventory.owner_reorder_threshold(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
+ sqlc.arg(item_id)::bigint,sqlc.arg(stock_id)::uuid,NULL::bigint,NULL::text,NULL::integer,false)::jsonb AS result;
+
+-- name: SetOwnerReorderThreshold :one
+SELECT inventory.owner_reorder_threshold(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
+ sqlc.arg(item_id)::bigint,sqlc.arg(stock_id)::uuid,sqlc.arg(expected)::bigint,
+ sqlc.arg(unit)::text,sqlc.narg(threshold)::integer,true)::jsonb AS result;

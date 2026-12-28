@@ -1,3 +1,4 @@
+export type {ReorderLocation,ReorderLocations,ReorderThresholdState,SetReorderThresholdInput,ReorderAlert,ReorderAlertPage} from './domains/inventory/reorder-alerts';
 export {type CatalogOfferIdentity,parseCatalogOfferIdentity,sameCatalogOfferIdentity} from './domains/catalog/offer-identity';
 export type {OwnerBarcodeLabel} from './domains/catalog/gtin';
 import {offerAllergenOperations} from './domains/catalog/offer-allergens';
@@ -86,6 +87,7 @@ import { identityOperations, identitySessionOperations } from "./domains/identit
 export type { AccountSession, AccountSessionPage } from "./domains/identity/identity";
 import {storeOfferMarketingOperations} from "./domains/notifications/store-offer-marketing";
 export type {StoreOfferFollow,FollowedOfferStore,StoreOfferMessage,StoreOfferInboxPage} from "./domains/notifications/store-offer-marketing";
+import {reorderNotificationOperations} from './domains/inventory/reorder-alerts';
 import {offerAlertOperations} from "./domains/notifications/offer-alerts";
 export type {OfferAlert,OfferPriceAlert,CustomerNotificationPreferences} from "./domains/notifications/offer-alerts";
 import { pushDeviceOperations } from "./domains/notifications/push-devices";
@@ -168,6 +170,7 @@ export function productClient(
     ...mobilityOperations(context),
     ...pushDeviceOperations(context),
     ...offerAlertOperations(context),
+    ...reorderNotificationOperations(context),
     ...storeOfferMarketingOperations(context),
     ...liveLocationOperations(context),
     ...deliveryArrivalOperations(context),

@@ -1,3 +1,4 @@
+import type { ReorderNavigation } from '../catalog-list';
 import {OfferAllergenEditor} from './OfferAllergenEditor';
 import {
   formatMoney,
@@ -46,11 +47,15 @@ export function MeasuredOfferManager({
   blocked,
   onChanged,
   onPendingChange,
+  reorderRequest,
+  onReorderHandled,
 }: {
   access: GTINAccess;
   blocked: boolean;
   onChanged: () => Promise<void>;
   onPendingChange: (pending: boolean) => void;
+  reorderRequest:ReorderNavigation|null;
+  onReorderHandled:()=>void;
 }) {
   const scope = access.client.context(access.session);
   const slot = useMemo(
@@ -67,6 +72,9 @@ export function MeasuredOfferManager({
     typeof stockPending === "number" ? stockPending : null,
   );
   const [recoveryRow, setRecoveryRow] = useState<OwnerVariableOffer>();
+  const [requestedRow,setRequestedRow]=useState<OwnerVariableOffer>();
+  const [focus,setFocus]=useState<ReorderNavigation>();
+  const [requestFailed,setRequestFailed]=useState(false);
   const [open, setOpen] = useState(() => !!pending || stockPending !== null);
   const [rows, setRows] = useState<OwnerVariableOffer[]>();
   const [failed, setFailed] = useState(false);
@@ -90,6 +98,19 @@ export function MeasuredOfferManager({
     onPendingChange(!!pending || stockPending !== null);
     return () => onPendingChange(false);
   }, [pending, stockPending, onPendingChange]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Retry explicitly reloads the requested offer.
+  useEffect(()=>{
+    if(!reorderRequest||blocked||!access.active||pending||stockPending!==null)return;
+    let live=true;
+    setRequestFailed(false);
+    void access.client.ownerVariableOffers(access.session,access.storeId,reorderRequest.itemId-1).then(rows=>{
+      if(!live)return;
+      const row=rows.find(r=>r.itemId===reorderRequest.itemId);
+      if(!row){setRequestFailed(true);return}
+      setRequestedRow(row);setFocus(reorderRequest);setStockItem(row.itemId);setOpen(true);onReorderHandled();
+    },()=>{if(live)setRequestFailed(true)});
+    return ()=>{live=false};
+  },[reorderRequest,blocked,access.client,access.session,access.storeId,access.active,pending,stockPending,retry,onReorderHandled]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: retry explicitly reloads the saved stock offer.
   useEffect(() => {
     if (typeof stockPending !== "number") {
@@ -148,10 +169,10 @@ export function MeasuredOfferManager({
   ]);
   const disabled =
     blocked || busy || !access.active || !!pending || stockPending !== null;
-  const displayedRows =
-    recoveryRow && !rows?.some((row) => row.itemId === recoveryRow.itemId)
-      ? [...(rows ?? []), recoveryRow]
-      : rows;
+  const displayedRows=[...(rows??[])];
+  for(const row of [recoveryRow,requestedRow]){
+    if(row&&!displayedRows.some(r=>r.itemId===row.itemId))displayedRows.push(row);
+  }
   const rateMinor = parseIntegerInput(rate, 1, Number.MAX_SAFE_INTEGER);
   const availableBase = measurementBase(stock, unit);
   const valid =
@@ -324,6 +345,11 @@ export function MeasuredOfferManager({
   }
   return (
     <Stack gap="sm" testID="merchant-measured-offers">
+      {reorderRequest&&requestFailed?<Stack gap="xs">
+        <Banner tone="warning" role="alert">تعذّر فتح عرض القياس المطلوب.</Banner>
+        <Button variant="secondary" onPress={()=>setRetry(n=>n+1)}>إعادة فتح مخزون القياس</Button>
+        <Button variant="ghost" onPress={onReorderHandled}>إلغاء الفتح</Button>
+      </Stack>:null}
       <Button
         variant="secondary"
         expanded={open || !!pending || stockPending !== null}
@@ -402,7 +428,7 @@ export function MeasuredOfferManager({
                 <Button
                   variant="secondary"
                   disabled={disabled}
-                  onPress={() => setStockItem(row.itemId)}
+                  onPress={() => {setFocus(undefined);setStockItem(row.itemId)}}
                 >
                   مخزون القياس — {row.title}
                 </Button>
@@ -410,6 +436,7 @@ export function MeasuredOfferManager({
                 <MeasuredStockManager
                   access={access}
                   offer={row}
+                  focusStock={focus?.itemId===row.itemId?focus.stockId:undefined}
                   blocked={
                     blocked ||
                     busy ||

@@ -23,6 +23,8 @@ export function catalogPage(items:readonly CatalogItem[],page:number,selectedId?
 
 // The catalog owner supplies the stock signal with the current offer.
 export type StockReviewFilter='all'|'empty'|'low';
+export type ReorderNavigation={itemId:number;stockId:string;measured:boolean};
+export type CatalogStockRequest=number|StockReviewFilter|ReorderNavigation;
 export function catalogNeedingStockReview(items:readonly CatalogItem[],filter:StockReviewFilter='all'){
  return items.filter(item=>item.stockAttention!==undefined&&(filter==='all'||item.stockAttention===filter));
 }

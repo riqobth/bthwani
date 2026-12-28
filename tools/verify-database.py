@@ -421,6 +421,7 @@ def main():
             sql((ROOT / "backend/internal/modules/support/testdata/product_reports_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/offer_allergens_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/barcode_labels_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/inventory/testdata/reorder_alerts_verify.sql").read_text(), "refund_check")
 
             # Independent connections compete for the same report and review.
             sql("CREATE DATABASE product_report_check TEMPLATE refund_check;")
@@ -465,6 +466,71 @@ def main():
                 "VALUES ('00000000-0000-4000-8000-000000902002',902002); "
                 "INSERT INTO identity.store_access_grants(person_id,store_id) VALUES (902002,902002);",
                 "refund_check")
+            # Exercise independent transactions against the same physical location.
+            sql("CREATE DATABASE reorder_check TEMPLATE refund_check;")
+            reorder_actor = "00000000-0000-4000-8000-000000902002"
+            reorder_stock = "00000000-0000-4000-8000-000000902006"
+            sql(f"UPDATE inventory.stock SET available_qty=10 WHERE id='{reorder_stock}';", "reorder_check")
+            reorder_finance = sql("SELECT count(*) FROM finance.journal_entries;", "reorder_check")
+            reorder_purchases = sql("SELECT count(*) FROM inventory.purchase_orders;", "reorder_check")
+            def set_reorder(expected, threshold):
+                return json.loads(sql(
+                    f"SET ROLE scope_runtime; SELECT inventory.owner_reorder_threshold('{reorder_actor}',"
+                    f"902002,902002,'{reorder_stock}',{expected},'unit',{threshold},true);", "reorder_check"))
+            initial = set_reorder(0, 5)
+            if not isinstance(initial, dict) or initial["location"]["revision"] != "1":
+                raise RuntimeError("Could not initialize reorder threshold")
+            reorder_barrier = Barrier(2)
+            def compete_reorder(threshold):
+                reorder_barrier.wait(timeout=15)
+                return set_reorder(1, threshold)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                competing = list(pool.map(compete_reorder, (6, 7)))
+            if sum(isinstance(v, dict) for v in competing) != 1 or 409 not in competing:
+                raise RuntimeError("Concurrent reorder edits did not conflict")
+            # A balance writer holds the stock lock while a threshold edit waits.
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                writer = pool.submit(sql, f"BEGIN; SET LOCAL application_name='bthwani-reorder-balance'; "
+                    f"UPDATE inventory.stock SET available_qty=4 WHERE id='{reorder_stock}'; "
+                    "SELECT pg_sleep(1.5); COMMIT;", "reorder_check")
+                deadline = time.monotonic() + 12
+                while sql("SELECT EXISTS(SELECT FROM pg_stat_activity WHERE application_name="
+                          "'bthwani-reorder-balance' AND wait_event='PgSleep');", "reorder_check") != "t":
+                    if writer.done():
+                        writer.result()
+                        raise RuntimeError("Reorder balance writer did not hold its lock")
+                    if time.monotonic() >= deadline:
+                        raise RuntimeError("Reorder balance writer did not start")
+                    time.sleep(0.02)
+                edit_result = set_reorder(2, 8)
+                writer.result(timeout=15)
+            if not isinstance(edit_result, dict) or edit_result["location"]["availableQty"] != 4:
+                raise RuntimeError("Reorder edit ignored a concurrent balance")
+            if sql(f"SELECT count(*) FROM notifications.reorder_alerts WHERE stock_id='{reorder_stock}' "
+                   "AND resolved_at IS NULL;", "reorder_check") != "1":
+                raise RuntimeError("Concurrent reorder writes duplicated or lost the episode")
+            reorder_id = int(sql(f"SELECT id FROM notifications.reorder_alerts WHERE stock_id='{reorder_stock}' "
+                                 "AND resolved_at IS NULL;", "reorder_check"))
+            reorder_barrier = Barrier(2)
+            def read_reorder(_):
+                reorder_barrier.wait(timeout=15)
+                return json.loads(sql(f"SET ROLE scope_runtime; SELECT notifications.read_reorder_alert("
+                    f"'{reorder_actor}',902002,{reorder_id});", "reorder_check"))
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                reads = list(pool.map(read_reorder, (0, 1)))
+            if reads[0] != reads[1] or not reads[0]["read"] or sql(
+                    f"SELECT count(*) FROM notifications.reorder_alert_reads WHERE alert_id={reorder_id};",
+                    "reorder_check") != "1":
+                raise RuntimeError("Concurrent reorder acknowledgement did not replay")
+            sql(f"UPDATE inventory.stock SET available_qty=8 WHERE id='{reorder_stock}';", "reorder_check")
+            if sql(f"SELECT count(*) FROM notifications.reorder_alerts WHERE stock_id='{reorder_stock}' "
+                   "AND resolved_at IS NULL;", "reorder_check") != "0":
+                raise RuntimeError("Concurrent reorder episode failed to resolve")
+            if sql("SELECT count(*) FROM finance.journal_entries;", "reorder_check") != reorder_finance or sql(
+                    "SELECT count(*) FROM inventory.purchase_orders;", "reorder_check") != reorder_purchases:
+                raise RuntimeError("Reorder alert created a financial entry or purchase order")
+            sql("DROP DATABASE reorder_check;")
+
             sql("CREATE DATABASE allergen_check TEMPLATE refund_check;")
             allergen_actor = "00000000-0000-4000-8000-000000902002"
             allergen_version = sql(
