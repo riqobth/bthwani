@@ -470,6 +470,11 @@ scoped Operator access and audit review actions at the owners. Operations
 summary links to the same authorized review queue. Order Management retains
 daily order actions, and the Policy Center links to applicable domain rules.
 Define privacy, retention and abuse controls before public intake activation.
+Merchant Business Management consumes Store-scoped Captain membership
+operations. It cannot approve platform standing, grant Identity roles or
+access the platform joining queue. A Store invitation and acceptance retain
+their own authorization and lifecycle. Operator Operations and Merchant
+Business Management use the same owning domain contracts with distinct scopes.
 
 For shopping groups, selection requires the group grant and verified purchase
 and hub receipt for each request. Selection alone transfers no custody. On

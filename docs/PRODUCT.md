@@ -67,6 +67,11 @@ Verified identity and the owning eligibility decision are required before
 activation. Show applicants the next authorized step and reuse verified
 context where appropriate. Availability and assignment remain separate.
 The Policy Center links to the responsible domain for applicable rules.
+Merchant Business Management covers the Merchant's authorized Stores.
+It manages Store-affiliated Captain invitations and memberships within the
+Store's scope. Platform Captain recruitment, eligibility approval and general
+dispatch remain in Operator Operations. Selecting a platform Captain for an
+order does not create Store membership.
 See the [owner decision](BTHWANI-PRODUCT-AUDIT.ar.md#قرار-المالك-بشأن-انضمام-الكباتن-وموقعه-في-التشغيل).
 
 The authorized primary Operator manages the broad rules that govern how services are offered. Each rule is managed in its responsible domain workspace, in a distinct management view when it requires authority beyond routine work. The Policy Center provides a permission-scoped reference to effective and shared rules, showing their scope, responsible domain, permitted changes and available publication or history information. It links to the same domain editor. Expose sensitive changes only to the authority required for that decision. Routine staff work stays in the relevant Orders, Finance, Fulfillment, Store or other workspace, with no policy visit required.
