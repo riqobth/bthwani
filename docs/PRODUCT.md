@@ -606,6 +606,21 @@ The Customer home page supports operational announcements, image-based promotion
 
 Allow horizontal browsing of multiple announcements and promotional banners. Provide an independent image enlargement and close action. The banner body opens its approved Store or eligible campaign destination. The all-offers view lists promotional images and supports returning to the home page. Opening subscription details must never activate a subscription or charge the customer.
 
+Customer discovery also supports short vertical videos (Reels). Customers swipe
+up or down between videos and can open the associated eligible Store, Product
+or Offer through its canonical Customer route. Keep playback controllable and
+provide accessible navigation, a clear close action and recovery for unavailable
+media or withdrawn destinations.
+
+Authorized Operators can create, review and publish platform Reels centrally
+from the Operator workspace, including Reels for eligible Stores, Products and
+Offers. A Merchant submission is optional. Merchants may submit MP4 videos for
+their own Stores with a title, description and optional cover image for Operator
+review. Only approved and published videos appear to Customers. Content
+publication does not change an Offer, price, availability or marketing consent.
+The [owner decision](BTHWANI-PRODUCT-AUDIT.ar.md#قرار-المالك-بشأن-ريلز-الاكتشاف) records
+the scope and reference limitations.
+
 Enable complete local delivery subscription and prize-wheel journeys with clearly
 labelled synthetic plans, funding, eligibility, renewal and cancellation. Verify
 their effects on eligible local checkout and promotions through the existing

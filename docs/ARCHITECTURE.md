@@ -489,6 +489,15 @@ Use an isolated synthetic provider simulator in Docker for development and tests
 
 Content owns publication and placement. Appearance owns supported visual settings. Promotions owns eligibility, discount calculation, redemption and funding constraints with Finance and Commerce coordination. Campaigns, when admitted, own audience selection for the communication purpose, scheduling and cancellation. Notification delivery owns channel attempts and preferences. A campaign may reference an offer or published content without acquiring write authority over either. Publishing content or activating a coupon does not implicitly send messages. Keep transactional notifications independent of marketing preferences. FieldMarketer remains deferred under PRODUCT.
 
+Content owns short-video drafts, media rights, review, publication, placement
+and takedown. Authorized Operators manage platform Reels centrally and review
+Merchant submissions scoped to their own Stores. A Reel references a typed
+Store, Product or Offer identity. Resolve public destination eligibility through
+the owning domain at publication and read time. Customer discovery consumes
+published media and eligible links. Content grants no authority to change
+catalogue, pricing, inventory or promotion rules. Keep private previews scoped
+to authorized reviewers and record publication decisions.
+
 ### Account and communication boundaries
 
 Identity owns the provider-bound account and session scope. Browser writes
