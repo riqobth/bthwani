@@ -34,6 +34,13 @@ Preserve the existing BTHWANI Fleetbase-derived portfolio, its unique work, test
 
 Use Fleetbase as the first external reference for responsibilities it covers. Compare qualified specialized alternatives and select the best fit for BTHWANI. Fleetbase sets no quality ceiling. Discover reference capabilities when their domains are affected. Trace meaningful requirements to exact reference repository/revision/path and behavior where relevant; distinguish observed capability from inference and new requirement. Record admitted, deferred, rejected or unresolved scope with reasons in the existing work item or owning specification, not a parallel inventory. Preserve approved requirements; do not copy historical acceptance or count old proof IDs as completion. Additional discovery leads include configurable logistics workflows/order types, shift/planning, route manifests and maintenance; partial receipts, purchase/sales flows, lots, kits and transfer discrepancies; invoice/tax/reporting, accounting integrations and collection evidence; operational console surfaces, fleet telematics and device protocols. These are discovery leads, not verified parity, guaranteed initial-release requirements or accepted implementations.
 
+The [reference table](ARCHITECTURE.md#reference-driven-adoption) also identifies
+specialized commerce, finance, mobility, operations, design and market sources.
+Use them for the listed responsibilities when they improve the decision. Their
+inclusion permits evaluation and does not approve new product scope or
+unqualified reuse. Choose the best qualified solution under BTHWANI's
+requirements and domain ownership.
+
 Sambthwani, Samrim and bthwani-work-tracking are ideas, requirements and experience only; never import their code, schemas, tests, credentials, configuration, architecture, old engines or governance. Existing Fleetbase-derived BTHWANI sources and other open-source projects are distinct candidates for learning, reuse, adoption, adaptation, composition, extension, improvement or independent implementation after qualification. Public repository visibility is owner-directed; it is not an outbound license grant or approval to publish private or third-party material. Preserve applicable rights, notices and provenance; protected commercial/legal decisions remain with the owner.
 
 City operating schedules are configured independently in Asia/Aden time.

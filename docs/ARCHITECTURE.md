@@ -657,6 +657,21 @@ Sambthwani, Samrim and historical work tracking contribute ideas, requirements a
 
 This is a flexible research priority, not an adoption ranking, mandatory sequential gate, exhaustive census or obligation to use a particular stack. Evaluate reuse at the platform, subsystem, domain, capability, component, algorithm/code and knowledge levels as relevant. Prefer the most valuable cohesive unit, not the largest code volume or the smallest extractable fragment. Preserve proven internal contracts, data invariants, tests and lifecycle where beneficial; compare the cost and risk of retaining, adapting, extracting, composing, extending, improving, replacing or independently implementing it. A complete subsystem may be preferable to reconstructing it from disconnected parts. A platform-scale alternative may be studied, but adopting it in place of the selected independent architecture is a material architectural decision requiring evidence and the applicable owner decision under [AGENTS](../AGENTS.md); no automatic inheritance of a reference stack or change to protected reference boundaries. Research independent sources in parallel when useful. Preserve agreed capabilities, compare existing implementations with better alternatives and qualify the best fit (including a new implementation or rejection). Availability, ownership of a fork and repository visibility do not establish operational fitness, copyright ownership or permission to adopt every asset. The new repository remains the sole active product authority.
 
+The following sources are approved for consideration within their listed
+responsibilities. The table records research roles and potential value, including
+sources beyond Fleetbase. It does not approve a feature, dependency or code
+import. A specialized source may provide the best solution for a responsibility,
+including when Fleetbase also covers it. Compare only where the source can
+change the decision and record the evidence and selection at the owning issue.
+
+Use source code and tests from qualified sources only after the rights and
+technical checks below. Shopify is a learning reference without platform API
+dependency. Delivery Plus and Enatega guide interaction comparison, and design
+guidelines inform accessible presentation. Public descriptions of Vondera,
+Elleen and YO Delivery support market and journey research only. Samrim,
+Sambthwani and historical work tracking remain ideas-only. The restrictions
+apply even when a candidate appears in this table.
+
 | Candidate | Potential value |
 | --- | --- |
 | [Existing BTHWANI](https://github.com/bthwani3-netizen?tab=repositories) | Primary discovery reference: platform integration, Core API/IAM, Storefront, FleetOps, Ledger, Pallet, existing apps, routing and other assets; qualify per responsibility |
