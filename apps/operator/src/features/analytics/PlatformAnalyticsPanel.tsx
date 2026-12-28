@@ -334,6 +334,52 @@ export function PlatformAnalyticsPanel({
           </Card>
         </Col>
       </Row>
+      <Card
+        data-testid="operator-demand-heatmap"
+        title="خريطة تجمعات الطلب (Demand Heatmap)"
+      >
+        <Typography.Paragraph type="secondary">
+          كثافة الطلبات المكتملة مجمّعة حسب المتجر خلال آخر {days} يومًا دون كشف أي مواقع عملاء فردية (القرار #278).
+        </Typography.Paragraph>
+        {loading && !data ? (
+          <Skeleton active paragraph={{ rows: 2 }} />
+        ) : data && data.topStores.length > 0 ? (() => {
+          const maxOrders = Math.max(1, ...data.topStores.map((row) => row.completedOrders));
+          return (
+            <Row gutter={[12, 12]}>
+              {data.topStores.map((row) => {
+                const ratio = row.completedOrders / maxOrders;
+                const intensity = Math.round(ratio * 100);
+                return (
+                  <Col xs={24} sm={12} md={8} lg={6} key={`heat-${row.storeId}-${row.currency}`}>
+                    <Card
+                      size="small"
+                      hoverable
+                      onClick={() => onNavigate("order-monitor", undefined, row.storeId, "completed")}
+                      style={{
+                        borderInlineStartWidth: 4,
+                        borderInlineStartColor: intensity >= 70 ? "#cf1322" : intensity >= 40 ? "#fa8c16" : "#1677ff",
+                      }}
+                    >
+                      <Space orientation="vertical" size={2} style={{ width: "100%" }}>
+                        <Typography.Text strong>{row.storeName}</Typography.Text>
+                        <Space style={{ width: "100%", justifyContent: "space-between" }}>
+                          <Typography.Text type="secondary">{row.completedOrders} طلب مكتمل</Typography.Text>
+                          <Tag color={intensity >= 70 ? "red" : intensity >= 40 ? "orange" : "blue"}>
+                            {intensity}%
+                          </Tag>
+                        </Space>
+                      </Space>
+                    </Card>
+                  </Col>
+                );
+              })}
+            </Row>
+          );
+        })() : data ? (
+          <Empty description="لا توجد تجمعات طلبات مكتملة خلال الفترة المحددة" />
+        ) : null}
+      </Card>
     </Space>
   );
 }

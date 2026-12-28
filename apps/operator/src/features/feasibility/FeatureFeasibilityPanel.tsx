@@ -10,8 +10,8 @@ export function FeatureFeasibilityPanel() {
   const navigate=useNavigate();
   const [study, setStudy] = useState<'wheel' | 'classified' | 'intelligence'>('wheel');
   return <section aria-label="دراسات الجدوى"><Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-    <Alert type="info" showIcon title="دراسات محلية تجريبية"
-      description="تتغير القيم داخل هذه الصفحة فقط. لا تنشر التجارب عروضًا أو إعلانات، ولا تشغّل دفعًا أو مزود ذكاء." />
+    <Alert type="info" showIcon title="وضع التطوير المحلي التجريبي (القرار #298)"
+      description="اشتراكات التوصيل وعجلة الجوائز مفعّلتان محليًا للتجربة الكاملة بقيم افتراضية معلنة. يبقى التفعيل التجاري الفعلي بأسعار وأموال حقيقية مشروطًا باعتماد المالك الصريح." />
     <Radio.Group aria-label="نوع الدراسة" style={{ width: '100%' }} value={study} onChange={event => setStudy(event.target.value)}>
       <div style={grid}>
         <Radio value="wheel">عجلة الجوائز</Radio>

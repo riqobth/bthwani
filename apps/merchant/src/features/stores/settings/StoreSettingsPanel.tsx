@@ -20,6 +20,7 @@ import { BranchesPanel, type BranchSave } from '../locations/BranchesPanel';
 import { DraftEditor } from './DraftEditor';
 import { StoreAppearanceEditor } from '../appearance/StoreAppearanceEditor';
 import { StoreMediaEditor } from '../appearance/StoreMediaEditor';
+import { StoreInfoPagesEditor } from './StoreInfoPagesEditor';
 
 type MerchantClient = ReturnType<typeof merchantClient>;
 
@@ -147,6 +148,11 @@ export function StoreSettingsPanel({
         ) : (
           <Body>بيانات الفروع غير متاحة حاليًا.</Body>
         )}
+      </SectionContent>
+      <SectionContent active={settingsSection === 'pages'}>
+        {settingsSection === 'pages' ? (
+          <StoreInfoPagesEditor key={store.id} storeId={store.id} busy={busy} />
+        ) : null}
       </SectionContent>
     </Stack>
   );
