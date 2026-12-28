@@ -2,10 +2,34 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from sql_sources import check_function_privileges, check_query_ownership, check_schema, check_schema_state, check_trigger_ownership, check_write_ownership, refresh_schema_manifest
+from sql_sources import check_definition_ownership, check_function_privileges, check_query_ownership, check_schema, check_schema_state, check_trigger_ownership, check_write_ownership, refresh_schema_manifest
 
 
 class MigrationManifestTests(unittest.TestCase):
+    def test_definitions_follow_the_owning_migration(self):
+        with tempfile.TemporaryDirectory(prefix="bthwani-definition-ownership-") as temporary:
+            path = Path(temporary)
+            (path / "00001_catalog_products.sql").write_text("CREATE TABLE catalog.products (id bigint);")
+            (path / "00002_constraints_inventory.sql").write_text(
+                "ALTER TABLE inventory.stock ADD CONSTRAINT example CHECK (id > 0);\n"
+                "CREATE INDEX example ON inventory.stock (id);"
+            )
+            (path / "00003_foreign_keys_catalog.sql").write_text(
+                "ALTER TABLE catalog.variants ADD CONSTRAINT example FOREIGN KEY (id) REFERENCES inventory.stock(id);"
+            )
+            check_definition_ownership(path)
+            wrong = path / "00004_catalog_misplaced.sql"
+            for statement in (
+                "CREATE TABLE inventory.stock (id bigint);",
+                "CREATE FUNCTION finance.calculate() RETURNS void AS $$ SELECT 1 $$ LANGUAGE sql;",
+                "CREATE INDEX example ON inventory.stock (id);",
+                "ALTER TABLE inventory.stock ADD CONSTRAINT example CHECK (id > 0);",
+            ):
+                with self.subTest(statement=statement):
+                    wrong.write_text(statement)
+                    with self.assertRaises(ValueError):
+                        check_definition_ownership(path)
+
     def test_query_writes_follow_the_domain_owner(self):
         with tempfile.TemporaryDirectory(prefix="bthwani-query-ownership-") as temporary:
             queries = Path(temporary) / "internal/modules/inventory/internal/queries"

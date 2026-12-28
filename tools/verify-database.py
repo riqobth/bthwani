@@ -15,7 +15,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "infra/dev"))
-from sql_sources import check_function_privileges, check_trigger_ownership, check_write_ownership
+from sql_sources import check_definition_ownership, check_function_privileges, check_trigger_ownership, check_write_ownership
 
 MIGRATIONS = ROOT / "backend/database/migrations"
 IMAGE = "postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
@@ -39,6 +39,7 @@ def main():
     check_function_privileges(MIGRATIONS)
     check_write_ownership(MIGRATIONS)
     check_trigger_ownership(MIGRATIONS)
+    check_definition_ownership(MIGRATIONS)
 
     with tempfile.TemporaryDirectory(prefix="bthwani-db-check-") as temporary:
         executor = str(Path(temporary) / "migrate")

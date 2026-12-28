@@ -51,6 +51,28 @@ def check_trigger_ownership(migrations):
                 raise ValueError(f"Trigger on {match[1]} belongs in its domain's trigger migration: {path.name}")
 
 
+def check_definition_ownership(migrations):
+    """Keep schema objects and table changes in the owning domain's migration."""
+    definitions = re.compile(
+        r"(?im)^CREATE (?:OR REPLACE )?(?:MATERIALIZED )?(?:TABLE|VIEW|SEQUENCE|TYPE|FUNCTION)"
+        r"(?: IF NOT EXISTS)?\s+(\w+)\."
+        r"|^CREATE (?:UNIQUE )?INDEX\s+[^;]*?\bON\s+(\w+)\."
+        r"|^ALTER TABLE\s+(?:ONLY\s+)?(\w+)\."
+    )
+    for path in sorted(Path(migrations).glob("*.sql")):
+        parts = path.stem.split("_")
+        for definition in definitions.finditer(path.read_text()):
+            if parts[1:3] == ["foreign", "keys"]:
+                owner = parts[3]
+            elif parts[1] in ("constraints", "triggers"):
+                owner = parts[2]
+            else:
+                owner = parts[1]
+            target = next(value for value in definition.groups() if value)
+            if target.lower() != owner.lower():
+                raise ValueError(f"{target} definition belongs in its domain's migration: {path.name}")
+
+
 def check_function_privileges(migrations):
     """Require each function's privileges directly after its definition."""
     definition = re.compile(
@@ -125,6 +147,7 @@ def check_schema(base=Path("."), manifest=Path("database/migrations.sha256")):
             raise SystemExit(f"Migration checksum changed in {name}; refresh the local manifest with ./dev live up.")
     check_write_ownership(base / "database/migrations")
     check_trigger_ownership(base / "database/migrations")
+    check_definition_ownership(base / "database/migrations")
     check_query_ownership(base)
     return source
 
