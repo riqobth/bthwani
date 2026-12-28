@@ -3,6 +3,7 @@ import {ReturnInspectionPanel} from './ReturnInspectionPanel';
 import {InspectedRefundReadback} from '@bthwani/ui/inspected-refund';
 import type {CaptainDispatchIntent} from './dispatch-recovery';
 import {BthwaniCaptainPicker} from './BthwaniCaptainPicker';
+import {OrderExportPanel} from './OrderExportPanel';
 import {OrderStockReview} from './OrderStockReview';
 import {merchantOrderGuidance} from './order-priority';
 import {StoreOrderAttentionPanel} from './StoreOrderAttentionPanel';
@@ -234,6 +235,7 @@ export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onL
     {onNewer?<Button disabled={busy} variant="ghost" onPress={()=>{setConfirmation(undefined);onNewer()}}>الصفحة الأحدث</Button>:null}
     {onOlder?<Button disabled={busy} onPress={()=>{setConfirmation(undefined);onOlder()}}>عرض طلبات أقدم</Button>:null}
    </Row>:null}
+   {orders&&orders.length>0?<OrderExportPanel orders={orders} busy={busy}/>:null}
   </Stack>
  );
 }
