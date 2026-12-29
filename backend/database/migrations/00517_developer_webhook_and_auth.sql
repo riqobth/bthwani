@@ -12,14 +12,7 @@ ALTER TABLE developer.webhook_deliveries
 DROP FUNCTION IF EXISTS developer.create_webhook_endpoint(uuid, text, text, text[], text);
 
 -- +goose StatementBegin
-CREATE FUNCTION developer.create_webhook_endpoint(
-    subject uuid,
-    target_owner_scope text,
-    target_url text,
-    target_events text[],
-    target_signing_secret_hash text,
-    target_signing_secret_ciphertext text
-) RETURNS bigint
+CREATE FUNCTION developer.create_webhook_endpoint(subject uuid, target_owner_scope text, target_url text, target_events text[], target_signing_secret_hash text, target_signing_secret_ciphertext text) RETURNS bigint
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
@@ -46,23 +39,11 @@ BEGIN
 END;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION developer.create_webhook_endpoint(uuid, text, text, text[], text, text) FROM PUBLIC;
-GRANT ALL ON FUNCTION developer.create_webhook_endpoint(uuid, text, text, text[], text, text) TO scope_runtime;
+REVOKE ALL ON FUNCTION developer.create_webhook_endpoint(subject uuid, target_owner_scope text, target_url text, target_events text[], target_signing_secret_hash text, target_signing_secret_ciphertext text) FROM PUBLIC;
+GRANT ALL ON FUNCTION developer.create_webhook_endpoint(subject uuid, target_owner_scope text, target_url text, target_events text[], target_signing_secret_hash text, target_signing_secret_ciphertext text) TO scope_runtime;
 
 -- +goose StatementBegin
-CREATE FUNCTION developer.list_webhook_endpoints(
-    subject uuid,
-    target_scope text DEFAULT NULL::text
-) RETURNS TABLE(
-    id bigint,
-    owner_scope text,
-    destination_url text,
-    events text[],
-    state text,
-    revision bigint,
-    created_at timestamp with time zone,
-    updated_at timestamp with time zone
-)
+CREATE FUNCTION developer.list_webhook_endpoints(subject uuid, target_scope text DEFAULT NULL::text) RETURNS TABLE(id bigint, owner_scope text, destination_url text, events text[], state text, revision bigint, created_at timestamp with time zone, updated_at timestamp with time zone)
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
@@ -80,15 +61,11 @@ BEGIN
 END;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION developer.list_webhook_endpoints(uuid, text) FROM PUBLIC;
-GRANT ALL ON FUNCTION developer.list_webhook_endpoints(uuid, text) TO scope_runtime;
+REVOKE ALL ON FUNCTION developer.list_webhook_endpoints(subject uuid, target_scope text) FROM PUBLIC;
+GRANT ALL ON FUNCTION developer.list_webhook_endpoints(subject uuid, target_scope text) TO scope_runtime;
 
 -- +goose StatementBegin
-CREATE FUNCTION developer.revoke_webhook_endpoint(
-    subject uuid,
-    endpoint_id bigint,
-    expected_revision bigint
-) RETURNS bigint
+CREATE FUNCTION developer.revoke_webhook_endpoint(subject uuid, endpoint_id bigint, expected_revision bigint) RETURNS bigint
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
@@ -114,22 +91,11 @@ BEGIN
 END;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION developer.revoke_webhook_endpoint(uuid, bigint, bigint) FROM PUBLIC;
-GRANT ALL ON FUNCTION developer.revoke_webhook_endpoint(uuid, bigint, bigint) TO scope_runtime;
+REVOKE ALL ON FUNCTION developer.revoke_webhook_endpoint(subject uuid, endpoint_id bigint, expected_revision bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION developer.revoke_webhook_endpoint(subject uuid, endpoint_id bigint, expected_revision bigint) TO scope_runtime;
 
 -- +goose StatementBegin
-CREATE FUNCTION developer.lookup_api_credential(
-    target_key_prefix text
-) RETURNS TABLE(
-    id bigint,
-    owner_scope text,
-    key_prefix text,
-    secret_hash text,
-    scopes text[],
-    state text,
-    expires_at timestamp with time zone,
-    revision bigint
-)
+CREATE FUNCTION developer.lookup_api_credential(target_key_prefix text) RETURNS TABLE(id bigint, owner_scope text, key_prefix text, secret_hash text, scopes text[], state text, expires_at timestamp with time zone, revision bigint)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
@@ -139,16 +105,11 @@ CREATE FUNCTION developer.lookup_api_credential(
     LIMIT 1;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION developer.lookup_api_credential(text) FROM PUBLIC;
-GRANT ALL ON FUNCTION developer.lookup_api_credential(text) TO scope_runtime;
+REVOKE ALL ON FUNCTION developer.lookup_api_credential(target_key_prefix text) FROM PUBLIC;
+GRANT ALL ON FUNCTION developer.lookup_api_credential(target_key_prefix text) TO scope_runtime;
 
 -- +goose StatementBegin
-CREATE FUNCTION developer.enqueue_webhook_delivery(
-    target_owner_scope text,
-    target_event_id text,
-    target_event_type text,
-    target_payload jsonb
-) RETURNS integer
+CREATE FUNCTION developer.enqueue_webhook_delivery(target_owner_scope text, target_event_id text, target_event_type text, target_payload jsonb) RETURNS integer
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
@@ -169,24 +130,11 @@ BEGIN
 END;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION developer.enqueue_webhook_delivery(text, text, text, jsonb) FROM PUBLIC;
-GRANT ALL ON FUNCTION developer.enqueue_webhook_delivery(text, text, text, jsonb) TO scope_runtime;
+REVOKE ALL ON FUNCTION developer.enqueue_webhook_delivery(target_owner_scope text, target_event_id text, target_event_type text, target_payload jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION developer.enqueue_webhook_delivery(target_owner_scope text, target_event_id text, target_event_type text, target_payload jsonb) TO scope_runtime;
 
 -- +goose StatementBegin
-CREATE FUNCTION developer.claim_pending_webhook_deliveries(
-    claim_id uuid,
-    batch_limit integer DEFAULT 20,
-    lease_seconds integer DEFAULT 30
-) RETURNS TABLE(
-    delivery_id bigint,
-    endpoint_id bigint,
-    destination_url text,
-    signing_secret_ciphertext text,
-    event_id text,
-    event_type text,
-    attempt integer,
-    payload jsonb
-)
+CREATE FUNCTION developer.claim_pending_webhook_deliveries(claim_id uuid, batch_limit integer DEFAULT 20, lease_seconds integer DEFAULT 30) RETURNS TABLE(delivery_id bigint, endpoint_id bigint, destination_url text, signing_secret_ciphertext text, event_id text, event_type text, attempt integer, payload jsonb)
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
@@ -220,18 +168,11 @@ BEGIN
 END;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION developer.claim_pending_webhook_deliveries(uuid, integer, integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION developer.claim_pending_webhook_deliveries(uuid, integer, integer) TO scope_runtime;
+REVOKE ALL ON FUNCTION developer.claim_pending_webhook_deliveries(claim_id uuid, batch_limit integer, lease_seconds integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION developer.claim_pending_webhook_deliveries(claim_id uuid, batch_limit integer, lease_seconds integer) TO scope_runtime;
 
 -- +goose StatementBegin
-CREATE FUNCTION developer.record_webhook_delivery_result(
-    delivery_id bigint,
-    expected_claim uuid,
-    new_status text,
-    new_http_status integer DEFAULT NULL::integer,
-    new_diagnostic_code text DEFAULT NULL::text,
-    next_attempt_at timestamp with time zone DEFAULT NULL::timestamp with time zone
-) RETURNS void
+CREATE FUNCTION developer.record_webhook_delivery_result(delivery_id bigint, expected_claim uuid, new_status text, new_http_status integer DEFAULT NULL::integer, new_diagnostic_code text DEFAULT NULL::text, next_attempt_at timestamp with time zone DEFAULT NULL::timestamp with time zone) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
@@ -267,5 +208,5 @@ BEGIN
 END;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION developer.record_webhook_delivery_result(bigint, uuid, text, integer, text, timestamp with time zone) FROM PUBLIC;
-GRANT ALL ON FUNCTION developer.record_webhook_delivery_result(bigint, uuid, text, integer, text, timestamp with time zone) TO scope_runtime;
+REVOKE ALL ON FUNCTION developer.record_webhook_delivery_result(delivery_id bigint, expected_claim uuid, new_status text, new_http_status integer, new_diagnostic_code text, next_attempt_at timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION developer.record_webhook_delivery_result(delivery_id bigint, expected_claim uuid, new_status text, new_http_status integer, new_diagnostic_code text, next_attempt_at timestamp with time zone) TO scope_runtime;

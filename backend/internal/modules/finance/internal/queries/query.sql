@@ -437,3 +437,47 @@ SELECT support.read_cod_referral(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigin
 -- name: ReviewCodDiscrepancy :one
 SELECT support.write_cod_referral(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
  sqlc.arg(request_key)::uuid,sqlc.arg(expected)::integer,sqlc.arg(action)::text,sqlc.arg(reason)::text)::jsonb AS result;
+
+-- name: IssueGiftCredit :one
+SELECT finance.issue_gift_credit(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(request_key)::uuid,
+    sqlc.narg(recipient_person_id)::bigint,
+    sqlc.arg(recipient_verified)::boolean,
+    sqlc.arg(amount_minor)::bigint,
+    sqlc.arg(discount_minor)::bigint,
+    sqlc.arg(currency)::text,
+    sqlc.narg(eligible_store_ids)::bigint[]
+)::jsonb AS result;
+
+-- name: VerifyGiftCreditRecipient :one
+SELECT finance.verify_gift_credit_recipient(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(gift_credit_id)::bigint,
+    sqlc.arg(request_key)::uuid,
+    sqlc.arg(recipient_person_id)::bigint
+)::jsonb AS result;
+
+-- name: RedeemGiftCredit :one
+SELECT finance.redeem_gift_credit(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(gift_credit_id)::bigint,
+    sqlc.arg(request_key)::uuid,
+    sqlc.arg(amount_minor)::bigint,
+    sqlc.narg(store_id)::bigint,
+    sqlc.narg(order_id)::bigint
+)::jsonb AS result;
+
+-- name: CancelGiftCredit :one
+SELECT finance.cancel_gift_credit(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(gift_credit_id)::bigint,
+    sqlc.arg(request_key)::uuid,
+    sqlc.narg(reason)::text
+)::jsonb AS result;
+
+-- name: ReadGiftCredit :one
+SELECT finance.read_gift_credit(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(gift_credit_id)::bigint
+)::jsonb AS result;

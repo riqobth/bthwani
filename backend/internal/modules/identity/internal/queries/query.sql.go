@@ -91,6 +91,46 @@ func (q *Queries) GetOperatorMerchant(ctx context.Context, personID int64) (Oper
 	return i, err
 }
 
+const grantSupportTemporaryAccess = `-- name: GrantSupportTemporaryAccess :one
+SELECT identity.grant_support_temporary_access(
+    $1::uuid,
+    $2::uuid,
+    $3::bigint,
+    $4::bigint,
+    $5::text,
+    $6::bigint,
+    $7::integer,
+    $8::text
+)::jsonb AS result
+`
+
+type GrantSupportTemporaryAccessParams struct {
+	Subject             pgtype.UUID
+	RequestKey          pgtype.UUID
+	TargetSupportPerson int64
+	TargetPerson        int64
+	TargetScopeKind     string
+	TargetScopeID       int64
+	TtlSeconds          int32
+	GrantReason         string
+}
+
+func (q *Queries) GrantSupportTemporaryAccess(ctx context.Context, arg GrantSupportTemporaryAccessParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, grantSupportTemporaryAccess,
+		arg.Subject,
+		arg.RequestKey,
+		arg.TargetSupportPerson,
+		arg.TargetPerson,
+		arg.TargetScopeKind,
+		arg.TargetScopeID,
+		arg.TtlSeconds,
+		arg.GrantReason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const isActiveOperator = `-- name: IsActiveOperator :one
 SELECT EXISTS(
     SELECT 1 FROM identity.identity_links l
@@ -154,6 +194,17 @@ func (q *Queries) ListOperatorMerchants(ctx context.Context) ([]OperatorsMerchan
 	return items, nil
 }
 
+const listSupportTemporaryAccess = `-- name: ListSupportTemporaryAccess :one
+SELECT identity.list_support_temporary_access($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) ListSupportTemporaryAccess(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listSupportTemporaryAccess, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const registerPerson = `-- name: RegisterPerson :one
 SELECT identity.register_person($1::uuid)::bigint AS person_id
 `
@@ -163,6 +214,37 @@ func (q *Queries) RegisterPerson(ctx context.Context, subject pgtype.UUID) (int6
 	var person_id int64
 	err := row.Scan(&person_id)
 	return person_id, err
+}
+
+const revokeSupportTemporaryAccess = `-- name: RevokeSupportTemporaryAccess :one
+SELECT identity.revoke_support_temporary_access(
+    $1::uuid,
+    $2::bigint,
+    $3::bigint,
+    $4::uuid,
+    $5::text
+)::jsonb AS result
+`
+
+type RevokeSupportTemporaryAccessParams struct {
+	Subject          pgtype.UUID
+	GrantID          int64
+	ExpectedRevision int64
+	RequestKey       pgtype.UUID
+	RevokeReason     string
+}
+
+func (q *Queries) RevokeSupportTemporaryAccess(ctx context.Context, arg RevokeSupportTemporaryAccessParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, revokeSupportTemporaryAccess,
+		arg.Subject,
+		arg.GrantID,
+		arg.ExpectedRevision,
+		arg.RequestKey,
+		arg.RevokeReason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const setCaptainState = `-- name: SetCaptainState :one
@@ -239,6 +321,27 @@ func (q *Queries) StaffRequest(ctx context.Context, arg StaffRequestParams) ([]b
 		arg.Invitation,
 		arg.Body,
 	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const verifySupportTemporaryAccess = `-- name: VerifySupportTemporaryAccess :one
+SELECT identity.verify_support_temporary_access(
+    $1::uuid,
+    $2::text,
+    $3::bigint
+)::jsonb AS result
+`
+
+type VerifySupportTemporaryAccessParams struct {
+	Subject         pgtype.UUID
+	TargetScopeKind string
+	TargetScopeID   int64
+}
+
+func (q *Queries) VerifySupportTemporaryAccess(ctx context.Context, arg VerifySupportTemporaryAccessParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, verifySupportTemporaryAccess, arg.Subject, arg.TargetScopeKind, arg.TargetScopeID)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

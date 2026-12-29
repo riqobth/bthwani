@@ -1,0 +1,567 @@
+package promotions
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/google/uuid"
+	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
+)
+
+const (
+	loyaltyProgramPlatform = "platform"
+	loyaltyProgramStore    = "store"
+
+	fundingPartyPlatform = "platform"
+	fundingPartyStore    = "store"
+	fundingPartyShared   = "shared"
+
+	loyaltyEntryEarn    = "earn"
+	loyaltyEntryRedeem  = "redeem"
+	loyaltyEntryReverse = "reverse"
+
+	budgetActionReserve = "reserve"
+	budgetActionRelease = "release"
+
+	maxLoyaltyBodyBytes = 16 << 10
+	maxCampaignKeyLen   = 128
+)
+
+var (
+	ErrLoyaltyInvalidInput = errors.New("promotions: invalid loyalty input")
+	ErrLoyaltyForbidden    = errors.New("promotions: loyalty operation forbidden")
+	ErrLoyaltyNotFound     = errors.New("promotions: loyalty resource not found")
+	ErrLoyaltyConflict     = errors.New("promotions: loyalty conflict")
+)
+
+type LoyaltyAccount struct {
+	ID            int64     `json:"id"`
+	ProgramScope  string    `json:"programScope"`
+	StoreID       *int64    `json:"storeId"`
+	PersonID      int64     `json:"personId"`
+	PointsBalance int64     `json:"pointsBalance"`
+	Revision      int64     `json:"revision"`
+	CreatedAt     time.Time `json:"createdAt"`
+	UpdatedAt     time.Time `json:"updatedAt"`
+}
+
+type LoyaltyEntry struct {
+	ID           int64     `json:"id"`
+	RequestID    uuid.UUID `json:"requestId"`
+	AccountID    int64     `json:"accountId"`
+	EntryKind    string    `json:"entryKind"`
+	PointsDelta  int64     `json:"pointsDelta"`
+	FundingParty string    `json:"fundingParty"`
+	OrderID      *int64    `json:"orderId"`
+	CreatedAt    time.Time `json:"createdAt"`
+}
+
+type LoyaltyMutationResult struct {
+	Account  LoyaltyAccount `json:"account"`
+	Entry    LoyaltyEntry   `json:"entry"`
+	Replayed bool           `json:"replayed"`
+}
+
+type CampaignBudgetPool struct {
+	CampaignKey      string    `json:"campaignKey"`
+	FundingParty     string    `json:"fundingParty"`
+	BudgetLimitMinor int64     `json:"budgetLimitMinor"`
+	ReservedMinor    int64     `json:"reservedMinor"`
+	Currency         string    `json:"currency"`
+	Revision         int64     `json:"revision"`
+	CreatedAt        time.Time `json:"createdAt"`
+	UpdatedAt        time.Time `json:"updatedAt"`
+}
+
+type CampaignBudgetReservation struct {
+	ID           int64     `json:"id"`
+	RequestID    uuid.UUID `json:"requestId"`
+	CampaignKey  string    `json:"campaignKey"`
+	OrderID      int64     `json:"orderId"`
+	Action       string    `json:"action"`
+	AmountMinor  int64     `json:"amountMinor"`
+	FundingParty string    `json:"fundingParty"`
+	CreatedAt    time.Time `json:"createdAt"`
+}
+
+type CampaignBudgetResult struct {
+	Pool        CampaignBudgetPool        `json:"pool"`
+	Reservation CampaignBudgetReservation `json:"reservation"`
+	Replayed    bool                      `json:"replayed"`
+}
+
+type EarnLoyaltyPointsInput struct {
+	RequestID    uuid.UUID `json:"requestId"`
+	ProgramScope string    `json:"programScope"`
+	StoreID      *int64    `json:"storeId,omitempty"`
+	PersonID     int64     `json:"personId"`
+	Points       int64     `json:"points"`
+	FundingParty string    `json:"fundingParty"`
+	OrderID      *int64    `json:"orderId,omitempty"`
+}
+
+type RedeemLoyaltyPointsInput struct {
+	RequestID    uuid.UUID `json:"requestId"`
+	ProgramScope string    `json:"programScope"`
+	StoreID      *int64    `json:"storeId,omitempty"`
+	PersonID     int64     `json:"personId"`
+	Points       int64     `json:"points"`
+	FundingParty string    `json:"fundingParty"`
+	OrderID      *int64    `json:"orderId,omitempty"`
+}
+
+type ReverseLoyaltyPointsInput struct {
+	RequestID    uuid.UUID `json:"requestId"`
+	ProgramScope string    `json:"programScope"`
+	StoreID      *int64    `json:"storeId,omitempty"`
+	PersonID     int64     `json:"personId"`
+	PointsDelta  int64     `json:"pointsDelta"`
+	FundingParty string    `json:"fundingParty"`
+	OrderID      *int64    `json:"orderId,omitempty"`
+}
+
+type ReserveCampaignBudgetInput struct {
+	RequestID    uuid.UUID `json:"requestId"`
+	CampaignKey  string    `json:"campaignKey"`
+	OrderID      int64     `json:"orderId"`
+	AmountMinor  int64     `json:"amountMinor"`
+	FundingParty string    `json:"fundingParty"`
+}
+
+type ReleaseCampaignBudgetInput struct {
+	RequestID    uuid.UUID `json:"requestId"`
+	CampaignKey  string    `json:"campaignKey"`
+	OrderID      int64     `json:"orderId"`
+	AmountMinor  int64     `json:"amountMinor"`
+	FundingParty string    `json:"fundingParty"`
+}
+
+// LoyaltyStore persists integer loyalty points and campaign budget reservations.
+type LoyaltyStore interface {
+	ReadLoyaltyAccount(ctx context.Context, programScope string, storeID *int64, personID int64) (LoyaltyAccount, error)
+	EarnLoyaltyPoints(ctx context.Context, in EarnLoyaltyPointsInput) (LoyaltyMutationResult, error)
+	RedeemLoyaltyPoints(ctx context.Context, in RedeemLoyaltyPointsInput) (LoyaltyMutationResult, error)
+	ReverseLoyaltyPoints(ctx context.Context, in ReverseLoyaltyPointsInput) (LoyaltyMutationResult, error)
+	ReserveCampaignBudget(ctx context.Context, in ReserveCampaignBudgetInput) (CampaignBudgetResult, error)
+	ReleaseCampaignBudget(ctx context.Context, in ReleaseCampaignBudgetInput) (CampaignBudgetResult, error)
+}
+
+// LoyaltyHandler serves the loyalty points and campaign budget endpoints.
+type LoyaltyHandler struct {
+	store                LoyaltyStore
+	requireLinkedSubject func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
+	requireOperator      func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
+}
+
+func NewLoyaltyHandler(
+	store LoyaltyStore,
+	requireLinkedSubject func(http.ResponseWriter, *http.Request) (uuid.UUID, bool),
+	requireOperator func(http.ResponseWriter, *http.Request) (uuid.UUID, bool),
+) *LoyaltyHandler {
+	return &LoyaltyHandler{
+		store:                store,
+		requireLinkedSubject: requireLinkedSubject,
+		requireOperator:      requireOperator,
+	}
+}
+
+func (p *Promotions) RegisterLoyaltyRoutes(mux *http.ServeMux) {
+	if p == nil || mux == nil {
+		return
+	}
+	NewLoyaltyHandler(nil, p.requireLinkedSubject, p.requireOperator).RegisterRoutes(mux)
+}
+
+func (h *LoyaltyHandler) RegisterRoutes(mux *http.ServeMux) {
+	if h == nil || mux == nil {
+		return
+	}
+	mux.HandleFunc("GET /promotions/loyalty/account", h.GetLoyaltyAccount)
+	mux.HandleFunc("POST /promotions/loyalty/earn", h.EarnLoyaltyPoints)
+	mux.HandleFunc("POST /promotions/loyalty/redeem", h.RedeemLoyaltyPoints)
+	mux.HandleFunc("POST /promotions/loyalty/reverse", h.ReverseLoyaltyPoints)
+	mux.HandleFunc("POST /promotions/campaigns/budget/reserve", h.ReserveCampaignBudget)
+	mux.HandleFunc("POST /promotions/campaigns/budget/release", h.ReleaseCampaignBudget)
+}
+
+func writeLoyaltyError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, ErrLoyaltyInvalidInput):
+		httpapi.WriteError(w, http.StatusBadRequest)
+	case errors.Is(err, ErrLoyaltyForbidden):
+		httpapi.WriteError(w, http.StatusForbidden)
+	case errors.Is(err, ErrLoyaltyNotFound):
+		httpapi.WriteError(w, http.StatusNotFound)
+	case errors.Is(err, ErrLoyaltyConflict):
+		httpapi.WriteError(w, http.StatusConflict)
+	default:
+		switch httpapi.PGCode(err) {
+		case "22023", "23514":
+			httpapi.WriteError(w, http.StatusBadRequest)
+		case "42501":
+			httpapi.WriteError(w, http.StatusForbidden)
+		case "23505", "40001":
+			httpapi.WriteError(w, http.StatusConflict)
+		default:
+			httpapi.WriteError(w, http.StatusServiceUnavailable)
+		}
+	}
+}
+
+func (h *LoyaltyHandler) requireStore(w http.ResponseWriter) bool {
+	w.Header().Set("Cache-Control", "no-store")
+	if h.store == nil {
+		httpapi.WriteError(w, http.StatusServiceUnavailable)
+		return false
+	}
+	return true
+}
+
+func (h *LoyaltyHandler) requireSubject(w http.ResponseWriter, r *http.Request) bool {
+	w.Header().Set("Cache-Control", "no-store")
+	if h.requireLinkedSubject == nil {
+		httpapi.WriteError(w, http.StatusServiceUnavailable)
+		return false
+	}
+	_, ok := h.requireLinkedSubject(w, r)
+	return ok
+}
+
+func (h *LoyaltyHandler) requireOp(w http.ResponseWriter, r *http.Request) bool {
+	w.Header().Set("Cache-Control", "no-store")
+	if h.requireOperator == nil {
+		httpapi.WriteError(w, http.StatusServiceUnavailable)
+		return false
+	}
+	_, ok := h.requireOperator(w, r)
+	return ok
+}
+
+func validProgramScope(scope string, storeID *int64) bool {
+	switch scope {
+	case loyaltyProgramPlatform:
+		return storeID == nil
+	case loyaltyProgramStore:
+		return storeID != nil && httpapi.ValidSafeID(*storeID)
+	default:
+		return false
+	}
+}
+
+func validFundingParty(party string) bool {
+	return party == fundingPartyPlatform || party == fundingPartyStore || party == fundingPartyShared
+}
+
+func validCampaignKey(key string) bool {
+	if key == "" || key != strings.TrimSpace(key) || len([]rune(key)) > maxCampaignKeyLen {
+		return false
+	}
+	for _, r := range key {
+		if unicode.IsControl(r) {
+			return false
+		}
+	}
+	return true
+}
+
+func decodeLoyaltyJSON(w http.ResponseWriter, r *http.Request, required, optional []string) (map[string]any, bool) {
+	if !httpapi.ValidJSONContentType(r) || r.Body == nil {
+		httpapi.WriteError(w, http.StatusBadRequest)
+		return nil, false
+	}
+	fields, ok := httpapi.DecodeStrictObjectFieldsWithOptional(r.Body, maxLoyaltyBodyBytes, required, optional)
+	if !ok {
+		httpapi.WriteError(w, http.StatusBadRequest)
+		return nil, false
+	}
+	return fields, true
+}
+
+func parseOptionalPositiveID(fields map[string]any, name string) (*int64, bool) {
+	raw, exists := fields[name]
+	if !exists || raw == nil {
+		return nil, true
+	}
+	id, ok := httpapi.ParseStrictInt64(raw, 1, 9007199254740991)
+	if !ok {
+		return nil, false
+	}
+	return &id, true
+}
+
+func parseLoyaltyBaseFields(fields map[string]any) (uuid.UUID, string, *int64, int64, string, *int64, bool) {
+	reqID, ok := httpapi.ParseCanonicalUUID(fields["requestId"])
+	if !ok {
+		return uuid.Nil, "", nil, 0, "", nil, false
+	}
+	scope, ok := fields["programScope"].(string)
+	if !ok {
+		return uuid.Nil, "", nil, 0, "", nil, false
+	}
+	storeID, ok := parseOptionalPositiveID(fields, "storeId")
+	if !ok || !validProgramScope(scope, storeID) {
+		return uuid.Nil, "", nil, 0, "", nil, false
+	}
+	personID, ok := httpapi.ParseStrictInt64(fields["personId"], 1, 9007199254740991)
+	if !ok {
+		return uuid.Nil, "", nil, 0, "", nil, false
+	}
+	fundingParty, ok := fields["fundingParty"].(string)
+	if !ok || !validFundingParty(fundingParty) {
+		return uuid.Nil, "", nil, 0, "", nil, false
+	}
+	orderID, ok := parseOptionalPositiveID(fields, "orderId")
+	if !ok {
+		return uuid.Nil, "", nil, 0, "", nil, false
+	}
+	return reqID, scope, storeID, personID, fundingParty, orderID, true
+}
+
+func parseBudgetFields(fields map[string]any) (uuid.UUID, string, int64, int64, string, bool) {
+	reqID, ok := httpapi.ParseCanonicalUUID(fields["requestId"])
+	if !ok {
+		return uuid.Nil, "", 0, 0, "", false
+	}
+	campaignKey, ok := fields["campaignKey"].(string)
+	if !ok || !validCampaignKey(campaignKey) {
+		return uuid.Nil, "", 0, 0, "", false
+	}
+	orderID, ok := httpapi.ParseStrictInt64(fields["orderId"], 1, 9007199254740991)
+	if !ok {
+		return uuid.Nil, "", 0, 0, "", false
+	}
+	amountMinor, ok := httpapi.ParseStrictInt64(fields["amountMinor"], 1, 9007199254740991)
+	if !ok {
+		return uuid.Nil, "", 0, 0, "", false
+	}
+	fundingParty, ok := fields["fundingParty"].(string)
+	if !ok || !validFundingParty(fundingParty) {
+		return uuid.Nil, "", 0, 0, "", false
+	}
+	return reqID, campaignKey, orderID, amountMinor, fundingParty, true
+}
+
+func (h *LoyaltyHandler) GetLoyaltyAccount(w http.ResponseWriter, r *http.Request) {
+	if !h.requireSubject(w, r) || !h.requireStore(w) {
+		return
+	}
+	q := r.URL.Query()
+	scope := q.Get("programScope")
+	personRaw := q.Get("personId")
+	if personRaw == "" {
+		httpapi.WriteError(w, http.StatusBadRequest)
+		return
+	}
+	personID, err := strconv.ParseInt(personRaw, 10, 64)
+	if err != nil || !httpapi.ValidSafeID(personID) {
+		httpapi.WriteError(w, http.StatusBadRequest)
+		return
+	}
+	var storeID *int64
+	if rawStore := q.Get("storeId"); rawStore != "" {
+		id, err := strconv.ParseInt(rawStore, 10, 64)
+		if err != nil || !httpapi.ValidSafeID(id) {
+			httpapi.WriteError(w, http.StatusBadRequest)
+			return
+		}
+		storeID = &id
+	}
+	if !validProgramScope(scope, storeID) {
+		httpapi.WriteError(w, http.StatusBadRequest)
+		return
+	}
+	account, err := h.store.ReadLoyaltyAccount(r.Context(), scope, storeID, personID)
+	if err != nil {
+		writeLoyaltyError(w, err)
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, account)
+}
+
+func (h *LoyaltyHandler) EarnLoyaltyPoints(w http.ResponseWriter, r *http.Request) {
+	if !h.requireOp(w, r) || !h.requireStore(w) {
+		return
+	}
+	fields, ok := decodeLoyaltyJSON(w, r,
+		[]string{"requestId", "programScope", "personId", "points", "fundingParty"},
+		[]string{"storeId", "orderId"},
+	)
+	if !ok {
+		return
+	}
+	reqID, scope, storeID, personID, fundingParty, orderID, ok := parseLoyaltyBaseFields(fields)
+	if !ok {
+		httpapi.WriteError(w, http.StatusBadRequest)
+		return
+	}
+	points, ok := httpapi.ParseStrictInt64(fields["points"], 1, 9007199254740991)
+	if !ok {
+		httpapi.WriteError(w, http.StatusBadRequest)
+		return
+	}
+	result, err := h.store.EarnLoyaltyPoints(r.Context(), EarnLoyaltyPointsInput{
+		RequestID:    reqID,
+		ProgramScope: scope,
+		StoreID:      storeID,
+		PersonID:     personID,
+		Points:       points,
+		FundingParty: fundingParty,
+		OrderID:      orderID,
+	})
+	if err != nil {
+		writeLoyaltyError(w, err)
+		return
+	}
+	status := http.StatusCreated
+	if result.Replayed {
+		status = http.StatusOK
+	}
+	httpapi.WriteJSON(w, status, result)
+}
+
+func (h *LoyaltyHandler) RedeemLoyaltyPoints(w http.ResponseWriter, r *http.Request) {
+	if !h.requireSubject(w, r) || !h.requireStore(w) {
+		return
+	}
+	fields, ok := decodeLoyaltyJSON(w, r,
+		[]string{"requestId", "programScope", "personId", "points", "fundingParty"},
+		[]string{"storeId", "orderId"},
+	)
+	if !ok {
+		return
+	}
+	reqID, scope, storeID, personID, fundingParty, orderID, ok := parseLoyaltyBaseFields(fields)
+	if !ok {
+		httpapi.WriteError(w, http.StatusBadRequest)
+		return
+	}
+	points, ok := httpapi.ParseStrictInt64(fields["points"], 1, 9007199254740991)
+	if !ok {
+		httpapi.WriteError(w, http.StatusBadRequest)
+		return
+	}
+	result, err := h.store.RedeemLoyaltyPoints(r.Context(), RedeemLoyaltyPointsInput{
+		RequestID:    reqID,
+		ProgramScope: scope,
+		StoreID:      storeID,
+		PersonID:     personID,
+		Points:       points,
+		FundingParty: fundingParty,
+		OrderID:      orderID,
+	})
+	if err != nil {
+		writeLoyaltyError(w, err)
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, result)
+}
+
+func (h *LoyaltyHandler) ReverseLoyaltyPoints(w http.ResponseWriter, r *http.Request) {
+	if !h.requireOp(w, r) || !h.requireStore(w) {
+		return
+	}
+	fields, ok := decodeLoyaltyJSON(w, r,
+		[]string{"requestId", "programScope", "personId", "pointsDelta", "fundingParty"},
+		[]string{"storeId", "orderId"},
+	)
+	if !ok {
+		return
+	}
+	reqID, scope, storeID, personID, fundingParty, orderID, ok := parseLoyaltyBaseFields(fields)
+	if !ok {
+		httpapi.WriteError(w, http.StatusBadRequest)
+		return
+	}
+	delta, ok := httpapi.ParseStrictInt64(fields["pointsDelta"], -9007199254740991, 9007199254740991)
+	if !ok || delta == 0 {
+		httpapi.WriteError(w, http.StatusBadRequest)
+		return
+	}
+	result, err := h.store.ReverseLoyaltyPoints(r.Context(), ReverseLoyaltyPointsInput{
+		RequestID:    reqID,
+		ProgramScope: scope,
+		StoreID:      storeID,
+		PersonID:     personID,
+		PointsDelta:  delta,
+		FundingParty: fundingParty,
+		OrderID:      orderID,
+	})
+	if err != nil {
+		writeLoyaltyError(w, err)
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, result)
+}
+
+func (h *LoyaltyHandler) ReserveCampaignBudget(w http.ResponseWriter, r *http.Request) {
+	if !h.requireOp(w, r) || !h.requireStore(w) {
+		return
+	}
+	fields, ok := decodeLoyaltyJSON(w, r,
+		[]string{"requestId", "campaignKey", "orderId", "amountMinor", "fundingParty"},
+		nil,
+	)
+	if !ok {
+		return
+	}
+	reqID, campaignKey, orderID, amountMinor, fundingParty, ok := parseBudgetFields(fields)
+	if !ok {
+		httpapi.WriteError(w, http.StatusBadRequest)
+		return
+	}
+	result, err := h.store.ReserveCampaignBudget(r.Context(), ReserveCampaignBudgetInput{
+		RequestID:    reqID,
+		CampaignKey:  campaignKey,
+		OrderID:      orderID,
+		AmountMinor:  amountMinor,
+		FundingParty: fundingParty,
+	})
+	if err != nil {
+		writeLoyaltyError(w, err)
+		return
+	}
+	status := http.StatusCreated
+	if result.Replayed {
+		status = http.StatusOK
+	}
+	httpapi.WriteJSON(w, status, result)
+}
+
+func (h *LoyaltyHandler) ReleaseCampaignBudget(w http.ResponseWriter, r *http.Request) {
+	if !h.requireOp(w, r) || !h.requireStore(w) {
+		return
+	}
+	fields, ok := decodeLoyaltyJSON(w, r,
+		[]string{"requestId", "campaignKey", "orderId", "amountMinor", "fundingParty"},
+		nil,
+	)
+	if !ok {
+		return
+	}
+	reqID, campaignKey, orderID, amountMinor, fundingParty, ok := parseBudgetFields(fields)
+	if !ok {
+		httpapi.WriteError(w, http.StatusBadRequest)
+		return
+	}
+	result, err := h.store.ReleaseCampaignBudget(r.Context(), ReleaseCampaignBudgetInput{
+		RequestID:    reqID,
+		CampaignKey:  campaignKey,
+		OrderID:      orderID,
+		AmountMinor:  amountMinor,
+		FundingParty: fundingParty,
+	})
+	if err != nil {
+		writeLoyaltyError(w, err)
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, result)
+}
+
+// Keep unused imports check clean in case callers inspect JSON round-tripping.
+var _ = json.Marshal

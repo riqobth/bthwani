@@ -71,6 +71,37 @@ func (q *Queries) BeginDeliveryArrival(ctx context.Context, arg BeginDeliveryArr
 	return result, err
 }
 
+const cancelExternalDelivery = `-- name: CancelExternalDelivery :one
+SELECT fulfillment.cancel_external_delivery(
+    $1::uuid,
+    $2::bigint,
+    $3::bigint,
+    $4::bigint,
+    $5::text
+)::jsonb AS result
+`
+
+type CancelExternalDeliveryParams struct {
+	Subject          pgtype.UUID
+	ID               int64
+	StoreID          int64
+	ExpectedRevision int64
+	Reason           pgtype.Text
+}
+
+func (q *Queries) CancelExternalDelivery(ctx context.Context, arg CancelExternalDeliveryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, cancelExternalDelivery,
+		arg.Subject,
+		arg.ID,
+		arg.StoreID,
+		arg.ExpectedRevision,
+		arg.Reason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const captainAvailability = `-- name: CaptainAvailability :one
 SELECT availability_revision, remaining_seconds FROM fulfillment.captain_availability
 WHERE provider_subject = $1
@@ -274,6 +305,37 @@ func (q *Queries) ClearLiveLocationSession(ctx context.Context, arg ClearLiveLoc
 	var status int32
 	err := row.Scan(&status)
 	return status, err
+}
+
+const confirmExternalDelivery = `-- name: ConfirmExternalDelivery :one
+SELECT fulfillment.confirm_external_delivery(
+    $1::uuid,
+    $2::bigint,
+    $3::bigint,
+    $4::bigint,
+    $5::boolean
+)::jsonb AS result
+`
+
+type ConfirmExternalDeliveryParams struct {
+	Subject          pgtype.UUID
+	ID               int64
+	StoreID          int64
+	ExpectedRevision int64
+	ConsentConfirmed bool
+}
+
+func (q *Queries) ConfirmExternalDelivery(ctx context.Context, arg ConfirmExternalDeliveryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, confirmExternalDelivery,
+		arg.Subject,
+		arg.ID,
+		arg.StoreID,
+		arg.ExpectedRevision,
+		arg.ConsentConfirmed,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const deliveryAction = `-- name: DeliveryAction :one
@@ -663,6 +725,61 @@ func (q *Queries) OperatorVehicleInspectionsBefore(ctx context.Context, arg Oper
 	return reports, err
 }
 
+const quoteExternalDelivery = `-- name: QuoteExternalDelivery :one
+SELECT fulfillment.quote_external_delivery(
+    $1::uuid,
+    $2::uuid,
+    $3::bigint,
+    $4::text,
+    $5::text,
+    $6::text,
+    $7::text,
+    $8::text,
+    $9::text,
+    $10::double precision,
+    $11::double precision,
+    $12::integer,
+    $13::text
+)::jsonb AS result
+`
+
+type QuoteExternalDeliveryParams struct {
+	Subject         pgtype.UUID
+	RequestID       pgtype.UUID
+	StoreID         int64
+	PickupStoreName string
+	PickupCity      string
+	PickupAddress   string
+	RecipientName   string
+	RecipientPhone  string
+	DropoffAddress  string
+	DropoffLat      pgtype.Float8
+	DropoffLng      pgtype.Float8
+	DistanceMeters  int32
+	Currency        string
+}
+
+func (q *Queries) QuoteExternalDelivery(ctx context.Context, arg QuoteExternalDeliveryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, quoteExternalDelivery,
+		arg.Subject,
+		arg.RequestID,
+		arg.StoreID,
+		arg.PickupStoreName,
+		arg.PickupCity,
+		arg.PickupAddress,
+		arg.RecipientName,
+		arg.RecipientPhone,
+		arg.DropoffAddress,
+		arg.DropoffLat,
+		arg.DropoffLng,
+		arg.DistanceMeters,
+		arg.Currency,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readDeliveryArrival = `-- name: ReadDeliveryArrival :one
 SELECT fulfillment.read_arrival($1::uuid,$2::bigint,$3::text)::jsonb AS result
 `
@@ -675,6 +792,27 @@ type ReadDeliveryArrivalParams struct {
 
 func (q *Queries) ReadDeliveryArrival(ctx context.Context, arg ReadDeliveryArrivalParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, readDeliveryArrival, arg.Subject, arg.Target, arg.Actor)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const readExternalDelivery = `-- name: ReadExternalDelivery :one
+SELECT fulfillment.read_external_delivery(
+    $1::uuid,
+    $2::bigint,
+    $3::bigint
+)::jsonb AS result
+`
+
+type ReadExternalDeliveryParams struct {
+	Subject pgtype.UUID
+	ID      int64
+	StoreID int64
+}
+
+func (q *Queries) ReadExternalDelivery(ctx context.Context, arg ReadExternalDeliveryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readExternalDelivery, arg.Subject, arg.ID, arg.StoreID)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

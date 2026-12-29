@@ -218,6 +218,34 @@ func (q *Queries) CancelCaptainSyntheticPayout(ctx context.Context, arg CancelCa
 	return receipt, err
 }
 
+const cancelGiftCredit = `-- name: CancelGiftCredit :one
+SELECT finance.cancel_gift_credit(
+    $1::uuid,
+    $2::bigint,
+    $3::uuid,
+    $4::text
+)::jsonb AS result
+`
+
+type CancelGiftCreditParams struct {
+	Subject      pgtype.UUID
+	GiftCreditID int64
+	RequestKey   pgtype.UUID
+	Reason       pgtype.Text
+}
+
+func (q *Queries) CancelGiftCredit(ctx context.Context, arg CancelGiftCreditParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, cancelGiftCredit,
+		arg.Subject,
+		arg.GiftCreditID,
+		arg.RequestKey,
+		arg.Reason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const cancelMerchantSyntheticPayout = `-- name: CancelMerchantSyntheticPayout :one
 SELECT finance.cancel_merchant_synthetic_payout($1::uuid,$2::uuid)::jsonb AS receipt
 `
@@ -638,6 +666,46 @@ func (q *Queries) HoldOrderPaymentFenced(ctx context.Context, arg HoldOrderPayme
 	var entry_id int64
 	err := row.Scan(&entry_id)
 	return entry_id, err
+}
+
+const issueGiftCredit = `-- name: IssueGiftCredit :one
+SELECT finance.issue_gift_credit(
+    $1::uuid,
+    $2::uuid,
+    $3::bigint,
+    $4::boolean,
+    $5::bigint,
+    $6::bigint,
+    $7::text,
+    $8::bigint[]
+)::jsonb AS result
+`
+
+type IssueGiftCreditParams struct {
+	Subject           pgtype.UUID
+	RequestKey        pgtype.UUID
+	RecipientPersonID pgtype.Int8
+	RecipientVerified bool
+	AmountMinor       int64
+	DiscountMinor     int64
+	Currency          string
+	EligibleStoreIds  []int64
+}
+
+func (q *Queries) IssueGiftCredit(ctx context.Context, arg IssueGiftCreditParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, issueGiftCredit,
+		arg.Subject,
+		arg.RequestKey,
+		arg.RecipientPersonID,
+		arg.RecipientVerified,
+		arg.AmountMinor,
+		arg.DiscountMinor,
+		arg.Currency,
+		arg.EligibleStoreIds,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const listAccountingPeriods = `-- name: ListAccountingPeriods :one
@@ -1522,6 +1590,25 @@ func (q *Queries) ReadCaptainCodDiscrepancy(ctx context.Context, arg ReadCaptain
 	return result, err
 }
 
+const readGiftCredit = `-- name: ReadGiftCredit :one
+SELECT finance.read_gift_credit(
+    $1::uuid,
+    $2::bigint
+)::jsonb AS result
+`
+
+type ReadGiftCreditParams struct {
+	Subject      pgtype.UUID
+	GiftCreditID int64
+}
+
+func (q *Queries) ReadGiftCredit(ctx context.Context, arg ReadGiftCreditParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readGiftCredit, arg.Subject, arg.GiftCreditID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readInspectedWalletRefund = `-- name: ReadInspectedWalletRefund :one
 SELECT finance.read_inspected_wallet_refund($1::uuid,$2::bigint,
  $3::bigint)::jsonb AS receipt
@@ -1693,6 +1780,40 @@ func (q *Queries) RecordCodCollectionActual(ctx context.Context, arg RecordCodCo
 		arg.TargetOrder,
 		arg.RequestKey,
 		arg.Net,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const redeemGiftCredit = `-- name: RedeemGiftCredit :one
+SELECT finance.redeem_gift_credit(
+    $1::uuid,
+    $2::bigint,
+    $3::uuid,
+    $4::bigint,
+    $5::bigint,
+    $6::bigint
+)::jsonb AS result
+`
+
+type RedeemGiftCreditParams struct {
+	Subject      pgtype.UUID
+	GiftCreditID int64
+	RequestKey   pgtype.UUID
+	AmountMinor  int64
+	StoreID      pgtype.Int8
+	OrderID      pgtype.Int8
+}
+
+func (q *Queries) RedeemGiftCredit(ctx context.Context, arg RedeemGiftCreditParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, redeemGiftCredit,
+		arg.Subject,
+		arg.GiftCreditID,
+		arg.RequestKey,
+		arg.AmountMinor,
+		arg.StoreID,
+		arg.OrderID,
 	)
 	var result []byte
 	err := row.Scan(&result)
@@ -2271,4 +2392,32 @@ func (q *Queries) SyntheticPayoutDispatch(ctx context.Context, arg SyntheticPayo
 	var dispatch []byte
 	err := row.Scan(&dispatch)
 	return dispatch, err
+}
+
+const verifyGiftCreditRecipient = `-- name: VerifyGiftCreditRecipient :one
+SELECT finance.verify_gift_credit_recipient(
+    $1::uuid,
+    $2::bigint,
+    $3::uuid,
+    $4::bigint
+)::jsonb AS result
+`
+
+type VerifyGiftCreditRecipientParams struct {
+	Subject           pgtype.UUID
+	GiftCreditID      int64
+	RequestKey        pgtype.UUID
+	RecipientPersonID int64
+}
+
+func (q *Queries) VerifyGiftCreditRecipient(ctx context.Context, arg VerifyGiftCreditRecipientParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, verifyGiftCreditRecipient,
+		arg.Subject,
+		arg.GiftCreditID,
+		arg.RequestKey,
+		arg.RecipientPersonID,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }

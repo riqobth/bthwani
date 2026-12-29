@@ -190,17 +190,7 @@ REVOKE ALL ON FUNCTION commerce.read_order_delivery_reschedule(subject uuid, tar
 GRANT ALL ON FUNCTION commerce.read_order_delivery_reschedule(subject uuid, target bigint, target_store bigint) TO scope_runtime;
 
 -- +goose StatementBegin
-CREATE FUNCTION commerce.propose_order_delivery_reschedule(
-    subject uuid,
-    target_store bigint,
-    target bigint,
-    expected bigint,
-    request_key uuid,
-    proposed_start timestamptz,
-    proposed_end timestamptz,
-    fee_delta_minor bigint,
-    reason text
-) RETURNS jsonb
+CREATE FUNCTION commerce.propose_order_delivery_reschedule(subject uuid, target_store bigint, target bigint, expected bigint, request_key uuid, proposed_start timestamptz, proposed_end timestamptz, fee_delta_minor bigint, reason text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
 DECLARE
     o commerce.orders%ROWTYPE;
@@ -283,16 +273,7 @@ REVOKE ALL ON FUNCTION commerce.propose_order_delivery_reschedule(subject uuid, 
 GRANT ALL ON FUNCTION commerce.propose_order_delivery_reschedule(subject uuid, target_store bigint, target bigint, expected bigint, request_key uuid, proposed_start timestamptz, proposed_end timestamptz, fee_delta_minor bigint, reason text) TO scope_runtime;
 
 -- +goose StatementBegin
-CREATE FUNCTION commerce.coordinate_order_delivery_reschedule(
-    subject uuid,
-    target bigint,
-    target_store bigint,
-    proposal uuid,
-    expected bigint,
-    request_key uuid,
-    confirmed boolean,
-    note text
-) RETURNS jsonb
+CREATE FUNCTION commerce.coordinate_order_delivery_reschedule(subject uuid, target bigint, target_store bigint, proposal uuid, expected bigint, request_key uuid, confirmed boolean, note text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
 DECLARE
     o commerce.orders%ROWTYPE;
@@ -356,15 +337,7 @@ REVOKE ALL ON FUNCTION commerce.coordinate_order_delivery_reschedule(subject uui
 GRANT ALL ON FUNCTION commerce.coordinate_order_delivery_reschedule(subject uuid, target bigint, target_store bigint, proposal uuid, expected bigint, request_key uuid, confirmed boolean, note text) TO scope_runtime;
 
 -- +goose StatementBegin
-CREATE FUNCTION commerce.decide_order_delivery_reschedule(
-    subject uuid,
-    target bigint,
-    proposal uuid,
-    expected bigint,
-    request_key uuid,
-    accept boolean,
-    accept_fee_delta boolean
-) RETURNS jsonb
+CREATE FUNCTION commerce.decide_order_delivery_reschedule(subject uuid, target bigint, proposal uuid, expected bigint, request_key uuid, accept boolean, accept_fee_delta boolean) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
 DECLARE
     o commerce.orders%ROWTYPE;

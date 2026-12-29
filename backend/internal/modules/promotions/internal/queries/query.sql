@@ -87,3 +87,61 @@ SELECT promotions.preview_store_coupon(sqlc.arg(subject)::uuid,sqlc.arg(target_s
  sqlc.arg(code)::text,sqlc.arg(title)::text,sqlc.arg(kind)::text,sqlc.arg(value)::bigint,
  sqlc.narg(currency)::text,sqlc.arg(minimum)::bigint,sqlc.narg(maximum)::integer,sqlc.arg(active)::boolean,
  sqlc.narg(starts)::timestamptz,sqlc.narg(expires)::timestamptz,sqlc.arg(subtotal)::bigint,sqlc.arg(order_currency)::text)::jsonb AS result;
+
+-- name: ReadLoyaltyAccount :one
+SELECT promotions.read_loyalty_account(
+    sqlc.arg(program_scope)::text,
+    sqlc.narg(store_id)::bigint,
+    sqlc.arg(person_id)::bigint
+)::jsonb AS account;
+
+-- name: EarnLoyaltyPoints :one
+SELECT promotions.earn_loyalty_points(
+    sqlc.arg(request_id)::uuid,
+    sqlc.arg(program_scope)::text,
+    sqlc.narg(store_id)::bigint,
+    sqlc.arg(person_id)::bigint,
+    sqlc.arg(points)::bigint,
+    sqlc.arg(funding_party)::text,
+    sqlc.narg(order_id)::bigint
+)::jsonb AS result;
+
+-- name: RedeemLoyaltyPoints :one
+SELECT promotions.redeem_loyalty_points(
+    sqlc.arg(request_id)::uuid,
+    sqlc.arg(program_scope)::text,
+    sqlc.narg(store_id)::bigint,
+    sqlc.arg(person_id)::bigint,
+    sqlc.arg(points)::bigint,
+    sqlc.arg(funding_party)::text,
+    sqlc.narg(order_id)::bigint
+)::jsonb AS result;
+
+-- name: ReverseLoyaltyPoints :one
+SELECT promotions.reverse_loyalty_points(
+    sqlc.arg(request_id)::uuid,
+    sqlc.arg(program_scope)::text,
+    sqlc.narg(store_id)::bigint,
+    sqlc.arg(person_id)::bigint,
+    sqlc.arg(points_delta)::bigint,
+    sqlc.arg(funding_party)::text,
+    sqlc.narg(order_id)::bigint
+)::jsonb AS result;
+
+-- name: ReserveCampaignBudget :one
+SELECT promotions.reserve_campaign_budget(
+    sqlc.arg(request_id)::uuid,
+    sqlc.arg(campaign_key)::text,
+    sqlc.arg(order_id)::bigint,
+    sqlc.arg(amount_minor)::bigint,
+    sqlc.arg(funding_party)::text
+)::jsonb AS result;
+
+-- name: ReleaseCampaignBudget :one
+SELECT promotions.release_campaign_budget(
+    sqlc.arg(request_id)::uuid,
+    sqlc.arg(campaign_key)::text,
+    sqlc.arg(order_id)::bigint,
+    sqlc.arg(amount_minor)::bigint,
+    sqlc.arg(funding_party)::text
+)::jsonb AS result;
