@@ -435,6 +435,15 @@ Catalogue owns one Product and Variant model. Visibility belongs to the Product 
 
 Commerce preserves the requested quantity and accepted price and terms on the order. When fulfillment changes a measured quantity, obtain any required Customer consent through Commerce, coordinate physical stock through Inventory and record financial effects through Finance. Preserve the original references and reconcile uncertain writes before retrying.
 
+Customer checkout and order views compose the authorized read models of their
+owners. Commerce coordinates the Store Order, Inventory owns stock commitments,
+Promotions owns redemption, Finance owns payment effects and Fulfillment owns
+assignment, custody and delivery proof. A displayed estimate or local progress
+indicator cannot establish a commitment or a delivery. Review eligibility and
+moderation must use the completed experience and preserve the separate review
+subjects described in PRODUCT. Trace the existing review contracts and their
+consumers before changing ownership or persistence.
+
 Finance captures the approved Captain pay policy on each eligible Store delivery
 claim. Confirmation binds to the current claim and verifies the applicable wallet
 and cash postings before recording earnings. Repeated confirmation preserves the

@@ -345,6 +345,22 @@ restock alert remains available through the shared notification capability.
 
 ### Checkout and orders
 
+For Store Orders, organize the primary Customer journey around checkout review
+and the current order view. Checkout presents the selected fulfillment method,
+eligible address or pickup location, items, applicable discounts, fees, payment
+allocation and final total before confirmation. Reuse authorized saved context
+and reveal optional controls when needed. Each Store retains its own order and
+result when checkout includes multiple Stores.
+
+The order view can bring together the recorded preparation and delivery stages,
+payment status, order conversation, support and eligible post-completion
+reviews. Show the next available action for the actual state. Present location
+and arrival estimates only when authorized, current source data supports them.
+Explain unavailable or stale tracking and preserve access to recovery. Keep
+product, Store and delivery reviews distinct and optional. Additional screens or
+dialogs may support address management, payment challenges, pickup and support
+when those journeys require them. The number of screens is a design choice.
+
 Apply the delivery minimum and any free-delivery threshold to each Store
 Order's goods subtotal after eligible product and order discounts, before
 delivery fees. Show the applicable condition before confirmation and recalculate
