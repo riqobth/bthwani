@@ -12,8 +12,8 @@ export function storeIntakeStatus(
  const actions:IntakeAction[]=[];
  if(profile?.stage==='draft')actions.push('details');
  if(profile?.stage==='submitted')actions.push('review');
- if(readiness?.suspended)actions.push('suspended');
- if(availability&&!readiness?.suspended&&!readiness?.contactOnly){
+ if(profile?.stage==='published'&&readiness?.suspended)actions.push('suspended');
+ if(profile?.stage==='published'&&availability&&!readiness?.suspended&&!readiness?.contactOnly){
   if(!availability.acceptingOrders)actions.push('operations');
   if(availability.scheduleEnabled&&!availability.openNow)actions.push('hours');
   if(!availability.pickupEnabled&&!(availability.deliveryEnabled&&availability.serviceAreas.length>0))actions.push('delivery');

@@ -17,3 +17,10 @@ test('readiness distinguishes missing, paused, suspended, contact-only and unkno
  assert.equal(storeIntakeStatus(profile,availability,{...readiness,contactOnly:true,orderable:false}).orderable,false);
  assert.deepEqual(storeIntakeStatus({stage:'draft'},availability,{...readiness,enabled:false,saleable:false,orderable:false}).actions,['details']);
 });
+
+test('unpublished Stores lead to setup or review before operational settings',()=>{
+ const paused={...availability,acceptingOrders:false,openNow:false,pickupEnabled:false};
+ assert.deepEqual(storeIntakeStatus({stage:'draft'},paused,readiness).actions,['details']);
+ assert.deepEqual(storeIntakeStatus({stage:'submitted'},paused,readiness).actions,['review']);
+ assert.deepEqual(storeIntakeStatus(null,paused,readiness).actions,[]);
+});

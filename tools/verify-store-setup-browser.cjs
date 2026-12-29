@@ -91,6 +91,8 @@ if (!state || !axe || !Number.isSafeInteger(id) || id < 1 || !name) throw Error(
   await click(page.getByRole('button',{name:'إرسال للمراجعة'}));
   await page.getByRole('button',{name:'سحب طلب المراجعة'}).waitFor({timeout:30000});
   assert.equal((await read()).stage,'submitted');
+  await page.getByRole('button',{name:'نظرة عامة',exact:true}).first().click();
+  await page.getByRole('button',{name:'مراجعة طلب النشر',exact:true}).first().click();
   await page.getByRole('button',{name:'سحب طلب المراجعة'}).click();
   await page.getByText(/الخطوة 4 من 4/).waitFor({timeout:30000});
   assert.deepEqual(effort,{clicks:4,entries:2,navigation:0});

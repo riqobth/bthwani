@@ -27,8 +27,8 @@ const intakeLabels:Record<IntakeAction,string>={
  stock:'لا توجد كميات قابلة للبيع في العروض المفعّلة.',
  orderability:'لا يوجد عرض قابل للطلب الآن. راجع ساعات العروض وشروط الخدمة والدفع.',
 };
-const intakeLinks:Record<Exclude<IntakeAction,'review'|'suspended'|'offers'|'stock'|'orderability'>,string>={
- details:'فتح بيانات المتجر',operations:'إعداد استقبال الطلبات',hours:'مراجعة ساعات العمل',delivery:'إعداد طرق الخدمة والمناطق',
+const intakeLinks:Record<Exclude<IntakeAction,'suspended'|'offers'|'stock'|'orderability'>,string>={
+ details:'فتح بيانات المتجر',review:'مراجعة طلب النشر',operations:'إعداد استقبال الطلبات',hours:'مراجعة ساعات العمل',delivery:'إعداد طرق الخدمة والمناطق',
 };
 type IntakeRead<T>={client:ReturnType<typeof productClient>;session:Session;storeId:number;revision:number;value:T|null;receivedAt?:string};
 
@@ -109,8 +109,10 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
   void onSettings(section).then(opened=>{if(!opened){setIntakeRevision(n=>n+1);setStockRevision(n=>n+1)}});
  }
  function openIntake(action:IntakeAction){
-  if(action==='offers'||action==='stock'||action==='orderability'){openCatalog(null);return}
-  if(action!=='review'&&action!=='suspended')openSettings(action);
+  if(action==='stock'){openCatalog('empty');return}
+  if(action==='offers'||action==='orderability'){openCatalog(null);return}
+  if(action==='review'){openSettings('details');return}
+  if(action!=='suspended')openSettings(action);
  }
  return <Stack gap="lg">
   <Stack testID="merchant-current-orders" background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
@@ -171,7 +173,7 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
    if(summary&&pendingCount>0)tasks.push({key:'pending-orders',label:'طلبات جديدة بانتظار القبول',detail:'راجع الطلبات واقبلها أو اعتذر عنها',count:pendingCount,tone:'accent',action:onPendingOrders});
    if(stockReview&&stockReview.empty>0)tasks.push({key:'empty-stock',label:'أصناف نفد مخزونها',detail:'حدّث الكمية لتعود للبيع',count:stockReview.empty,tone:'danger',action:()=>openCatalog('empty')});
    if(stockReview&&stockReview.low>0)tasks.push({key:'low-stock',label:'أصناف منخفضة المخزون',detail:'راجع الرصيد قبل نفاده',count:stockReview.low,tone:'warning',action:()=>openCatalog('low')});
-   const firstIntake=intake.actions.find(a=>a!=='review'&&a!=='suspended');
+   const firstIntake=intake.actions.find(a=>a!=='suspended');
    if(firstIntake)tasks.push({key:`intake-${firstIntake}`,label:intakeLabels[firstIntake],
     detail:firstIntake==='offers'||firstIntake==='stock'||firstIntake==='orderability'?'إدارة العروض والمخزون':intakeLinks[firstIntake],
     count:intake.actions.length,tone:'warning',action:()=>openIntake(firstIntake)});
@@ -223,7 +225,7 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
    {intake.actions.map(action=><Stack key={action} gap="xs">
      <Body role="status" color="warning">{intakeLabels[action]}</Body>
      {action==='operations'&&availability?.pauseReason?<Body color="muted">{availability.pauseReason}</Body>:null}
-     {action!=='review'&&action!=='suspended'?<Button compact variant="ghost" disabled={busy}
+     {action!=='suspended'?<Button compact variant="ghost" disabled={busy}
       onPress={()=>openIntake(action)}>{action==='offers'||action==='stock'||action==='orderability'?'إدارة العروض والمخزون':intakeLinks[action]}</Button>:null}
      {action==='orderability'?<Button compact variant="ghost" disabled={busy}
       onPress={()=>openSettings('delivery')}>مراجعة طرق الخدمة</Button>:null}
