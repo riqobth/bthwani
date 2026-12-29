@@ -502,7 +502,7 @@ When runnable units exist, provide one simple native development entrypoint and 
 Run `./dev live up all` for the fixed development environment. It serves
 Customer, Merchant, Captain and Operator on Web and starts Metro for the three
 mobile applications. If authorized Android devices with installed development
-clients are connected, it requests each mobile launch and leaves Customer in the foreground. No connected device is required for local Web development.
+clients are connected, it requests each mobile launch and leaves Customer in the foreground. No connected device is required for local Web development. For routine work, do not ask the owner to connect a phone or initiate native testing before the local completion report. The existing startup command may request launches on already connected authorized Android devices; that launch does not count as verification.
 Android can display one foreground app at a time. The launch request does not
 prove the full native journey. iOS clients require a compatible build and an
 authorized connection to the local services. Linux cannot run an iOS simulator.
@@ -679,6 +679,18 @@ Use one migration executor and lock for the confirmed development database. When
 The default live feedback loop for a web-capable change is an authorized agent using the actual local product in a browser. The agent discovers and starts only the needed local scope, waits for verified readiness, opens the affected application, signs in with an authorized synthetic development account, and interactively follows the changed user journey. It inspects rendered behavior, browser errors and relevant network/API results, and reads scoped service logs or synthetic data when diagnosis requires them. On finding a defect, it traces the cause, changes the owning source, lets the native refresh/reload path update the running product, then repeats the affected journey and relevant focused automated checks. Continue this loop without routine owner intervention while access and local controls permit.
 
 Prefer the Web target for fast iteration on shared application behavior and for Operator, using Expo Fast Refresh or Vite HMR from the actual workspace sources. Pair the interactive journey with the cheapest reliable affected checks, such as owner unit tests, type checks, contract/consumer tests or real database integration as the change requires. Browser automation (Playwright where qualified) makes important journeys reproducible. A server health response, successful build, screenshot, mock-only flow or passing unit test alone does not prove the user journey works. Re-read the resulting behavior from the running application.
+
+Use two distinct completion stages.
+
+1. Complete the agreed local live development scope using the running Web
+   applications, focused checks and all applicable integrated local acceptance.
+   Report local completion to the owner only when the required local evidence
+   passes. State any remaining limitations and the native checks still pending.
+2. After that report, the owner can connect the phone. With the authorized
+   device available, test the affected native journeys, permissions, hardware,
+   accessibility and performance as applicable. Report the device, platform,
+   revision, results and remaining failures separately. Local completion does
+   not certify the phone or release readiness.
 
 Routine development uses the local Web preview, fast refresh and focused checks. Do not require a physical device, simulator, native binary build or remote build to close an ordinary issue. Defer physical Android/iOS testing to final platform or release qualification, when the affected native capabilities are exercised. Earlier native investigation is appropriate when explicitly requested or when a specific native-only defect blocks the affected work. Use the fastest sufficient target for that investigation. Web success does not establish native behavior. Record untested native-only behavior and keep final platform qualification open without blocking independent Web, contract and backend acceptance (including concurrency, permissions and recovery).
 
