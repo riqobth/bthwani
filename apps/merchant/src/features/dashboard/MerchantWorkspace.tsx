@@ -272,7 +272,11 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
 
  const draftOps = useStoreDraft({
   client, session, account, busy, logoutPending, unresolved, retain, setBusy, setError, setQuery,
-  setStores, listWorkspaces, clearData, captureSelection, explain, setPreferredStore: id => {preferredStore.current = id;}, applyWorkspace,
+  setStores, listWorkspaces, clearData, captureSelection, explain, setPreferredStore: id => {preferredStore.current = id;},
+  applyWorkspace: workspace => {
+   applyWorkspace(workspace);
+   setSection('store'); setSettingsSection('details');
+  },
  });
 
  async function restoreWork(s: Session, rows: Store[]) {
@@ -353,7 +357,12 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
   if(permission!=='owner'){setBusy(false);setError('لم يعد المتجر متاحًا لهذا الحساب.');return;}
   try {
    const workspace = await readStoreWorkspace(client, session, id);
-   if (mounted.current && request === selectionRead.current) applyWorkspace(workspace, savedEdit);
+   if (mounted.current && request === selectionRead.current) {
+    applyWorkspace(workspace, savedEdit);
+    if (!preserveSection && workspace.profile?.stage === 'draft') {
+     setSection('store'); setSettingsSection('details');
+    }
+   }
   }
   catch (e) {if (mounted.current && request === selectionRead.current) setError(explain(e));}
   finally {if (mounted.current && request === selectionRead.current) setBusy(false);}

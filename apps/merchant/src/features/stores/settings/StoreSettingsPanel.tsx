@@ -55,7 +55,7 @@ type Props = {
   activeServiceAreas: ActiveServiceArea[] | null;
   busy: boolean;
   onProfileChange: (next: DraftProfile) => void;
-  onSaveProfile: (input: DraftProfile) => Promise<void>;
+  onSaveProfile: (input: DraftProfile) => Promise<boolean>;
   onReloadAreas: () => void;
   onSaveAvailability: (input: SetStoreAvailabilityInput) => Promise<void>;
   onReadBranches: () => Promise<StoreBranch[] | null>;
@@ -92,8 +92,10 @@ export function StoreSettingsPanel({
       <SectionContent active={settingsSection === 'details'}>
         {profile ? (
           <Stack gap="lg">
-            <DraftEditor client={client} profile={profile} busy={busy} change={onProfileChange} save={onSaveProfile} />
-            {client && session && settingsSection === 'details' ?
+            <DraftEditor key={`draft-${store.id}`} client={client} profile={profile} busy={busy} change={onProfileChange} save={onSaveProfile}
+              contact={client && session && settingsSection === 'details' && profile.stage === 'draft' ?
+                <StoreBusinessContactPanel key={`contact-${store.id}`} client={client} session={session} storeId={store.id}/> : null}/>
+            {client && session && settingsSection === 'details' && profile.stage !== 'draft' ?
               <StoreBusinessContactPanel key={`contact-${store.id}`} client={client} session={session} storeId={store.id}/> : null}
             {client && session && settingsSection === 'details' ?
               <StorePreparationEstimatePanel key={`preparation-${store.id}`} client={client} session={session} storeId={store.id}/> : null}

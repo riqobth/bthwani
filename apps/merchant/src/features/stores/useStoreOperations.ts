@@ -199,7 +199,7 @@ export function useStoreOperations({
  }, [client, session, selected, busy, logoutPending, isCurrentScope, edit, rememberEdit, setBusy, setError, setNotice, setVerifiedAvailability, invalidateAvailability, clearCatalogAccess, explain]);
 
  const saveProfile = useCallback(async (input: DraftProfile) => {
-  if (!client || !session || !selected || busy || logoutPending || !isCurrentScope()) return;
+  if (!client || !session || !selected || busy || logoutPending || !isCurrentScope()) return false;
   setBusy(true);
   setError('');
   setNotice('');
@@ -211,15 +211,16 @@ export function useStoreOperations({
      ? input
      : {...input, name: input.name.trim(), activity: input.activity.trim(), city: input.city.trim(), address: input.address.trim()},
    );
-   if (!isCurrentScope()) return;
+   if (!isCurrentScope()) return false;
    rememberEdit(null);
    setProfile(saved);
    setSelected({...selected, name: saved.name});
    setStores(rows => rows.map(row => (row.id === selected.id ? {...row, name: saved.name} : row)));
    setQuery('');
    setNotice(saved.stage === 'submitted' ? 'تم إرسال المسودة للمراجعة.' : 'تم حفظ المسودة.');
+   return true;
   } catch (e) {
-   if (!isCurrentScope()) return;
+   if (!isCurrentScope()) return false;
    if (e instanceof ServiceError && e.status === 409) {
     setBusy(false);
     clearData();
@@ -229,6 +230,7 @@ export function useStoreOperations({
    } else {
     setError(explain(e));
    }
+   return false;
   } finally {
    if (isCurrentScope()) setBusy(false);
   }

@@ -71,7 +71,7 @@ type Props = {
  onReloadWorkspace: () => void;
  profile: DraftProfile | null;
  onProfileChange: (next: DraftProfile) => void;
- onSaveProfile: (input: DraftProfile) => Promise<void>;
+ onSaveProfile: (input: DraftProfile) => Promise<boolean>;
  activeServiceAreas: ActiveServiceArea[] | null;
  onReloadAreas: () => void;
  availabilityOps: Pick<AvailabilityApi, 'availability' | 'availabilityVerified' | 'pendingAvailability' | 'saveAvailability' | 'recoverAvailability' | 'reloadAvailability'>;
