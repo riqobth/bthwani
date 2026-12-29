@@ -465,3 +465,5 @@ export type {ComplementCandidate,OfferComplements,OfferComplementsInput,PublicCo
 export type {InquiryMessage,InquiryPage,InquiryCommand,StoreConversations} from "./domains/commerce/inquiries";
 
 export type {InquiryNotificationItem,InquiryNotificationHistory} from "./domains/commerce/inquiry-notifications";
+
+export type {OfferComparison} from './domains/discovery/offer-comparison';

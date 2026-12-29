@@ -1,3 +1,4 @@
+import {parseOfferComparison} from './offer-comparison';
 import type { ClientContext } from "../../client-context";
 import type {CreateCityInput,CreateCustomerAddressInput,CreateServiceAreaInput,CustomerAddress,ServiceArea,UpdateCityInput,UpdateCustomerAddressInput,UpdateServiceAreaInput} from '../geography/contracts';
 import type {Offer} from '../catalog/contracts';
@@ -59,6 +60,12 @@ export function discoveryOperations(context: ClientContext) {
     return offers;
   }
   return {
+    offerComparison:(store:number,item:number)=>bounded(async(signal)=>{
+      if(!storeId(store)||!storeId(item))throw new ServiceError(400);
+      const r=await api.GET('/public/stores/{id}/items/{itemId}/comparison',{signal,cache:'no-store',params:{path:{id:store,itemId:item}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseOfferComparison(r.data,store,item);
+    }),
     customerAddressBell:(s:Session,id:number)=>bounded(async(signal)=>{
       if(!storeId(id))throw new ServiceError(400);
       const r=await api.GET('/me/addresses/{id}/arrival-bell',{signal,headers:headers(s),params:{path:{id}}});

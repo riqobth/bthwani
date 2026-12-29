@@ -2578,6 +2578,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/stores/{id}/items/{itemId}/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPublicOfferComparison"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/stores/{id}/items/{itemId}/allergens": {
         parameters: {
             query?: never;
@@ -11200,6 +11216,22 @@ export interface components {
             kind: "measured";
             offer: components["schemas"]["VariableOffer"];
             declaration: components["schemas"]["AllergenDeclaration"] | null;
+        };
+        PublicOfferComparison: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            title: string;
+            unit: string;
+            /** Format: int64 */
+            priceMinor: number;
+            currency: string;
+            /** @enum {string} */
+            measurement?: "mass" | "volume" | "length";
+            attributes: {
+                [key: string]: string | number | boolean;
+            };
         };
         PublicOfferAllergenDetail: components["schemas"]["FixedOfferAllergenDetail"] | components["schemas"]["MeasuredOfferAllergenDetail"];
         ProductReportCreate: {
@@ -30891,6 +30923,60 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    GetPublicOfferComparison: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicOfferComparison"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
         };
     };

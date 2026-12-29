@@ -1079,3 +1079,13 @@ history days, capped at 28, and enters lead and coverage days. Advice rounds
 demand up and subtracts saleable stock and confirmed transfers, with a floor
 of zero. It never creates or prefills a purchase order. Unit changes reset the
 observation period.
+
+### Public product comparison
+
+Catalogue exposes a read-only comparison projection for a currently eligible
+Store Offer. It uses the same public eligibility sources as discovery and
+returns the current price, sale unit and canonical variant attributes. Measured
+Offers retain their measurement basis. Stock quantities and private inventory
+fields are excluded. Marketplace selection holds up to three Offer identities
+and refreshes the projection before displaying their comparison. Comparison
+does not reserve stock or change a basket.

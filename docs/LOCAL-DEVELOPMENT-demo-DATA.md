@@ -188,3 +188,8 @@ explicit development database container in `BTHWANI_DEMO_DB_CONTAINER` and
 the synthetic state and axe paths. It changes the dedicated Offer through
 authorized Catalogue and Inventory commands, then restores its original
 price and quantity. It stops if the starting values differ from the fixture.
+
+Start with `./dev live up customer merchant operator --comparison-demo` to
+prepare two fixed and one measured synthetic Offers with distinct Catalogue
+attributes. Replay preserves later edits. The comparison browser check uses
+marketplace product search and does not change prices or stock.

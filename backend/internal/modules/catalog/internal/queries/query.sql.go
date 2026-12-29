@@ -994,6 +994,22 @@ func (q *Queries) PublicOfferAllergens(ctx context.Context, arg PublicOfferAller
 	return result, err
 }
 
+const publicOfferComparison = `-- name: PublicOfferComparison :one
+SELECT catalog.public_offer_comparison($1::bigint,$2::bigint)::jsonb AS result
+`
+
+type PublicOfferComparisonParams struct {
+	TargetStore int64
+	Target      int64
+}
+
+func (q *Queries) PublicOfferComparison(ctx context.Context, arg PublicOfferComparisonParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicOfferComparison, arg.TargetStore, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const publicOfferComplements = `-- name: PublicOfferComplements :one
 SELECT catalog.public_offer_complements($1::bigint,$2::bigint)::jsonb AS result
 `

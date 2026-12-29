@@ -273,3 +273,6 @@ SELECT catalog.owner_offer_preparation_note(sqlc.arg(subject)::uuid,sqlc.arg(tar
 -- name: SaveOfferPreparationNote :one
 SELECT catalog.save_offer_preparation_note(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target)::bigint,
  sqlc.arg(key)::uuid,sqlc.arg(expected)::bigint,sqlc.arg(version)::text,sqlc.arg(enabled)::boolean)::jsonb AS result;
+
+-- name: PublicOfferComparison :one
+SELECT catalog.public_offer_comparison(sqlc.arg(target_store)::bigint,sqlc.arg(target)::bigint)::jsonb AS result;
