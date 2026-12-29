@@ -307,11 +307,6 @@ export function createMerchantPurchaseActions(options: MerchantInventoryOptions)
         throw new ServiceError(403);
       return client.suppliers(session, selected.id, after);
     },
-    evidence: async (itemId) => {
-      if (!client || !session || !selected || logoutPending)
-        throw new ServiceError(403);
-      return client.replenishmentEvidence(session, selected.id, itemId);
-    },
     read: async (itemId, before) => {
       if (!client || !session || !selected || logoutPending)
         throw new ServiceError(403);

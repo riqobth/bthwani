@@ -835,6 +835,7 @@ def main():
                 print("PASS concurrent unsafe lot stop and held-order guard")
             finally:
                 sql("DROP DATABASE unsafe_lot_race;")
+            sql((ROOT / "backend/internal/modules/inventory/testdata/confirmed_transfer_advice_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/inventory/testdata/shipment_discrepancies_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/promotions/testdata/campaign_budget_cap_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/accounting_periods_verify.sql").read_text(), "refund_check")

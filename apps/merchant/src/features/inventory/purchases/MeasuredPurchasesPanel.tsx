@@ -16,7 +16,6 @@ import {
 } from "@bthwani/ui/components";
 import { useEffect, useRef, useState } from "react";
 import { MeasuredPurchaseOrderCard } from "./MeasuredPurchaseOrderCard";
-import { ReplenishmentPanel } from "../replenishment/ReplenishmentPanel";
 import { merchantRequestId, supportsMerchantRequestId } from "../../../commands/request-id";
 import type { GTINAccess } from "../../catalog/identity/GTINLookup";
 import { validLocalSupplierCommand, type LocalSupplierCommand } from "./measured-purchase-command";
@@ -436,21 +435,6 @@ export function MeasuredPurchasesPanel({
       </Button>
       {basis && orders && suppliers ? (
         <>
-          <ReplenishmentPanel
-            storeId={storeId}
-            itemId={itemId}
-            stockId={stockId}
-            disabled={blocked}
-            canUse={mode === "create" && !quantity && !review}
-            read={(id) => client.replenishmentEvidence(session, storeId, id)}
-            onUse={(v, e) => {
-              if (e.stockId === stockId) {
-                change("create");
-                setBasis(e);
-                setQuantity(v);
-              }
-            }}
-          />
           <MeasuredSuppliersSection
             suppliers={suppliers}
             supplierId={supplierId}

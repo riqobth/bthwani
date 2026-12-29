@@ -8,7 +8,7 @@ function isCount(value: unknown): value is string {
 export function parseReplenishmentEvidence(value: unknown): ReplenishmentEvidence {
   if (
     !record(value) ||
-    Object.keys(value).length !== 10 ||
+    Object.keys(value).length !== 11 ||
     !storeId(value.storeId) ||
     !storeId(value.itemId) ||
     !isNonNilUuid(value.stockId) ||
@@ -22,6 +22,7 @@ export function parseReplenishmentEvidence(value: unknown): ReplenishmentEvidenc
     !isCount(value.unitEpoch) ||
     !isCount(value.available) ||
     !isCount(value.consumed) ||
+    !isCount(value.confirmedTransfers) ||
     !isCount(value.incoming) ||
     !isCount(value.unverifiedOrders)
   ) {

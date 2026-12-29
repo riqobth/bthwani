@@ -13601,6 +13601,7 @@ export interface components {
             unit: string;
             historyDays: number;
             available: string;
+            confirmedTransfers: string;
             consumed: string;
             incoming: string;
             unverifiedOrders: string;

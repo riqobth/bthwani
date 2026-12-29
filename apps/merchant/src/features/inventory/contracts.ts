@@ -9,7 +9,6 @@ import type {
   PurchaseOrderInput,
   PurchaseOrderProgress,
   PurchaseReceiptHistoryEntry,
-  ReplenishmentEvidence,
   ShipmentExpiryReview,
   ShipmentLotPage,
   StockCountInput,
@@ -180,7 +179,6 @@ export type ShipmentActions = {
 export type PurchaseActions = {
   unsafeRecovery: (itemId:number,root:string) => UnsafeLotStopInput | "unavailable" | null;
   stopUnsafe: (itemId:number,root:string,input:UnsafeLotStopInput) => Promise<void>;
-  evidence: (itemId: number) => Promise<ReplenishmentEvidence>;
   lotCounts: LotCountActions;
   read: (itemId: number, before?: string) => Promise<PurchaseOrderProgress[]>;
   lots: (itemId: number, before?: string) => Promise<PurchaseLot[]>;

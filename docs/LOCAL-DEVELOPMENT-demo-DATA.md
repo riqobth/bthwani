@@ -165,3 +165,8 @@ Start with `./dev live up merchant --unsafe-lot-demo` to prepare the synthetic
 `UNSAFE-DEMO` lot in the bakery. Open its stock details and review the recorded
 lots to confirm a sale stop. Replaying the scenario preserves the receipt and
 any stop already recorded. Reset the local profile to repeat the initial journey.
+
+Start with `./dev live up merchant --stock-advice-demo` to prepare a confirmed
+internal transfer for the first fixed-unit bakery offer. Replaying preserves
+receipts, losses and branch edits. Open stock details to review the advice.
+The estimate remains unavailable until a complete observation day exists.

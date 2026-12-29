@@ -1068,3 +1068,14 @@ contact details and delivery addresses are excluded from the export projection.
 Pages are read sequentially, so changes during preparation can appear in later
 pages. Reprepare to obtain current data. Spreadsheet formula prefixes and
 control characters are rejected by the shared CSV validation.
+
+### Store stock advice
+
+Inventory owns read-only stock advice. Evidence counts saleable stock once per
+root across active locations and confirmed in-transit quantities for enabled
+branches. Received, returned, lost, expired and stopped quantities are excluded
+from transit evidence. The Merchant reviews observed consumption and complete
+history days, capped at 28, and enters lead and coverage days. Advice rounds
+demand up and subtracts saleable stock and confirmed transfers, with a floor
+of zero. It never creates or prefills a purchase order. Unit changes reset the
+observation period.
