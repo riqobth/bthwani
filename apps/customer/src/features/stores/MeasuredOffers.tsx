@@ -1,9 +1,10 @@
+import {OfferComplements} from './OfferComplements';
 import {OfferHoursNotice} from '@bthwani/ui/offer-card';
 import {AllergenDisclosure,AllergenReadStatus,useOfferAllergens} from './OfferAllergens';
 import {ProductReportButton} from '../support/ProductReportButton';
 import {
  formatMoney,measurementBase,measurementInput,measurementUnit,reviewedMeasurement,
- type StorePolicyRevisions,type MeasureUnit,type MeasuredQuantity,type PublishedStore,type VariableOffer,type productClient,
+ type PublicComplement,type StorePolicyRevisions,type MeasureUnit,type MeasuredQuantity,type PublishedStore,type VariableOffer,type productClient,
 } from '@bthwani/api-client';
 import {Banner,Body,Button,Field,Row,Stack} from '@bthwani/ui/components';
 import {uuid} from 'expo';
@@ -17,8 +18,8 @@ type Reader=ReturnType<typeof productClient>;
 
 // Measured requests use their own reviewed pickup. They never enter a cart
 // whose quantities describe discrete items.
-export function MeasuredOffers({policies,api,store,initialCode,initialItem,busy,canCheckout,signedIn,onSubmit,onRecover,renderOfferAlert}:{
- policies:ReturnType<typeof useStorePolicyReview>;api:Reader;store:PublishedStore;initialCode?:string;initialItem?:number;renderOfferAlert?:(itemId:number)=>ReactNode;busy:boolean;canCheckout:boolean;signedIn:boolean;
+export function MeasuredOffers({policies,api,store,initialCode,initialItem,busy,canCheckout,signedIn,onSubmit,onRecover,renderOfferAlert,onComplement}:{
+ onComplement?:(value:PublicComplement)=>void;policies:ReturnType<typeof useStorePolicyReview>;api:Reader;store:PublishedStore;initialCode?:string;initialItem?:number;renderOfferAlert?:(itemId:number)=>ReactNode;busy:boolean;canCheckout:boolean;signedIn:boolean;
  onSubmit:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions)=>boolean;
  onRecover:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions)=>void;
 }){
@@ -129,6 +130,7 @@ export function MeasuredOffers({policies,api,store,initialCode,initialItem,busy,
      <AllergenReadStatus failed={allergenRead.failed} retry={allergenRead.retry}/>}
     {renderOfferAlert?.(offer.itemId)}
     <ProductReportButton storeId={store.id} offerId={offer.itemId}/>
+    {onComplement?<OfferComplements api={api} storeId={store.id} itemId={offer.itemId} onSelect={onComplement}/>:null}
     <Body color="muted">اختر موقع الاستلام والمقدار المطلوب. يُحسب السعر دون تقريب.</Body>
     <Row gap="sm" flexWrap="wrap">
      <Button selected={pickup?.type==='central'&&pickupCurrent} variant={pickup?.type==='central'&&pickupCurrent?'tonal':'secondary'} disabled={busy||!!submitted||!offer.centralPickup}

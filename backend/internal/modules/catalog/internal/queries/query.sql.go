@@ -717,6 +717,30 @@ func (q *Queries) OwnerOfferAllergens(ctx context.Context, arg OwnerOfferAllerge
 	return result, err
 }
 
+const ownerOfferComplements = `-- name: OwnerOfferComplements :one
+SELECT catalog.owner_offer_complements($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint)::jsonb AS result
+`
+
+type OwnerOfferComplementsParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Target      int64
+	AfterID     int64
+}
+
+func (q *Queries) OwnerOfferComplements(ctx context.Context, arg OwnerOfferComplementsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerOfferComplements,
+		arg.Subject,
+		arg.TargetStore,
+		arg.Target,
+		arg.AfterID,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const ownerVariableOffers = `-- name: OwnerVariableOffers :one
 SELECT catalog.owner_variable_offers($1::uuid,$2::bigint,
  $3::bigint)::jsonb AS result
@@ -948,6 +972,22 @@ type PublicOfferAllergensParams struct {
 
 func (q *Queries) PublicOfferAllergens(ctx context.Context, arg PublicOfferAllergensParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, publicOfferAllergens, arg.TargetStore, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const publicOfferComplements = `-- name: PublicOfferComplements :one
+SELECT catalog.public_offer_complements($1::bigint,$2::bigint)::jsonb AS result
+`
+
+type PublicOfferComplementsParams struct {
+	TargetStore int64
+	Target      int64
+}
+
+func (q *Queries) PublicOfferComplements(ctx context.Context, arg PublicOfferComplementsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicOfferComplements, arg.TargetStore, arg.Target)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -1291,6 +1331,32 @@ func (q *Queries) SetBundlePublication(ctx context.Context, arg SetBundlePublica
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
+}
+
+const setOfferComplements = `-- name: SetOfferComplements :one
+SELECT catalog.set_offer_complements($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint,$5::bigint[])::bigint AS revision
+`
+
+type SetOfferComplementsParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Target      int64
+	Expected    int64
+	Choices     []int64
+}
+
+func (q *Queries) SetOfferComplements(ctx context.Context, arg SetOfferComplementsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, setOfferComplements,
+		arg.Subject,
+		arg.TargetStore,
+		arg.Target,
+		arg.Expected,
+		arg.Choices,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
 }
 
 const setOfferHours = `-- name: SetOfferHours :one

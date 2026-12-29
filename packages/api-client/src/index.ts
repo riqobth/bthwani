@@ -6,6 +6,7 @@ export {validReportShipmentDiscrepancyInput,validReviewShipmentDiscrepancyInput}
 export {type CatalogOfferIdentity,parseCatalogOfferIdentity,sameCatalogOfferIdentity} from './domains/catalog/offer-identity';
 export type {OwnerBarcodeLabel} from './domains/catalog/gtin';
 import {offerAllergenOperations} from './domains/catalog/offer-allergens';
+import {offerComplementOperations} from './domains/catalog/offer-complements';
 export {validAllergenDeclaration,validAllergenVersion,validSaveOfferAllergensInput,type AllergenDeclaration,type OfferAllergenReceipt,type OfferAllergenState,type SaveOfferAllergensInput,type PublicOfferAllergenDetail} from './domains/catalog/offer-allergens';
 import {productReportOperations} from './domains/catalog/product-reports';
 export type {ProductReportSnapshot,ProductReportDecision,ProductReportReview,ProductReportEntry,ProductReportPage} from './domains/catalog/product-report-contract';
@@ -168,6 +169,7 @@ export function productClient(
     ...catalogueOperations(context),
     ...productReportOperations(context),
     ...offerAllergenOperations(context),
+    ...offerComplementOperations(context),
     ...categoryIconOperations(context),
     ...productCategoryOperations(context),
     ...discoveryCategoryOperations(context),
@@ -407,3 +409,5 @@ export type {StoreBusinessLinks,StoreBusinessLinkInput,RelatedPublicStore} from 
 export type {OfferPurchaseLimit,OfferPurchaseLimitInput} from './domains/catalog/contracts';
 
 export type {OfferHours,OfferHoursInput} from './domains/catalog/contracts';
+
+export type {ComplementCandidate,OfferComplements,OfferComplementsInput,PublicComplement} from './domains/catalog/offer-complements';

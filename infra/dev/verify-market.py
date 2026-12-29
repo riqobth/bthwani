@@ -92,13 +92,13 @@ def main():
               WHERE owner_type='customer' AND owner_id=7101 AND account_kind='available';""")
             if balance != "10000":
                 raise AssertionError(f"Unexpected available customer balance: {balance}")
-            if before["published"] != 2 or before["products"] != 2 or before["orders"] != 1:
+            if before["published"] != 2 or before["products"] != 4 or before["orders"] != 1:
                 raise AssertionError(f"Unexpected initial market: {before}")
             merchant = subjects["merchant"]
             sql(f"""DO $$ DECLARE s bigint; i bigint; r bigint; BEGIN
               SELECT store_id INTO STRICT s FROM merchants.store_drafts
                 WHERE request_id='00000000-0000-4000-8000-00000000d002';
-              SELECT id,revision INTO STRICT i,r FROM catalog.store_items WHERE store_id=s;
+              SELECT id,revision INTO STRICT i,r FROM catalog.store_items WHERE store_id=s ORDER BY id LIMIT 1;
               IF catalog.update_item('{merchant}',s,i,r,777,'YER',true) <> r+1 THEN RAISE EXCEPTION 'price edit failed'; END IF;
               SELECT consent_revision INTO r FROM merchants.store_drafts WHERE store_id=s;
               IF merchants.set_marketplace_consent('{merchant}',s,r,false)<=0 THEN RAISE EXCEPTION 'consent edit failed'; END IF;
@@ -111,8 +111,22 @@ def main():
               IF catalog.set_offer_purchase_limit('{merchant}',s,i,r,NULL)<>r+1 THEN
                 RAISE EXCEPTION 'Purchase limit removal failed'; END IF;
             END $$;""")
+            if sql("""SELECT cardinality(i.complementary_items)=1 FROM catalog.store_items i
+              JOIN merchants.store_drafts d ON d.store_id=i.store_id
+              WHERE d.original_name='مخبز التجربة' ORDER BY i.id LIMIT 1;""") != "t":
+                raise AssertionError("Synthetic complement selection missing")
+            sql(f"""DO $$ DECLARE s bigint; i bigint; r bigint; BEGIN
+              SELECT store_id INTO STRICT s FROM merchants.store_drafts WHERE original_name='مخبز التجربة';
+              SELECT id,revision INTO STRICT i,r FROM catalog.store_items WHERE store_id=s ORDER BY id LIMIT 1;
+              IF catalog.set_offer_complements('{merchant}',s,i,r,ARRAY[]::bigint[])<>r+1 THEN
+                RAISE EXCEPTION 'Complement removal failed'; END IF;
+            END $$;""")
             sql(delivery)
             sql(market)
+            if sql("""SELECT cardinality(i.complementary_items)=0 FROM catalog.store_items i
+              JOIN merchants.store_drafts d ON d.store_id=i.store_id
+              WHERE d.original_name='مخبز التجربة' ORDER BY i.id LIMIT 1;""") != "t":
+                raise AssertionError("Replay restored removed complements")
             if sql("""SELECT purchase_limit IS NULL FROM catalog.store_items WHERE store_id=
               (SELECT store_id FROM merchants.store_drafts WHERE original_name='مخبز التجربة') ORDER BY id LIMIT 1;""") != "t":
                 raise AssertionError("Replay restored removed purchase limit")
@@ -120,7 +134,7 @@ def main():
                 raise AssertionError("Replay duplicated market records")
             result = sql("""SELECT i.price_minor=777 AND NOT d.marketplace_consent AND NOT d.search_indexing_enabled
               FROM merchants.store_drafts d JOIN catalog.store_items i ON i.store_id=d.store_id
-              WHERE d.request_id='00000000-0000-4000-8000-00000000d002';""")
+              WHERE d.request_id='00000000-0000-4000-8000-00000000d002' ORDER BY i.id LIMIT 1;""")
             if result != "t":
                 raise AssertionError("Replay overwrote market edits")
             sql(f"""DO $$ DECLARE s bigint; r bigint; BEGIN

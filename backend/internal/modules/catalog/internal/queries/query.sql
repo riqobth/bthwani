@@ -258,3 +258,12 @@ WHERE provider_subject=sqlc.arg(subject)::uuid AND store_id=sqlc.arg(store_id)::
 -- name: SetOfferHours :one
 SELECT catalog.set_offer_hours(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
  sqlc.arg(item_id)::bigint,sqlc.arg(expected)::bigint,sqlc.narg(hours)::jsonb)::bigint AS revision;
+
+-- name: OwnerOfferComplements :one
+SELECT catalog.owner_offer_complements(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target)::bigint,sqlc.arg(after_id)::bigint)::jsonb AS result;
+-- name: SetOfferComplements :one
+SELECT catalog.set_offer_complements(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target)::bigint,sqlc.arg(expected)::bigint,sqlc.arg(choices)::bigint[])::bigint AS revision;
+-- name: PublicOfferComplements :one
+SELECT catalog.public_offer_complements(sqlc.arg(target_store)::bigint,sqlc.arg(target)::bigint)::jsonb AS result;

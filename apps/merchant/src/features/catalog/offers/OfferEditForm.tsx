@@ -1,3 +1,4 @@
+import {OfferComplementEditor} from './OfferComplementEditor';
 import {OfferHoursPanel} from './OfferHoursPanel';
 import {OfferPurchaseLimitPanel} from './OfferPurchaseLimitPanel';
 import {OfferAllergenEditor} from './OfferAllergenEditor';
@@ -70,6 +71,7 @@ export function OfferEditForm({item,access,busy,onSave,onClose}:Props){
    <Body color="muted">تُدار هوية المنتج من لوحة المشغّل.</Body>
   </Stack>
   <OfferHoursPanel key={item.id} access={access} itemId={item.id} blocked={busy||submitting||!!attempt||stale}/>
+  <OfferComplementEditor key={item.id} access={access} itemId={item.id} blocked={busy||submitting||!!attempt||stale}/>
   <OfferPurchaseLimitPanel key={item.id} access={access} itemId={item.id} blocked={busy||submitting||!!attempt||stale}/>
   <OfferAllergenEditor key={item.id} access={access} item={item.id} displayTitle={item.title} blocked={busy||submitting||!!attempt||stale}/>
   <PrivateVariantImageEditor access={access} itemId={item.id} blocked={busy||submitting||!!attempt||stale} onPendingChange={setImagePending}/>

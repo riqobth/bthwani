@@ -4,6 +4,7 @@ import type {useStorePolicyReview} from '../checkout/StorePolicyReview';
 import {OfferAlertControl} from '../discovery/OfferAlertControl';
 import {InvoiceFooter,InvoiceFooterContext,type InvoiceAction} from '../checkout/InvoiceFooter';
 import {StoreShare} from '@bthwani/ui/store-share';
+import type {PublicComplement} from '@bthwani/api-client';
 import {MeasuredOffers} from './MeasuredOffers';
 import type {MeasuredPickup} from './measured-pickup';
 import type {BudgetQuantities} from '../cart/budget-plan';
@@ -33,6 +34,7 @@ import { browseStoreOffers,filterProductCategory,storeProductCategories,type Off
 import {useProductCategories} from '../discovery/useProductCategories';
 import {useStoreMedia} from '../discovery/useStoreMedia';
 import { StoreOverview } from '@bthwani/ui/storefront-overview';
+import {OfferComplements} from './OfferComplements';
 import {StoreProductOptions} from './StoreProductOptions';
 import {StoreProductSearch} from './StoreProductSearch';
 import {StorefrontHeader,StorefrontSurface} from '@bthwani/ui/storefront-header';
@@ -78,6 +80,7 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
  const [requestedPage,setRequestedPage]=useState(0);
  const [inspectedId,setInspectedId]=useState<number|null>(sharedId??null);
  const [optionsMode,setOptionsMode]=useState(false);
+ const [measuredComplement,setMeasuredComplement]=useState<number|null>(null);
  const [searchOpen,setSearchOpen]=useState(false);
  const [fromSearch,setFromSearch]=useState(false);
  const [shared,setShared]=useState<Offer|'failed'|'missing'>();
@@ -193,7 +196,15 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
  const sectionTitle=collection==='favorites'?'المفضلة':collection==='popular'?'الأكثر طلبًا':collection==='newest'?'الأحدث':collection==='discounted'?'المخفضة':
   productCategories.find(({category})=>category.id===categoryId)?.path??'المنتجات المتاحة';
  const storeAppearance=appearance?.id===store.id?appearance.value:undefined;
- const measuredOffers=<MeasuredOffers policies={policies} api={api} store={store} initialCode={initialQuery} initialItem={initialMeasuredItem} renderOfferAlert={itemId=><OfferAlertControl key={`${String(scope)}:${itemId}`} client={api} session={session} scope={scope} storeId={store.id} itemId={itemId}/>} busy={busy||locked} canCheckout={canCheckout} signedIn={signedIn} onSubmit={onMeasuredCheckout} onRecover={onMeasuredRecovery}/>;
+ function selectComplement(value:PublicComplement){
+  if(value.kind==='fixed'){
+   setShared(value.offer);setInspectedId(value.offer.id);setOptionsMode(false);setSearchOpen(false);
+   setFailedModalImage(undefined);setImageExpanded(false);setMeasuredComplement(null);
+  }else{
+   setInspectedId(null);setSearchOpen(false);setMeasuredComplement(value.offer.itemId);
+  }
+ }
+ const measuredOffers=<MeasuredOffers onComplement={selectComplement} policies={policies} api={api} store={store} initialCode={initialQuery} initialItem={initialMeasuredItem} renderOfferAlert={itemId=><OfferAlertControl key={`${String(scope)}:${itemId}`} client={api} session={session} scope={scope} storeId={store.id} itemId={itemId}/>} busy={busy||locked} canCheckout={canCheckout} signedIn={signedIn} onSubmit={onMeasuredCheckout} onRecover={onMeasuredRecovery}/>;
  const visibleImageIds=results.items.map(item=>item.id).join(',');
  useEffect(()=>{
   let live=true;
@@ -416,6 +427,18 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
     </SafeAreaView>
    </View>
   </Modal>:null}
+  {measuredComplement!==null?<Modal visible transparent animationType="fade" onRequestClose={()=>setMeasuredComplement(null)}>
+   <View accessibilityViewIsModal role="dialog" accessibilityLabel="تفاصيل العرض بالقياس" style={{flex:1,justifyContent:'center',alignItems:'center',padding:spacing.lg,backgroundColor:theme.overlay}}>
+    <SafeAreaView edges={[]} style={{width:'100%',maxWidth:520,maxHeight:'90%',backgroundColor:theme.surface,borderRadius:radii.card,overflow:'hidden'}}>
+     <ScrollView contentContainerStyle={{padding:spacing.lg}}>
+      <Button variant="ghost" onPress={()=>setMeasuredComplement(null)}>إغلاق التفاصيل</Button>
+      <MeasuredOffers key={measuredComplement} policies={policies} api={api} store={store} initialItem={measuredComplement}
+       busy={busy||locked} canCheckout={canCheckout} signedIn={signedIn} onSubmit={onMeasuredCheckout}
+       onRecover={onMeasuredRecovery} onComplement={selectComplement}/>
+     </ScrollView>
+    </SafeAreaView>
+   </View>
+  </Modal>:null}
   {searchOpen||inspectedOffer?<Modal visible transparent animationType="fade" onRequestClose={closeProductDialog}>
    <View accessibilityViewIsModal role="dialog" accessibilityLabel={searchOpen?'بحث منتجات المتجر':optionsMode?'الخيارات المتاحة':'تفاصيل المنتج'}
     style={{flex:1,justifyContent:detailSheet?'flex-end':'center',alignItems:'center',padding:detailSheet?0:spacing.lg,backgroundColor:theme.overlay}}>
@@ -460,6 +483,7 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
          onPress={()=>void toggleFavorite(inspectedOffer.id)}>{offerFavorites.saved?.has(inspectedOffer.id)?'إزالة من المفضلة':'حفظ في المفضلة'}</Button>
        </Row>
        <ProductReportButton storeId={store.id} offerId={inspectedOffer.id}/>
+       <OfferComplements key={inspectedOffer.id} api={api} storeId={store.id} itemId={inspectedOffer.id} onSelect={selectComplement}/>
        <OfferAlertControl key={`${String(scope)}:${inspectedOffer.id}`} client={api} session={session} scope={scope} storeId={store.id} itemId={inspectedOffer.id}/>
        </>}
        <StoreProductOptions key={inspectedOffer.id} api={api} storeId={store.id} anchor={inspectedOffer}
