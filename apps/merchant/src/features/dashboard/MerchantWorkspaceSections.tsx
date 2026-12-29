@@ -16,6 +16,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { FinancePanel } from '../agreements/FinancePanel';
 import { StoreAgreementReadiness } from '../agreements/StoreAgreementReadiness';
+import { StorePublicationStatus } from '../stores/publication/StorePublicationStatus';
 import { StoreSubscriptionBillingPanel } from '../agreements/StoreSubscriptionBillingPanel';
 import { StoreDeliveryFundingPanel } from '../agreements/StoreDeliveryFundingPanel';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
@@ -157,15 +158,22 @@ export function MerchantWorkspaceSections({
     </Banner>
    ) : null}
    {section === 'overview' && profile?.stage === 'published' ? (
-    <StoreAgreementReadiness
+    <StorePublicationStatus
      client={client}
      session={session}
      storeId={selected.id}
-     active
-     onDenied={onClearAgreementAccess}
-     onOpen={() => {
+     onFinanceDenied={onClearAgreementAccess}
+     onOpenFinance={() => {
       onSetSection('finance');
       void onLoadAgreements();
+     }}
+     onOpenSettings={()=>{
+      void onRefreshIntake('details').then(refreshed=>{
+       if(refreshed&&rawSectionIsOverview()){
+        onChangeSettingsSection('details');
+        onSetSection('store');
+       }
+      });
      }}
     />
    ) : null}
