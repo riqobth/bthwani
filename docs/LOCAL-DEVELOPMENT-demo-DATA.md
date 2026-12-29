@@ -12,6 +12,14 @@ Keep local market scenario SQL in [`infra/dev/demo/`](../infra/dev/demo/). Name 
 
 Initialize a small, useful market in the daily local profile. Include published stores, offers, stock and authorized accounts sufficient to exercise the available Customer, Merchant, Captain and Operator journeys. Use configurable synthetic examples and add scenarios as needed. Exact names, prices and counts are development inputs.
 
+Use YER for the daily market's product prices and choose plausible fictional
+amounts for the Yemeni market. Store amounts in the currency's minor units.
+There is no requirement to vary prices by city. When developing a feature,
+correct unrealistic prices in the scenarios touched by that work and keep
+related totals and fees consistent. There is no need for a separate cleanup of
+all existing prices. Tests may retain small amounts chosen to exercise
+arithmetic or boundary cases.
+
 Use the owning domain operations for business changes, including publication, consent, inventory, orders and financial records. Use the local identity and payment providers. Keep orchestration in local development tooling. Applications read persisted data through their authorized contracts and allow normal authorized edits.
 
 Ordinary restarts preserve data, user edits, revoked consent and completed operations. Repeated initialization must not duplicate records or overwrite edits. Detect conflicts and expose partial failures with a safe retry path. The local profile records successful initialization. Later starts leave the market alone, even when the seed source changes. A scoped reset recreates it from the current source. Additional scenarios are explicit and bounded. Automated market activity is optional and must not alter the daily market unexpectedly.
