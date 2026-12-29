@@ -96,6 +96,7 @@ def main():
             if sql("""SELECT merchants.public_store_business_contact(d.store_id) =
               '{"contactOnly":true,"phone":"+12025550101","whatsapp":"+12025550102"}'::jsonb
               AND EXISTS(SELECT FROM merchants.discoverable_stores p WHERE p.id=d.store_id)
+              AND NOT EXISTS(SELECT FROM catalog.store_items i WHERE i.store_id=d.store_id)
               FROM merchants.store_drafts d WHERE d.request_id='00000000-0000-4000-8000-00000000d031';""") != "t":
                 raise AssertionError("Synthetic contact-only profile missing")
             if sql("""SELECT merchants.public_store_preparation_estimate(store_id)->>'minutes'

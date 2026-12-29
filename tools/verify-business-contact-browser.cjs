@@ -13,7 +13,12 @@ if(!Number.isSafeInteger(store)||store<1||!/^\d+$/.test(port)||!axe)throw new Er
   const cdp=await context.newCDPSession(page);await cdp.send('Page.enable');
   const navigations=[];cdp.on('Page.frameRequestedNavigation',e=>navigations.push(e.url));
   cdp.on('Page.windowOpen',e=>navigations.push(e.url));
-  await page.goto('http://customer.localhost:'+port+'/store/'+store);
+  const origin='http://customer.localhost:'+port;
+  await page.goto(origin+'/?browse=1&search=1');
+  await page.getByLabel('البحث في المتاجر').fill('ورشة التواصل التجريبية');
+  const result=page.getByRole('button',{name:'فتح ورشة التواصل التجريبية'});
+  await result.waitFor({timeout:60000});
+  await result.click();
   const phone=page.getByRole('button',{name:/اتصال بالمتجر/}),whatsapp=page.getByRole('button',{name:/واتساب المتجر/});
   await phone.waitFor({timeout:60000});await whatsapp.waitFor();
   assert.equal(await page.locator('html').getAttribute('dir'),'rtl');
@@ -28,6 +33,7 @@ if(!Number.isSafeInteger(store)||store<1||!/^\d+$/.test(port)||!axe)throw new Er
   assert.ok(links.some(x=>/^tel:\+[1-9]\d{7,14}$/.test(x)));
   assert.ok(links.some(x=>/^https:\/\/wa\.me\/[1-9]\d{7,14}$/.test(x)));
   await page.getByText('متجر للتواصل فقط').waitFor();
+  assert.equal(new URL(page.url()).pathname,'/store/'+store);
   assert.equal(await page.getByRole('button',{name:/إضافة إلى السلة/}).count(),0);
   console.log('PASS anonymous contact-only Store, published links, RTL and axe');
  }finally{await browser.close()}
