@@ -374,10 +374,9 @@ If the Customer changes the delivery address before Store acceptance to a zone
 with a different delivery fee, recalculate the fee and obtain the payer's
 explicit confirmation of the revised total before updating the order.
 
-An authorized Merchant may opt into automatic order acceptance in Store
-settings where platform policy permits it. Check the same eligibility and
-payment conditions as manual acceptance. If a Store does not respond, notify
-it and escalate after the configured period. Apply cancellation and refunds
+An authorized Merchant accepts Store orders manually after eligibility and
+payment checks. Store orders have no automatic acceptance setting. If a Store
+does not respond, notify it and escalate after the configured period. Apply cancellation and refunds
 under the captured order policy without an automatic fee.
 
 After acceptance, a Merchant may propose removing an unavailable item before
