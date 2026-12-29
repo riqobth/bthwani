@@ -42,6 +42,7 @@ import {StorefrontHeader,StorefrontSurface} from '@bthwani/ui/storefront-header'
 import {StoreCategoryNavigation} from '@bthwani/ui/storefront-categories';
 import {preferredHandover} from '@bthwani/ui/storefront-fulfillment';
 import {availableHandover} from '@bthwani/api-client';
+import {pickupIntentUnavailable} from './pickup-intent';
 import { NextOpening } from './NextOpening';
 import {useCustomerCartDock} from '../home/CustomerCartDock';
 import {useOfferFavorites} from '../discovery/favorites/FavoriteOffers';
@@ -52,8 +53,8 @@ import {router} from 'expo-router';
 // Enatega CartItem uses a quantity-change scale response. Adapt the same
 // interaction to the authoritative reviewed total with no timeout, no change
 // to its text/amount, and system reduced-motion support.
-export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery,initialQuantity,initialMeasuredItem,initialInquiryOpen=false,initialInvoiceOpen=false,api,session,scope,store,offers,complete,onNextPage,onRequestAll,cart,review,busy,locked,canCheckout,signedIn,savedAddresses,onRefreshSavedAddresses,onChange,onEdit,onReview,onRemove,onClear,onApplyBudget,onCheckout,onMeasuredCheckout,onMeasuredRecovery,onAddBundle,favoriteControl,ratingControl,onBack,backLabel,onRefresh,refreshDisabled}:{
- policies:ReturnType<typeof useStorePolicyReview>;sharedId?:number;sharedCampaignId?:number;initialQuery?:string;initialQuantity?:number;initialMeasuredItem?:number;initialInquiryOpen?:boolean;initialInvoiceOpen?:boolean;api:ReturnType<typeof productClient>;session?:Session;scope?:string;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
+export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery,initialQuantity,initialMeasuredItem,initialInquiryOpen=false,initialInvoiceOpen=false,initialPickup=false,api,session,scope,store,offers,complete,onNextPage,onRequestAll,cart,review,busy,locked,canCheckout,signedIn,savedAddresses,onRefreshSavedAddresses,onChange,onEdit,onReview,onRemove,onClear,onApplyBudget,onCheckout,onMeasuredCheckout,onMeasuredRecovery,onAddBundle,favoriteControl,ratingControl,onBack,backLabel,onRefresh,refreshDisabled}:{
+ policies:ReturnType<typeof useStorePolicyReview>;sharedId?:number;sharedCampaignId?:number;initialQuery?:string;initialQuantity?:number;initialMeasuredItem?:number;initialInquiryOpen?:boolean;initialInvoiceOpen?:boolean;initialPickup?:boolean;api:ReturnType<typeof productClient>;session?:Session;scope?:string;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
  onAddBundle:(bundle:PublicBundle)=>boolean;
  onRefreshSavedAddresses:()=>void;
  onMeasuredCheckout:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions)=>boolean;
@@ -62,11 +63,23 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
  onReview:(item:Offer)=>void;onRemove:(id:number)=>void;onClear:()=>void;onApplyBudget:(quantities:BudgetQuantities,budget:number)=>boolean;onCheckout:(choice:CheckoutChoice)=>void;
  onBack:()=>void;backLabel:string;onRefresh:()=>void;refreshDisabled:boolean;
 }){
- const [handoverMethod,setHandoverMethod]=useState<HandoverMethod>(()=>preferredHandover(store));
+ const [handoverMethod,setHandoverMethod]=useState<HandoverMethod>(()=>initialPickup?'pickup':preferredHandover(store));
+ const [pickupRequested,setPickupRequested]=useState(initialPickup);
+ const pickupUnavailable=pickupIntentUnavailable(pickupRequested,store.pickupEnabled);
+ function chooseHandover(method:HandoverMethod){
+  setPickupRequested(method==='pickup');
+  setHandoverMethod(method);
+ }
  const availableMethod=availableHandover(store,handoverMethod);
  useEffect(()=>{
-  if(availableMethod!==handoverMethod)setHandoverMethod(availableMethod);
- },[availableMethod,handoverMethod]);
+  if(!pickupUnavailable&&availableMethod!==handoverMethod)setHandoverMethod(availableMethod);
+ },[availableMethod,handoverMethod,pickupUnavailable]);
+ const pickupWarning=pickupUnavailable?<Stack gap="sm">
+  <Body role="alert" color="warning">الاستلام الذي اخترته غير متاح حاليًا. حدّث توفر الاستلام قبل تأكيد الطلب.</Body>
+  <Button variant="secondary" disabled={busy||refreshDisabled} onPress={onRefresh}>تحديث توفر الاستلام</Button>
+  {availableHandover(store,'pickup')==='delivery'?<Button variant="secondary" disabled={busy||locked}
+   onPress={()=>chooseHandover('delivery')}>اختيار التوصيل بدلًا من الاستلام</Button>:null}
+ </Stack>:null;
  const [query,setQuery]=useState(initialQuery??'');
  const [order,setOrder]=useState<OfferOrder>('original');
  const [orderOpen,setOrderOpen]=useState(false);
@@ -164,8 +177,9 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
     {source==='failed'?<Button compact onPress={()=>{setSource(undefined);setSourceRetry(n=>n+1)}}>إعادة التحقق</Button>:null}
    </>}
   </Stack>:null}
-  <CartReview key={store.id} onRefreshOffers={onRefresh} policies={policies} draft={checkoutDraft} api={api} session={session} scope={scope} review={review} busy={busy} locked={locked} canCheckout={canCheckout} signedIn={signedIn} store={store} handoverMethod={availableMethod} onHandoverMethodChange={setHandoverMethod} savedAddresses={savedAddresses} onRefreshSavedAddresses={onRefreshSavedAddresses} onRemove={onRemove} onClear={onClear} onApplyBudget={onApplyBudget}
-   onCheckout={choice=>onCheckout({...choice,...(selectedSource===undefined?{}:{campaignId:selectedSource})})}/>
+  {pickupWarning}
+  <CartReview key={store.id} onRefreshOffers={onRefresh} policies={policies} draft={checkoutDraft} api={api} session={session} scope={scope} review={review} busy={busy} locked={locked} canCheckout={canCheckout&&!pickupUnavailable} signedIn={signedIn} store={store} handoverMethod={availableMethod} onHandoverMethodChange={chooseHandover} savedAddresses={savedAddresses} onRefreshSavedAddresses={onRefreshSavedAddresses} onRemove={onRemove} onClear={onClear} onApplyBudget={onApplyBudget}
+   onCheckout={choice=>{if(!pickupUnavailable)onCheckout({...choice,...(selectedSource===undefined?{}:{campaignId:selectedSource})})}}/>
  </Stack>:null;
  const [searchFailed,setSearchFailed]=useState<{storeId:number;query:string}|null>(null);
  const [searchRetry,setSearchRetry]=useState(0);
@@ -278,11 +292,12 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
     cartCount={review.lines.reduce((sum,line)=>sum+(draftQuantity(line)??0),0)}
     onSearch={()=>setSearchOpen(true)} onCart={openInvoice} onAccount={()=>router.push({pathname:'/',params:{account:'1'}})}
     shareAction={<StoreShare storeId={store.id} iconOnly statusColor={storeAppearance?.template==='featured'?onColor(storeAppearance.accent):theme.onBrand}/>}/>
-  <StoreOverview shopping store={store} mapNavigation onRefresh={onRefresh} refreshDisabled={refreshDisabled} handoverMethod={availableMethod} onHandoverMethodChange={setHandoverMethod} handoverDisabled={busy||locked} media={storeMedia.rows[0]} mediaFailed={storeMedia.failed} onMediaRetry={storeMedia.retry}
+  <StoreOverview shopping store={store} mapNavigation onRefresh={onRefresh} refreshDisabled={refreshDisabled} handoverMethod={availableMethod} onHandoverMethodChange={chooseHandover} handoverDisabled={busy||locked} media={storeMedia.rows[0]} mediaFailed={storeMedia.failed} onMediaRetry={storeMedia.retry}
    mediaImageUri={api.storeMediaImageUri}
    onRetry={appearance===null?()=>setAppearanceRetry(n=>n+1):undefined}>
    {ratingControl}{favoriteControl}
   </StoreOverview>
+  {pickupWarning}
   </StorefrontSurface>
   <StoreInquiry client={api} session={session} storeId={store.id} initialOpen={initialInquiryOpen} onSignIn={()=>router.push({pathname:'/',params:{account:'1'}})}/>
   <StoreInformationPages key={store.id} api={api} storeId={store.id}/>

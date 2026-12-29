@@ -26,7 +26,9 @@ history and cancellation remain editable during ordinary use.
 The fresh market also publishes explicit Store cancellation choices and
 creates one pending unpaid Store Order for Customer cancellation and Merchant
 rejection. The order captures that policy. Replay preserves later decisions
-and Operator policy edits.
+and Operator policy edits. The second Store has two published pickup branches
+with different stock balances for reviewing a new pickup order. Branch edits
+remain intact on replay.
 Reset the owned profile to recreate these initial attachments.
 An existing profile retains its edits and campaign dates. An explicit development
 profile reset recreates the example.

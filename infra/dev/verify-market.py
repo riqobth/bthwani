@@ -84,6 +84,16 @@ def main():
                    AND p.latitude=15.3694 AND p.longitude=44.191);""")
             if points != "t":
                 raise AssertionError("Synthetic Store locations missing")
+            if sql("""SELECT count(*)=2 AND bool_and(
+              CASE WHEN b.id='00000000-0000-4000-8000-00000000d201' THEN s.available_qty=2
+                   WHEN b.id='00000000-0000-4000-8000-00000000d202' THEN s.available_qty=8
+                   ELSE false END)
+              FROM merchants.available_pickup_branches b
+              JOIN inventory.stock s ON s.branch_store_id=b.store_id AND s.branch_id=b.id
+              JOIN merchants.store_drafts d ON d.store_id=b.store_id
+              JOIN merchants.published_stores p ON p.id=d.store_id AND p.pickup_enabled
+              WHERE d.request_id='00000000-0000-4000-8000-00000000d002';""") != "t":
+                raise AssertionError("Synthetic pickup branches or stock missing")
             if sql("""SELECT purchase_limit FROM catalog.store_items WHERE store_id=
               (SELECT store_id FROM merchants.store_drafts WHERE original_name='مخبز التجربة') ORDER BY id LIMIT 1;""") != "5":
                 raise AssertionError("Synthetic purchase limit missing")
@@ -154,6 +164,19 @@ def main():
             if before["published"] != 2 or before["products"] != 5 or before["orders"] != 2:
                 raise AssertionError(f"Unexpected initial market: {before}")
             merchant = subjects["merchant"]
+            sql(f"""DO $$ DECLARE s bigint; a bigint; r bigint; receipt jsonb; BEGIN
+              SELECT store_id INTO STRICT s FROM merchants.store_drafts
+                WHERE request_id='00000000-0000-4000-8000-00000000d002';
+              SELECT service_area_id,revision INTO STRICT a,r FROM merchants.store_branches
+                WHERE store_id=s AND id='00000000-0000-4000-8000-00000000d201';
+              IF merchants.save_pickup_branch('{customer}',s,'00000000-0000-4000-8000-00000000d201',
+                r,'فرع السوق الأول','شارع السوق، المبنى الأول',a,false,true) IS DISTINCT FROM '404'::jsonb
+                THEN RAISE EXCEPTION 'Customer edited pickup branch'; END IF;
+              receipt:=merchants.save_pickup_branch('{merchant}',s,'00000000-0000-4000-8000-00000000d201',
+                r,'فرع السوق الأول','شارع السوق، المبنى الأول',a,false,true);
+              IF receipt->'enabled' IS DISTINCT FROM 'false'::jsonb
+                THEN RAISE EXCEPTION 'Merchant pickup branch edit failed'; END IF;
+            END $$;""")
             # Exercise the same unpaid order through the Customer and Merchant
             # permissions, then cancel it twice and verify a single stock release.
             sql(f"""DO $$ DECLARE o bigint; s bigint; stock_key uuid; qty integer; j bigint; BEGIN
@@ -218,6 +241,9 @@ def main():
             END $$;""")
             sql(delivery)
             sql(market)
+            if sql("""SELECT NOT enabled AND pickup_public FROM merchants.store_branches
+              WHERE id='00000000-0000-4000-8000-00000000d201';""") != "t":
+                raise AssertionError("Market replay restored the disabled pickup branch")
             if sql("""SELECT status='cancelled' AND revision=2
               AND (SELECT count(*) FROM inventory.movements m WHERE m.order_id=o.id AND m.kind='release')=1
               AND (SELECT count(*) FROM commerce.order_cancellation_decisions d WHERE d.order_id=o.id)=1

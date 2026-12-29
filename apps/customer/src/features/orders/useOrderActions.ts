@@ -25,7 +25,7 @@ const slot = {
   },
 };
 type Readback = { result: OrderActionResult; order: Order | null; attempt?: PaymentAttempt };
-type Notice = { text: string; warning: boolean };
+type Notice = { text: string; warning: boolean; orderId?:number };
 const confirmed = (a: OrderAction) => a.kind === 'cancel'
   ? `حالة الطلب رقم ${a.orderId} ملغاة.` : `حالة دفع الطلب رقم ${a.orderId} مؤكدة.`;
 
@@ -70,7 +70,7 @@ export function useOrderActions(client: Client, session: Session, scope: string)
           classifyOrderAction(command, order);
         if (result === 'confirmed' || result === 'stopped') {
           removeOrderAction(slot, scope, partition, command);
-          setNotice(result === 'confirmed' ? { text: confirmed(command), warning: false } :
+          setNotice(result === 'confirmed' ? { text: confirmed(command), warning: false, orderId:command.kind==='cancel'?command.orderId:undefined } :
             { text: `تغيّرت حالة الطلب رقم ${command.orderId} ولم يعد الإجراء الأصلي متاحًا. راجع الإيصال.`, warning: true });
         } else {
           next[command.requestId] = { result, order, attempt: payment };
@@ -132,7 +132,7 @@ export function useOrderActions(client: Client, session: Session, scope: string)
       if (command.kind === 'pay') await client.pay(session, latest, command.requestId);
       else await client.cancel(session, latest);
       removeOrderAction(slot, scope, partition, command);
-      if (current()) setNotice({ text: confirmed(command), warning: false });
+      if (current()) setNotice({ text: confirmed(command), warning: false, orderId:command.kind==='cancel'?command.orderId:undefined });
     } catch (error) {
       // A first, explicit rejection is definitive. An interrupted request or
       // a rejected retry keeps the original checkpoint for readback.

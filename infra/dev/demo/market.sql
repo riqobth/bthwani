@@ -100,6 +100,27 @@ BEGIN
     IF merchants.set_store_availability_with_city(merchant,shop,1,true,'',true,true,
       NULL,NULL,NULL,ARRAY[area_id],false,true,city_id,'delivery_only') <> 2
     THEN RAISE EXCEPTION 'Market availability failed'; END IF;
+    -- Two pickup locations share the Store offer, with distinct available stock.
+    -- The first can fulfill two units; the second can fulfill a larger basket.
+    receipt := merchants.save_pickup_branch(merchant,shop,
+      '00000000-0000-4000-8000-00000000d201',0,'فرع السوق الأول',
+      'شارع السوق، المبنى الأول',area_id,true,true);
+    IF jsonb_typeof(receipt) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'Market first pickup branch failed'; END IF;
+    receipt := merchants.save_pickup_branch(merchant,shop,
+      '00000000-0000-4000-8000-00000000d202',0,'فرع السوق الثاني',
+      'شارع السوق، المبنى الثاني',area_id,true,true);
+    IF jsonb_typeof(receipt) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'Market second pickup branch failed'; END IF;
+    SELECT id,revision INTO STRICT offer_id,offer_revision FROM catalog.store_items
+      WHERE store_id=shop ORDER BY id LIMIT 1;
+    receipt := inventory.transfer_branch_stock(merchant,shop,offer_id,
+      '00000000-0000-4000-8000-00000000d203','00000000-0000-4000-8000-00000000d201',
+      'to_branch',2,offer_revision);
+    IF jsonb_typeof(receipt) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'Market first pickup stock failed'; END IF;
+    SELECT revision INTO STRICT offer_revision FROM catalog.store_items WHERE id=offer_id;
+    receipt := inventory.transfer_branch_stock(merchant,shop,offer_id,
+      '00000000-0000-4000-8000-00000000d204','00000000-0000-4000-8000-00000000d202',
+      'to_branch',8,offer_revision);
+    IF jsonb_typeof(receipt) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'Market second pickup stock failed'; END IF;
     SELECT d.consent_revision,d.search_indexing_revision INTO STRICT consent_revision,indexing_revision
       FROM merchants.store_drafts d WHERE d.store_id=shop;
     IF merchants.set_marketplace_consent(merchant,shop,consent_revision,true)<=0

@@ -4,8 +4,8 @@ import {router} from 'expo-router';
 import {formatMoney,type Order,type VariableOffer,type productClient} from '@bthwani/api-client';
 import {Body,Button,SectionTitle,Stack} from '@bthwani/ui/components';
 
-export function MeasuredReorderReview({order,line,client,busy,onClose}:{
- order:Order;line:Order['items'][number];client:ReturnType<typeof productClient>;busy:boolean;onClose:()=>void;
+export function MeasuredReorderReview({order,line,client,busy,pickup=false,onClose}:{
+ order:Order;line:Order['items'][number];client:ReturnType<typeof productClient>;busy:boolean;pickup?:boolean;onClose:()=>void;
 }){
  const [snapshot]=useState(()=>({storeId:order.storeId,orderId:order.id,line,quantity:line.measuredQuantity}));
  const [read,setRead]=useState<{state:'loading'|'failed'|'ready';offer?:VariableOffer}>({state:'loading'});
@@ -53,7 +53,7 @@ export function MeasuredReorderReview({order,line,client,busy,onClose}:{
      <Body color="muted">اختر مقدارًا وموقع استلام جديدين في المتجر قبل تأكيد الطلب.</Body>
      <Button variant="primary" disabled={busy} onPress={()=>{
       if(!active.current||!verified.current)return;
-      onClose();router.replace({pathname:'/store/[id]',params:{id:String(snapshot.storeId),measuredItem:String(snapshot.line.itemId)}});
+      onClose();router.replace({pathname:'/store/[id]',params:{id:String(snapshot.storeId),measuredItem:String(snapshot.line.itemId),...(pickup?{pickup:'1'}:{})}});
      }}>تحديد مقدار جديد في المتجر</Button>
     </>}
    <Button variant="secondary" disabled={busy||read.state==='loading'} onPress={()=>void load()}>تحديث توفر المنتجات</Button>

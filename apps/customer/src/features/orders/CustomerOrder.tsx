@@ -9,6 +9,7 @@ import type { Send } from '@bthwani/ui/delivery-board';
 import {DeliveryCodeScanner,deliveryScannerAvailable} from './DeliveryCodeScanner';
 import {splitPaymentLabel,orderStatusLabel as status,orderPaymentLabel as payment} from './order-receipt-text';
 import {customerOrderGuidance} from './order-guidance';
+import {canRequestPickupReplacement} from './pickup-journey';
 import {canCancelOrder,type OrderActionKind} from './order-action';
 
 const statusTone={pending:'warning',accepted:'accent',ready:'accent',completed:'success',rejected:'danger',cancelled:'neutral'} as const;
@@ -40,12 +41,12 @@ export function CustomerOrderSummary({order,showPrices=false,compact=false}:{ord
  </>;
 }
 
-export function CustomerOrder({client,session,order,send,busy,actionPending,onAction}:{
+export function CustomerOrder({client,session,order,send,busy,actionPending,onAction,onChanged}:{
  client:ProductClient;session:Session;
- order:Order;send:Send;busy:boolean;actionPending:boolean;onAction:(order:Order,kind:OrderActionKind,preview?:OrderCancellationPreview)=>void
+ order:Order;send:Send;busy:boolean;actionPending:boolean;onChanged?:()=>void;onAction:(order:Order,kind:OrderActionKind,preview?:OrderCancellationPreview)=>void
 }){
  const [details,setDetails]=useState(false);
- const [confirm,setConfirm]=useState<'pay'|'cancel'>();
+ const [confirm,setConfirm]=useState<'pay'|'cancel'|'pickup'>();
  const [code,setCode]=useState('');
  const [scanning,setScanning]=useState(false);
  const {id,revision,deliveryStatus:stage}=order;
@@ -61,8 +62,10 @@ export function CustomerOrder({client,session,order,send,busy,actionPending,onAc
   {guidance?<Body color="muted">{guidance}</Body>:null}
   {!confirm&&order.paymentStatus==='unpaid'&&(!order.paymentSplit||order.paymentSplit.state==='unpaid')&&order.totalMinor>0&&['pending','accepted','ready'].includes(order.status)?
    <Button disabled={busy||actionPending} onPress={()=>setConfirm('pay')}>الدفع بالمحفظة</Button>:null}
+  {!confirm&&canRequestPickupReplacement(order)?<Button variant="secondary" disabled={busy||actionPending} onPress={()=>setConfirm('pickup')}>تغيير التوصيل إلى استلام</Button>:null}
   {!confirm&&canCancel?<Button disabled={busy||actionPending} onPress={()=>setConfirm('cancel')}>إلغاء الطلب</Button>:null}
-  {confirm==='cancel'&&!actionPending?<CancellationReview client={client} session={session} order={order} busy={busy}
+  {confirm==='pickup'&&!actionPending?<Body color="muted">يتطلب الاستلام طلبًا جديدًا. راجع أثر إلغاء الطلب الحالي أولًا، ثم اختر الأصناف والاستلام في الطلب الجديد. لن تُنقل المدفوعات أو الأصناف تلقائيًا.</Body>:null}
+  {(confirm==='cancel'||confirm==='pickup')&&!actionPending?<CancellationReview client={client} session={session} order={order} busy={busy}
    onBack={()=>setConfirm(undefined)} onConfirm={preview=>{setConfirm(undefined);onAction(order,'cancel',preview)}}/>:null}
   {confirm==='pay'&&!actionPending?<Stack gap="sm">
    <Button disabled={busy} variant="primary" onPress={()=>{

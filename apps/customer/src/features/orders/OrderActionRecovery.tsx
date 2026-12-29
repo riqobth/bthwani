@@ -17,6 +17,8 @@ export function OrderActionRecovery({ actions, busy, onReceipt,client,session }:
     {actions.notice ? <Banner tone={actions.notice.warning ? 'warning' : 'success'} role="status">
       {actions.notice.text}
     </Banner> : null}
+    {actions.notice?.orderId?<Button variant="secondary" disabled={busy}
+      onPress={()=>onReceipt(actions.notice!.orderId!)}>عرض الطلب الملغى وخيارات الطلب الجديد</Button>:null}
     {!actions.ready && !actions.notice ? <Body role="status">جارٍ التحقق من إجراءات الطلب…</Body> : null}
     {!actions.ready && actions.notice ? <Button variant="secondary" disabled={busy || actions.reading}
       onPress={() => void actions.refresh()}>إعادة التحقق من الإجراءات</Button> : null}

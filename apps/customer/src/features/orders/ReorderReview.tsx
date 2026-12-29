@@ -9,6 +9,7 @@ import {mergeReorder,reorderRows,suggestReorderQuantity} from '../cart/reorder';
 import {draftQuantity} from '../cart/cart';
 import {sameSharedOffers} from '../cart/shared-list-cart';
 import {acceptsOrders} from '../discovery/stores/store-search';
+import {canReviewPickupReplacement} from './pickup-journey';
 import {MeasuredReorderReview} from './MeasuredReorderReview';
 
 type Props={order:Order;client:ReturnType<typeof productClient>;scope:string;book:CartDraftBook;busy:boolean};
@@ -18,17 +19,19 @@ export function ReorderButton(props:Props){
 }
 
 function ScopedReorderButton(props:Props){
- const [open,setOpen]=useState(false);
+ const [open,setOpen]=useState<'ordinary'|'pickup'>();
  if(['pending','accepted','ready'].includes(props.order.status))return null;
+ const pickup=canReviewPickupReplacement(props.order);
  const measured=props.order.items.find(item=>item.measuredQuantity);
  return <>
-  <Button variant="secondary" disabled={props.busy||!props.order.items.length} onPress={()=>setOpen(true)}>مراجعة إعادة الطلب</Button>
-  {open?(measured?<MeasuredReorderReview order={props.order} line={measured} client={props.client} busy={props.busy} onClose={()=>setOpen(false)}/>:
-   <ReorderReview {...props} onClose={()=>setOpen(false)}/>):null}
+  <Button variant="secondary" disabled={props.busy||!props.order.items.length} onPress={()=>setOpen('ordinary')}>مراجعة إعادة الطلب</Button>
+  {pickup?<Button variant="secondary" disabled={props.busy||!props.order.items.length} onPress={()=>setOpen('pickup')}>مراجعة طلب جديد للاستلام</Button>:null}
+  {open?(measured?<MeasuredReorderReview order={props.order} line={measured} client={props.client} busy={props.busy} pickup={open==='pickup'} onClose={()=>setOpen(undefined)}/>:
+   <ReorderReview {...props} pickup={open==='pickup'} onClose={()=>setOpen(undefined)}/>):null}
  </>;
 }
 
-function ReorderReview({order,client,scope,book,busy,onClose}:Props&{onClose:()=>void}){
+function ReorderReview({order,client,scope,book,busy,pickup,onClose}:Props&{pickup:boolean;onClose:()=>void}){
  const [snapshot]=useState(order);
  const [offers,setOffers]=useState<Offer[]>([]);
  const [complete,setComplete]=useState(false);
@@ -82,6 +85,10 @@ function ReorderReview({order,client,scope,book,busy,onClose}:Props&{onClose:()=
   try{
    const fresh=await client.shop(snapshot.storeId,true,snapshot.items.map(line=>line.itemId));
    if(n!==generation.current)return;
+   if(pickup&&!fresh.store.pickupEnabled){
+    setMessage('الاستلام غير متاح في هذا المتجر حاليًا. بقيت سلتك كما هي.');
+    return;
+   }
    if(!acceptsOrders(fresh.store)){
     setMessage('المتجر لا يستقبل الطلبات حاليًا. بقيت سلتك كما هي.');
     return;
@@ -103,7 +110,7 @@ function ReorderReview({order,client,scope,book,busy,onClose}:Props&{onClose:()=
     return;
    }
    onClose();
-   router.replace({pathname:'/store/[id]',params:{id:String(snapshot.storeId),cart:'1'}});
+   router.replace({pathname:'/store/[id]',params:{id:String(snapshot.storeId),cart:'1',...(pickup?{pickup:'1'}:{})}});
   }catch(error){
    if(n!==generation.current)return;
    if(error instanceof ServiceError&&error.status===404)setOffers([]);
@@ -116,7 +123,9 @@ function ReorderReview({order,client,scope,book,busy,onClose}:Props&{onClose:()=
 
  return <Modal visible onRequestClose={onClose}>
   <ScrollView contentContainerStyle={{padding:20,gap:16}}><Stack gap="md">
-   <SectionTitle>مراجعة إعادة الطلب {snapshot.id}</SectionTitle>
+   <SectionTitle>{pickup?'مراجعة طلب جديد للاستلام':'مراجعة إعادة الطلب'} {snapshot.id}</SectionTitle>
+   {pickup?<><Body color="muted">اختر الاستلام والفرع المتاح في السلة. ستراجع السعر والدفع للطلب الجديد بشكل مستقل. لطلب الأصناف من متجر آخر، تصفّح المتاجر وراجع أسعاره ومخزونه.</Body>
+    <Button variant="secondary" disabled={busy||confirming} onPress={()=>{onClose();router.replace({pathname:'/',params:{browse:'1'}})}}>تصفح متجر آخر</Button></>:null}
    <Body color="muted">نقارن الطلب السابق بمنتجات المتجر الحالية. تضيف المراجعة الأصناف المحددة إلى سلتك فقط بعد التأكيد.</Body>
    <Button variant="secondary" disabled={busy||loading||confirming} onPress={()=>void load()}>تحديث توفر المنتجات</Button>
    {!complete?<>
