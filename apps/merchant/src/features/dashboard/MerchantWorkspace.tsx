@@ -10,6 +10,7 @@ import { EnrollmentPanel, performEnrollment, readAccount, type AccountState, typ
 import { PushDeviceRegistration, unlinkPushDevice } from '@bthwani/ui/push-devices';
 import { ForegroundAlertMonitor } from '@bthwani/ui/foreground-alerts';
 import { OrderNotifications, clearOrderConversationDrafts } from '@bthwani/ui/order-conversation';
+import { LotExpiryNotifications } from '../inventory/LotExpiryNotifications';
 import { ReorderNotifications } from '@bthwani/ui/reorder-notifications';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router, useGlobalSearchParams, usePathname } from 'expo-router';
@@ -416,6 +417,8 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
    onRefresh={refresh} onLogout={logout}
    notifications={selected && client ? close => <>
     <OrderNotifications client={client} session={session} storeId={selected.id} busy={busy} onOpen={id => {close(); setSection('orders'); void orderOps.refreshOrders(orderOps.orderFilter, [], false, id);}} />
+    <LotExpiryNotifications key={selected.id} client={client} session={session} storeId={selected.id} busy={busy}
+     onOpen={alert=>{close();void openCatalog({itemId:alert.itemId,stockId:alert.stockId,measured:alert.measured})}}/>
     <ReorderNotifications key={selected.id} client={client} session={session} storeId={selected.id} busy={busy}
      onOpen={alert=>{close();void openCatalog({itemId:alert.itemId,stockId:alert.stockId,measured:alert.measured})}}/>
    </> : undefined}

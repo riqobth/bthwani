@@ -802,6 +802,7 @@ def main():
             sql((ROOT / "backend/internal/modules/commerce/testdata/order_preparation_note_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/barcode_labels_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/inventory/testdata/reorder_alerts_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/notifications/testdata/lot_expiry_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/inventory/testdata/shipment_discrepancies_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/promotions/testdata/campaign_budget_cap_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/accounting_periods_verify.sql").read_text(), "refund_check")

@@ -228,6 +228,49 @@ func (q *Queries) ListOrderAttentionNotifications(ctx context.Context, arg ListO
 	return result, err
 }
 
+const lotExpiryAlerts = `-- name: LotExpiryAlerts :one
+SELECT notifications.owner_lot_expiry_alerts($1::uuid,$2::bigint,$3::uuid)::jsonb
+`
+
+type LotExpiryAlertsParams struct {
+	Subject pgtype.UUID
+	StoreID int64
+	AfterID pgtype.UUID
+}
+
+func (q *Queries) LotExpiryAlerts(ctx context.Context, arg LotExpiryAlertsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, lotExpiryAlerts, arg.Subject, arg.StoreID, arg.AfterID)
+	var column_1 []byte
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const lotExpiryPreference = `-- name: LotExpiryPreference :one
+SELECT notifications.lot_expiry_preference($1::uuid,$2::bigint,
+ $3::bigint,$4::integer,$5::boolean)::jsonb
+`
+
+type LotExpiryPreferenceParams struct {
+	Subject  pgtype.UUID
+	StoreID  int64
+	Expected int64
+	Days     pgtype.Int4
+	Writing  bool
+}
+
+func (q *Queries) LotExpiryPreference(ctx context.Context, arg LotExpiryPreferenceParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, lotExpiryPreference,
+		arg.Subject,
+		arg.StoreID,
+		arg.Expected,
+		arg.Days,
+		arg.Writing,
+	)
+	var column_1 []byte
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const nextOfferAlertEvents = `-- name: NextOfferAlertEvents :many
 SELECT notifications.next_offer_alert_events()::bigint AS event_id
 `
@@ -470,6 +513,30 @@ func (q *Queries) ReadBasketReminder(ctx context.Context, arg ReadBasketReminder
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
+}
+
+const readLotExpiryAlert = `-- name: ReadLotExpiryAlert :one
+SELECT notifications.read_lot_expiry_alert($1::uuid,$2::bigint,
+ $3::uuid,$4::date)::jsonb
+`
+
+type ReadLotExpiryAlertParams struct {
+	Subject   pgtype.UUID
+	StoreID   int64
+	BalanceID pgtype.UUID
+	Expiry    pgtype.Date
+}
+
+func (q *Queries) ReadLotExpiryAlert(ctx context.Context, arg ReadLotExpiryAlertParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readLotExpiryAlert,
+		arg.Subject,
+		arg.StoreID,
+		arg.BalanceID,
+		arg.Expiry,
+	)
+	var column_1 []byte
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const readOrderAttentionNotification = `-- name: ReadOrderAttentionNotification :one

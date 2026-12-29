@@ -505,6 +505,8 @@ def ensure_shared(selected_roles):
     market_marker = state / "market.initialized"
     initialize_market = market_enabled and not market_marker.exists()
     account_roles = set(selected_roles)
+    if args.lot_expiry_demo:
+        account_roles.add("merchant")
     if args.delivery_demo or args.shift_demo or args.tip_demo or args.fare_demo or args.custody_return_demo or args.delivery_tracking_demo or initialize_market:
         account_roles.update(("merchant", "customer", "captain"))
     if initialize_market or args.shift_demo or args.tip_demo or args.fare_demo or args.custody_return_demo or args.delivery_tracking_demo:
@@ -529,6 +531,8 @@ def ensure_shared(selected_roles):
         execute_seed_sql(Path("infra/dev/demo/order-safety.sql").read_text())
     if args.custody_return_demo:
         execute_seed_sql(Path("infra/dev/demo/custody-return.sql").read_text())
+    if args.lot_expiry_demo:
+        execute_seed_sql(Path("infra/dev/demo/lot-expiry.sql").read_text())
     if args.delivery_tracking_demo:
         execute_seed_sql(Path("infra/dev/demo/delivery-tracking.sql").read_text())
     payment_tokens = json.loads((state / "synthetic-payment-tokens.json").read_text())
@@ -671,6 +675,7 @@ parser.add_argument("--wallet-demo", action="store_true", help="Seed local synth
 parser.add_argument("--delivery-demo", action="store_true", help="Seed a synthetic paid order for the Customer and Captain previews")
 parser.add_argument("--shift-demo", action="store_true", help="Prepare a synthetic active Captain shift and its delivery scenario")
 parser.add_argument("--fare-demo", action="store_true", help="Prepare a synthetic requested ride for Captain fare offers")
+parser.add_argument("--lot-expiry-demo", action="store_true", help="Prepare a synthetic lot nearing expiry")
 parser.add_argument("--delivery-tracking-demo", action="store_true", help="Prepare an authorized synthetic delivery for tracking sharing")
 parser.add_argument("--custody-return-demo", action="store_true", help="Prepare a held synthetic delivery in Captain custody")
 parser.add_argument("--order-safety-demo", action="store_true", help="Prepare a held synthetic market order for Support review")
@@ -690,6 +695,8 @@ if args.shift_demo and args.action != "up":
     parser.error("--shift-demo requires up")
 if args.fare_demo and args.action != "up":
     parser.error("--fare-demo requires up")
+if args.lot_expiry_demo and (args.action != "up" or args.no_market):
+    parser.error("--lot-expiry-demo requires up with the synthetic market")
 if args.delivery_tracking_demo and (args.action != "up" or args.no_market):
     parser.error("--delivery-tracking-demo requires up with the synthetic market")
 if args.custody_return_demo and args.action != "up":
@@ -719,7 +726,7 @@ if args.action == "up":
                 parser.error("select merchant, customer, captain, operator or all")
 os.umask(0o077)
 profile = args.profile if args.profile is not None else "development"
-market_enabled = args.market or args.custody_return_demo or args.delivery_tracking_demo or (profile == "development" and not args.no_market)
+market_enabled = args.market or args.custody_return_demo or args.delivery_tracking_demo or args.lot_expiry_demo or (profile == "development" and not args.no_market)
 if not re.fullmatch(r"[a-z][a-z0-9-]{0,23}", profile):
     parser.error("invalid local profile name")
 state = base_state if profile == "default" else base_state.with_name(base_state.name + "-" + profile)

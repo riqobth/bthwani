@@ -124,3 +124,14 @@ SELECT notifications.order_attention_history(sqlc.arg(subject)::uuid,sqlc.narg(s
 -- name: ReadOrderAttentionNotification :one
 SELECT notifications.read_order_attention(sqlc.arg(subject)::uuid,sqlc.narg(store_id)::bigint,
  sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: LotExpiryPreference :one
+SELECT notifications.lot_expiry_preference(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
+ sqlc.arg(expected)::bigint,sqlc.narg(days)::integer,sqlc.arg(writing)::boolean)::jsonb;
+
+-- name: LotExpiryAlerts :one
+SELECT notifications.owner_lot_expiry_alerts(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,sqlc.narg(after_id)::uuid)::jsonb;
+
+-- name: ReadLotExpiryAlert :one
+SELECT notifications.read_lot_expiry_alert(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
+ sqlc.arg(balance_id)::uuid,sqlc.arg(expiry)::date)::jsonb;

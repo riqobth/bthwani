@@ -156,3 +156,7 @@ Customer can create, replace, share and revoke its status link from the order
 receipt. The recipient sees the delivery stage and expiry only. Replay preserves
 the order and any subsequent sharing or custody decisions. Reset the isolated
 profile to recreate the initial scenario.
+
+### Lot expiry notifications
+
+Start with `./dev live up merchant --lot-expiry-demo` to record a synthetic measured lot expiring in three days. The Merchant opts into a window in Store notifications. Replays preserve the receipt and subsequent edits. The alert does not change stock.

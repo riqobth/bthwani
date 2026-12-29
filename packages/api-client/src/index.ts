@@ -1,3 +1,5 @@
+import {lotExpiryOperations} from './domains/inventory/lot-expiry';
+export type {LotExpiryPreference,LotExpiryAlert,LotExpiryAlertPage} from './domains/inventory/lot-expiry';
 import {deliveryTrackingOperations} from './domains/commerce/delivery-tracking';
 export type {DeliveryTrackingState,ChangeDeliveryTracking,PublicDeliveryTracking} from './domains/commerce/delivery-tracking';
 import {storeCustodyReturnOperations} from './domains/commerce/store-custody-return';
@@ -220,6 +222,7 @@ export function productClient(
     ...offerAlertOperations(context),
     ...basketReminderOperations(context),
     ...reorderNotificationOperations(context),
+    ...lotExpiryOperations(context),
     ...storeOfferMarketingOperations(context),
     ...liveLocationOperations(context),
     ...deliveryTrackingOperations(context),

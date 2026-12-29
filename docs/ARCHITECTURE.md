@@ -1041,3 +1041,7 @@ Commerce retains fingerprints to prevent reuse after replacement or revocation.
 Links expire after one hour. Order locks serialize changes with public reads,
 and a version check protects concurrent changes. Retrying the same creation or
 revocation returns its recorded state while the matching version remains current.
+
+### Store lot expiry notifications
+
+Inventory owns lot balances and expiry dates. Notifications owns the authorized Merchant's per-Store opt-in window and per-lot read receipts. The in-app notification list derives current positive balances from Inventory using the same Asia/Aden date as stock expiry. Expired balances remain visible until resolved. Preferences use revision checks and access is rechecked on every read and write. Notifications never create a purchase order or change stock.
