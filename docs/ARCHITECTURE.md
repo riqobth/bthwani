@@ -1045,3 +1045,13 @@ revocation returns its recorded state while the matching version remains current
 ### Store lot expiry notifications
 
 Inventory owns lot balances and expiry dates. Notifications owns the authorized Merchant's per-Store opt-in window and per-lot read receipts. The in-app notification list derives current positive balances from Inventory using the same Asia/Aden date as stock expiry. Expired balances remain visible until resolved. Preferences use revision checks and access is rechecked on every read and write. Notifications never create a purchase order or change stock.
+
+### Store CSV exports
+
+Merchant catalogue and order exports use authorized Store reads and explicit
+column allowlists. Order export reads all pages in descending order, rechecks
+Store access before sharing and splits output into bounded files. Customer
+contact details and delivery addresses are excluded from the export projection.
+Pages are read sequentially, so changes during preparation can appear in later
+pages. Reprepare to obtain current data. Spreadsheet formula prefixes and
+control characters are rejected by the shared CSV validation.

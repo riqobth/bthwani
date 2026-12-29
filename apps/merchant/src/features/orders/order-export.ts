@@ -27,7 +27,7 @@ export const DEFAULT_ORDER_EXPORT_COLUMNS: readonly OrderExportColumn[] = [
 const ALLOWED_COLUMNS = new Set<string>(DEFAULT_ORDER_EXPORT_COLUMNS);
 const quote = (value: string) => `"${value.replace(/"/g, '""')}"`;
 
-type ExportOrder = Pick<
+export type ExportOrder = Pick<
   Order,
   | "id"
   | "status"
@@ -48,8 +48,25 @@ function validateColumns(columns: readonly OrderExportColumn[]) {
   }
 }
 
+export type OrderExportRow = Omit<ExportOrder, "items"> & { itemCount: number };
+
+export function orderExportRow(order: ExportOrder): OrderExportRow {
+  return {
+    id: order.id, status: order.status, handoverMethod: order.handoverMethod,
+    deliveryStatus: order.deliveryStatus, deliverySource: order.deliverySource,
+    totalMinor: order.totalMinor, currency: order.currency, itemCount: order.items.length,
+  };
+}
+
 export function orderExportChunks(
   orders: readonly ExportOrder[],
+  columns: readonly OrderExportColumn[] = DEFAULT_ORDER_EXPORT_COLUMNS,
+): string[] {
+  return orderExportRowChunks(orders.map(orderExportRow), columns);
+}
+
+export function orderExportRowChunks(
+  orders: readonly OrderExportRow[],
   columns: readonly OrderExportColumn[] = DEFAULT_ORDER_EXPORT_COLUMNS,
 ): string[] {
   validateColumns(columns);
@@ -69,7 +86,7 @@ export function orderExportChunks(
           !Number.isSafeInteger(row.totalMinor) ||
           row.totalMinor < 0 ||
           !/^[A-Z]{3}$/.test(row.currency) ||
-          !Array.isArray(row.items),
+          !Number.isSafeInteger(row.itemCount) || row.itemCount < 0,
       )
     ) {
       throw Error("invalid");
@@ -84,7 +101,7 @@ export function orderExportChunks(
           deliverySource: quote(row.deliverySource ?? ""),
           totalMinor: row.totalMinor,
           currency: row.currency,
-          itemCount: row.items.length,
+          itemCount: row.itemCount,
         };
         return columns.map((col) => values[col]).join(",");
       })

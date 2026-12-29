@@ -259,7 +259,7 @@ export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onL
     {onNewer?<Button disabled={busy} variant="ghost" onPress={()=>{setConfirmation(undefined);onNewer()}}>الصفحة الأحدث</Button>:null}
     {onOlder?<Button disabled={busy} onPress={()=>{setConfirmation(undefined);onOlder()}}>عرض طلبات أقدم</Button>:null}
    </Row>:null}
-   {orders&&orders.length>0?<OrderExportPanel orders={orders} busy={busy}/>:null}
+   <OrderExportPanel client={client} session={session} storeId={storeId} busy={busy}/>
    <DraftOrdersPanel client={client} session={session} storeId={storeId} disabled={busy}/>
   </Stack>
  );
