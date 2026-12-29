@@ -383,20 +383,23 @@ func (q *Queries) GetPublishedStore(ctx context.Context, arg GetPublishedStorePa
 }
 
 const getReviewableStore = `-- name: GetReviewableStore :one
-SELECT id, name, city, address, activity::text AS activity, stage, revision, review_note, category_id
+SELECT id, name, city, address, activity::text AS activity, stage, revision, review_note, category_id, draft_latitude, draft_longitude, publish_location
 FROM operators.reviewable_stores WHERE id = $1
 `
 
 type GetReviewableStoreRow struct {
-	ID         int64
-	Name       string
-	City       string
-	Address    string
-	Activity   string
-	Stage      string
-	Revision   int64
-	ReviewNote string
-	CategoryID pgtype.Int8
+	ID              int64
+	Name            string
+	City            string
+	Address         string
+	Activity        string
+	Stage           string
+	Revision        int64
+	ReviewNote      string
+	CategoryID      pgtype.Int8
+	DraftLatitude   pgtype.Float8
+	DraftLongitude  pgtype.Float8
+	PublishLocation bool
 }
 
 func (q *Queries) GetReviewableStore(ctx context.Context, id int64) (GetReviewableStoreRow, error) {
@@ -412,6 +415,9 @@ func (q *Queries) GetReviewableStore(ctx context.Context, id int64) (GetReviewab
 		&i.Revision,
 		&i.ReviewNote,
 		&i.CategoryID,
+		&i.DraftLatitude,
+		&i.DraftLongitude,
+		&i.PublishLocation,
 	)
 	return i, err
 }
@@ -615,22 +621,25 @@ func (q *Queries) ListDiscoverableStores(ctx context.Context) ([]ListDiscoverabl
 }
 
 const listOperatorPublishedStores = `-- name: ListOperatorPublishedStores :many
-SELECT r.id, r.name, r.city, r.address, r.activity::text AS activity, r.stage, r.revision, r.review_note, r.category_id
+SELECT r.id, r.name, r.city, r.address, r.activity::text AS activity, r.stage, r.revision, r.review_note, r.category_id, r.draft_latitude, r.draft_longitude, r.publish_location
 FROM operators.reviewable_stores r
 WHERE r.stage = 'published'
 ORDER BY r.id
 `
 
 type ListOperatorPublishedStoresRow struct {
-	ID         int64
-	Name       string
-	City       string
-	Address    string
-	Activity   string
-	Stage      string
-	Revision   int64
-	ReviewNote string
-	CategoryID pgtype.Int8
+	ID              int64
+	Name            string
+	City            string
+	Address         string
+	Activity        string
+	Stage           string
+	Revision        int64
+	ReviewNote      string
+	CategoryID      pgtype.Int8
+	DraftLatitude   pgtype.Float8
+	DraftLongitude  pgtype.Float8
+	PublishLocation bool
 }
 
 func (q *Queries) ListOperatorPublishedStores(ctx context.Context) ([]ListOperatorPublishedStoresRow, error) {
@@ -652,6 +661,9 @@ func (q *Queries) ListOperatorPublishedStores(ctx context.Context) ([]ListOperat
 			&i.Revision,
 			&i.ReviewNote,
 			&i.CategoryID,
+			&i.DraftLatitude,
+			&i.DraftLongitude,
+			&i.PublishLocation,
 		); err != nil {
 			return nil, err
 		}
@@ -680,20 +692,23 @@ func (q *Queries) ListStoreBranches(ctx context.Context, arg ListStoreBranchesPa
 }
 
 const listStoreSubmissions = `-- name: ListStoreSubmissions :many
-SELECT id, name, city, address, activity::text AS activity, stage, revision, review_note, category_id
+SELECT id, name, city, address, activity::text AS activity, stage, revision, review_note, category_id, draft_latitude, draft_longitude, publish_location
 FROM operators.submitted_stores ORDER BY id
 `
 
 type ListStoreSubmissionsRow struct {
-	ID         int64
-	Name       string
-	City       string
-	Address    string
-	Activity   string
-	Stage      string
-	Revision   int64
-	ReviewNote string
-	CategoryID pgtype.Int8
+	ID              int64
+	Name            string
+	City            string
+	Address         string
+	Activity        string
+	Stage           string
+	Revision        int64
+	ReviewNote      string
+	CategoryID      pgtype.Int8
+	DraftLatitude   pgtype.Float8
+	DraftLongitude  pgtype.Float8
+	PublishLocation bool
 }
 
 func (q *Queries) ListStoreSubmissions(ctx context.Context) ([]ListStoreSubmissionsRow, error) {
@@ -715,6 +730,9 @@ func (q *Queries) ListStoreSubmissions(ctx context.Context) ([]ListStoreSubmissi
 			&i.Revision,
 			&i.ReviewNote,
 			&i.CategoryID,
+			&i.DraftLatitude,
+			&i.DraftLongitude,
+			&i.PublishLocation,
 		); err != nil {
 			return nil, err
 		}
@@ -802,7 +820,7 @@ func (q *Queries) OrderDiscoveryCategories(ctx context.Context, arg OrderDiscove
 }
 
 const ownerDraft = `-- name: OwnerDraft :one
-SELECT name, city, address, activity::text AS activity, stage, revision, category_id
+SELECT name, city, address, activity::text AS activity, stage, revision, category_id, draft_latitude, draft_longitude, publish_location
 FROM merchants.owner_drafts WHERE provider_subject=$1 AND id=$2
 `
 
@@ -812,13 +830,16 @@ type OwnerDraftParams struct {
 }
 
 type OwnerDraftRow struct {
-	Name       string
-	City       string
-	Address    string
-	Activity   string
-	Stage      string
-	Revision   int64
-	CategoryID pgtype.Int8
+	Name            string
+	City            string
+	Address         string
+	Activity        string
+	Stage           string
+	Revision        int64
+	CategoryID      pgtype.Int8
+	DraftLatitude   pgtype.Float8
+	DraftLongitude  pgtype.Float8
+	PublishLocation bool
 }
 
 func (q *Queries) OwnerDraft(ctx context.Context, arg OwnerDraftParams) (OwnerDraftRow, error) {
@@ -832,6 +853,9 @@ func (q *Queries) OwnerDraft(ctx context.Context, arg OwnerDraftParams) (OwnerDr
 		&i.Stage,
 		&i.Revision,
 		&i.CategoryID,
+		&i.DraftLatitude,
+		&i.DraftLongitude,
+		&i.PublishLocation,
 	)
 	return i, err
 }
@@ -1135,7 +1159,7 @@ func (q *Queries) ReviewStoreDiscoveryLocation(ctx context.Context, arg ReviewSt
 }
 
 const reviewSubmission = `-- name: ReviewSubmission :one
-SELECT merchants.review_submission($1::uuid, $2::bigint,
+SELECT merchants.review_submission_with_location($1::uuid, $2::bigint,
  $3::bigint, $4::text, $5::text)::bigint AS revision
 `
 
@@ -1161,20 +1185,23 @@ func (q *Queries) ReviewSubmission(ctx context.Context, arg ReviewSubmissionPara
 }
 
 const saveDraft = `-- name: SaveDraft :one
-SELECT merchants.save_categorized_draft($1::uuid,$2::bigint,
+SELECT merchants.save_draft_location_profile($1::uuid,$2::bigint,
  $3::bigint,$4::text,$5::text,
- $6::text,$7::bigint,$8::text)::bigint AS revision
+ $6::text,$7::bigint,$8::text,$9::double precision,$10::double precision,$11::boolean)::bigint AS revision
 `
 
 type SaveDraftParams struct {
-	Subject     pgtype.UUID
-	Target      int64
-	Expected    int64
-	DisplayName string
-	City        string
-	Address     string
-	CategoryID  pgtype.Int8
-	Stage       string
+	Subject         pgtype.UUID
+	Target          int64
+	Expected        int64
+	DisplayName     string
+	City            string
+	Address         string
+	CategoryID      pgtype.Int8
+	Stage           string
+	Latitude        pgtype.Float8
+	Longitude       pgtype.Float8
+	PublishLocation bool
 }
 
 func (q *Queries) SaveDraft(ctx context.Context, arg SaveDraftParams) (int64, error) {
@@ -1187,6 +1214,9 @@ func (q *Queries) SaveDraft(ctx context.Context, arg SaveDraftParams) (int64, er
 		arg.Address,
 		arg.CategoryID,
 		arg.Stage,
+		arg.Latitude,
+		arg.Longitude,
+		arg.PublishLocation,
 	)
 	var revision int64
 	err := row.Scan(&revision)

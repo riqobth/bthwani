@@ -643,6 +643,23 @@ def main():
                 raise RuntimeError("Concurrent inquiry collision produced an orphan attachment")
             sql((ROOT / "backend/internal/modules/merchants/testdata/store_business_links_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/merchants/testdata/operator_store_discovery_location_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/merchants/testdata/private_draft_location_verify.sql").read_text(), "refund_check")
+            # Two writers with the same profile revision must not replace each other's private pin.
+            sql("CREATE DATABASE location_race TEMPLATE stores;")
+            location_fixture = (ROOT / "backend/internal/modules/merchants/testdata/private_draft_location_verify.sql").read_text()
+            sql(location_fixture.split("DO $$", 1)[0] + "COMMIT;", "location_race")
+            location_store = int(sql("SELECT merchants.create_draft('00000000-0000-4000-8000-000000902010',"
+                                     "'00000000-0000-4000-8000-000000902098','Location race');", "location_race"))
+            location_barrier = Barrier(2)
+            def compete_location(latitude):
+                location_barrier.wait()
+                return sql("SET ROLE scope_runtime; SELECT merchants.save_draft_location_profile("
+                           f"'00000000-0000-4000-8000-000000902010',{location_store},1,'Location race',"
+                           f"'City','Street',902010,'draft',{latitude},44.2,false);", "location_race")
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                location_results = list(pool.map(compete_location, (15.3, 15.4)))
+            if sorted(location_results) != ["-1", "2"]:
+                raise RuntimeError(f"Concurrent draft location writes did not conflict: {location_results}")
             # The visual journal shares idempotency keys with all other message kinds.
             # Exercise independent transactions for both order and inquiry scopes.
             sql("""

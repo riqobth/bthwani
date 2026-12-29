@@ -15,24 +15,24 @@ WHERE g.person_id = $1 AND s.id = $2 AND g.revoked_at IS NULL;
 SELECT merchants.create_draft(sqlc.arg(subject)::uuid, sqlc.arg(request_key)::uuid, sqlc.arg(display_name)::text)::bigint AS store_id;
 
 -- name: OwnerDraft :one
-SELECT name, city, address, activity::text AS activity, stage, revision, category_id
+SELECT name, city, address, activity::text AS activity, stage, revision, category_id, draft_latitude, draft_longitude, publish_location
 FROM merchants.owner_drafts WHERE provider_subject=$1 AND id=$2;
 
 -- name: SaveDraft :one
-SELECT merchants.save_categorized_draft(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+SELECT merchants.save_draft_location_profile(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
  sqlc.arg(expected)::bigint,sqlc.arg(display_name)::text,sqlc.arg(city)::text,
- sqlc.arg(address)::text,sqlc.narg(category_id)::bigint,sqlc.arg(stage)::text)::bigint AS revision;
+ sqlc.arg(address)::text,sqlc.narg(category_id)::bigint,sqlc.arg(stage)::text,sqlc.narg(latitude)::double precision,sqlc.narg(longitude)::double precision,sqlc.arg(publish_location)::boolean)::bigint AS revision;
 
 -- name: ListStoreSubmissions :many
-SELECT id, name, city, address, activity::text AS activity, stage, revision, review_note, category_id
+SELECT id, name, city, address, activity::text AS activity, stage, revision, review_note, category_id, draft_latitude, draft_longitude, publish_location
 FROM operators.submitted_stores ORDER BY id;
 
 -- name: GetReviewableStore :one
-SELECT id, name, city, address, activity::text AS activity, stage, revision, review_note, category_id
+SELECT id, name, city, address, activity::text AS activity, stage, revision, review_note, category_id, draft_latitude, draft_longitude, publish_location
 FROM operators.reviewable_stores WHERE id = $1;
 
 -- name: ReviewSubmission :one
-SELECT merchants.review_submission(sqlc.arg(operator_subject)::uuid, sqlc.arg(target)::bigint,
+SELECT merchants.review_submission_with_location(sqlc.arg(operator_subject)::uuid, sqlc.arg(target)::bigint,
  sqlc.arg(expected)::bigint, sqlc.arg(decision)::text, sqlc.arg(note)::text)::bigint AS revision;
 
 -- name: ListDiscoverableStores :many
@@ -117,7 +117,7 @@ SELECT merchants.preview_branch_pickup(sqlc.arg(subject)::uuid,sqlc.arg(target):
  sqlc.arg(branch)::uuid,sqlc.arg(area)::bigint,sqlc.arg(enabled)::boolean,sqlc.arg(public_address)::boolean)::jsonb AS result;
 
 -- name: ListOperatorPublishedStores :many
-SELECT r.id, r.name, r.city, r.address, r.activity::text AS activity, r.stage, r.revision, r.review_note, r.category_id
+SELECT r.id, r.name, r.city, r.address, r.activity::text AS activity, r.stage, r.revision, r.review_note, r.category_id, r.draft_latitude, r.draft_longitude, r.publish_location
 FROM operators.reviewable_stores r
 WHERE r.stage = 'published'
 ORDER BY r.id;

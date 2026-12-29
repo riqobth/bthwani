@@ -12,7 +12,7 @@ if (!state || !axe || !Number.isSafeInteger(id) || id < 1 || !name) throw Error(
  const origin = 'http://merchant.localhost:' + (process.env.BTHWANI_PORT || '60279');
  let original, headers;
  const endpoint = origin + '/stores/' + id + '/draft';
- const input = ({name,city,address,categoryId,stage,revision}) => ({name,city,address,categoryId,stage,revision});
+ const input = ({name,city,address,categoryId,stage,revision,latitude,longitude,publishLocation}) => ({name,city,address,categoryId,stage,revision,latitude,longitude,publishLocation});
  const read = async () => {
   const response = await context.request.get(endpoint,{headers});
   assert.equal(response.status(),200);
@@ -66,6 +66,9 @@ if (!state || !axe || !Number.isSafeInteger(id) || id < 1 || !name) throw Error(
   await page.getByText(/الخطوة 3 من 4/).waitFor({timeout:30000});
   await fill(page.getByRole('textbox',{name:'المدينة'}),'مدينة تحقق');
   await fill(page.getByRole('textbox',{name:'العنوان'}),'شارع التحقق، مبنى ١');
+  await page.getByRole('button',{name:'تحديد نقطة الموقع اختياريًا'}).click();
+  await page.getByRole('textbox',{name:'خط عرض المتجر'}).fill('15.3694');
+  await page.getByRole('textbox',{name:'خط طول المتجر'}).fill('44.191');
   await click(page.getByRole('button',{name:'حفظ ومتابعة'}));
   await page.getByText(/الخطوة 4 من 4/).waitFor({timeout:30000});
   await page.addScriptTag({path:axe});
@@ -88,15 +91,22 @@ if (!state || !axe || !Number.isSafeInteger(id) || id < 1 || !name) throw Error(
   await page.getByRole('button',{name:'تغيير المتجر'}).click({timeout:60000});
   await page.getByRole('button',{name,exact:true}).click();
   await page.getByText(/الخطوة 4 من 4/).waitFor({timeout:30000});
+  const consent = page.getByRole('switch',{name:'السماح بنشر نقطة الموقع للعامة'});
+  assert.equal(await consent.isChecked(),false);
+  await consent.click();
   await click(page.getByRole('button',{name:'إرسال للمراجعة'}));
   await page.getByRole('button',{name:'سحب طلب المراجعة'}).waitFor({timeout:30000});
-  assert.equal((await read()).stage,'submitted');
+  const submitted = await read();
+  assert.equal(submitted.stage,'submitted');
+  assert.equal(submitted.latitude,15.3694); assert.equal(submitted.longitude,44.191);
+  assert.equal(submitted.publishLocation,true);
   await page.getByRole('button',{name:'نظرة عامة',exact:true}).first().click();
   await page.getByRole('button',{name:'مراجعة طلب النشر',exact:true}).first().click();
   await page.getByRole('button',{name:'سحب طلب المراجعة'}).click();
   await page.getByText(/الخطوة 4 من 4/).waitFor({timeout:30000});
+  assert.equal((await read()).publishLocation,false);
   assert.deepEqual(effort,{clicks:4,entries:2,navigation:0});
-  console.log('Happy-path setup interactions',JSON.stringify(effort),'(excludes recovery and review edit checks)');
+  console.log('Happy-path setup interactions',JSON.stringify(effort),'(excludes optional pin, consent, recovery and review edit checks)');
   console.log('PASS guided setup, lost response retry, durable resume, review, submit, withdraw, RTL and axe');
  } finally {
   try {
@@ -106,7 +116,7 @@ if (!state || !axe || !Number.isSafeInteger(id) || id < 1 || !name) throw Error(
     const response = await context.request.put(endpoint,{headers,data:input({...original,revision:current.revision})});
     assert.equal(response.status(),200,'Restore synthetic draft');
    } else if (current.stage==='submitted') {
-    const withdrawn = await context.request.put(endpoint,{headers,data:input({...current,stage:'draft'})});
+    const withdrawn = await context.request.put(endpoint,{headers,data:input({...current,stage:'draft',publishLocation:false})});
     assert.equal(withdrawn.status(),200);
     const draft = await withdrawn.json();
     const restored = await context.request.put(endpoint,{headers,data:input({...original,revision:draft.revision})});

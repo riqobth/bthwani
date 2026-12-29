@@ -10160,6 +10160,12 @@ export interface components {
         };
         /** @description Owner-only profile. Submission requires all fields. Withdraw before editing a submitted profile. Revision is a positive decimal int64. */
         DraftProfile: {
+            /** Format: double */
+            latitude: number | null;
+            /** Format: double */
+            longitude: number | null;
+            /** @description Explicit consent to publish the selected point with this submitted address. */
+            publishLocation: boolean;
             /** @description Trimmed text without control characters or Unicode replacement character U+FFFD. */
             name: string;
             /** @description Trimmed text without control characters or Unicode replacement character U+FFFD. */
@@ -10175,6 +10181,12 @@ export interface components {
             categoryId: number | null;
         };
         StoreSubmission: {
+            /** Format: double */
+            latitude: number | null;
+            /** Format: double */
+            longitude: number | null;
+            /** @description Explicit consent to publish the selected point with this submitted address. */
+            publishLocation: boolean;
             /** Format: int64 */
             id: number;
             name: string;
@@ -15483,6 +15495,12 @@ export interface components {
             revision: string;
         };
         DraftProfileUpdate: {
+            /** Format: double */
+            latitude?: number | null;
+            /** Format: double */
+            longitude?: number | null;
+            /** @description Explicit consent to publish the selected point with this submitted address. */
+            publishLocation?: boolean;
             /** @description Trimmed text without control characters or Unicode replacement character U+FFFD. */
             name: string;
             /** @description Trimmed text without control characters or Unicode replacement character U+FFFD. */

@@ -188,7 +188,7 @@ export function storesOperations(context: ClientContext) {
           signal,
           headers: writeHeaders(s),
           params: { path: { id } },
-          body:{name:body.name,city:body.city,address:body.address,categoryId:body.categoryId,stage:body.stage,revision:body.revision},
+          body:{name:body.name,city:body.city,address:body.address,categoryId:body.categoryId,stage:body.stage,revision:body.revision,latitude:body.latitude,longitude:body.longitude,publishLocation:body.publishLocation},
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         const saved = parseProfile(r.data);
@@ -198,7 +198,7 @@ export function storesOperations(context: ClientContext) {
           saved.name !== body.name ||
           saved.city !== body.city ||
           saved.address !== body.address ||
-          saved.categoryId !== body.categoryId
+          saved.categoryId !== body.categoryId || saved.latitude !== body.latitude || saved.longitude !== body.longitude || saved.publishLocation !== body.publishLocation
         )
           throw new ServiceError(503);
         return saved;

@@ -41,7 +41,7 @@ export function StoreReviewQueue({
   onUnauthorized,
   onForbidden,
 }: StoreReviewQueueProps) {
-  const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
+  const { handle: handleScopedError, capture } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -55,6 +55,7 @@ export function StoreReviewQueue({
     decision: 'publish' | 'return_to_draft',
     reviewNote: string,
   ): Promise<boolean> {
+    const current = capture();
     setBusyId(store.id);
     setNotice(null);
     try {
@@ -63,7 +64,9 @@ export function StoreReviewQueue({
         revision: store.revision,
         note: reviewNote,
       });
+      if (!current()) return false;
       await onReload();
+      if (!current()) return false;
       setNotice({
         type: 'success',
         text:
@@ -73,6 +76,7 @@ export function StoreReviewQueue({
       });
       return true;
     } catch (err) {
+      if (!current()) return false;
       if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
         handleScopedError(err);
         if (err.status === 403) setNotice({ type: 'error', text: 'لا تتوفر صلاحية مراجعة طلبات المتاجر لهذا الحساب.' });
@@ -89,10 +93,25 @@ export function StoreReviewQueue({
           return false;
         }
       }
-      setNotice({ type: 'error', text: 'تعذر تنفيذ قرار المراجعة حاليًا.' });
+      if (decision === 'publish') {
+        try {
+          const rows = await client.operatorPublishedStores(session);
+          if (!current()) return false;
+          const published = rows.find(row => row.id === store.id && BigInt(row.revision) === BigInt(store.revision) + 1n &&
+            row.latitude === store.latitude && row.longitude === store.longitude && row.publishLocation === store.publishLocation);
+          if (published) {
+            await onReload();
+            if (current()) setNotice({ type: 'success', text: `تم التحقق من نشر المتجر رقم ${store.id}.` });
+            return current();
+          }
+        } catch { /* The outcome remains unconfirmed until a successful read. */ }
+      }
+      if (!current()) return false;
+      await onReload();
+      if (current()) setNotice({ type: 'error', text: 'لم تتأكد نتيجة القرار. راجع القائمة المحدثة قبل المحاولة.' });
       return false;
     } finally {
-      setBusyId(null);
+      if (current()) setBusyId(null);
     }
   }
 
@@ -147,6 +166,16 @@ export function StoreReviewQueue({
       title: 'العنوان',
       dataIndex: 'address',
       key: 'address',
+    },
+    {
+      title: 'نقطة الموقع',
+      key: 'location',
+      render: (_, row) => row.latitude === null || row.longitude === null ? 'لم تُحدد' : (
+        <Space orientation="vertical" size="small">
+          <Typography.Text>{row.latitude}, {row.longitude}</Typography.Text>
+          <Typography.Text type="secondary">{row.publishLocation ? 'مسموح بنشرها عند الاعتماد' : 'خاصة'}</Typography.Text>
+        </Space>
+      ),
     },
     {
       title: 'المراجعة',

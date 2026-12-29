@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Switch } from 'react-native';
 import { Badge, Banner, Body, Button, Card, Field, Row, SectionTitle, Stack } from '@bthwani/ui/components';
 import { AddressLocation } from '@bthwani/ui/address-location';
-import type { DraftProfile, DiscoveryCategory, productClient } from '@bthwani/api-client';
+import { LocationPinPicker } from '@bthwani/ui/location-pin-picker';
+import { useDesignTheme } from '@bthwani/ui/theme';
+import { parseCoordinatePairInput, type DraftProfile, type DiscoveryCategory, type productClient } from '@bthwani/api-client';
 import { canContinueSetup, firstSetupStep, setupSteps, type SetupStep } from './store-setup';
 
 const labels: Record<SetupStep, string> = {
@@ -20,11 +23,17 @@ type Props = {
 
 export function DraftEditor({ client, profile, busy, change, save, contact, openOptional }: Props) {
  const locked = profile.stage !== 'draft';
+ const theme = useDesignTheme();
  const [step, setStep] = useState<SetupStep>(() => firstSetupStep(profile));
  const [attempt, setAttempt] = useState(0);
  const [read, setRead] = useState<{client: typeof client; attempt: number; items: DiscoveryCategory[] | null}>();
  const [showContact, setShowContact] = useState(false);
  const [showOptional, setShowOptional] = useState(false);
+ const [showPin, setShowPin] = useState(profile.latitude !== null);
+ const [latitude, setLatitude] = useState(profile.latitude === null ? '' : String(profile.latitude));
+ const [longitude, setLongitude] = useState(profile.longitude === null ? '' : String(profile.longitude));
+ const [publishPin, setPublishPin] = useState(false);
+ const point = parseCoordinatePairInput(latitude, longitude);
  const [editingReview, setEditingReview] = useState(false);
  const saving = useRef(false);
  const categories = read?.client === client && read.attempt === attempt ? read.items : undefined;
@@ -42,16 +51,23 @@ export function DraftEditor({ client, profile, busy, change, save, contact, open
  }, [client, attempt, locked]);
 
  async function next() {
-  if (saving.current || busy || !canContinueSetup(step, profile, activeIds)) return;
+  if (saving.current || busy || !canContinueSetup(step, profile, activeIds) || point === 'invalid') return;
   saving.current = true;
   try {
-   const success = await save(step === 'review' ? {...profile, stage: 'submitted'} : profile);
+   const success = await save(step === 'review' ? {...profile, stage: 'submitted', publishLocation: publishPin} : {...profile, publishLocation: false});
    const following = editingReview ? 'review' : setupSteps[index + 1];
    if (success && following) {
     setStep(following);
     setEditingReview(false);
    }
+   if (success && step === 'review') setPublishPin(false);
   } finally { saving.current = false; }
+ }
+
+ function selectPin(lat: string, lon: string) {
+  setLatitude(lat); setLongitude(lon); setPublishPin(false);
+  const pair = parseCoordinatePairInput(lat, lon);
+  if (pair !== 'invalid') change({...profile, latitude: pair.lat, longitude: pair.lng, publishLocation: false});
  }
 
  if (locked) return <Card gap="lg">
@@ -66,7 +82,7 @@ export function DraftEditor({ client, profile, busy, change, save, contact, open
   </Banner>
   {([['name', 'اسم المتجر'], ['activity', 'التصنيف'], ['city', 'المدينة'], ['address', 'العنوان']] as const)
    .map(([key, label]) => <Stack key={key} gap="xs"><Body emphasis="strong">{label}</Body><Body>{profile[key] || 'غير محدد'}</Body></Stack>)}
-  {profile.stage === 'submitted' ? <Button disabled={busy} onPress={() => save({...profile, stage: 'draft'})}>سحب طلب المراجعة</Button> : null}
+  {profile.stage === 'submitted' ? <Button disabled={busy} onPress={() => save({...profile, stage: 'draft', publishLocation: false})}>سحب طلب المراجعة</Button> : null}
  </Card>;
 
  const category = categories?.find(c => c.id === profile.categoryId);
@@ -98,13 +114,23 @@ export function DraftEditor({ client, profile, busy, change, save, contact, open
   {step === 'location' ? <Stack gap="md">
    <Stack gap="xs"><Body emphasis="strong">المدينة</Body>
     <Field aria-label="المدينة" value={profile.city} maxLength={80} disabled={busy}
-     onChangeText={city => change({...profile, city})}/>
+     onChangeText={city => {setPublishPin(false); change({...profile, city});}}/>
    </Stack>
    <Stack gap="xs"><Body emphasis="strong">العنوان</Body>
     <Field aria-label="العنوان" value={profile.address} maxLength={240} disabled={busy}
-     onChangeText={address => change({...profile, address})}/>
-    <AddressLocation disabled={busy} expectedCity={profile.city} onApply={address => change({...profile, address})}/>
+     onChangeText={address => {setPublishPin(false); change({...profile, address});}}/>
+    <AddressLocation disabled={busy} expectedCity={profile.city} onApply={address => {setPublishPin(false); change({...profile, address});}}/>
    </Stack>
+   <Button variant="ghost" expanded={showPin} disabled={showPin && point === 'invalid'} onPress={() => setShowPin(value => !value)}>
+    {showPin ? 'إخفاء تحديد الموقع' : 'تحديد نقطة الموقع اختياريًا'}
+   </Button>
+   {showPin ? <Stack gap="sm">
+    <Body color="muted">حدد نقطة المتجر على الخريطة عند توفرها، أو أدخل الإحداثيات. لن تُنشر دون اختيارك في المراجعة.</Body>
+    <LocationPinPicker label="تحديد موقع المتجر على الخريطة" locationKey={`draft-${profile.revision}`}
+     latitudeLabel="خط عرض المتجر" longitudeLabel="خط طول المتجر" disabled={busy}
+     latitude={latitude} longitude={longitude} onSelect={selectPin}/>
+    {point === 'invalid' ? <Body role="alert" color="warning">أدخل إحداثيين صالحين أو احذف النقطة.</Body> : null}
+   </Stack> : null}
    {contact ? <Stack gap="sm">
     <Button variant="ghost" expanded={showContact} onPress={() => setShowContact(value => !value)}>
      {showContact ? 'إخفاء أرقام التواصل الاختيارية' : 'إضافة أرقام تواصل اختيارية'}
@@ -120,8 +146,19 @@ export function DraftEditor({ client, profile, busy, change, save, contact, open
     ['location', 'المدينة والعنوان', [profile.city, profile.address].filter(Boolean).join('، ')],
    ] as const).map(([target, label, value]) => <Row key={target} alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
     <Stack gap="xs"><Body emphasis="strong">{label}</Body><Body color={value ? 'text' : 'muted'}>{value || 'غير محدد'}</Body></Stack>
-    <Button variant="ghost" compact disabled={busy} aria-label={`تعديل ${label}`} onPress={() => {setEditingReview(true); setStep(target);}}>تعديل</Button>
+    <Button variant="ghost" compact disabled={busy} aria-label={`تعديل ${label}`} onPress={() => {setPublishPin(false); setEditingReview(true); setStep(target);}}>تعديل</Button>
    </Row>)}
+   {profile.latitude !== null && profile.longitude !== null ? <Stack gap="xs">
+    <Body emphasis="strong">نقطة الموقع · {profile.latitude}, {profile.longitude}</Body>
+    <Row alignItems="center" gap="sm">
+     <Stack flex={1} gap="xs"><Body>السماح بنشر نقطة الموقع للعامة</Body>
+      <Body color="muted">تظهر النقطة في صفحة المتجر والسوق بعد موافقة المشغّل. اترك الخيار مغلقًا لإبقائها خاصة.</Body>
+     </Stack>
+     <Switch accessibilityLabel="السماح بنشر نقطة الموقع للعامة" value={publishPin} disabled={busy}
+      trackColor={{true: theme.accent}} onValueChange={setPublishPin}/>
+    </Row>
+   </Stack> : null}
+   {point === 'invalid' ? <Banner tone="warning">صحح إحداثيات الموقع قبل الإرسال.</Banner> : null}
    {openOptional ? <Stack gap="sm">
     <Button variant="ghost" expanded={showOptional} onPress={() => setShowOptional(value => !value)}>
      {showOptional ? 'إخفاء تحسينات المتجر الاختيارية' : 'تحسينات المتجر الاختيارية'}
@@ -138,7 +175,7 @@ export function DraftEditor({ client, profile, busy, change, save, contact, open
     <Banner tone="warning">اختر تصنيفًا متاحًا قبل الإرسال.</Banner> : null}
   </Stack> : null}
   <Row gap="sm" flexWrap="wrap">
-   <Button variant="primary" disabled={busy || !canContinueSetup(step, profile, activeIds)} onPress={next}>
+   <Button variant="primary" disabled={busy || !canContinueSetup(step, profile, activeIds) || point === 'invalid'} onPress={next}>
     {step === 'review' ? 'إرسال للمراجعة' : 'حفظ ومتابعة'}
    </Button>
    {editingReview ? <Button variant="secondary" disabled={busy}

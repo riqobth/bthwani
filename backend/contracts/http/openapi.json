@@ -81931,6 +81931,9 @@
         "type": "object",
         "description": "Owner-only profile. Submission requires all fields. Withdraw before editing a submitted profile. Revision is a positive decimal int64.",
         "required": [
+          "latitude",
+          "longitude",
+          "publishLocation",
           "name",
           "city",
           "address",
@@ -81940,6 +81943,24 @@
           "categoryId"
         ],
         "properties": {
+            "latitude": {
+              "type": "number",
+              "format": "double",
+              "minimum": -90,
+              "maximum": 90,
+              "nullable": true
+            },
+            "longitude": {
+              "type": "number",
+              "format": "double",
+              "minimum": -180,
+              "maximum": 180,
+              "nullable": true
+            },
+            "publishLocation": {
+              "type": "boolean",
+              "description": "Explicit consent to publish the selected point with this submitted address."
+            },
           "name": {
             "type": "string",
             "maxLength": 100,
@@ -81991,6 +82012,9 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "latitude",
+          "longitude",
+          "publishLocation",
           "id",
           "name",
           "city",
@@ -82002,6 +82026,24 @@
           "categoryId"
         ],
         "properties": {
+            "latitude": {
+              "type": "number",
+              "format": "double",
+              "minimum": -90,
+              "maximum": 90,
+              "nullable": true
+            },
+            "longitude": {
+              "type": "number",
+              "format": "double",
+              "minimum": -180,
+              "maximum": 180,
+              "nullable": true
+            },
+            "publishLocation": {
+              "type": "boolean",
+              "description": "Explicit consent to publish the selected point with this submitted address."
+            },
           "id": {
             "type": "integer",
             "format": "int64",
@@ -102486,6 +102528,24 @@
           "revision"
         ],
         "properties": {
+            "latitude": {
+              "type": "number",
+              "format": "double",
+              "minimum": -90,
+              "maximum": 90,
+              "nullable": true
+            },
+            "longitude": {
+              "type": "number",
+              "format": "double",
+              "minimum": -180,
+              "maximum": 180,
+              "nullable": true
+            },
+            "publishLocation": {
+              "type": "boolean",
+              "description": "Explicit consent to publish the selected point with this submitted address."
+            },
           "name": {
             "type": "string",
             "maxLength": 100,

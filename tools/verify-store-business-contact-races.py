@@ -14,6 +14,19 @@ def verify(sql, database):
         def query(statement):
             return sql(statement, clone)
 
+        query("CREATE TABLE public.contact_race_gates (name text PRIMARY KEY, released boolean NOT NULL); "
+              "GRANT SELECT ON public.contact_race_gates TO scope_runtime; "
+              "INSERT INTO public.contact_race_gates SELECT n,false FROM unnest(ARRAY['checkout','publish','person','revoke']) n;")
+
+        def gate(name):
+            return (" DO $gate$ DECLARE deadline timestamptz:=clock_timestamp()+interval '30 seconds'; BEGIN "
+                    f"WHILE NOT (SELECT released FROM public.contact_race_gates WHERE name='{name}') LOOP "
+                    "IF clock_timestamp()>deadline THEN RAISE EXCEPTION 'Race gate timed out'; END IF; "
+                    "PERFORM pg_sleep(0.02); END LOOP; END $gate$; ")
+
+        def release(name):
+            query(f"UPDATE public.contact_race_gates SET released=true WHERE name='{name}';")
+
         fixture = (ROOT / "backend/internal/modules/merchants/testdata/store_business_contact_verify.sql").read_text()
         query(fixture.split("DO $test$", 1)[0] + "COMMIT;")
         owner = "'00000000-0000-4000-8000-000000928002'"
@@ -53,11 +66,12 @@ def verify(sql, database):
             order_key = key(928081)
             first_request = key(928082)
             holder = pool.submit(query, "SET application_name='contact-checkout-holder'; SET ROLE scope_runtime; "
-                                 "BEGIN; " + checkout(order_key) + " SELECT pg_sleep(1.5); COMMIT;")
+                                 "BEGIN; " + checkout(order_key) + gate("checkout") + "COMMIT;")
             wait_for(sleeping("contact-checkout-holder"), holder, "Checkout did not hold the Store contact lock")
             writer = pool.submit(query, "SET application_name='contact-writer'; SET ROLE scope_runtime; "
                                  + save(first_request, 0, "true"))
             wait_for(blocked("contact-writer"), writer, "Contact publication did not wait for checkout")
+            release("checkout")
             original = holder.result()
             if int(original) <= 0 or json.loads(writer.result())["revision"] != "1":
                 raise RuntimeError("Initial checkout or contact publication failed")
@@ -72,7 +86,7 @@ def verify(sql, database):
                 raise RuntimeError("Store could not reopen")
             request = key(928085)
             holder = pool.submit(query, "SET application_name='contact-publish-holder'; SET ROLE scope_runtime; "
-                                 "BEGIN; " + save(request, 2, "true") + " SELECT pg_sleep(1.5); COMMIT;")
+                                 "BEGIN; " + save(request, 2, "true") + gate("publish") + "COMMIT;")
             wait_for(sleeping("contact-publish-holder"), holder, "Publication did not hold its lock")
             replay = pool.submit(query, "SET application_name='contact-replay'; SET ROLE scope_runtime; "
                                  + save(request, 2, "true"))
@@ -83,6 +97,7 @@ def verify(sql, database):
             wait_for(blocked("contact-replay"), replay, "Replay did not wait for publication")
             wait_for(blocked("contact-competing"), competing, "Competing update did not wait")
             wait_for(blocked("contact-blocked-order"), order, "Checkout did not wait for publication")
+            release("publish")
             receipt = json.loads(holder.result())
             if receipt["revision"] != "3" or json.loads(replay.result()) != receipt:
                 raise RuntimeError("Contact publication replay changed the receipt")
@@ -95,12 +110,13 @@ def verify(sql, database):
                 raise RuntimeError("Store could not reopen for same-person checkout")
             holder = pool.submit(query, "SET application_name='contact-same-person-checkout'; BEGIN; "
                                  "DO $$ BEGIN PERFORM id FROM identity.people WHERE id=928002 FOR UPDATE; END $$; "
-                                 "SET ROLE scope_runtime; SELECT pg_sleep(1.5); "
-                                 + checkout(key(928090), owner) + " COMMIT;")
+                                 "SET ROLE scope_runtime; " + gate("person") +
+                                 checkout(key(928090), owner) + " COMMIT;")
             wait_for(sleeping("contact-same-person-checkout"), holder, "Same-person checkout did not lock the Person")
             writer = pool.submit(query, "SET application_name='contact-same-person-writer'; SET ROLE scope_runtime; "
                                  + save(key(928091), 4, "true"))
             wait_for(blocked("contact-same-person-writer"), writer, "Same-person publication did not wait for checkout")
+            release("person")
             same_person_order = int(holder.result())
             if same_person_order <= 0 or json.loads(writer.result())["revision"] != "5":
                 raise RuntimeError("Same-person checkout or contact publication failed")
@@ -109,11 +125,12 @@ def verify(sql, database):
 
             revoke = pool.submit(query, "SET application_name='contact-revoke-holder'; BEGIN; "
                                  "UPDATE identity.store_access_grants SET revoked_at=clock_timestamp() "
-                                 "WHERE person_id=928002 AND store_id=928002; SELECT pg_sleep(1.5); COMMIT;")
+                                 "WHERE person_id=928002 AND store_id=928002; " + gate("revoke") + "COMMIT;")
             wait_for(sleeping("contact-revoke-holder"), revoke, "Revocation did not hold its grant")
             writer = pool.submit(query, "SET application_name='contact-revoked-writer'; SET ROLE scope_runtime; "
                                  + save(key(928088), 5, "false"))
             wait_for(blocked("contact-revoked-writer"), writer, "Contact write did not wait for revocation")
+            release("revoke")
             revoke.result()
             if writer.result() != "404":
                 raise RuntimeError("Revoked Store owner updated public contact")
