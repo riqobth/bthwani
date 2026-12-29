@@ -11,7 +11,7 @@ import {navigationPreferenceKey,parseNavigationPreferences,togglePinnedSection,t
 export const workspaceSections=[
  ['overview','نظرة عامة','home'],['orders','الطلبات','clipboard'],
  ['catalog','المنتجات والمخزون','box'],['store','إعدادات المتجر','settings'],
- ['promotions','التسويق','tag'],['finance','الاتفاقيات والمالية','credit-card'],['staff','الموظفون','user-check'],['captains','الكباتن','users'],['inquiries','المحادثات','message-circle']
+ ['promotions','التسويق','tag'],['finance','الاتفاقيات والمالية','credit-card'],['staff','الموظفون','user-check'],['captains','الكباتن','users'],['inquiries','المحادثات','message-circle'],['reviews','المراجعات','star']
 ] as const;
 export type WorkspaceSection=typeof workspaceSections[number][0];
 
@@ -55,7 +55,7 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,personId,pen
  useEffect(()=>{if(wide)setMore(false)},[wide]);
  const secondaryActive=workspaceSections.slice(3).some(([id])=>id===section);
  const groups=[
-  {label:'التواصل',items:[workspaceSections[8]]},
+  {label:'التواصل',items:[workspaceSections[8],workspaceSections[9]]},
   {label:'إدارة المتجر',items:[workspaceSections[3],workspaceSections[4]]},
   {label:'المالية',items:[workspaceSections[5]]},
   {label:'الفريق والكباتن',items:[workspaceSections[6],workspaceSections[7]]},

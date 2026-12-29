@@ -1,12 +1,13 @@
-import { uuid } from "expo";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import Feather from "@expo/vector-icons/Feather";
 import {
   formatMoney,
-  ServiceError,
   type CaptainCodCustodySummary,
+  type CodDiscrepancy,
   type Session,
 } from "@bthwani/api-client";
+import {CodCollectionForm} from './CodCollectionForm';
+import {CodAttemptRecovery} from './CodAttemptRecovery';
 import {
   Badge,
   Banner,
@@ -34,16 +35,19 @@ export function CodCustodyPanel({ client, session, initialSummary }: Props) {
   const theme = useDesignTheme();
   const formatDate = useProductDateTime();
   const [summary, setSummary] = useState<CaptainCodCustodySummary>(initialSummary);
-  const [busyOrder, setBusyOrder] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [older, setOlder] = useState<CodDiscrepancy[]>([]);
+  const [more, setMore] = useState(initialSummary.discrepancies.length===100);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "warning" | "danger"; text: string } | null>(null);
-  // Retain one requestId per order until confirmed so retries are idempotent.
-  const requestIds = useRef<Map<number, string>>(new Map());
 
   async function refresh() {
     setRefreshing(true);
     try {
-      setSummary(await client.captainCodCustody(session));
+      const next=await client.captainCodCustody(session);
+      setSummary(next);
+      setOlder([]);
+      setMore(next.discrepancies.length===100);
     } catch {
       setNotice({ tone: "warning", text: "تعذر تحديث سجل العهدة النقدية." });
     } finally {
@@ -51,30 +55,16 @@ export function CodCustodyPanel({ client, session, initialSummary }: Props) {
     }
   }
 
-  async function confirmCollected(orderId: number) {
-    setBusyOrder(orderId);
-    setNotice(null);
-    try {
-      let reqId = requestIds.current.get(orderId);
-      if (!reqId) {
-        reqId = uuid.v4();
-        requestIds.current.set(orderId, reqId);
-      }
-      await client.recordCaptainCodCollection(session, orderId, reqId);
-      requestIds.current.delete(orderId);
-      setNotice({ tone: "success", text: `تم تسجيل تحصيل النقد للطلب #${orderId}.` });
-      setSummary(await client.captainCodCustody(session));
-    } catch (err) {
-      if (err instanceof ServiceError && err.status === 409) {
-        requestIds.current.delete(orderId);
-        setNotice({ tone: "warning", text: `تم تسجيل تحصيل هذا الطلب مسبقًا أو لا يقبل التحصيل النقدي.` });
-        await refresh();
-      } else {
-        setNotice({ tone: "danger", text: `تعذر تسجيل التحصيل النقدي للطلب #${orderId}. يمكنك إعادة المحاولة بأمان.` });
-      }
-    } finally {
-      setBusyOrder(null);
-    }
+  async function loadOlder() {
+    const last=older[older.length-1]??summary.discrepancies[summary.discrepancies.length-1];
+    if(!last||loadingOlder)return;
+    setLoadingOlder(true);
+    try{
+      const page=await client.captainCodDiscrepancies(session,last.orderId);
+      setOlder(prev=>[...prev,...page]);
+      setMore(page.length===100);
+    }catch{setNotice({tone:'warning',text:'تعذّر تحميل الفروق السابقة. أعد المحاولة.'})}
+    finally{setLoadingOlder(false)}
   }
 
   const openCount = summary.records.filter((r) => r.status === "collected" && r.collectionMode !== "retain").length;
@@ -122,7 +112,7 @@ export function CodCustodyPanel({ client, session, initialSummary }: Props) {
 
       <Row justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="sm">
         <SectionTitle>طلبات مسلّمة بانتظار تأكيد الاستلام النقدي</SectionTitle>
-        <Button compact touchTarget variant="ghost" disabled={refreshing || busyOrder !== null} onPress={() => void refresh()}>
+        <Button compact touchTarget variant="ghost" disabled={refreshing} onPress={() => void refresh()}>
           {refreshing ? "جارٍ التحديث…" : "تحديث العهدة"}
         </Button>
       </Row>
@@ -140,14 +130,7 @@ export function CodCustodyPanel({ client, session, initialSummary }: Props) {
             <Body size="caption" color="muted">
               لا يُفترض تحصيل النقد بمجرد إتمام التسليم. اضغط للتأكيد فقط بعد استلام المبلغ فعليًا من العميل.
             </Body>
-            <Button
-              variant="primary"
-              touchTarget
-              disabled={busyOrder !== null}
-              onPress={() => void confirmCollected(order.orderId)}
-            >
-              {busyOrder === order.orderId ? "جارٍ التسجيل…" : "تأكيد استلام النقد"}
-            </Button>
+            <CodCollectionForm order={order} client={client} session={session} onSaved={refresh}/>
           </Card>
         ))
       ) : (
@@ -157,6 +140,19 @@ export function CodCustodyPanel({ client, session, initialSummary }: Props) {
           description="ستظهر الطلبات المسلّمة غير المدفوعة بالمحفظة هنا لتأكيد استلامها النقدي."
         />
       )}
+
+      <CodAttemptRecovery client={client} session={session} pendingIds={summary.pendingOrders.map(o=>o.orderId)} revision={summary} onSaved={refresh}/>
+
+      {summary.discrepancies.length ? <>
+        <SectionTitle>فروق النقد قيد المراجعة</SectionTitle>
+        {[...summary.discrepancies,...older].map(row=><Card key={row.orderId} padding="lg" gap="xs">
+          <Body emphasis="strong">{`طلب #${row.orderId}`}</Body>
+          <Body>{`المستحق ${formatMoney(row.expectedMinor,row.currency)} · الصافي ${formatMoney(row.netCashMinor,row.currency)}`}</Body>
+          <Body>{`الفرق ${formatMoney(row.differenceMinor,row.currency)}`}</Body>
+          <Badge tone="warning">لدى الدعم والمالية</Badge>
+        </Card>)}
+        {more?<Button variant="ghost" disabled={loadingOlder} onPress={()=>void loadOlder()}>تحميل فروق سابقة</Button>:null}
+      </> : null}
 
       <SectionTitle>سجل العهدة النقدية</SectionTitle>
       {summary.records.length ? (

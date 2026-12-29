@@ -107,4 +107,7 @@ INSERT INTO finance.cod_reservations(order_id,assignment_revision,captain_person
 VALUES (900108,1,900107,900107,'USD',150,'collected');
 INSERT INTO finance.order_payment_attempts(request_id,order_id,customer_person_id,order_revision,amount_minor,currency,hold_entry_id)
 VALUES ('00000000-0000-4000-8000-000000000308',900108,900102,1,400,'USD',9001081);
+-- Replica mode bypasses the order insert trigger; retain the original beneficiary explicitly.
+INSERT INTO finance.order_beneficiaries(order_id,merchant_id)
+SELECT id,900103 FROM commerce.orders WHERE id BETWEEN 900101 AND 900108;
 SET session_replication_role=origin;

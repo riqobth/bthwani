@@ -34,6 +34,7 @@ import type { BranchSave } from '../stores/locations/BranchesPanel';
 import { StoreSettingsPanel } from '../stores/settings/StoreSettingsPanel';
 import type { useStoreAvailability } from '../stores/availability/useStoreAvailability';
 import { MerchantOverview } from './MerchantOverview';
+import {StoreReviewsPanel} from '../stores/reviews/StoreReviewsPanel';
 import {StoreInquiryInbox} from './StoreInquiryInbox';
 import type { StoreSettingsSection } from './StoreSettingsNavigation';
 import type { useStoreOrderSummary } from './useStoreOrderSummary';
@@ -281,6 +282,7 @@ export function MerchantWorkspaceSections({
      </Stack>
     )}
    </SectionContent>
+   {section==='reviews'&&!logoutPending?<StoreReviewsPanel key={selected.id} client={client} session={session} storeId={selected.id} busy={busy}/>:null}
    {section==='inquiries'&&!logoutPending?<StoreInquiryInbox client={client} session={session} storeId={selected.id} busy={busy}
     onOrder={id=>{onSetSection('orders');void orderOps.refreshOrders(orderOps.orderFilter,[],false,id)}}/>:null}
    <SectionContent active={section === 'orders'}>

@@ -88,7 +88,7 @@ func validCodRecordListBytes(raw []byte) bool {
 func validCaptainCodSummaryBytes(raw []byte) bool {
 	var summary httpapi.CaptainCodCustodySummary
 	if json.Unmarshal(raw, &summary) != nil || summary.Balances == nil ||
-		summary.PendingOrders == nil || summary.Records == nil {
+		summary.PendingOrders == nil || summary.Records == nil || summary.Discrepancies == nil {
 		return false
 	}
 	for _, b := range summary.Balances {
@@ -115,6 +115,11 @@ func validCaptainCodSummaryBytes(raw []byte) bool {
 			return false
 		}
 	}
+	for _, r := range summary.Discrepancies {
+		if !validCodDiscrepancy(r) {
+			return false
+		}
+	}
 	return true
 }
 
@@ -136,15 +141,18 @@ func (a Finance) RecordCaptainCodCollection(w http.ResponseWriter, r *http.Reque
 		httpapi.WriteError(w, 400)
 		return
 	}
-	reqID, ok := decodeCodRequest(r.Body)
-	if !ok {
+	fields, ok := httpapi.DecodeObjectFields(r.Body, 4096, "requestId", "netCashMinor")
+	reqID, validID := httpapi.ParseCanonicalUUID(fields["requestId"])
+	net, validNet := httpapi.ParseStrictInt64(fields["netCashMinor"], 1, 9007199254740991)
+	if !ok || !validID || !validNet || len(r.URL.Query()) != 0 {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	raw, err := a.queries.RecordCodCollection(r.Context(), financequeries.RecordCodCollectionParams{
+	raw, err := a.queries.RecordCodCollectionActual(r.Context(), financequeries.RecordCodCollectionActualParams{
 		Subject:     pgtype.UUID{Bytes: subject, Valid: true},
 		TargetOrder: id,
 		RequestKey:  pgtype.UUID{Bytes: reqID, Valid: true},
+		Net:         net,
 	})
 	respondCodJSON(w, raw, err, validCodRecordBytes)
 }

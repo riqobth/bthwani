@@ -1,4 +1,5 @@
 import { ServiceError } from '../../service-error';
+import {parseCodDiscrepancies} from './cod-discrepancies';
 import { parseMeasuredQuantity } from '../catalog/measured-quantity';
 import type {SyntheticWalletChangeReceipt,SyntheticProvider,SyntheticTopupReceipt,ReturnEvidenceAttestation,ReturnPaymentEvidence,ReturnPaymentEvidencePage,WalletBalance,LedgerEntrySummary,LedgerAccount,StoreCommission,UnsettledOrder,MerchantAgreementVersion,SyntheticAgreementPreview,AgreementConsentReceipt,CodCustodyRecord,CodPendingOrder,CodCurrencyBalance,CaptainCodCustodySummary} from './contracts';
 import { record,storeId,trimmedText,isNonNilUuid,nonnegativeMinor } from '../../validation/primitives';
@@ -293,6 +294,7 @@ export function parseCodCustodyRecords(value:unknown):CodCustodyRecord[]{
 export function parseCaptainCodCustodySummary(value:unknown):CaptainCodCustodySummary{
  if(!record(value)||Array.isArray(value)||
   !Array.isArray(value.balances)||!Array.isArray(value.pendingOrders)||!Array.isArray(value.records))throw new ServiceError(503);
+ const discrepancies=parseCodDiscrepancies(value.discrepancies);
  const balances:CodCurrencyBalance[]=value.balances.map(b=>{
   if(!record(b)||Array.isArray(b)||typeof b.currency!=='string'||!/^[A-Z]{3}$/.test(b.currency)||!nonnegativeMinor(b.balanceMinor))throw new ServiceError(503);
   return {currency:b.currency,balanceMinor:b.balanceMinor};
@@ -302,7 +304,7 @@ export function parseCaptainCodCustodySummary(value:unknown):CaptainCodCustodySu
   return {orderId:p.orderId,storeId:p.storeId,currency:p.currency,totalMinor:p.totalMinor};
  });
  const records=parseCodCustodyRecords(value.records);
- if(value.coverage===undefined)return {balances,pendingOrders,records};
+ if(value.coverage===undefined)return {balances,pendingOrders,records,discrepancies};
  if(!Array.isArray(value.coverage))throw new ServiceError(503);
  const coverage=value.coverage.map(b=>{
   if(!record(b)||Array.isArray(b)||typeof b.currency!=='string'||!/^[A-Z]{3}$/.test(b.currency)||
@@ -310,7 +312,7 @@ export function parseCaptainCodCustodySummary(value:unknown):CaptainCodCustodySu
   return {currency:b.currency,availableMinor:b.availableMinor,reservedMinor:b.reservedMinor};
  });
  if(new Set(coverage.map(b=>b.currency)).size!==coverage.length)throw new ServiceError(503);
- return {balances,pendingOrders,records,coverage};
+ return {balances,pendingOrders,records,coverage,discrepancies};
 }
 
 export function parseLedgerAccountReconciliation(value:unknown,id:number):import('./contracts').LedgerAccountReconciliation {

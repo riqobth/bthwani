@@ -165,6 +165,20 @@ uses the same environment variables as the safety browser verification above.
 It requests and confirms the return, including lost-response recovery. Start
 with a fresh isolated profile to repeat the complete journey.
 
+Use `./dev live up all --profile cod-test --cod-discrepancy-demo` in a
+fresh isolated profile to prepare two delivered cash orders for the Captain.
+The Captain can confirm the expected amount or record the actual net cash for
+Support and Finance review. The scenario uses a separate synthetic Store,
+funds Captain coverage through a completed delivery and tip, and preserves
+subsequent collections and reports on replay. Reset the isolated profile to
+repeat the journey. A changed shift or disabled synthetic pay authority can
+require a fresh profile.
+
+The [COD browser verification](../tools/verify-cod-discrepancy-browser.cjs)
+uses the local browser tools and synthetic state described above. It checks
+exact collection, a discrepancy, a lost response, recovery after reload,
+operator readback, Arabic layout and automated accessibility.
+
 Use `./dev live up all --profile tracking-test --delivery-tracking-demo` in
 an isolated profile to prepare an authorized synthetic Store delivery. The
 Customer can create, replace, share and revoke its status link from the order
@@ -272,3 +286,14 @@ The isolated database verification includes Store, Offer, coverage and platform
 policy cases. Run `BTHWANI_VERIFY_SCHEDULE_BOUNDARY=1 python3 -B tools/verify-database.py`
 to also verify checkout across a real minute boundary. This optional check can
 wait up to one minute and uses a disposable database.
+
+### Store ownership transfer
+
+Run `./dev live up merchant operator --store-ownership-demo` to prepare a
+second active synthetic Merchant for the bakery transfer. The Operator Store
+Management transfer form accepts the new Merchant ID and verification,
+consent and obligations-review references. The second Merchant is the
+synthetic Customer (person 7101); find its Merchant ID in Operator Merchant
+management. The same synthetic identity can sign in to Merchant. Replaying
+setup preserves admission decisions, ownership and transfer receipts. Reset
+the development profile to repeat the original transfer.

@@ -662,6 +662,22 @@ func (q *Queries) ListCaptainCodCustody(ctx context.Context, subject pgtype.UUID
 	return result, err
 }
 
+const listCaptainCodDiscrepancies = `-- name: ListCaptainCodDiscrepancies :one
+SELECT finance.list_captain_cod_discrepancies($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ListCaptainCodDiscrepanciesParams struct {
+	Subject     pgtype.UUID
+	BeforeOrder pgtype.Int8
+}
+
+func (q *Queries) ListCaptainCodDiscrepancies(ctx context.Context, arg ListCaptainCodDiscrepanciesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listCaptainCodDiscrepancies, arg.Subject, arg.BeforeOrder)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const listCaptainPayPolicies = `-- name: ListCaptainPayPolicies :one
 SELECT finance.list_operator_captain_pay_policies($1::uuid)::jsonb AS receipts
 `
@@ -693,6 +709,22 @@ func (q *Queries) ListCaptainSyntheticWalletChanges(ctx context.Context, subject
 	var receipts []byte
 	err := row.Scan(&receipts)
 	return receipts, err
+}
+
+const listCodDiscrepancyReviews = `-- name: ListCodDiscrepancyReviews :one
+SELECT support.read_cod_referral($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ListCodDiscrepancyReviewsParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) ListCodDiscrepancyReviews(ctx context.Context, arg ListCodDiscrepancyReviewsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listCodDiscrepancyReviews, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const listCustomerWallets = `-- name: ListCustomerWallets :many
@@ -807,6 +839,22 @@ SELECT finance.list_operator_cod_custody($1::uuid)::jsonb AS result
 
 func (q *Queries) ListOperatorCodCustody(ctx context.Context, operatorSubject pgtype.UUID) ([]byte, error) {
 	row := q.db.QueryRow(ctx, listOperatorCodCustody, operatorSubject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const listOperatorCodDiscrepancies = `-- name: ListOperatorCodDiscrepancies :one
+SELECT finance.list_operator_cod_discrepancies($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ListOperatorCodDiscrepanciesParams struct {
+	Subject     pgtype.UUID
+	BeforeOrder pgtype.Int8
+}
+
+func (q *Queries) ListOperatorCodDiscrepancies(ctx context.Context, arg ListOperatorCodDiscrepanciesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listOperatorCodDiscrepancies, arg.Subject, arg.BeforeOrder)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -1458,6 +1506,22 @@ func (q *Queries) ReadActiveOrderPayment(ctx context.Context, arg ReadActiveOrde
 	return entry_id, err
 }
 
+const readCaptainCodDiscrepancy = `-- name: ReadCaptainCodDiscrepancy :one
+SELECT finance.read_captain_cod_discrepancy($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ReadCaptainCodDiscrepancyParams struct {
+	Subject     pgtype.UUID
+	TargetOrder int64
+}
+
+func (q *Queries) ReadCaptainCodDiscrepancy(ctx context.Context, arg ReadCaptainCodDiscrepancyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readCaptainCodDiscrepancy, arg.Subject, arg.TargetOrder)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readInspectedWalletRefund = `-- name: ReadInspectedWalletRefund :one
 SELECT finance.read_inspected_wallet_refund($1::uuid,$2::bigint,
  $3::bigint)::jsonb AS receipt
@@ -1611,19 +1675,25 @@ func (q *Queries) ReconcileSyntheticTopup(ctx context.Context, arg ReconcileSynt
 	return receipt, err
 }
 
-const recordCodCollection = `-- name: RecordCodCollection :one
-SELECT finance.record_cod_collection($1::uuid,$2::bigint,
- $3::uuid)::jsonb AS result
+const recordCodCollectionActual = `-- name: RecordCodCollectionActual :one
+SELECT finance.record_cod_collection_actual($1::uuid,$2::bigint,
+ $3::uuid,$4::bigint)::jsonb AS result
 `
 
-type RecordCodCollectionParams struct {
+type RecordCodCollectionActualParams struct {
 	Subject     pgtype.UUID
 	TargetOrder int64
 	RequestKey  pgtype.UUID
+	Net         int64
 }
 
-func (q *Queries) RecordCodCollection(ctx context.Context, arg RecordCodCollectionParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, recordCodCollection, arg.Subject, arg.TargetOrder, arg.RequestKey)
+func (q *Queries) RecordCodCollectionActual(ctx context.Context, arg RecordCodCollectionActualParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, recordCodCollectionActual,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.RequestKey,
+		arg.Net,
+	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -1701,6 +1771,30 @@ func (q *Queries) ReleaseOrderHold(ctx context.Context, arg ReleaseOrderHoldPara
 	var entry_id int64
 	err := row.Scan(&entry_id)
 	return entry_id, err
+}
+
+const reportCodDiscrepancy = `-- name: ReportCodDiscrepancy :one
+SELECT finance.report_cod_discrepancy($1::uuid,$2::bigint,
+ $3::uuid,$4::bigint)::jsonb AS result
+`
+
+type ReportCodDiscrepancyParams struct {
+	Subject     pgtype.UUID
+	TargetOrder int64
+	RequestKey  pgtype.UUID
+	Net         int64
+}
+
+func (q *Queries) ReportCodDiscrepancy(ctx context.Context, arg ReportCodDiscrepancyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, reportCodDiscrepancy,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.RequestKey,
+		arg.Net,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const requestCaptainSyntheticPayout = `-- name: RequestCaptainSyntheticPayout :one
@@ -1888,6 +1982,34 @@ func (q *Queries) ReviewCaptainSyntheticWalletChange(ctx context.Context, arg Re
 	var receipt []byte
 	err := row.Scan(&receipt)
 	return receipt, err
+}
+
+const reviewCodDiscrepancy = `-- name: ReviewCodDiscrepancy :one
+SELECT support.write_cod_referral($1::uuid,$2::bigint,
+ $3::uuid,$4::integer,$5::text,$6::text)::jsonb AS result
+`
+
+type ReviewCodDiscrepancyParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	RequestKey pgtype.UUID
+	Expected   int32
+	Action     string
+	Reason     string
+}
+
+func (q *Queries) ReviewCodDiscrepancy(ctx context.Context, arg ReviewCodDiscrepancyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, reviewCodDiscrepancy,
+		arg.Subject,
+		arg.Target,
+		arg.RequestKey,
+		arg.Expected,
+		arg.Action,
+		arg.Reason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const reviewMerchantSyntheticWalletChange = `-- name: ReviewMerchantSyntheticWalletChange :one

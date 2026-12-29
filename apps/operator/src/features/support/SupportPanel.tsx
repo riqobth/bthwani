@@ -120,7 +120,9 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
  const visibleCases=list?.items.filter(c=>!query.trim()||matchesSearch(query,[
   c.id,c.orderId??'',c.rideId??'',c.productReport?.title??'',c.subject,c.state==='open'?'مفتوحة':'محلولة',
  ]));
- return <Card title={selected?"تفاصيل حالة الدعم":"حالات الدعم"}><Space orientation="vertical" size="middle" style={{width:'100%'}}>
+ return <Space orientation="vertical" style={{width:'100%'}}>
+ {!selected?<CodDiscrepanciesPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} onOpenOrder={onOpenOrder}/>:null}
+ <Card title={selected?"تفاصيل حالة الدعم":"حالات الدعم"}><Space orientation="vertical" size="middle" style={{width:'100%'}}>
   <Space wrap>{selected?<Button disabled={busy} onClick={()=>select()}>العودة إلى الحالات</Button>:null}
    <Button disabled={busy} onClick={()=>setVersion(v=>v+1)}>تحديث</Button>
    {back.length?<Button disabled={busy} onClick={()=>{setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>الصفحة السابقة</Button>:null}
@@ -178,5 +180,6 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
     <Button disabled={busy} onClick={()=>select(c.id)}>عرض التفاصيل</Button>
    </div>)}
   </div>:<Typography.Text type="secondary">{query.trim()?'لا توجد حالات مطابقة في هذه الصفحة.':'لا توجد حالات دعم ضمن هذا التصنيف.'}</Typography.Text>:!error?'جارٍ التحميل…':null}</>}
- </Space></Card>;
+ </Space></Card></Space>;
 }
+import {CodDiscrepanciesPanel} from '../finance/CodDiscrepanciesPanel';

@@ -125,6 +125,22 @@ func (q *Queries) ChangeStoreMedia(ctx context.Context, arg ChangeStoreMediaPara
 	return result, err
 }
 
+const consentStoreTransfer = `-- name: ConsentStoreTransfer :one
+SELECT merchants.consent_store_transfer($1::uuid,$2::uuid)::jsonb AS result
+`
+
+type ConsentStoreTransferParams struct {
+	Subject    pgtype.UUID
+	RequestKey pgtype.UUID
+}
+
+func (q *Queries) ConsentStoreTransfer(ctx context.Context, arg ConsentStoreTransferParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, consentStoreTransfer, arg.Subject, arg.RequestKey)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const createStoreDraft = `-- name: CreateStoreDraft :one
 SELECT merchants.create_draft($1::uuid, $2::uuid, $3::text)::bigint AS store_id
 `
@@ -770,6 +786,17 @@ func (q *Queries) ManageDiscoveryCategory(ctx context.Context, arg ManageDiscove
 	return result, err
 }
 
+const merchantTransferProposal = `-- name: MerchantTransferProposal :one
+SELECT merchants.merchant_transfer_proposal($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) MerchantTransferProposal(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, merchantTransferProposal, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const operatorStoreLocationReviews = `-- name: OperatorStoreLocationReviews :one
 SELECT merchants.operator_store_location_reviews($1::uuid,$2::bigint,$3::bigint)::jsonb AS reviews
 `
@@ -798,6 +825,23 @@ type OperatorStoreSuspensionParams struct {
 
 func (q *Queries) OperatorStoreSuspension(ctx context.Context, arg OperatorStoreSuspensionParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, operatorStoreSuspension, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const operatorTransferProposal = `-- name: OperatorTransferProposal :one
+SELECT merchants.operator_transfer_proposal($1::uuid,$2::bigint,$3::uuid)::jsonb AS result
+`
+
+type OperatorTransferProposalParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	RequestKey pgtype.UUID
+}
+
+func (q *Queries) OperatorTransferProposal(ctx context.Context, arg OperatorTransferProposalParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorTransferProposal, arg.Subject, arg.Target, arg.RequestKey)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -982,6 +1026,46 @@ func (q *Queries) PreviewStoreSchedule(ctx context.Context, arg PreviewStoreSche
 		arg.Hours,
 		arg.Closures,
 		arg.Instant,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const proposeStoreTransfer = `-- name: ProposeStoreTransfer :one
+SELECT merchants.propose_store_transfer($1::uuid,$2::bigint,
+ $3::uuid,$4::bigint,$5::bigint,
+ $6::bigint,$7::uuid,$8::uuid,
+ $9::uuid,$10::text,$11::text)::jsonb AS result
+`
+
+type ProposeStoreTransferParams struct {
+	Subject        pgtype.UUID
+	Target         int64
+	RequestKey     pgtype.UUID
+	Expected       int64
+	FromMerchant   int64
+	ToMerchant     int64
+	FromRef        pgtype.UUID
+	ToRef          pgtype.UUID
+	ObligationsRef pgtype.UUID
+	Reason         string
+	Snapshot       string
+}
+
+func (q *Queries) ProposeStoreTransfer(ctx context.Context, arg ProposeStoreTransferParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, proposeStoreTransfer,
+		arg.Subject,
+		arg.Target,
+		arg.RequestKey,
+		arg.Expected,
+		arg.FromMerchant,
+		arg.ToMerchant,
+		arg.FromRef,
+		arg.ToRef,
+		arg.ObligationsRef,
+		arg.Reason,
+		arg.Snapshot,
 	)
 	var result []byte
 	err := row.Scan(&result)
@@ -1549,6 +1633,88 @@ type StoreMediaRevisionParams struct {
 
 func (q *Queries) StoreMediaRevision(ctx context.Context, arg StoreMediaRevisionParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, storeMediaRevision, arg.Subject, arg.Target, arg.Revision)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const storeOwnershipReceipt = `-- name: StoreOwnershipReceipt :one
+SELECT merchants.store_ownership_receipt_read($1::uuid,$2::bigint,$3::uuid)::jsonb AS result
+`
+
+type StoreOwnershipReceiptParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	RequestKey pgtype.UUID
+}
+
+func (q *Queries) StoreOwnershipReceipt(ctx context.Context, arg StoreOwnershipReceiptParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeOwnershipReceipt, arg.Subject, arg.Target, arg.RequestKey)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const storeOwnershipStatus = `-- name: StoreOwnershipStatus :one
+SELECT merchants.store_ownership_status($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type StoreOwnershipStatusParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) StoreOwnershipStatus(ctx context.Context, arg StoreOwnershipStatusParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeOwnershipStatus, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const transferObligationsPreview = `-- name: TransferObligationsPreview :one
+SELECT merchants.transfer_obligations_preview($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type TransferObligationsPreviewParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) TransferObligationsPreview(ctx context.Context, arg TransferObligationsPreviewParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, transferObligationsPreview, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const transferStoreOwnership = `-- name: TransferStoreOwnership :one
+SELECT merchants.transfer_store_ownership($1::uuid,$2::bigint,$3::uuid,
+ $4::bigint,$5::bigint,$6::bigint,
+ $7::text::jsonb,$8::text)::jsonb AS result
+`
+
+type TransferStoreOwnershipParams struct {
+	Subject      pgtype.UUID
+	Target       int64
+	RequestKey   pgtype.UUID
+	Expected     int64
+	FromMerchant int64
+	ToMerchant   int64
+	Evidence     string
+	Reason       string
+}
+
+func (q *Queries) TransferStoreOwnership(ctx context.Context, arg TransferStoreOwnershipParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, transferStoreOwnership,
+		arg.Subject,
+		arg.Target,
+		arg.RequestKey,
+		arg.Expected,
+		arg.FromMerchant,
+		arg.ToMerchant,
+		arg.Evidence,
+		arg.Reason,
+	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

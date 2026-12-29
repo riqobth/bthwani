@@ -60,6 +60,9 @@ INSERT INTO promotions.order_redemptions(order_id,coupon_id,store_id,code,title,
  discount_value,currency,subtotal_minor,discount_minor,final_total_minor)
 VALUES(910104,910001,910010,'TEST','Synthetic','merchant','fixed_minor',200,'XTS',1000,200,800);
 UPDATE commerce.orders SET total_minor=800 WHERE id=910104;
+-- Replica mode bypasses the order insert trigger.
+INSERT INTO finance.order_beneficiaries(order_id,merchant_id)
+SELECT id,910002 FROM commerce.orders WHERE id BETWEEN 910101 AND 910109;
 SET LOCAL session_replication_role=origin;
 
 DO $$
@@ -111,8 +114,8 @@ BEGIN
     AND r.state='reserved' AND r.amount_minor=280 AND a.funded_minor=250 AND a.earned_minor=30)
  THEN RAISE EXCEPTION 'COD reservation was not resized correctly'; END IF;
  UPDATE fulfillment.deliveries SET stage='delivered' WHERE order_id=n;
- IF (finance.record_cod_collection('00000000-0000-4000-8000-000000910005',n,
-    '00000000-0000-4000-8000-000000910316')->>'amountMinor')::bigint IS DISTINCT FROM 280::bigint
+ IF (finance.record_cod_collection_actual('00000000-0000-4000-8000-000000910005',n,
+    '00000000-0000-4000-8000-000000910316',280)->>'amountMinor')::bigint IS DISTINCT FROM 280::bigint
  THEN RAISE EXCEPTION 'Effective COD collection failed'; END IF;
  UPDATE commerce.orders SET status='completed' WHERE id=n;
  IF finance.order_payment_source(n) IS DISTINCT FROM 'mixed' THEN RAISE EXCEPTION 'Mixed payment evidence failed'; END IF;
@@ -192,8 +195,8 @@ BEGIN
   IF NOT finance.reserve_platform_cod(n,910005,CASE WHEN n=910103 THEN 2 ELSE 1 END)
    THEN RAISE EXCEPTION 'COD reservation failed %',n; END IF;
   k:=CASE WHEN n=910103 THEN 700 WHEN n=910107 THEN 400 ELSE 1000 END;
-  IF (finance.record_cod_collection('00000000-0000-4000-8000-000000910005',n,
-    ('00000000-0000-4000-8000-'||lpad((n+300)::text,12,'0'))::uuid)->>'amountMinor')::bigint IS DISTINCT FROM k
+  IF (finance.record_cod_collection_actual('00000000-0000-4000-8000-000000910005',n,
+    ('00000000-0000-4000-8000-'||lpad((n+300)::text,12,'0'))::uuid,k)->>'amountMinor')::bigint IS DISTINCT FROM k
    THEN RAISE EXCEPTION 'COD collection failed %',n; END IF;
   IF finance.order_payment_source(n) IS DISTINCT FROM (CASE WHEN n=910107 THEN 'mixed' ELSE 'cash' END)
    THEN RAISE EXCEPTION 'COD source evidence failed %',n; END IF;

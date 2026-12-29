@@ -91,15 +91,18 @@ export function discoveryOperations(context: ClientContext) {
       if(!validStoreRatingBreakdown(v,id))throw new ServiceError(503);
       return v;
     }),
-    orderStoreRating:(s:Session,id:number,score?:number)=>bounded(async(signal)=>{
-      if(!storeId(id)||(score!==undefined&&(!Number.isInteger(score)||score<1||score>5)))throw new ServiceError(400);
+    orderStoreRating:(s:Session,id:number,score?:number,revision?:string)=>bounded(async(signal)=>{
+      if(!storeId(id)||(score!==undefined&&(!Number.isInteger(score)||score<1||score>5))||
+       (revision!==undefined&&(score===undefined||!/^[1-9][0-9]{0,18}$/.test(revision)||BigInt(revision)>=9223372036854775807n)))throw new ServiceError(400);
       const params={path:{id}},headers=writeHeaders(s);
       const r=score===undefined?await api.GET('/me/order-store-ratings/{id}',{signal,headers,params}):
-       await api.PUT('/me/order-store-ratings/{id}',{signal,headers,params,body:{score}});
+       await api.PUT('/me/order-store-ratings/{id}',{signal,headers,params,body:revision===undefined?{score}:{score,revision}});
       if(!r.response.ok)throw new ServiceError(r.response.status);
       const v=r.data;
-      if(!v||v.orderId!==id||!storeId(v.storeId)||(v.score!==null&&(!Number.isInteger(v.score)||v.score<1||v.score>5))||
-       (score!==undefined&&v.score!==score))throw new ServiceError(503);
+      if(!v||v.orderId!==id||!storeId(v.storeId)||
+       (v.score===null?v.revision!==null:!Number.isInteger(v.score)||v.score<1||v.score>5||
+        typeof v.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(v.revision)||BigInt(v.revision)>=9223372036854775807n)||
+       (score!==undefined&&(v.score!==score||!v.revision)))throw new ServiceError(503);
       return v;
     }),
     discoveryBarcode: (gtin:string,afterId=0) => bounded(async(signal)=>{

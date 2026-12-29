@@ -9,6 +9,8 @@ export type {StoreCustodyReturn,StoreCustodyReturnReceipt,StoreCustodyReturnComm
 import {orderSafetyOperations} from './domains/commerce/order-safety';
 export type {ParticipantOrderSafety,OperatorOrderSafety,OrderSafetyReceipt,OrderSafetyCommandInput,OrderSafetyEscalation,OrderSafetyQueue,OrderSafetyResolutionInput} from './domains/commerce/order-safety';
 import {storeSuspensionOperations} from './domains/merchants/store-suspension';
+import {storeOwnershipTransferOperations} from './domains/merchants/store-ownership-transfer';
+export {validStoreOwnershipTransferInput,validStoreOwnershipTransferProposalInput,type StoreOwnershipTransferProposal,type StoreOwnershipTransferProposalInput,type StoreOwnershipTransferStatus,type StoreOwnershipTransferInput,type StoreOwnershipTransferReceipt} from './domains/merchants/store-ownership-transfer';
 export {validSetStoreSuspensionInput,type StoreSuspension,type SetStoreSuspensionInput} from './domains/merchants/store-suspension';
 import {preparationEstimateOperations} from './domains/merchants/preparation-estimate';
 export {validSaveStorePreparationEstimate,type StorePreparationEstimate,type OrderStorePreparationEstimate,type SaveStorePreparationEstimateInput} from './domains/merchants/preparation-estimate';
@@ -169,7 +171,7 @@ export type * from './domains/promotions/contracts';
 export type * from './read-models/platform-analytics';
 export {isStoreDiscoveryPoint,validStoreDiscoveryLocationInput} from "./domains/merchants/store-discovery-location-validation";
 export type { PushRole } from "./domains/notifications/push-devices";
-export type {CustomerStoreReview,OperatorStoreReview,PublicStoreReview} from "./domains/discovery/store-reviews";
+export type {CustomerStoreReview,OperatorStoreReview,OperatorStoreReviewReport,PublicStoreReview,MerchantStoreReview} from "./domains/discovery/store-reviews";
 export type { ConversationVisual, OrderAudio, OrderDocument, OrderMessage, OrderMessagePage,OrderMessageNotification,OrderMessageNotifications,OrderMessageHistory,OrderMessageHistoryItem } from "./domains/commerce/messages";
 export { validConversationVisual, validOrderMessageBody, validOrderDocument } from "./domains/commerce/messages";
 export { ServiceError, isDefiniteWriteRejection } from "./service-error";
@@ -200,6 +202,7 @@ export function productClient(
     ...businessContactOperations(context),
     ...preparationEstimateOperations(context),
     ...storeSuspensionOperations(context),
+    ...storeOwnershipTransferOperations(context),
     ...storeAppearanceOperations(context),
     ...storeMediaOperations(context),
     ...applicationAppearanceOperations(context),
@@ -471,3 +474,4 @@ export type {InquiryNotificationItem,InquiryNotificationHistory} from "./domains
 export type {OfferComparison} from './domains/discovery/offer-comparison';
 
 export {emptyProductContent,validProductContent,type ProductContent} from './domains/catalog/product-content';
+export type {CodDiscrepancyReview} from './domains/finance/cod-discrepancies';

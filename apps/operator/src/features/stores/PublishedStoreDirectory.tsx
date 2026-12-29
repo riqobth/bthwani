@@ -7,6 +7,7 @@ import {StoreAppearanceEditor} from './StoreAppearanceEditor';
 import {StoreDiscoveryLocationRead} from './StoreDiscoveryLocationRead';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 import {StoreSuspensionControls} from './StoreSuspensionControls';
+import {StoreOwnershipTransfer} from './StoreOwnershipTransfer';
 
 export function PublishedStoreDirectory({client,session,onUnauthorized,onForbidden}:{
  client:ReturnType<typeof productClient>;session:Session;onUnauthorized:()=>void;onForbidden:()=>void;
@@ -17,6 +18,8 @@ export function PublishedStoreDirectory({client,session,onUnauthorized,onForbidd
  const [query,setQuery]=useState('');
  const [appearance,setAppearance]=useState<{client:typeof client;session:Session;row:StoreSubmission}|null>(null);
  const [suspension,setSuspension]=useState<{client:typeof client;session:Session;store:{id:number;name:string}}|null>(null);
+ const [transfer,setTransfer]=useState<{client:typeof client;session:Session;store:{id:number;name:string}}|null>(null);
+ const transferStore=transfer?.client===client&&transfer.session===session?transfer.store:null;
  const suspensionStore=suspension?.client===client&&suspension.session===session?suspension.store:null;
  const selected=appearance?.client===client&&appearance.session===session?appearance.row:null;
  const current=read?.client===client&&read.session===session&&read.revision===revision?read:undefined;
@@ -43,6 +46,7 @@ export function PublishedStoreDirectory({client,session,onUnauthorized,onForbidd
   {title:'الإجراءات',render:(_,row)=><Space wrap>
    <Button size="small" onClick={()=>setAppearance({client,session,row})}>مراجعة مظهر المتجر</Button>
    <Button size="small" onClick={()=>setSuspension({client,session,store:{id:row.id,name:row.name}})}>إدارة استقبال الطلبات</Button>
+   <Button size="small" onClick={()=>setTransfer({client,session,store:{id:row.id,name:row.name}})}>نقل الملكية</Button>
   </Space>},
  ];
  const rows=current?.rows;
@@ -59,6 +63,8 @@ export function PublishedStoreDirectory({client,session,onUnauthorized,onForbidd
   <StoreSuspensionControls client={client} session={session} selected={suspensionStore}
    onOpen={store=>setSuspension({client,session,store})} onClose={()=>setSuspension(null)}
    onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+  <StoreOwnershipTransfer client={client} session={session} store={transferStore}
+   onClose={()=>setTransfer(null)} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
   <Table<StoreSubmission> rowKey="id" columns={columns} loading={!current} scroll={{x:'max-content'}}
    dataSource={(rows??[]).filter(row=>!query.trim()||matchesSearch(query,[row.id,row.name,row.city,row.activity,row.address]))}
    locale={{emptyText:'لا توجد متاجر منشورة مطابقة.'}}/>

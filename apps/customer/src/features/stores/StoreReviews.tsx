@@ -23,6 +23,7 @@ export function StoreReviewList({client,id}:{client:Client;id:number}){
    !page?<Stack gap="xs"><Body role="status" color="muted">جارٍ التحميل…</Body><SkeletonCard lines={2}/></Stack>:!page.items.length?<EmptyState role="status" title="لا توجد مراجعات منشورة بعد."/>:
    page.items.map(v=><Stack key={v.id} gap="xs" padding="sm" background="surface" radius="card">
     <Body emphasis="strong">{v.score} من 5 · {date(v.publishedAt)}</Body><Body>{v.body}</Body>
+    {v.reply?<Body>{`رد المتجر: ${v.reply}`}</Body>:null}
    </Stack>)}
    {back.length?<Button variant="ghost" onPress={()=>{setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>المراجعات الأحدث</Button>:null}
    {page?.more?<Button variant="ghost" onPress={()=>{setBack(v=>[...v,before]);setBefore(page.items.at(-1)?.id)}}>المراجعات الأقدم</Button>:null}
@@ -32,8 +33,9 @@ export function StoreReviewList({client,id}:{client:Client;id:number}){
 
 export function CustomerReviewPanel({client,session,id}:{client:Client;session:Session;id:number}){
  const [review,setReview]=useState<CustomerStoreReview>(),[body,setBody]=useState('');
- const [confirm,setConfirm]=useState(false),[uncertain,setUncertain]=useState(false),[busy,setBusy]=useState(false);
- const [error,setError]=useState(''),[version,setVersion]=useState(0);
+ const [editing,setEditing]=useState(false),[confirm,setConfirm]=useState(false);
+ const [command,setCommand]=useState<{body:string;revision:string|null}>();
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[version,setVersion]=useState(0);
  const writing=useRef(false);
  useEffect(()=>{
   void version;let live=true;
@@ -41,31 +43,65 @@ export function CustomerReviewPanel({client,session,id}:{client:Client;session:S
   return ()=>{live=false};
  },[client,session,id,version]);
  async function submit(){
-  const text=body.trim();if(writing.current||!validReview(text))return;
-  writing.current=true;setBusy(true);setError('');
+  const intent=command??{body:body.trim(),revision:review?.revision??null};
+  if(writing.current||!validReview(intent.body))return;
+  writing.current=true;setBusy(true);setCommand(intent);setError('');
   try{
-   const v=await client.customerStoreReview(session,id,text);setReview(v);setUncertain(false);setConfirm(false);
+   const v=intent.revision?await client.editCustomerStoreReview(session,id,intent.body,intent.revision):
+    await client.customerStoreReview(session,id,intent.body);
+   setReview(v);setCommand(undefined);setConfirm(false);setEditing(false);
   }catch(e){
    if(isDefiniteWriteRejection(e)){
-    setUncertain(false);setConfirm(false);setError('تعذّر إرسال المراجعة. حدّث حالتها.');setVersion(v=>v+1);
-   }else{setUncertain(true);setError('لم يتأكد الإرسال. أعد محاولة المراجعة نفسها.')}
+    setCommand(undefined);setConfirm(false);setEditing(false);
+    setError('تغيّرت المراجعة أو تعذّر حفظها. حدّث الحالة وراجع مسودتك.');setVersion(v=>v+1);
+   }else setError('لم تتأكد النتيجة. أعد محاولة الإرسال نفسه.');
   }finally{writing.current=false;setBusy(false)}
  }
+ const start=()=>{setBody(review?.body??'');setEditing(true);setConfirm(false);setError('')};
  return <Stack gap="sm" padding="md" background="surface" radius="card">
   <Body emphasis="strong">مراجعتك النصية للمتجر</Body>
   {error?<Body role="alert">{error}</Body>:null}
   {!review?<Button variant="ghost" onPress={()=>{setError('');setVersion(v=>v+1)}}>تحديث المراجعة</Button>:
-   review.state!=='none'?<>
-    <Body role="status">{review.state==='pending'?'بانتظار مراجعة المشغل':review.state==='published'?'نُشرت المراجعة':'لم تُنشر المراجعة'}</Body>
-    <Body>{review.body}</Body>
-   </>:confirm?<>
-    <Body>ستظهر هذه المراجعة للزوار بعد موافقة المشغل. لا تضف بيانات شخصية. لا يمكن تعديلها بعد الإرسال.</Body>
-    <Body>{body}</Body>
-    <Button disabled={busy} onPress={()=>void submit()}>{uncertain?'إعادة محاولة المراجعة':'تأكيد إرسال المراجعة'}</Button>
-    {!uncertain?<Button variant="ghost" disabled={busy} onPress={()=>setConfirm(false)}>رجوع</Button>:null}
-   </>:<>
+   command||confirm?<>
+    <Body>سيُرسل النص للمراجعة. يبقى النص المنشور ظاهرًا حتى اعتماد التعديل.</Body>
+    <Body>{command?.body??body}</Body>
+    <Button disabled={busy} onPress={()=>void submit()}>{command?'إعادة محاولة المراجعة':'تأكيد إرسال المراجعة'}</Button>
+    {!command?<Button variant="ghost" disabled={busy} onPress={()=>setConfirm(false)}>رجوع</Button>:null}
+   </>:editing||review.state==='none'?<>
     <Field label="نص المراجعة" value={body} onChangeText={setBody} disabled={busy}/>
-    <Button disabled={!validReview(body.trim())} onPress={()=>setConfirm(true)}>مراجعة النص قبل الإرسال</Button>
+    <Button disabled={!validReview(body.trim())||body.trim()===review.body} onPress={()=>setConfirm(true)}>مراجعة النص قبل الإرسال</Button>
+    {editing?<Button variant="ghost" onPress={()=>setEditing(false)}>إلغاء التعديل</Button>:null}
+   </>:<>
+    <Body role="status">{review.state==='pending'?'بانتظار مراجعة المشغل':review.state==='published'?'نُشرت المراجعة':
+     review.state==='withdrawn'?'سُحبت المراجعة':review.state==='removed'?'أزال المشغل المراجعة':'لم تُعتمد المراجعة'}</Body>
+    <Body>{review.body}</Body>
+    {!['withdrawn','removed'].includes(review.state)?<>
+     <Button variant="ghost" onPress={start}>تعديل المراجعة</Button>
+     {review.revision?<ReviewWithdrawal key={review.revision} client={client} session={session} id={id} revision={review.revision}
+      onDone={v=>setReview(v)} onRefresh={()=>setVersion(n=>n+1)}/>:null}
+    </>:null}
    </>}
+ </Stack>;
+}
+
+function ReviewWithdrawal({client,session,id,revision,onDone,onRefresh}:{
+ client:Client;session:Session;id:number;revision:string;onDone:(v:CustomerStoreReview)=>void;onRefresh:()=>void;
+}){
+ const [confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false);
+ const [error,setError]=useState('');
+ async function withdraw(){
+  if(busy)return;setBusy(true);setError('');
+  try{onDone(await client.withdrawCustomerStoreReview(session,id,revision));setConfirm(false);setUncertain(false)}
+  catch(e){
+   if(isDefiniteWriteRejection(e)){setConfirm(false);setUncertain(false);setError('تغيّرت المراجعة. حدّث الحالة.');onRefresh()}
+   else{setUncertain(true);setError('لم تتأكد النتيجة. أعد محاولة السحب نفسه.')}
+  }finally{setBusy(false)}
+ }
+ return <Stack gap="xs">
+  {error?<Body role="alert">{error}</Body>:null}
+  {confirm?<><Body>سيختفي النص المنشور من المتجر.</Body>
+   <Button disabled={busy} onPress={()=>void withdraw()}>{uncertain?'إعادة محاولة السحب':'تأكيد سحب المراجعة'}</Button>
+   {!uncertain?<Button variant="ghost" disabled={busy} onPress={()=>setConfirm(false)}>رجوع</Button>:null}</>:
+   <Button variant="ghost" onPress={()=>setConfirm(true)}>سحب المراجعة</Button>}
  </Stack>;
 }

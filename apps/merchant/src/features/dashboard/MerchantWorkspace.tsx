@@ -35,6 +35,7 @@ import { MerchantHeader } from './MerchantHeader';
 import { StaffWorkspace } from '../staff/StaffWorkspace';
 import {readWorkspaceAccess,type WorkspaceAccess} from '../staff/workspace-access';
 import { StoreInvitationInbox } from '../staff/StoreInvitationInbox';
+import { StoreTransferInbox } from '../stores/ownership/StoreTransferInbox';
 import { MerchantWorkspaceSections } from './MerchantWorkspaceSections';
 import type { StoreSettingsSection } from './StoreSettingsNavigation';
 import { useStoreOrderSummary } from './useStoreOrderSummary';
@@ -483,7 +484,8 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
        <Stack gap="lg">
         {!logoutPending ? (<>
          {enrollment}
-         {account&&client&&session?<StoreInvitationInbox key={account.personId} client={client} session={session} disabled={busy} onChanged={()=>void refresh()}/>:null}
+         {account?.merchantState==='active'&&client&&session?<StoreTransferInbox key={'transfer:'+account.personId} client={client} session={session} disabled={busy}/>:null}
+         {account&&client&&session?<StoreInvitationInbox key={'invitation:'+account.personId} client={client} session={session} disabled={busy} onChanged={()=>void refresh()}/>:null}
         </>) : null}
         {!logoutPending && account ? <Stack gap="lg">
          <Stack flexDirection={wide ? 'row' : 'column'} minHeight={wide ? Math.max(480, height - 40) : undefined} gap="lg">

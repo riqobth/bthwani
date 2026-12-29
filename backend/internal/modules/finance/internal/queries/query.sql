@@ -86,10 +86,6 @@ SELECT finance.read_return_payment_evidence_with_coupons(sqlc.arg(subject)::uuid
 SELECT finance.attest_return_coupon_evidence(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
  sqlc.arg(target_item)::bigint,sqlc.arg(expected_version)::text,sqlc.arg(coupon_reviewed)::boolean)::jsonb AS receipt;
 
--- name: RecordCodCollection :one
-SELECT finance.record_cod_collection(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
- sqlc.arg(request_key)::uuid)::jsonb AS result;
-
 -- name: ListCaptainCodCustody :one
 SELECT finance.list_captain_cod_custody(sqlc.arg(subject)::uuid)::jsonb AS result;
 
@@ -417,3 +413,27 @@ SELECT finance.give_captain_tip(sqlc.arg(subject)::uuid,sqlc.arg(kind)::text,sql
 -- name: StoreSubscriptionBilling :one
 SELECT finance.store_subscription_billing(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.narg(before_id)::bigint)::jsonb AS billing;
+
+-- name: RecordCodCollectionActual :one
+SELECT finance.record_cod_collection_actual(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(net)::bigint)::jsonb AS result;
+
+-- name: ReportCodDiscrepancy :one
+SELECT finance.report_cod_discrepancy(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(net)::bigint)::jsonb AS result;
+
+-- name: ReadCaptainCodDiscrepancy :one
+SELECT finance.read_captain_cod_discrepancy(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint)::jsonb AS result;
+
+-- name: ListOperatorCodDiscrepancies :one
+SELECT finance.list_operator_cod_discrepancies(sqlc.arg(subject)::uuid,sqlc.narg(before_order)::bigint)::jsonb AS result;
+
+-- name: ListCaptainCodDiscrepancies :one
+SELECT finance.list_captain_cod_discrepancies(sqlc.arg(subject)::uuid,sqlc.narg(before_order)::bigint)::jsonb AS result;
+
+-- name: ListCodDiscrepancyReviews :one
+SELECT support.read_cod_referral(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: ReviewCodDiscrepancy :one
+SELECT support.write_cod_referral(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(expected)::integer,sqlc.arg(action)::text,sqlc.arg(reason)::text)::jsonb AS result;

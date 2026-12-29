@@ -18,6 +18,7 @@ def verify(execute, database):
         base = ROOT / "backend/internal/modules/merchants/testdata"
         query((base / "store_suspension_fixture.sql").read_text())
         query((base / "store_suspension_verify.sql").read_text())
+        query((base / "store_ownership_transfer_verify.sql").read_text())
         query((base / "store_intake_readiness_verify.sql").read_text())
         query((ROOT / "backend/internal/modules/commerce/testdata/store_schedule_verify.sql").read_text())
 
@@ -170,6 +171,48 @@ def verify(execute, database):
                 assert during.result() == "-6" and competing.result() == "409"
                 assert json.loads(replay.result()) == receipt
                 assert sql("SELECT count(*) FROM merchants.store_suspension_decisions WHERE store_id=929002;") == "3"
+
+                # Ownership transfer serializes checkout, competing commands and replay.
+                assert json.loads(named("ownership-reactivate", change(929122, 3, "active")))["revision"] == "4"
+                sql("INSERT INTO identity.people(id) VALUES(929010); "
+                    "INSERT INTO identity.identity_links(provider_subject,person_id) "
+                    "VALUES('00000000-0000-4000-8000-000000929010',929010); "
+                    "INSERT INTO merchants.merchants(id,person_id,state) VALUES(929010,929010,'active');")
+                # Prepare both competing intents and obtain consent from each owner.
+                sql(f"""DO $test$ DECLARE req uuid; p jsonb; snapshot text; BEGIN
+                    snapshot:=merchants.transfer_obligations_preview({OP},929002)->>'obligationsSnapshot';
+                    FOREACH req IN ARRAY ARRAY[{key(929123)}::uuid,{key(929125)}::uuid] LOOP
+                      p:=merchants.propose_store_transfer({OP},929002,req,0,929002,929010,
+                       gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'Synthetic review',snapshot);
+                      IF p->>'requestId' IS DISTINCT FROM req::text THEN RAISE EXCEPTION 'Proposal failed: %',p; END IF;
+                      PERFORM merchants.consent_store_transfer('00000000-0000-4000-8000-000000929002',req);
+                      p:=merchants.consent_store_transfer('00000000-0000-4000-8000-000000929010',req);
+                      IF p->>'toConsentRef' IS NULL THEN RAISE EXCEPTION 'Consent failed'; END IF;
+                    END LOOP;
+                  END $test$;""")
+                def transfer(request):
+                    evidence = sql(f"SELECT jsonb_build_object('fromVerificationRef',p.from_verification_ref,"
+                        "'toVerificationRef',p.to_verification_ref,'obligationsReviewRef',p.obligations_review_ref,"
+                        "'fromConsentRef',f.consent_ref,'toConsentRef',t.consent_ref) "
+                        "FROM merchants.store_transfer_proposals p "
+                        "JOIN merchants.store_transfer_consents f ON f.request_id=p.request_id AND f.merchant_id=p.from_merchant_id "
+                        "JOIN merchants.store_transfer_consents t ON t.request_id=p.request_id AND t.merchant_id=p.to_merchant_id "
+                        f"WHERE p.request_id={key(request)};")
+                    return (f"SELECT merchants.transfer_store_ownership({OP},929002,{key(request)},0,929002,929010,"
+                            f"'{evidence}'::jsonb,'Synthetic review');")
+                transfer_holder = pool.submit(hold, "ownership-holder", transfer(929123))
+                sleeping("ownership-holder", transfer_holder)
+                transfer_checkout = pool.submit(named, "ownership-checkout", checkout(929124))
+                transfer_competing = pool.submit(named, "ownership-competing", transfer(929125))
+                transfer_replay = pool.submit(named, "ownership-replay", transfer(929123))
+                blocked("ownership-checkout", transfer_checkout)
+                blocked("ownership-competing", transfer_competing)
+                blocked("ownership-replay", transfer_replay)
+                transferred = json.loads(transfer_holder.result().splitlines()[0])
+                new_order = int(transfer_checkout.result())
+                assert transferred["revision"] == "1" and new_order > 0
+                assert transfer_competing.result() == "409" and json.loads(transfer_replay.result()) == transferred
+                assert sql(f"SELECT merchant_id FROM finance.order_beneficiaries WHERE order_id={new_order};") == "929010"
 
                 # Operator deactivation wins over a later command.
                 deactivation = pool.submit(sql, "SET application_name='suspension-deactivate'; BEGIN; "

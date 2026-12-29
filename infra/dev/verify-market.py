@@ -210,6 +210,75 @@ def main():
               THEN RAISE EXCEPTION 'Safety replay changed the reviewed order'; END IF;
             END $$;"""
             sql("BEGIN;" + safety + safety + safety_review + safety + safety_replay + "ROLLBACK;")
+            ownership = (ROOT / "infra/dev/demo/store-ownership-transfer.sql").read_text()
+            ownership_check = """DO $$ DECLARE op uuid; old_owner bigint; new_owner bigint; shop bigint;
+              evidence jsonb; r jsonb; proposal jsonb; req uuid:=gen_random_uuid(); old_subject uuid; new_subject uuid; BEGIN
+              SELECT provider_subject INTO STRICT op FROM identity.identity_links WHERE person_id=5;
+              SELECT merchant_id INTO STRICT old_owner FROM merchants.store_owners o JOIN merchants.store_drafts d
+               ON d.store_id=o.store_id WHERE d.original_name='مخبز التجربة';
+              SELECT store_id INTO STRICT shop FROM merchants.store_drafts WHERE original_name='مخبز التجربة';
+              SELECT id INTO STRICT new_owner FROM merchants.merchants WHERE person_id=7101 AND state='active';
+              evidence:=jsonb_build_object('fromVerificationRef',gen_random_uuid(),'fromConsentRef',gen_random_uuid(),
+               'toVerificationRef',gen_random_uuid(),'toConsentRef',gen_random_uuid(),'obligationsReviewRef',gen_random_uuid());
+              SELECT l.provider_subject INTO STRICT old_subject FROM merchants.merchants m
+               JOIN identity.identity_links l ON l.person_id=m.person_id WHERE m.id=old_owner;
+              SELECT l.provider_subject INTO STRICT new_subject FROM merchants.merchants m
+               JOIN identity.identity_links l ON l.person_id=m.person_id WHERE m.id=new_owner;
+              proposal:=merchants.propose_store_transfer(op,shop,req,0,old_owner,new_owner,
+               (evidence->>'fromVerificationRef')::uuid,(evidence->>'toVerificationRef')::uuid,
+               (evidence->>'obligationsReviewRef')::uuid,'Synthetic review',
+               merchants.transfer_obligations_preview(op,shop)->>'obligationsSnapshot');
+              IF proposal->>'requestId' IS DISTINCT FROM req::text THEN RAISE EXCEPTION 'Synthetic proposal failed: %',proposal; END IF;
+              PERFORM merchants.consent_store_transfer(old_subject,req);
+              proposal:=merchants.consent_store_transfer(new_subject,req);
+              evidence:=evidence || jsonb_build_object('fromConsentRef',proposal->>'fromConsentRef','toConsentRef',proposal->>'toConsentRef');
+              r:=merchants.transfer_store_ownership(op,shop,req,0,old_owner,new_owner,evidence,'Synthetic review');
+              IF r->>'revision' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'Synthetic ownership transfer failed: %',r; END IF;
+              END $$;"""
+            ownership_replay = """DO $$ BEGIN
+              IF (SELECT count(*) FROM merchants.store_ownership_transfers)<>1 OR NOT EXISTS(
+               SELECT FROM merchants.store_owners o JOIN merchants.store_drafts d ON d.store_id=o.store_id
+               JOIN merchants.merchants m ON m.id=o.merchant_id WHERE d.original_name='مخبز التجربة' AND m.person_id=7101)
+              THEN RAISE EXCEPTION 'Synthetic ownership replay changed transfer'; END IF;
+              END $$;"""
+            sql("BEGIN;" + ownership + ownership + ownership_check + ownership + ownership_replay + "ROLLBACK;")
+            cod = (ROOT / "infra/dev/demo/cod-discrepancy.sql").read_text()
+            cod_checks = f"""DO $$ DECLARE exact_order bigint; discrepancy_order bigint; due bigint;
+              captain uuid; receipt jsonb; report jsonb; BEGIN
+              SELECT provider_subject INTO STRICT captain FROM identity.identity_links WHERE person_id=7102;
+              SELECT id,total_minor INTO STRICT exact_order,due FROM commerce.orders
+                WHERE customer_person_id=7101 AND request_id='00000000-0000-4000-8000-00000000d092';
+              SELECT id INTO STRICT discrepancy_order FROM commerce.orders
+                WHERE customer_person_id=7101 AND request_id='00000000-0000-4000-8000-00000000d093';
+              IF NOT EXISTS(SELECT FROM jsonb_array_elements(
+                finance.list_captain_cod_custody(captain)->'pendingOrders') e
+                WHERE (e->>'orderId')::bigint=exact_order AND (e->>'totalMinor')::bigint=due)
+                OR NOT EXISTS(SELECT FROM jsonb_array_elements(
+                  finance.list_captain_cod_custody(captain)->'pendingOrders') e
+                  WHERE (e->>'orderId')::bigint=discrepancy_order)
+              THEN RAISE EXCEPTION 'Synthetic COD pending readback failed'; END IF;
+              receipt:=finance.record_cod_collection_actual(captain,exact_order,
+                '00000000-0000-4000-8000-00000000d095',due);
+              report:=finance.report_cod_discrepancy(captain,discrepancy_order,
+                '00000000-0000-4000-8000-00000000d096',0);
+              IF receipt->>'orderId' IS DISTINCT FROM exact_order::text OR
+                report->>'orderId' IS DISTINCT FROM discrepancy_order::text OR
+                report->>'netCashMinor' IS DISTINCT FROM '0' OR
+                EXISTS(SELECT FROM finance.cod_custody WHERE order_id=discrepancy_order)
+                OR EXISTS(SELECT FROM jsonb_array_elements(
+                  finance.list_captain_cod_custody(captain)->'pendingOrders') e
+                  WHERE (e->>'orderId')::bigint IN (exact_order,discrepancy_order))
+                OR NOT EXISTS(SELECT FROM jsonb_array_elements(
+                  finance.list_captain_cod_custody(captain)->'discrepancies') e
+                  WHERE (e->>'orderId')::bigint=discrepancy_order)
+              THEN RAISE EXCEPTION 'Synthetic COD acceptance failed: %, %',receipt,report; END IF;
+              END $$;"""
+            cod_replay = """DO $$ BEGIN
+              IF (SELECT count(*) FROM finance.cod_discrepancies d JOIN commerce.orders o ON o.id=d.order_id
+                WHERE o.customer_person_id=7101 AND o.request_id='00000000-0000-4000-8000-00000000d093')<>1
+              THEN RAISE EXCEPTION 'Synthetic COD replay lost report'; END IF;
+              END $$;"""
+            sql("BEGIN;" + cod + cod + cod_checks + cod + cod_replay + "ROLLBACK;")
             custody = (ROOT / "infra/dev/demo/custody-return.sql").read_text()
             custody_request = """DO $$ DECLARE target bigint; rev bigint; captain uuid; r jsonb; BEGIN
               SELECT id,revision INTO STRICT target,rev FROM commerce.orders WHERE customer_person_id=7101
