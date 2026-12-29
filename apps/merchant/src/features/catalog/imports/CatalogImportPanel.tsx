@@ -5,7 +5,7 @@ import { Banner, Body, Button, Card, Field, ItemTitle, Stack } from '@bthwani/ui
 import { nativeCommandEnvironment } from '../../../commands/command-slot';
 import { nativeCommandStorage } from '../../../commands/command-storage';
 import { merchantRequestId, supportsMerchantRequestId } from '../../../commands/request-id';
-import { changesExistingOffer, canUpdateExistingOffer, suggestOfferMatches, matchOfferBarcodes, importFields, mapOfferRows, offerImportPreferences, workbookOfferTable, parseOfferCSV, type ImportField, type ImportMapping, type ImportTable } from './catalog-import';
+import { changesExistingOffer, canUpdateExistingOffer, suggestOfferMatches, matchOfferBarcodes, importFields, mapOfferRows, offerImportPreferences, workbookOfferTable, parseOfferCSV, remainingImportTable, editImportCell, type ImportField, type ImportMapping, type ImportTable } from './catalog-import';
 import { readOfferFile } from './read-offer-file';
 import { webImportPreferenceStorage } from './import-preferences-storage';
 import type { GTINAccess } from '../identity/GTINLookup';
@@ -47,6 +47,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
 
  const [cancelConfirm,setCancelConfirm]=useState(false);
  const [mapField,setMapField]=useState<ImportField|null>(null);
+ const [editingRow,setEditingRow]=useState<number|null>(null);
  const lock=useRef(false),alive=useRef(true),authorized=useRef(access.active);
  authorized.current=access.active;
  useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
@@ -80,7 +81,40 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
  function endWork(){lock.current=false;if(alive.current)setWorking(false)}
  function applyTable(parsed:ImportTable){
   let saved:ImportMapping|null=null;try{saved=store?.mapping(parsed.headers)??null}catch{}
-  setTable(parsed);setMapping(saved??parsed.mapping);setReview(false);setMatches({});setSuggestions({});setCategorySuggestions({});setSelected({});setFocus(null);setMapField(null);
+  setTable(parsed);setMapping(saved??parsed.mapping);setReview(false);setMatches({});setSuggestions({});setCategorySuggestions({});setSelected({});setFocus(null);setMapField(null);setEditingRow(null);
+ }
+ function editCell(i:number,field:ImportField,value:string){
+  if(!table||!mapping)return;
+  const next=editImportCell({...table,mapping},i,field,value);
+  setTable({...next,mapping:table.mapping});setMapping(next.mapping);
+  setSelected(old=>({...old,[i]:false}));
+  if(field==='title'||field==='gtin'){
+   setMatches(old=>{const copy={...old};delete copy[i];return copy});
+   setSuggestions({});setCategorySuggestions({});
+  }
+ }
+ async function recoverRemaining(){
+  if(!completed?.closed||completed.next>=completed.commands.length||!beginWork())return;
+  try{
+   const commands=completed.commands.slice(completed.next);
+   const variants:CatalogueVariant[]=[];
+   for(let start=0;start<commands.length;start+=4){
+    const batch=await Promise.all(commands.slice(start,start+4).map(async command=>{
+     const page=await access.client.storeCatalogue(access.session,access.storeId,'#'+command.input.variantId);
+     const variant=page.find(v=>v.variantId===command.input.variantId);
+     if(!variant)throw Error('missing');
+     return variant;
+    }));
+    variants.push(...batch);
+   }
+   await onChanged();
+   if(!alive.current||!authorized.current)return;
+   const recovered=remainingImportTable(completed,variants);
+   setTable(recovered.table);setMapping(recovered.table.mapping);setMatches(recovered.matches);
+   setSelected({});setSuggestions({});setCategorySuggestions({});setFocus(null);setEditingRow(null);setReview(true);
+   setMessage('راجع الصفوف المتبقية فقط. تبقى إيصالات الدفعة السابقة محفوظة.');
+  }catch{if(alive.current)setMessage('تعذر استعادة بعض المطابقات الحالية. بقيت الدفعة الأصلية محفوظة. أعد المحاولة.')}
+  finally{endWork()}
  }
  async function pick(){
   if(!store||!beginWork())return;
@@ -243,6 +277,8 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
    {job.rejection?<Button variant="secondary" disabled={disabled} onPress={()=>setCancelConfirm(true)}>إنهاء بعد الرفض</Button>:null}
    {cancelConfirm?<Button variant="secondary" disabled={disabled} onPress={()=>void finish()}>تأكيد ترك الصفوف المتبقية</Button>:null}
   </Stack>:null}
+  {!job&&completed?.closed&&completed.next<completed.commands.length&&!review?
+   <Button variant="secondary" disabled={disabled} onPress={()=>void recoverRemaining()}>مراجعة الصفوف المتبقية وتصحيحها</Button>:null}
   {!job&&draftPending&&draft.current?<Button disabled={disabled} onPress={()=>{if(draft.current)void stage(draft.current)}}>إعادة حفظ الدفعة بالمرجع نفسه</Button>:null}
   {!job&&!draftPending&&store?<Stack gap="sm">
    <Button variant="secondary" disabled={disabled} onPress={()=>void pick()}>اختيار ملف CSV أو Excel</Button>
@@ -278,6 +314,13 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
       <Body>{r.unit} · {formatMoney(r.priceMinor,r.currency)} ({r.priceMinor} وحدة صغرى) · المخزون {r.stockQty} · {r.available?'متاح':'متوقف'}</Body>
       {r.measurement?<Body color="muted">عبوة ثابتة · {r.measurement.baseAmount} {r.measurement.kind==='mass'?'غ':r.measurement.kind==='volume'?'مل':'مم'} · السعر المرجعي {formatMoney(r.measurement.rateMinor,r.currency)}</Body>:null}
       {categorySuggestions[i]?.length?<Body color="muted">تصنيفات مقترحة · {(categorySuggestions[i]??[]).map(c=>c.nameAr).join('، ')}</Body>:null}
+      <Button variant="ghost" disabled={disabled} onPress={()=>setEditingRow(editingRow===i?null:i)}>
+       {editingRow===i?'إنهاء تعديل الصف':'تصحيح بيانات الصف'}</Button>
+      {editingRow===i&&table&&mapping?<Stack gap="xs">
+       {importFields.map(field=><Field key={field} label={labels[field]} value={table.rows[i]?.[mapping[field]]??''}
+        disabled={disabled||mapping[field]<0&&table.headers.length>=32}
+        onChangeText={value=>editCell(i,field,value)}/>)}
+      </Stack>:null}
       {r.error?<Banner tone="warning">{r.error}</Banner>:<>
        {!v&&suggestions[i]?.length?<Stack gap="xs">
         <Body color="muted">اقتراحات الكتالوج · اختر المطابقة بعد المراجعة</Body>

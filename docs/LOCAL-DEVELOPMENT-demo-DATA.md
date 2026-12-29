@@ -199,3 +199,13 @@ synthetic bilingual fixed and measured Offers and a private product. The
 scenario reuses comparison Offers and restores its designated text on replay.
 The browser check verifies English search, customer details, Merchant and
 Operator editing, lost-response recovery, Arabic layout and accessibility.
+
+### Catalogue import recovery
+
+Run `./dev live up merchant --import-demo` to prepare three synthetic
+Catalogue identities. The third has an existing Store Offer. Use a CSV or
+XLSX with the displayed titles and explicit unit, currency, price and stock.
+The scenario uses stable identities and preserves ordinary edits on replay.
+Reset the development profile before repeating a creation scenario from
+scratch. The import browser verification also exercises partial progress and
+a concurrent creation, then reviews only the remaining rows.
