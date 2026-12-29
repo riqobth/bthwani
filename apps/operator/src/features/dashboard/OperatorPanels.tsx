@@ -46,6 +46,7 @@ const MerchantAdmissionPanel = lazy(() => import("../merchants/MerchantAdmission
 const PolicyCenterPanel = lazy(() => import("../policy-center/PolicyCenterPanel").then(module => ({ default: module.PolicyCenterPanel })));
 const ParcelPolicyPanel = lazy(() => import("../logistics/ParcelPolicyPanel").then(module => ({ default: module.ParcelPolicyPanel })));
 const CommissionPolicyPanel = lazy(() => import("../finance/CommissionPolicyPanel").then(module => ({ default: module.CommissionPolicyPanel })));
+const DeliveryFundingPanel = lazy(() => import("../finance/DeliveryFundingPanel").then(module => ({ default: module.DeliveryFundingPanel })));
 const SupportPanel = lazy(() => import("../support/SupportPanel").then(module => ({ default: module.SupportPanel })));
 const StoreReviewModeration = lazy(() => import("../stores/StoreReviewModeration").then(module => ({ default: module.StoreReviewModeration })));
 const DiscoveryCategoriesPanel = lazy(() => import("../stores/DiscoveryCategoriesPanel").then(module => ({ default: module.DiscoveryCategoriesPanel })));
@@ -328,7 +329,13 @@ export function OperatorPanels({
           {
             key: "ledger",
             label: "دفتر الأستاذ",
-            children: activeKey === "ledger" && sectionView === "commissions" ? (
+            children: activeKey === "ledger" && sectionView === "delivery-funding" ? (
+              <Space orientation="vertical" size="middle" style={{width:"100%"}}>
+                <Link to={operatorDestination("ledger", undefined, ledgerStoreId)}>العودة إلى دفتر الأستاذ</Link>
+                <DeliveryFundingPanel active client={client} session={session}
+                  onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+              </Space>
+            ) : activeKey === "ledger" && sectionView === "commissions" ? (
               <Space orientation="vertical" size="middle" style={{width:"100%"}}>
                 <Link to={operatorDestination("ledger", undefined, ledgerStoreId)}>العودة إلى دفتر الأستاذ</Link>
                 <CommissionPolicyPanel active refresh={0} client={client} session={session}

@@ -185,6 +185,7 @@ def main():
             runpy.run_path(str(ROOT / "tools/verify-order-item-removal-races.py"))["verify"](sql, "stores")
             runpy.run_path(str(ROOT / "tools/verify-preparation-note-races.py"))["verify"](sql, "stores")
             runpy.run_path(str(ROOT / "tools/verify-delivery-threshold-races.py"))["verify"](sql, "stores")
+            runpy.run_path(str(ROOT / "tools/verify-delivery-funding-races.py"))["verify"](sql, "stores")
             if sql("SELECT count(*) FROM catalog.offer_publications WHERE item_id=990001;") != "0" or sql(
                 "SELECT first_public_at IS NULL FROM catalog.offer_publications WHERE item_id=990002;") != "t":
                 raise RuntimeError("Publication migration misclassified historical Offers")
@@ -1919,6 +1920,7 @@ def main():
                 raise RuntimeError("Concurrent checkout consumed expired stock")
             sql((ROOT / "backend/internal/modules/commerce/testdata/delivery_threshold_checkout_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/delivery_base_fee_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/finance/testdata/delivery_funding_agreement_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/offer_creation_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/inventory/testdata/stock_count_approvals_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/import_receipts_verify.sql").read_text(), "refund_check")

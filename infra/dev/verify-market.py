@@ -102,6 +102,11 @@ def main():
               (SELECT store_id FROM merchants.store_drafts WHERE original_name='مخبز التجربة'))
               @> '{"currency":"YER","effectiveMinimumMinor":1000,"effectiveFreeThresholdMinor":5000}'::jsonb);""") != "t":
                 raise AssertionError("Synthetic Store delivery thresholds missing")
+            if sql("""SELECT (finance.owner_delivery_funding(
+              (SELECT provider_subject FROM identity.identity_links WHERE person_id=1),
+              (SELECT store_id FROM merchants.store_drafts WHERE original_name='مخبز التجربة'),'YER')
+              ->'versions'->0) @> '{"sponsor":"platform","consented":false,"activated":false}'::jsonb;""") != "t":
+                raise AssertionError("Synthetic delivery funding proposal missing")
             if sql("""SELECT count(*) FROM catalog.store_items i JOIN merchants.store_drafts d ON d.store_id=i.store_id
               WHERE d.original_name='مخبز التجربة' AND catalog.offer_preparation_note_allowed(i.store_id,i.id);""") != "2":
                 raise AssertionError("Synthetic food preparation permissions missing")
@@ -263,6 +268,13 @@ def main():
                 (current->>'version')::bigint,(current->>'platformVersion')::bigint,'YER',1200,5000);
               IF result->>'minimumMinor' IS DISTINCT FROM '1200' THEN RAISE EXCEPTION 'Threshold edit failed'; END IF;
             END $$;""")
+            sql(f"""DO $$ DECLARE v uuid:='00000000-0000-4000-8000-00000000d016'; r jsonb; BEGIN
+              r:=finance.consent_delivery_funding('{merchant}',
+                (SELECT store_id FROM merchants.store_drafts WHERE original_name='مخبز التجربة'),v);
+              IF r->>'evidenceRef' IS NULL THEN RAISE EXCEPTION 'Funding consent failed'; END IF;
+              r:=finance.activate_delivery_funding('{operator}',v,gen_random_uuid());
+              IF r->>'evidenceRef' IS NULL THEN RAISE EXCEPTION 'Funding activation failed'; END IF;
+            END $$;""")
             # Local edits and consent withdrawal must survive scenario replay.
             customer = subjects["customer"]
             sql(f"""DO $$ DECLARE s bigint; i bigint; state jsonb; BEGIN
@@ -288,6 +300,10 @@ def main():
               FROM catalog.store_items i JOIN merchants.store_drafts d ON d.store_id=i.store_id
               WHERE d.original_name='مخبز التجربة' ORDER BY i.id LIMIT 1;""") != "t":
                 raise AssertionError("Market replay restored revoked food preparation permission")
+            if sql("""SELECT finance.checkout_delivery_funding(
+              (SELECT store_id FROM merchants.store_drafts WHERE original_name='مخبز التجربة'),'YER')
+              ->>'versionId';""") != "00000000-0000-4000-8000-00000000d016":
+                raise AssertionError("Market replay changed delivery funding consent")
             if sql("""SELECT minimum_minor FROM merchants.store_delivery_threshold_policies
               WHERE store_id=(SELECT store_id FROM merchants.store_drafts WHERE original_name='مخبز التجربة')
               ORDER BY version DESC LIMIT 1;""") != "1200":

@@ -1,3 +1,5 @@
+import {deliveryFundingOperations} from './domains/finance/delivery-funding';
+export type {DeliveryFundingVersion,DeliveryFundingState,ProposeDeliveryFundingInput} from './domains/finance/delivery-funding';
 export type {PublicDeliveryBaseFee} from "./domains/geography/geofences";
 export {validSaveStoreDeliveryThresholdsInput,validPublishDeliveryThresholdPolicyInput} from "./domains/merchants/delivery-thresholds";
 import {deliveryThresholdOperations} from "./domains/merchants/delivery-thresholds";
@@ -234,6 +236,7 @@ export function productClient(
     ...offerFavoriteOperations(context),
     ...savedShoppingListOperations(context),
     ...financeOperations(context),
+    ...deliveryFundingOperations(context),
     ...captainEarningsOperations(context),
     ...captainPayoutOperations(context),
     ...inspectedWalletRefundOperations(context),

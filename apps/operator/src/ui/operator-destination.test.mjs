@@ -8,6 +8,7 @@ test('policy links open the owning workspace and retain Store scope', () => {
   assert.equal(operatorDestination('order-monitor', undefined, undefined, undefined, 'order-conditions'), '/order-monitor?view=order-conditions');
   assert.equal(operatorDestination('order-monitor', undefined, undefined, undefined, 'cancellation-conditions'), '/order-monitor?view=cancellation-conditions');
   assert.equal(operatorDestination('ledger', undefined, 42, undefined, 'commissions'), '/ledger?view=commissions&storeId=42');
+  assert.equal(operatorDestination('ledger', undefined, 42, undefined, 'delivery-funding'), '/ledger?view=delivery-funding&storeId=42');
   assert.equal(operatorDestination('ledger', undefined, undefined, undefined, 'commissions'), '/ledger?view=commissions');
   assert.equal(operatorDestination('ledger', undefined, 42), '/ledger?storeId=42');
 });

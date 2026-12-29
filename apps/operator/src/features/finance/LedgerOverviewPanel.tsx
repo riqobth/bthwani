@@ -272,6 +272,9 @@ export function LedgerOverviewPanel({
       <Link to={operatorDestination('ledger', undefined, storeId, undefined, 'commissions')}>
         إدارة عمولات المتاجر
       </Link>
+      <Link to={operatorDestination('ledger', undefined, storeId, undefined, 'delivery-funding')}>
+        اتفاقيات تمويل التوصيل التجريبية
+      </Link>
       <ShoppingFinanceEvidencePanel key={shoppingEvidenceId??'all'} client={client} session={session} active={active}
        evidenceId={shoppingEvidenceId} focusKey={focusShopping}
        onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>

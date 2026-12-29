@@ -109,6 +109,22 @@ SELECT coalesce(finance.customer_checkout_cash_available(sqlc.arg(target_store):
 -- name: OperatorLedgerAccountReconciliation :one
 SELECT finance.operator_account_reconciliation(sqlc.arg(subject)::uuid,sqlc.arg(target_account)::bigint)::jsonb AS result;
 
+-- name: OperatorDeliveryFunding :one
+SELECT finance.operator_delivery_funding(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(curr)::text)::jsonb AS result;
+
+-- name: OwnerDeliveryFunding :one
+SELECT finance.owner_delivery_funding(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(curr)::text)::jsonb AS result;
+
+-- name: ProposeDeliveryFunding :one
+SELECT finance.propose_delivery_funding(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(curr)::text,
+ sqlc.arg(request_key)::uuid,sqlc.narg(previous)::uuid,sqlc.arg(sponsor_kind)::text)::jsonb AS result;
+
+-- name: ConsentDeliveryFunding :one
+SELECT finance.consent_delivery_funding(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(version)::uuid)::jsonb AS result;
+
+-- name: ActivateDeliveryFunding :one
+SELECT finance.activate_delivery_funding(sqlc.arg(subject)::uuid,sqlc.arg(version)::uuid,sqlc.arg(request_key)::uuid)::jsonb AS result;
+
 -- name: OperatorEntryReconciliation :one
 SELECT finance.operator_entry_reconciliation(sqlc.arg(subject)::uuid,sqlc.arg(target_entry)::bigint)::jsonb AS result;
 

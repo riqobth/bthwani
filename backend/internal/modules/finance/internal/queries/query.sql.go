@@ -32,6 +32,23 @@ func (q *Queries) AcknowledgeProviderReconciliationDiscrepancy(ctx context.Conte
 	return result, err
 }
 
+const activateDeliveryFunding = `-- name: ActivateDeliveryFunding :one
+SELECT finance.activate_delivery_funding($1::uuid,$2::uuid,$3::uuid)::jsonb AS result
+`
+
+type ActivateDeliveryFundingParams struct {
+	Subject    pgtype.UUID
+	Version    pgtype.UUID
+	RequestKey pgtype.UUID
+}
+
+func (q *Queries) ActivateDeliveryFunding(ctx context.Context, arg ActivateDeliveryFundingParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, activateDeliveryFunding, arg.Subject, arg.Version, arg.RequestKey)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const applyCaptainSyntheticPayoutResult = `-- name: ApplyCaptainSyntheticPayoutResult :one
 SELECT finance.apply_captain_synthetic_payout_result($1::uuid,$2::uuid,
  $3::text,$4::uuid,$5::uuid,
@@ -296,6 +313,23 @@ func (q *Queries) CaptainSyntheticWalletChanges(ctx context.Context, subject pgt
 	var receipts []byte
 	err := row.Scan(&receipts)
 	return receipts, err
+}
+
+const consentDeliveryFunding = `-- name: ConsentDeliveryFunding :one
+SELECT finance.consent_delivery_funding($1::uuid,$2::bigint,$3::uuid)::jsonb AS result
+`
+
+type ConsentDeliveryFundingParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Version     pgtype.UUID
+}
+
+func (q *Queries) ConsentDeliveryFunding(ctx context.Context, arg ConsentDeliveryFundingParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, consentDeliveryFunding, arg.Subject, arg.TargetStore, arg.Version)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const consentMerchantAgreementVersion = `-- name: ConsentMerchantAgreementVersion :one
@@ -1198,6 +1232,23 @@ func (q *Queries) OperatorCaptainSyntheticWalletChange(ctx context.Context, arg 
 	return receipt, err
 }
 
+const operatorDeliveryFunding = `-- name: OperatorDeliveryFunding :one
+SELECT finance.operator_delivery_funding($1::uuid,$2::bigint,$3::text)::jsonb AS result
+`
+
+type OperatorDeliveryFundingParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Curr        string
+}
+
+func (q *Queries) OperatorDeliveryFunding(ctx context.Context, arg OperatorDeliveryFundingParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorDeliveryFunding, arg.Subject, arg.TargetStore, arg.Curr)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const operatorEntryReconciliation = `-- name: OperatorEntryReconciliation :one
 SELECT finance.operator_entry_reconciliation($1::uuid,$2::bigint)::jsonb AS result
 `
@@ -1296,6 +1347,23 @@ func (q *Queries) OperatorSyntheticWalletChange(ctx context.Context, arg Operato
 	return receipt, err
 }
 
+const ownerDeliveryFunding = `-- name: OwnerDeliveryFunding :one
+SELECT finance.owner_delivery_funding($1::uuid,$2::bigint,$3::text)::jsonb AS result
+`
+
+type OwnerDeliveryFundingParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Curr        string
+}
+
+func (q *Queries) OwnerDeliveryFunding(ctx context.Context, arg OwnerDeliveryFundingParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerDeliveryFunding, arg.Subject, arg.TargetStore, arg.Curr)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const postPeriodAdjustment = `-- name: PostPeriodAdjustment :one
 SELECT finance.post_period_adjustment($1::uuid,$2::uuid,
  $3::bigint,$4::bigint,$5::bigint,
@@ -1342,6 +1410,34 @@ func (q *Queries) PreviewOperatorAgreements(ctx context.Context, arg PreviewOper
 	var preview []byte
 	err := row.Scan(&preview)
 	return preview, err
+}
+
+const proposeDeliveryFunding = `-- name: ProposeDeliveryFunding :one
+SELECT finance.propose_delivery_funding($1::uuid,$2::bigint,$3::text,
+ $4::uuid,$5::uuid,$6::text)::jsonb AS result
+`
+
+type ProposeDeliveryFundingParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Curr        string
+	RequestKey  pgtype.UUID
+	Previous    pgtype.UUID
+	SponsorKind string
+}
+
+func (q *Queries) ProposeDeliveryFunding(ctx context.Context, arg ProposeDeliveryFundingParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, proposeDeliveryFunding,
+		arg.Subject,
+		arg.TargetStore,
+		arg.Curr,
+		arg.RequestKey,
+		arg.Previous,
+		arg.SponsorKind,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const readActiveOrderPayment = `-- name: ReadActiveOrderPayment :one

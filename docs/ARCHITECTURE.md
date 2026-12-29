@@ -984,6 +984,13 @@ settlement path exists. Unconfigured areas retain their current zero-charge
 behavior with an explicit disclosure. Committed orders replay their original
 evidence. Pickup remains available.
 
+Finance owns synthetic threshold-exemption funding proposals, Store-owner
+consent and Operator activation. A consenting owner cannot activate the same
+agreement as Operator. The immutable version records the named sponsor and
+scope. Activation records agreement evidence only. Checkout pricing and ledger
+postings remain disabled until the corresponding settlement and refund paths
+are integrated. The agreement does not authorize real funds.
+
 Threshold settings alone do not authorize a delivery charge or a sponsor.
 Commerce must obtain current Geography service-area fees, eligible Promotions
 discounts and an authorized Finance funding agreement before quoting and

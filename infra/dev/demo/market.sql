@@ -304,5 +304,16 @@ BEGIN
         RAISE EXCEPTION 'Market Store delivery thresholds failed';
       END IF;
     END IF;
+    -- A synthetic exemption proposal awaits the Store owner's consent.
+    -- No charge, funding posting or production activation is implied.
+    receipt:=finance.owner_delivery_funding(merchant,first_shop,'YER');
+    IF jsonb_typeof(receipt) IS DISTINCT FROM 'object' THEN
+      RAISE EXCEPTION 'Market delivery funding read failed'; END IF;
+    IF jsonb_array_length(receipt->'versions')=0 THEN
+      receipt:=finance.propose_delivery_funding(reviewer,first_shop,'YER',
+        '00000000-0000-4000-8000-00000000d016',NULL,'platform');
+      IF receipt->>'versionId' IS DISTINCT FROM '00000000-0000-4000-8000-00000000d016'
+      THEN RAISE EXCEPTION 'Market delivery funding proposal failed'; END IF;
+    END IF;
 END;
 $$;

@@ -40,6 +40,9 @@ area has an explicit zero base fee. A positive fee blocks new delivery until
 funding is integrated. These settings do not
 activate delivery fees or identify a funding party.
 Market replay preserves later Store settings and platform publications.
+The bakery also has a pending synthetic platform-funded threshold-exemption
+proposal in Finance. The Store owner can consent and the Operator can activate
+its agreement evidence. This does not activate fees or financial postings.
 Reset the owned profile to recreate these initial attachments.
 An existing profile retains its edits and campaign dates. An explicit development
 profile reset recreates the example.
