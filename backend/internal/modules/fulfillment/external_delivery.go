@@ -11,6 +11,8 @@ import (
 	"unicode"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/riqobth/bthwani/backend/internal/modules/fulfillment/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -100,10 +102,74 @@ func (h *ExternalDeliveryHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /fulfillment/stores/{storeId}/external-deliveries/{id}/cancel", h.Cancel)
 }
 
+type sqlExternalDeliveryStore struct {
+	queries *queries.Queries
+}
+
+func (s sqlExternalDeliveryStore) QuoteExternalDelivery(ctx context.Context, subject uuid.UUID, storeID int64, input ExternalDeliveryQuoteInput) ([]byte, error) {
+	var lat, lng pgtype.Float8
+	if input.DropoffLat != nil {
+		lat = pgtype.Float8{Float64: *input.DropoffLat, Valid: true}
+	}
+	if input.DropoffLng != nil {
+		lng = pgtype.Float8{Float64: *input.DropoffLng, Valid: true}
+	}
+	return s.queries.QuoteExternalDelivery(ctx, queries.QuoteExternalDeliveryParams{
+		Subject:         pgtype.UUID{Bytes: subject, Valid: true},
+		RequestID:       pgtype.UUID{Bytes: input.RequestID, Valid: true},
+		StoreID:         storeID,
+		PickupStoreName: input.PickupStoreName,
+		PickupCity:      input.PickupCity,
+		PickupAddress:   input.PickupAddress,
+		RecipientName:   input.RecipientName,
+		RecipientPhone:  input.RecipientPhone,
+		DropoffAddress:  input.DropoffAddress,
+		DropoffLat:      lat,
+		DropoffLng:      lng,
+		DistanceMeters:  input.DistanceMeters,
+		Currency:        input.Currency,
+	})
+}
+
+func (s sqlExternalDeliveryStore) ReadExternalDelivery(ctx context.Context, subject uuid.UUID, storeID, id int64) ([]byte, error) {
+	return s.queries.ReadExternalDelivery(ctx, queries.ReadExternalDeliveryParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true},
+		ID:      id,
+		StoreID: storeID,
+	})
+}
+
+func (s sqlExternalDeliveryStore) ConfirmExternalDelivery(ctx context.Context, subject uuid.UUID, storeID, id, expectedRevision int64, consentConfirmed bool) ([]byte, error) {
+	return s.queries.ConfirmExternalDelivery(ctx, queries.ConfirmExternalDeliveryParams{
+		Subject:          pgtype.UUID{Bytes: subject, Valid: true},
+		ID:               id,
+		StoreID:          storeID,
+		ExpectedRevision: expectedRevision,
+		ConsentConfirmed: consentConfirmed,
+	})
+}
+
+func (s sqlExternalDeliveryStore) CancelExternalDelivery(ctx context.Context, subject uuid.UUID, storeID, id, expectedRevision int64, reason *string) ([]byte, error) {
+	var r pgtype.Text
+	if reason != nil {
+		r = pgtype.Text{String: *reason, Valid: true}
+	}
+	return s.queries.CancelExternalDelivery(ctx, queries.CancelExternalDeliveryParams{
+		Subject:          pgtype.UUID{Bytes: subject, Valid: true},
+		ID:               id,
+		StoreID:          storeID,
+		ExpectedRevision: expectedRevision,
+		Reason:           r,
+	})
+}
+
 // RegisterExternalDeliveryRoutes mounts the Store external delivery routes on mux.
-// The SQL-backed ExternalDeliveryStore should be wired after sqlc regeneration.
 func (f *Fulfillment) RegisterExternalDeliveryRoutes(mux *http.ServeMux) {
-	h := NewExternalDeliveryHandler(nil, f.linkedSubject, f.ownsStore)
+	var store ExternalDeliveryStore
+	if f.queries != nil {
+		store = sqlExternalDeliveryStore{queries: f.queries}
+	}
+	h := NewExternalDeliveryHandler(store, f.linkedSubject, f.ownsStore)
 	h.RegisterRoutes(mux)
 }
 

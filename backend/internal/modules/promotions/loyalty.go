@@ -11,6 +11,8 @@ import (
 	"unicode"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/riqobth/bthwani/backend/internal/modules/promotions/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -171,11 +173,156 @@ func NewLoyaltyHandler(
 	}
 }
 
+type sqlLoyaltyStore struct {
+	queries *queries.Queries
+}
+
+func loyaltyOptInt8(v *int64) pgtype.Int8 {
+	if v == nil {
+		return pgtype.Int8{}
+	}
+	return pgtype.Int8{Int64: *v, Valid: true}
+}
+
+func decodeLoyaltyPGError(err error) error {
+	if err == nil {
+		return nil
+	}
+	switch httpapi.PGCode(err) {
+	case "22023", "23514":
+		return ErrLoyaltyInvalidInput
+	case "42501":
+		return ErrLoyaltyForbidden
+	case "P0002":
+		return ErrLoyaltyNotFound
+	case "23505", "40001", "PT409", "BS002":
+		return ErrLoyaltyConflict
+	default:
+		return err
+	}
+}
+
+func (s sqlLoyaltyStore) ReadLoyaltyAccount(ctx context.Context, programScope string, storeID *int64, personID int64) (LoyaltyAccount, error) {
+	raw, err := s.queries.ReadLoyaltyAccount(ctx, queries.ReadLoyaltyAccountParams{
+		ProgramScope: programScope,
+		StoreID:      loyaltyOptInt8(storeID),
+		PersonID:     personID,
+	})
+	if err != nil {
+		return LoyaltyAccount{}, decodeLoyaltyPGError(err)
+	}
+	var out LoyaltyAccount
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return LoyaltyAccount{}, err
+	}
+	return out, nil
+}
+
+func (s sqlLoyaltyStore) EarnLoyaltyPoints(ctx context.Context, in EarnLoyaltyPointsInput) (LoyaltyMutationResult, error) {
+	raw, err := s.queries.EarnLoyaltyPoints(ctx, queries.EarnLoyaltyPointsParams{
+		RequestID:    pgtype.UUID{Bytes: in.RequestID, Valid: true},
+		ProgramScope: in.ProgramScope,
+		StoreID:      loyaltyOptInt8(in.StoreID),
+		PersonID:     in.PersonID,
+		Points:       in.Points,
+		FundingParty: in.FundingParty,
+		OrderID:      loyaltyOptInt8(in.OrderID),
+	})
+	if err != nil {
+		return LoyaltyMutationResult{}, decodeLoyaltyPGError(err)
+	}
+	var out LoyaltyMutationResult
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return LoyaltyMutationResult{}, err
+	}
+	return out, nil
+}
+
+func (s sqlLoyaltyStore) RedeemLoyaltyPoints(ctx context.Context, in RedeemLoyaltyPointsInput) (LoyaltyMutationResult, error) {
+	raw, err := s.queries.RedeemLoyaltyPoints(ctx, queries.RedeemLoyaltyPointsParams{
+		RequestID:    pgtype.UUID{Bytes: in.RequestID, Valid: true},
+		ProgramScope: in.ProgramScope,
+		StoreID:      loyaltyOptInt8(in.StoreID),
+		PersonID:     in.PersonID,
+		Points:       in.Points,
+		FundingParty: in.FundingParty,
+		OrderID:      loyaltyOptInt8(in.OrderID),
+	})
+	if err != nil {
+		return LoyaltyMutationResult{}, decodeLoyaltyPGError(err)
+	}
+	var out LoyaltyMutationResult
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return LoyaltyMutationResult{}, err
+	}
+	return out, nil
+}
+
+func (s sqlLoyaltyStore) ReverseLoyaltyPoints(ctx context.Context, in ReverseLoyaltyPointsInput) (LoyaltyMutationResult, error) {
+	raw, err := s.queries.ReverseLoyaltyPoints(ctx, queries.ReverseLoyaltyPointsParams{
+		RequestID:    pgtype.UUID{Bytes: in.RequestID, Valid: true},
+		ProgramScope: in.ProgramScope,
+		StoreID:      loyaltyOptInt8(in.StoreID),
+		PersonID:     in.PersonID,
+		PointsDelta:  in.PointsDelta,
+		FundingParty: in.FundingParty,
+		OrderID:      loyaltyOptInt8(in.OrderID),
+	})
+	if err != nil {
+		return LoyaltyMutationResult{}, decodeLoyaltyPGError(err)
+	}
+	var out LoyaltyMutationResult
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return LoyaltyMutationResult{}, err
+	}
+	return out, nil
+}
+
+func (s sqlLoyaltyStore) ReserveCampaignBudget(ctx context.Context, in ReserveCampaignBudgetInput) (CampaignBudgetResult, error) {
+	raw, err := s.queries.ReserveCampaignBudget(ctx, queries.ReserveCampaignBudgetParams{
+		RequestID:    pgtype.UUID{Bytes: in.RequestID, Valid: true},
+		CampaignKey:  in.CampaignKey,
+		OrderID:      in.OrderID,
+		AmountMinor:  in.AmountMinor,
+		FundingParty: in.FundingParty,
+	})
+	if err != nil {
+		return CampaignBudgetResult{}, decodeLoyaltyPGError(err)
+	}
+	var out CampaignBudgetResult
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return CampaignBudgetResult{}, err
+	}
+	return out, nil
+}
+
+func (s sqlLoyaltyStore) ReleaseCampaignBudget(ctx context.Context, in ReleaseCampaignBudgetInput) (CampaignBudgetResult, error) {
+	raw, err := s.queries.ReleaseCampaignBudget(ctx, queries.ReleaseCampaignBudgetParams{
+		RequestID:    pgtype.UUID{Bytes: in.RequestID, Valid: true},
+		CampaignKey:  in.CampaignKey,
+		OrderID:      in.OrderID,
+		AmountMinor:  in.AmountMinor,
+		FundingParty: in.FundingParty,
+	})
+	if err != nil {
+		return CampaignBudgetResult{}, decodeLoyaltyPGError(err)
+	}
+	var out CampaignBudgetResult
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return CampaignBudgetResult{}, err
+	}
+	return out, nil
+}
+
 func (p *Promotions) RegisterLoyaltyRoutes(mux *http.ServeMux) {
 	if p == nil || mux == nil {
 		return
 	}
-	NewLoyaltyHandler(nil, p.requireLinkedSubject, p.requireOperator).RegisterRoutes(mux)
+	var store LoyaltyStore
+	if p.queries != nil {
+		store = sqlLoyaltyStore{queries: p.queries}
+	}
+	NewLoyaltyHandler(store, p.requireLinkedSubject, p.requireOperator).RegisterRoutes(mux)
 }
 
 func (h *LoyaltyHandler) RegisterRoutes(mux *http.ServeMux) {

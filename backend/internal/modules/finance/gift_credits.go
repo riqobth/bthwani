@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/riqobth/bthwani/backend/internal/modules/finance/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -86,8 +88,79 @@ func NewGiftCreditHandler(
 	}
 }
 
+type sqlGiftCreditStore struct {
+	queries *queries.Queries
+}
+
+func (s sqlGiftCreditStore) IssueGiftCredit(ctx context.Context, p IssueGiftCreditParams) ([]byte, error) {
+	var rec pgtype.Int8
+	if p.RecipientPersonID != nil {
+		rec = pgtype.Int8{Int64: *p.RecipientPersonID, Valid: true}
+	}
+	return s.queries.IssueGiftCredit(ctx, queries.IssueGiftCreditParams{
+		Subject:           pgtype.UUID{Bytes: p.Subject, Valid: true},
+		RequestKey:        pgtype.UUID{Bytes: p.RequestKey, Valid: true},
+		RecipientPersonID: rec,
+		RecipientVerified: p.RecipientVerified,
+		AmountMinor:       p.AmountMinor,
+		DiscountMinor:     p.DiscountMinor,
+		Currency:          p.Currency,
+		EligibleStoreIds:  p.EligibleStoreIDs,
+	})
+}
+
+func (s sqlGiftCreditStore) VerifyGiftCreditRecipient(ctx context.Context, p VerifyGiftCreditRecipientParams) ([]byte, error) {
+	return s.queries.VerifyGiftCreditRecipient(ctx, queries.VerifyGiftCreditRecipientParams{
+		Subject:           pgtype.UUID{Bytes: p.Subject, Valid: true},
+		GiftCreditID:      p.GiftCreditID,
+		RequestKey:        pgtype.UUID{Bytes: p.RequestKey, Valid: true},
+		RecipientPersonID: p.RecipientPersonID,
+	})
+}
+
+func (s sqlGiftCreditStore) RedeemGiftCredit(ctx context.Context, p RedeemGiftCreditParams) ([]byte, error) {
+	var storeID, orderID pgtype.Int8
+	if p.StoreID != nil {
+		storeID = pgtype.Int8{Int64: *p.StoreID, Valid: true}
+	}
+	if p.OrderID != nil {
+		orderID = pgtype.Int8{Int64: *p.OrderID, Valid: true}
+	}
+	return s.queries.RedeemGiftCredit(ctx, queries.RedeemGiftCreditParams{
+		Subject:      pgtype.UUID{Bytes: p.Subject, Valid: true},
+		GiftCreditID: p.GiftCreditID,
+		RequestKey:   pgtype.UUID{Bytes: p.RequestKey, Valid: true},
+		AmountMinor:  p.AmountMinor,
+		StoreID:      storeID,
+		OrderID:      orderID,
+	})
+}
+
+func (s sqlGiftCreditStore) CancelGiftCredit(ctx context.Context, p CancelGiftCreditParams) ([]byte, error) {
+	var reason pgtype.Text
+	if p.Reason != nil {
+		reason = pgtype.Text{String: *p.Reason, Valid: true}
+	}
+	return s.queries.CancelGiftCredit(ctx, queries.CancelGiftCreditParams{
+		Subject:      pgtype.UUID{Bytes: p.Subject, Valid: true},
+		GiftCreditID: p.GiftCreditID,
+		RequestKey:   pgtype.UUID{Bytes: p.RequestKey, Valid: true},
+		Reason:       reason,
+	})
+}
+
+func (s sqlGiftCreditStore) ReadGiftCredit(ctx context.Context, p ReadGiftCreditParams) ([]byte, error) {
+	return s.queries.ReadGiftCredit(ctx, queries.ReadGiftCreditParams{
+		Subject:      pgtype.UUID{Bytes: p.Subject, Valid: true},
+		GiftCreditID: p.GiftCreditID,
+	})
+}
+
 // RegisterGiftCreditRoutes mounts the five gift-credit HTTP routes on mux.
 func (f *Finance) RegisterGiftCreditRoutes(mux *http.ServeMux, store GiftCreditStore) {
+	if store == nil && f.queries != nil {
+		store = sqlGiftCreditStore{queries: f.queries}
+	}
 	h := NewGiftCreditHandler(store, f.requireLinkedSubject)
 	h.RegisterRoutes(mux)
 }
