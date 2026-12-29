@@ -23,13 +23,15 @@ export function Row(props:LayoutProps){return <Stack flexDirection="row" {...pro
 type BodyProps=Pick<TextProps,'children'|'accessibilityRole'|'role'> & {
  align?:'center';color?:ThemeColorRole;emphasis?:'strong'|'code'|'wordmark';background?:ThemeColorRole;radius?:Radius;padding?:Space;
 };
-function Copy({type,heading,children,align,color,emphasis,background,radius,padding,accessibilityRole,role}:BodyProps&{type:keyof typeof typography;heading?:boolean}){
+function Copy({type,heading,level,children,align,color,emphasis,background,radius,padding,accessibilityRole,role}:BodyProps&{type:keyof typeof typography;heading?:boolean;level?:1}){
  const t=useDesignTheme(),typeStyle=useDesignTypography();
- return <Text accessibilityRole={accessibilityRole??(heading?'header':undefined)} role={role}
+ return <Text accessibilityRole={accessibilityRole??(heading?'header':undefined)} role={level?'heading':role}
+  {...(level?{'aria-level':level}:{})}
   style={[typeStyle(emphasis??type),{textAlign:align,color:t[color??'text'],backgroundColor:background?t[background]:undefined,borderRadius:radius===undefined?undefined:radii[radius],padding:padding===undefined?undefined:spacing[padding]}]}>{children}</Text>;
 }
 export const Body=({size='body',...p}:BodyProps&{size?:'body'|'caption'})=><Copy type={size} {...p}/>;
 export const Title=(p:BodyProps)=><Copy type="title" heading {...p}/>;
+export const PageTitle=(p:BodyProps)=><Copy type="title" heading level={1} {...p}/>;
 export const SectionTitle=(p:BodyProps)=><Copy type="section" heading {...p}/>;
 export const ItemTitle=(p:BodyProps)=><Copy type="item" heading {...p}/>;
 

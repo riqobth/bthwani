@@ -7,8 +7,8 @@ import {useDesignTheme,useDesignTypography} from '../theme/provider';
 import {onColor,radii,spacing} from '@bthwani/design-system';
 import type {StoreAppearance} from '@bthwani/api-client';
 
-export function StorefrontIdentity({name,subtitle,appearance,logoUri,logoAlt,shopping=false,featuredBackground=false}:{
- name:string;subtitle:string;appearance?:StoreAppearance;logoUri?:string;logoAlt?:string;shopping?:boolean;featuredBackground?:boolean;
+export function StorefrontIdentity({name,subtitle,appearance,logoUri,logoAlt,shopping=false,featuredBackground=false,pageTitle=false}:{
+ name:string;subtitle:string;appearance?:StoreAppearance;logoUri?:string;logoAlt?:string;shopping?:boolean;featuredBackground?:boolean;pageTitle?:boolean;
 }){
  const theme=useDesignTheme(),typography=useDesignTypography();
  const {width}=useWindowDimensions();
@@ -22,7 +22,7 @@ export function StorefrontIdentity({name,subtitle,appearance,logoUri,logoAlt,sho
     borderRadius:radii.medium,backgroundColor:appearance?.accent??theme.brand,alignItems:'center',justifyContent:'center'}}>
     <Feather name="shopping-bag" size={21} color={onColor(appearance?.accent??theme.brand)}/>
    </View>:null}
-  <Stack flex={1} gap="none"><Text accessibilityRole="header" numberOfLines={1} ellipsizeMode="tail"
+  <Stack flex={1} gap="none"><Text accessibilityRole="header" {...(pageTitle?{role:'heading' as const,'aria-level':1}:{})} numberOfLines={1} ellipsizeMode="tail"
    style={[typography('section'),{color:foreground}]}>{name}</Text>
    <Text numberOfLines={1} ellipsizeMode="tail" accessibilityLabel={subtitle} style={[typography('caption'),{color:foreground,opacity:0.88}]}>{subtitle}</Text></Stack>
  </Row>;
@@ -37,7 +37,7 @@ export function StorefrontHeader({name,subtitle,appearance,logoUri,logoAlt,cartC
  const [expandedCover,setExpandedCover]=useState(false);
  const back=<BrandIconAction label={backLabel} disabled={busy} onPress={onBack}
   icon={<Feather name="arrow-right" size={22} color={theme.onBrand}/>}/>;
- const title=<StorefrontIdentity name={name} subtitle={subtitle} appearance={appearance} logoUri={logoUri} logoAlt={logoAlt} shopping={shopping}
+ const title=<StorefrontIdentity pageTitle name={name} subtitle={subtitle} appearance={appearance} logoUri={logoUri} logoAlt={logoAlt} shopping={shopping}
   featuredBackground={shopping&&appearance?.template==='featured'}/>;
  const actions=<Row alignItems="center" gap="xxs">
   {!shopping?<BrandIconAction label="البحث في المنتجات" onPress={onSearch} icon={<Feather name="search" size={21} color={theme.onBrand}/>}/>:null}

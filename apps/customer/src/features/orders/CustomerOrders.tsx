@@ -2,7 +2,7 @@ import {useEffect,useState,type Dispatch,type SetStateAction} from 'react';
 import type { BasketReminderItem,CustomerOrderFilter, CustomerOrderPage,Session } from '@bthwani/api-client';
 import { parseIntegerInput, ServiceError, validCustomerOrderSearch } from '@bthwani/api-client';
 import Feather from '@expo/vector-icons/Feather';
-import { Banner, Body, Button, Card, EmptyState, Field, Row, SkeletonCard, Stack } from '@bthwani/ui/components';
+import { Banner, Body, Button, Card, EmptyState, Field, PageTitle, Row, SkeletonCard, Stack } from '@bthwani/ui/components';
 import { useDesignTheme } from '@bthwani/ui/theme';
 import type { Client,Send } from '@bthwani/ui/delivery-board';
 import {InquiryNotifications} from '@bthwani/ui/store-inquiry';
@@ -81,6 +81,7 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
  const page=current&&current!=='unavailable'?current:undefined;
  const next=page?.more?page.items.at(-1)?.id:undefined;
  return <Stack gap="md" testID="customer-order-history">
+  <PageTitle>طلباتي</PageTitle>
   <CustomerOrderTabs active="orders" savedCount={savedCartCount} disabled={busy}/>
   <OrderActionRecovery client={client} session={session} actions={actions} busy={busy||actions.busy} onReceipt={onReceipt}/>
   <InquiryNotifications client={client} session={session} busy={busy} onOpen={storeId=>router.replace({pathname:'/store/[id]',params:{id:String(storeId),inquiry:'1',from:'inquiry-history'}})}/>
