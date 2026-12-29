@@ -397,3 +397,7 @@ SELECT finance.captain_tip_context(sqlc.arg(subject)::uuid,sqlc.arg(kind)::text,
 -- name: GiveCustomerCaptainTip :one
 SELECT finance.give_captain_tip(sqlc.arg(subject)::uuid,sqlc.arg(kind)::text,sqlc.arg(target)::bigint,
  sqlc.arg(request_id)::uuid,sqlc.arg(amount)::bigint,sqlc.arg(currency)::text)::jsonb AS receipt;
+
+-- name: StoreSubscriptionBilling :one
+SELECT finance.store_subscription_billing(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.narg(before_id)::bigint)::jsonb AS billing;

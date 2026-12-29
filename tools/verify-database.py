@@ -467,6 +467,7 @@ def main():
             sql((ROOT / "backend/internal/modules/finance/testdata/provider_reconciliation_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/draft_orders_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/subscription_entitlements_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/finance/testdata/store_subscription_billing_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_location_freshness_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/vehicle_registry_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_shifts_verify.sql").read_text(), "refund_check")

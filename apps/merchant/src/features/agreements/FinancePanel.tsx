@@ -1,17 +1,19 @@
 import {formatMoney} from '@bthwani/api-client';
+import type {ReactNode} from 'react';
 import type {WalletBalance,MerchantAgreementVersion} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,MetricTile,Row,Stack,Title,SectionTitle} from '@bthwani/ui/components';
 import {AgreementPanel} from './AgreementPanel';
 
-export function FinancePanel({wallets,walletState,busy,onWallets,versions,onLoad,onConsent}:{
+export function FinancePanel({wallets,walletState,busy,onWallets,versions,onLoad,onConsent,children}:{
  wallets:WalletBalance[];walletState:'ready'|'unavailable';busy:boolean;onWallets:()=>void;
- versions:MerchantAgreementVersion[]|null;onLoad:()=>void;onConsent:(id:string)=>void;
+ versions:MerchantAgreementVersion[]|null;onLoad:()=>void;onConsent:(id:string)=>void;children?:ReactNode;
 }){
  return <Stack gap="lg">
   <Stack gap="xs">
    <Title>الاتفاقيات والمالية</Title>
    <Body color="muted">راجع محفظة حساب التاجر وشروط المتجر المحدد.</Body>
   </Stack>
+  {children}
   <Card padding="lg" gap="md">
    <Stack flexDirection="row" alignItems="center" gap="sm">
     <Stack flex={1} gap="xs">

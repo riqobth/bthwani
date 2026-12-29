@@ -2000,6 +2000,24 @@ func (q *Queries) SettleOrderByPolicy(ctx context.Context, arg SettleOrderByPoli
 	return entry_id, err
 }
 
+const storeSubscriptionBilling = `-- name: StoreSubscriptionBilling :one
+SELECT finance.store_subscription_billing($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS billing
+`
+
+type StoreSubscriptionBillingParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	BeforeID    pgtype.Int8
+}
+
+func (q *Queries) StoreSubscriptionBilling(ctx context.Context, arg StoreSubscriptionBillingParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeSubscriptionBilling, arg.Subject, arg.TargetStore, arg.BeforeID)
+	var billing []byte
+	err := row.Scan(&billing)
+	return billing, err
+}
+
 const suspendExpiredGraceSubscription = `-- name: SuspendExpiredGraceSubscription :one
 SELECT finance.suspend_expired_grace_subscription(
     $1::uuid,

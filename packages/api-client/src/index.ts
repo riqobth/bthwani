@@ -319,6 +319,7 @@ export {
 export type {
   SubscriptionInvoice,
   ServiceSubscription,
+  StoreSubscriptionBilling,
   CreateServiceSubscriptionInput,
 } from './domains/finance/service-subscriptions';
 

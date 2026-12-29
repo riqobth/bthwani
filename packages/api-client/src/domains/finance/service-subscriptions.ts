@@ -6,6 +6,7 @@ import type { Session } from "../identity/contracts";
 
 export type SubscriptionInvoice = components["schemas"]["SubscriptionInvoice"];
 export type ServiceSubscription = components["schemas"]["ServiceSubscription"];
+export type StoreSubscriptionBilling = components["schemas"]["StoreSubscriptionBilling"];
 
 export interface CreateServiceSubscriptionInput {
   requestId: string;
@@ -106,9 +107,48 @@ export function parseServiceSubscription(value: unknown): ServiceSubscription {
   return value as ServiceSubscription;
 }
 
+function parseStoreSubscriptionBilling(value: unknown, expectedStore: number): StoreSubscriptionBilling {
+  const date = (v: unknown) => typeof v === "string" && Number.isFinite(Date.parse(v));
+  if (!record(value) || !storeId(value.id) || value.storeId !== expectedStore ||
+    typeof value.planLabel !== "string" || typeof value.currency !== "string" ||
+    !currencyPattern.test(value.currency) || !Number.isSafeInteger(value.priceMinor) ||
+    (value.priceMinor as number) < 0 || typeof value.entitlementState !== "string" ||
+    !entitlementStates.has(value.entitlementState) || typeof value.entitlementActive !== "boolean" ||
+    (value.entitlementState === "active" && !value.entitlementActive) ||
+    (["suspended", "cancelled"].includes(value.entitlementState) && value.entitlementActive) ||
+    !Number.isInteger(value.gracePeriodDays) || (value.gracePeriodDays as number) < 1 ||
+    (value.gracePeriodDays as number) > 60 || !date(value.currentPeriodEnd) ||
+    (value.graceEndsAt !== null && !date(value.graceEndsAt)) ||
+    (value.entitlementState === "grace_period" && value.graceEndsAt === null)) {
+    throw new ServiceError(503);
+  }
+  const invoice = value.invoice;
+  if (invoice !== null && (!record(invoice) || !storeId(invoice.id) ||
+    !Number.isSafeInteger(invoice.amountMinor) || (invoice.amountMinor as number) < 0 ||
+    typeof invoice.currency !== "string" || !currencyPattern.test(invoice.currency) ||
+    typeof invoice.state !== "string" || !invoiceStates.has(invoice.state) || !date(invoice.dueAt))) {
+    throw new ServiceError(503);
+  }
+  return value as StoreSubscriptionBilling;
+}
+
 export function serviceSubscriptionOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
   return {
+    storeSubscriptionBilling: (s: Session, id: number, before?: number) =>
+      bounded(async (signal) => {
+        if (!storeId(id) || (before !== undefined && !storeId(before))) throw new ServiceError(400);
+        const r = await api.GET("/stores/{id}/service-subscriptions", {
+          signal, headers: headers(s), params: { path: { id }, query: { before } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!Array.isArray(r.data) || r.data.length > 30) throw new ServiceError(503);
+        const rows = r.data.map(value => parseStoreSubscriptionBilling(value, id));
+        if (rows.some((row, i) => (before !== undefined && row.id >= before) || (i > 0 && row.id >= (rows[i - 1]?.id ?? 0)))) {
+          throw new ServiceError(503);
+        }
+        return rows;
+      }),
     listServiceSubscriptions: (s: Session, limit = 30, before?: number) =>
       bounded(async (signal) => {
         if (!Number.isInteger(limit) || limit < 1 || limit > 100 || (before !== undefined && (!Number.isSafeInteger(before) || before < 1))) {

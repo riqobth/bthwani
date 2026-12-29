@@ -16,6 +16,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { FinancePanel } from '../agreements/FinancePanel';
 import { StoreAgreementReadiness } from '../agreements/StoreAgreementReadiness';
+import { StoreSubscriptionBillingPanel } from '../agreements/StoreSubscriptionBillingPanel';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
 import type { CatalogStockRequest } from '../catalog/catalog-list';
 import { CatalogPanel } from '../catalog/CatalogPanel';
@@ -348,7 +349,15 @@ export function MerchantWorkspaceSections({
      versions={agreements?.storeId === selected.id ? agreements.versions : null}
      onLoad={onLoadAgreements}
      onConsent={onConsentAgreement}
+    >
+    <StoreSubscriptionBillingPanel
+     key={`subscription-billing-${selected.id}`}
+     client={client}
+     session={session}
+     storeId={selected.id}
+     active={section === 'finance' && !logoutPending}
     />
+    </FinancePanel>
    </SectionContent>
    <SectionContent active={section === 'staff'}>
     <StoreStaffPanel
