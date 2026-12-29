@@ -2,6 +2,7 @@ package merchants
 
 import (
 	"encoding/json"
+	"math"
 	"net/http"
 	"strconv"
 
@@ -61,12 +62,12 @@ func (a Merchants) SaveStorePreparationEstimate(w http.ResponseWriter, r *http.R
 	expected, revOK := preparationRevision(revision)
 	var minutes pgtype.Int4
 	if fields["minutes"] != nil {
-		value, valid := httpapi.ParseStrictInt64(fields["minutes"], 1, 2147483647)
+		value, valid := httpapi.ParseStrictInt32(fields["minutes"], 1, math.MaxInt32)
 		if !valid {
 			httpapi.WriteError(w, 400)
 			return
 		}
-		minutes = pgtype.Int4{Int32: int32(value), Valid: true}
+		minutes = pgtype.Int4{Int32: value, Valid: true}
 	}
 	if !ok || !keyOK || !revOK || expected >= 9007199254740991 {
 		httpapi.WriteError(w, 400)
