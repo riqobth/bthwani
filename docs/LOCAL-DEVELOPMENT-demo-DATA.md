@@ -24,6 +24,13 @@ Use the owning domain operations for business changes, including publication, co
 
 Ordinary restarts preserve data, user edits, revoked consent and completed operations. Repeated initialization must not duplicate records or overwrite edits. Detect conflicts and expose partial failures with a safe retry path. The local profile records successful initialization. Later starts leave the market alone, even when the seed source changes. A scoped reset recreates it from the current source. Additional scenarios are explicit and bounded. Automated market activity is optional and must not alter the daily market unexpectedly.
 
+The fresh market publishes a synthetic manager invitation policy with a one-hour
+invitation limit and a one-day access limit. A recipient shares their own
+invitation code from Merchant, and the owner can invite and revoke access.
+Use `./dev live up all --staff-policy-demo` to initialize the policy in an
+existing market without overwriting a later Operator decision. Market replay
+preserves subsequent policy versions and staff decisions.
+
 The fresh daily market includes a measured offer and an active seven-day
 synthetic campaign in the bakery Store for the newest and discounted collections.
 The bakery Store inquiry includes a synthetic product photo and a recorded video reply.

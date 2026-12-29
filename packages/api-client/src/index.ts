@@ -1,3 +1,5 @@
+import {staffInvitationOperations} from './domains/identity/staff-invitations';
+export type {StaffRole,StaffInvitation,StaffPolicy,StaffWorkspace,StaffInviteInput,StaffRevokeInput,StaffDecisionInput,StaffPolicyInput} from './domains/identity/staff-invitations';
 import {lotExpiryOperations} from './domains/inventory/lot-expiry';
 export type {LotExpiryPreference,LotExpiryAlert,LotExpiryAlertPage} from './domains/inventory/lot-expiry';
 import {deliveryTrackingOperations} from './domains/commerce/delivery-tracking';
@@ -136,7 +138,7 @@ import { ordersOperations } from "./domains/commerce/orders";
 import { promotionsOperations } from "./domains/promotions/promotions";
 import { marketingOperations } from "./domains/promotions/marketing";
 import { storeReviewOperations } from "./domains/discovery/store-reviews";
-import { storeStaffOperations } from "./domains/identity/store-staff";
+
 import { supportOperations } from "./domains/support/support";
 import {supportResponsibilityOperations} from "./domains/support/responsibility";
 export type {SupportResponsibilityEvidence,SupportResponsibilityReview,SupportResponsibilityPage,SupportResponsibilityCommand,SupportResponsibilityQueue,ResponsibilityProposal} from "./domains/support/responsibility";
@@ -244,7 +246,7 @@ export function productClient(
     ...captainAppealOperations(context),
     ...smartCollectionOperations(context),
     ...storeReviewOperations(context),
-    ...storeStaffOperations(context),
+    ...staffInvitationOperations(context),
     ...checkoutOperations(context),
     ...deliveryStudyOperations(context),
     ...variableOfferOperations(context),

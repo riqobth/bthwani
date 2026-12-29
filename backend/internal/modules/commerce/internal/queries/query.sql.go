@@ -79,6 +79,22 @@ func (q *Queries) BindReviewedDraft(ctx context.Context, arg BindReviewedDraftPa
 	return result, err
 }
 
+const canReadStoreOrders = `-- name: CanReadStoreOrders :one
+SELECT (commerce.store_order_projection_subject($1::uuid,$2::bigint) IS NOT NULL)::boolean AS allowed
+`
+
+type CanReadStoreOrdersParams struct {
+	Subject pgtype.UUID
+	StoreID int64
+}
+
+func (q *Queries) CanReadStoreOrders(ctx context.Context, arg CanReadStoreOrdersParams) (bool, error) {
+	row := q.db.QueryRow(ctx, canReadStoreOrders, arg.Subject, arg.StoreID)
+	var allowed bool
+	err := row.Scan(&allowed)
+	return allowed, err
+}
+
 const cancelCustomerOrder = `-- name: CancelCustomerOrder :one
 SELECT commerce.cancel_customer_order($1::uuid, $2::bigint,
  $3::bigint)::bigint AS revision
@@ -1345,18 +1361,33 @@ func (q *Queries) ReadStoreCustodyReturn(ctx context.Context, arg ReadStoreCusto
 }
 
 const readStoreOrders = `-- name: ReadStoreOrders :many
-WITH page AS MATERIALIZED (
-    SELECT commerce.store_order_page_ids($3::uuid,$5::bigint,
+WITH scope AS MATERIALIZED (
+    SELECT commerce.store_order_projection_subject($1::uuid,$5::bigint) AS subject
+), page AS MATERIALIZED (
+    SELECT commerce.store_order_page_ids((SELECT subject FROM scope),$5::bigint,
            $6::text,$7::bigint)::bigint[] AS order_ids
     WHERE $6::text<>''
 )
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, coalesce(o.delivery_status, '')::text AS delivery_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
-       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
-       CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items,
+       coalesce(CASE WHEN (SELECT subject FROM scope)=$1::uuid
+                     THEN o.delivery_address END,'')::text AS delivery_address,
+       coalesce(CASE WHEN (SELECT subject FROM scope)=$1::uuid
+                     THEN o.recipient_name END,'')::text AS recipient_name,
+       o.delivery_source, o.pickup_location,
+       CASE WHEN (SELECT subject FROM scope)=$1::uuid
+            THEN o.assigned_vehicle END::jsonb AS assigned_vehicle,
+       CASE WHEN $2::boolean
+             AND (SELECT subject FROM scope)=$1::uuid
+            THEN o.after_delivery_review END::jsonb AS after_delivery_review,
+       CASE WHEN $3::boolean
+             AND (SELECT subject FROM scope)=$1::uuid
+            THEN o.returned_items END::jsonb AS returned_items,
        o.item_removal_pending::boolean AS item_removal_pending,
-       promotions.order_redemption_for_store(o.provider_subject, o.store_id, o.id)::jsonb AS applied_coupon,
-       finance.order_tender_for_party(o.provider_subject,o.id,o.store_id)::jsonb AS payment_split,
+       CASE WHEN (SELECT subject FROM scope)=$1::uuid
+            THEN promotions.order_redemption_for_store(o.provider_subject,o.store_id,o.id) END::jsonb AS applied_coupon,
+       CASE WHEN (SELECT subject FROM scope)=$1::uuid
+            THEN finance.order_tender_for_party(o.provider_subject,o.id,o.store_id) END::jsonb AS payment_split,
        commerce.store_order_acceptance_ready(o.provider_subject,o.store_id,o.id)::boolean AS acceptance_ready, lines.items
 FROM commerce.store_orders o
 CROSS JOIN LATERAL (
@@ -1367,7 +1398,7 @@ CROSS JOIN LATERAL (
     FROM commerce.store_order_items
     WHERE provider_subject = o.provider_subject AND order_id = o.id AND store_id = o.store_id
 ) lines
-WHERE o.provider_subject = $3::uuid
+WHERE o.provider_subject = (SELECT subject FROM scope)
   AND ($4::bigint IS NULL OR o.id = $4::bigint)
   AND o.store_id = $5::bigint
   AND ($6::text='' OR o.id=ANY(coalesce((SELECT order_ids FROM page),'{}'::bigint[])))
@@ -1375,9 +1406,9 @@ ORDER BY o.id
 `
 
 type ReadStoreOrdersParams struct {
+	ProviderSubject pgtype.UUID
 	IncludeReview   bool
 	IncludeReturns  bool
-	ProviderSubject pgtype.UUID
 	OrderID         pgtype.Int8
 	StoreID         int64
 	PageState       string
@@ -1396,8 +1427,8 @@ type ReadStoreOrdersRow struct {
 	DeliveryServiceAreaID   pgtype.Int8
 	DeliveryCityName        pgtype.Text
 	DeliveryServiceAreaName pgtype.Text
-	DeliveryAddress         pgtype.Text
-	RecipientName           pgtype.Text
+	DeliveryAddress         string
+	RecipientName           string
 	DeliverySource          pgtype.Text
 	PickupLocation          []byte
 	AssignedVehicle         []byte
@@ -1412,9 +1443,9 @@ type ReadStoreOrdersRow struct {
 
 func (q *Queries) ReadStoreOrders(ctx context.Context, arg ReadStoreOrdersParams) ([]ReadStoreOrdersRow, error) {
 	rows, err := q.db.Query(ctx, readStoreOrders,
+		arg.ProviderSubject,
 		arg.IncludeReview,
 		arg.IncludeReturns,
-		arg.ProviderSubject,
 		arg.OrderID,
 		arg.StoreID,
 		arg.PageState,
@@ -1814,7 +1845,7 @@ func (q *Queries) StoreConversations(ctx context.Context, arg StoreConversations
 }
 
 const storeOrderActivity = `-- name: StoreOrderActivity :one
-SELECT commerce.store_order_activity($1::uuid,$2::bigint)::jsonb AS activity
+SELECT commerce.store_order_activity(commerce.store_order_projection_subject($1::uuid,$2::bigint),$2::bigint)::jsonb AS activity
 `
 
 type StoreOrderActivityParams struct {
@@ -1830,7 +1861,7 @@ func (q *Queries) StoreOrderActivity(ctx context.Context, arg StoreOrderActivity
 }
 
 const storeOrderAttention = `-- name: StoreOrderAttention :one
-SELECT commerce.store_order_attention($1::uuid,$2::bigint)::jsonb AS attention
+SELECT commerce.store_order_attention(commerce.store_order_projection_subject($1::uuid,$2::bigint),$2::bigint)::jsonb AS attention
 `
 
 type StoreOrderAttentionParams struct {
@@ -1846,6 +1877,7 @@ func (q *Queries) StoreOrderAttention(ctx context.Context, arg StoreOrderAttenti
 }
 
 const storeOrderSummary = `-- name: StoreOrderSummary :one
+WITH scope AS MATERIALIZED (SELECT commerce.store_order_projection_subject($2::uuid,$1::bigint) AS subject)
 SELECT jsonb_build_object('storeId',a.store_id,'asOf',statement_timestamp(),
  'pending',counts.pending,'accepted',counts.accepted,'ready',counts.ready)::jsonb AS summary
 FROM merchants.owner_availability a
@@ -1857,16 +1889,16 @@ CROSS JOIN LATERAL (
  WHERE o.provider_subject=a.provider_subject AND o.store_id=a.store_id
   AND o.status IN ('pending','accepted','ready')
 ) counts
-WHERE a.provider_subject=$1::uuid AND a.store_id=$2::bigint
+WHERE a.provider_subject=(SELECT subject FROM scope) AND a.store_id=$1::bigint
 `
 
 type StoreOrderSummaryParams struct {
-	ProviderSubject pgtype.UUID
 	StoreID         int64
+	ProviderSubject pgtype.UUID
 }
 
 func (q *Queries) StoreOrderSummary(ctx context.Context, arg StoreOrderSummaryParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, storeOrderSummary, arg.ProviderSubject, arg.StoreID)
+	row := q.db.QueryRow(ctx, storeOrderSummary, arg.StoreID, arg.ProviderSubject)
 	var summary []byte
 	err := row.Scan(&summary)
 	return summary, err

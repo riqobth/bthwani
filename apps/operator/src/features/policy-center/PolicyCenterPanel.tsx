@@ -9,6 +9,7 @@ import {formatProductDateTime} from '@bthwani/ui/shared/product-date-time';
 import {operatorDestination} from '../../ui/operator-destination';
 import {OperatorIcon} from '../../ui/OperatorIcon';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
+import {StoreStaffPolicySummary} from '../merchants/StoreStaffPolicyPanel';
 import {ParcelPolicySummary} from '../logistics/ParcelPolicySummary';
 import {OrderAttentionPolicySummary} from '../orders/OrderAttentionPolicyPanel';
 import {cancellationScopeDescription, OrderCancellationPolicySummary} from '../orders/OrderCancellationPolicyPanel';
@@ -155,6 +156,20 @@ function OrderCancellationReference({client,session,refresh,onUnauthorized,onFor
   </Card>;
 }
 
+function StoreStaffReference({client,session,refresh,onUnauthorized,onForbidden}:Props&{refresh:number}){
+  const {handle}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
+  const read=useMemo(()=>()=>client.operatorStoreStaffPolicy(session),[client,session]);
+  const result=usePolicyReadback(read,refresh,handle);
+  return <Card title="سياسة دعوات موظفي المتاجر" extra={<Tag>المتاجر</Tag>}>
+    <Space orientation="vertical" size="middle">
+      {result.state!=='ready'?<ReadState state={result.state}/>:<>
+        <StoreStaffPolicySummary policy={result.value}/>
+        <OwnerLink to={operatorDestination('stores',undefined,undefined,undefined,'staff-policy')}>فتح إدارة سياسة الدعوات</OwnerLink>
+      </>}
+    </Space>
+  </Card>;
+}
+
 function DeliveryThresholdReference({client,session,refresh,onUnauthorized,onForbidden}:Props&{refresh:number}){
   const {handle}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
   const read=useMemo(()=>()=>client.operatorDeliveryThresholdPolicy(session),[client,session]);
@@ -279,6 +294,7 @@ export function PolicyCenterPanel(props: Props) {
       <Col xs={24} xl={12}><CommissionReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><ParcelReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><OrderAttentionReference {...props} refresh={refresh}/></Col>
+      <Col xs={24} xl={12}><StoreStaffReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><DeliveryThresholdReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><OrderCancellationReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><CaptainPayReference {...props} refresh={refresh}/></Col>

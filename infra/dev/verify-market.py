@@ -62,7 +62,9 @@ def main():
             for role, subject in subjects.items():
                 delivery = delivery.replace("@" + role, str(subject))
             market = (ROOT / "infra/dev/demo/market.sql").read_text()
+            staff_policy = (ROOT / "infra/dev/demo/staff-policy.sql").read_text()
             sql(delivery)
+            sql(staff_policy)
             sql(market)
             def snapshot():
                 return json.loads(sql("""SELECT json_build_object(
@@ -145,6 +147,10 @@ def main():
               FROM commerce.order_cancellation_policy_head h JOIN commerce.order_cancellation_policies p
                 ON p.version=h.version WHERE h.singleton;""") != "t":
                 raise AssertionError("Synthetic order cancellation policy missing")
+            if sql("""SELECT version=1 AND roles=ARRAY['manager']::text[]
+              AND maximum_invitation_seconds=3600 AND maximum_access_seconds=86400
+              FROM identity.staff_policies ORDER BY version DESC LIMIT 1;""") != "t":
+                raise AssertionError("Synthetic staff policy missing")
             operator = subjects["operator"]
             customer = subjects["customer"]
             sql(f"""DO $$ DECLARE v bigint; receipt jsonb; BEGIN
@@ -176,6 +182,13 @@ def main():
                 OR commerce.publish_cancellation_policy('{operator}',
                   '00000000-0000-4000-8000-00000000d00d',v,true,true,true,false) IS DISTINCT FROM '409'::jsonb
               THEN RAISE EXCEPTION 'Order cancellation policy edit or replay failed'; END IF;
+            END $$;""")
+            sql(f"""DO $$ DECLARE r jsonb; BEGIN
+              r:=identity.staff_request('{operator}','publish',NULL,NULL,jsonb_build_object(
+                'requestId','00000000-0000-4000-8000-00000000d017','expectedVersion',1,
+                'roles','[]'::jsonb,'maximumInvitationSeconds',0,'maximumAccessSeconds',0));
+              IF (r->>'version')::bigint IS DISTINCT FROM 2 THEN
+                RAISE EXCEPTION 'Staff policy edit failed'; END IF;
             END $$;""")
             before = snapshot()
             balance = sql("""SELECT coalesce(sum(balance_minor),0) FROM finance.accounts
@@ -366,6 +379,7 @@ def main():
             intake = (ROOT / "infra/dev/demo/store-order-intake.sql").read_text().replace("@operator", str(operator))
             sql(intake)
             sql(delivery)
+            sql(staff_policy)
             sql(market)
             sql(intake)
             if sql("""SELECT NOT accepting_orders FROM merchants.published_stores
@@ -412,6 +426,9 @@ def main():
               AND (SELECT count(*) FROM commerce.order_cancellation_decisions d WHERE d.order_id=o.id)=1
               FROM commerce.orders o WHERE request_id='00000000-0000-4000-8000-00000000d00e';""") != "t":
                 raise AssertionError("Market replay changed the cancellation decision")
+            if sql("""SELECT version=2 AND cardinality(roles)=0
+              FROM identity.staff_policies ORDER BY version DESC LIMIT 1;""") != "t":
+                raise AssertionError("Market replay overwrote staff policy")
             if sql("""SELECT p.reminder_seconds=400 AND p.accept_escalation_seconds=1000
               AND p.pickup_escalation_seconds=4000 AND
                 (SELECT count(*) FROM commerce.order_attention_policies)=2
@@ -450,6 +467,7 @@ def main():
               IF merchants.change_store_business_link('{merchant}',s,NULL,'unlink',r,gen_random_uuid())<=r THEN
                 RAISE EXCEPTION 'Business unlink failed'; END IF;
             END $$;""")
+            sql(staff_policy)
             sql(market)
             if sql("""SELECT count(*) FROM merchants.store_business_members WHERE store_id=
               (SELECT store_id FROM merchants.store_drafts WHERE original_name='مخبز التجربة');""") != "0":

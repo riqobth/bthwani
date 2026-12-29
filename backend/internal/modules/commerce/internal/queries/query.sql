@@ -68,18 +68,33 @@ SELECT commerce.cancel_customer_order(sqlc.arg(subject)::uuid, sqlc.arg(target_o
  sqlc.arg(expected)::bigint)::bigint AS revision;
 
 -- name: ReadStoreOrders :many
-WITH page AS MATERIALIZED (
-    SELECT commerce.store_order_page_ids(sqlc.arg(provider_subject)::uuid,sqlc.arg(store_id)::bigint,
+WITH scope AS MATERIALIZED (
+    SELECT commerce.store_order_projection_subject(sqlc.arg(provider_subject)::uuid,sqlc.arg(store_id)::bigint) AS subject
+), page AS MATERIALIZED (
+    SELECT commerce.store_order_page_ids((SELECT subject FROM scope),sqlc.arg(store_id)::bigint,
            sqlc.arg(page_state)::text,sqlc.narg(before_id)::bigint)::bigint[] AS order_ids
     WHERE sqlc.arg(page_state)::text<>''
 )
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, coalesce(o.delivery_status, '')::text AS delivery_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
-       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN sqlc.arg(include_review)::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
-       CASE WHEN sqlc.arg(include_returns)::boolean THEN o.returned_items END::jsonb AS returned_items,
+       coalesce(CASE WHEN (SELECT subject FROM scope)=sqlc.arg(provider_subject)::uuid
+                     THEN o.delivery_address END,'')::text AS delivery_address,
+       coalesce(CASE WHEN (SELECT subject FROM scope)=sqlc.arg(provider_subject)::uuid
+                     THEN o.recipient_name END,'')::text AS recipient_name,
+       o.delivery_source, o.pickup_location,
+       CASE WHEN (SELECT subject FROM scope)=sqlc.arg(provider_subject)::uuid
+            THEN o.assigned_vehicle END::jsonb AS assigned_vehicle,
+       CASE WHEN sqlc.arg(include_review)::boolean
+             AND (SELECT subject FROM scope)=sqlc.arg(provider_subject)::uuid
+            THEN o.after_delivery_review END::jsonb AS after_delivery_review,
+       CASE WHEN sqlc.arg(include_returns)::boolean
+             AND (SELECT subject FROM scope)=sqlc.arg(provider_subject)::uuid
+            THEN o.returned_items END::jsonb AS returned_items,
        o.item_removal_pending::boolean AS item_removal_pending,
-       promotions.order_redemption_for_store(o.provider_subject, o.store_id, o.id)::jsonb AS applied_coupon,
-       finance.order_tender_for_party(o.provider_subject,o.id,o.store_id)::jsonb AS payment_split,
+       CASE WHEN (SELECT subject FROM scope)=sqlc.arg(provider_subject)::uuid
+            THEN promotions.order_redemption_for_store(o.provider_subject,o.store_id,o.id) END::jsonb AS applied_coupon,
+       CASE WHEN (SELECT subject FROM scope)=sqlc.arg(provider_subject)::uuid
+            THEN finance.order_tender_for_party(o.provider_subject,o.id,o.store_id) END::jsonb AS payment_split,
        commerce.store_order_acceptance_ready(o.provider_subject,o.store_id,o.id)::boolean AS acceptance_ready, lines.items
 FROM commerce.store_orders o
 CROSS JOIN LATERAL (
@@ -90,7 +105,7 @@ CROSS JOIN LATERAL (
     FROM commerce.store_order_items
     WHERE provider_subject = o.provider_subject AND order_id = o.id AND store_id = o.store_id
 ) lines
-WHERE o.provider_subject = sqlc.arg(provider_subject)::uuid
+WHERE o.provider_subject = (SELECT subject FROM scope)
   AND (sqlc.narg(order_id)::bigint IS NULL OR o.id = sqlc.narg(order_id)::bigint)
   AND o.store_id = sqlc.arg(store_id)::bigint
   AND (sqlc.arg(page_state)::text='' OR o.id=ANY(coalesce((SELECT order_ids FROM page),'{}'::bigint[])))
@@ -180,7 +195,7 @@ SELECT commerce.read_order_document(sqlc.arg(subject)::uuid,sqlc.arg(target_orde
  sqlc.narg(target_store)::bigint,sqlc.arg(target_message)::bigint)::jsonb AS result;
 
 -- name: StoreOrderActivity :one
-SELECT commerce.store_order_activity(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint)::jsonb AS activity;
+SELECT commerce.store_order_activity(commerce.store_order_projection_subject(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint),sqlc.arg(store_id)::bigint)::jsonb AS activity;
 
 -- name: StorePerformance :one
 SELECT commerce.store_performance(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,sqlc.arg(window_days)::integer)::jsonb AS performance;
@@ -220,9 +235,10 @@ FROM commerce.operator_order_monitor o WHERE o.id=sqlc.arg(order_id)::bigint;
 SELECT commerce.customer_order_qualification(sqlc.arg(subject)::uuid)::jsonb AS result;
 
 -- name: StoreOrderAttention :one
-SELECT commerce.store_order_attention(sqlc.arg(provider_subject)::uuid,sqlc.arg(store_id)::bigint)::jsonb AS attention;
+SELECT commerce.store_order_attention(commerce.store_order_projection_subject(sqlc.arg(provider_subject)::uuid,sqlc.arg(store_id)::bigint),sqlc.arg(store_id)::bigint)::jsonb AS attention;
 
 -- name: StoreOrderSummary :one
+WITH scope AS MATERIALIZED (SELECT commerce.store_order_projection_subject(sqlc.arg(provider_subject)::uuid,sqlc.arg(store_id)::bigint) AS subject)
 SELECT jsonb_build_object('storeId',a.store_id,'asOf',statement_timestamp(),
  'pending',counts.pending,'accepted',counts.accepted,'ready',counts.ready)::jsonb AS summary
 FROM merchants.owner_availability a
@@ -234,7 +250,7 @@ CROSS JOIN LATERAL (
  WHERE o.provider_subject=a.provider_subject AND o.store_id=a.store_id
   AND o.status IN ('pending','accepted','ready')
 ) counts
-WHERE a.provider_subject=sqlc.arg(provider_subject)::uuid AND a.store_id=sqlc.arg(store_id)::bigint;
+WHERE a.provider_subject=(SELECT subject FROM scope) AND a.store_id=sqlc.arg(store_id)::bigint;
 
 -- name: CreateMeasuredPickupOrder :one
 SELECT commerce.create_measured_pickup_order(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
@@ -412,3 +428,6 @@ SELECT commerce.change_delivery_tracking(sqlc.arg(subject)::uuid,sqlc.arg(target
 
 -- name: ReadPublicDeliveryTracking :one
 SELECT commerce.public_delivery_tracking(sqlc.arg(hash)::text)::jsonb;
+
+-- name: CanReadStoreOrders :one
+SELECT (commerce.store_order_projection_subject(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint) IS NOT NULL)::boolean AS allowed;

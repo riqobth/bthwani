@@ -1,10 +1,15 @@
+-- name: CatalogOperationalAccess :one
+SELECT (catalog.operational_store_actor(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint) IS NOT NULL)::boolean AS allowed;
+
 -- name: ListOwnerItems :many
 SELECT id, store_id, coalesce(title,'')::text AS title, unit, price_minor, currency, stock_qty, available, revision, variant_id
-FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 ORDER BY id;
+FROM catalog.operational_items WHERE provider_subject=sqlc.arg(subject)::uuid AND store_id=sqlc.arg(store_id)::bigint
+ AND catalog.operational_store_actor(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint) IS NOT NULL ORDER BY id;
 
 -- name: GetOwnerItem :one
 SELECT id, store_id, coalesce(title,'')::text AS title, unit, price_minor, currency, stock_qty, available, revision, variant_id
-FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 AND id = $3;
+FROM catalog.operational_items WHERE provider_subject=sqlc.arg(subject)::uuid AND store_id=sqlc.arg(store_id)::bigint AND id=sqlc.arg(item_id)::bigint
+ AND catalog.operational_store_actor(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint) IS NOT NULL;
 
 -- name: UpdateCatalogItem :one
 SELECT catalog.update_item(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,

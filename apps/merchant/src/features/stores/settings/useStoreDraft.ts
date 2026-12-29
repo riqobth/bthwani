@@ -20,6 +20,7 @@ type Options = {
  setError: (message: string) => void;
  setQuery: (query: string) => void;
  setStores: (stores: Store[]) => void;
+ listWorkspaces:(session:Session)=>Promise<Store[]>;
  clearData: () => void;
  captureSelection: () => () => boolean;
  explain: (error: unknown) => string;
@@ -39,6 +40,7 @@ export function useStoreDraft({
  setError,
  setQuery,
  setStores,
+ listWorkspaces,
  clearData,
  captureSelection,
  explain,
@@ -88,7 +90,7 @@ export function useStoreDraft({
    setPreferredStore(saved.id);
    setPending(null);
    setDraftName('');
-   const current = await client.list(session);
+   const current = await listWorkspaces(session);
    if (!currentScope()) return;
    setStores(current);
    if (!current.some(row => row.id === saved.id)) throw new ServiceError(404);
@@ -116,7 +118,7 @@ export function useStoreDraft({
   } finally {
    if (currentScope()) setBusy(false);
   }
- }, [client, session, busy, logoutPending, canCreate, pending, draftName, setBusy, setError, clearData, captureSelection, setQuery, setPending, setPreferredStore, setStores, explain, applyWorkspace]);
+ }, [client, session, busy, logoutPending, canCreate, pending, draftName, setBusy, setError, clearData, captureSelection, setQuery, setPending, setPreferredStore, setStores, listWorkspaces, explain, applyWorkspace]);
 
  return {
   draftName,

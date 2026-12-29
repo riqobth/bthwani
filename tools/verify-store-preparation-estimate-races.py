@@ -107,8 +107,11 @@ def verify(sql, database):
                 raise RuntimeError("Same-Person checkout captured a later estimate")
 
             revoke = pool.submit(query, "SET application_name='estimate-revoke-holder'; BEGIN; "
-                                 "UPDATE identity.store_staff_grants SET revoked_at=clock_timestamp() "
-                                 "WHERE person_id=929004 AND store_id=929002; SELECT pg_sleep(1.5); COMMIT;")
+                                 f"SELECT identity.staff_request({owner},'revoke',929002,"
+                                 "(SELECT id FROM identity.staff_invitations WHERE store_id=929002 "
+                                 "AND person_id=929004 AND decision='accepted'),"
+                                 f"jsonb_build_object('requestId',{key(929095)}::uuid,'expectedRevision',2)); "
+                                 "SELECT pg_sleep(1.5); COMMIT;")
             wait_for(sleeping("estimate-revoke-holder"), revoke, "Revocation did not hold the manager grant")
             writer = pool.submit(query, "SET application_name='estimate-revoked-writer'; SET ROLE scope_runtime; "
                                  + save(manager, key(929096), 3, 40))

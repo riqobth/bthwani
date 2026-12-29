@@ -49,9 +49,37 @@ INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
  ('00000000-0000-4000-8000-000000929004',929004),
  ('00000000-0000-4000-8000-000000929005',929005),
  ('00000000-0000-4000-8000-000000929006',929006);
-INSERT INTO identity.store_staff_grants(store_id,person_id,role,granted_by) VALUES
- (929002,929004,'manager',929002),(929002,929005,'orders',929002),(929002,929006,'catalog',929002);
+
 SET session_replication_role=origin;
+
+-- Issue and accept finite grants through the same commands used by the API.
+DO $staff$
+DECLARE owner_subject uuid:='00000000-0000-4000-8000-000000929002';
+ operator_subject uuid:='00000000-0000-4000-8000-000000929003';
+ person bigint; recipient uuid; code uuid; invitation uuid; result jsonb; policy jsonb;
+BEGIN
+ policy:=identity.staff_read(operator_subject,'operator-policy',NULL);
+ IF (policy->>'version')::bigint=0 THEN
+  result:=identity.staff_request(operator_subject,'publish',NULL,NULL,jsonb_build_object(
+   'requestId',gen_random_uuid(),'expectedVersion',0,'roles',jsonb_build_array('manager','orders','catalog'),
+   'maximumInvitationSeconds',600,'maximumAccessSeconds',3600));
+  IF result->>'version'<>'1' THEN RAISE EXCEPTION 'Staff policy fixture failed: %',result; END IF;
+ END IF;
+ FOR person IN 929004..929006 LOOP
+  recipient:=('00000000-0000-4000-8000-000000'||person)::uuid;
+  code:=(identity.staff_read(recipient,'code',NULL)->>'code')::uuid;
+  invitation:=('00000000-0000-4000-8000-000000'||(person+30))::uuid;
+  result:=identity.staff_request(owner_subject,'issue',929002,NULL,jsonb_build_object(
+   'requestId',invitation,'recipientCode',code,'role',CASE person WHEN 929004 THEN 'manager' WHEN 929005 THEN 'orders' ELSE 'catalog' END,
+   'invitationSeconds',600,'accessSeconds',3600));
+  IF result->>'status'<>'pending' THEN RAISE EXCEPTION 'Staff issue fixture failed: %',result; END IF;
+  result:=identity.staff_request(recipient,'decide',NULL,invitation,jsonb_build_object(
+   'requestId',gen_random_uuid(),'expectedRevision',1,'accept',true));
+  IF result->>'status'<>'accepted' THEN RAISE EXCEPTION 'Staff accept fixture failed: %',result; END IF;
+ END LOOP;
+END;
+$staff$;
+
 
 DO $test$
 DECLARE owner_subject uuid:='00000000-0000-4000-8000-000000929002';
@@ -94,7 +122,8 @@ BEGIN
   OR commerce.create_order_with_tender(customer,929002,order_key,ARRAY[929002::bigint],ARRAY[1],
     'delivery',929002,'Address','Recipient','store',NULL,NULL,NULL,'wallet',false)<>old_order
  THEN RAISE EXCEPTION 'Snapshot or historical request replay changed'; END IF;
- UPDATE identity.store_staff_grants SET revoked_at=now() WHERE store_id=929002 AND person_id=929004;
+ PERFORM identity.staff_request(owner_subject,'revoke',929002,'00000000-0000-4000-8000-000000929034',
+  jsonb_build_object('requestId',gen_random_uuid(),'expectedRevision',2));
  IF merchants.save_store_preparation_estimate(manager,929002,request3,2,30) <> '404'::jsonb
  THEN RAISE EXCEPTION 'Revoked manager retained access'; END IF;
  BEGIN

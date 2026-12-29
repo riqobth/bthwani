@@ -32,6 +32,9 @@ import { useStoreDraft, type DraftIntent } from '../stores/settings/useStoreDraf
 import { useStoreOperations, type ProfileEdit } from '../stores/useStoreOperations';
 import { MerchantAccountModals } from './MerchantAccountModals';
 import { MerchantHeader } from './MerchantHeader';
+import { StaffWorkspace } from '../staff/StaffWorkspace';
+import {readWorkspaceAccess,type WorkspaceAccess} from '../staff/workspace-access';
+import { StoreInvitationInbox } from '../staff/StoreInvitationInbox';
 import { MerchantWorkspaceSections } from './MerchantWorkspaceSections';
 import type { StoreSettingsSection } from './StoreSettingsNavigation';
 import { useStoreOrderSummary } from './useStoreOrderSummary';
@@ -128,6 +131,18 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
   return () => {live = false; setPersonalAccent(null);};
  }, [client, session, setPersonalAccent]);
 
+ const accessRef=useRef(new Map<number,WorkspaceAccess>());
+ const [access,setAccess]=useState(new Map<number,WorkspaceAccess>());
+ const listWorkspaces=useCallback(async(s:Session):Promise<Store[]>=>{
+  if(!client)return [];
+  try{await client.me(s);}catch(e){if(e instanceof ServiceError&&e.status===404){
+   accessRef.current=new Map();setAccess(new Map());return [];
+  }throw e;}
+  const rows=await client.storeWorkspaces(s);
+  const {access:next,stores}=readWorkspaceAccess(rows);
+  accessRef.current=next;setAccess(next);
+  return stores;
+ },[client]);
  const [stores, setStores] = useState<Store[]>([]);
  const [account, setAccount] = useState<AccountState>(undefined);
  const [selected, setSelected] = useState<Store | null>(null);
@@ -194,7 +209,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
   setSelected, setStores, setActiveServiceAreas, setVerifiedAvailability: availabilityOps.setVerifiedAvailability,
   invalidateAvailability: availabilityOps.invalidateAvailability, clearCatalogAccess, clearData, explain,
  });
- const orderSummary = useStoreOrderSummary(client, session, selected?.id, !logoutPending,
+ const orderSummary = useStoreOrderSummary(client, session, selected?.id, !logoutPending && !!selected && access.get(selected.id)==='owner',
   isCurrentStoreScope, error => {if (isCurrentStoreScope()) setError(explain(error));});
  const orderOps = useMerchantOrders({
   client, session, selected, busy, logoutPending, isCurrentScope: isCurrentStoreScope, setBusy, setError, setNotice,
@@ -218,7 +233,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  }
  function clearData() {setStores([]); clearSelection();}
  function clearSession() {
-  autoSelected.current = null; preferredStore.current = null; setPersonalOpen(false); setPersonalSaving(false);
+  autoSelected.current = null; preferredStore.current = null; accessRef.current=new Map();setAccess(new Map());setPersonalOpen(false); setPersonalSaving(false);
   setSecurityOpen(false); setWalletScope(undefined); setAccount(undefined);
   draftOps.clearDraft(); remember(null); setSession(null); finance.clearWallets();
   clearData(); setQuery(''); setLogoutPending(false); setBusy(false);
@@ -235,6 +250,9 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
 
  function applyWorkspace(workspace: Awaited<ReturnType<typeof readStoreWorkspace>>, savedEdit: ProfileEdit | null = null) {
   const {store, profile: fresh, availability: settings, areas, items: catalogue, orders: page, captains: roster} = workspace;
+  if(!accessRef.current.has(store.id)){
+   const next=new Map(accessRef.current);next.set(store.id,'owner');accessRef.current=next;setAccess(next);
+  }
   if (savedEdit && fresh) {
    if (fresh.stage === 'draft' && fresh.revision === savedEdit.profile.revision) {
     storeOps.setProfile(savedEdit.profile); setNotice('استعدنا تعديلاتك غير المحفوظة.');
@@ -254,14 +272,15 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
 
  const draftOps = useStoreDraft({
   client, session, account, busy, logoutPending, unresolved, retain, setBusy, setError, setQuery,
-  setStores, clearData, captureSelection, explain, setPreferredStore: id => {preferredStore.current = id;}, applyWorkspace,
+  setStores, listWorkspaces, clearData, captureSelection, explain, setPreferredStore: id => {preferredStore.current = id;}, applyWorkspace,
  });
 
  async function restoreWork(s: Session, rows: Store[]) {
   const current = captureSelection();
   const scope = client?.context(s);
+  if(client&&[...accessRef.current.values()].includes('owner'))await finance.loadWallets(client,s);
   if (edit && client) {
-   const store = rows.find(row => row.id === edit.id);
+   const store = accessRef.current.get(edit.id)==='owner'?rows.find(row => row.id === edit.id):undefined;
    if (edit.scope !== scope || !store) rememberEdit(null);
    else {
     let workspace: Awaited<ReturnType<typeof readStoreWorkspace>>;
@@ -277,7 +296,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
 
  const {restoreState, retryRestore} = useMerchantSessionRestore({
   client, isWeb, initial, retryLogout, setBusy, setError, setSession, setAccount,
-  setWallets: finance.setWallets, setStores, setSelected, setQuery, setIdentifier, refresh, restoreWork, explain, retain, rememberEdit,
+  setWallets: finance.setWallets, listWorkspaces, setStores, setSelected, setQuery, setIdentifier, refresh, restoreWork, explain, retain, rememberEdit,
  });
 
  async function loadAccount(s: Session) {
@@ -289,10 +308,9 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
    if (!current()) return;
    setAccount(nextAccount);
    if (!nextAccount) return;
-   const rows = await client.list(s);
+   const rows = await listWorkspaces(s);
    if (!current()) return;
    setStores(rows);
-   await finance.loadWallets(client, s);
    if (current()) await restoreWork(s, rows);
   } catch (error) {if (current()) throw error;}
  }
@@ -317,7 +335,8 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  }
  async function refresh() {
   if (!client || !session || busy || logoutPending) return;
-  autoSelected.current = null; setBusy(true); setError(''); setStores([]); clearSelection(true, true);
+  autoSelected.current = null; accessRef.current=new Map();setAccess(new Map());setWalletScope(undefined);
+  setBusy(true); setError(''); setStores([]); clearSelection(true, true);
   try {await loadAccount(session);} catch (e) {setError(explain(e));} finally {setBusy(false);}
  }
  async function detail(id: number, preserveSection = false) {
@@ -325,6 +344,13 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
   const savedEdit = edit?.id === id && edit.scope === client.context(session) ? edit : null;
   setBusy(true); setError(''); clearSelection(preserveSection, savedEdit !== null);
   const request = selectionRead.current;
+  const permission=accessRef.current.get(id);
+  if(permission&&permission!=='owner'){
+   const store=stores.find(row=>row.id===id);
+   if(store&&mounted.current&&request===selectionRead.current){preferredStore.current=id;setSelected(store);}
+   setBusy(false);return;
+  }
+  if(permission!=='owner'){setBusy(false);setError('لم يعد المتجر متاحًا لهذا الحساب.');return;}
   try {
    const workspace = await readStoreWorkspace(client, session, id);
    if (mounted.current && request === selectionRead.current) applyWorkspace(workspace, savedEdit);
@@ -412,10 +438,10 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
    onSelect={id => {setWalletScope(undefined); switchStore(id);}}
    onManage={() => {setWalletScope(undefined); switchStore(0);}}
    onSecurity={() => setSecurityOpen(true)} onPersonalAppearance={() => setPersonalOpen(true)}
-   onWallet={account?.merchantState === 'active' && client ? () => void openWallet() : undefined}
-   onPayout={account?.merchantState === 'active' && client ? () => void openWallet('payout') : undefined}
+   onWallet={account?.merchantState === 'active' && (!selected?[...access.values()].includes('owner'):access.get(selected.id)==='owner') && client ? () => void openWallet() : undefined}
+   onPayout={account?.merchantState === 'active' && (!selected?[...access.values()].includes('owner'):access.get(selected.id)==='owner') && client ? () => void openWallet('payout') : undefined}
    onRefresh={refresh} onLogout={logout}
-   notifications={selected && client ? close => <>
+   notifications={selected && access.get(selected.id)==='owner' && client ? close => <>
     <OrderNotifications client={client} session={session} storeId={selected.id} busy={busy} onOpen={id => {close(); setSection('orders'); void orderOps.refreshOrders(orderOps.orderFilter, [], false, id);}} />
     <LotExpiryNotifications key={selected.id} client={client} session={session} storeId={selected.id} busy={busy}
      onOpen={alert=>{close();void openCatalog({itemId:alert.itemId,stockId:alert.stockId,measured:alert.measured})}}/>
@@ -424,13 +450,15 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
    </> : undefined}
   />
  ) : null;
+ // biome-ignore lint/a11y/useValidAriaRole: EnrollmentPanel role is an enrollment domain prop.
+ const enrollment=![...access.values()].some(role=>role!=='owner')?<EnrollmentPanel account={account} role="merchant" busy={busy} onEnroll={enroll}/>:null;
  const pendingOrderCount = orderSummary.summary ? orderSummary.summary.pending + orderSummary.summary.accepted + orderSummary.summary.ready : 0;
 
  return (
   <DevicePrivacyGate onRecover={logout}>
   <Stack flex={1} background="canvas">
-   {session && client && !logoutPending ? <PushDeviceRegistration appRole="merchant" client={client} session={session} /> : null}
-   {session && client && selected && !logoutPending ? <ForegroundAlertMonitor appRole="merchant" client={client} session={session} storeId={selected.id} /> : null}
+   {session && client && !logoutPending && (!selected||access.get(selected.id)==='owner') && [...access.values()].includes('owner') ? <PushDeviceRegistration appRole="merchant" client={client} session={session} /> : null}
+   {session && client && selected && access.get(selected.id)==='owner' && !logoutPending ? <ForegroundAlertMonitor appRole="merchant" client={client} session={session} storeId={selected.id} /> : null}
    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{flexGrow: 1, justifyContent: session ? 'flex-start' : 'center'}}>
     <Stack width="100%" maxWidth={session ? undefined : layout.workspace.splitAuthWidth} alignSelf="center" padding={session ? (wide ? 'xl' : 'md') : (wide ? 'xxl' : 'lg')} gap={session ? 'lg' : 'xl'}>
      <PwaInstall label="تثبيت بثواني للتجار" />
@@ -444,19 +472,22 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
        </Stack> :
        !session ? <MerchantSignIn identifier={identifier} password={password} setIdentifier={setIdentifier} setPassword={setPassword} busy={busy} onSignIn={signIn} /> :
        <Stack gap="lg">
-        {!logoutPending ? (
-         // biome-ignore lint/a11y/useValidAriaRole: EnrollmentPanel role is an enrollment domain prop, not an ARIA role
-         <EnrollmentPanel account={account} role="merchant" busy={busy} onEnroll={enroll} />
-        ) : null}
+        {!logoutPending ? (<>
+         {enrollment}
+         {account&&client&&session?<StoreInvitationInbox key={account.personId} client={client} session={session} disabled={busy} onChanged={()=>void refresh()}/>:null}
+        </>) : null}
         {!logoutPending && account ? <Stack gap="lg">
          <Stack flexDirection={wide ? 'row' : 'column'} minHeight={wide ? Math.max(480, height - 40) : undefined} gap="lg">
-          {wide ? (selected ? <WorkspaceNavigation key={account.personId} personId={account.personId} section={section} onChange={next => {setWalletScope(undefined); setSection(next);}} wide disabled={busy} pendingOrderCount={pendingOrderCount} /> : <StoreChooserNavigation />) : null}
+          {wide&&(!selected||access.get(selected.id)==='owner') ? (selected ? <WorkspaceNavigation key={account.personId} personId={account.personId} section={section} onChange={next => {setWalletScope(undefined); setSection(next);}} wide disabled={busy} pendingOrderCount={pendingOrderCount} /> : <StoreChooserNavigation />) : null}
           <Stack {...(wide ? {flex: 1} : {})} gap="lg">
            {header}
-           {account.merchantState === 'active' && client && session && walletScope?.client === client && walletScope.session === session ? <Stack gap="md">
+           {account.merchantState === 'active' && (!selected?[...access.values()].includes('owner'):access.get(selected.id)==='owner') && client && session && walletScope?.client === client && walletScope.session === session ? <Stack gap="md">
             <Button variant="ghost" onPress={() => setWalletScope(undefined)}>{walletScope.view === 'wallet' ? 'إغلاق تغيير المحفظة' : 'إغلاق السحب'}</Button>
             {walletScope.view === 'wallet' ? <WalletChangePanel key={walletScope.scope} scope={walletScope.scope} walletOwner="merchant" client={client} session={session} /> : <MerchantPayoutPanel key={walletScope.scope} scope={walletScope.scope} client={client} session={session} />}
-           </Stack> : selected ? (
+           </Stack> : selected&&access.get(selected.id)!=='owner' ? (
+            <StaffWorkspace key={selected.id+':'+access.get(selected.id)} client={client} session={session}
+             store={selected} access={access.get(selected.id)} onRefresh={()=>void refresh()} busy={busy}/>
+           ) : selected ? (
             <MerchantWorkspaceSections
              client={client} session={session} selected={selected} section={section}
              settingsSection={settingsSection} onChangeSettingsSection={setSettingsSection} onSetSection={setSection}
@@ -476,7 +507,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
             />
            ) : <>
             <StoreList stores={stores} query={query} wide={wide} busy={busy} error={error} onQueryChange={value => {setQuery(value); clearSelection();}} onSelect={detail} />
-            {account.merchantState === 'active' && supportsMerchantRequestId() ? <Stack gap="sm" maxWidth={wide ? 480 : undefined}>
+            {account.merchantState === 'active' && supportsMerchantRequestId() && (![...access.values()].some(role=>role!=='owner')||[...access.values()].includes('owner')) ? <Stack gap="sm" maxWidth={wide ? 480 : undefined}>
              <SectionTitle>متجر جديد</SectionTitle>
              <Field aria-label="اسم المتجر الجديد" value={draftOps.pending?.name ?? draftOps.draftName} onChangeText={draftOps.setDraftName} maxLength={100} disabled={busy || !!draftOps.pending} placeholder="اسم المتجر" returnKeyType="done" onSubmitEditing={() => {if (!busy && draftOps.canCreate && (draftOps.pending || draftOps.draftName.trim())) void draftOps.createDraft();}} />
              <Button variant="primary" disabled={busy || !draftOps.canCreate || (!draftOps.pending && !draftOps.draftName.trim())} onPress={draftOps.createDraft}>{draftOps.pending ? 'إعادة تأكيد الطلب نفسه' : 'إنشاء مسودة'}</Button>
@@ -493,7 +524,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
      </Stack>
     </Stack>
    </ScrollView>
-   {selected && !wide && !logoutPending ? <WorkspaceNavigation section={section} onChange={next => {setWalletScope(undefined); setSection(next);}} wide={false} disabled={busy} pendingOrderCount={pendingOrderCount} /> : null}
+   {selected && access.get(selected.id)==='owner' && !wide && !logoutPending ? <WorkspaceNavigation section={section} onChange={next => {setWalletScope(undefined); setSection(next);}} wide={false} disabled={busy} pendingOrderCount={pendingOrderCount} /> : null}
   </Stack>
   </DevicePrivacyGate>
  );

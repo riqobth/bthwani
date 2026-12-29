@@ -102,6 +102,22 @@ func (q *Queries) BundlePublication(ctx context.Context, arg BundlePublicationPa
 	return result, err
 }
 
+const catalogOperationalAccess = `-- name: CatalogOperationalAccess :one
+SELECT (catalog.operational_store_actor($1::uuid,$2::bigint) IS NOT NULL)::boolean AS allowed
+`
+
+type CatalogOperationalAccessParams struct {
+	Subject pgtype.UUID
+	StoreID int64
+}
+
+func (q *Queries) CatalogOperationalAccess(ctx context.Context, arg CatalogOperationalAccessParams) (bool, error) {
+	row := q.db.QueryRow(ctx, catalogOperationalAccess, arg.Subject, arg.StoreID)
+	var allowed bool
+	err := row.Scan(&allowed)
+	return allowed, err
+}
+
 const catalogueImportJob = `-- name: CatalogueImportJob :one
 SELECT catalog.offer_import_job($1::uuid,$2::bigint,$3::text,
  $4::uuid,$5::jsonb,$6::integer)::jsonb AS result
@@ -493,13 +509,14 @@ func (q *Queries) GetOwnerGTIN(ctx context.Context, arg GetOwnerGTINParams) (str
 
 const getOwnerItem = `-- name: GetOwnerItem :one
 SELECT id, store_id, coalesce(title,'')::text AS title, unit, price_minor, currency, stock_qty, available, revision, variant_id
-FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 AND id = $3
+FROM catalog.operational_items WHERE provider_subject=$1::uuid AND store_id=$2::bigint AND id=$3::bigint
+ AND catalog.operational_store_actor($1::uuid,$2::bigint) IS NOT NULL
 `
 
 type GetOwnerItemParams struct {
-	ProviderSubject pgtype.UUID
-	StoreID         int64
-	ID              int64
+	Subject pgtype.UUID
+	StoreID int64
+	ItemID  int64
 }
 
 type GetOwnerItemRow struct {
@@ -516,7 +533,7 @@ type GetOwnerItemRow struct {
 }
 
 func (q *Queries) GetOwnerItem(ctx context.Context, arg GetOwnerItemParams) (GetOwnerItemRow, error) {
-	row := q.db.QueryRow(ctx, getOwnerItem, arg.ProviderSubject, arg.StoreID, arg.ID)
+	row := q.db.QueryRow(ctx, getOwnerItem, arg.Subject, arg.StoreID, arg.ItemID)
 	var i GetOwnerItemRow
 	err := row.Scan(
 		&i.ID,
@@ -553,12 +570,13 @@ func (q *Queries) ListBundleRecipes(ctx context.Context, arg ListBundleRecipesPa
 
 const listOwnerItems = `-- name: ListOwnerItems :many
 SELECT id, store_id, coalesce(title,'')::text AS title, unit, price_minor, currency, stock_qty, available, revision, variant_id
-FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 ORDER BY id
+FROM catalog.operational_items WHERE provider_subject=$1::uuid AND store_id=$2::bigint
+ AND catalog.operational_store_actor($1::uuid,$2::bigint) IS NOT NULL ORDER BY id
 `
 
 type ListOwnerItemsParams struct {
-	ProviderSubject pgtype.UUID
-	StoreID         int64
+	Subject pgtype.UUID
+	StoreID int64
 }
 
 type ListOwnerItemsRow struct {
@@ -575,7 +593,7 @@ type ListOwnerItemsRow struct {
 }
 
 func (q *Queries) ListOwnerItems(ctx context.Context, arg ListOwnerItemsParams) ([]ListOwnerItemsRow, error) {
-	rows, err := q.db.Query(ctx, listOwnerItems, arg.ProviderSubject, arg.StoreID)
+	rows, err := q.db.Query(ctx, listOwnerItems, arg.Subject, arg.StoreID)
 	if err != nil {
 		return nil, err
 	}

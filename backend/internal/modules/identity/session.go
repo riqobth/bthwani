@@ -78,7 +78,7 @@ func (a Identity) RequireSubject(w http.ResponseWriter, r *http.Request) (uuid.U
 		httpapi.WriteError(w, 403)
 		return uuid.Nil, false
 	}
-	if r.Method == http.MethodGet && (r.URL.Path == "/stores" || r.URL.Path == "/me") {
+	if r.Method == http.MethodGet && (r.URL.Path == "/stores" || r.URL.Path == "/me" || r.URL.Path == "/me/store-workspaces") {
 		w.Header().Set("X-Merchant-Context", scope)
 	}
 	return id, true

@@ -33,6 +33,21 @@ def run(args, **kwargs):
         raise RuntimeError(f"{args[0]} failed ({error.returncode}): {detail}") from None
 
 
+def staff_store_orders_fixture():
+    # Exercise the exact sqlc read query for list, detail and direct lookup.
+    source = (ROOT / "backend/internal/modules/commerce/internal/queries/query.sql").read_text()
+    query = source.split("-- name: ReadStoreOrders :many", 1)[1].split("-- name: TransitionStoreOrder", 1)[0].strip().rstrip(";")
+    parameters = {
+        "provider_subject": "$1", "store_id": "$2", "order_id": "$3", "page_state": "$4",
+        "before_id": "NULL", "include_review": "true", "include_returns": "true",
+    }
+    query = re.sub(r"sqlc\.(?:n?arg)\((\w+)\)", lambda match: parameters[match[1]], query)
+    projection = ("CREATE FUNCTION pg_temp.staff_order_projection(uuid,bigint,bigint,text) RETURNS SETOF jsonb "
+                  "LANGUAGE sql VOLATILE AS $projection$ SELECT to_jsonb(r) FROM (" + query +
+                  ") r; $projection$;\n")
+    return projection + (ROOT / "backend/internal/modules/commerce/testdata/staff_store_orders_verify.sql").read_text()
+
+
 def main():
     versions = [int(p.name.split("_", 1)[0]) for p in sorted(MIGRATIONS.glob("*.sql"))]
     if not versions or versions != list(range(1, len(versions) + 1)):
@@ -198,6 +213,7 @@ def main():
               DELETE FROM catalog.offer_publications WHERE item_id IN (990001,990002);
               DELETE FROM catalog.offer_creation_receipts WHERE offer_id IN (990001,990002);
               DELETE FROM catalog.store_items WHERE id IN (990001,990002);
+              DELETE FROM identity.staff_store_epochs WHERE store_id=990000;
               DELETE FROM merchants.stores WHERE id=990000; COMMIT;""")
             checked_routines = validate_routines()
             if not fingerprint().startswith("0:") or sql("SELECT count(*) FROM catalog.product_category_terms;") != "0":
@@ -210,24 +226,23 @@ def main():
             sql((ROOT / "backend/internal/modules/identity/testdata/store_staff_grants_verify.sql").read_text())
             grant_barrier = Barrier(2)
 
-            def compete_for_staff_grant(revoke):
+            def compete_for_staff_invitation(revoke):
                 grant_barrier.wait(timeout=15)
-                subject = "00000000-0000-4000-8000-000000908001"
-                command = (f"identity.revoke_store_staff('{subject}',908001,908002,4)" if revoke else
-                           f"identity.grant_store_staff('{subject}',908001,908002,'catalog',4)")
-                try:
-                    return sql(f"SET ROLE scope_runtime; SELECT {command}->>'revision';")
-                except RuntimeError as error:
-                    if "staff grant revision conflict" not in str(error):
-                        raise
-                    return "conflict"
+                owner = "00000000-0000-4000-8000-000000908001"
+                recipient = "00000000-0000-4000-8000-000000908005"
+                invitation = "00000000-0000-4000-8000-000000908013"
+                command = (f"identity.staff_request('{owner}','revoke',908001,'{invitation}',"
+                           "jsonb_build_object('requestId',gen_random_uuid(),'expectedRevision',1))" if revoke else
+                           f"identity.staff_request('{recipient}','decide',NULL,'{invitation}',"
+                           "jsonb_build_object('requestId',gen_random_uuid(),'expectedRevision',1,'accept',true))")
+                return sql("SET ROLE scope_runtime; SELECT CASE WHEN jsonb_typeof(result)='object' "
+                           "THEN result->>'status' ELSE result::text END FROM "
+                           f"(SELECT {command} AS result) q;")
 
             with ThreadPoolExecutor(max_workers=2) as pool:
-                grants = list(pool.map(compete_for_staff_grant, (False, True)))
-            if sorted(grants) != ["5", "conflict"] or sql(
-                "SELECT revision FROM identity.store_staff_grants WHERE store_id=908001 AND person_id=908002;"
-            ) != "5":
-                raise RuntimeError("Concurrent staff grant changes did not enforce the revision")
+                grants = list(pool.map(compete_for_staff_invitation, (False, True)))
+            if "409" not in grants or len(set(grants) & {"accepted", "revoked"}) != 1:
+                raise RuntimeError("Concurrent staff invitation decisions did not serialize")
             before = fingerprint()
             sql((FINANCE_TESTS / "return_evidence_seed.sql").read_text())
             snapshots = ("SELECT jsonb_agg(finance.return_evidence_snapshot(id,id) ORDER BY id) "
@@ -424,6 +439,7 @@ def main():
                 raise RuntimeError("Expired coupon was redeemed")
 
             sql((ROOT / "backend/internal/modules/commerce/testdata/checkout_saleable_verify.sql").read_text(), "refund_check")
+            sql(staff_store_orders_fixture(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/order_cancellation_policy_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/merchants/testdata/store_delivery_threshold_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/merchants/testdata/store_business_contact_verify.sql").read_text(), "refund_check")
@@ -442,6 +458,7 @@ def main():
             sql(attention_fixture, "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/checkout_campaign_source_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/merchants/testdata/store_visibility_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/catalog/testdata/staff_operational_offers_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/offer_purchase_limit_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/offer_hours_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/offer_complements_verify.sql").read_text(), "refund_check")
