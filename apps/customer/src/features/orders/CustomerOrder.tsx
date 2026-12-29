@@ -1,5 +1,7 @@
 import {orderPackLabel} from '@bthwani/ui/shared/order-measurement';
 import { useState } from 'react';
+import type {ProductClient,Session,OrderCancellationPreview} from '@bthwani/api-client';
+import {CancellationReview} from './CancellationReview';
 import {AssignedVehicleLabel} from '@bthwani/ui/assigned-vehicle';
 import { Badge, Button, Card, ItemTitle, Field, Body, Row, Stack } from '@bthwani/ui/components';
 import { formatMoney,parseHandoffProofInput, type Order } from '@bthwani/api-client';
@@ -26,8 +28,8 @@ export function CustomerOrderSummary({order,showPrices=false,compact=false}:{ord
      'طريقة التسليم: الاستلام من المتجر'}</Body>:null}
   {!compact?<AssignedVehicleLabel vehicle={order.assignedVehicle}/>:null}
   {!compact&&order.deliverySource?<Body>جهة التوصيل: {order.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
-  {compact?<Body color="muted">{order.items.length} أصناف · {order.handoverMethod==='pickup'?'استلام من المتجر':order.handoverMethod==='delivery'?'توصيل':'طريقة التسليم غير محددة'}</Body>:order.items.map(item=><Body key={item.itemId}>{item.title} · {item.measuredQuantity?item.measuredQuantity.requestedBase+' '+item.measuredQuantity.baseUnit:item.quantity+' × '+item.unit}{item.packMeasurement?` · ${orderPackLabel(item.packMeasurement,item.quantity)}`:''}
-   {showPrices?item.measuredQuantity?" · "+formatMoney(item.lineTotalMinor,order.currency):` · \u2066${formatMoney(item.unitPriceMinor,order.currency)}\u2069 للوحدة · \u2066${formatMoney(item.lineTotalMinor,order.currency)}\u2069`:''}</Body>)}
+  {compact?<Body color="muted">{order.items.length} أصناف · {order.handoverMethod==='pickup'?'استلام من المتجر':order.handoverMethod==='delivery'?'توصيل':'طريقة التسليم غير محددة'}</Body>:order.items.map(item=><Body key={item.itemId}>{item.title} · {item.measuredQuantity?`${item.measuredQuantity.requestedBase} ${item.measuredQuantity.baseUnit}`:`${item.quantity} × ${item.unit}`}{item.packMeasurement?` · ${orderPackLabel(item.packMeasurement,item.quantity)}`:''}
+   {showPrices?item.measuredQuantity?` · ${formatMoney(item.lineTotalMinor,order.currency)}`:` · \u2066${formatMoney(item.unitPriceMinor,order.currency)}\u2069 للوحدة · \u2066${formatMoney(item.lineTotalMinor,order.currency)}\u2069`:''}</Body>)}
   {!compact&&order.appliedCoupon?<Body color="success">{`كوبون مطبّق (${order.appliedCoupon.code}): خصم \u2066${formatMoney(order.appliedCoupon.discountMinor,order.currency)}\u2069 من \u2066${formatMoney(order.appliedCoupon.subtotalMinor,order.currency)}\u2069`}</Body>:null}
   <Body>المتجر رقم {order.storeId} · الإجمالي {`\u2066${formatMoney(order.totalMinor,order.currency)}\u2069`}</Body>
   {!compact&&order.paymentSplit?<>
@@ -38,8 +40,9 @@ export function CustomerOrderSummary({order,showPrices=false,compact=false}:{ord
  </>;
 }
 
-export function CustomerOrder({order,send,busy,actionPending,onAction}:{
- order:Order;send:Send;busy:boolean;actionPending:boolean;onAction:(order:Order,kind:OrderActionKind)=>void
+export function CustomerOrder({client,session,order,send,busy,actionPending,onAction}:{
+ client:ProductClient;session:Session;
+ order:Order;send:Send;busy:boolean;actionPending:boolean;onAction:(order:Order,kind:OrderActionKind,preview?:OrderCancellationPreview)=>void
 }){
  const [details,setDetails]=useState(false);
  const [confirm,setConfirm]=useState<'pay'|'cancel'>();
@@ -56,17 +59,19 @@ export function CustomerOrder({order,send,busy,actionPending,onAction}:{
    {details?'إخفاء تفاصيل الطلب':'عرض تفاصيل الطلب'}
   </Button>
   {guidance?<Body color="muted">{guidance}</Body>:null}
-  {order.paymentStatus==='unpaid'&&(!order.paymentSplit||order.paymentSplit.state==='unpaid')&&order.totalMinor>0&&['pending','accepted','ready'].includes(order.status)?
+  {!confirm&&order.paymentStatus==='unpaid'&&(!order.paymentSplit||order.paymentSplit.state==='unpaid')&&order.totalMinor>0&&['pending','accepted','ready'].includes(order.status)?
    <Button disabled={busy||actionPending} onPress={()=>setConfirm('pay')}>الدفع بالمحفظة</Button>:null}
-  {canCancel?<Button disabled={busy||actionPending} onPress={()=>setConfirm('cancel')}>إلغاء الطلب</Button>:null}
-  {confirm&&!actionPending?<Stack gap="sm">
+  {!confirm&&canCancel?<Button disabled={busy||actionPending} onPress={()=>setConfirm('cancel')}>إلغاء الطلب</Button>:null}
+  {confirm==='cancel'&&!actionPending?<CancellationReview client={client} session={session} order={order} busy={busy}
+   onBack={()=>setConfirm(undefined)} onConfirm={preview=>{setConfirm(undefined);onAction(order,'cancel',preview)}}/>:null}
+  {confirm==='pay'&&!actionPending?<Stack gap="sm">
    <Button disabled={busy} variant="primary" onPress={()=>{
-    setConfirm(undefined);onAction(order,confirm);
-   }}>{confirm==='pay'?`تأكيد حجز ${formatMoney(order.paymentSplit?.walletMinor??order.totalMinor,order.currency)}`:'تأكيد الإلغاء'}</Button>
+    setConfirm(undefined);onAction(order,'pay');
+   }}>{`تأكيد حجز ${formatMoney(order.paymentSplit?.walletMinor??order.totalMinor,order.currency)}`}</Button>
    <Button disabled={busy} onPress={()=>setConfirm(undefined)}>تراجع</Button>
   </Stack>:null}
-  {order.status==='ready'&&!stage&&(order.paymentStatus==='held'||order.paymentStatus==='cash_due')&&order.handoverMethod!=='pickup'?(canRequestDelivery?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>{order.paymentSplit?'طلب التوصيل وتحصيل حصة النقد':order.paymentStatus==='cash_due'?'طلب التوصيل للدفع نقدًا':'طلب توصيل بعد الدفع'}</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك إلغاؤه أو التنسيق للاستلام من المتجر.</Body>):null}
-  {stage==='expired'?(canRequestDelivery?<Button disabled={busy} variant="primary" onPress={()=>send(id,{action:'request',revision})}>إعادة طلب التوصيل</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك إلغاؤه أو التنسيق للاستلام من المتجر.</Body>):null}
+  {order.status==='ready'&&!stage&&(order.paymentStatus==='held'||order.paymentStatus==='cash_due')&&order.handoverMethod!=='pickup'?(canRequestDelivery?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>{order.paymentSplit?'طلب التوصيل وتحصيل حصة النقد':order.paymentStatus==='cash_due'?'طلب التوصيل للدفع نقدًا':'طلب توصيل بعد الدفع'}</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك مراجعة إمكانية الإلغاء أو التنسيق للاستلام من المتجر.</Body>):null}
+  {stage==='expired'?(canRequestDelivery?<Button disabled={busy} variant="primary" onPress={()=>send(id,{action:'request',revision})}>إعادة طلب التوصيل</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك مراجعة إمكانية الإلغاء أو التنسيق للاستلام من المتجر.</Body>):null}
   {stage==='offered'||stage==='expired'?<Button disabled={busy} onPress={()=>send(id,{action:'withdraw',revision})}>سحب طلب التوصيل</Button>:null}
   {stage==='picked_up'?<>
    <Body>بعد استلام طلبك، أدخل الرمز المعروض لدى الكابتن لتأكيد التسليم.</Body>

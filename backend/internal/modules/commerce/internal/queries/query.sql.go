@@ -340,6 +340,17 @@ func (q *Queries) GetDraftOrderByToken(ctx context.Context, token pgtype.UUID) (
 	return result, err
 }
 
+const getOperatorCancellationPolicy = `-- name: GetOperatorCancellationPolicy :one
+SELECT commerce.operator_cancellation_policy($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) GetOperatorCancellationPolicy(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getOperatorCancellationPolicy, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const getOperatorOrderAttentionPolicy = `-- name: GetOperatorOrderAttentionPolicy :one
 SELECT commerce.operator_order_attention_policy($1::uuid)::jsonb AS result
 `
@@ -620,6 +631,24 @@ func (q *Queries) OperatorPlatformAnalytics(ctx context.Context, windowDays int3
 	return analytics, err
 }
 
+const orderCancellationPreview = `-- name: OrderCancellationPreview :one
+SELECT commerce.order_cancellation_preview($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type OrderCancellationPreviewParams struct {
+	Subject     pgtype.UUID
+	Target      int64
+	TargetStore pgtype.Int8
+}
+
+func (q *Queries) OrderCancellationPreview(ctx context.Context, arg OrderCancellationPreviewParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, orderCancellationPreview, arg.Subject, arg.Target, arg.TargetStore)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const orderMessageNotificationHistory = `-- name: OrderMessageNotificationHistory :one
 SELECT commerce.order_message_notification_history($1::uuid,$2::bigint,
  $3::bigint)::jsonb AS result
@@ -633,6 +662,37 @@ type OrderMessageNotificationHistoryParams struct {
 
 func (q *Queries) OrderMessageNotificationHistory(ctx context.Context, arg OrderMessageNotificationHistoryParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, orderMessageNotificationHistory, arg.Subject, arg.TargetStore, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const publishOperatorCancellationPolicy = `-- name: PublishOperatorCancellationPolicy :one
+SELECT commerce.publish_cancellation_policy($1::uuid,$2::uuid,
+ $3::bigint,$4::boolean,$5::boolean,
+ $6::boolean,$7::boolean)::jsonb AS result
+`
+
+type PublishOperatorCancellationPolicyParams struct {
+	Subject               pgtype.UUID
+	RequestKey            pgtype.UUID
+	ExpectedVersion       int64
+	CustomerPending       bool
+	CustomerAccepted      bool
+	CustomerReady         bool
+	MerchantRejectPending bool
+}
+
+func (q *Queries) PublishOperatorCancellationPolicy(ctx context.Context, arg PublishOperatorCancellationPolicyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publishOperatorCancellationPolicy,
+		arg.Subject,
+		arg.RequestKey,
+		arg.ExpectedVersion,
+		arg.CustomerPending,
+		arg.CustomerAccepted,
+		arg.CustomerReady,
+		arg.MerchantRejectPending,
+	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

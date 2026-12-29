@@ -23,6 +23,10 @@ The Customer has one pending in-app basket reminder and one unread delivered
 reminder for a bakery offer. The delivered example uses a synthetic clock
 adjustment and the normal consent and reconciliation operations. Reminder
 history and cancellation remain editable during ordinary use.
+The fresh market also publishes explicit Store cancellation choices and
+creates one pending unpaid Store Order for Customer cancellation and Merchant
+rejection. The order captures that policy. Replay preserves later decisions
+and Operator policy edits.
 Reset the owned profile to recreate these initial attachments.
 An existing profile retains its edits and campaign dates. An explicit development
 profile reset recreates the example.

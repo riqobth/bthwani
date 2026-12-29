@@ -5,6 +5,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import re
+import runpy
 import secrets
 import subprocess
 import sys
@@ -180,6 +181,7 @@ def main():
                SELECT n,990000,'unit',100,'USD',10,false FROM generate_series(990001,990002) n;
               COMMIT;""")
             migrate(expected=len(versions)-291)
+            runpy.run_path(str(ROOT / "tools/verify-order-cancellation-races.py"))["verify"](sql, "stores")
             if sql("SELECT count(*) FROM catalog.offer_publications WHERE item_id=990001;") != "0" or sql(
                 "SELECT first_public_at IS NULL FROM catalog.offer_publications WHERE item_id=990002;") != "t":
                 raise RuntimeError("Publication migration misclassified historical Offers")
@@ -369,7 +371,7 @@ def main():
                    "AND reference_id=900104;", "refund_check") != "1":
                 raise RuntimeError("Concurrent retries produced duplicate postings")
 
-            # Exercise the real coupon lock and cancellation trigger in the isolated database.
+            # Exercise coupon locking and explicit financial cancellation release in the isolated database.
             sql((ROOT / "backend/internal/modules/promotions/testdata/coupon_seed.sql").read_text(), "refund_check")
             redeem = """
                 CREATE FUNCTION pg_temp.try_redeem(target bigint) RETURNS text LANGUAGE plpgsql AS $$
@@ -400,6 +402,10 @@ def main():
             if snapshot != "merchant:400:50:350:350":
                 raise RuntimeError("Coupon funding or payable snapshot mismatch")
             sql(f"UPDATE commerce.orders SET status='cancelled' WHERE id={winner};", "refund_check")
+            if sql("SELECT redeemed_count FROM promotions.coupons WHERE id=901001;", "refund_check") != "1":
+                raise RuntimeError("A raw status change restored coupon funding")
+            if sql(f"SELECT promotions.release_order_coupon({winner});", "refund_check") != "t":
+                raise RuntimeError("Explicit coupon release failed")
             if sql(f"SELECT promotions.release_order_coupon({winner});", "refund_check") != "f":
                 raise RuntimeError("Coupon release was not idempotent")
             if sql("SELECT redeemed_count FROM promotions.coupons WHERE id=901001;", "refund_check") != "0":
@@ -409,6 +415,9 @@ def main():
                 raise RuntimeError("Expired coupon was redeemed")
 
             sql((ROOT / "backend/internal/modules/commerce/testdata/checkout_saleable_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/order_cancellation_policy_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/order_cancellation_commands_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/finance/testdata/order_cancellation_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/order_attention_verify.sql").read_text(), "refund_check")
             attention_fixture = (ROOT / "backend/internal/modules/notifications/testdata/order_attention_verify.sql").read_text()
             sql(attention_fixture, "refund_check")

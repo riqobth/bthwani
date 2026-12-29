@@ -1,3 +1,4 @@
+import {CancellationReview} from './CancellationReview';
 import {orderPackLabel} from '@bthwani/ui/shared/order-measurement';
 import {ReturnInspectionPanel} from './ReturnInspectionPanel';
 import {InspectedRefundReadback} from '@bthwani/ui/inspected-refund';
@@ -148,17 +149,17 @@ export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onL
        <OrderStockReview client={client} session={session} order={order} busy={busy} snapshot={orders} onTransition={onTransition}/>:null}
       <OrderConversation client={client} session={session} orderId={order.id} storeId={order.storeId}
        canSend={['pending','accepted','ready'].includes(order.status)}/>
-      {decision ? (
+      {decision?.action==='reject' ? <CancellationReview key={storeId+':'+order.id+':'+order.revision} client={client} session={session} storeId={storeId} order={order} busy={busy}
+       onBack={()=>setConfirmation(undefined)} onConfirm={()=>{setConfirmation(undefined);onTransition(order.id,{action:'reject',revision:decision.revision})}}/> : decision ? (
        <Stack gap="sm">
         <Body role="status">
-         {decision.action==='reject'?'سيُرفض هذا الطلب ويُحرَّر حجز منتجاته.':
-          order.deliveryStatus==='authorized'?'ألغِ إذن الاستلام فقط إذا كانت الشحنة لا تزال في المتجر.':
+         {order.deliveryStatus==='authorized'?'ألغِ إذن الاستلام فقط إذا كانت الشحنة لا تزال في المتجر.':
            'سيُلغى إسناد المهمة إلى الكابتن الحالي.'}
         </Body>
         <Button variant="danger" disabled={busy} onPress={()=>{
          setConfirmation(undefined);
          onTransition(order.id,{action:decision.action,revision:decision.revision});
-        }}>{decision.action==='reject'?'تأكيد رفض الطلب':order.deliveryStatus==='authorized'?'أؤكد أن الشحنة في المتجر':'تأكيد إلغاء الإسناد'}</Button>
+        }}>{order.deliveryStatus==='authorized'?'أؤكد أن الشحنة في المتجر':'تأكيد إلغاء الإسناد'}</Button>
         <Button variant="ghost" disabled={busy} onPress={()=>setConfirmation(undefined)}>رجوع</Button>
        </Stack>
       ) : (

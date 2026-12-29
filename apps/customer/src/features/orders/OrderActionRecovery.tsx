@@ -2,10 +2,14 @@ import { formatMoney } from '@bthwani/api-client';
 import { Banner, Body, Button, Card, Row, Stack } from '@bthwani/ui/components';
 import { useState } from 'react';
 import type { OrderActions } from './useOrderActions';
+import type {ProductClient,Session} from '@bthwani/api-client';
+import {CancellationReview} from './CancellationReview';
 
-export function OrderActionRecovery({ actions, busy, onReceipt }: {
+export function OrderActionRecovery({ actions, busy, onReceipt,client,session }: {
+  client:ProductClient;session:Session;
   actions: OrderActions; busy: boolean; onReceipt: (id: number) => void;
 }) {
+  const [retryCancellation,setRetryCancellation]=useState<string>();
   const [confirmDismiss, setConfirmDismiss] = useState<string>();
   const [confirmCancellation, setConfirmCancellation] = useState<string>();
   if (actions.ready && !actions.notice && !actions.commands.length) return null;
@@ -37,21 +41,20 @@ export function OrderActionRecovery({ actions, busy, onReceipt }: {
         {actions.canDismiss(command) ? <Body color="muted">
           راجع إيصال الطلب وسجل الدفع قبل إغلاق المتابعة.
         </Body> : null}
-        {actions.canCancelPayment(command) && confirmCancellation === command.requestId ? <Body color="muted">
-          {`سيُلغى الطلب رقم ${command.orderId} ويُعاد أي مبلغ حُجز له.`}
-        </Body> : null}
+        {readback?.order && ((command.kind==='cancel'&&retryCancellation===command.requestId)||
+          (actions.canCancelPayment(command)&&confirmCancellation===command.requestId)) ?
+          <CancellationReview client={client} session={session} order={readback.order} busy={busy||actions.reading}
+           onBack={()=>{setConfirmCancellation(undefined);setRetryCancellation(undefined)}}
+           onConfirm={preview=>{setConfirmCancellation(undefined);setRetryCancellation(undefined);
+            if(command.kind==='cancel')actions.retry(command,preview);else void actions.cancelPendingPayment(command,preview)}}/> : null}
         <Row gap="sm" flexWrap="wrap">
-          {result === 'retry' ? <Button variant="primary" disabled={busy || actions.reading}
+          {result === 'retry' && command.kind==='pay' ? <Button variant="primary" disabled={busy || actions.reading}
             onPress={() => actions.retry(command)}>إعادة إرسال الإجراء الأصلي</Button> : null}
+          {result==='retry'&&command.kind==='cancel'&&retryCancellation!==command.requestId?<Button variant="primary" disabled={busy||actions.reading} onPress={()=>setRetryCancellation(command.requestId)}>مراجعة الإلغاء قبل إعادة الإرسال</Button>:null}
           <Button variant="secondary" disabled={busy || actions.reading}
             onPress={() => void actions.refresh()}>إعادة التحقق</Button>
           <Button variant="ghost" disabled={busy} onPress={() => onReceipt(command.orderId)}>عرض الإيصال</Button>
-          {actions.canCancelPayment(command) ? confirmCancellation === command.requestId ? <>
-            <Button variant="secondary" disabled={busy || actions.reading} onPress={() => {
-              setConfirmCancellation(undefined); void actions.cancelPendingPayment(command);
-            }}>أؤكد إلغاء الطلب وإيقاف الدفع</Button>
-            <Button variant="ghost" disabled={busy} onPress={() => setConfirmCancellation(undefined)}>رجوع</Button>
-          </> : <Button variant="secondary" disabled={busy || actions.reading}
+          {actions.canCancelPayment(command) && confirmCancellation!==command.requestId ? <Button variant="secondary" disabled={busy || actions.reading}
             onPress={() => setConfirmCancellation(command.requestId)}>إلغاء الطلب وإيقاف الدفع</Button> : null}
           {actions.canDismiss(command) ? confirmDismiss === command.requestId ? <>
             <Button variant="secondary" disabled={busy || actions.reading} onPress={() => {

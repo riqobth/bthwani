@@ -36,6 +36,17 @@ BEGIN
             RAISE EXCEPTION 'Market order attention policy failed';
         END IF;
     END IF;
+    -- Publish the initial cancellation choices only for a fresh market.
+    -- A later Operator publication remains authoritative on replay.
+    IF NOT EXISTS (SELECT FROM commerce.order_cancellation_policy_head WHERE version IS NOT NULL) THEN
+        SELECT l.provider_subject INTO STRICT reviewer FROM identity.identity_links l
+          JOIN operators.operators o ON o.person_id=l.person_id AND o.state='active' WHERE l.person_id=5;
+        receipt := commerce.publish_cancellation_policy(reviewer,
+          '00000000-0000-4000-8000-00000000d00c',0,true,true,false,true);
+        IF jsonb_typeof(receipt) IS DISTINCT FROM 'object' THEN
+            RAISE EXCEPTION 'Market order cancellation policy failed';
+        END IF;
+    END IF;
     -- The request key identifies this creation, even after a rename or unpublication.
     SELECT d.store_id INTO shop FROM merchants.store_drafts d
       WHERE d.request_id='00000000-0000-4000-8000-00000000d002';
@@ -206,5 +217,17 @@ BEGIN
     receipt:=notifications.set_basket_reminder(customer_subject,
       '00000000-0000-4000-8000-00000000d009',true,basket_items);
     IF receipt->>'state' IS DISTINCT FROM 'pending' THEN RAISE EXCEPTION 'Market pending reminder failed'; END IF;
+    -- Leave one unpaid pending order for Customer cancellation and Merchant
+    -- rejection. The domain reserves stock and captures the published policy.
+    -- The Store request guard above preserves subsequent order decisions.
+    SELECT a.id INTO STRICT area_id FROM geography.service_areas a
+      WHERE a.name='منطقة تجربة التوصيل' AND a.active;
+    offer_id := (SELECT id FROM catalog.store_items WHERE store_id=first_shop ORDER BY id LIMIT 1);
+    IF commerce.create_order_with_tender(customer_subject,first_shop,
+      '00000000-0000-4000-8000-00000000d00e',ARRAY[offer_id],ARRAY[1],
+      'delivery',area_id,'شارع التوصيل التجريبي','مستلم تجريبي','bthwani',
+      NULL,NULL,NULL,'wallet',false)<=0 THEN
+      RAISE EXCEPTION 'Market pending cancellation order failed';
+    END IF;
 END;
 $$;

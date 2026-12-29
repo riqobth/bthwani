@@ -1,3 +1,5 @@
+import {orderCancellationOperations} from "./domains/commerce/order-cancellation";
+export type {CancellationPolicy,PublishCancellationPolicyInput,OrderCancellationPreview} from "./domains/commerce/order-cancellation";
 import {orderAttentionOperations} from "./domains/commerce/order-attention";
 export type {OrderAttentionStatus,OrderAttentionPolicy,PublishOrderAttentionPolicyInput,OrderAttentionNotification,OrderAttentionNotificationPage,OrderAttentionEscalation,OrderAttentionEscalationPage,OrderAttentionResolutionInput} from "./domains/commerce/order-attention";
 export type {ReorderLocation,ReorderLocations,ReorderThresholdState,SetReorderThresholdInput,ReorderAlert,ReorderAlertPage} from './domains/inventory/reorder-alerts';
@@ -197,6 +199,7 @@ export function productClient(
     ...logisticsOperations(context),
     ...parcelPolicyOperations(context),
     ...orderAttentionOperations(context),
+    ...orderCancellationOperations(context),
     ...shoppingOperations(context),
     ...shoppingGroupOperations(context),
     ...gtinOperations(context),

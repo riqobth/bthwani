@@ -26,9 +26,9 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,pendingOrder
   {label:'المالية',items:[workspaceSections[5]]},
   {label:'الفريق والكباتن',items:[workspaceSections[6],workspaceSections[7]]},
  ] as const;
+ const pendingLabel=pendingOrderCount>99?'99+':String(pendingOrderCount);
  const countPill=(id:WorkspaceSection,mobile:boolean)=>{
   if(id!=='orders'||pendingOrderCount<=0)return null;
-  const label=pendingOrderCount>99?'99+':String(pendingOrderCount);
   return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
    style={{
     backgroundColor:t.action,
@@ -40,11 +40,12 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,pendingOrder
     justifyContent:'center',
     marginStart:mobile?0:'auto',
    }}>
-   <Body size="caption" color="onAction" emphasis="strong">{label}</Body>
+   <Body size="caption" color="onAction" emphasis="strong">{pendingLabel}</Body>
   </View>;
  };
  const link=([id,label,icon]:typeof workspaceSections[number],mobile=false)=><Pressable key={id} accessibilityRole="button"
-  accessibilityLabel={label} aria-pressed={section===id} accessibilityState={{selected:section===id,disabled}} disabled={disabled}
+  accessibilityLabel={id==='orders'&&pendingOrderCount>0?`${label} ${pendingLabel}`:label}
+  aria-pressed={section===id} accessibilityState={{selected:section===id,disabled}} disabled={disabled}
   onPress={()=>{onChange(id);setMore(false)}}
   style={({pressed})=>({
    flexDirection:mobile?'column':'row',alignItems:'center',gap:mobile?spacing.xxs:spacing.md,

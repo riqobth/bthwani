@@ -109,6 +109,11 @@ def main():
               FROM commerce.order_attention_policy_head h JOIN commerce.order_attention_policies p
                 ON p.version=h.version WHERE h.singleton;""") != "t":
                 raise AssertionError("Synthetic order attention policy missing")
+            if sql("""SELECT count(*)=1 AND bool_and(p.customer_pending AND p.customer_accepted
+              AND NOT p.customer_ready AND p.merchant_reject_pending)
+              FROM commerce.order_cancellation_policy_head h JOIN commerce.order_cancellation_policies p
+                ON p.version=h.version WHERE h.singleton;""") != "t":
+                raise AssertionError("Synthetic order cancellation policy missing")
             operator = subjects["operator"]
             customer = subjects["customer"]
             sql(f"""DO $$ DECLARE v bigint; receipt jsonb; BEGIN
@@ -123,14 +128,57 @@ def main():
                   '00000000-0000-4000-8000-00000000d00b',v,400,1000,4000)<>receipt THEN
                 RAISE EXCEPTION 'Order attention policy edit or replay failed'; END IF;
             END $$;""")
+            sql(f"""DO $$ DECLARE v bigint; receipt jsonb; BEGIN
+              SELECT version INTO STRICT v FROM commerce.order_cancellation_policy_head WHERE singleton;
+              IF commerce.publish_cancellation_policy('{customer}',
+                '00000000-0000-4000-8000-00000000d00d',v,false,true,true,false)<>'404'::jsonb THEN
+                RAISE EXCEPTION 'Customer published Operator cancellation policy'; END IF;
+              receipt:=commerce.publish_cancellation_policy('{operator}',
+                '00000000-0000-4000-8000-00000000d00d',v,false,true,true,false);
+              IF jsonb_typeof(receipt) IS DISTINCT FROM 'object' OR coalesce((receipt->>'version')::bigint,0)<=v
+                OR receipt->'customerPending' IS DISTINCT FROM 'false'::jsonb
+                OR receipt->'customerAccepted' IS DISTINCT FROM 'true'::jsonb
+                OR receipt->'customerReady' IS DISTINCT FROM 'true'::jsonb
+                OR receipt->'merchantRejectPending' IS DISTINCT FROM 'false'::jsonb
+                OR commerce.publish_cancellation_policy('{operator}',
+                  '00000000-0000-4000-8000-00000000d00d',v,false,true,true,false) IS DISTINCT FROM receipt
+                OR commerce.publish_cancellation_policy('{operator}',
+                  '00000000-0000-4000-8000-00000000d00d',v,true,true,true,false) IS DISTINCT FROM '409'::jsonb
+              THEN RAISE EXCEPTION 'Order cancellation policy edit or replay failed'; END IF;
+            END $$;""")
             before = snapshot()
             balance = sql("""SELECT coalesce(sum(balance_minor),0) FROM finance.accounts
               WHERE owner_type='customer' AND owner_id=7101 AND account_kind='available';""")
             if balance != "10000":
                 raise AssertionError(f"Unexpected available customer balance: {balance}")
-            if before["published"] != 2 or before["products"] != 5 or before["orders"] != 1:
+            if before["published"] != 2 or before["products"] != 5 or before["orders"] != 2:
                 raise AssertionError(f"Unexpected initial market: {before}")
             merchant = subjects["merchant"]
+            # Exercise the same unpaid order through the Customer and Merchant
+            # permissions, then cancel it twice and verify a single stock release.
+            sql(f"""DO $$ DECLARE o bigint; s bigint; stock_key uuid; qty integer; j bigint; BEGIN
+              SELECT id,store_id INTO STRICT o,s FROM commerce.orders
+                WHERE request_id='00000000-0000-4000-8000-00000000d00e' AND customer_person_id=7101
+                  AND status='pending' AND revision=1;
+              IF commerce.order_cancellation_preview('{customer}',o,NULL)->>'effect' IS DISTINCT FROM 'unpaid'
+                OR commerce.order_cancellation_preview('{merchant}',o,s)->>'reason' IS DISTINCT FROM 'allowed'
+                OR commerce.cancel_customer_order('{merchant}',o,1)<>0
+                OR commerce.transition_store_order('{customer}',s,o,1,'reject')<>0 THEN
+                RAISE EXCEPTION 'Pending market cancellation permissions failed'; END IF;
+              SELECT stock_id INTO STRICT stock_key FROM commerce.order_items WHERE order_id=o;
+              SELECT available_qty INTO STRICT qty FROM inventory.stock WHERE id=stock_key;
+              SELECT count(*) INTO j FROM finance.journal_entries;
+              IF commerce.cancel_customer_order('{customer}',o,1)<>2 THEN
+                RAISE EXCEPTION 'Market cancellation failed'; END IF;
+              IF commerce.cancel_customer_order('{customer}',o,1)<>2 THEN
+                RAISE EXCEPTION 'Market cancellation replay failed'; END IF;
+              IF (SELECT available_qty FROM inventory.stock WHERE id=stock_key)<>qty+1
+                OR (SELECT count(*) FROM inventory.movements WHERE order_id=o AND kind='release')<>1
+                OR (SELECT count(*) FROM finance.journal_entries)<>j
+                OR (SELECT financial_effect FROM commerce.order_cancellation_decisions WHERE order_id=o)
+                  IS DISTINCT FROM 'unpaid' THEN
+                RAISE EXCEPTION 'Market cancellation or replay changed resources'; END IF;
+            END $$;""")
             sql(f"""DO $$ DECLARE s bigint; i bigint; r bigint; BEGIN
               SELECT store_id INTO STRICT s FROM merchants.store_drafts
                 WHERE request_id='00000000-0000-4000-8000-00000000d002';
@@ -170,12 +218,23 @@ def main():
             END $$;""")
             sql(delivery)
             sql(market)
+            if sql("""SELECT status='cancelled' AND revision=2
+              AND (SELECT count(*) FROM inventory.movements m WHERE m.order_id=o.id AND m.kind='release')=1
+              AND (SELECT count(*) FROM commerce.order_cancellation_decisions d WHERE d.order_id=o.id)=1
+              FROM commerce.orders o WHERE request_id='00000000-0000-4000-8000-00000000d00e';""") != "t":
+                raise AssertionError("Market replay changed the cancellation decision")
             if sql("""SELECT p.reminder_seconds=400 AND p.accept_escalation_seconds=1000
               AND p.pickup_escalation_seconds=4000 AND
                 (SELECT count(*) FROM commerce.order_attention_policies)=2
               FROM commerce.order_attention_policy_head h JOIN commerce.order_attention_policies p
                 ON p.version=h.version WHERE h.singleton;""") != "t":
                 raise AssertionError("Market replay overwrote the order attention policy")
+            if sql("""SELECT NOT p.customer_pending AND p.customer_accepted AND p.customer_ready
+              AND NOT p.merchant_reject_pending AND
+                (SELECT count(*) FROM commerce.order_cancellation_policies)=2
+              FROM commerce.order_cancellation_policy_head h JOIN commerce.order_cancellation_policies p
+                ON p.version=h.version WHERE h.singleton;""") != "t":
+                raise AssertionError("Market replay overwrote the order cancellation policy")
             if sql("""SELECT count(*)=2 AND count(*) FILTER (WHERE state='cancelled')=1
               AND count(*) FILTER (WHERE state='delivered' AND read_at IS NOT NULL)=1
               FROM notifications.basket_reminders WHERE customer_id=7101

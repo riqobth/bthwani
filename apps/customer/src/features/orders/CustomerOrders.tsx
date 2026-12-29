@@ -82,7 +82,7 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
  const next=page?.more?page.items.at(-1)?.id:undefined;
  return <Stack gap="md" testID="customer-order-history">
   <CustomerOrderTabs active="orders" savedCount={savedCartCount} disabled={busy}/>
-  <OrderActionRecovery actions={actions} busy={busy||actions.busy} onReceipt={onReceipt}/>
+  <OrderActionRecovery client={client} session={session} actions={actions} busy={busy||actions.busy} onReceipt={onReceipt}/>
   <InquiryNotifications client={client} session={session} busy={busy} onOpen={storeId=>router.replace({pathname:'/store/[id]',params:{id:String(storeId),inquiry:'1',from:'inquiry-history'}})}/>
   <OrderNotifications client={client} session={session} busy={busy} onAttentionOpen={onReceipt}
    onOpen={id=>router.replace({pathname:'/',params:{conversation:String(id)}})}/>
@@ -122,10 +122,10 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
    {invalid?<Body role="alert" color="warning">استخدم حتى ٨ كلمات للبحث.</Body>:null}
   </Stack>
   {page?.items.map(order=><Stack key={order.id} gap="xs" testID={`customer-history-order-${order.id}`}>
-   <CustomerOrder key={`${order.revision}:${order.paymentStatus}`} order={order} send={send} busy={busy||actions.busy}
+   <CustomerOrder key={`${order.revision}:${order.paymentStatus}`} client={client} session={session} order={order} send={send} busy={busy||actions.busy}
     actionPending={!actions.ready||actions.commands.some(a=>a.orderId===order.id)} onAction={actions.start}/>
    {scope&&order.status==='completed'&&order.deliveryStatus==='delivered'?
-    <CustomerCaptainTip key={scope+':delivery:'+order.id} client={client} session={session} scope={scope} kind="delivery" id={order.id}/>:null}
+    <CustomerCaptainTip key={`${scope}:delivery:${order.id}`} client={client} session={session} scope={scope} kind="delivery" id={order.id}/>:null}
    {order.status==='ready'&&['authorized','picked_up'].includes(order.deliveryStatus??'')?
     <LiveDeliveryLocation client={client} session={session} id={order.id}/>:null}
    <OrderConversation client={client} session={session} orderId={order.id} canSend={!actions.busy&&['pending','accepted','ready'].includes(order.status)}/>

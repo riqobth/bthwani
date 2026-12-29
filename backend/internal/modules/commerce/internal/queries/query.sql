@@ -345,3 +345,15 @@ SELECT commerce.publish_order_attention_policy(sqlc.arg(subject)::uuid,sqlc.arg(
 
 -- name: GetOperatorOrderAttentionStatus :one
 SELECT commerce.operator_order_attention_status(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: GetOperatorCancellationPolicy :one
+SELECT commerce.operator_cancellation_policy(sqlc.arg(subject)::uuid)::jsonb AS result;
+
+-- name: PublishOperatorCancellationPolicy :one
+SELECT commerce.publish_cancellation_policy(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid,
+ sqlc.arg(expected_version)::bigint,sqlc.arg(customer_pending)::boolean,sqlc.arg(customer_accepted)::boolean,
+ sqlc.arg(customer_ready)::boolean,sqlc.arg(merchant_reject_pending)::boolean)::jsonb AS result;
+
+-- name: OrderCancellationPreview :one
+SELECT commerce.order_cancellation_preview(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.narg(target_store)::bigint)::jsonb AS result;

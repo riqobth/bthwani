@@ -11,6 +11,7 @@ import {OperatorIcon} from '../../ui/OperatorIcon';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 import {ParcelPolicySummary} from '../logistics/ParcelPolicySummary';
 import {OrderAttentionPolicySummary} from '../orders/OrderAttentionPolicyPanel';
+import {cancellationScopeDescription, OrderCancellationPolicySummary} from '../orders/OrderCancellationPolicyPanel';
 import {allowedRideClassVehicles, classes, documents, expiryOptions, vehicleServiceLabels, vehicleServices, vehicles} from '../fleet/vehicle-policy-options';
 import {latestPoliciesByCurrency} from './current-policies';
 
@@ -136,6 +137,24 @@ function OrderAttentionReference({client,session,refresh,onUnauthorized,onForbid
   </Card>;
 }
 
+function OrderCancellationReference({client,session,refresh,onUnauthorized,onForbidden}:Props&{refresh:number}){
+  const {handle}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
+  const read=useMemo(()=>()=>client.operatorCancellationPolicy(session),[client,session]);
+  const result=usePolicyReadback(read,refresh,handle);
+  return <Card title="سياسة إلغاء طلبات المتاجر" extra={<Tag>الطلبات</Tag>}>
+    <Space orientation="vertical" size="middle" style={{width:'100%'}}>
+      <Typography.Text type="secondary">{cancellationScopeDescription}</Typography.Text>
+      {result.state!=='ready'?<ReadState state={result.state}/>:<>
+        {result.value?<OrderCancellationPolicySummary policy={result.value}/>:
+          <Typography.Text type="secondary">لم يُنشر إصدار لسياسة الإلغاء بعد.</Typography.Text>}
+        <OwnerLink to={operatorDestination('order-monitor',undefined,undefined,undefined,'cancellation-conditions')}>
+          فتح إدارة سياسة الإلغاء
+        </OwnerLink>
+      </>}
+    </Space>
+  </Card>;
+}
+
 function CommissionReference({client, session, refresh, onUnauthorized, onForbidden}: Props & {refresh: number}) {
   const {handle} = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const read = useMemo(() => () => client.operatorCommissionPolicies(session), [client, session]);
@@ -244,6 +263,7 @@ export function PolicyCenterPanel(props: Props) {
       <Col xs={24} xl={12}><CommissionReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><ParcelReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><OrderAttentionReference {...props} refresh={refresh}/></Col>
+      <Col xs={24} xl={12}><OrderCancellationReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><CaptainPayReference {...props} refresh={refresh}/></Col>
       {vehicleServices.map(service => <Col key={service} xs={24} xl={12}>
         <VehicleReference {...props} service={service} label={vehicleServiceLabels[service]} refresh={refresh}/>

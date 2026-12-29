@@ -630,6 +630,25 @@ snapshot published 2026-09-17 with SHA-256
 Review the mapping when the currency data changes. Use exact integer parsing
 and formatting. Locale display defaults do not determine the monetary scale.
 
+### Store order cancellation
+
+Commerce owns the versioned cancellation policy and snapshots the published
+version on checkout. Operators publish explicit phase choices with a revision
+and a replayable request identity. Later publications do not change existing
+orders. An absent policy requires support review. No cancellation fee is
+assessed automatically.
+
+Customer cancellation and Merchant rejection share an order-locked command.
+Check the current actor, revision, captured policy, fulfillment custody and
+Finance evidence before changing stock or order state. Active offers and
+committed custody block direct cancellation. An expired unclaimed offer can
+be withdrawn in the same transaction. Finance confirms an uncollected hold
+release or an unpaid state before Promotions restores the redemption.
+Uncertain or collected funds require separate authorized review. Retain the
+actor, revision, policy and financial effect as immutable decision evidence.
+Readers expose the expected effect and deny reasons before confirmation.
+Replays return the recorded result only for the original authorized actor.
+
 ### Variable-measure order adjustments
 
 Commerce owns immutable requested quantities and price snapshots. A Merchant
