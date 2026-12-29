@@ -51,6 +51,28 @@ func TestGenerateAndVerifyCredential(t *testing.T) {
 	}
 }
 
+func TestIssueCredentialRetriesOnlyPrefixCollisions(t *testing.T) {
+	attempts := 0
+	generate := func() (string, Credential, error) {
+		attempts++
+		return "token", Credential{KeyPrefix: "prefix"}, nil
+	}
+	_, _, err := issueCredential(generate, func(Credential) error {
+		if attempts < 3 {
+			return ErrCredentialPrefixConflict
+		}
+		return nil
+	})
+	if err != nil || attempts != 3 {
+		t.Fatalf("expected collision retry, got %d attempts and %v", attempts, err)
+	}
+	attempts = 0
+	_, _, err = issueCredential(generate, func(Credential) error { return ErrConflict })
+	if !errors.Is(err, ErrConflict) || attempts != 1 {
+		t.Fatalf("unexpected retry of another outcome: %d, %v", attempts, err)
+	}
+}
+
 func TestValidateWebhookDestinationSSRF(t *testing.T) {
 	rejected := []string{
 		"http://example.com/hook",
@@ -248,7 +270,7 @@ func newFakeStore() *fakeDeveloperStore {
 	}
 }
 
-func (f *fakeDeveloperStore) ListCredentials(_ context.Context, _ uuid.UUID, _ *string) ([]CredentialRecord, error) {
+func (f *fakeDeveloperStore) ListCredentials(_ context.Context, _ uuid.UUID, _ *string, _, _ *int64) ([]CredentialRecord, error) {
 	return nil, nil
 }
 func (f *fakeDeveloperStore) ListRedactedDeliveries(_ context.Context, _ uuid.UUID, _ *int64, _ *int64) ([]DeliveryRecord, error) {
@@ -300,7 +322,7 @@ func (f *fakeDeveloperStore) CreateWebhookEndpoint(_ context.Context, _ uuid.UUI
 	f.ciphertexts[id] = signingSecretCiphertext
 	return id, nil
 }
-func (f *fakeDeveloperStore) ListWebhookEndpoints(_ context.Context, _ uuid.UUID, ownerScope *string) ([]WebhookEndpointRecord, error) {
+func (f *fakeDeveloperStore) ListWebhookEndpoints(_ context.Context, _ uuid.UUID, ownerScope *string, _ *int64) ([]WebhookEndpointRecord, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.denyWrite {
@@ -368,13 +390,13 @@ func (f *fakeDeveloperStore) EnqueueWebhookDelivery(_ context.Context, ownerScop
 	}
 	return count, nil
 }
-func (f *fakeDeveloperStore) ClaimPendingWebhookDeliveries(_ context.Context, claimID uuid.UUID, _ int32, _ int32) ([]ClaimedDelivery, error) {
+func (f *fakeDeveloperStore) ClaimPendingWebhookDeliveries(_ context.Context, claimID uuid.UUID, limit int32, _ int32) ([]ClaimedDelivery, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var out []ClaimedDelivery
 	for i := range f.deliveries {
 		d := &f.deliveries[i]
-		if d.status != DeliveryPending {
+		if d.status != DeliveryPending || d.claimID != uuid.Nil || d.nextRetry != nil && d.nextRetry.After(time.Now()) {
 			continue
 		}
 		ep := f.endpoints[d.endpointID]
@@ -387,8 +409,21 @@ func (f *fakeDeveloperStore) ClaimPendingWebhookDeliveries(_ context.Context, cl
 			SigningSecretCiphertext: f.ciphertexts[ep.ID], EventID: d.eventID,
 			EventType: d.eventType, Attempt: d.attempt, Payload: d.payload,
 		})
+		if len(out) >= int(limit) {
+			break
+		}
 	}
 	return out, nil
+}
+func (f *fakeDeveloperStore) WebhookDispatchAllowed(_ context.Context, id int64, claim uuid.UUID) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, d := range f.deliveries {
+		if d.id == id && d.claimID == claim && d.status == DeliveryPending {
+			return f.endpoints[d.endpointID].State == "active", nil
+		}
+	}
+	return false, nil
 }
 func (f *fakeDeveloperStore) RecordWebhookDeliveryResult(_ context.Context, deliveryID int64, claimID uuid.UUID, result DeliveryResult) error {
 	f.mu.Lock()
@@ -631,6 +666,7 @@ func TestDurableWebhookDeliveryRunner(t *testing.T) {
 	}
 
 	// Attempt 2 succeeds.
+	store.deliveries[1].nextRetry = nil // Advance this fake queue entry to its due time.
 	if processed, err := runner.ProcessOnce(context.Background()); err != nil || processed != 1 {
 		t.Fatalf("attempt 2 process failed: (%d, %v)", processed, err)
 	}

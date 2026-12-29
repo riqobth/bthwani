@@ -144,19 +144,28 @@ func (q *Queries) EnqueueWebhookDelivery(ctx context.Context, arg EnqueueWebhook
 
 const listCredentials = `-- name: ListCredentials :many
 SELECT to_jsonb(q)::jsonb AS row_json
-FROM developer.list_credentials(
+FROM developer.credential_page(
     $1::uuid,
-    $2::text
+    $2::text,
+    $3::bigint,
+    $4::bigint
 ) AS q
 `
 
 type ListCredentialsParams struct {
 	Subject     pgtype.UUID
 	TargetScope pgtype.Text
+	BeforeID    pgtype.Int8
+	TargetID    pgtype.Int8
 }
 
 func (q *Queries) ListCredentials(ctx context.Context, arg ListCredentialsParams) ([][]byte, error) {
-	rows, err := q.db.Query(ctx, listCredentials, arg.Subject, arg.TargetScope)
+	rows, err := q.db.Query(ctx, listCredentials,
+		arg.Subject,
+		arg.TargetScope,
+		arg.BeforeID,
+		arg.TargetID,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -212,19 +221,21 @@ func (q *Queries) ListRedactedDeliveries(ctx context.Context, arg ListRedactedDe
 
 const listWebhookEndpoints = `-- name: ListWebhookEndpoints :many
 SELECT to_jsonb(q)::jsonb AS row_json
-FROM developer.list_webhook_endpoints(
+FROM developer.webhook_page(
     $1::uuid,
-    $2::text
+    $2::text,
+    $3::bigint
 ) AS q
 `
 
 type ListWebhookEndpointsParams struct {
 	Subject     pgtype.UUID
 	TargetScope pgtype.Text
+	BeforeID    pgtype.Int8
 }
 
 func (q *Queries) ListWebhookEndpoints(ctx context.Context, arg ListWebhookEndpointsParams) ([][]byte, error) {
-	rows, err := q.db.Query(ctx, listWebhookEndpoints, arg.Subject, arg.TargetScope)
+	rows, err := q.db.Query(ctx, listWebhookEndpoints, arg.Subject, arg.TargetScope, arg.BeforeID)
 	if err != nil {
 		return nil, err
 	}
@@ -360,4 +371,22 @@ func (q *Queries) RotateCredential(ctx context.Context, arg RotateCredentialPara
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
+}
+
+const webhookDispatchAllowed = `-- name: WebhookDispatchAllowed :one
+SELECT developer.webhook_dispatch_allowed(
+    $1::bigint, $2::uuid
+)::boolean AS allowed
+`
+
+type WebhookDispatchAllowedParams struct {
+	DeliveryID    int64
+	ExpectedClaim pgtype.UUID
+}
+
+func (q *Queries) WebhookDispatchAllowed(ctx context.Context, arg WebhookDispatchAllowedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, webhookDispatchAllowed, arg.DeliveryID, arg.ExpectedClaim)
+	var allowed bool
+	err := row.Scan(&allowed)
+	return allowed, err
 }

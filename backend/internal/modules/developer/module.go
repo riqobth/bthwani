@@ -54,8 +54,6 @@ func (d *Developer) RunDeliveryRunner(ctx context.Context, interval time.Duratio
 
 // RegisterRoutes mounts developer routes not yet declared in openapi.json.
 func (d *Developer) RegisterRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /operator/developer/webhooks", d.handler.HandleListWebhookEndpoints)
-	mux.HandleFunc("POST /operator/developer/webhooks", d.handler.HandleCreateWebhookEndpoint)
 	mux.HandleFunc("POST /operator/developer/webhooks/{id}/revoke", func(w http.ResponseWriter, r *http.Request) {
 		id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 		if err != nil || id < 1 {
@@ -69,6 +67,10 @@ func (d *Developer) RegisterRoutes(mux *http.ServeMux) {
 
 func (d *Developer) ListDeveloperCredentials(w http.ResponseWriter, r *http.Request, _ httpapi.ListDeveloperCredentialsParams) {
 	d.handler.HandleListCredentials(w, r)
+}
+
+func (d *Developer) ListDeveloperWebhooks(w http.ResponseWriter, r *http.Request, _ httpapi.ListDeveloperWebhooksParams) {
+	d.handler.HandleListWebhookEndpoints(w, r)
 }
 
 func (d *Developer) CreateDeveloperCredential(w http.ResponseWriter, r *http.Request) {

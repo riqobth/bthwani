@@ -14,9 +14,9 @@ import (
 
 // Reader abstracts authorized developer-administration reads for HTTP handlers.
 type Reader interface {
-	ListCredentials(ctx context.Context, subject uuid.UUID, ownerScope *string) ([]CredentialRecord, error)
+	ListCredentials(ctx context.Context, subject uuid.UUID, ownerScope *string, before, target *int64) ([]CredentialRecord, error)
 	ListRedactedDeliveries(ctx context.Context, subject uuid.UUID, endpointID *int64, beforeID *int64) ([]DeliveryRecord, error)
-	ListWebhookEndpoints(ctx context.Context, subject uuid.UUID, ownerScope *string) ([]WebhookEndpointRecord, error)
+	ListWebhookEndpoints(ctx context.Context, subject uuid.UUID, ownerScope *string, before *int64) ([]WebhookEndpointRecord, error)
 }
 
 // OrderReader reads the Commerce projection for a verified Store integration.
@@ -88,7 +88,17 @@ func (h *Handler) HandleListCredentials(w http.ResponseWriter, r *http.Request) 
 		}
 		ownerScope = &raw
 	}
-	rows, err := h.reader.ListCredentials(r.Context(), subject, ownerScope)
+	before, valid := parseOptionalPositiveInt64(r.URL.Query().Get("before"))
+	if !valid {
+		http.Error(w, "invalid before", http.StatusBadRequest)
+		return
+	}
+	target, valid := parseOptionalPositiveInt64(r.URL.Query().Get("id"))
+	if !valid {
+		http.Error(w, "invalid id", http.StatusBadRequest)
+		return
+	}
+	rows, err := h.reader.ListCredentials(r.Context(), subject, ownerScope, before, target)
 	if err != nil {
 		if errors.Is(err, ErrAccessDenied) {
 			http.Error(w, "forbidden", http.StatusForbidden)
@@ -152,6 +162,20 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 	_ = json.NewEncoder(w).Encode(payload)
 }
 
+// Retry only a rejected prefix collision. Other write outcomes may be unknown.
+func issueCredential(generate func() (string, Credential, error), persist func(Credential) error) (string, Credential, error) {
+	for attempt := 0; attempt < 5; attempt++ {
+		token, cred, err := generate()
+		if err != nil {
+			return "", Credential{}, err
+		}
+		if err = persist(cred); !errors.Is(err, ErrCredentialPrefixConflict) {
+			return token, cred, err
+		}
+	}
+	return "", Credential{}, ErrCredentialPrefixConflict
+}
+
 func (h *Handler) HandleCreateCredential(w http.ResponseWriter, r *http.Request) {
 	subject, ok := h.requireOperator(w, r)
 	if !ok {
@@ -180,13 +204,19 @@ func (h *Handler) HandleCreateCredential(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "invalid expiry", http.StatusBadRequest)
 		return
 	}
-	token, cred, err := GenerateCredential(req.Scopes)
+	var id int64
+	token, cred, err := issueCredential(func() (string, Credential, error) {
+		return GenerateCredential(req.Scopes)
+	}, func(cred Credential) error {
+		var err error
+		id, err = h.writer.CreateCredential(r.Context(), subject, req.OwnerScope, cred, req.ExpiresAt)
+		return err
+	})
 	if err != nil {
-		http.Error(w, "invalid scopes", http.StatusBadRequest)
-		return
-	}
-	id, err := h.writer.CreateCredential(r.Context(), subject, req.OwnerScope, cred, req.ExpiresAt)
-	if err != nil {
+		if errors.Is(err, ErrInvalidScope) {
+			http.Error(w, "invalid scopes", http.StatusBadRequest)
+			return
+		}
 		if errors.Is(err, ErrAccessDenied) {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
@@ -254,12 +284,12 @@ func (h *Handler) HandleRotateCredential(w http.ResponseWriter, r *http.Request,
 		http.Error(w, "invalid revision", http.StatusBadRequest)
 		return
 	}
-	token, cred, err := generateCredentialSecret()
-	if err != nil {
-		http.Error(w, "unavailable", http.StatusServiceUnavailable)
-		return
-	}
-	result, err := h.writer.RotateCredential(r.Context(), subject, credentialID, req.Revision, cred)
+	var result RotatedCredential
+	token, _, err := issueCredential(generateCredentialSecret, func(cred Credential) error {
+		var err error
+		result, err = h.writer.RotateCredential(r.Context(), subject, credentialID, req.Revision, cred)
+		return err
+	})
 	switch {
 	case errors.Is(err, ErrAccessDenied):
 		http.Error(w, "forbidden", http.StatusForbidden)
@@ -382,7 +412,12 @@ func (h *Handler) HandleListWebhookEndpoints(w http.ResponseWriter, r *http.Requ
 		}
 		ownerScope = &raw
 	}
-	rows, err := h.reader.ListWebhookEndpoints(r.Context(), subject, ownerScope)
+	before, valid := parseOptionalPositiveInt64(r.URL.Query().Get("before"))
+	if !valid {
+		http.Error(w, "invalid before", http.StatusBadRequest)
+		return
+	}
+	rows, err := h.reader.ListWebhookEndpoints(r.Context(), subject, ownerScope, before)
 	if err != nil {
 		if errors.Is(err, ErrAccessDenied) {
 			http.Error(w, "forbidden", http.StatusForbidden)

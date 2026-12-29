@@ -27,9 +27,10 @@ SELECT developer.create_webhook_endpoint(
 
 -- name: ListWebhookEndpoints :many
 SELECT to_jsonb(q)::jsonb AS row_json
-FROM developer.list_webhook_endpoints(
+FROM developer.webhook_page(
     sqlc.arg(subject)::uuid,
-    sqlc.narg(target_scope)::text
+    sqlc.narg(target_scope)::text,
+    sqlc.narg(before_id)::bigint
 ) AS q;
 
 -- name: RevokeWebhookEndpoint :one
@@ -73,9 +74,11 @@ SELECT developer.record_webhook_delivery_result(
 
 -- name: ListCredentials :many
 SELECT to_jsonb(q)::jsonb AS row_json
-FROM developer.list_credentials(
+FROM developer.credential_page(
     sqlc.arg(subject)::uuid,
-    sqlc.narg(target_scope)::text
+    sqlc.narg(target_scope)::text,
+    sqlc.narg(before_id)::bigint,
+    sqlc.narg(target_id)::bigint
 ) AS q;
 
 -- name: ListRedactedDeliveries :many
@@ -94,3 +97,8 @@ SELECT developer.rotate_credential(
     sqlc.arg(new_prefix)::text,
     sqlc.arg(new_hash)::text
 )::jsonb AS result;
+
+-- name: WebhookDispatchAllowed :one
+SELECT developer.webhook_dispatch_allowed(
+    sqlc.arg(delivery_id)::bigint, sqlc.arg(expected_claim)::uuid
+)::boolean AS allowed;

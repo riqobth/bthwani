@@ -6293,7 +6293,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["ListDeveloperWebhooks"];
         put?: never;
         post: operations["CreateDeveloperWebhook"];
         delete?: never;
@@ -15168,6 +15168,8 @@ export interface components {
             revision: number;
             createdAt: string;
             revokedAt?: string | null;
+            /** Format: int64 */
+            replacementId?: number;
         };
         DeveloperCredentialList: {
             items: components["schemas"]["DeveloperCredential"][];
@@ -50890,6 +50892,8 @@ export interface operations {
         parameters: {
             query?: {
                 ownerScope?: string;
+                before?: number;
+                id?: number;
             };
             header?: never;
             path?: never;
@@ -51102,6 +51106,63 @@ export interface operations {
                 content?: never;
             };
             /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListDeveloperWebhooks: {
+        parameters: {
+            query?: {
+                ownerScope?: string;
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redacted webhook endpoints */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            ownerScope: string;
+                            destinationUrl: string;
+                            state: string;
+                            createdAt: string;
+                            updatedAt: string;
+                            /** Format: int64 */
+                            id: number;
+                            /** Format: int64 */
+                            revision: number;
+                            events: string[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;

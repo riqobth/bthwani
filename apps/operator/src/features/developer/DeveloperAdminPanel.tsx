@@ -21,6 +21,7 @@ type CredentialItem = {
   revision: number;
   createdAt: string;
   expiresAt?: string | null;
+  replacementId?: number;
   revokedAt?: string | null;
 };
 
@@ -70,9 +71,12 @@ export function DeveloperAdminPanel(props: Props) {
 
 function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scope }: Props & { scope: string }) {
   const checkpoint = `bthwani:developer-write:${scope}`;
+  const rotationCheckpoint = checkpoint + ":rotation";
   const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [credentials, setCredentials] = useState<CredentialItem[]>([]);
   const [webhooks, setWebhooks] = useState<WebhookEndpointItem[]>([]);
+  const [moreCredentials, setMoreCredentials] = useState(false);
+  const [moreWebhooks, setMoreWebhooks] = useState(false);
   const [deliveries, setDeliveries] = useState<DeliveryItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -82,6 +86,15 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
     try { return sessionStorage.getItem(checkpoint) === "pending"; } catch { return false; }
   });
   const [recoveryRead, setRecoveryRead] = useState(false);
+  const [rotationId, setRotationId] = useState<number | null>(() => {
+    try {
+      const id = Number(sessionStorage.getItem(rotationCheckpoint));
+      return Number.isSafeInteger(id) && id > 0 ? id : null;
+    } catch { return null; }
+  });
+  const rotationRef = useRef(rotationId);
+  const [rotationRead, setRotationRead] = useState<{ original: CredentialItem; replacement?: CredentialItem }>();
+  const rotationReadGeneration = useRef(0);
   const [secretModal, setSecretModal] = useState<{ title: string; value: string } | null>(null);
   const [credForm] = Form.useForm<{ ownerScope: string; scopes: string; expiresAt?: string }>();
   const [webhookForm] = Form.useForm<{ ownerScope: string; destinationUrl: string; events: string }>();
@@ -89,8 +102,20 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
   function markPending(pending: boolean) {
     try {
       if (pending) sessionStorage.setItem(checkpoint, "pending");
-      else sessionStorage.removeItem(checkpoint);
+      else {
+        sessionStorage.removeItem(checkpoint);
+        sessionStorage.removeItem(rotationCheckpoint);
+        rotationRef.current = null;
+        setRotationId(null);
+        setRotationRead(undefined);
+      }
     } catch { /* Recovery remains available in the current view. */ }
+  }
+
+  function markRotation(id: number) {
+    rotationRef.current = id;
+    setRotationId(id);
+    try { sessionStorage.setItem(rotationCheckpoint, String(id)); } catch { /* Current view retains the ID. */ }
   }
 
   function closeSecret() {
@@ -109,8 +134,10 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
       ]);
       if (c.status === "fulfilled") setCredentials(c.value.items ?? []);
       else setCredentials([]);
+      setMoreCredentials(c.status === "fulfilled" && c.value.items.length === 200);
       if (w.status === "fulfilled") setWebhooks(w.value.items ?? []);
       else setWebhooks([]);
+      setMoreWebhooks(w.status === "fulfilled" && w.value.items.length === 200);
       if (d.status === "fulfilled") setDeliveries(d.value.items ?? []);
       else setDeliveries([]);
       const failures = [c, w, d].filter((result): result is PromiseRejectedResult => result.status === "rejected");
@@ -120,7 +147,7 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
         }
       }
       if (failures.length) setError("تعذر تحميل بعض بيانات المطورين. تحقق من الصلاحيات أو أعد التحديث.");
-      if (c.status === "fulfilled" && w.status === "fulfilled") setRecoveryRead(true);
+      if (c.status === "fulfilled" && w.status === "fulfilled" && rotationRef.current === null) setRecoveryRead(true);
       return c.status === "fulfilled" && w.status === "fulfilled";
     } finally {
       setLoading(false);
@@ -130,6 +157,52 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
   useEffect(() => {
     void load();
   }, [load]);
+
+  const readRotation = useCallback(async () => {
+    if (rotationId === null) return;
+    const generation = ++rotationReadGeneration.current;
+    setRecoveryRead(false);
+    setRotationRead(undefined);
+    try {
+      const original = (await apiJson<{ items: CredentialItem[] }>(
+        `/operator/developer/credentials?id=${rotationId}`, session)).items[0];
+      if (!original) return;
+      const replacement = original.replacementId
+        ? (await apiJson<{ items: CredentialItem[] }>(
+          `/operator/developer/credentials?id=${original.replacementId}`, session)).items[0] : undefined;
+      if (generation !== rotationReadGeneration.current || original.replacementId && !replacement) return;
+      setRotationRead({ original, replacement });
+      setRecoveryRead(true);
+    } catch { /* Keep recovery blocked until the scoped read succeeds. */ }
+  }, [rotationId, session]);
+
+  useEffect(() => {
+    if (recovery) void readRotation();
+    return () => { ++rotationReadGeneration.current; };
+  }, [recovery, readRotation]);
+
+  async function loadOlder(kind: "credentials" | "webhooks") {
+    if (loading || writing || recovery) return;
+    setLoading(true);
+    try {
+      if (kind === "credentials") {
+        const before = credentials.at(-1)?.id;
+        if (!before) return;
+        const page = await apiJson<{ items: CredentialItem[] }>(
+          "/operator/developer/credentials?before=" + before, session);
+        setCredentials(old => [...old, ...page.items]);
+        setMoreCredentials(page.items.length === 200);
+      } else {
+        const before = webhooks.at(-1)?.id;
+        if (!before) return;
+        const page = await apiJson<{ items: WebhookEndpointItem[] }>(
+          "/operator/developer/webhooks?before=" + before, session);
+        setWebhooks(old => [...old, ...page.items]);
+        setMoreWebhooks(page.items.length === 200);
+      }
+    } catch { setError("تعذر تحميل السجلات السابقة."); }
+    finally { setLoading(false); }
+  }
 
   async function createCredential(values: { ownerScope: string; scopes: string; expiresAt?: string }) {
     if (writeInFlight.current || recovery) return;
@@ -170,10 +243,11 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
     }
   }
 
-  async function rotateCredential(row: CredentialItem) {
-    if (writeInFlight.current || recovery) return;
+  async function rotateCredential(row: CredentialItem, retry = false) {
+    if (writeInFlight.current || recovery && !retry) return;
     writeInFlight.current = true;
     setWriting(true);
+    markRotation(row.id);
     markPending(true);
     setError("");
     try {
@@ -182,8 +256,14 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
         body: JSON.stringify({ revision: row.revision }),
       });
       setSecretModal({ title: `مفتاح API بديل (${created.keyPrefix}) يظهر مرة واحدة فقط`, value: created.token });
+      setRecovery(false);
       await load();
     } catch (err) {
+      if (retry && err instanceof ServiceError && err.status === 409) {
+        setRecovery(true);
+        void readRotation();
+        return;
+      }
       if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
         markPending(false);
         handleScopedError(err);
@@ -193,6 +273,7 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
       if (!isDefiniteWriteRejection(err)) {
         setRecovery(true);
         setRecoveryRead(false);
+        void readRotation();
         await load();
         return;
       }
@@ -372,9 +453,23 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
       {error ? <Alert type="warning" showIcon title={error} /> : null}
       {recovery && <Alert type="warning" showIcon
         title="تعذر تأكيد نتيجة الإجراء"
-        description="راجع قوائم المفاتيح ونقاط Webhook وحالتها قبل أي إجراء جديد. إذا أُنشئ عنصر دون ظهور سره، ألغِه أو عطّله بعد تأكيد حالته ثم أنشئ بديلًا."
-        action={<Button disabled={!recoveryRead || loading || writing} onClick={() => { markPending(false); setRecovery(false); }}>راجعت القائمة</Button>} />}
-      <Button loading={loading} disabled={writing} onClick={() => { setRecoveryRead(false); void load(); }}>تحديث بيانات المطورين</Button>
+        description={rotationId === null
+          ? "راجع قوائم المفاتيح ونقاط Webhook وحالتها قبل أي إجراء جديد. إذا أُنشئ عنصر دون ظهور سره، ألغِه أو عطّله بعد تأكيد حالته ثم أنشئ بديلًا."
+          : rotationRead?.replacement
+            ? `المفتاح البديل للمفتاح #${rotationId} هو #${rotationRead.replacement.id} (${rotationRead.replacement.keyPrefix}). إذا فُقد سره، ألغِ هذا البديل بعد مراجعة حالته.`
+            : "تحقق من حالة المفتاح الأصلي قبل إعادة محاولة التدوير."}
+        action={rotationId !== null && rotationRead?.original.state === "active" && !rotationRead.replacement
+          ? <Button disabled={!recoveryRead || writing} onClick={() => void rotateCredential(rotationRead.original, true)}>إعادة محاولة التدوير</Button>
+          : <Button disabled={!recoveryRead || loading || writing} onClick={() => {
+            if (rotationRead?.replacement) {
+              const replacement = rotationRead.replacement;
+              setCredentials(old => [replacement, ...old.filter(item => item.id !== replacement.id)].sort((a,b) => b.id-a.id));
+            }
+            markPending(false); setRecovery(false);
+          }}>راجعت القائمة</Button>} />}
+      <Button loading={loading} disabled={writing} onClick={() => {
+        setRecoveryRead(false); void readRotation(); void load();
+      }}>تحديث بيانات المطورين</Button>
       <Tabs
         items={[
           {
@@ -397,6 +492,7 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
                   </Form>
                 </Card>
                 <Table rowKey="id" loading={loading} dataSource={credentials} columns={credColumns} scroll={{ x: "max-content" }} />
+                {moreCredentials && <Button disabled={loading || recovery} onClick={() => void loadOlder("credentials")}>تحميل مفاتيح أقدم</Button>}
               </Space>
             ),
           },
@@ -420,6 +516,7 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
                   </Form>
                 </Card>
                 <Table rowKey="id" loading={loading} dataSource={webhooks} columns={webhookColumns} scroll={{ x: "max-content" }} />
+                {moreWebhooks && <Button disabled={loading || recovery} onClick={() => void loadOlder("webhooks")}>تحميل نقاط أقدم</Button>}
               </Space>
             ),
           },

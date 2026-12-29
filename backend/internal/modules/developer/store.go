@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riqobth/bthwani/backend/internal/modules/developer/internal/queries"
@@ -14,21 +15,23 @@ import (
 )
 
 var (
-	ErrAccessDenied = errors.New("developer: access denied")
-	ErrConflict     = errors.New("developer: revision conflict or invalid state")
+	ErrAccessDenied             = errors.New("developer: access denied")
+	ErrConflict                 = errors.New("developer: revision conflict or invalid state")
+	ErrCredentialPrefixConflict = errors.New("developer: credential prefix collision")
 )
 
 // CredentialRecord is a redacted credential projection with no secret hash or plaintext.
 type CredentialRecord struct {
-	ID         int64      `json:"id"`
-	OwnerScope string     `json:"ownerScope"`
-	KeyPrefix  string     `json:"keyPrefix"`
-	Scopes     []string   `json:"scopes"`
-	State      string     `json:"state"`
-	ExpiresAt  *time.Time `json:"expiresAt"`
-	Revision   int64      `json:"revision"`
-	CreatedAt  time.Time  `json:"createdAt"`
-	RevokedAt  *time.Time `json:"revokedAt"`
+	ID            int64      `json:"id"`
+	ReplacementID *int64     `json:"replacementId,omitempty"`
+	OwnerScope    string     `json:"ownerScope"`
+	KeyPrefix     string     `json:"keyPrefix"`
+	Scopes        []string   `json:"scopes"`
+	State         string     `json:"state"`
+	ExpiresAt     *time.Time `json:"expiresAt"`
+	Revision      int64      `json:"revision"`
+	CreatedAt     time.Time  `json:"createdAt"`
+	RevokedAt     *time.Time `json:"revokedAt"`
 }
 
 // RotatedCredential contains the non-secret replacement metadata.
@@ -68,15 +71,16 @@ type DeliveryRecord struct {
 }
 
 type credentialRowJSON struct {
-	ID         int64      `json:"id"`
-	OwnerScope string     `json:"owner_scope"`
-	KeyPrefix  string     `json:"key_prefix"`
-	Scopes     []string   `json:"scopes"`
-	State      string     `json:"state"`
-	ExpiresAt  *time.Time `json:"expires_at"`
-	Revision   int64      `json:"revision"`
-	CreatedAt  time.Time  `json:"created_at"`
-	RevokedAt  *time.Time `json:"revoked_at"`
+	ReplacementID *int64     `json:"replacement_id"`
+	ID            int64      `json:"id"`
+	OwnerScope    string     `json:"owner_scope"`
+	KeyPrefix     string     `json:"key_prefix"`
+	Scopes        []string   `json:"scopes"`
+	State         string     `json:"state"`
+	ExpiresAt     *time.Time `json:"expires_at"`
+	Revision      int64      `json:"revision"`
+	CreatedAt     time.Time  `json:"created_at"`
+	RevokedAt     *time.Time `json:"revoked_at"`
 }
 
 type apiCredentialLookupRowJSON struct {
@@ -142,6 +146,10 @@ func (s *Store) WithAllowLoopbackHTTP(allow bool) *Store {
 }
 
 func mapPGError(err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "api_credentials_key_prefix_key" {
+		return ErrCredentialPrefixConflict
+	}
 	if code, ok := httpapi.PGErrorCode(err); ok {
 		if code == "42501" {
 			return ErrAccessDenied
@@ -255,10 +263,11 @@ func (s *Store) CreateWebhookEndpoint(ctx context.Context, subject uuid.UUID, ow
 	return id, mapPGError(err)
 }
 
-func (s *Store) ListWebhookEndpoints(ctx context.Context, subject uuid.UUID, ownerScope *string) ([]WebhookEndpointRecord, error) {
+func (s *Store) ListWebhookEndpoints(ctx context.Context, subject uuid.UUID, ownerScope *string, before *int64) ([]WebhookEndpointRecord, error) {
 	rawRows, err := s.queries.ListWebhookEndpoints(ctx, queries.ListWebhookEndpointsParams{
 		Subject:     pgUUID(subject),
 		TargetScope: pgOptionalText(ownerScope),
+		BeforeID:    pgOptionalInt8(before),
 	})
 	if err != nil {
 		return nil, mapPGError(err)
@@ -330,6 +339,13 @@ func (s *Store) ClaimPendingWebhookDeliveries(ctx context.Context, claimID uuid.
 	return out, nil
 }
 
+func (s *Store) WebhookDispatchAllowed(ctx context.Context, deliveryID int64, claimID uuid.UUID) (bool, error) {
+	allowed, err := s.queries.WebhookDispatchAllowed(ctx, queries.WebhookDispatchAllowedParams{
+		DeliveryID: deliveryID, ExpectedClaim: pgUUID(claimID),
+	})
+	return allowed, mapPGError(err)
+}
+
 func (s *Store) RecordWebhookDeliveryResult(ctx context.Context, deliveryID int64, claimID uuid.UUID, result DeliveryResult) error {
 	var diag *string
 	if result.DiagnosticCode != "" {
@@ -346,10 +362,11 @@ func (s *Store) RecordWebhookDeliveryResult(ctx context.Context, deliveryID int6
 	}))
 }
 
-func (s *Store) ListCredentials(ctx context.Context, subject uuid.UUID, ownerScope *string) ([]CredentialRecord, error) {
+func (s *Store) ListCredentials(ctx context.Context, subject uuid.UUID, ownerScope *string, before, target *int64) ([]CredentialRecord, error) {
 	rawRows, err := s.queries.ListCredentials(ctx, queries.ListCredentialsParams{
 		Subject:     pgUUID(subject),
 		TargetScope: pgOptionalText(ownerScope),
+		BeforeID:    pgOptionalInt8(before), TargetID: pgOptionalInt8(target),
 	})
 	if err != nil {
 		return nil, mapPGError(err)
@@ -361,15 +378,16 @@ func (s *Store) ListCredentials(ctx context.Context, subject uuid.UUID, ownerSco
 			return nil, err
 		}
 		out = append(out, CredentialRecord{
-			ID:         row.ID,
-			OwnerScope: row.OwnerScope,
-			KeyPrefix:  row.KeyPrefix,
-			Scopes:     row.Scopes,
-			State:      row.State,
-			ExpiresAt:  row.ExpiresAt,
-			Revision:   row.Revision,
-			CreatedAt:  row.CreatedAt,
-			RevokedAt:  row.RevokedAt,
+			ID:            row.ID,
+			ReplacementID: row.ReplacementID,
+			OwnerScope:    row.OwnerScope,
+			KeyPrefix:     row.KeyPrefix,
+			Scopes:        row.Scopes,
+			State:         row.State,
+			ExpiresAt:     row.ExpiresAt,
+			Revision:      row.Revision,
+			CreatedAt:     row.CreatedAt,
+			RevokedAt:     row.RevokedAt,
 		})
 	}
 	return out, nil

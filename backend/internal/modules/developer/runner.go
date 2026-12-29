@@ -23,6 +23,7 @@ type ClaimedDelivery struct {
 type DeliveryQueue interface {
 	EnqueueWebhookDelivery(ctx context.Context, ownerScope, eventID, eventType string, payload []byte) (int32, error)
 	ClaimPendingWebhookDeliveries(ctx context.Context, claimID uuid.UUID, batchLimit, leaseSeconds int32) ([]ClaimedDelivery, error)
+	WebhookDispatchAllowed(ctx context.Context, deliveryID int64, claimID uuid.UUID) (bool, error)
 	RecordWebhookDeliveryResult(ctx context.Context, deliveryID int64, claimID uuid.UUID, result DeliveryResult) error
 }
 
@@ -58,13 +59,24 @@ func (r *DeliveryRunner) ProcessOnce(ctx context.Context) (int, error) {
 	if r == nil || r.queue == nil || r.cipher == nil {
 		return 0, ErrWebhookSigningUnconfigured
 	}
-	claimID := uuid.New()
-	claimed, err := r.queue.ClaimPendingWebhookDeliveries(ctx, claimID, r.batchSize, r.leaseSeconds)
-	if err != nil {
-		return 0, err
-	}
 	processed := 0
-	for _, item := range claimed {
+	for n := int32(0); n < r.batchSize; n++ {
+		claimID := uuid.New()
+		claimed, err := r.queue.ClaimPendingWebhookDeliveries(ctx, claimID, 1, r.leaseSeconds)
+		if err != nil {
+			return processed, err
+		}
+		if len(claimed) == 0 {
+			break
+		}
+		item := claimed[0]
+		allowed, err := r.queue.WebhookDispatchAllowed(ctx, item.DeliveryID, claimID)
+		if err != nil {
+			return processed, err
+		}
+		if !allowed {
+			continue
+		}
 		now := r.now()
 		secret, decErr := r.cipher.Decrypt(item.SigningSecretCiphertext)
 		var res DeliveryResult

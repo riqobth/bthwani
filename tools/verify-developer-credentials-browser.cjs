@@ -52,6 +52,7 @@ if (!state || !Number.isSafeInteger(store) || store < 1 || !/^\d+$/.test(port)) 
     assert.equal((await access(expiring.token)).status(), 401);
     const expiredRotation = await post(base + '/' + expiring.id + '/rotate', { revision: 1 });
     assert.equal(expiredRotation.status(), 409);
+    const unrelated = await create(new Date(Date.now() + 300000).toISOString());
 
     const page = await context.newPage();
     await page.goto(origin);
@@ -66,12 +67,19 @@ if (!state || !Number.isSafeInteger(store) || store < 1 || !/^\d+$/.test(port)) 
       await route.abort('failed');
     });
     await row.getByRole('button', { name: 'تدوير' }).click();
-    await page.locator('.ant-popconfirm .ant-btn-primary').click();
+    const [, otherRotation] = await Promise.all([
+      page.locator('.ant-popconfirm .ant-btn-primary').click(),
+      post(base + '/' + unrelated.id + '/rotate', { revision: 1 })
+    ]);
+    assert.equal(otherRotation.status(), 200);
+    const otherReplacement = await otherRotation.json();
+    createdIds.add(otherReplacement.id);
     await page.getByText('تعذر تأكيد نتيجة الإجراء').waitFor();
     const records = await read();
     const old = records.find(r => r.id === replacement.id);
     assert.equal(old.state, 'rotated');
     assert.ok(records.some(r => createdIds.has(r.id) && r.id !== first.id && r.id !== replacement.id && r.id !== expiring.id && r.state === 'active'));
+    await page.getByText(new RegExp('المفتاح البديل للمفتاح #' + replacement.id + ' هو #')).waitFor();
     assert.equal((await access(replacement.token)).status(), 401);
     await page.getByRole('button', { name: 'راجعت القائمة' }).click();
     await page.getByText('تعذر تأكيد نتيجة الإجراء').waitFor({ state: 'hidden' });
