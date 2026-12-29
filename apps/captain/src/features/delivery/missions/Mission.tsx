@@ -1,3 +1,4 @@
+import {CaptainDeliveryReschedule} from './CaptainDeliveryReschedule';
 import {CaptainCustodyReturn} from './CaptainCustodyReturn';
 import {useOrderSafety,OrderSafetyNotice} from '@bthwani/ui/order-safety';
 import {useEffect,useRef,useState} from 'react';
@@ -105,6 +106,7 @@ export function Mission({task,send,busy:externalBusy,seconds,session,client,simu
    <Body color="onHighlight" emphasis="strong">متبقي للقبول {seconds} ثانية</Body>
    {task.deliveryArea?<Body color="onHighlight">منطقة التوصيل: {task.deliveryArea.cityName} — {task.deliveryArea.serviceAreaName}</Body>:null}
   </Stack>:null}
+  {!simulation&&client&&['assigned','authorized','picked_up'].includes(stage)?<CaptainDeliveryReschedule key={orderId} client={client} session={session} storeId={task.storeId} orderId={orderId} busy={busy}/>:null}
   {stage==='assigned'||stage==='authorized'||stage==='picked_up'?<Stack gap="md">
    {stage!=='picked_up'?<Stack flexDirection="row" gap="sm">
     <Feather name="map-pin" size={22} color={t.action}/>

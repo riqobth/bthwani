@@ -71,7 +71,6 @@ export function CustomerDeliveryReschedule({client,session,order,busy,onChanged,
  const [opened,setOpened]=useState(false);
  const [proposal,setProposal]=useState<Proposal|null>(null);
  const [pending,setPending]=useState<Decision|null>(null);
- const [feeConsent,setFeeConsent]=useState(false);
  const [storageFailed,setStorageFailed]=useState(false);
  const [loading,setLoading]=useState(false);
  const [notice,setNotice]=useState('');
@@ -93,7 +92,7 @@ export function CustomerDeliveryReschedule({client,session,order,busy,onChanged,
    if(command&&value?.proposalId===command.proposalId&&
       value.state===(command.accept?'accepted':'rejected')){
     if(saved.clear(command.requestId)){
-     setPending(null);onChanged?.();
+     setPending(null);if(command.accept)onChanged?.();
     }else{
      setPending(command);setNotice('تأكد القرار، وتعذّر إغلاق سجل المحاولة. أعد التحقق.');
     }
@@ -117,10 +116,7 @@ export function CustomerDeliveryReschedule({client,session,order,busy,onChanged,
   let command=pending;
   if(!command){
    if(!proposal)return;
-   const needsFeeConsent=accept&&proposal.feeDeltaMinor!==0;
-   if(needsFeeConsent&&!feeConsent){
-    setNotice('وافق على فرق الرسوم أولًا قبل قبول الموعد البديل.');return;
-   }
+   if(accept&&proposal.feeDeltaMinor!==0)return;
    if(Platform.OS==='web'&&typeof globalThis.crypto?.randomUUID!=='function'){
     setNotice('تعذّر إنشاء معرّف آمن للمحاولة.');return;
    }
@@ -129,7 +125,7 @@ export function CustomerDeliveryReschedule({client,session,order,busy,onChanged,
     expectedRevision:proposal.expectedRevision,
     proposalId:proposal.proposalId,
     accept,
-    acceptFeeDelta:needsFeeConsent?feeConsent:false,
+    acceptFeeDelta:false,
    };
    try{if(!saved.write(command))throw new Error('Checkpoint unavailable')}
    catch{setNotice('تعذّر حفظ محاولة آمنة. لم يُرسل القرار.');return}
@@ -143,9 +139,9 @@ export function CustomerDeliveryReschedule({client,session,order,busy,onChanged,
    if(!cleared){
     setNotice('تأكد القرار، وتعذّر إغلاق سجل المحاولة. أعد التحقق.');return;
    }
-   setPending(null);setFeeConsent(false);
+   setPending(null);
    setNotice(command.accept?'تم قبول الموعد البديل.':'تم رفض الموعد البديل مع الاحتفاظ بالموعد والالتزامات السابقة.');
-   onChanged?.();
+   if(command.accept)onChanged?.();
   }catch(error){
    if(isDefiniteWriteRejection(error)){
     const cleared=saved.clear(command.requestId);
@@ -173,18 +169,15 @@ export function CustomerDeliveryReschedule({client,session,order,busy,onChanged,
     <Body color="muted">الموعد السابق · {formatWindow(proposal.originalWindowStart,proposal.originalWindowEnd)}</Body>:null}
    <Body>السبب · {proposal.reason}</Body>
    {needsFee?<Body>فرق الرسوم · {formatMoney(proposal.feeDeltaMinor,proposal.currency)}</Body>:<Body color="muted">بدون فرق في رسوم التوصيل.</Body>}
+   {needsFee&&proposal.state==='pending'?<Body role="alert" color="warning">تغيير الرسوم غير متاح حاليًا. تواصل مع الدعم لمراجعة الاقتراح.</Body>:null}
    {blockedByCoord?<Body role="status" color="warning">بانتظار تأكيد التنسيق مع جهة التوصيل قبل قبول الموعد.</Body>:null}
    {proposal.state==='pending'&&!matchesOrder&&!pending?<Stack gap="xs">
     <Body role="alert" color="warning">تغيّرت بيانات الطلب المعروضة. حدّث الطلب قبل اتخاذ القرار.</Body>
     {onRefresh?<Button variant="secondary" disabled={busy||loading} onPress={onRefresh}>تحديث بيانات الطلب</Button>:null}
    </Stack>:null}
    {proposal.state==='pending'&&matchesOrder&&!pending&&!storageFailed?<>
-    {needsFee&&!blockedByCoord?
-     <Button variant="secondary" selected={feeConsent} disabled={busy||loading} onPress={()=>setFeeConsent(v=>!v)}>
-      {feeConsent?'✓ تمت الموافقة على فرق الرسوم':'الموافقة على فرق الرسوم قبل القبول'}
-     </Button>:null}
     <Row gap="sm" flexWrap="wrap">
-     <Button disabled={busy||loading||!!blockedByCoord||(needsFee&&!feeConsent)} onPress={()=>void decide(true)}>قبول الموعد البديل</Button>
+     <Button disabled={busy||loading||!!blockedByCoord||needsFee} onPress={()=>void decide(true)}>قبول الموعد البديل</Button>
      <Button variant="secondary" disabled={busy||loading} onPress={()=>void decide(false)}>رفض الموعد البديل</Button>
     </Row>
    </>:null}

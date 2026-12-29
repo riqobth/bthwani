@@ -1,6 +1,5 @@
-// Verify delivery rescheduling coordination (decision 160) across Merchant and Customer.
-// Covers: propose -> customer reject (policy/support path) -> re-propose -> coordination ->
-// customer fee-delta consent -> lost-response recovery -> merchant readback, RTL & axe.
+// Verify delivery rescheduling across Merchant and Customer, with optional
+// assigned-Captain coordination. Check Arabic RTL and axe on each visited role.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -34,22 +33,39 @@ async function audit(page){
   await merchant.page.getByLabel('رقم الطلب',{exact:true}).first().fill(String(order));
   await merchant.page.getByRole('button',{name:'البحث برقم الطلب'}).click();
   await merchant.page.getByRole('button',{name:'اقتراح موعد توصيل بديل'}).click();
+  if(!process.env.REUSE_PROPOSAL){
   await merchant.page.getByLabel('بداية الموعد (ISO 8601)').fill(futureStart);
   await merchant.page.getByLabel('نهاية الموعد (ISO 8601)').fill(futureEnd);
-  await merchant.page.getByLabel('فرق الرسوم بأصغر وحدة (0 إن لم يتغير)').fill('500');
   await merchant.page.getByLabel('سبب إعادة الجدولة').fill('تأخر تجهيز الطلب للتجربة');
   await merchant.page.getByRole('button',{name:'مراجعة الاقتراح'}).click();
   await merchant.page.getByRole('button',{name:'إرسال الاقتراح'}).click();
+  }
   await merchant.page.getByText('بانتظار موافقة العميل.').waitFor({timeout:60000});
   await audit(merchant.page);
 
+  if(process.env.CAPTAIN_COORDINATION){
+   const captain=await login(b,'captain');
+   await captain.page.goto(captain.origin);
+   await captain.page.getByRole('button',{name:'مراجعة تنسيق الموعد'}).click();
+   await captain.page.getByRole('button',{name:'تأكيد تنسيق الموعد'}).click();
+   await captain.page.getByText('تم تأكيد تنسيق الموعد.').waitFor({timeout:60000});
+   await audit(captain.page);
+  }
+
   const customer=await login(b,'customer');
-  await customer.page.goto(`${customer.origin}/?order=${order}`);
-  await customer.page.getByRole('button',{name:'مراجعة إعادة جدولة التوصيل'}).click();
+  await customer.page.goto(`${customer.origin}/?orders=1`);
+  const card=customer.page.getByTestId(`customer-history-order-${order}`);
+  await card.getByRole('button',{name:'مراجعة إعادة جدولة التوصيل'}).click();
   await customer.page.getByRole('button',{name:'رفض الموعد البديل'}).waitFor({timeout:60000});
   await audit(customer.page);
-  await customer.page.getByRole('button',{name:'رفض الموعد البديل'}).click();
-  await customer.page.getByText(/تم رفض الموعد البديل/).first().waitFor({timeout:60000});
-  console.log('PASS delivery reschedule proposal, customer rejection, RTL and axe');
+  if(process.env.CAPTAIN_COORDINATION){
+   await customer.page.getByRole('button',{name:'قبول الموعد البديل'}).click();
+   await card.getByRole('button',{name:'مراجعة إعادة جدولة التوصيل'}).click({timeout:60000});
+   await card.getByText('تم قبول الموعد البديل وتطبيقه على الطلب.').waitFor({timeout:60000});
+  }else{
+   await customer.page.getByRole('button',{name:'رفض الموعد البديل'}).click();
+   await card.getByText(/تم رفض الموعد البديل/).first().waitFor({timeout:15000});
+  }
+  console.log('PASS delivery reschedule proposal, decision, RTL and axe');
  }finally{await b.close()}
 })().catch(e=>{console.error(e.stack);process.exitCode=1});

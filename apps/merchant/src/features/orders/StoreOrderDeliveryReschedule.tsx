@@ -60,7 +60,6 @@ export function StoreOrderDeliveryReschedule({client,session,order,busy,onChange
  const [pending,setPending]=useState<Command|'unavailable'|null>(null);
  const [windowStart,setWindowStart]=useState('');
  const [windowEnd,setWindowEnd]=useState('');
- const [feeDeltaText,setFeeDeltaText]=useState('0');
  const [reason,setReason]=useState('');
  const [review,setReview]=useState(false);
  const [loading,setLoading]=useState(false);
@@ -80,7 +79,7 @@ export function StoreOrderDeliveryReschedule({client,session,order,busy,onChange
    if(saved&&saved!=='unavailable'&&value?.proposalId===saved.requestId){
     slot?.remove(saved.requestId);
     if(slot?.read()===null){
-     setPending(null);setWindowStart('');setWindowEnd('');setFeeDeltaText('0');setReason('');setReview(false);
+     setPending(null);setWindowStart('');setWindowEnd('');setReason('');setReview(false);
     }else{
      setPending(saved);setNotice('تأكد الاقتراح، وتعذّر إغلاق سجل المحاولة. أعد التحقق.');
     }
@@ -94,7 +93,7 @@ export function StoreOrderDeliveryReschedule({client,session,order,busy,onChange
   if(lock.current||busy||!slot||pending==='unavailable')return;
   let command=pending;
   if(!command){
-   const parsedFee=Number(feeDeltaText.trim()||'0');
+   const parsedFee=0;
    const candidate={
     requestId:'11111111-1111-1111-1111-111111111111',
     expectedRevision:order.revision,
@@ -115,7 +114,7 @@ export function StoreOrderDeliveryReschedule({client,session,order,busy,onChange
    if(slot.read()!==null){
     setNotice('تأكد الاقتراح، وتعذّر إغلاق سجل المحاولة. أعد التحقق.');return;
    }
-   setPending(null);setWindowStart('');setWindowEnd('');setFeeDeltaText('0');setReason('');setReview(false);
+   setPending(null);setWindowStart('');setWindowEnd('');setReason('');setReview(false);
    setNotice('أُرسل اقتراح الموعد البديل. لن يتغير الموعد حتى تكتمل الموافقات المطلوبة.');onChanged();
   }catch(error){
    if(isDefiniteWriteRejection(error)){
@@ -127,31 +126,13 @@ export function StoreOrderDeliveryReschedule({client,session,order,busy,onChange
   }finally{lock.current=false;setLoading(false)}
  }
 
- async function coordinate(confirmed:boolean){
-  if(lock.current||busy||!proposal||proposal.state!=='pending'||!supportsMerchantRequestId())return;
-  lock.current=true;setLoading(true);setNotice('');
-  try{
-   const value=await client.coordinateOrderDeliveryReschedule(session,order.storeId,order.id,{
-    requestId:merchantRequestId(),
-    expectedRevision:proposal.expectedRevision,
-    proposalId:proposal.proposalId,
-    confirmed,
-   });
-   setProposal(value);
-   setNotice(confirmed?'تم تأكيد التنسيق مع جهة التوصيل.':'تم رفض التنسيق وأُلغي الاقتراح.');
-   onChanged();
-  }catch{
-   setNotice('تعذّر تسجيل تنسيق التوصيل. أعد التحقق من الحالة الحالية.');
-  }finally{lock.current=false;setLoading(false)}
- }
-
  const eligible=order.handoverMethod==='delivery'&&['pending','accepted','ready'].includes(order.status);
  if(!eligible)return null;
  if(!opened)return <Button variant="ghost" disabled={busy} onPress={()=>{setOpened(true);void load()}}>
   اقتراح موعد توصيل بديل
  </Button>;
  const canPropose=!proposal||proposal.state==='accepted'||proposal.state==='rejected'||proposal.state==='stale';
- const parsedFee=Number(feeDeltaText.trim()||'0');
+ const parsedFee=0;
  const formValid=validCommand({
   requestId:'11111111-1111-1111-1111-111111111111',
   expectedRevision:order.revision,
@@ -182,21 +163,15 @@ export function StoreOrderDeliveryReschedule({client,session,order,busy,onChange
     rejected:proposal.rejectionPath==='cancellation_policy'?'رفض العميل. تُتبع سياسة الإلغاء.':'رفض العميل. يُحال الطلب للدعم.',
     stale:'تغيّر الطلب أو تعيين المندوب وأصبح الاقتراح غير صالح.',
    }[proposal.state]}</Body>
-   {proposal.state==='pending'&&proposal.requiresDeliveryCoordination&&!proposal.deliveryCoordinated?
-    <Row gap="sm" flexWrap="wrap">
-     <Button variant="secondary" disabled={busy||loading||!supportsMerchantRequestId()} onPress={()=>void coordinate(true)}>تأكيد تنسيق التوصيل</Button>
-     <Button variant="ghost" disabled={busy||loading||!supportsMerchantRequestId()} onPress={()=>void coordinate(false)}>تعذّر التنسيق</Button>
-    </Row>:null}
   </Stack>:null}
   {pending&&pending!=='unavailable'?<Stack gap="xs">
    <Body>محاولة معلقة للموعد · {formatWindow(pending.proposedWindowStart,pending.proposedWindowEnd)}</Body>
    <Button disabled={busy||loading} onPress={()=>void submit()}>إعادة إرسال الاقتراح نفسه</Button>
   </Stack>:null}
   {loaded&&canPropose&&!pending?<Stack gap="sm">
-   <Body color="muted">اقترح موعدًا بديلًا متاحًا عند التأخر. لا يُطبّق إلا بعد موافقة العميل والتنسيق مع جهة التوصيل.</Body>
+   <Body color="muted">اقترح موعدًا بديلًا عند التأخر. لا يُطبّق إلا بعد موافقة العميل والتنسيق مع جهة التوصيل. تغيير الرسوم غير متاح حاليًا.</Body>
    <Field label="بداية الموعد (ISO 8601)" placeholder="2026-12-30T15:00:00Z" value={windowStart} disabled={busy||loading||review} onChangeText={setWindowStart}/>
    <Field label="نهاية الموعد (ISO 8601)" placeholder="2026-12-30T16:00:00Z" value={windowEnd} disabled={busy||loading||review} onChangeText={setWindowEnd}/>
-   <Field label="فرق الرسوم بأصغر وحدة (0 إن لم يتغير)" value={feeDeltaText} disabled={busy||loading||review} onChangeText={setFeeDeltaText}/>
    <Field label="سبب إعادة الجدولة" value={reason} maxLength={240} disabled={busy||loading||review} onChangeText={setReason}/>
    {review?<Stack gap="xs">
     <Body role="status">إرسال اقتراح الموعد البديل للعميل؟ لن يتغير الموعد حتى استكمال الموافقات.</Body>

@@ -3,8 +3,26 @@ package commerce
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
+
+func TestDecodeDeliveryCoordination(t *testing.T) {
+	for _, tc := range []struct {
+		body string
+		ok   bool
+	}{
+		{`{"requestId":"a","expectedRevision":"1","proposalId":"b","confirmed":true}`, true},
+		{`{"requestId":"a","expectedRevision":"1","proposalId":"b","confirmed":true,"note":"confirmed"}`, true},
+		{`{"requestId":"a","expectedRevision":"1","proposalId":"b","confirmed":true,"note":null}`, true},
+		{`{"requestId":"a","expectedRevision":"1","proposalId":"b","confirmed":true,"note":"x","extra":1}`, false},
+		{`{"requestId":"a","expectedRevision":"1","proposalId":"b","confirmed":true,"note":"x","note":"y"}`, false},
+	} {
+		if _, ok := decodeDeliveryCoordination(strings.NewReader(tc.body)); ok != tc.ok {
+			t.Errorf("decode %s: got %v, want %v", tc.body, ok, tc.ok)
+		}
+	}
+}
 
 func TestDeliveryRescheduleResponseValidation(t *testing.T) {
 	valid := map[string]any{

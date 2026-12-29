@@ -160,6 +160,15 @@ receipt. The hold remains for Support and financial review. The
 on replay. A conflicting active assignment or changed shift can require a
 fresh isolated profile.
 
+Use `./dev live up all --profile reschedule-test --reschedule-demo` to
+prepare an assigned synthetic delivery. The Store can propose a replacement
+window, the assigned Captain can coordinate it, and the Customer can decide.
+The [scenario](../infra/dev/demo/delivery-reschedule.sql) preserves subsequent
+decisions on replay. Stop any profile occupying the local ports before starting
+another. The [browser check](../tools/verify-delivery-reschedule-browser.cjs)
+uses `ORDER_ID`, `CAPTAIN_COORDINATION=1`, `BTHWANI_SYNTHETIC_STATE` and
+`BTHWANI_AXE_PATH`. Use a fresh profile to repeat the full journey.
+
 The [custody browser verification](../tools/verify-custody-return-browser.cjs)
 uses the same environment variables as the safety browser verification above.
 It requests and confirms the return, including lost-response recovery. Start

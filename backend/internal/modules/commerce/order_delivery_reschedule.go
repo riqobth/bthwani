@@ -2,6 +2,7 @@ package commerce
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -12,6 +13,12 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/modules/commerce/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
+
+func decodeDeliveryCoordination(body io.Reader) (map[string]any, bool) {
+	return httpapi.DecodeObjectFieldsWithOptionalNullable(body, 4096,
+		[]string{"requestId", "expectedRevision", "proposalId", "confirmed"},
+		[]string{"note"}, []string{"note"})
+}
 
 const (
 	maxRescheduleMinor = int64(9007199254740991)
@@ -210,13 +217,10 @@ func (a Commerce) CoordinateOrderDeliveryReschedule(w http.ResponseWriter, r *ht
 		httpapi.WriteError(w, 400)
 		return
 	}
-	f, ok := httpapi.DecodeObjectFields(r.Body, 4096, "requestId", "expectedRevision", "proposalId", "confirmed")
+	f, ok := decodeDeliveryCoordination(r.Body)
 	if !ok {
-		f, ok = httpapi.DecodeObjectFields(r.Body, 4096, "requestId", "expectedRevision", "proposalId", "confirmed", "note")
-		if !ok {
-			httpapi.WriteError(w, 400)
-			return
-		}
+		httpapi.WriteError(w, 400)
+		return
 	}
 	key, kOK := httpapi.ParseCanonicalUUID(f["requestId"])
 	proposal, pOK := httpapi.ParseCanonicalUUID(f["proposalId"])
