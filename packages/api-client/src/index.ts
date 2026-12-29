@@ -1,3 +1,6 @@
+export {validSaveStoreDeliveryThresholdsInput,validPublishDeliveryThresholdPolicyInput} from "./domains/merchants/delivery-thresholds";
+import {deliveryThresholdOperations} from "./domains/merchants/delivery-thresholds";
+export type {DeliveryThresholdPolicy,PublishDeliveryThresholdPolicyInput,StoreDeliveryThresholds,SaveStoreDeliveryThresholdsInput} from "./domains/merchants/delivery-thresholds";
 import {orderItemRemovalOperations} from "./domains/commerce/order-item-removal";
 export type {OrderItemRemoval,ProposeOrderItemRemovalInput,DecideOrderItemRemovalInput} from "./domains/commerce/order-item-removal";
 import {orderCancellationOperations} from "./domains/commerce/order-cancellation";
@@ -173,6 +176,7 @@ export function productClient(
   return {
     context: (s: Session) => context.contexts.get(s),
     ...storesOperations(context),
+    ...deliveryThresholdOperations(context),
     ...storeAppearanceOperations(context),
     ...storeMediaOperations(context),
     ...applicationAppearanceOperations(context),

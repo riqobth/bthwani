@@ -32,6 +32,10 @@ remain intact on replay. The bakery also has a paid, accepted Store Order
 with a pending whole-line removal proposal. The Customer can review the
 revised total and approve or reject it. Replay preserves that decision and
 the corresponding financial and stock records.
+The fresh market publishes permission for optional Store delivery thresholds
+and configures fictional YER minimum and free-delivery thresholds for the bakery.
+These settings do not activate delivery fees or identify a funding party.
+Market replay preserves later Store settings and platform publications.
 Reset the owned profile to recreate these initial attachments.
 An existing profile retains its edits and campaign dates. An explicit development
 profile reset recreates the example.

@@ -200,6 +200,17 @@ func (q *Queries) GetMarketplaceConsent(ctx context.Context, arg GetMarketplaceC
 	return i, err
 }
 
+const getOperatorDeliveryThresholdPolicy = `-- name: GetOperatorDeliveryThresholdPolicy :one
+SELECT merchants.operator_delivery_threshold_policy($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) GetOperatorDeliveryThresholdPolicy(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getOperatorDeliveryThresholdPolicy, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const getOperatorStoreDiscoveryLocation = `-- name: GetOperatorStoreDiscoveryLocation :one
 SELECT city,address,profile_revision,revision,latitude,longitude,pending_latitude,pending_longitude
 FROM operators.store_discovery_locations WHERE store_id=$1::bigint
@@ -388,6 +399,22 @@ func (q *Queries) GetReviewableStore(ctx context.Context, id int64) (GetReviewab
 		&i.CategoryID,
 	)
 	return i, err
+}
+
+const getStoreDeliveryThresholds = `-- name: GetStoreDeliveryThresholds :one
+SELECT merchants.owner_store_delivery_thresholds($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type GetStoreDeliveryThresholdsParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+}
+
+func (q *Queries) GetStoreDeliveryThresholds(ctx context.Context, arg GetStoreDeliveryThresholdsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getStoreDeliveryThresholds, arg.Subject, arg.TargetStore)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const getStoreDiscoveryLocation = `-- name: GetStoreDiscoveryLocation :one
@@ -891,6 +918,33 @@ func (q *Queries) PublicStoreMediaImage(ctx context.Context, arg PublicStoreMedi
 	return image, err
 }
 
+const publishOperatorDeliveryThresholdPolicy = `-- name: PublishOperatorDeliveryThresholdPolicy :one
+SELECT merchants.publish_delivery_threshold_policy($1::uuid,$2::uuid,
+ $3::bigint,$4::boolean,
+ $5::boolean)::jsonb AS result
+`
+
+type PublishOperatorDeliveryThresholdPolicyParams struct {
+	Subject                 pgtype.UUID
+	RequestKey              pgtype.UUID
+	ExpectedVersion         int64
+	AllowStoreMinimum       bool
+	AllowStoreFreeThreshold bool
+}
+
+func (q *Queries) PublishOperatorDeliveryThresholdPolicy(ctx context.Context, arg PublishOperatorDeliveryThresholdPolicyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publishOperatorDeliveryThresholdPolicy,
+		arg.Subject,
+		arg.RequestKey,
+		arg.ExpectedVersion,
+		arg.AllowStoreMinimum,
+		arg.AllowStoreFreeThreshold,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readStoreAppearance = `-- name: ReadStoreAppearance :one
 SELECT merchants.read_appearance($1::uuid,$2::bigint,$3::boolean)::jsonb AS result
 `
@@ -1052,6 +1106,39 @@ func (q *Queries) SaveStoreBranch(ctx context.Context, arg SaveStoreBranchParams
 	var branch []byte
 	err := row.Scan(&branch)
 	return branch, err
+}
+
+const saveStoreDeliveryThresholds = `-- name: SaveStoreDeliveryThresholds :one
+SELECT merchants.save_store_delivery_thresholds($1::uuid,$2::bigint,
+ $3::uuid,$4::bigint,$5::bigint,
+ $6::text,$7::bigint,$8::bigint)::jsonb AS result
+`
+
+type SaveStoreDeliveryThresholdsParams struct {
+	Subject                 pgtype.UUID
+	TargetStore             int64
+	RequestKey              pgtype.UUID
+	ExpectedVersion         int64
+	ExpectedPlatformVersion int64
+	Currency                pgtype.Text
+	MinimumMinor            pgtype.Int8
+	FreeThresholdMinor      pgtype.Int8
+}
+
+func (q *Queries) SaveStoreDeliveryThresholds(ctx context.Context, arg SaveStoreDeliveryThresholdsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, saveStoreDeliveryThresholds,
+		arg.Subject,
+		arg.TargetStore,
+		arg.RequestKey,
+		arg.ExpectedVersion,
+		arg.ExpectedPlatformVersion,
+		arg.Currency,
+		arg.MinimumMinor,
+		arg.FreeThresholdMinor,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const setMarketplaceConsent = `-- name: SetMarketplaceConsent :one

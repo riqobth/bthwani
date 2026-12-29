@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {operatorDestination} from './operator-destination.ts';
 
 test('policy links open the owning workspace and retain Store scope', () => {
+  assert.equal(operatorDestination('stores',undefined,undefined,undefined,'delivery-threshold-policy'), '/stores?view=delivery-threshold-policy');
   assert.equal(operatorDestination('logistics', undefined, undefined, undefined, 'service-conditions'), '/logistics?view=service-conditions');
   assert.equal(operatorDestination('order-monitor', undefined, undefined, undefined, 'order-conditions'), '/order-monitor?view=order-conditions');
   assert.equal(operatorDestination('order-monitor', undefined, undefined, undefined, 'cancellation-conditions'), '/order-monitor?view=cancellation-conditions');

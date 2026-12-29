@@ -1,0 +1,351 @@
+{
+  "info": {
+    "name": "BTHWANI Store delivery thresholds",
+    "description": "Local synthetic Store policy. Changes and restores the original thresholds. Run with --report-events=false.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for(const key of ['apiUrl','identityUrl']){",
+          "  if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get(key)||'')){",
+          "    pm.execution.skipRequest();throw new Error('Loopback origins required');",
+          "  }",
+          "}",
+          "if (['PUT'].includes(pm.request.method) && !pm.collectionVariables.get('ready')) { pm.execution.skipRequest(); throw new Error('Verified owner state required'); }"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Start local login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "for(const k of ['ready','save','replay','changed','restore','original','merchantToken','merchantScope','flowId'])pm.collectionVariables.unset(k);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic Merchant",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{merchantIdentifier}}\",\"password\":\"{{merchantPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('merchantToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bind Merchant Store context",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/stores",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Store owned',()=>pm.expect(pm.response.json().some(s=>s.id===Number(pm.variables.get('storeId')))).to.eql(true));",
+              "pm.collectionVariables.set('merchantScope',pm.response.headers.get('X-Merchant-Context'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject anonymous read",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/stores/{{storeId}}/delivery-thresholds",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401',()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read current Store policy",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/stores/{{storeId}}/delivery-thresholds",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "if(pm.response.code===200){",
+              " const s=pm.response.json();",
+              " const valid=s.storeId===Number(pm.variables.get('storeId'))&&s.platformVersion>0&&s.allowStoreMinimum&&s.currency&&Number.isSafeInteger(s.minimumMinor)&&s.minimumMinor<Number.MAX_SAFE_INTEGER;",
+              " pm.test('Authorized configured minimum',()=>pm.expect(!!valid).to.eql(true));",
+              " if(valid){",
+              "  const c={requestId:pm.variables.replaceIn('{{$guid}}'),expectedVersion:s.version,expectedPlatformVersion:s.platformVersion,currency:s.currency,minimumMinor:s.minimumMinor+1,freeThresholdMinor:s.freeThresholdMinor};",
+              "  pm.collectionVariables.set('original',JSON.stringify(s));pm.collectionVariables.set('save',JSON.stringify(c));pm.collectionVariables.set('ready','true');",
+              "  pm.collectionVariables.set('changed',JSON.stringify({...c,minimumMinor:c.minimumMinor+1}));",
+              " }",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Save changed minimum",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/delivery-thresholds",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{save}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "if(pm.response.code===200){const s=pm.response.json(),c=JSON.parse(pm.collectionVariables.get('save')),o=JSON.parse(pm.collectionVariables.get('original'));",
+              " pm.test('Saved exact value',()=>{pm.expect(s.version).to.eql(c.expectedVersion+1);pm.expect(s.minimumMinor).to.eql(c.minimumMinor);});",
+              " pm.collectionVariables.set('restore',JSON.stringify({requestId:pm.variables.replaceIn('{{$guid}}'),expectedVersion:s.version,expectedPlatformVersion:s.platformVersion,currency:o.currency,minimumMinor:o.minimumMinor,freeThresholdMinor:o.freeThresholdMinor}));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay same request",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/delivery-thresholds",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{save}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "if(pm.response.code===200){const s=pm.response.json(),c=JSON.parse(pm.collectionVariables.get('save'));pm.test('No duplicate revision',()=>pm.expect(s.version).to.eql(c.expectedVersion+1));}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject changed request identity",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/delivery-thresholds",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{changed}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409',()=>pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Restore original thresholds",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/delivery-thresholds",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{restore}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "if(pm.response.code===200){const s=pm.response.json(),o=JSON.parse(pm.collectionVariables.get('original'));pm.test('Original values restored',()=>{pm.expect(s.minimumMinor).to.eql(o.minimumMinor);pm.expect(s.freeThresholdMinor).to.eql(o.freeThresholdMinor);});}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify durable readback",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/stores/{{storeId}}/delivery-thresholds",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "if(pm.response.code===200){const s=pm.response.json(),o=JSON.parse(pm.collectionVariables.get('original'));pm.test('Restored values',()=>{pm.expect(s.minimumMinor).to.eql(o.minimumMinor);pm.expect(s.freeThresholdMinor).to.eql(o.freeThresholdMinor);});}",
+              "for(const k of ['ready','save','changed','restore','original','merchantToken','merchantScope','flowId'])pm.collectionVariables.unset(k);"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

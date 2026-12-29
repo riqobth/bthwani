@@ -1,3 +1,4 @@
+import {StoreDeliveryThresholdPanel} from '../delivery/StoreDeliveryThresholdPanel';
 import { StorePublicationConsentPanel } from '../publication/StorePublicationConsentPanel';
 import {StoreDiscoveryLocationPanel} from '../locations/StoreDiscoveryLocationPanel';
 import type { ReactNode } from 'react';
@@ -99,6 +100,9 @@ export function StoreSettingsPanel({
           <Body>لا توجد بيانات متجر متاحة.</Body>
         )}
       </SectionContent>
+      {settingsSection === 'delivery' && client && session ? (
+        <StoreDeliveryThresholdPanel key={store.id} client={client} session={session} storeId={store.id} blocked={busy}/>
+      ) : null}
       <SectionContent
         active={
           settingsSection === 'operations' ||

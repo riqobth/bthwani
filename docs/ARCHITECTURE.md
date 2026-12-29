@@ -960,3 +960,20 @@ cannot change an approved product decision or grant new authority without the
 applicable owner authorization.
 
 Validate choices through real vertical slices, not tool installation. Use proportionate decision notes for material choices, alternatives, evidence and reversal conditions; no ADR per edit. Specific dependencies, supported versions and boundaries are qualified/pinned in native sources. Distinguish binding requirements, preferred defaults, candidates and verified facts; revisit decisions when requirements, risk, evidence or alternatives change, not for uniformity. Product licensing remains an owner decision, not inferred from reference licenses or repository visibility; never publish or adopt assets with unresolved rights. No required final stack migration before first working slice. Follow PRODUCT and DEVELOPMENT for actual acceptance and authorization.
+
+### Store delivery thresholds
+
+Merchants owns versioned platform permissions for optional Store minimum and
+free-delivery thresholds, and the Store owner's scoped threshold settings.
+Operator publication and Store writes require current authority and revision
+checks. Preserve immutable history and replay the original request identity.
+A platform revocation masks the affected setting. Re-enabling permission
+requires Store reconfirmation for that setting. Unrelated publications preserve
+continuously permitted settings.
+
+Threshold settings alone do not authorize a delivery charge or a sponsor.
+Commerce must obtain current Geography service-area fees, eligible Promotions
+discounts and an authorized Finance funding agreement before quoting and
+capturing delivery economics. Revalidate currency and policy versions at
+commitment. A stored threshold with no effective value requires review before
+a quote can change the customer's fee. Preserve captured terms on adjustments.

@@ -41,6 +41,7 @@ const CaptainPayPanel = lazy(() => import("../finance/CaptainPayPanel").then(mod
 const PayoutReviewPanel = lazy(() => import("../finance/PayoutReviewPanel").then(module => ({ default: module.PayoutReviewPanel })));
 const WalletChangeReviewPanel = lazy(() => import("../finance/WalletChangeReviewPanel").then(module => ({ default: module.WalletChangeReviewPanel })));
 const ServiceAreaPanel = lazy(() => import("../geography/ServiceAreaPanel").then(module => ({ default: module.ServiceAreaPanel })));
+const DeliveryThresholdPolicyPanel = lazy(() => import('../merchants/DeliveryThresholdPolicyPanel').then(module => ({default:module.DeliveryThresholdPolicyPanel})));
 const MerchantAdmissionPanel = lazy(() => import("../merchants/MerchantAdmissionPanel").then(module => ({ default: module.MerchantAdmissionPanel })));
 const PolicyCenterPanel = lazy(() => import("../policy-center/PolicyCenterPanel").then(module => ({ default: module.PolicyCenterPanel })));
 const ParcelPolicyPanel = lazy(() => import("../logistics/ParcelPolicyPanel").then(module => ({ default: module.ParcelPolicyPanel })));
@@ -192,10 +193,13 @@ export function OperatorPanels({
             children: (
               <Space orientation="vertical" size="middle" style={{width:"100%"}}>
                 <Space wrap>
-                  <Button type={sectionView==="published"?"default":"primary"} onClick={()=>onNavigate("stores")}>طلبات النشر</Button>
+                  <Button type={sectionView==="published"||sectionView==="delivery-threshold-policy"?"default":"primary"} onClick={()=>onNavigate("stores")}>طلبات النشر</Button>
                   <Button type={sectionView==="published"?"primary":"default"} onClick={()=>onNavigate("stores",undefined,undefined,undefined,"published")}>المتاجر المنشورة</Button>
                 </Space>
-                {sectionView==="published"?
+                <Button type={sectionView==="delivery-threshold-policy"?"primary":"default"} onClick={()=>onNavigate("stores",undefined,undefined,undefined,"delivery-threshold-policy")}>سياسة حدود التوصيل</Button>
+                {sectionView==="delivery-threshold-policy"?
+                  <DeliveryThresholdPolicyPanel client={client} session={session} active={activeKey==="stores"} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:
+                 sectionView==="published"?
                   <PublishedStoreDirectory client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:
                   <StoreReviewQueue
                     key={storeReviewTarget===undefined?'all-stores':storeReviewNavigationKey}

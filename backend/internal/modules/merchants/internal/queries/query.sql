@@ -183,3 +183,19 @@ SELECT merchants.change_store_business_link(sqlc.arg(subject)::uuid,sqlc.arg(tar
 
 -- name: RelatedPublicStores :one
 SELECT merchants.related_public_stores(sqlc.arg(target)::bigint)::jsonb AS stores;
+
+-- name: GetOperatorDeliveryThresholdPolicy :one
+SELECT merchants.operator_delivery_threshold_policy(sqlc.arg(subject)::uuid)::jsonb AS result;
+
+-- name: PublishOperatorDeliveryThresholdPolicy :one
+SELECT merchants.publish_delivery_threshold_policy(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid,
+ sqlc.arg(expected_version)::bigint,sqlc.arg(allow_store_minimum)::boolean,
+ sqlc.arg(allow_store_free_threshold)::boolean)::jsonb AS result;
+
+-- name: GetStoreDeliveryThresholds :one
+SELECT merchants.owner_store_delivery_thresholds(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint)::jsonb AS result;
+
+-- name: SaveStoreDeliveryThresholds :one
+SELECT merchants.save_store_delivery_thresholds(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(expected_version)::bigint,sqlc.arg(expected_platform_version)::bigint,
+ sqlc.narg(currency)::text,sqlc.narg(minimum_minor)::bigint,sqlc.narg(free_threshold_minor)::bigint)::jsonb AS result;
