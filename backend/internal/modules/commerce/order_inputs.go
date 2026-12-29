@@ -30,7 +30,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	var out httpapi.CreateOrderInput
 	fields, ok := httpapi.DecodeStrictObjectFieldsWithOptional(body, 65536,
 		[]string{"requestId", "storeId", "items", "expectedTotalMinor"},
-		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "centralPickup", "couponCode", "paymentMode", "walletMinor", "riskConfirmed", "savedAddressId", "campaignId", "storePolicyRevisions"})
+		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "centralPickup", "couponCode", "paymentMode", "walletMinor", "riskConfirmed", "savedAddressId", "campaignId", "storePolicyRevisions", "draftToken"})
 	if !ok {
 		return out, nil, nil, false
 	}
@@ -40,6 +40,17 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	rawItems, okI := fields["items"].([]any)
 	if !okR || !validRequest || !okS || !okI || len(rawItems) < 1 || len(rawItems) > 50 {
 		return out, nil, nil, false
+	}
+	if raw, found := fields["draftToken"]; found {
+		token, valid := raw.(string)
+		if !valid {
+			return out, nil, nil, false
+		}
+		parsed, valid := httpapi.ParseNonNilUUID(token)
+		if !valid {
+			return out, nil, nil, false
+		}
+		out.DraftToken = &parsed
 	}
 	if raw, found := fields["storePolicyRevisions"]; found {
 		values, ok := raw.(map[string]any)
@@ -255,6 +266,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 		StorePolicyRevisions: out.StorePolicyRevisions,
 		CampaignId:           out.CampaignId,
 		RequestId:            reqID,
+		DraftToken:           out.DraftToken,
 		SavedAddressId:       out.SavedAddressId,
 		StoreId:              storeID,
 		Items:                items,

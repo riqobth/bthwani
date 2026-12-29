@@ -29,6 +29,32 @@ func (q *Queries) AckAfterDeliveryReview(ctx context.Context, arg AckAfterDelive
 	return review, err
 }
 
+const bindReviewedDraft = `-- name: BindReviewedDraft :one
+SELECT commerce.bind_reviewed_draft($1::uuid, $2::uuid,
+ $3::uuid, $4::jsonb, $5::bigint)::bigint AS result
+`
+
+type BindReviewedDraftParams struct {
+	Subject     pgtype.UUID
+	Token       pgtype.UUID
+	RequestKey  pgtype.UUID
+	Reviewed    []byte
+	TargetOrder pgtype.Int8
+}
+
+func (q *Queries) BindReviewedDraft(ctx context.Context, arg BindReviewedDraftParams) (int64, error) {
+	row := q.db.QueryRow(ctx, bindReviewedDraft,
+		arg.Subject,
+		arg.Token,
+		arg.RequestKey,
+		arg.Reviewed,
+		arg.TargetOrder,
+	)
+	var result int64
+	err := row.Scan(&result)
+	return result, err
+}
+
 const cancelCustomerOrder = `-- name: CancelCustomerOrder :one
 SELECT commerce.cancel_customer_order($1::uuid, $2::bigint,
  $3::bigint)::bigint AS revision
@@ -85,42 +111,6 @@ type CloseCheckoutAttemptParams struct {
 func (q *Queries) CloseCheckoutAttempt(ctx context.Context, arg CloseCheckoutAttemptParams) (int64, error) {
 	row := q.db.QueryRow(ctx, closeCheckoutAttempt, arg.Subject, arg.RequestKey)
 	var result int64
-	err := row.Scan(&result)
-	return result, err
-}
-
-const confirmDraftOrder = `-- name: ConfirmDraftOrder :one
-SELECT commerce.confirm_draft_order(
-    $1::uuid, $2::uuid, $3::uuid,
-    $4::text, $5::bigint,
-    $6::text, $7::text,
-    $8::text
-)::jsonb AS result
-`
-
-type ConfirmDraftOrderParams struct {
-	Subject         pgtype.UUID
-	Token           pgtype.UUID
-	RequestKey      pgtype.UUID
-	HandoverMethod  string
-	ServiceAreaID   pgtype.Int8
-	DeliveryAddress pgtype.Text
-	RecipientName   pgtype.Text
-	DeliverySource  pgtype.Text
-}
-
-func (q *Queries) ConfirmDraftOrder(ctx context.Context, arg ConfirmDraftOrderParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, confirmDraftOrder,
-		arg.Subject,
-		arg.Token,
-		arg.RequestKey,
-		arg.HandoverMethod,
-		arg.ServiceAreaID,
-		arg.DeliveryAddress,
-		arg.RecipientName,
-		arg.DeliverySource,
-	)
-	var result []byte
 	err := row.Scan(&result)
 	return result, err
 }

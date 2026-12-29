@@ -49,19 +49,4 @@ func TestDraftOrdersValidation(t *testing.T) {
 		}
 	})
 
-	t.Run("confirm rejects invalid requestId or handoverMethod", func(t *testing.T) {
-		tok := openapi_types.UUID(uuid.New())
-		for _, body := range []string{
-			`{"requestId":"not-a-uuid"}`,
-			`{"requestId":"00000000-0000-4000-8000-000000000001","handoverMethod":"drone"}`,
-		} {
-			rec := httptest.NewRecorder()
-			req := httptest.NewRequest(http.MethodPost, "/draft-orders/tok/confirm", strings.NewReader(body))
-			req.Header.Set("Content-Type", "application/json")
-			handler.ConfirmDraftOrder(rec, req, tok)
-			if rec.Code != 400 {
-				t.Fatalf("expected 400 for %s, got %d", body, rec.Code)
-			}
-		}
-	})
 }

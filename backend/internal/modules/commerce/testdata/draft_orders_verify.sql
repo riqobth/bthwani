@@ -21,9 +21,12 @@ DECLARE
     res jsonb;
     draft_tok uuid;
     cancel_res jsonb;
-    confirm_res jsonb;
-    confirm_replay jsonb;
-    confirm_conflict jsonb;
+    reviewed jsonb;
+    reviewed_token uuid;
+    reviewed_request uuid := '00000000-0000-4000-8000-000000916104';
+    reviewed_order bigint;
+    binding bigint;
+    replay bigint;
 BEGIN
     SELECT s.available_qty INTO stock_before
     FROM inventory.stock s
@@ -60,76 +63,50 @@ BEGIN
         RAISE EXCEPTION 'Unexpected review link payload: %', res;
     END IF;
 
-    -- A changed price must not create an order or reserve stock.
-    UPDATE catalog.store_items SET price_minor = price_minor + 1 WHERE id = 902002;
-    confirm_conflict := commerce.confirm_draft_order(customer, draft_tok,
-        '00000000-0000-4000-8000-000000916100', 'pickup', NULL, NULL, NULL, NULL);
-    IF confirm_conflict IS DISTINCT FROM '409'::jsonb
-       OR (SELECT count(*) FROM commerce.orders) IS DISTINCT FROM orders_before
-       OR (SELECT available_qty FROM inventory.stock WHERE id = (SELECT stock_id FROM catalog.store_items WHERE id = 902002)) IS DISTINCT FROM stock_before
-    THEN RAISE EXCEPTION 'Changed draft price was accepted or changed stock: %', confirm_conflict; END IF;
-    UPDATE catalog.store_items SET price_minor = price_minor - 1 WHERE id = 902002;
-
-    -- Confirm draft order as Customer -> creates real order via canonical create_order_with_coupon
-    confirm_res := commerce.confirm_draft_order(
-        customer, draft_tok,
-        '00000000-0000-4000-8000-000000916101', 'pickup', NULL, NULL, NULL, NULL
-    );
-    IF confirm_res->>'status' <> 'converted' OR (confirm_res->>'orderId')::bigint < 1 THEN
-        RAISE EXCEPTION 'Expected converted draft order, got %', confirm_res;
-    END IF;
-
-    -- Idempotent replay with same request_key returns same orderId
-    confirm_replay := commerce.confirm_draft_order(
-        customer, draft_tok,
-        '00000000-0000-4000-8000-000000916101', 'pickup', NULL, NULL, NULL, NULL
-    );
-    IF confirm_replay->>'orderId' IS DISTINCT FROM confirm_res->>'orderId' THEN
-        RAISE EXCEPTION 'Expected idempotent replay orderId %, got %', confirm_res->>'orderId', confirm_replay->>'orderId';
-    END IF;
-
-    -- Reusing a reference with different delivery intent must not confirm it.
-    confirm_conflict := commerce.confirm_draft_order(customer, draft_tok,
-        '00000000-0000-4000-8000-000000916101', 'delivery', 1, 'Changed', 'Recipient', 'bthwani');
-    IF confirm_conflict IS DISTINCT FROM '409'::jsonb THEN
-        RAISE EXCEPTION 'Changed confirmation intent was replayed';
-    END IF;
-
-    -- Different request_key on already-converted draft returns 409
-    confirm_conflict := commerce.confirm_draft_order(
-        customer, draft_tok,
-        '00000000-0000-4000-8000-000000916102', 'pickup', NULL, NULL, NULL, NULL
-    );
-    IF confirm_conflict <> '409'::jsonb THEN
-        RAISE EXCEPTION 'Expected 409 on re-confirm with new key, got %', confirm_conflict;
-    END IF;
-
-    -- Independent drafts use independent checkout commitments, even when a
-    -- caller chooses the same confirmation reference for both drafts.
+    -- A reviewed draft must be saved for the same customer and token before
+    -- binding. The order and conversion share the caller's transaction.
     res := commerce.create_store_draft_order(owner_id, 902002, ARRAY[902002::bigint], ARRAY[1], NULL, 24);
-    confirm_replay := commerce.confirm_draft_order(
-        customer, (res->>'reviewToken')::uuid,
-        '00000000-0000-4000-8000-000000916101', 'pickup', NULL, NULL, NULL, NULL
+    reviewed_token := (res->>'reviewToken')::uuid;
+    reviewed := jsonb_build_object(
+      'requestId', reviewed_request, 'draftToken', reviewed_token, 'storeId', 902002,
+      'items', jsonb_build_array(jsonb_build_object('itemId', 902002, 'quantity', 1,
+        'expected', jsonb_build_object('title', res->'items'->0->>'title',
+          'unit', res->'items'->0->>'unit', 'currency', res->>'currency', 'priceMinor', (res->'items'->0->>'unitPriceMinor')::bigint))),
+      'expectedTotalMinor', (res->>'subtotalMinor')::bigint, 'handoverMethod', 'pickup'
     );
-    IF confirm_replay->>'status' IS DISTINCT FROM 'converted'
-       OR (confirm_replay->>'orderId')::bigint IS NULL
-       OR confirm_replay->>'orderId' = confirm_res->>'orderId'
-       OR (SELECT count(*) FROM commerce.orders) <> orders_before + 2
-    THEN RAISE EXCEPTION 'Independent drafts must create distinct orders'; END IF;
+    IF commerce.bind_reviewed_draft(customer, reviewed_token, reviewed_request, reviewed, NULL) <> -1 THEN
+      RAISE EXCEPTION 'Unsaved draft review was accepted'; END IF;
+    IF commerce.save_checkout_attempt(customer, reviewed_request, reviewed) <> 1 THEN
+      RAISE EXCEPTION 'Could not save draft review'; END IF;
+    IF commerce.bind_reviewed_draft(other_id, reviewed_token, reviewed_request, reviewed, NULL) <> -1
+      OR commerce.bind_reviewed_draft(customer, draft_tok, reviewed_request, reviewed, NULL) <> -1
+      OR commerce.bind_reviewed_draft(customer, reviewed_token, reviewed_request,
+        reviewed || '{"expectedTotalMinor":0}'::jsonb, NULL) <> -1
+    THEN RAISE EXCEPTION 'Conflicting draft review was accepted'; END IF;
+    IF commerce.bind_reviewed_draft(customer, reviewed_token, reviewed_request, reviewed, NULL) <> 1 THEN
+      RAISE EXCEPTION 'Draft review was rejected'; END IF;
+    reviewed_order := commerce.create_order_with_tender(customer, 902002, reviewed_request,
+      ARRAY[902002::bigint], ARRAY[1], 'pickup', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'wallet', false);
+    IF reviewed_order IS NULL OR reviewed_order <= 0 THEN RAISE EXCEPTION 'Reviewed order failed'; END IF;
+    binding := commerce.bind_reviewed_draft(customer, reviewed_token, reviewed_request, reviewed, reviewed_order);
+    replay := commerce.bind_reviewed_draft(customer, reviewed_token, reviewed_request, reviewed, NULL);
+    IF binding <> 1 OR replay <> 1 OR NOT EXISTS (SELECT FROM commerce.draft_orders WHERE review_token=reviewed_token
+        AND converted_order_id=reviewed_order AND converted_by=902001)
+    THEN RAISE EXCEPTION 'Reviewed draft conversion or replay failed: binding %, replay %, order %', binding, replay, reviewed_order; END IF;
 
-    -- Cancel flow: create another draft, cancel it, then confirm must fail with 409
+    -- Cancellation prevents a later binding, even with a saved review.
+    PERFORM commerce.close_checkout_attempt(customer, reviewed_request);
     res := commerce.create_store_draft_order(owner_id, 902002, ARRAY[902002::bigint], ARRAY[1], NULL, 24);
     cancel_res := commerce.cancel_store_draft_order(owner_id, 902002, (res->>'id')::bigint, 1);
     IF cancel_res->>'status' <> 'cancelled' THEN
         RAISE EXCEPTION 'Expected cancelled draft, got %', cancel_res;
     END IF;
-    confirm_conflict := commerce.confirm_draft_order(
-        customer, (res->>'reviewToken')::uuid,
-        '00000000-0000-4000-8000-000000916103', 'pickup', NULL, NULL, NULL, NULL
-    );
-    IF confirm_conflict <> '409'::jsonb THEN
-        RAISE EXCEPTION 'Expected 409 confirming cancelled draft, got %', confirm_conflict;
-    END IF;
+    reviewed_token := (res->>'reviewToken')::uuid;
+    reviewed_request := '00000000-0000-4000-8000-000000916103';
+    reviewed := reviewed || jsonb_build_object('draftToken', reviewed_token, 'requestId', reviewed_request);
+    IF commerce.save_checkout_attempt(customer, reviewed_request, reviewed) <> 1
+      OR commerce.bind_reviewed_draft(customer, reviewed_token, reviewed_request, reviewed, NULL) <> -1
+    THEN RAISE EXCEPTION 'Cancelled draft was accepted'; END IF;
 END;
 $test$;
 

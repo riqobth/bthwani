@@ -89,6 +89,9 @@ test("reviewed checkout preserves the payable total and rejects impossible total
     couponCode: "SAVE", expectedTotalMinor: 175,
   };
   assert.equal(parseReviewedCheckout(body).expectedTotalMinor, 175);
+  const draftToken = "00000000-0000-4000-8000-000000000002";
+  assert.equal(parseReviewedCheckout({ ...body, draftToken }).draftToken, draftToken);
+  invalid(() => parseReviewedCheckout({ ...body, draftToken: "invalid" }));
   const { expectedTotalMinor, ...withoutTotal } = body;
   invalid(() => parseReviewedCheckout(withoutTotal));
   invalid(() => parseReviewedCheckout({ ...body, items: [{ itemId: 2, quantity: 2 }] }));

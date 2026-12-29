@@ -284,10 +284,6 @@ SELECT commerce.cancel_store_draft_order(
 -- name: GetDraftOrderByToken :one
 SELECT commerce.get_draft_order_by_token(sqlc.arg(token)::uuid)::jsonb AS result;
 
--- name: ConfirmDraftOrder :one
-SELECT commerce.confirm_draft_order(
-    sqlc.arg(subject)::uuid, sqlc.arg(token)::uuid, sqlc.arg(request_key)::uuid,
-    sqlc.arg(handover_method)::text, sqlc.narg(service_area_id)::bigint,
-    sqlc.narg(delivery_address)::text, sqlc.narg(recipient_name)::text,
-    sqlc.narg(delivery_source)::text
-)::jsonb AS result;
+-- name: BindReviewedDraft :one
+SELECT commerce.bind_reviewed_draft(sqlc.arg(subject)::uuid, sqlc.arg(token)::uuid,
+ sqlc.arg(request_key)::uuid, sqlc.arg(reviewed)::jsonb, sqlc.narg(target_order)::bigint)::bigint AS result;

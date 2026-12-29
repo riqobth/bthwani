@@ -376,14 +376,11 @@ export type {
 
 export {
   parseDraftOrder,
-  parseConfirmDraftOrderResult,
 } from './domains/commerce/draft-orders';
 export type {
   DraftOrderItem,
   DraftOrder,
   CreateDraftOrderInput,
-  ConfirmDraftOrderInput,
-  ConfirmDraftOrderResult,
 } from './domains/commerce/draft-orders';
 
 export type {RideFareOffer,RideFareOffers} from './domains/mobility/ride-offers';

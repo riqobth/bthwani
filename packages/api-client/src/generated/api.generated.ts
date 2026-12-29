@@ -7378,22 +7378,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/draft-orders/{token}/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["ConfirmDraftOrder"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/operator/finance/subscriptions": {
         parameters: {
             query?: never;
@@ -8682,6 +8666,11 @@ export interface components {
              * @enum {string}
              */
             paymentMode?: "wallet" | "cash" | "mixed";
+            /**
+             * Format: uuid
+             * @description Optional Merchant draft review token. The reviewed checkout must match the open draft.
+             */
+            draftToken?: string;
             /** Format: uuid */
             requestId: string;
             /** Format: int64 */
@@ -9156,6 +9145,11 @@ export interface components {
             riskConfirmed?: boolean;
             /** @enum {string} */
             paymentMode?: "wallet" | "cash" | "mixed";
+            /**
+             * Format: uuid
+             * @description Merchant draft review token bound to this checkout attempt.
+             */
+            draftToken?: string;
             /** Format: uuid */
             requestId: string;
             /** Format: int64 */
@@ -14447,6 +14441,7 @@ export interface components {
             /** Format: int64 */
             itemId: number;
             title: string;
+            unit: string | null;
             quantity: number;
             /** Format: int64 */
             unitPriceMinor: number;
@@ -14491,26 +14486,6 @@ export interface components {
         };
         CancelDraftOrderInput: {
             revision: string;
-        };
-        ConfirmDraftOrderInput: {
-            /** Format: uuid */
-            requestId: string;
-            /** @enum {string} */
-            handoverMethod?: "pickup" | "delivery";
-            /** Format: int64 */
-            serviceAreaId?: number;
-            deliveryAddress?: string;
-            recipientName?: string;
-            /** @enum {string} */
-            deliverySource?: "bthwani" | "store";
-        };
-        ConfirmDraftOrderResult: {
-            /** Format: int64 */
-            draftOrderId: number;
-            /** Format: int64 */
-            orderId: number;
-            /** @enum {string} */
-            status: "converted";
         };
         SubscriptionInvoice: {
             /** Format: int64 */
@@ -53616,93 +53591,6 @@ export interface operations {
             };
             /** @description Draft order not found */
             404: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unavailable */
-            503: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    ConfirmDraftOrder: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                token: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConfirmDraftOrderInput"];
-            };
-        };
-        responses: {
-            /** @description Draft order converted into a real order */
-            200: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConfirmDraftOrderResult"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Invalid session */
-            401: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Customer access required */
-            403: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Draft order not found */
-            404: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Draft expired, cancelled, or already converted */
-            409: {
                 headers: {
                     "Cache-Control"?: "no-store";
                     [name: string]: unknown;

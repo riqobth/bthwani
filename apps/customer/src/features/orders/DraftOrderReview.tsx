@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
-import { uuid } from "expo";
-import { router } from "expo-router";
 import {
-  formatMoney,
-  productClient,
-  ServiceError,
+  type CustomerAddress,
   type DraftOrder,
+  formatMoney,
+  type HandoverMethod,
+  productClient,
+  type ReviewedCheckout,
+  ServiceError,
   type Session,
 } from "@bthwani/api-client";
 import {
@@ -14,13 +14,23 @@ import {
   Body,
   Button,
   Card,
-  Field,
   Row,
   SectionTitle,
   Stack,
 } from "@bthwani/ui/components";
 import { DeliveryBoard } from "@bthwani/ui/delivery-board";
+import { useDeviceActionVerification } from "@bthwani/ui/device-action";
 import { formatProductDateTime } from "@bthwani/ui/shared/product-date-time";
+import { uuid } from "expo";
+import { router } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { type Cart, reviewCart } from "../cart/cart";
+import {
+  CartReview,
+  type CheckoutChoice,
+  useCartReviewDraft,
+} from "../checkout/CartReview";
+import { useStorePolicyReview } from "../checkout/StorePolicyReview";
 import { openOrderReceipt } from "./CustomerOrderReceipt";
 
 const uuidPattern =
@@ -43,27 +53,304 @@ const statusTone: Record<
   converted: "success",
 };
 
+type Client = ReturnType<typeof productClient>;
+
+function ReviewedDraft({
+  draft,
+  client,
+  session,
+  scope,
+}: {
+  draft: DraftOrder;
+  client: Client;
+  session: Session;
+  scope: string;
+}) {
+  const [shop, setShop] = useState<Awaited<ReturnType<Client["shop"]>>>();
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [pending, setPending] = useState<ReviewedCheckout>();
+  const [otherAttempt, setOtherAttempt] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [method, setMethod] = useState<HandoverMethod>("pickup");
+  const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
+  const [addressAttempt, setAddressAttempt] = useState(0);
+  const [addressFailed, setAddressFailed] = useState(false);
+  const checkoutDraft = useCartReviewDraft();
+  const policies = useStorePolicyReview(client, draft.storeId, scope, busy);
+  const verifyDeviceAction = useDeviceActionVerification();
+
+  useEffect(() => {
+    let active = true;
+    void addressAttempt;
+    setAddressFailed(false);
+    void client.customerAddresses(session).then(
+      (value) => {
+        if (active) setAddresses(value);
+      },
+      () => {
+        if (active) setAddressFailed(true);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [client, session, addressAttempt]);
+
+  useEffect(() => {
+    let active = true;
+    void attempt;
+    setFailed(false);
+    setReady(false);
+    void Promise.all([
+      client.shop(
+        draft.storeId,
+        true,
+        draft.items.map((item) => item.itemId),
+      ),
+      client.listCheckoutAttempts(session),
+    ])
+      .then(([result, attempts]) => {
+        if (!active) return;
+        setShop(result);
+        setPending(
+          attempts.find((value) => value.draftToken === draft.reviewToken),
+        );
+        setOtherAttempt(
+          attempts.some(
+            (value) =>
+              value.storeId === draft.storeId &&
+              value.draftToken !== draft.reviewToken,
+          ),
+        );
+        setReady(true);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [client, session, draft, attempt]);
+
+  async function submit(body: ReviewedCheckout) {
+    if (busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const receipt = await client.checkoutReceipt(session, body);
+      if (receipt) {
+        try {
+          await client.closeCheckoutAttempt(session, body.requestId);
+        } catch {}
+        openOrderReceipt(receipt.id);
+        return;
+      }
+      if (!(await verifyDeviceAction())) {
+        setMessage("لم يكتمل تحقق الجهاز. لم يُرسل الطلب.");
+        return;
+      }
+      setPending(body);
+      const saved = await client.saveCheckoutAttempt(session, body);
+      let order: Awaited<ReturnType<Client["checkout"]>>;
+      try {
+        order = await client.checkout(session, saved);
+      } catch (error) {
+        if (
+          error instanceof ServiceError &&
+          [400, 404, 409].includes(error.status)
+        ) {
+          await client.closeCheckoutAttempt(session, saved.requestId);
+          const receipt = await client.checkoutReceipt(session, saved);
+          if (receipt) {
+            openOrderReceipt(receipt.id);
+            return;
+          }
+          setPending(undefined);
+          setAttempt((n) => n + 1);
+          setMessage(
+            "تغيّرت تفاصيل الطلب أو تعذّر قبوله. راجع العرض الحالي قبل التأكيد.",
+          );
+          return;
+        }
+        throw error;
+      }
+      try {
+        await client.closeCheckoutAttempt(session, saved.requestId);
+      } catch {}
+      openOrderReceipt(order.id);
+    } catch {
+      setMessage(
+        "تعذّر تأكيد النتيجة. استعد المحاولة نفسها أو أغلقها بعد التحقق.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function close() {
+    if (!pending || busy) return;
+    setBusy(true);
+    try {
+      const attempts = await client.listCheckoutAttempts(session);
+      if (!attempts.some((value) => value.requestId === pending.requestId)) {
+        const receipt = await client.checkoutReceipt(session, pending);
+        if (receipt) {
+          openOrderReceipt(receipt.id);
+          return;
+        }
+        await client.saveCheckoutAttempt(session, pending);
+      }
+      await client.closeCheckoutAttempt(session, pending.requestId);
+      const receipt = await client.checkoutReceipt(session, pending);
+      if (receipt) openOrderReceipt(receipt.id);
+      else {
+        setPending(undefined);
+        setMessage("أُغلقت المحاولة دون تسجيل طلب.");
+      }
+    } catch {
+      setMessage("تعذّر التحقق من إغلاق المحاولة. أعد المحاولة.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (failed)
+    return (
+      <Stack gap="sm">
+        <Banner tone="warning" role="alert">
+          تعذّر تحميل تفاصيل الدفع.
+        </Banner>
+        <Button onPress={() => setAttempt((n) => n + 1)}>إعادة المحاولة</Button>
+      </Stack>
+    );
+  if (!ready || !shop)
+    return <Body role="status">جارٍ تحميل تفاصيل الدفع…</Body>;
+  const cart: Cart = {};
+  for (const item of draft.items) {
+    cart[item.itemId] = {
+      itemId: item.itemId,
+      raw: String(item.quantity),
+      expected: {
+        title: item.title,
+        unit: item.unit ?? "",
+        priceMinor: item.unitPriceMinor,
+        currency: draft.currency,
+      },
+    };
+  }
+  const review = reviewCart(cart, shop.offers);
+  if (otherAttempt && !pending)
+    return (
+      <Stack gap="sm">
+        <Banner tone="info" role="status">
+          توجد محاولة شراء محفوظة لهذا المتجر. راجع نتيجتها قبل تأكيد المسودة.
+        </Banner>
+        <Button onPress={() => router.replace("/")}>
+          مراجعة المحاولة المحفوظة
+        </Button>
+        <Button variant="secondary" onPress={() => setAttempt((n) => n + 1)}>
+          تحديث المحاولات
+        </Button>
+      </Stack>
+    );
+  if (pending)
+    return (
+      <Stack gap="sm">
+        <Banner tone="info" role="status">
+          توجد محاولة تأكيد محفوظة لهذا الطلب.
+        </Banner>
+        <Body>{formatMoney(pending.expectedTotalMinor, draft.currency)}</Body>
+        {message ? (
+          <Banner tone="warning" role="alert">
+            {message}
+          </Banner>
+        ) : null}
+        <Button disabled={busy} onPress={() => void submit(pending)}>
+          استعادة محاولة التأكيد
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onPress={() => void close()}
+        >
+          إغلاق المحاولة والتحقق
+        </Button>
+      </Stack>
+    );
+  return (
+    <Stack gap="sm">
+      {message ? (
+        <Banner tone="warning" role="alert">
+          {message}
+        </Banner>
+      ) : null}
+      {addressFailed && method === "delivery" ? (
+        <Button
+          variant="secondary"
+          onPress={() => setAddressAttempt((n) => n + 1)}
+        >
+          إعادة تحميل العناوين المحفوظة
+        </Button>
+      ) : null}
+      <CartReview
+        policies={policies}
+        api={client}
+        session={session}
+        scope={scope}
+        review={review}
+        busy={busy}
+        locked={false}
+        canCheckout={review.valid}
+        signedIn
+        store={shop.store}
+        draft={checkoutDraft}
+        handoverMethod={method}
+        onHandoverMethodChange={setMethod}
+        savedAddresses={addresses}
+        onRefreshSavedAddresses={() => setAddressAttempt((n) => n + 1)}
+        fixedItems
+        onRemove={() => {}}
+        onClear={() => {}}
+        onApplyBudget={() => false}
+        onCheckout={(choice: CheckoutChoice) => {
+          if (
+            busy ||
+            !review.valid ||
+            !review.items.length ||
+            choice.expectedTotalMinor === undefined
+          )
+            return;
+          void submit({
+            storeId: draft.storeId,
+            requestId: uuid.v4(),
+            draftToken: draft.reviewToken,
+            items: review.items,
+            ...choice,
+            expectedTotalMinor: choice.expectedTotalMinor,
+          });
+        }}
+      />
+    </Stack>
+  );
+}
+
 function DraftOrderBody({
   token,
   client,
   session,
+  scope,
 }: {
   token: string;
-  client: ReturnType<typeof productClient>;
+  client: Client;
   session?: Session;
+  scope?: string;
 }) {
-  const [draft, setDraft] = useState<DraftOrder | null>(null);
+  const [draft, setDraft] = useState<DraftOrder>();
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [handoverMethod, setHandoverMethod] = useState<"pickup" | "delivery">(
-    "pickup",
-  );
-  const [deliveryAddress, setDeliveryAddress] = useState("");
-  const [recipientName, setRecipientName] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [requestId, setRequestId] = useState(() => uuid.v4());
-  const [actionError, setActionError] = useState<string | null>(null);
-
   const load = useCallback(async () => {
     if (!uuidPattern.test(token)) {
       setError("رابط مسودة الطلب غير صالح.");
@@ -71,216 +358,68 @@ function DraftOrderBody({
       return;
     }
     setLoading(true);
-    setError(null);
+    setError("");
     try {
-      const value = await client.getDraftOrderByToken(token);
-      setDraft(value);
-    } catch (err) {
-      if (err instanceof ServiceError && err.status === 404) {
-        setError("مسودة الطلب غير موجودة أو انتهى رابطها.");
-      } else {
-        setError("تعذر تحميل مسودة الطلب. أعد المحاولة.");
-      }
+      setDraft(await client.getDraftOrderByToken(token));
+    } catch {
+      setError("تعذر تحميل مسودة الطلب. أعد المحاولة.");
     } finally {
       setLoading(false);
     }
   }, [client, token]);
-
   useEffect(() => {
     void load();
   }, [load]);
-
-  async function confirm() {
-    if (!session || !draft || draft.status !== "open" || submitting) return;
-    if (handoverMethod === "delivery" && !deliveryAddress.trim()) {
-      setActionError("أدخل عنوان التوصيل قبل تأكيد الطلب.");
-      return;
-    }
-    setSubmitting(true);
-    setActionError(null);
-    try {
-      const result = await client.confirmDraftOrder(session, token, {
-        requestId,
-        handoverMethod,
-        ...(handoverMethod === "delivery"
-          ? {
-              deliveryAddress: deliveryAddress.trim(),
-              ...(recipientName.trim()
-                ? { recipientName: recipientName.trim() }
-                : {}),
-              deliverySource: "bthwani" as const,
-            }
-          : {}),
-      });
-      openOrderReceipt(result.orderId);
-    } catch (err) {
-      if (err instanceof ServiceError && err.status === 409) {
-        setRequestId(uuid.v4());
-        setActionError("تغيّرت حالة المسودة أو تم تأكيدها مسبقًا. حدّث الصفحة.");
-        await load();
-      } else if (err instanceof ServiceError && err.status === 400) {
-        setActionError("تحقق من بيانات الاستلام أو التوصيل ثم أعد المحاولة.");
-      } else {
-        setActionError(
-          "تعذر تأكيد المسودة الآن. يمكنك إعادة المحاولة بنفس المرجع.",
-        );
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
   return (
     <Stack gap="md" testID="customer-draft-order-review">
       <Card gap="sm">
-        <Row
-          justifyContent="space-between"
-          alignItems="center"
-          gap="sm"
-          flexWrap="wrap"
-        >
+        <Row justifyContent="space-between" alignItems="center">
           <SectionTitle>مراجعة مسودة الطلب</SectionTitle>
           <Button
             compact
             variant="ghost"
-            disabled={loading || submitting}
+            disabled={loading}
             onPress={() => void load()}
           >
             تحديث
           </Button>
         </Row>
         <Banner tone="info" role="status">
-          هذه المسودة لا تحجز أي مخزون أو مال قبل موافقتك وتأكيد الطلب.
+          هذه المسودة لا تحجز المخزون أو المال قبل تأكيدك.
         </Banner>
         {loading ? (
           <Body color="muted">جارٍ تحميل تفاصيل المسودة…</Body>
         ) : error ? (
-          <Stack gap="sm">
-            <Banner tone="warning" role="alert">
-              {error}
-            </Banner>
-            <Button variant="secondary" onPress={() => router.replace("/")}>
-              تصفح المتاجر
-            </Button>
-          </Stack>
+          <Banner tone="warning" role="alert">
+            {error}
+          </Banner>
         ) : draft ? (
-          <Stack gap="md">
-            <Row
-              justifyContent="space-between"
-              alignItems="center"
-              gap="sm"
-              flexWrap="wrap"
-            >
-              <Body emphasis="strong">{draft.storeName}</Body>
-              <Badge tone={statusTone[draft.status]}>
-                {statusLabels[draft.status]}
-              </Badge>
-            </Row>
-            <Body color="muted">
-              {`رقم المسودة #${draft.id} · صالحة حتى ${formatProductDateTime(draft.expiresAt)}`}
-            </Body>
-            {draft.note ? (
-              <Banner tone="info">{`ملاحظة المتجر: ${draft.note}`}</Banner>
-            ) : null}
-            <Stack gap="xs">
-              <SectionTitle>الأصناف</SectionTitle>
-              {draft.items.map((item) => (
-                <Row
-                  key={item.itemId}
-                  justifyContent="space-between"
-                  alignItems="center"
-                  gap="sm"
-                >
-                  <Body>{`${item.title} × ${item.quantity}`}</Body>
-                  <Body emphasis="strong">
-                    {formatMoney(item.lineTotalMinor, draft.currency)}
-                  </Body>
-                </Row>
-              ))}
-              <Row
-                justifyContent="space-between"
-                alignItems="center"
-                gap="sm"
-              >
-                <Body emphasis="strong">الإجمالي الفرعي</Body>
-                <Body emphasis="strong">
-                  {formatMoney(draft.subtotalMinor, draft.currency)}
-                </Body>
-              </Row>
-            </Stack>
+          <>
+            <Body emphasis="strong">{draft.storeName}</Body>
+            <Badge tone={statusTone[draft.status]}>
+              {statusLabels[draft.status]}
+            </Badge>
+            <Body color="muted">{formatProductDateTime(draft.expiresAt)}</Body>
+            {draft.note ? <Body>{draft.note}</Body> : null}
             {draft.status === "converted" && draft.convertedOrderId ? (
               <Button
-                variant="primary"
-                onPress={() => openOrderReceipt(draft.convertedOrderId!)}
+                onPress={() => {
+                  if (draft.convertedOrderId)
+                    openOrderReceipt(draft.convertedOrderId);
+                }}
               >
                 عرض إيصال الطلب المؤكد
               </Button>
-            ) : draft.status === "open" ? (
-              session ? (
-                <Stack gap="sm">
-                  <SectionTitle>طريقة الاستلام</SectionTitle>
-                  <Row gap="sm" flexWrap="wrap">
-                    <Button
-                      compact
-                      variant={
-                        handoverMethod === "pickup" ? "tonal" : "secondary"
-                      }
-                      selected={handoverMethod === "pickup"}
-                      disabled={submitting}
-                      onPress={() => setHandoverMethod("pickup")}
-                    >
-                      استلام من المتجر
-                    </Button>
-                    <Button
-                      compact
-                      variant={
-                        handoverMethod === "delivery" ? "tonal" : "secondary"
-                      }
-                      selected={handoverMethod === "delivery"}
-                      disabled={submitting}
-                      onPress={() => setHandoverMethod("delivery")}
-                    >
-                      توصيل
-                    </Button>
-                  </Row>
-                  {handoverMethod === "delivery" ? (
-                    <Stack gap="xs">
-                      <Field
-                        aria-label="عنوان التوصيل"
-                        placeholder="أدخل عنوان التوصيل"
-                        value={deliveryAddress}
-                        onChangeText={setDeliveryAddress}
-                        disabled={submitting}
-                      />
-                      <Field
-                        aria-label="اسم المستلم (اختياري)"
-                        placeholder="اسم المستلم (اختياري)"
-                        value={recipientName}
-                        onChangeText={setRecipientName}
-                        disabled={submitting}
-                      />
-                    </Stack>
-                  ) : null}
-                  {actionError ? (
-                    <Banner tone="warning" role="alert">
-                      {actionError}
-                    </Banner>
-                  ) : null}
-                  <Button
-                    variant="primary"
-                    disabled={submitting}
-                    onPress={() => void confirm()}
-                  >
-                    {submitting ? "جارٍ التأكيد…" : "تأكيد الطلب"}
-                  </Button>
-                </Stack>
-              ) : (
-                <Banner tone="info" role="status">
-                  سجّل الدخول لتأكيد مسودة الطلب وإتمامها.
-                </Banner>
-              )
+            ) : draft.status === "open" && session && scope ? (
+              <ReviewedDraft
+                key={`${scope}${token}`}
+                draft={draft}
+                client={client}
+                session={session}
+                scope={scope}
+              />
             ) : null}
-          </Stack>
+          </>
         ) : null}
       </Card>
     </Stack>
@@ -421,6 +560,7 @@ export function DraftOrderReview({
   return (
     <DeliveryBoard<null>
       workspacePage
+      showRefresh={false}
       enrollmentRole="customer"
       title="مسودة طلب"
       subtitle="راجع الأصناف والسعر قبل تأكيد الطلب."
@@ -433,6 +573,7 @@ export function DraftOrderReview({
           token={token}
           client={reader.client}
           session={reader.scope ? reader.session : undefined}
+          scope={reader.scope}
         />
       )}
     />

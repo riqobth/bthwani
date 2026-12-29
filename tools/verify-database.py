@@ -586,20 +586,40 @@ def main():
                 "draft_check",
             ))
             draft_tok = draft_created["reviewToken"]
-            def compete_draft(req_key):
+            reviewed_key = "00000000-0000-4000-8000-000000916901"
+            reviewed = {
+                "requestId": reviewed_key, "draftToken": draft_tok, "storeId": 902002,
+                "items": [{"itemId": 902002, "quantity": 1, "expected": {
+                    "title": draft_created["items"][0]["title"], "unit": draft_created["items"][0]["unit"], "currency": draft_created["currency"],
+                    "priceMinor": draft_created["items"][0]["unitPriceMinor"],
+                }}],
+                "expectedTotalMinor": draft_created["subtotalMinor"], "handoverMethod": "pickup",
+            }
+            reviewed_json = json.dumps(reviewed).replace("'", "''")
+            sql("""CREATE FUNCTION public.test_reviewed_draft(body jsonb) RETURNS bigint
+            LANGUAGE plpgsql AS $test$
+            DECLARE
+              actor uuid := '00000000-0000-4000-8000-000000902001';
+              token uuid := (body->>'draftToken')::uuid;
+              req uuid := (body->>'requestId')::uuid;
+              order_id bigint;
+            BEGIN
+              IF commerce.save_checkout_attempt(actor, req, body) <> 1 THEN RETURN -1; END IF;
+              IF commerce.bind_reviewed_draft(actor, token, req, body, NULL) <> 1 THEN RETURN -2; END IF;
+              order_id := commerce.create_order_with_tender(actor, 902002, req, ARRAY[902002::bigint], ARRAY[1],
+                'pickup', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'wallet', false);
+              IF order_id IS NULL OR order_id <= 0 THEN RETURN -3; END IF;
+              IF commerce.bind_reviewed_draft(actor, token, req, body, order_id) <> 1 THEN RETURN -4; END IF;
+              RETURN order_id;
+            END $test$;""", "draft_check")
+            def compete_draft(_):
                 draft_barrier.wait(timeout=15)
-                return sql(
-                    f"SELECT commerce.confirm_draft_order('00000000-0000-4000-8000-000000902001', '{draft_tok}', '{req_key}', 'pickup', NULL, NULL, NULL, NULL)::text;",
-                    "draft_check",
-                )
+                return sql(f"SELECT public.test_reviewed_draft('{reviewed_json}'::jsonb);", "draft_check")
             draft_barrier = Barrier(2)
             with ThreadPoolExecutor(max_workers=2) as pool:
-                draft_results = list(pool.map(compete_draft, [
-                    "00000000-0000-4000-8000-000000916901",
-                    "00000000-0000-4000-8000-000000916902",
-                ]))
-            if sum(1 for r in draft_results if r == "409") != 1 or sum(1 for r in draft_results if r.startswith("{")) != 1:
-                raise RuntimeError(f"Concurrent draft confirm race failed: {draft_results}")
+                draft_results = list(pool.map(compete_draft, [1, 2]))
+            if draft_results[0] != draft_results[1] or int(draft_results[0]) <= 0:
+                raise RuntimeError(f"Concurrent reviewed draft replay failed: {draft_results}")
             sql("DROP DATABASE draft_check;")
 
             # Independent connections race the same scheduled daily provider reconciliation run.

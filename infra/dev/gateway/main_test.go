@@ -30,7 +30,7 @@ func TestPagesAndAPIUseTheirOwners(t *testing.T) {
 		{http.MethodGet, "/orders", "application/json", "API"},
 		{http.MethodPost, "/orders", "application/json", "API"},
 		{http.MethodGet, "/draft-orders/example", "text/html", "customer UI"},
-		{http.MethodPost, "/draft-orders/example/confirm", "application/json", "API"},
+		{http.MethodGet, "/draft-orders/example", "application/json", "API"},
 	} {
 		req := httptest.NewRequest(tc.method, public.String()+tc.path, nil)
 		req.Header.Set("Accept", tc.accept)

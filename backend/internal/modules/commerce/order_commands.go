@@ -146,6 +146,22 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, 409)
 		return
 	}
+	var draftBinding commercequeries.BindReviewedDraftParams
+	if input.DraftToken != nil {
+		draftBinding = commercequeries.BindReviewedDraftParams{
+			Subject: subj, Token: pgtype.UUID{Bytes: *input.DraftToken, Valid: true},
+			RequestKey: pgtype.UUID{Bytes: input.RequestId, Valid: true}, Reviewed: reviewed,
+		}
+		result, err := a.queries.BindReviewedDraft(r.Context(), draftBinding)
+		if err != nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		if result != 1 {
+			httpapi.WriteError(w, 409)
+			return
+		}
+	}
 	var handoverMethod, deliveryAddress, recipientName, deliverySource pgtype.Text
 	var serviceAreaID pgtype.Int8
 	var latitude, longitude pgtype.Float8
@@ -259,6 +275,18 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		if !matchesOffers(input, order) {
 			httpapi.WriteError(w, 409)
 			return
+		}
+		if input.DraftToken != nil {
+			draftBinding.TargetOrder = pgtype.Int8{Int64: orderID, Valid: true}
+			result, err := a.queries.BindReviewedDraft(r.Context(), draftBinding)
+			if err != nil {
+				httpapi.WriteError(w, 503)
+				return
+			}
+			if result != 1 {
+				httpapi.WriteError(w, 409)
+				return
+			}
 		}
 		if err := tx.Commit(r.Context()); err != nil {
 			httpapi.WriteError(w, 503)

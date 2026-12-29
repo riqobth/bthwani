@@ -61998,174 +61998,6 @@
         }
       }
     },
-    "/draft-orders/{token}/confirm": {
-      "post": {
-        "operationId": "ConfirmDraftOrder",
-        "parameters": [
-          {
-            "name": "token",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ConfirmDraftOrderInput"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Draft order converted into a real order",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConfirmDraftOrderResult"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Invalid session",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Customer access required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Draft order not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Draft expired, cancelled, or already converted",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/operator/finance/subscriptions": {
       "get": {
         "operationId": "ListServiceSubscriptions",
@@ -69645,6 +69477,11 @@
             ],
             "description": "Explicit tender selection. Cash requires eligible synthetic terms and platform delivery. Omission preserves wallet behavior."
           },
+          "draftToken": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Optional Merchant draft review token. The reviewed checkout must match the open draft."
+          },
           "requestId": {
             "type": "string",
             "format": "uuid"
@@ -71391,6 +71228,11 @@
               "cash",
               "mixed"
             ]
+          },
+          "draftToken": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Merchant draft review token bound to this checkout attempt."
           },
           "requestId": {
             "type": "string",
@@ -92248,6 +92090,7 @@
         "required": [
           "itemId",
           "title",
+          "unit",
           "quantity",
           "unitPriceMinor",
           "lineTotalMinor"
@@ -92263,6 +92106,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "maxLength": 40
           },
           "quantity": {
             "type": "integer",
@@ -92439,78 +92288,6 @@
           "revision": {
             "type": "string",
             "pattern": "^[1-9][0-9]*$"
-          }
-        }
-      },
-      "ConfirmDraftOrderInput": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "requestId"
-        ],
-        "properties": {
-          "requestId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "handoverMethod": {
-            "type": "string",
-            "enum": [
-              "pickup",
-              "delivery"
-            ]
-          },
-          "serviceAreaId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "deliveryAddress": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 240
-          },
-          "recipientName": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
-          },
-          "deliverySource": {
-            "type": "string",
-            "enum": [
-              "bthwani",
-              "store"
-            ]
-          }
-        }
-      },
-      "ConfirmDraftOrderResult": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "draftOrderId",
-          "orderId",
-          "status"
-        ],
-        "properties": {
-          "draftOrderId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "orderId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "converted"
-            ]
           }
         }
       },
