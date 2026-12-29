@@ -530,8 +530,11 @@ activation remain separate steps. A successful reload can still cause a brief
 connection interruption, so clients must support recovery.
 
 Repeat the command safely to reuse the environment. Use `./dev live check all`
-for the read-only runtime smoke check and `./dev live stop all` to stop services
-while retaining data. Explicit `--profile NAME` isolates test data and shares
+for the read-only runtime smoke check and `./dev live stop all` to stop services,
+release profile networks and remove container-only anonymous volumes. The named
+database volume and profile state remain available for the next startup.
+Stopping individual applications keeps shared infrastructure running.
+Explicit `--profile NAME` isolates test data and shares
 the same ports, so stop the selected test profile before using development.
 Legacy `active-profile` files no longer select the daily environment.
 

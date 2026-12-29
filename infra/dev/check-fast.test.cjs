@@ -33,7 +33,7 @@ test("backend changes run Go tests", () => {
 
 test("live build changes run development source tests", () => {
   for (const file of ["infra/dev/build.py", "infra/dev/build_artifacts.py", "infra/dev/test_build_artifacts.py",
-    "infra/dev/lifecycle.py", "infra/dev/live.py", "infra/dev/live_api.py",
+    "infra/dev/lifecycle.py", "infra/dev/test_lifecycle.py", "infra/dev/live.py", "infra/dev/live_api.py",
     "infra/dev/test_live_api.py", "infra/dev/sql_sources.py", "infra/dev/test_sql_sources.py"])
     assert.ok(ids([file]).includes("dev-python-tests"), file);
 });

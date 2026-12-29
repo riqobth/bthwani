@@ -26,6 +26,7 @@ from lifecycle import (
     database_start_command,
     owned_failed_unit,
     service_start_action,
+    stop_compose,
     wait_database_ready,
 )
 from synthetic_accounts import provision_accounts
@@ -873,7 +874,7 @@ with (base_state / "lifecycle.lock").open("a") as lock:
         if not any(active(role) for role in ("customer", "merchant", "captain")) and active("android-bridge"):
             run("systemctl", "--user", "stop", unit("android-bridge"))
         if not args.services or "all" in args.services:
-            run(*compose, "stop")
+            stop_compose(compose, run)
     elif args.action == "check":
         from runtime_check import check_probe, smoke_probes
 

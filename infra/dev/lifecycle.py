@@ -41,6 +41,13 @@ def database_start_command(compose):
     return (*compose, "up", "-d", "--wait", "--wait-timeout",
             str(DATABASE_WAIT_SECONDS), "--pull", "never", "db")
 
+
+def stop_compose(compose, run):
+    """Release profile networks and anonymous volumes while retaining named data."""
+    run(*compose, "rm", "--stop", "--force", "--volumes")
+    run(*compose, "down", "--remove-orphans")
+
+
 def wait_database_ready(compose, timeout=DATABASE_WAIT_SECONDS):
     """Wait for TCP readiness even when an existing container is still recovering."""
     deadline = time.monotonic() + timeout
