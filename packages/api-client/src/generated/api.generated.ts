@@ -4,6 +4,28 @@
  */
 
 export interface paths {
+    "/stores/{id}/delivery-thresholds/public": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read current public Store delivery threshold conditions
+         * @description Returns permitted threshold settings and whether prior settings require review. Does not quote or authorize delivery fees.
+         */
+        get: operations["GetPublicStoreDeliveryThresholds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/operator/merchants/delivery-threshold-policy": {
         parameters: {
             query?: never;
@@ -8623,6 +8645,26 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        DeliveryThresholdReview: {
+            /** Format: int64 */
+            version: number;
+            /** Format: int64 */
+            platformVersion: number;
+        };
+        PublicStoreDeliveryThresholds: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            version: number;
+            /** Format: int64 */
+            platformVersion: number;
+            currency: string | null;
+            /** Format: int64 */
+            minimumMinor: number | null;
+            /** Format: int64 */
+            freeThresholdMinor: number | null;
+            requiresReview: boolean;
+        };
         DeliveryThresholdPolicy: {
             /** Format: int64 */
             version: number;
@@ -9481,6 +9523,7 @@ export interface components {
             walletMinor?: number;
             /** Format: int64 */
             campaignId?: number;
+            deliveryThresholdReview?: components["schemas"]["DeliveryThresholdReview"];
             storePolicyRevisions?: components["schemas"]["StorePolicyRevisions"];
         };
         OrderLineItem: {
@@ -9966,6 +10009,7 @@ export interface components {
             walletMinor?: number;
             /** Format: int64 */
             campaignId?: number;
+            deliveryThresholdReview?: components["schemas"]["DeliveryThresholdReview"];
             storePolicyRevisions?: components["schemas"]["StorePolicyRevisions"];
         };
         CheckoutAttemptClosure: {
@@ -16182,6 +16226,49 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    GetPublicStoreDeliveryThresholds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current Store delivery threshold conditions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicStoreDeliveryThresholds"];
+                };
+            };
+            /** @description Request failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request failed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request failed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     GetOperatorDeliveryThresholdPolicy: {
         parameters: {
             query?: never;

@@ -971,6 +971,12 @@ A platform revocation masks the affected setting. Re-enabling permission
 requires Store reconfirmation for that setting. Unrelated publications preserve
 continuously permitted settings.
 
+Customer checkout reads the public effective conditions and submits the reviewed
+Store and platform versions. Commerce locks and revalidates both versions after
+discounts, before committing an order. It captures the qualifying amount and
+threshold eligibility as immutable order evidence. A failed check rolls back
+stock and promotion effects. Replays retain the original evidence.
+
 Threshold settings alone do not authorize a delivery charge or a sponsor.
 Commerce must obtain current Geography service-area fees, eligible Promotions
 discounts and an authorized Finance funding agreement before quoting and

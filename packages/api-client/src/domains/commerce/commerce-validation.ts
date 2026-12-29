@@ -203,6 +203,13 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
  const expectedTotalMinor=value.expectedTotalMinor;
  if(!nonnegativeMinor(expectedTotalMinor))throw new ServiceError(status);
  const storePolicyRevisions=value.storePolicyRevisions===undefined?undefined:parseStorePolicyRevisions(value.storePolicyRevisions,status);
+ let deliveryThresholdReview:ReviewedCheckout['deliveryThresholdReview'];
+ if(value.deliveryThresholdReview!==undefined){
+  const v=value.deliveryThresholdReview;
+  if(value.handoverMethod!=='delivery'||!record(v)||Array.isArray(v)||Object.keys(v).length!==2||
+   !storeId(v.version)||!storeId(v.platformVersion))throw new ServiceError(status);
+  deliveryThresholdReview={version:v.version,platformVersion:v.platformVersion};
+ }
  const campaignId=value.campaignId;
  if(campaignId!==undefined&&!storeId(campaignId))throw new ServiceError(status);
  if(riskConfirmed!==undefined&&(typeof riskConfirmed!=='boolean'||(riskConfirmed&&paymentMode!=='cash'&&paymentMode!=='mixed')))throw new ServiceError(status);
@@ -214,7 +221,7 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
  if(hasCoupon&&(!couponCode||!/^[A-Z0-9_-]{3,32}$/.test(couponCode)))throw new ServiceError(status);
  if(hasSource&&deliverySource!=='bthwani'&&deliverySource!=='store')throw new ServiceError(status);
  if(value.handoverMethod!=='delivery'&&hasSource)throw new ServiceError(status);
- if(Object.keys(value).length!==4+Number(draftToken!==undefined)+Number(storePolicyRevisions!==undefined)+Number(hasHandover)+Number(hasDest)+Number(hasSource)+Number(pickupSelection!==undefined)+Number(centralPickup!==undefined)+Number(hasCoupon)+Number(paymentMode!==undefined)+Number(riskConfirmed!==undefined)+Number(savedAddressId!==undefined)+Number(walletMinor!==undefined)+Number(campaignId!==undefined))throw new ServiceError(status);
+ if(Object.keys(value).length!==4+Number(draftToken!==undefined)+Number(storePolicyRevisions!==undefined)+Number(deliveryThresholdReview!==undefined)+Number(hasHandover)+Number(hasDest)+Number(hasSource)+Number(pickupSelection!==undefined)+Number(centralPickup!==undefined)+Number(hasCoupon)+Number(paymentMode!==undefined)+Number(riskConfirmed!==undefined)+Number(savedAddressId!==undefined)+Number(walletMinor!==undefined)+Number(campaignId!==undefined))throw new ServiceError(status);
  const handoverMethod=value.handoverMethod;
  if(hasHandover&&handoverMethod!=='pickup'&&handoverMethod!=='delivery')throw new ServiceError(status);
  if((pickupSelection||centralPickup)&&handoverMethod!=='pickup'||pickupSelection&&centralPickup)throw new ServiceError(status);
@@ -250,6 +257,7 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
  return {
   requestId:value.requestId.toLowerCase(),
   ...(storePolicyRevisions===undefined?{}:{storePolicyRevisions}),
+  ...(deliveryThresholdReview===undefined?{}:{deliveryThresholdReview}),
   storeId:value.storeId,
   ...(campaignId===undefined?{}:{campaignId:campaignId as number}),
   items:items.sort((a,b)=>a.itemId-b.itemId),

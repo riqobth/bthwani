@@ -5,6 +5,8 @@ import {ServiceError} from '../../service-error';
 import {isNonNilUuid, nonnegativeMinor, record, storeId} from '../../validation/primitives';
 
 type Schemas=components['schemas'];
+export type DeliveryThresholdReview=Schemas['DeliveryThresholdReview'];
+export type PublicStoreDeliveryThresholds=Schemas['PublicStoreDeliveryThresholds'];
 export type DeliveryThresholdPolicy=Schemas['DeliveryThresholdPolicy'];
 export type PublishDeliveryThresholdPolicyInput=Schemas['PublishDeliveryThresholdPolicyInput'];
 export type StoreDeliveryThresholds=Schemas['StoreDeliveryThresholds'];
@@ -46,6 +48,17 @@ export function validPublishDeliveryThresholdPolicyInput(b:unknown):b is Publish
 }
 export function deliveryThresholdOperations({api,headers,writeHeaders,bounded}:ClientContext){
  return {
+  publicStoreDeliveryThresholds:(id:number)=>bounded(async signal=>{
+   if(!storeId(id))throw new ServiceError(400);
+   const r=await api.GET('/stores/{id}/delivery-thresholds/public',{signal,params:{path:{id}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const v=r.data;
+   if(!record(v)||Object.keys(v).length!==7||v.storeId!==id||!version(v.version)||!version(v.platformVersion)||
+    typeof v.requiresReview!=='boolean'||!amount(v.minimumMinor)||!amount(v.freeThresholdMinor)||
+    (v.currency!==null&&!currency(v.currency))||(v.currency===null&&(v.minimumMinor!==null||v.freeThresholdMinor!==null))||
+    (v.version===0&&(v.currency!==null||v.requiresReview))||(v.version>0&&v.platformVersion===0))return invalid();
+   return v as PublicStoreDeliveryThresholds;
+  }),
   operatorDeliveryThresholdPolicy:(s:Session)=>bounded(async signal=>{
    const r=await api.GET('/operator/merchants/delivery-threshold-policy',{signal,headers:headers(s)});
    if(!r.response.ok)throw new ServiceError(r.response.status);

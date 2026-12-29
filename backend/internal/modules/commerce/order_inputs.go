@@ -30,7 +30,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	var out httpapi.CreateOrderInput
 	fields, ok := httpapi.DecodeStrictObjectFieldsWithOptional(body, 65536,
 		[]string{"requestId", "storeId", "items", "expectedTotalMinor"},
-		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "centralPickup", "couponCode", "paymentMode", "walletMinor", "riskConfirmed", "savedAddressId", "campaignId", "storePolicyRevisions", "draftToken"})
+		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "centralPickup", "couponCode", "paymentMode", "walletMinor", "riskConfirmed", "savedAddressId", "campaignId", "storePolicyRevisions", "draftToken", "deliveryThresholdReview"})
 	if !ok {
 		return out, nil, nil, false
 	}
@@ -87,6 +87,18 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 			return out, nil, nil, false
 		}
 		out.HandoverMethod = &method
+	}
+	if raw, found := fields["deliveryThresholdReview"]; found {
+		values, ok := raw.(map[string]any)
+		if !ok || len(values) != 2 || out.HandoverMethod == nil || *out.HandoverMethod != httpapi.HandoverMethodDelivery {
+			return out, nil, nil, false
+		}
+		version, vOK := httpapi.ParseStrictInt64(values["version"], 1, 9007199254740991)
+		platform, pOK := httpapi.ParseStrictInt64(values["platformVersion"], 1, 9007199254740991)
+		if !vOK || !pOK {
+			return out, nil, nil, false
+		}
+		out.DeliveryThresholdReview = &httpapi.DeliveryThresholdReview{Version: version, PlatformVersion: platform}
 	}
 	if destRaw, hasDest := fields["deliveryDestination"]; hasDest {
 		if out.HandoverMethod == nil || *out.HandoverMethod != httpapi.HandoverMethodDelivery {
@@ -279,23 +291,24 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	}
 
 	return httpapi.CreateOrderInput{
-		ExpectedTotalMinor:   out.ExpectedTotalMinor,
-		StorePolicyRevisions: out.StorePolicyRevisions,
-		CampaignId:           out.CampaignId,
-		RequestId:            reqID,
-		DraftToken:           out.DraftToken,
-		SavedAddressId:       out.SavedAddressId,
-		StoreId:              storeID,
-		Items:                items,
-		PaymentMode:          out.PaymentMode,
-		WalletMinor:          out.WalletMinor,
-		RiskConfirmed:        out.RiskConfirmed,
-		HandoverMethod:       out.HandoverMethod,
-		DeliverySource:       out.DeliverySource,
-		DeliveryDestination:  out.DeliveryDestination,
-		PickupSelection:      out.PickupSelection,
-		CentralPickup:        out.CentralPickup,
-		CouponCode:           out.CouponCode,
+		DeliveryThresholdReview: out.DeliveryThresholdReview,
+		ExpectedTotalMinor:      out.ExpectedTotalMinor,
+		StorePolicyRevisions:    out.StorePolicyRevisions,
+		CampaignId:              out.CampaignId,
+		RequestId:               reqID,
+		DraftToken:              out.DraftToken,
+		SavedAddressId:          out.SavedAddressId,
+		StoreId:                 storeID,
+		Items:                   items,
+		PaymentMode:             out.PaymentMode,
+		WalletMinor:             out.WalletMinor,
+		RiskConfirmed:           out.RiskConfirmed,
+		HandoverMethod:          out.HandoverMethod,
+		DeliverySource:          out.DeliverySource,
+		DeliveryDestination:     out.DeliveryDestination,
+		PickupSelection:         out.PickupSelection,
+		CentralPickup:           out.CentralPickup,
+		CouponCode:              out.CouponCode,
 	}, itemIDs, quantities, true
 }
 

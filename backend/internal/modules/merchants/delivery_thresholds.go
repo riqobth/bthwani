@@ -228,3 +228,30 @@ func (a Merchants) SaveStoreDeliveryThresholds(w http.ResponseWriter, r *http.Re
 				sameThresholdValue(p.EffectiveFreeThresholdMinor, effectiveFree)))
 	})
 }
+
+func (a Merchants) GetPublicStoreDeliveryThresholds(w http.ResponseWriter, r *http.Request, id int64) {
+	w.Header().Set("Cache-Control", "no-store")
+	if !httpapi.ValidSafeID(id) || len(r.URL.Query()) != 0 {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.GetPublicStoreDeliveryThresholds(r.Context(), id)
+	writeThresholdResult(w, raw, err,
+		[]string{"storeId", "version", "platformVersion", "currency", "minimumMinor", "freeThresholdMinor", "requiresReview"},
+		nullableThresholdFields, func(p httpapi.PublicStoreDeliveryThresholds) bool {
+			if p.StoreId != id || p.Version < 0 || p.Version > maxThresholdInteger ||
+				p.PlatformVersion < 0 || p.PlatformVersion > maxThresholdInteger ||
+				(p.Version > 0 && p.PlatformVersion == 0) ||
+				(p.Currency != nil && !validThresholdCurrency(*p.Currency)) ||
+				(p.Currency == nil && (p.MinimumMinor != nil || p.FreeThresholdMinor != nil)) ||
+				(p.Version == 0 && (p.Currency != nil || p.RequiresReview)) {
+				return false
+			}
+			for _, amount := range []*int64{p.MinimumMinor, p.FreeThresholdMinor} {
+				if amount != nil && (*amount < 0 || *amount > maxThresholdInteger) {
+					return false
+				}
+			}
+			return true
+		})
+}

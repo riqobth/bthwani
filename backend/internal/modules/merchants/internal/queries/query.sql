@@ -199,3 +199,6 @@ SELECT merchants.owner_store_delivery_thresholds(sqlc.arg(subject)::uuid,sqlc.ar
 SELECT merchants.save_store_delivery_thresholds(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(request_key)::uuid,sqlc.arg(expected_version)::bigint,sqlc.arg(expected_platform_version)::bigint,
  sqlc.narg(currency)::text,sqlc.narg(minimum_minor)::bigint,sqlc.narg(free_threshold_minor)::bigint)::jsonb AS result;
+
+-- name: GetPublicStoreDeliveryThresholds :one
+SELECT merchants.public_delivery_thresholds(sqlc.arg(target)::bigint)::jsonb AS result;

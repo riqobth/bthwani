@@ -23,6 +23,7 @@ import {savedDestinationAvailable} from './saved-destination';
 import {DestinationLocationCheck} from './DestinationLocationCheck';
 import {destinationReviewBlocks} from './destination-distance';
 import {LocationPinPicker} from '@bthwani/ui/location-pin-picker';
+import {useDeliveryThresholdReview} from './useDeliveryThresholdReview';
 import {reviewPreparationNotes,updatePreparationNote,type PreparationNoteDraft} from './preparation-notes';
 
 type Review=ReturnType<typeof reviewCart>;
@@ -64,7 +65,7 @@ function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}
  return <Animated.View style={{alignSelf:'flex-end',transform:[{scale}]}}><SectionTitle>الإجمالي {currency?formatMoney(total,currency):'—'}</SectionTitle></Animated.View>;
 }
 
-export type CheckoutChoice={items?:ReviewedCheckout['items'];storePolicyRevisions?:StorePolicyRevisions;campaignId?:number;expectedTotalMinor?:number;savedAddressId?:number;handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection;couponCode?:string;paymentMode?:'cash'|'wallet'|'mixed';walletMinor?:number;riskConfirmed?:boolean};
+export type CheckoutChoice={deliveryThresholdReview?:ReviewedCheckout['deliveryThresholdReview'];items?:ReviewedCheckout['items'];storePolicyRevisions?:StorePolicyRevisions;campaignId?:number;expectedTotalMinor?:number;savedAddressId?:number;handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection;couponCode?:string;paymentMode?:'cash'|'wallet'|'mixed';walletMinor?:number;riskConfirmed?:boolean};
 
 function cartItemsCountLabel(count:number){
  if(count===1)return 'صنف واحد';
@@ -137,6 +138,12 @@ export function CartReview({fixedItems=false,onRefreshOffers,policies,api,sessio
  const eligibilityScope=signedIn&&scope&&review.valid&&payableTotal!==null&&payableTotal>=0&&review.currency
   ? `${scope}:${store.id}:${review.currency}` : null;
  const [attempt,setAttempt]=useState(0);
+ const thresholdReview=useDeliveryThresholdReview(api,store.id,effectiveMethod==='delivery',attempt);
+ const thresholdResult=thresholdReview.result;
+ const thresholdPolicy=thresholdResult&&'policy' in thresholdResult?thresholdResult.policy:undefined;
+ const thresholdCurrencyMismatch=!!thresholdPolicy?.currency&&thresholdPolicy.currency!==review.currency;
+ const belowDeliveryMinimum=thresholdPolicy?.minimumMinor!=null&&payableTotal!==null&&payableTotal<thresholdPolicy.minimumMinor;
+ const thresholdBlocked=effectiveMethod==='delivery'&&(!thresholdPolicy||thresholdPolicy.requiresReview||thresholdCurrencyMismatch||belowDeliveryMinimum);
  const requestScope=useMemo(()=>eligibilityScope?{key:eligibilityScope,attempt,api}:null,[eligibilityScope,attempt,api]);
  const [availability,setAvailability]=useState<{scope:NonNullable<typeof requestScope>;state:'wallet'|'cash'|'mixed'|'agreement_gap'}|{scope:NonNullable<typeof requestScope>;failed:true}|null>(null);
  const walletMinor=review.currency?parseMoneyInput(walletInput,review.currency):null;
@@ -198,7 +205,8 @@ export function CartReview({fixedItems=false,onRefreshOffers,policies,api,sessio
  const baseChoice:CheckoutChoice=effectiveMethod==='delivery'&&effectiveSource!==undefined&&effectiveAreaId!==undefined?
   {handoverMethod:'delivery',deliverySource:effectiveSource,...(selectedAddress?{savedAddressId:selectedAddress.id}:{}),deliveryDestination:{serviceAreaId:effectiveAreaId,address:trimmedAddress,recipientName:trimmedRecipient,...(pin?{latitude:pin.latitude,longitude:pin.longitude}:{})}}:
   effectiveMethod==='pickup'?{handoverMethod:'pickup',...(pickupSelection===undefined?{}:{pickupSelection})}:{};
- const baseCheckout:CheckoutChoice={...baseChoice,...(policies.revisions?{storePolicyRevisions:policies.revisions}:{}),...(payableTotal===null?{}:{expectedTotalMinor:payableTotal}),...(appliedCoupon?{couponCode:appliedCoupon.code}:{}),
+ const baseCheckout:CheckoutChoice={...baseChoice,...(effectiveMethod==='delivery'&&thresholdPolicy&&thresholdPolicy.version>0&&!thresholdBlocked?
+  {deliveryThresholdReview:{version:thresholdPolicy.version,platformVersion:thresholdPolicy.platformVersion}}:{}),...(policies.revisions?{storePolicyRevisions:policies.revisions}:{}),...(payableTotal===null?{}:{expectedTotalMinor:payableTotal}),...(appliedCoupon?{couponCode:appliedCoupon.code}:{}),
   ...(mixedRequired&&selectionScope&&cashSelection===selectionScope&&walletMinor!==null?{paymentMode:'mixed' as const,walletMinor}:
    cashRequired&&selectionScope&&cashSelection===selectionScope?{paymentMode:'cash' as const}:{})};
  const cashSelected=baseCheckout.paymentMode==='cash'||baseCheckout.paymentMode==='mixed';
@@ -227,7 +235,7 @@ export function CartReview({fixedItems=false,onRefreshOffers,policies,api,sessio
   (needsCashConfirmation&&!cashConfirmed));
  const checkoutChoice:CheckoutChoice={...baseCheckout,...(notes.items.some(item=>'preparationNote' in item)?{items:notes.items}:{}),...(needsCashConfirmation&&cashConfirmed?{riskConfirmed:true}:{})};
  const setInvoiceFooter=useContext(InvoiceFooterContext);
- const checkoutDisabled=!policies.ready||busy||locked||!canCheckout||!review.valid||notes.blocked.length>0||!canOrder||pickupBlocked||stalePickup||eligibilityBlocked||riskBlocked||destinationReviewBlocks(locationReview,locationKey)||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress));
+ const checkoutDisabled=!policies.ready||busy||locked||!canCheckout||!review.valid||notes.blocked.length>0||!canOrder||pickupBlocked||stalePickup||thresholdBlocked||eligibilityBlocked||riskBlocked||destinationReviewBlocks(locationReview,locationKey)||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress));
  const submitRef=useRef(()=>{});
  submitRef.current=()=>onCheckout(checkoutChoice);
  const submit=useMemo(()=>()=>submitRef.current(),[]);
@@ -304,6 +312,21 @@ export function CartReview({fixedItems=false,onRefreshOffers,policies,api,sessio
       disabled={busy} onPress={()=>setHandoverMethod('pickup')}>استلام شخصي</Button>:null}
     </Row>
     {effectiveMethod==='delivery'?<Stack gap="sm">
+     {!thresholdResult?<Body color="muted">جارٍ التحقق من شروط التوصيل…</Body>:
+      'failed' in thresholdResult?<Stack gap="xs">
+       <Body role="alert" color="warning">تعذّر التحقق من شروط التوصيل. يمكنك إعادة المحاولة أو اختيار الاستلام.</Body>
+       <Button compact variant="secondary" onPress={thresholdReview.retry}>إعادة التحقق من شروط التوصيل</Button>
+      </Stack>:thresholdPolicy&&<Stack gap="xs">
+       {thresholdPolicy.requiresReview||thresholdCurrencyMismatch?<><Body role="alert" color="warning">شروط التوصيل تحتاج إلى تحديث من المتجر. اختر الاستلام أو أعد التحقق.</Body>
+        <Button compact variant="secondary" onPress={thresholdReview.retry}>إعادة التحقق من شروط التوصيل</Button></>:null}
+       {thresholdPolicy.minimumMinor!==null&&thresholdPolicy.currency?<Body color={belowDeliveryMinimum?'warning':'muted'}>
+        الحد الأدنى للطلب مع التوصيل {formatMoney(thresholdPolicy.minimumMinor,thresholdPolicy.currency)}
+        {belowDeliveryMinimum?' · أضف أصنافًا أو اختر الاستلام':''}
+       </Body>:null}
+       {thresholdPolicy.freeThresholdMinor!==null&&thresholdPolicy.currency?<Body color="muted">
+        حد التوصيل المجاني {formatMoney(thresholdPolicy.freeThresholdMinor,thresholdPolicy.currency)} · {payableTotal!==null&&payableTotal>=thresholdPolicy.freeThresholdMinor?'بلغت الحد':'لم تبلغ الحد'}. تُحدّد رسوم التوصيل عند تفعيلها.
+       </Body>:null}
+      </Stack>}
      {effectiveSource===undefined?<Body role="alert" color="warning">
       جهة التوصيل المختارة لم تعد متاحة. اختر طريقة تسليم متاحة.
      </Body>:null}

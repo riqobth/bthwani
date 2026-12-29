@@ -211,16 +211,6 @@ BEGIN
     receipt:=catalog.save_offer_preparation_note(merchant,first_shop,measured_offer,
       '00000000-0000-4000-8000-00000000d013',(receipt->>'revision')::bigint,receipt->>'identityVersion',true);
     IF receipt->>'enabled' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Market measured food note permission failed'; END IF;
-    -- Fictional Store thresholds are settings only. No fee or sponsor is implied.
-    receipt:=merchants.owner_store_delivery_thresholds(merchant,first_shop);
-    IF (receipt->>'version')::bigint=0 AND (receipt->>'allowStoreMinimum')::boolean
-      AND (receipt->>'allowStoreFreeThreshold')::boolean THEN
-      receipt:=merchants.save_store_delivery_thresholds(merchant,first_shop,
-        '00000000-0000-4000-8000-00000000d015',0,(receipt->>'platformVersion')::bigint,'YER',1000,5000);
-      IF jsonb_typeof(receipt) IS DISTINCT FROM 'object' THEN
-        RAISE EXCEPTION 'Market Store delivery thresholds failed';
-      END IF;
-    END IF;
     SELECT provider_subject INTO STRICT customer_subject FROM identity.identity_links WHERE person_id=7101;
     receipt:=commerce.send_inquiry(customer_subject,first_shop,NULL,false,
       '00000000-0000-4000-8000-00000000d004','هل يتوفر التمر بالكمية المطلوبة؟',measured_offer);
@@ -298,5 +288,15 @@ BEGIN
       '00000000-0000-4000-8000-00000000d011',ARRAY[complementary_offer]::bigint[],'الصنف غير متوفر في المتجر');
     IF receipt->>'state' IS DISTINCT FROM 'pending' THEN
       RAISE EXCEPTION 'Market item removal proposal failed'; END IF;
+    -- Fictional Store thresholds are settings only. No fee or sponsor is implied.
+    receipt:=merchants.owner_store_delivery_thresholds(merchant,first_shop);
+    IF (receipt->>'version')::bigint=0 AND (receipt->>'allowStoreMinimum')::boolean
+      AND (receipt->>'allowStoreFreeThreshold')::boolean THEN
+      receipt:=merchants.save_store_delivery_thresholds(merchant,first_shop,
+        '00000000-0000-4000-8000-00000000d015',0,(receipt->>'platformVersion')::bigint,'YER',1000,5000);
+      IF jsonb_typeof(receipt) IS DISTINCT FROM 'object' THEN
+        RAISE EXCEPTION 'Market Store delivery thresholds failed';
+      END IF;
+    END IF;
 END;
 $$;

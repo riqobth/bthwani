@@ -294,6 +294,17 @@ func (q *Queries) GetOwnerAvailability(ctx context.Context, arg GetOwnerAvailabi
 	return i, err
 }
 
+const getPublicStoreDeliveryThresholds = `-- name: GetPublicStoreDeliveryThresholds :one
+SELECT merchants.public_delivery_thresholds($1::bigint)::jsonb AS result
+`
+
+func (q *Queries) GetPublicStoreDeliveryThresholds(ctx context.Context, target int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getPublicStoreDeliveryThresholds, target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const getPublishedStore = `-- name: GetPublishedStore :one
 SELECT store.id, store.name, store.city, store.address, store.activity, store.accepting_orders, store.pause_reason, store.pickup_enabled, store.delivery_enabled, store.schedule_enabled, store.open_now, store.time_zone, store.weekly_hours, store.service_areas::text AS service_areas, store.store_delivery_enabled, store.platform_delivery_enabled,
 CASE WHEN $2::boolean THEN

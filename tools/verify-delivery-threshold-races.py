@@ -65,5 +65,36 @@ def verify(sql, database):
         result = json.loads(query(f"SET ROLE scope_runtime; SELECT merchants.owner_store_delivery_thresholds({merchant},925002);"))
         if result["version"] != 2 or result["minimumMinor"] != 110 or result["effectiveMinimumMinor"] is not None:
             raise RuntimeError("Concurrent policy revocation left an effective minimum")
+        # Checkout must hold both policy heads until its evidence commits.
+        fixture = (ROOT / "backend/internal/modules/commerce/testdata/delivery_threshold_checkout_verify.sql").read_text()
+        query(fixture.split("DO $test$", 1)[0] + "COMMIT;")
+        customer = "'00000000-0000-4000-8000-000000926001'"
+        owner = "'00000000-0000-4000-8000-000000926002'"
+        reviewer = "'00000000-0000-4000-8000-000000926003'"
+        published = json.loads(query(f"SELECT merchants.publish_delivery_threshold_policy({reviewer},"
+                                     "gen_random_uuid()," + str(version + 1) + ",true,true);"))
+        configured = json.loads(query(f"SELECT merchants.save_store_delivery_thresholds({owner},926002,"
+                                      f"gen_random_uuid(),0,{published['version']},'USD',200,400);"))
+        request = "'00000000-0000-4000-8000-000000926099'"
+        review = json.dumps({"version": configured["version"], "platformVersion": configured["platformVersion"]})
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            holder = pool.submit(query, f"SET application_name='checkout-threshold-holder'; BEGIN; "
+                f"SELECT commerce.save_checkout_attempt({customer},{request},jsonb_build_object("
+                f"'requestId',{request}::uuid,'storeId',926002,'deliveryThresholdReview','{review}'::jsonb)); "
+                f"SELECT commerce.create_order_with_tender({customer},926002,{request},ARRAY[926002::bigint],"
+                "ARRAY[4],'delivery',926002,'Address','Recipient','store',NULL,NULL,NULL,'wallet',false); "
+                "SELECT pg_sleep(1.5); COMMIT;")
+            wait_for(sleeping("checkout-threshold-holder"), holder, "Checkout did not hold policy locks")
+            revoke = pool.submit(query, f"SET application_name='checkout-threshold-revoke'; "
+                f"SELECT merchants.publish_delivery_threshold_policy({reviewer},gen_random_uuid(),"
+                f"{published['version']},false,true);")
+            wait_for(blocked("checkout-threshold-revoke"), revoke, "Revocation did not wait for checkout")
+            holder.result()
+            if json.loads(revoke.result())["version"] != published["version"] + 1:
+                raise RuntimeError("Concurrent checkout revocation failed")
+        if query("SELECT EXISTS(SELECT FROM commerce.order_delivery_threshold_evidence e "
+                 "JOIN commerce.orders o ON o.id=e.order_id WHERE o.request_id=" + request +
+                 " AND e.free_threshold_met AND e.qualifying_minor=400);") != "t":
+            raise RuntimeError("Concurrent checkout lost its captured threshold evidence")
     finally:
         sql(f"DROP DATABASE {clone};", database)

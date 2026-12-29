@@ -1,6 +1,6 @@
 export {validSaveStoreDeliveryThresholdsInput,validPublishDeliveryThresholdPolicyInput} from "./domains/merchants/delivery-thresholds";
 import {deliveryThresholdOperations} from "./domains/merchants/delivery-thresholds";
-export type {DeliveryThresholdPolicy,PublishDeliveryThresholdPolicyInput,StoreDeliveryThresholds,SaveStoreDeliveryThresholdsInput} from "./domains/merchants/delivery-thresholds";
+export type {DeliveryThresholdReview,PublicStoreDeliveryThresholds,DeliveryThresholdPolicy,PublishDeliveryThresholdPolicyInput,StoreDeliveryThresholds,SaveStoreDeliveryThresholdsInput} from "./domains/merchants/delivery-thresholds";
 import {orderItemRemovalOperations} from "./domains/commerce/order-item-removal";
 export type {OrderItemRemoval,ProposeOrderItemRemovalInput,DecideOrderItemRemovalInput} from "./domains/commerce/order-item-removal";
 import {orderCancellationOperations} from "./domains/commerce/order-cancellation";
