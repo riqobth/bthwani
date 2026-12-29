@@ -41,6 +41,11 @@ if(!state||!axe||!/^\d+$/.test(port))throw Error('Provide synthetic state, axe p
   await card.getByRole('button',{name:/تصدير ملف CSV 1 من/}).click();
   await card.getByText('تعذر التحقق من الوصول. أعد تحضير التصدير.').waitFor();
   assert.equal(await card.getByRole('button',{name:/تصدير ملف CSV 1 من/}).count(),0);
-  console.log('PASS all-order CSV preparation, column selection, privacy, access recheck, RTL and axe');
+  await page.getByRole('button',{name:'المنتجات والمخزون',exact:true}).click();
+  await page.getByText('تصدير عروض المتجر',{exact:true}).waitFor({timeout:60000});
+  await page.getByRole('button',{name:'تحضير تصدير عروض المتجر'}).click();
+  await page.getByRole('button',{name:/معاينة الملف 1 من/}).click({timeout:60000});
+  await page.getByRole('button',{name:'إخفاء المعاينة'}).waitFor();
+  console.log('PASS catalogue and all-order CSV preparation, column selection, privacy, access recheck, RTL and axe');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e.message);process.exitCode=1});
