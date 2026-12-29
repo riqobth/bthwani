@@ -39,7 +39,8 @@ export function SharedShoppingList({value,api,disabled,memoryOnly,onAdd,onBack,o
  },[api,value,attempt]);
  function offerFor(line:SharedListLine):Offer|undefined{
   const read=reads[line.storeId];
-  return read&&typeof read==='object'&&acceptsOrders(read.store)?read.offers.find(o=>o.id===line.itemId):undefined;
+  const offer=read&&typeof read==='object'&&acceptsOrders(read.store)?read.offers.find(o=>o.id===line.itemId):undefined;
+  return offer&&offer.orderingHoursOpen!==false&&(offer.purchaseLimit===undefined||line.quantity<=offer.purchaseLimit)?offer:undefined;
  }
  const chosen=(lines??[]).filter(line=>selected.has(lineKey(line))&&offerFor(line));
  const loading=Array.from(groups.keys()).some(id=>reads[id]===undefined);
@@ -73,7 +74,7 @@ export function SharedShoppingList({value,api,disabled,memoryOnly,onAdd,onBack,o
   }catch{if(current===generation.current)setMessage('تعذر تحديث العروض. لم تتغير سلالك.')}
   finally{if(current===generation.current){lock.current=false;setWorking(false)}}
  }
- return <Stack gap="lg">
+ return <Stack gap="lg" testID="shared-shopping-list">
   <ItemTitle>{title}</ItemTitle>
   <Body color="muted">راجع العروض الحالية واختر ما تريد إضافته. لا تحجز القائمة المخزون ولا تثبت الأسعار.</Body>
   {!lines?<Body role="alert" color="warning">رابط القائمة غير صالح.</Body>:Array.from(groups,([id,items])=>{
@@ -90,7 +91,11 @@ export function SharedShoppingList({value,api,disabled,memoryOnly,onAdd,onBack,o
      const offer=data.offers.find(o=>o.id===line.itemId),key=lineKey(line);
      return <Stack key={key} gap="xs">
       <Body>{offer?`${offer.title} · ${line.quantity} × ${offer.unit} · سعر الوحدة ${formatMoney(offer.priceMinor,offer.currency)}`:`العرض رقم ${line.itemId} غير متاح حاليًا.`}</Body>
-      {offer&&acceptsOrders(data.store)?<Button compact variant={selected.has(key)?'tonal':'secondary'} selected={selected.has(key)}
+      {offer?.orderingHoursOpen===false?<Body color="warning">العرض خارج ساعات الطلب المحددة.</Body>:
+       offer?.purchaseLimit!==undefined&&line.quantity>offer.purchaseLimit?
+        <Body color="warning">الكمية تتجاوز حد الشراء لكل طلب · {offer.purchaseLimit}</Body>:null}
+      {offer&&acceptsOrders(data.store)&&offer.orderingHoursOpen!==false&&
+       (offer.purchaseLimit===undefined||line.quantity<=offer.purchaseLimit)?<Button compact variant={selected.has(key)?'tonal':'secondary'} selected={selected.has(key)}
        aria-label={selected.has(key)?`إلغاء تحديد ${offer.title}`:`تحديد ${offer.title} للإضافة`}
        disabled={disabled||working||done} onPress={()=>setSelected(old=>{const next=new Set(old);if(next.has(key))next.delete(key);else next.add(key);return next})}>
        {selected.has(key)?'إلغاء التحديد':'تحديد للإضافة'}
