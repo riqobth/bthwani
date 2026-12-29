@@ -357,6 +357,49 @@ func (q *Queries) GuardCheckoutAttempt(ctx context.Context, arg GuardCheckoutAtt
 	return result, err
 }
 
+const inquiryInbox = `-- name: InquiryInbox :one
+SELECT commerce.inquiry_inbox($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
+`
+
+type InquiryInboxParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	BeforeID    pgtype.Int8
+}
+
+func (q *Queries) InquiryInbox(ctx context.Context, arg InquiryInboxParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, inquiryInbox, arg.Subject, arg.TargetStore, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const inquiryPage = `-- name: InquiryPage :one
+SELECT commerce.inquiry_page($1::uuid,$2::bigint,
+ $3::bigint,$4::boolean,$5::bigint)::jsonb AS result
+`
+
+type InquiryPageParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	TargetInquiry pgtype.Int8
+	Merchant      bool
+	BeforeID      pgtype.Int8
+}
+
+func (q *Queries) InquiryPage(ctx context.Context, arg InquiryPageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, inquiryPage,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetInquiry,
+		arg.Merchant,
+		arg.BeforeID,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const listCheckoutAttempts = `-- name: ListCheckoutAttempts :one
 SELECT commerce.list_checkout_attempts($1::uuid)::jsonb AS attempts
 `
@@ -400,6 +443,32 @@ type ListStoreDraftOrdersParams struct {
 func (q *Queries) ListStoreDraftOrders(ctx context.Context, arg ListStoreDraftOrdersParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, listStoreDraftOrders, arg.Subject, arg.TargetStore)
 	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const markInquiryRead = `-- name: MarkInquiryRead :one
+SELECT commerce.mark_inquiry_read($1::uuid,$2::bigint,
+ $3::bigint,$4::boolean,$5::bigint)::integer AS result
+`
+
+type MarkInquiryReadParams struct {
+	Subject        pgtype.UUID
+	TargetStore    int64
+	TargetInquiry  pgtype.Int8
+	Merchant       bool
+	ThroughMessage int64
+}
+
+func (q *Queries) MarkInquiryRead(ctx context.Context, arg MarkInquiryReadParams) (int32, error) {
+	row := q.db.QueryRow(ctx, markInquiryRead,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetInquiry,
+		arg.Merchant,
+		arg.ThroughMessage,
+	)
+	var result int32
 	err := row.Scan(&result)
 	return result, err
 }
@@ -1029,6 +1098,37 @@ func (q *Queries) SaveCheckoutJourneyStore(ctx context.Context, arg SaveCheckout
 		arg.Reviewed,
 	)
 	var result int64
+	err := row.Scan(&result)
+	return result, err
+}
+
+const sendInquiry = `-- name: SendInquiry :one
+SELECT commerce.send_inquiry($1::uuid,$2::bigint,
+ $3::bigint,$4::boolean,$5::uuid,
+ $6::text,$7::bigint)::jsonb AS result
+`
+
+type SendInquiryParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	TargetInquiry pgtype.Int8
+	Merchant      bool
+	RequestKey    pgtype.UUID
+	Message       string
+	Item          pgtype.Int8
+}
+
+func (q *Queries) SendInquiry(ctx context.Context, arg SendInquiryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, sendInquiry,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetInquiry,
+		arg.Merchant,
+		arg.RequestKey,
+		arg.Message,
+		arg.Item,
+	)
+	var result []byte
 	err := row.Scan(&result)
 	return result, err
 }

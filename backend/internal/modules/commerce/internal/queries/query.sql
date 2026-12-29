@@ -288,3 +288,19 @@ SELECT commerce.get_draft_order_by_token(sqlc.arg(token)::uuid)::jsonb AS result
 -- name: BindReviewedDraft :one
 SELECT commerce.bind_reviewed_draft(sqlc.arg(subject)::uuid, sqlc.arg(token)::uuid,
  sqlc.arg(request_key)::uuid, sqlc.arg(reviewed)::jsonb, sqlc.narg(target_order)::bigint)::bigint AS result;
+
+-- name: InquiryPage :one
+SELECT commerce.inquiry_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.narg(target_inquiry)::bigint,sqlc.arg(merchant)::boolean,sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: SendInquiry :one
+SELECT commerce.send_inquiry(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.narg(target_inquiry)::bigint,sqlc.arg(merchant)::boolean,sqlc.arg(request_key)::uuid,
+ sqlc.arg(message)::text,sqlc.narg(item)::bigint)::jsonb AS result;
+
+-- name: MarkInquiryRead :one
+SELECT commerce.mark_inquiry_read(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.narg(target_inquiry)::bigint,sqlc.arg(merchant)::boolean,sqlc.arg(through_message)::bigint)::integer AS result;
+
+-- name: InquiryInbox :one
+SELECT commerce.inquiry_inbox(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.narg(before_id)::bigint)::jsonb AS result;
