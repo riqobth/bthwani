@@ -180,3 +180,11 @@ The transfer discrepancy recovery browser check uses the same synthetic
 interrupts successful responses, and replays the original requests after a
 reload. Each run retains a separate synthetic audit record. Approved stock
 effects and concurrent review are covered by the isolated database verification.
+
+Start with `./dev live up customer merchant operator --offer-alert-demo` to
+prepare a dedicated synthetic Offer for price-drop and restock alerts. Replay
+preserves the Offer's current edits. The browser verification requires the
+explicit development database container in `BTHWANI_DEMO_DB_CONTAINER` and
+the synthetic state and axe paths. It changes the dedicated Offer through
+authorized Catalogue and Inventory commands, then restores its original
+price and quantity. It stops if the starting values differ from the fixture.
