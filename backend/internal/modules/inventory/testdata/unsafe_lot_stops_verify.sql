@@ -11,6 +11,8 @@ INSERT INTO inventory.stock_lots(id,root_stock_id,code,unit,expires_on) VALUES
  ('00000000-0000-4000-8000-000000994002','00000000-0000-4000-8000-000000902006','safe-test','unit',CURRENT_DATE+2);
 INSERT INTO inventory.stock_lots(id,root_stock_id,code,unit,expires_on)
  VALUES('00000000-0000-4000-8000-000000994006','00000000-0000-4000-8000-000000902006','derived-test','unit',CURRENT_DATE+1);
+INSERT INTO catalog.bundle_recipes(id,store_id,request_id,name)
+ VALUES('00000000-0000-4000-8000-000000994008',902002,'00000000-0000-4000-8000-000000994009','Synthetic trace');
 INSERT INTO inventory.bundle_assemblies(request_id,store_id,recipe_id,output_item_id,actor_id,bundles,result)
  VALUES('00000000-0000-4000-8000-000000994007',902002,'00000000-0000-4000-8000-000000994008',902002,902002,1,'{}');
 INSERT INTO inventory.stock_lot_balances(stock_id,lot_id,quantity) VALUES
