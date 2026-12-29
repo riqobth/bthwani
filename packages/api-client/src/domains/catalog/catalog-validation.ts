@@ -1,3 +1,4 @@
+import {isValidWeeklyHours} from '../merchants/stores-validation';
 import {parsePickupBranches} from './pickup-branches';
 import {isProductCategoryIcon} from './product-category-tree';
 import { ServiceError } from '../../service-error';
@@ -38,8 +39,10 @@ export function parseOffer(value:unknown):Offer{
  }
  const hasLimit=Object.hasOwn(value,'purchaseLimit');
  if(hasLimit&&(!Number.isInteger(value.purchaseLimit)||Number(value.purchaseLimit)<1||Number(value.purchaseLimit)>2147483647))throw new ServiceError(503);
- const offer={...base,...(hasLimit?{purchaseLimit:value.purchaseLimit as number}:{}),...identity,...(hasOptions?{hasOptions:value.hasOptions as boolean}:{}),...(category?{category}:{}),...(comparisonPrice?{comparisonPrice}:{})};
- const extras=Number(hasCategory)+Number(hasComparison)+Number(hasOptions)+Number(hasLimit)+2*Number(hasLabel);
+ const hasHours=Object.hasOwn(value,'orderingHours');
+ if(hasHours!==Object.hasOwn(value,'orderingHoursOpen')||(hasHours&&typeof value.orderingHoursOpen!=='boolean')||(hasHours&&!isValidWeeklyHours(value.orderingHours)))throw new ServiceError(503);
+ const offer={...base,...(hasHours&&isValidWeeklyHours(value.orderingHours)?{orderingHours:value.orderingHours,orderingHoursOpen:value.orderingHoursOpen as boolean}:{}),...(hasLimit?{purchaseLimit:value.purchaseLimit as number}:{}),...identity,...(hasOptions?{hasOptions:value.hasOptions as boolean}:{}),...(category?{category}:{}),...(comparisonPrice?{comparisonPrice}:{})};
+ const extras=Number(hasCategory)+Number(hasComparison)+Number(hasOptions)+Number(hasLimit)+2*Number(hasHours)+2*Number(hasLabel);
  if(Object.keys(value).length!==8+extras)throw new ServiceError(503);
  return offer;
 }

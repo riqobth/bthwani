@@ -296,6 +296,7 @@ function ReviewedDraft({
         </Button>
       ) : null}
       <CartReview
+        onRefreshOffers={() => setAttempt(n=>n+1)}
         policies={policies}
         api={client}
         session={session}

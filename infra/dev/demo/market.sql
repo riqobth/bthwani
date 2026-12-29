@@ -115,6 +115,11 @@ BEGIN
     SELECT id,revision INTO STRICT offer_id,offer_revision FROM catalog.store_items WHERE store_id=first_shop ORDER BY id LIMIT 1;
     IF catalog.set_offer_purchase_limit(merchant,first_shop,offer_id,offer_revision,5)<>offer_revision+1 THEN
       RAISE EXCEPTION 'Market purchase limit failed'; END IF;
+    -- An editable daily example that remains available throughout the week.
+    SELECT revision INTO STRICT offer_revision FROM catalog.store_items WHERE id=offer_id;
+    IF catalog.set_offer_hours(merchant,first_shop,offer_id,offer_revision,
+      (SELECT jsonb_agg('[{"opensAt":"00:00","closesAt":"24:00"}]'::jsonb ORDER BY n) FROM generate_series(1,7) n)
+    )<>offer_revision+1 THEN RAISE EXCEPTION 'Market Offer hours failed'; END IF;
     SELECT revision INTO STRICT profile_revision FROM merchants.store_drafts WHERE store_id=first_shop;
     IF merchants.set_store_discovery_location(merchant,first_shop,0,profile_revision,15.3794,44.201)<>1 THEN
       RAISE EXCEPTION 'Market first Store location failed'; END IF;

@@ -412,6 +412,7 @@ def main():
             sql((ROOT / "backend/internal/modules/commerce/testdata/checkout_campaign_source_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/merchants/testdata/store_visibility_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/offer_purchase_limit_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/catalog/testdata/offer_hours_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/public_store_offers_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/discovery/testdata/shopping_lists_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/notifications/testdata/offer_alerts_verify.sql").read_text(), "refund_check")

@@ -160,7 +160,7 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
     {source==='failed'?<Button compact onPress={()=>{setSource(undefined);setSourceRetry(n=>n+1)}}>إعادة التحقق</Button>:null}
    </>}
   </Stack>:null}
-  <CartReview key={store.id} policies={policies} draft={checkoutDraft} api={api} session={session} scope={scope} review={review} busy={busy} locked={locked} canCheckout={canCheckout} signedIn={signedIn} store={store} handoverMethod={availableMethod} onHandoverMethodChange={setHandoverMethod} savedAddresses={savedAddresses} onRefreshSavedAddresses={onRefreshSavedAddresses} onRemove={onRemove} onClear={onClear} onApplyBudget={onApplyBudget}
+  <CartReview key={store.id} onRefreshOffers={onRefresh} policies={policies} draft={checkoutDraft} api={api} session={session} scope={scope} review={review} busy={busy} locked={locked} canCheckout={canCheckout} signedIn={signedIn} store={store} handoverMethod={availableMethod} onHandoverMethodChange={setHandoverMethod} savedAddresses={savedAddresses} onRefreshSavedAddresses={onRefreshSavedAddresses} onRemove={onRemove} onClear={onClear} onApplyBudget={onApplyBudget}
    onCheckout={choice=>onCheckout({...choice,...(selectedSource===undefined?{}:{campaignId:selectedSource})})}/>
  </Stack>:null;
  const [searchFailed,setSearchFailed]=useState<{storeId:number;query:string}|null>(null);

@@ -412,6 +412,36 @@ func (q *Queries) FindOwnerGTIN(ctx context.Context, arg FindOwnerGTINParams) ([
 	return items, nil
 }
 
+const getOfferHours = `-- name: GetOfferHours :one
+SELECT store_id,id,revision,ordering_hours FROM catalog.owner_offer_hours
+WHERE provider_subject=$1::uuid AND store_id=$2::bigint AND id=$3::bigint
+`
+
+type GetOfferHoursParams struct {
+	Subject pgtype.UUID
+	StoreID int64
+	ItemID  int64
+}
+
+type GetOfferHoursRow struct {
+	StoreID       int64
+	ID            int64
+	Revision      int64
+	OrderingHours []byte
+}
+
+func (q *Queries) GetOfferHours(ctx context.Context, arg GetOfferHoursParams) (GetOfferHoursRow, error) {
+	row := q.db.QueryRow(ctx, getOfferHours, arg.Subject, arg.StoreID, arg.ItemID)
+	var i GetOfferHoursRow
+	err := row.Scan(
+		&i.StoreID,
+		&i.ID,
+		&i.Revision,
+		&i.OrderingHours,
+	)
+	return i, err
+}
+
 const getOfferPurchaseLimit = `-- name: GetOfferPurchaseLimit :one
 SELECT store_id,id,revision,purchase_limit,unit FROM catalog.owner_offer_purchase_limits
 WHERE provider_subject=$1::uuid AND store_id=$2::bigint AND id=$3::bigint
@@ -1261,6 +1291,32 @@ func (q *Queries) SetBundlePublication(ctx context.Context, arg SetBundlePublica
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
+}
+
+const setOfferHours = `-- name: SetOfferHours :one
+SELECT catalog.set_offer_hours($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint,$5::jsonb)::bigint AS revision
+`
+
+type SetOfferHoursParams struct {
+	Subject  pgtype.UUID
+	StoreID  int64
+	ItemID   int64
+	Expected int64
+	Hours    []byte
+}
+
+func (q *Queries) SetOfferHours(ctx context.Context, arg SetOfferHoursParams) (int64, error) {
+	row := q.db.QueryRow(ctx, setOfferHours,
+		arg.Subject,
+		arg.StoreID,
+		arg.ItemID,
+		arg.Expected,
+		arg.Hours,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
 }
 
 const setOfferPurchaseLimit = `-- name: SetOfferPurchaseLimit :one

@@ -405,3 +405,5 @@ export type {
 export type {StoreBusinessLinks,StoreBusinessLinkInput,RelatedPublicStore} from './domains/merchants/contracts';
 
 export type {OfferPurchaseLimit,OfferPurchaseLimitInput} from './domains/catalog/contracts';
+
+export type {OfferHours,OfferHoursInput} from './domains/catalog/contracts';

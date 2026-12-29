@@ -42,3 +42,6 @@ export type ProductCategoryRequestDecision=components['schemas']['ProductCategor
 
 export type OfferPurchaseLimit=components['schemas']['OfferPurchaseLimit'];
 export type OfferPurchaseLimitInput=components['schemas']['OfferPurchaseLimitInput'];
+
+export type OfferHours=components['schemas']['OfferHours'];
+export type OfferHoursInput=components['schemas']['OfferHoursInput'];

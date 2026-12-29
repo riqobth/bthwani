@@ -250,3 +250,11 @@ WHERE provider_subject=sqlc.arg(subject)::uuid AND store_id=sqlc.arg(store_id)::
 -- name: SetOfferPurchaseLimit :one
 SELECT catalog.set_offer_purchase_limit(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
  sqlc.arg(item_id)::bigint,sqlc.arg(expected)::bigint,sqlc.narg(maximum)::integer)::bigint AS revision;
+
+-- name: GetOfferHours :one
+SELECT store_id,id,revision,ordering_hours FROM catalog.owner_offer_hours
+WHERE provider_subject=sqlc.arg(subject)::uuid AND store_id=sqlc.arg(store_id)::bigint AND id=sqlc.arg(item_id)::bigint;
+
+-- name: SetOfferHours :one
+SELECT catalog.set_offer_hours(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
+ sqlc.arg(item_id)::bigint,sqlc.arg(expected)::bigint,sqlc.narg(hours)::jsonb)::bigint AS revision;

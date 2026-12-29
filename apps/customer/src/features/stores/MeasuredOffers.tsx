@@ -1,3 +1,4 @@
+import {OfferHoursNotice} from '@bthwani/ui/offer-card';
 import {AllergenDisclosure,AllergenReadStatus,useOfferAllergens} from './OfferAllergens';
 import {ProductReportButton} from '../support/ProductReportButton';
 import {
@@ -77,7 +78,7 @@ export function MeasuredOffers({policies,api,store,initialCode,initialItem,busy,
   reviewedMeasurement(offer,amount,branchId):null;
  const base=offer?measurementUnit(offer.kind):'';
  const standard=offer?.kind==='mass'?'كغ':offer?.kind==='volume'?'لتر':'متر';
- const canSubmit=!!measurement&&!!offer&&store.pickupEnabled&&acceptsOrders(store)&&signedIn&&canCheckout&&!busy&&paymentState==='wallet'&&policies.ready;
+ const canSubmit=!!measurement&&!!offer&&offer.orderingHoursOpen!==false&&store.pickupEnabled&&acceptsOrders(store)&&signedIn&&canCheckout&&!busy&&paymentState==='wallet'&&policies.ready;
  async function more(){
   const last=rows?.at(-1);
   if(reading.current||!last)return;
@@ -143,6 +144,11 @@ export function MeasuredOffers({policies,api,store,initialCode,initialItem,busy,
      <Button selected={unit==='base'} variant={unit==='base'?'tonal':'secondary'} disabled={busy||!!submitted||amount===null} onPress={()=>changeUnit('base')}>{base}</Button>
      <Button selected={unit==='standard'} variant={unit==='standard'?'tonal':'secondary'} disabled={busy||!!submitted||amount===null} onPress={()=>changeUnit('standard')}>{standard}</Button>
     </Row>
+    {offer.orderingHoursOpen===false?<Stack gap="xs">
+     <Body role="alert" color="warning">هذا العرض خارج ساعات الطلب المحددة.</Body>
+     <Button variant="secondary" disabled={busy||!!submitted} onPress={allergenRead.retry}>تحديث أوقات العرض</Button>
+    </Stack>:null}
+    {offer.orderingHours?<OfferHoursNotice hours={offer.orderingHours}/>:null}
     {offer.purchaseLimit!==undefined?<Body color="muted">حد الشراء لكل طلب · {offer.purchaseLimit} {offer.baseUnit}</Body>:null}
     <Field label={'المقدار المطلوب ('+(unit==='base'?base:standard)+')'} value={raw} onChangeText={setRaw}
      keyboardType={unit==='base'?'numeric':'decimal-pad'} disabled={busy||!!submitted}/>

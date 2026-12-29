@@ -92,8 +92,8 @@ export function useCartReviewDraft(store?:PublishedStore){
   pickupSelection,setPickupSelection,couponState,setCouponState,confirmedCash,setConfirmedCash,walletInput,setWalletInput,cashSelection,setCashSelection};
 }
 
-export function CartReview({fixedItems=false,policies,api,session,scope,review,busy,locked,canCheckout,signedIn,store,draft,handoverMethod,onHandoverMethodChange:setHandoverMethod,savedAddresses,onRefreshSavedAddresses,onRemove,onClear,onApplyBudget,onCheckout}:{
- fixedItems?:boolean;policies:ReturnType<typeof useStorePolicyReview>;draft:ReturnType<typeof useCartReviewDraft>;
+export function CartReview({fixedItems=false,onRefreshOffers,policies,api,session,scope,review,busy,locked,canCheckout,signedIn,store,draft,handoverMethod,onHandoverMethodChange:setHandoverMethod,savedAddresses,onRefreshSavedAddresses,onRemove,onClear,onApplyBudget,onCheckout}:{
+ fixedItems?:boolean;onRefreshOffers?:()=>void;policies:ReturnType<typeof useStorePolicyReview>;draft:ReturnType<typeof useCartReviewDraft>;
  api?:ReturnType<typeof productClient>;session?:Session;scope?:string;review:Review;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;store:PublishedStore;handoverMethod:HandoverMethod;onHandoverMethodChange:(method:HandoverMethod)=>void;savedAddresses:CustomerAddress[];onRefreshSavedAddresses:()=>void;onRemove:(id:number)=>void;onClear:()=>void;onApplyBudget:(quantities:BudgetQuantities,budget:number)=>boolean;onCheckout:(choice:CheckoutChoice)=>void;
 }){
  const [confirmClear,setConfirmClear]=useState(false);
@@ -237,6 +237,11 @@ export function CartReview({fixedItems=false,policies,api,session,scope,review,b
     <Body role="alert" color="danger">هذا العرض غير متاح الآن.</Body>
     {!fixedItems?<Button variant="danger" compact disabled={busy||locked} onPress={()=>onRemove(line.itemId)}>إزالة العرض غير المتاح</Button>:null}
    </>:null}
+   {review.errors[line.itemId]==='hours'?<Stack gap="xs">
+    <Body role="alert" color="warning">هذا العرض خارج ساعات الطلب المحددة.</Body>
+    {onRefreshOffers?<Button compact variant="secondary" onPress={onRefreshOffers}>تحديث أوقات العروض</Button>:null}
+    {!fixedItems?<Button compact variant="danger" disabled={busy||locked} onPress={()=>onRemove(line.itemId)}>إزالة العرض من السلة</Button>:null}
+   </Stack>:null}
    {fixedItems&&review.errors[line.itemId]==='changed'?<Body role="alert" color="warning">تغيّر العرض منذ إنشاء المسودة. اطلب من المتجر إنشاء مسودة محدثة.</Body>:null}
   </Stack>)}
   {review.mixed?<Body role="alert" color="danger">اختر عروضًا بعملة واحدة في الطلب.</Body>:null}

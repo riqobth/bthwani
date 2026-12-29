@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"errors"
+	"math"
 	"net/http"
 	"strconv"
 
@@ -65,7 +66,7 @@ func (a Catalog) SetOfferPurchaseLimit(w http.ResponseWriter, r *http.Request, i
 	var limit pgtype.Int4
 	if fields["limit"] != nil {
 		n, valid := httpapi.ParseStrictInt64(fields["limit"], 1, 2147483647)
-		if !valid {
+		if !valid || n < 1 || n > math.MaxInt32 {
 			httpapi.WriteError(w, 400)
 			return
 		}

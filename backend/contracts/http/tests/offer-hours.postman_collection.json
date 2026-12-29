@@ -1,0 +1,282 @@
+{
+  "info": {
+    "name": "BTHWANI Offer ordering hours local contract",
+    "description": "Local synthetic owner-scoped Offer. Restores the original schedule.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get('baseUrl')||'')){pm.execution.skipRequest();throw new Error('Use local HTTP only');}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Reject anonymous read",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/hours"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401',()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read current hours",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "ory_kratos_session={{merchantCookie}}"
+          },
+          {
+            "key": "Origin",
+            "value": "http://merchant.localhost:60279"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/hours"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "const v=pm.response.json(); pm.collectionVariables.set('original',JSON.stringify(v.orderingHours)); pm.collectionVariables.set('revision',v.revision);",
+              "pm.collectionVariables.set('closed',JSON.stringify([[],[],[],[],[],[],[]]));",
+              "pm.test('Scoped Offer',()=>{pm.expect(v.storeId).to.eql(Number(pm.variables.get('storeId')));pm.expect(v.itemId).to.eql(Number(pm.variables.get('itemId')));});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject invalid hours",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "ory_kratos_session={{merchantCookie}}"
+          },
+          {
+            "key": "Origin",
+            "value": "http://merchant.localhost:60279"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/hours",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"revision\":\"{{revision}}\",\"orderingHours\":[[]]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400',()=>pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Set closed hours",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "ory_kratos_session={{merchantCookie}}"
+          },
+          {
+            "key": "Origin",
+            "value": "http://merchant.localhost:60279"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/hours",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"revision\":\"{{revision}}\",\"orderingHours\":{{closed}}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "const v=pm.response.json(); pm.collectionVariables.set('newRevision',v.revision); pm.test('Closed schedule saved',()=>pm.expect(v.orderingHours).to.eql(JSON.parse(pm.variables.get('closed'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay exact update",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "ory_kratos_session={{merchantCookie}}"
+          },
+          {
+            "key": "Origin",
+            "value": "http://merchant.localhost:60279"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/hours",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"revision\":\"{{revision}}\",\"orderingHours\":{{closed}}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Same revision',()=>pm.expect(pm.response.json().revision).to.eql(pm.variables.get('newRevision')));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject stale change",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "ory_kratos_session={{merchantCookie}}"
+          },
+          {
+            "key": "Origin",
+            "value": "http://merchant.localhost:60279"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/hours",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"revision\":\"{{revision}}\",\"orderingHours\":null}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409',()=>pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Restore original hours",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "ory_kratos_session={{merchantCookie}}"
+          },
+          {
+            "key": "Origin",
+            "value": "http://merchant.localhost:60279"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/hours",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"revision\":\"{{newRevision}}\",\"orderingHours\":{{original}}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Original restored',()=>pm.expect(pm.response.json().orderingHours).to.eql(JSON.parse(pm.variables.get('original'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read restored hours",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "ory_kratos_session={{merchantCookie}}"
+          },
+          {
+            "key": "Origin",
+            "value": "http://merchant.localhost:60279"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/hours"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Restored readback',()=>pm.expect(pm.response.json().orderingHours).to.eql(JSON.parse(pm.variables.get('original'))));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -55,11 +55,12 @@ export function reviewCart(cart:Cart,offers:Offer[]){
  const lines=Object.values(cart);
  const byId=new Map(offers.map(o=>[o.id,o]));
  const items:ReviewedCheckout['items']=[];
- const errors:Record<number,'missing'|'changed'|'quantity'>={};
+ const errors:Record<number,'missing'|'changed'|'quantity'|'hours'>={};
  for(const line of lines){
   const offer=byId.get(line.itemId);
   const qty=draftQuantity(line);
   if(!offer){errors[line.itemId]='missing';continue}
+  if(offer.orderingHoursOpen===false){errors[line.itemId]='hours';continue}
   if(!sameOffer(line,offer)){errors[line.itemId]='changed';continue}
   if(qty===null||qty<1||(offer.purchaseLimit!==undefined&&qty>offer.purchaseLimit)){errors[line.itemId]='quantity';continue}
   items.push({itemId:line.itemId,quantity:qty,expected:line.expected});

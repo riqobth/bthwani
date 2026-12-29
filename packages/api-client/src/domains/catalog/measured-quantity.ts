@@ -1,3 +1,4 @@
+import {isValidWeeklyHours} from '../merchants/stores-validation';
 import {parsePickupBranches} from './pickup-branches';
 import { measuredPriceMinor } from './measurement-price';
 import type { components } from '../../generated/api.generated';
@@ -72,7 +73,8 @@ export function parseVariableOffer(value:unknown,store:number,owner=false):Varia
   if(value.availableBase!==maximum)throw new ServiceError(503);
  }else{
   const hasLimit=Object.hasOwn(value,'purchaseLimit');
-  if(Object.keys(value).length!==11+Number(hasLimit)||(hasLimit&&!validBaseAmount(value.purchaseLimit)))throw new ServiceError(503);
+  const hasHours=Object.hasOwn(value,'orderingHours');
+  if(Object.keys(value).length!==11+Number(hasLimit)+2*Number(hasHours)||(hasHours!==Object.hasOwn(value,'orderingHoursOpen'))||(hasHours&&typeof value.orderingHoursOpen!=='boolean')||(hasHours&&!isValidWeeklyHours(value.orderingHours))||(hasLimit&&!validBaseAmount(value.purchaseLimit)))throw new ServiceError(503);
   parsePickupBranches(value.centralPickup,value.pickupBranchIds);
  }
  trimmedText(value.title,120,503);

@@ -26,7 +26,7 @@ export function offerDisplayTitle(item:Pick<Offer,'title'|'unit'>){
 }
 
 type OfferCardProps={
- imageUri?:string;item:Pick<Offer,'id'|'storeId'|'title'|'unit'|'priceMinor'|'currency'|'comparisonPrice'|'purchaseLimit'>;line:{raw:string;expected:{title:string;unit:string;priceMinor:number;currency:string}}|undefined;issue:'missing'|'changed'|'quantity'|undefined;busy:boolean;
+ imageUri?:string;item:Pick<Offer,'id'|'storeId'|'title'|'unit'|'priceMinor'|'currency'|'comparisonPrice'|'purchaseLimit'|'orderingHours'|'orderingHoursOpen'>;line:{raw:string;expected:{title:string;unit:string;priceMinor:number;currency:string}}|undefined;issue:'missing'|'changed'|'quantity'|'hours'|undefined;busy:boolean;
  locked:boolean;limitReached:boolean;onChange:(delta:number)=>void;onEdit:(raw:string)=>void;onReview:()=>void;onRemove:()=>void;onInspect:()=>void;
  favorite?:boolean;favoriteBusy?:boolean;onFavorite?:()=>void;onOptions?:()=>void;storefront?:boolean;single?:boolean;
 };
@@ -36,14 +36,14 @@ export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onC
  const max=Math.min(10000,item.purchaseLimit??10000);
  const theme=useDesignTheme();
  const action=storefront?<Pressable accessibilityRole="button" accessibilityLabel={onOptions?`عرض خيارات ${item.title}`:`إضافة ${item.title}`}
-  accessibilityState={{disabled:!onOptions&&(busy||locked||limitReached||issue==='changed')}}
-  disabled={!onOptions&&(busy||locked||limitReached||issue==='changed')} onPress={onOptions??(()=>onChange(1))}
-  style={{width:44,height:44,borderRadius:radii.pill,backgroundColor:theme.action,alignItems:'center',justifyContent:'center',opacity:!onOptions&&(busy||locked||limitReached||issue==='changed')?0.5:1}}>
+  accessibilityState={{disabled:!onOptions&&(busy||locked||limitReached||issue==='changed'||item.orderingHoursOpen===false)}}
+  disabled={!onOptions&&(busy||locked||limitReached||issue==='changed'||item.orderingHoursOpen===false)} onPress={onOptions??(()=>onChange(1))}
+  style={{width:44,height:44,borderRadius:radii.pill,backgroundColor:theme.action,alignItems:'center',justifyContent:'center',opacity:!onOptions&&(busy||locked||limitReached||issue==='changed'||item.orderingHoursOpen===false)?0.5:1}}>
   <Feather name={onOptions?'sliders':'plus'} size={22} color={theme.onAction}/>
  </Pressable>:onOptions?<Button compact touchTarget variant="tonal" aria-label={`عرض خيارات ${item.title}`} onPress={onOptions}>
   {storefront?'الخيارات':'عرض الخيارات'}
  </Button>:<Button compact touchTarget variant={storefront?'primary':'tonal'} aria-label={`إضافة ${item.title}`}
-  disabled={busy||locked||limitReached||issue==='changed'} onPress={()=>onChange(1)}>
+  disabled={busy||locked||limitReached||issue==='changed'||item.orderingHoursOpen===false} onPress={()=>onChange(1)}>
   {storefront?'+ إضافة':'إضافة للسلة'}
  </Button>;
  return <Stack testID={`market-offer-${item.id}`} padding="sm" radius="card" background="surface" borderWidth={1} borderColor="border" gap="sm">
@@ -67,6 +67,8 @@ export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onC
      <ItemTitle>{offerDisplayTitle(item)}</ItemTitle>
     </Pressable>:<ItemTitle>{item.title}</ItemTitle>}
     <Body size="caption" color="muted">{item.unit}</Body>
+    {item.orderingHoursOpen===false?<Body size="caption" color="warning">خارج ساعات الطلب المحددة</Body>:null}
+    {item.orderingHours?<OfferHoursNotice hours={item.orderingHours}/>:null}
     {item.purchaseLimit!==undefined?<Body size="caption" color="muted">حد الشراء لكل طلب · {item.purchaseLimit} {item.unit}</Body>:null}
     {item.comparisonPrice?<Body size="caption" color="muted">{formatComparisonPrice(item.comparisonPrice,item.currency)}</Body>:null}
     {storefront?<Stack gap="xs">
@@ -75,7 +77,7 @@ export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onC
       <QuantityControl label={`إنقاص ${item.title}`} icon="minus" disabled={busy||locked||quantity===null||issue==='changed'} onPress={()=>onChange(-1)}/>
       <View style={{width:44}}><Field touchTarget aria-label={`كمية ${item.title}`} align="center" keyboardType="numeric"
        value={line.raw} disabled={busy||locked||issue==='changed'||limitReached} onChangeText={onEdit}/></View>
-      <QuantityControl label={`إضافة ${item.title}`} icon="plus" disabled={busy||locked||quantity===null||quantity>=max||limitReached||issue==='changed'} onPress={()=>onChange(1)}/>
+      <QuantityControl label={`إضافة ${item.title}`} icon="plus" disabled={busy||locked||quantity===null||quantity>=max||limitReached||issue==='changed'||item.orderingHoursOpen===false} onPress={()=>onChange(1)}/>
      </Row>:null}
     </Stack>:<Body emphasis="strong" color="accent">{formatMoney(item.priceMinor,item.currency)}</Body>}
     {!line&&!storefront?action:null}
@@ -84,7 +86,7 @@ export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onC
   {line&&!storefront?<View style={{width:190,maxWidth:'100%'}}>
    <Row radius="panel" background="tint" padding="xs" alignItems="center" gap="sm" flexWrap="nowrap">
     <Button compact touchTarget variant="tonal" aria-label={`إضافة ${item.title}`}
-     disabled={busy||locked||quantity===null||quantity>=max||limitReached||issue==='changed'} onPress={()=>onChange(1)}>+</Button>
+     disabled={busy||locked||quantity===null||quantity>=max||limitReached||issue==='changed'||item.orderingHoursOpen===false} onPress={()=>onChange(1)}>+</Button>
     <View style={{flex:1,minWidth:controlMetrics.quantityInputMinWidth,flexBasis:0}}>
      <Field touchTarget aria-label={`كمية ${item.title}`} align="center" keyboardType="numeric"
       value={line?.raw??'0'} disabled={busy||locked||issue==='changed'||limitReached} onChangeText={onEdit}/>
@@ -96,6 +98,7 @@ export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onC
   {line&&onOptions?<Button compact variant="secondary" aria-label={`عرض خيارات ${item.title}`} onPress={onOptions}>عرض الخيارات</Button>:null}
   {!storefront?<Button compact variant="ghost" aria-label={`تفاصيل ${item.title}`} onPress={onInspect}>تفاصيل المنتج</Button>:null}
   {line?<Stack gap="xs">
+   {issue==='hours'?<Body role="alert" color="warning">هذا العرض خارج ساعات الطلب المحددة.</Body>:null}
    {issue==='quantity'?<Body role="alert" color="danger">{quantity!==null&&item.purchaseLimit!==undefined&&quantity>item.purchaseLimit?
     'الكمية تتجاوز حد الشراء لكل طلب.':'أدخل كمية صحيحة، أو صفرًا لإزالة الصنف.'}</Body>:null}
    {issue==='changed'&&line?<Stack gap="sm" background="warningSurface" radius="control" padding="md">
@@ -103,7 +106,7 @@ export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onC
     <Button disabled={busy||locked} onPress={onReview}>اعتماد العرض الحالي — {item.title}</Button>
    </Stack>:null}
   </Stack>:null}
-  {line&&(!storefront||issue==='changed'||issue==='quantity')?<Button compact variant="danger" disabled={busy||locked} onPress={onRemove}>إزالة {item.title} من السلة</Button>:null}
+  {line&&(!storefront||issue==='changed'||issue==='quantity'||issue==='hours')?<Button compact variant="danger" disabled={busy||locked} onPress={onRemove}>إزالة {item.title} من السلة</Button>:null}
  </Stack>;
 }
 
@@ -113,4 +116,18 @@ function QuantityControl({label,icon,disabled,onPress}:{label:string;icon:'plus'
   style={{width:44,height:44,borderRadius:radii.medium,backgroundColor:theme.tint,alignItems:'center',justifyContent:'center',opacity:disabled?0.5:1}}>
   <Feather name={icon} size={19} color={theme.accent}/>
  </Pressable>;
+}
+
+export function OfferHoursNotice({hours}:{hours:NonNullable<Offer['orderingHours']>}){
+ const [expanded,setExpanded]=useState(false);
+ const days=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+ return <Stack gap="xs">
+  <Button compact variant="ghost" onPress={()=>setExpanded(v=>!v)}>{expanded?'إخفاء ساعات الطلب':'ساعات الطلب المحددة'}</Button>
+  {expanded?<>
+   <Body size="caption" color="muted">بتوقيت عدن، وقد تمتد الفترة إلى اليوم التالي.</Body>
+   {days.map((day,i)=><Body key={day} size="caption" color="muted">{day} · {
+    hours[i]?.length?hours[i]?.map(p=>p.opensAt+' – '+p.closesAt).join('، '):'لا تبدأ فترات'
+   }</Body>)}
+  </>:null}
+ </Stack>;
 }
