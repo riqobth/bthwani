@@ -53,8 +53,12 @@ export function StoreDiscoveryLocationPanel({client,session,storeId,busy}:{clien
     const value=await client.storeDiscoveryLocation(session,storeId);
     if(n!==generation.current)return;
     apply(value);
-    const matches=value.profileRevision===intent.profileRevision&&value.latitude===intent.latitude&&value.longitude===intent.longitude;
-    setMessage(matches?'تم التحقق من الحالة المنشورة.':error instanceof ServiceError&&error.status===409?
+    const published=value.latitude===intent.latitude&&value.longitude===intent.longitude&&
+     (intent.latitude!==null||value.pendingLatitude==null&&value.pendingLongitude==null);
+    const pending=intent.latitude!==null&&value.pendingLatitude===intent.latitude&&value.pendingLongitude===intent.longitude;
+    const matches=value.profileRevision===intent.profileRevision&&BigInt(value.revision)>=BigInt(intent.revision)&&
+     (published||pending);
+    setMessage(matches?(pending?'تم التحقق من طلب التعديل المعلّق.':'تم التحقق من الحالة المنشورة.'):error instanceof ServiceError&&error.status===409?
      'تغيّرت بيانات المتجر أو الموقع. راجع الحالة قبل النشر.':'لم يتأكد التغيير. راجع الحالة الحالية قبل المحاولة.');
    }catch{
     if(n===generation.current){setCurrent(null);setConfirm(null);setMessage('لم تتأكد نتيجة الحفظ. أعد التحميل للتحقق قبل أي تعديل.')}
@@ -81,12 +85,13 @@ export function StoreDiscoveryLocationPanel({client,session,storeId,busy}:{clien
    {pair==='invalid'?<Body role="alert" color="warning">أدخل خط عرض وطول صالحين معًا.</Body>:null}
    <Row gap="sm" flexWrap="wrap">
     <Button disabled={locked||!valid} onPress={()=>setConfirm('publish')}>مراجعة نشر الموقع</Button>
-    {current.latitude!==null?<Button variant="secondary" disabled={locked} onPress={()=>setConfirm('clear')}>إزالة الموقع المنشور</Button>:null}
+    {current.latitude!==null||current.pendingLatitude!=null?<Button variant="secondary" disabled={locked} onPress={()=>setConfirm('clear')}>
+     {current.latitude!==null?'إزالة الموقع المنشور':'سحب طلب التعديل'}</Button>:null}
    </Row>
    {confirm?<Stack gap="sm">
     <Body role="alert">{confirm==='publish'?
      `سيظهر الموقع ${latitude}, ${longitude} للعامة لعنوان ${current.city} · ${current.address}. تأكد أنه موقع المتجر العام.`:
-     'ستُزال النقطة من العرض العام.'}</Body>
+     'ستُزال النقطة من العرض العام ويُسحب أي طلب تعديل معلّق.'}</Body>
     <Row gap="sm" flexWrap="wrap">
      <Button variant="primary" disabled={locked} onPress={()=>void save()}>{confirm==='publish'?'تأكيد النشر للعامة':'تأكيد الإزالة'}</Button>
      <Button variant="ghost" disabled={working} onPress={()=>setConfirm(null)}>إلغاء</Button>

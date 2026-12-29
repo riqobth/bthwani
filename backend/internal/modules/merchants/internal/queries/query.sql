@@ -168,7 +168,7 @@ SELECT merchants.set_store_discovery_location(sqlc.arg(subject)::uuid,sqlc.arg(t
 
 -- name: ReviewStoreDiscoveryLocation :one
 SELECT merchants.review_store_discovery_location(sqlc.arg(operator_subject)::uuid,sqlc.arg(target)::bigint,
- sqlc.arg(expected)::bigint,sqlc.arg(approve)::boolean)::bigint AS revision;
+ sqlc.arg(expected)::bigint,sqlc.arg(approve)::boolean,sqlc.arg(reason)::text)::bigint AS revision;
 
 -- name: GetOperatorStoreDiscoveryLocation :one
 SELECT city,address,profile_revision,revision,latitude,longitude,pending_latitude,pending_longitude
@@ -233,3 +233,6 @@ SELECT merchants.set_store_suspension(sqlc.arg(subject)::uuid,sqlc.arg(target)::
 
 -- name: OwnerStoreIntakeReadiness :one
 SELECT merchants.owner_store_intake_readiness(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS readiness;
+
+-- name: OperatorStoreLocationReviews :one
+SELECT merchants.operator_store_location_reviews(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.narg(before)::bigint)::jsonb AS reviews;

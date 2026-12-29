@@ -217,3 +217,12 @@ synthetic bakery in contact-only mode. The initial setup preserves subsequent
 business-contact edits on replay. Review publication, marketplace consent,
 order readiness and Operator suspension independently. Reset the development
 profile to repeat the initial scenario from scratch.
+
+### Published Store location review
+
+Run `./dev live up merchant operator --location-review-demo` to prepare a
+synthetic published bakery location and a pending change. Review it in Operator
+Store Management with a reason. The Merchant can withdraw the public point
+and any pending proposal immediately. A later point requires Operator approval.
+Replaying setup preserves subsequent edits and decisions. Reset the development
+profile to repeat the initial scenario.

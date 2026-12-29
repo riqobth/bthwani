@@ -15493,6 +15493,21 @@ export interface components {
             pendingLatitude?: number | null;
             /** Format: double */
             pendingLongitude?: number | null;
+            reviews?: components["schemas"]["StoreDiscoveryLocationReview"][];
+        };
+        StoreDiscoveryLocationReview: {
+            /** Format: int64 */
+            storeId: number;
+            beforeRevision: string;
+            afterRevision: string;
+            profileRevision: string;
+            /** Format: int64 */
+            actorId: number;
+            /** @enum {string} */
+            decision: "approved" | "rejected";
+            reason: string;
+            /** Format: date-time */
+            reviewedAt: string;
         };
         StoreDiscoveryLocationInput: {
             profileRevision: string;
@@ -15611,6 +15626,7 @@ export interface components {
         StoreDiscoveryLocationReviewInput: {
             revision: string;
             approve: boolean;
+            reason: string;
         };
         ShoppingListItem: {
             /** Format: int64 */
@@ -54962,7 +54978,9 @@ export interface operations {
     };
     GetOperatorStoreDiscoveryLocation: {
         parameters: {
-            query?: never;
+            query?: {
+                beforeReviewRevision?: string;
+            };
             header?: never;
             path: {
                 id: number;

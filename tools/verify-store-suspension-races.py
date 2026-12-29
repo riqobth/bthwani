@@ -66,6 +66,35 @@ def verify(execute, database):
 
         def run_races():
             with ThreadPoolExecutor(max_workers=4) as pool:
+                profile = int(sql("SELECT revision FROM merchants.store_drafts WHERE store_id=929002;"))
+                owner = "'00000000-0000-4000-8000-000000929002'"
+
+                def location(revision, point):
+                    coordinates = "NULL,NULL" if point is None else point
+                    return (f"SELECT merchants.set_store_discovery_location({owner},929002,{revision},"
+                            f"{profile},{coordinates});")
+
+                def review(revision, approve, reason):
+                    return (f"SELECT merchants.review_store_discovery_location({OP},929002,{revision},"
+                            f"{str(approve).lower()},'{reason}');")
+
+                assert named("location-initial", location(0, "15.3,44.2")) == "1"
+                assert named("location-pending", location(1, "15.4,44.3")) == "2"
+                withdrawal = pool.submit(hold, "location-withdrawal", location(2, None))
+                sleeping("location-withdrawal", withdrawal)
+                stale = pool.submit(named, "location-stale-review", review(2, True, "Stale"))
+                blocked("location-stale-review", stale)
+                assert withdrawal.result() == "3" and stale.result() == "-1"
+                assert named("location-reentry", location(3, "15.5,44.4")) == "4"
+                approval = pool.submit(hold, "location-approval", review(4, True, "Verified"))
+                sleeping("location-approval", approval)
+                competing = pool.submit(named, "location-competing", review(4, False, "Rejected"))
+                replay = pool.submit(named, "location-replay", review(4, True, "Verified"))
+                blocked("location-competing", competing)
+                blocked("location-replay", replay)
+                assert approval.result() == "5" and competing.result() == "-1" and replay.result() == "5"
+                assert sql("SELECT count(*) FROM merchants.store_discovery_location_reviews WHERE store_id=929002;") == "1"
+
                 # A checkout committed before suspension retains its original order.
                 first = pool.submit(hold, "suspension-checkout-holder", checkout(929111))
                 sleeping("suspension-checkout-holder", first)

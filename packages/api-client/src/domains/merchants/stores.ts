@@ -3,7 +3,7 @@ import type {DraftProfile,SetStoreAvailabilityInput,StoreAvailability,StoreBranc
 import type {Session} from '../identity/contracts';
 import type { components } from "../../generated/api.generated.ts";
 import type {StoreDiscoveryLocationInput,StoreBusinessLinks,StoreBusinessLinkInput,RelatedPublicStore} from './contracts';
-import {parseStoreDiscoveryLocation,validStoreDiscoveryLocationInput} from "./store-discovery-location-validation";
+import {parseStoreDiscoveryLocation,validStoreDiscoveryLocationInput,validLocationReviewReason} from "./store-discovery-location-validation";
 import { ServiceError } from "../../service-error";
 import {
 parseStoreBranch,
@@ -87,30 +87,42 @@ export function storesOperations(context: ClientContext) {
       if(!storeId(id))throw new ServiceError(400);
       const r=await api.GET('/stores/{id}/discovery-location',{signal,headers:writeHeaders(s),params:{path:{id}}});
       if(!r.response.ok)throw new ServiceError(r.response.status);
-      return parseStoreDiscoveryLocation(r.data);
+      const result=parseStoreDiscoveryLocation(r.data);
+      if(result.reviews!==undefined)throw new ServiceError(503);
+      return result;
     }),
     setStoreDiscoveryLocation:(s:Session,id:number,body:StoreDiscoveryLocationInput)=>bounded(async signal=>{
       if(!storeId(id)||!validStoreDiscoveryLocationInput(body))throw new ServiceError(400);
       const r=await api.PUT('/stores/{id}/discovery-location',{signal,headers:writeHeaders(s),params:{path:{id}},body});
       if(!r.response.ok)throw new ServiceError(r.response.status);
       const result=parseStoreDiscoveryLocation(r.data);
-      const matchesPublished=result.latitude===body.latitude&&result.longitude===body.longitude;
-      const matchesPending=result.pendingLatitude===body.latitude&&result.pendingLongitude===body.longitude;
+      const matchesPublished=result.latitude===body.latitude&&result.longitude===body.longitude&&
+       (body.latitude!==null||result.pendingLatitude==null&&result.pendingLongitude==null);
+      const matchesPending=body.latitude!==null&&result.pendingLatitude===body.latitude&&result.pendingLongitude===body.longitude;
+      if(result.reviews!==undefined)throw new ServiceError(503);
       if(result.profileRevision!==body.profileRevision||(!matchesPublished&&!matchesPending)||
        (result.revision!==body.revision&&result.revision!==String(BigInt(body.revision)+BigInt(1))))throw new ServiceError(503);
       return result;
     }),
-    operatorStoreDiscoveryLocation:(s:Session,id:number)=>bounded(async signal=>{
-      if(!storeId(id))throw new ServiceError(400);
-      const r=await api.GET('/operator/stores/{id}/discovery-location',{signal,headers:writeHeaders(s),params:{path:{id}}});
+    operatorStoreDiscoveryLocation:(s:Session,id:number,beforeReviewRevision?:string)=>bounded(async signal=>{
+      if(!storeId(id)||beforeReviewRevision!==undefined&&!/^[1-9][0-9]*$/.test(beforeReviewRevision))throw new ServiceError(400);
+      const r=await api.GET('/operator/stores/{id}/discovery-location',{signal,headers:writeHeaders(s),
+       params:{path:{id},query:{beforeReviewRevision}}});
       if(!r.response.ok)throw new ServiceError(r.response.status);
-      return parseStoreDiscoveryLocation(r.data);
+      const result=parseStoreDiscoveryLocation(r.data);
+      if(!result.reviews||result.reviews.some(review=>review.storeId!==id||
+       beforeReviewRevision!==undefined&&BigInt(review.beforeRevision)>=BigInt(beforeReviewRevision)))throw new ServiceError(503);
+      return result;
     }),
-    reviewOperatorStoreDiscoveryLocation:(s:Session,id:number,body:{revision:string;approve:boolean})=>bounded(async signal=>{
-      if(!storeId(id)||!/^[1-9][0-9]*$/.test(body.revision)||typeof body.approve!=='boolean')throw new ServiceError(400);
+    reviewOperatorStoreDiscoveryLocation:(s:Session,id:number,body:{revision:string;approve:boolean;reason:string})=>bounded(async signal=>{
+      if(!storeId(id)||!/^[1-9][0-9]*$/.test(body.revision)||typeof body.approve!=='boolean'||
+       !validLocationReviewReason(body.reason))throw new ServiceError(400);
       const r=await api.POST('/operator/stores/{id}/discovery-location/review',{signal,headers:writeHeaders(s),params:{path:{id}},body});
       if(!r.response.ok)throw new ServiceError(r.response.status);
-      return parseStoreDiscoveryLocation(r.data);
+      const result=parseStoreDiscoveryLocation(r.data);
+      if(!result.reviews?.some(review=>review.storeId===id&&review.beforeRevision===body.revision&&
+       review.decision===(body.approve?'approved':'rejected')&&review.reason===body.reason))throw new ServiceError(503);
+      return result;
     }),
     marketplaceConsent: (s: Session, id: number) =>
       bounded(async (signal) => {

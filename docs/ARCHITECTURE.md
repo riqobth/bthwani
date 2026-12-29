@@ -470,6 +470,15 @@ Store ownership, publication and marketplace discovery eligibility belong to Mer
 
 Merchant setup coordinates Identity grants, Merchants' versioned Store draft and publication, Geography's location and service eligibility, Catalogue and Inventory offers and stock, and Finance's owner-approved agreements. The Merchant application presents ordered steps, resumable drafts and owner-provided readiness actions. It does not write another domain's rules. Keep private account contacts separate from explicitly published business contacts. Published location changes follow the existing Operator review path. Publication, discovery consent, order eligibility and financial status remain independently readable. Contact-only publication does not require checkout readiness. Replayed commands must retain their original actor and payload and avoid duplicate Stores. Optional suggestions cannot approve or publish on the Merchant's behalf.
 
+Merchants owns published discovery coordinates and pending changes. Withdrawal
+removes public coordinates and pending proposals immediately. A subsequent
+point requires Operator review once a point has been published. Unrelated
+profile revisions preserve the live point and invalidate pending proposals.
+Location decisions retain the actor, time, reason, Store reference and
+before/after revisions in an Operator-readable history. Public projections
+exclude pending coordinates and decision history. Confirmed orders retain
+their captured location.
+
 Store intake readiness reads the authorized Store's suspension, contact-only
 setting and marketplace consent alongside Catalogue's current enabled,
 saleable and orderable offer facts. The orderable indication is point-in-time

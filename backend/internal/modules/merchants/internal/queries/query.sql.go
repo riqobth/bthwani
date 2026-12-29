@@ -748,6 +748,23 @@ func (q *Queries) ManageDiscoveryCategory(ctx context.Context, arg ManageDiscove
 	return result, err
 }
 
+const operatorStoreLocationReviews = `-- name: OperatorStoreLocationReviews :one
+SELECT merchants.operator_store_location_reviews($1::uuid,$2::bigint,$3::bigint)::jsonb AS reviews
+`
+
+type OperatorStoreLocationReviewsParams struct {
+	Subject pgtype.UUID
+	Target  int64
+	Before  pgtype.Int8
+}
+
+func (q *Queries) OperatorStoreLocationReviews(ctx context.Context, arg OperatorStoreLocationReviewsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorStoreLocationReviews, arg.Subject, arg.Target, arg.Before)
+	var reviews []byte
+	err := row.Scan(&reviews)
+	return reviews, err
+}
+
 const operatorStoreSuspension = `-- name: OperatorStoreSuspension :one
 SELECT merchants.operator_store_suspension($1::uuid,$2::bigint)::jsonb AS result
 `
@@ -1089,7 +1106,7 @@ func (q *Queries) RelatedPublicStores(ctx context.Context, target int64) ([]byte
 
 const reviewStoreDiscoveryLocation = `-- name: ReviewStoreDiscoveryLocation :one
 SELECT merchants.review_store_discovery_location($1::uuid,$2::bigint,
- $3::bigint,$4::boolean)::bigint AS revision
+ $3::bigint,$4::boolean,$5::text)::bigint AS revision
 `
 
 type ReviewStoreDiscoveryLocationParams struct {
@@ -1097,6 +1114,7 @@ type ReviewStoreDiscoveryLocationParams struct {
 	Target          int64
 	Expected        int64
 	Approve         bool
+	Reason          string
 }
 
 func (q *Queries) ReviewStoreDiscoveryLocation(ctx context.Context, arg ReviewStoreDiscoveryLocationParams) (int64, error) {
@@ -1105,6 +1123,7 @@ func (q *Queries) ReviewStoreDiscoveryLocation(ctx context.Context, arg ReviewSt
 		arg.Target,
 		arg.Expected,
 		arg.Approve,
+		arg.Reason,
 	)
 	var revision int64
 	err := row.Scan(&revision)

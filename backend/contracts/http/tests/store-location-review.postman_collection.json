@@ -1,0 +1,182 @@
+{
+  "info": {
+    "name": "BTHWANI Store location review",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for(const k of ['apiUrl','identityUrl'])if(!/^http:\\/\\/(127\\.0\\.0\\.1|localhost):[0-9]+$/.test(pm.variables.get(k)||'')){pm.execution.skipRequest();throw Error('Local origins required');}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Start synthetic login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('login flow',()=>pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{loginIdentifier}}\",\"password\":\"{{loginPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('authenticated',()=>pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('token',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read authorized location and audit",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/operator/stores/1/discovery-location",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{token}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('authorized',()=>pm.response.to.have.status(200));",
+              "pm.test('private audit history',()=>{const v=pm.response.json();pm.expect(v.reviews).to.be.an('array');pm.expect(v.storeId).to.be.undefined;});",
+              "pm.test('no caching',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject invalid cursor",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/operator/stores/1/discovery-location?beforeReviewRevision=0",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{token}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('invalid cursor',()=>pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject missing review reason",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/operator/stores/1/discovery-location/review",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"revision\": \"1\", \"approve\": true}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('reason required',()=>pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject control characters in reason",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/operator/stores/1/discovery-location/review",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"revision\": \"1\", \"approve\": true, \"reason\": \"Bad\\nreason\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('reason rejected',()=>pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

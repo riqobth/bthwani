@@ -1,6 +1,7 @@
 package merchants
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"math"
@@ -134,13 +135,24 @@ func (a Merchants) SaveStoreDiscoveryLocation(w http.ResponseWriter, r *http.Req
 	}
 }
 
-func (a Merchants) GetOperatorStoreDiscoveryLocation(w http.ResponseWriter, r *http.Request, id int64) {
-	if _, ok := a.requireOperator(w, r); !ok {
+func (a Merchants) GetOperatorStoreDiscoveryLocation(w http.ResponseWriter, r *http.Request, id int64, params httpapi.GetOperatorStoreDiscoveryLocationParams) {
+	w.Header().Set("Cache-Control", "no-store")
+	subject, ok := a.requireOperator(w, r)
+	if !ok {
 		return
 	}
 	if !httpapi.ValidSafeID(id) {
 		httpapi.WriteError(w, 400)
 		return
+	}
+	var before pgtype.Int8
+	if params.BeforeReviewRevision != nil {
+		revision, valid := preparationRevision(*params.BeforeReviewRevision)
+		if !valid || revision < 1 {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		before = pgtype.Int8{Int64: revision, Valid: true}
 	}
 	row, err := a.queries.GetOperatorStoreDiscoveryLocation(r.Context(), id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -170,6 +182,28 @@ func (a Merchants) GetOperatorStoreDiscoveryLocation(w http.ResponseWriter, r *h
 		result.PendingLatitude = &pending.Latitude
 		result.PendingLongitude = &pending.Longitude
 	}
+	raw, err := a.queries.OperatorStoreLocationReviews(r.Context(), queries.OperatorStoreLocationReviewsParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Target: id, Before: before,
+	})
+	var reviews []httpapi.StoreDiscoveryLocationReview
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err != nil || decoder.Decode(&reviews) != nil || reviews == nil || len(reviews) > 100 {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	for _, review := range reviews {
+		before, bOK := preparationRevision(review.BeforeRevision)
+		after, aOK := preparationRevision(review.AfterRevision)
+		profile, pOK := preparationRevision(review.ProfileRevision)
+		if review.StoreId != id || review.ActorId < 1 || !bOK || !aOK || !pOK || before < 1 ||
+			after != before+1 || profile < 1 || review.ReviewedAt.IsZero() || !validSuspensionReason(review.Reason) ||
+			(review.Decision != "approved" && review.Decision != "rejected") {
+			httpapi.WriteError(w, 503)
+			return
+		}
+	}
+	result.Reviews = &reviews
 	httpapi.WriteJSON(w, 200, result)
 }
 
@@ -182,16 +216,17 @@ func (a Merchants) ReviewOperatorStoreDiscoveryLocation(w http.ResponseWriter, r
 		httpapi.WriteError(w, 400)
 		return
 	}
-	fields, ok := httpapi.DecodeObjectFields(r.Body, 512, "revision", "approve")
+	fields, ok := httpapi.DecodeObjectFields(r.Body, 4096, "revision", "approve", "reason")
 	revStr, okR := fields["revision"].(string)
 	approve, okA := fields["approve"].(bool)
+	reason, okReason := fields["reason"].(string)
 	rev, err := strconv.ParseInt(revStr, 10, 64)
-	if !ok || !okR || !okA || err != nil || rev < 1 || strconv.FormatInt(rev, 10) != revStr {
+	if !ok || !okR || !okA || !okReason || !validSuspensionReason(reason) || err != nil || rev < 1 || strconv.FormatInt(rev, 10) != revStr {
 		httpapi.WriteError(w, 400)
 		return
 	}
 	next, err := a.queries.ReviewStoreDiscoveryLocation(r.Context(), queries.ReviewStoreDiscoveryLocationParams{
-		OperatorSubject: pgtype.UUID{Bytes: subject, Valid: true}, Target: id, Expected: rev, Approve: approve,
+		OperatorSubject: pgtype.UUID{Bytes: subject, Valid: true}, Target: id, Expected: rev, Approve: approve, Reason: reason,
 	})
 	switch {
 	case err != nil:
@@ -203,6 +238,6 @@ func (a Merchants) ReviewOperatorStoreDiscoveryLocation(w http.ResponseWriter, r
 	case next < 0:
 		httpapi.WriteError(w, 400)
 	default:
-		a.GetOperatorStoreDiscoveryLocation(w, r, id)
+		a.GetOperatorStoreDiscoveryLocation(w, r, id, httpapi.GetOperatorStoreDiscoveryLocationParams{})
 	}
 }

@@ -59933,6 +59933,12 @@
               "format": "int64",
               "minimum": 1
             }
+          },
+          {
+            "name": "beforeReviewRevision",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]*$"}
           }
         ],
         "responses": {
@@ -102660,6 +102666,59 @@
             "minimum": -180,
             "maximum": 180,
             "nullable": true
+          },
+          "reviews": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/StoreDiscoveryLocationReview"}
+          }
+        }
+      },
+      "StoreDiscoveryLocationReview": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "storeId",
+          "beforeRevision",
+          "afterRevision",
+          "profileRevision",
+          "actorId",
+          "decision",
+          "reason",
+          "reviewedAt"
+        ],
+        "properties": {
+          "storeId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "beforeRevision": {
+            "type": "string"
+          },
+          "afterRevision": {
+            "type": "string"
+          },
+          "profileRevision": {
+            "type": "string"
+          },
+          "actorId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "rejected"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -103211,7 +103270,8 @@
         "additionalProperties": false,
         "required": [
           "revision",
-          "approve"
+          "approve",
+          "reason"
         ],
         "properties": {
           "revision": {
@@ -103220,6 +103280,11 @@
           },
           "approve": {
             "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
           }
         }
       },
