@@ -8,7 +8,7 @@ if(!Number.isSafeInteger(store)||store<1||!/^\d+$/.test(port)||!axe)throw new Er
  const browser=await chromium.launch({channel:'chrome',args:['--no-sandbox','--no-proxy-server']});
  try{
   const context=await browser.newContext({locale:'ar',viewport:{width:1440,height:1000}});
-  await context.addInitScript(()=>{window.open=(url)=>{(window.__openedLinks??=[]).push(String(url));return null}});
+  await context.addInitScript(()=>{window.open=(url)=>{window.__openedLinks??=[];window.__openedLinks.push(String(url));return null}});
   const page=await context.newPage();
   const cdp=await context.newCDPSession(page);await cdp.send('Page.enable');
   const navigations=[];cdp.on('Page.frameRequestedNavigation',e=>navigations.push(e.url));
