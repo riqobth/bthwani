@@ -1,3 +1,4 @@
+import {OrderPreparationEstimate} from '@bthwani/ui/preparation-estimate';
 import {CancellationReview} from './CancellationReview';
 import {StoreOrderItemRemoval} from './StoreOrderItemRemoval';
 import {orderPackLabel} from '@bthwani/ui/shared/order-measurement';
@@ -109,6 +110,7 @@ export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onL
       <Body emphasis="strong">
        طلب #{order.id} — {statusLabel[order.status]} ({formatMoney(order.totalMinor,order.currency)})
       </Body>
+      <OrderPreparationEstimate client={client} session={session} orderId={order.id} deferred/>
       {guidance?<Body color="muted">{guidance}</Body>:null}
       {order.appliedCoupon?<Body color="success">{`كوبون مطبّق (${order.appliedCoupon.code}): خصم \u2066${formatMoney(order.appliedCoupon.discountMinor,order.currency)}\u2069 من \u2066${formatMoney(order.appliedCoupon.subtotalMinor,order.currency)}\u2069`}</Body>:null}
       {order.handoverMethod||report?<Row gap="xs" flexWrap="wrap">

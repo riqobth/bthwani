@@ -1007,3 +1007,12 @@ Commerce checks the contact-only setting under a shared transaction lock for
 new orders; contact changes take the exclusive lock. Existing order replays
 retain their original result. Customer reads only the published projection and
 uses existing BTHWANI inquiry capabilities alongside optional contact links.
+
+### Store preparation estimates
+
+Merchants owns versioned informational preparation estimates. Store owners
+and explicitly granted managers may maintain them. Commerce captures the
+current version for each new Store Order under the same lock as estimate
+changes. Historical orders retain their captured estimate. Customer and Store
+order reads use existing order permissions. The estimate carries no automatic
+acceptance, arrival promise or payment authority.

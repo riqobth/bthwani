@@ -109,3 +109,7 @@ contact-only profile with explicitly published fictional business numbers.
 Its marketplace consent and contact settings can be changed in Store settings.
 Market replay preserves those changes. New orders are blocked while contact-only
 mode is enabled, and existing order history remains available.
+
+The synthetic bakery starts with a 25-minute preparation estimate. New orders
+capture the configured version, and market replay preserves subsequent edits.
+Existing orders without a captured estimate remain without one.

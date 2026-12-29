@@ -1,3 +1,4 @@
+import {OrderPreparationEstimate} from '@bthwani/ui/preparation-estimate';
 import { router } from 'expo-router';
 import { useCallback,useState } from 'react';
 import { ServiceError, type Order,type AfterDeliveryReason,type ReturnCondition } from '@bthwani/api-client';
@@ -83,6 +84,7 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,book}:{raw
     <>
      {itemRemovalNotice?<ItemRemovalNotice outcome={itemRemovalNotice}/>:null}
      <CustomerOrderSummary order={entry} showPrices/>
+     <OrderPreparationEstimate client={reader.client} session={reader.session} orderId={entry.id}/>
      {<CustomerItemRemoval key={reader.scope+':'+entry.id} client={reader.client} session={reader.session} order={entry} busy={busy} onChanged={refreshItemRemoval} onRefresh={refreshOrder}/>}
      {reader.scope&&entry.status==='completed'&&entry.deliveryStatus==='delivered'?
       <CustomerCaptainTip key={reader.scope+':delivery:'+entry.id} client={reader.client} session={reader.session} scope={reader.scope} kind="delivery" id={entry.id}/>:null}

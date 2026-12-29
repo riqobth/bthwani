@@ -720,6 +720,22 @@ func (q *Queries) OrderMessageNotificationHistory(ctx context.Context, arg Order
 	return result, err
 }
 
+const orderStorePreparationEstimate = `-- name: OrderStorePreparationEstimate :one
+SELECT commerce.read_order_store_preparation_estimate($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type OrderStorePreparationEstimateParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) OrderStorePreparationEstimate(ctx context.Context, arg OrderStorePreparationEstimateParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, orderStorePreparationEstimate, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const proposeOrderItemRemoval = `-- name: ProposeOrderItemRemoval :one
 SELECT commerce.propose_order_item_removal($1::uuid,$2::bigint,
  $3::bigint,$4::bigint,$5::uuid,

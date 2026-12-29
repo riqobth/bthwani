@@ -1,3 +1,5 @@
+import {preparationEstimateOperations} from './domains/merchants/preparation-estimate';
+export {validSaveStorePreparationEstimate,type StorePreparationEstimate,type OrderStorePreparationEstimate,type SaveStorePreparationEstimateInput} from './domains/merchants/preparation-estimate';
 import {businessContactOperations} from './domains/merchants/business-contact';
 export {validSaveStoreBusinessContact,type StoreBusinessContact,type PublicStoreBusinessContact,type SaveStoreBusinessContactInput} from './domains/merchants/business-contact';
 import {deliveryFundingOperations} from './domains/finance/delivery-funding';
@@ -183,6 +185,7 @@ export function productClient(
     ...storesOperations(context),
     ...deliveryThresholdOperations(context),
     ...businessContactOperations(context),
+    ...preparationEstimateOperations(context),
     ...storeAppearanceOperations(context),
     ...storeMediaOperations(context),
     ...applicationAppearanceOperations(context),

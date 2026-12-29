@@ -5,6 +5,7 @@ import {CancellationReview} from './CancellationReview';
 import {CustomerItemRemoval} from './CustomerItemRemoval';
 import type {ItemRemovalOutcome} from './ItemRemovalNotice';
 import {AssignedVehicleLabel} from '@bthwani/ui/assigned-vehicle';
+import {OrderPreparationEstimate} from '@bthwani/ui/preparation-estimate';
 import { Badge, Button, Card, ItemTitle, Field, Body, Row, Stack } from '@bthwani/ui/components';
 import { formatMoney,parseHandoffProofInput, type Order } from '@bthwani/api-client';
 import type { Send } from '@bthwani/ui/delivery-board';
@@ -59,6 +60,7 @@ export function CustomerOrder({client,session,order,send,busy,actionPending,onAc
  const guidance=customerOrderGuidance(order);
  return <Card padding="lg" gap="md">
   <CustomerOrderSummary order={order} compact={!details}/>
+  {details?<OrderPreparationEstimate client={client} session={session} orderId={id}/>:null}
   <Button compact variant="ghost" expanded={details} onPress={()=>setDetails(value=>!value)}>
    {details?'إخفاء تفاصيل الطلب':'عرض تفاصيل الطلب'}
   </Button>

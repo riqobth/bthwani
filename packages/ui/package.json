@@ -62,6 +62,7 @@
     "./feedback": "./src/expo/features/feedback/confirmation.ts",
     "./dev-session": "./src/expo/development/dev-session.ts",
     "./order-conversation": "./src/expo/features/order-conversation/index.ts",
+    "./preparation-estimate": "./src/expo/features/preparation-estimate/index.ts",
     "./store-inquiry": "./src/expo/features/store-inquiry/index.ts",
     "./reorder-notifications": "./src/expo/features/notifications/ReorderNotifications.tsx",
     "./notification-read": "./src/expo/features/notifications/useNotificationRead.ts",

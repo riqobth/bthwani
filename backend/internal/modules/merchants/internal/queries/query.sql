@@ -213,3 +213,13 @@ SELECT merchants.set_store_business_contact(sqlc.arg(subject)::uuid,sqlc.arg(tar
 
 -- name: PublicStoreBusinessContact :one
 SELECT merchants.public_store_business_contact(sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: OwnerStorePreparationEstimate :one
+SELECT merchants.owner_store_preparation_estimate(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: SaveStorePreparationEstimate :one
+SELECT merchants.save_store_preparation_estimate(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(expected)::bigint,sqlc.narg(minutes)::integer)::jsonb AS result;
+
+-- name: PublicStorePreparationEstimate :one
+SELECT merchants.public_store_preparation_estimate(sqlc.arg(target)::bigint)::jsonb AS result;

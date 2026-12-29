@@ -377,3 +377,6 @@ SELECT commerce.decide_order_item_removal(sqlc.arg(subject)::uuid,sqlc.arg(targe
 -- name: BindOrderPreparationNotes :one
 SELECT commerce.bind_order_preparation_notes(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
  sqlc.arg(request_key)::uuid,sqlc.arg(reviewed)::jsonb)::bigint AS result;
+
+-- name: OrderStorePreparationEstimate :one
+SELECT commerce.read_order_store_preparation_estimate(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;

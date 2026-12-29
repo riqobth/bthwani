@@ -51,6 +51,7 @@ import {router} from 'expo-router';
 import {ContactOnlyStore} from './ContactOnlyStore';
 import {StoreBusinessContact} from './StoreBusinessContact';
 import {useStoreBusinessContact,type PublishedBusinessContact} from './useStoreBusinessContact';
+import {StorePreparationEstimate} from '@bthwani/ui/preparation-estimate';
 import {BlockedStoreCart} from '../checkout/BlockedStoreCart';
 
 
@@ -326,6 +327,7 @@ function StoreExperienceContent({contact,retryContact,policies,sharedId,sharedCa
    onRetry={appearance===null?()=>setAppearanceRetry(n=>n+1):undefined}>
    {ratingControl}{favoriteControl}
   </StoreOverview>
+  <StorePreparationEstimate client={api} storeId={store.id}/>
   {pickupWarning}
   </StorefrontSurface>
   {contact?<StoreBusinessContact contact={contact} api={api} session={session} storeId={store.id} initialInquiryOpen={initialInquiryOpen}/>:<>

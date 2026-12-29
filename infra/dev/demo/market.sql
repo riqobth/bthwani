@@ -342,3 +342,17 @@ BEGIN
  IF receipt->>'revision' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'Synthetic public business contact failed'; END IF;
 END;
 $$;
+
+-- The bakery's informational preparation estimate is set once.
+DO $$
+DECLARE merchant uuid; shop bigint; state jsonb;
+BEGIN
+ SELECT provider_subject INTO STRICT merchant FROM identity.identity_links WHERE person_id=1;
+ SELECT store_id INTO STRICT shop FROM merchants.store_drafts WHERE original_name='مخبز التجربة';
+ state:=merchants.owner_store_preparation_estimate(merchant,shop);
+ IF state->>'revision' IS DISTINCT FROM '0' THEN RETURN; END IF;
+ state:=merchants.save_store_preparation_estimate(merchant,shop,
+  '00000000-0000-4000-8000-00000000d041',0,25);
+ IF state->>'revision' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'Synthetic preparation estimate failed'; END IF;
+END;
+$$;

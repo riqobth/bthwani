@@ -815,6 +815,22 @@ func (q *Queries) OwnerStoreBusinessContact(ctx context.Context, arg OwnerStoreB
 	return result, err
 }
 
+const ownerStorePreparationEstimate = `-- name: OwnerStorePreparationEstimate :one
+SELECT merchants.owner_store_preparation_estimate($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type OwnerStorePreparationEstimateParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) OwnerStorePreparationEstimate(ctx context.Context, arg OwnerStorePreparationEstimateParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerStorePreparationEstimate, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const previewBranchPickup = `-- name: PreviewBranchPickup :one
 SELECT merchants.preview_branch_pickup($1::uuid,$2::bigint,
  $3::uuid,$4::bigint,$5::boolean,$6::boolean)::jsonb AS result
@@ -954,6 +970,17 @@ func (q *Queries) PublicStoreMediaImage(ctx context.Context, arg PublicStoreMedi
 	var image []byte
 	err := row.Scan(&image)
 	return image, err
+}
+
+const publicStorePreparationEstimate = `-- name: PublicStorePreparationEstimate :one
+SELECT merchants.public_store_preparation_estimate($1::bigint)::jsonb AS result
+`
+
+func (q *Queries) PublicStorePreparationEstimate(ctx context.Context, target int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicStorePreparationEstimate, target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const publishOperatorDeliveryThresholdPolicy = `-- name: PublishOperatorDeliveryThresholdPolicy :one
@@ -1204,6 +1231,32 @@ func (q *Queries) SaveStoreDeliveryThresholds(ctx context.Context, arg SaveStore
 		arg.Currency,
 		arg.MinimumMinor,
 		arg.FreeThresholdMinor,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const saveStorePreparationEstimate = `-- name: SaveStorePreparationEstimate :one
+SELECT merchants.save_store_preparation_estimate($1::uuid,$2::bigint,
+ $3::uuid,$4::bigint,$5::integer)::jsonb AS result
+`
+
+type SaveStorePreparationEstimateParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	RequestKey pgtype.UUID
+	Expected   int64
+	Minutes    pgtype.Int4
+}
+
+func (q *Queries) SaveStorePreparationEstimate(ctx context.Context, arg SaveStorePreparationEstimateParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, saveStorePreparationEstimate,
+		arg.Subject,
+		arg.Target,
+		arg.RequestKey,
+		arg.Expected,
+		arg.Minutes,
 	)
 	var result []byte
 	err := row.Scan(&result)
