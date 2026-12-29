@@ -17,6 +17,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "infra/dev"))
 from sql_sources import check_definition_ownership, check_function_privileges, check_trigger_ownership, check_write_ownership
+from docker_tests import disposable_postgres
 
 MIGRATIONS = ROOT / "backend/database/migrations"
 IMAGE = "postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
@@ -61,15 +62,7 @@ def main():
         executor = str(Path(temporary) / "migrate")
         run(["go", "build", "-mod=readonly", "-o", executor, "."], cwd=ROOT / "tools/locked-migrate")
         password = secrets.token_hex(24)
-        name = "bthwani-db-check-" + uuid.uuid4().hex
-        container = None
-        try:
-            container = run([
-                "docker", "run", "--detach", "--rm", "--name", name,
-                "--tmpfs", "/var/lib/postgresql", "--publish", "127.0.0.1::5432",
-                "--env", "POSTGRES_DB=stores", "--env", "POSTGRES_PASSWORD=" + password, IMAGE,
-            ], capture_output=True, text=True).stdout.strip()
-
+        with disposable_postgres(IMAGE, password, "db-check") as container:
             def sql(statement, database="stores"):
                 return run(["docker", "exec", "-i", container, "psql", "-X", "-qAt",
                             "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", database],
@@ -2138,9 +2131,6 @@ def main():
             print(f"PASS isolated fresh migration 1–{versions[-1]}, {checked_routines} validated routines, repeat, "
                   "city hours, refunds, site publishing, offer alerts, preferences, coupon limits and cancellation, concurrent retries, "
                   "evidence, data, privileges and restore")
-        finally:
-            if container:
-                subprocess.run(["docker", "rm", "--force", container], check=False, capture_output=True)
 
 
 if __name__ == "__main__":

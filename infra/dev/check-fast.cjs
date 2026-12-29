@@ -303,7 +303,8 @@ function planChecks(files, options = {}) {
   }
   if (files.some(file => ['infra/dev/sql_sources.py', 'infra/dev/test_sql_sources.py',
     'infra/dev/build.py', 'infra/dev/build_artifacts.py', 'infra/dev/test_build_artifacts.py',
-    'infra/dev/lifecycle.py', 'infra/dev/test_lifecycle.py', 'infra/dev/live.py',
+    'infra/dev/lifecycle.py', 'infra/dev/test_lifecycle.py', 'infra/dev/docker_tests.py',
+    'infra/dev/test_docker_tests.py', 'infra/dev/live.py',
     'infra/dev/live_api.py', 'infra/dev/test_live_api.py'].includes(file))) {
     steps.push({
       id: 'dev-python-tests', label: 'Development build and source tests', cmd: 'python3',
@@ -327,6 +328,7 @@ function planChecks(files, options = {}) {
   }
   const databaseContractChanged = files.some(file => dbMigrationFile(file) ||
     file === 'backend/database/migrations.sha256' || file === 'tools/verify-database.py' ||
+    file === 'infra/dev/docker_tests.py' ||
     lockedMigrateFile(file) || databaseFixtureFile(file));
   const marketChanged = databaseContractChanged || files.some(file =>
     (file.startsWith("infra/dev/demo/") && file.endsWith(".sql")) ||

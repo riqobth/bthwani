@@ -19,6 +19,7 @@ from uuid import UUID, uuid5, NAMESPACE_URL
 
 from build import install_fingerprint
 from build_artifacts import artifact_identity, build_if_changed
+from docker_tests import reap as reap_docker_tests
 from live_api import APIPaths, current_build_error
 from sql_sources import check_schema, check_schema_state, refresh_schema_manifest, schema_status
 from lifecycle import (
@@ -688,7 +689,7 @@ def service_url(name):
 
 
 parser = argparse.ArgumentParser()
-parser.add_argument("action", choices=["up", "stop", "status", "logs", "check", "reset"])
+parser.add_argument("action", choices=["up", "stop", "status", "logs", "check", "reset", "clean"])
 parser.add_argument("services", nargs="*", choices=[*services, "all"])
 parser.add_argument("--profile", help="Explicit isolated synthetic data profile for tests; defaults to development")
 market_options = parser.add_mutually_exclusive_group()
@@ -717,6 +718,8 @@ parser.add_argument("--tip-demo", action="store_true", help="Prepare completed s
 args = parser.parse_args()
 if args.action == "reset" and args.services:
     parser.error("reset accepts a profile, without service names")
+if args.action == "clean" and args.services:
+    parser.error("clean accepts no service names")
 if args.action == "check" and any(name not in (*roles, "all") for name in args.services):
     parser.error("check accepts customer, merchant, captain, operator or all")
 if (args.market or args.no_market) and args.action != "up":
@@ -811,7 +814,9 @@ with (base_state / "lifecycle.lock").open("a") as lock:
             for item in args.services:
                 if item not in names:
                     names.append(item)
-    if args.action == "reset":
+    if args.action == "clean":
+        print("Removed abandoned Docker test containers:", reap_docker_tests())
+    elif args.action == "reset":
         owned_units = []
         runtime_dir = Path("/run/user") / str(os.getuid())
         for name in ("android-bridge", *reversed(services)):
@@ -845,7 +850,7 @@ with (base_state / "lifecycle.lock").open("a") as lock:
             # The legacy default profile shares its directory with the lock
             # and reset markers. Keep these lifecycle files in place.
             for child in state.iterdir():
-                if child.name == "lifecycle.lock" or child.name.endswith("-reset-in-progress"):
+                if child.name in ("lifecycle.lock", "docker-tests") or child.name.endswith("-reset-in-progress"):
                     continue
                 if child.is_dir() and not child.is_symlink():
                     shutil.rmtree(child)
@@ -860,6 +865,7 @@ with (base_state / "lifecycle.lock").open("a") as lock:
         isolation_error = check_local_isolation_env(env)
         if isolation_error:
             raise SystemExit(isolation_error)
+        reap_docker_tests()
         up(selected_roles)
         if any(role != "operator" for role in selected_roles):
             from android import connect

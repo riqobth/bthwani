@@ -538,6 +538,16 @@ Explicit `--profile NAME` isolates test data and shares
 the same ports, so stop the selected test profile before using development.
 Legacy `active-profile` files no longer select the daily environment.
 
+Database and market verification use disposable PostgreSQL containers with
+temporary storage and loopback ports. Each test holds a checkout-scoped
+lease. Normal exit removes its container and anonymous volumes. Startup and
+subsequent verification runs reclaim abandoned leased containers after a
+crash, while leaving active tests and development data alone. Run
+`./dev live clean` to reclaim them immediately. Docker resources without
+these labels require explicit ownership review. Routine startup never runs a
+global Docker prune or removes images and build caches. This workflow uses
+pinned images without building Docker images locally.
+
 `./dev live reset` deletes the development database volume and local synthetic
 state. Use `--profile NAME` to reset a selected local test profile. Run
 `./dev live up all` with the same profile afterward to rebuild it. No confirmation

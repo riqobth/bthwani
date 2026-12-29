@@ -7,8 +7,9 @@ import secrets
 import subprocess
 import tempfile
 import time
-from uuid import NAMESPACE_URL, uuid4, uuid5
+from uuid import NAMESPACE_URL, uuid5
 
+from docker_tests import disposable_postgres
 from synthetic_accounts import provision_accounts
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,17 +21,11 @@ def run(*args, **kwargs):
 
 
 def main():
-    name = "bthwani-market-check-" + uuid4().hex
     password = secrets.token_hex(24)
-    started = False
     with tempfile.TemporaryDirectory(prefix="bthwani-market-check-") as temporary:
         executor = str(Path(temporary) / "migrate")
         run("go", "build", "-mod=readonly", "-o", executor, ".", cwd=ROOT / "tools/locked-migrate")
-        try:
-            run("docker", "run", "--detach", "--rm", "--name", name, "--tmpfs", "/var/lib/postgresql",
-                "--publish", "127.0.0.1::5432", "--env", "POSTGRES_DB=stores",
-                "--env", "POSTGRES_PASSWORD=" + password, IMAGE)
-            started = True
+        with disposable_postgres(IMAGE, password, "market-check") as name:
             deadline = time.monotonic() + 90
             while True:
                 try:
@@ -508,9 +503,6 @@ def main():
             if sql("SELECT state FROM fulfillment.captain_shifts WHERE captain_person_id=7102 AND note='مناوبة التجربة المحلية';") != "completed":
                 raise AssertionError("Shift replay overwrote completion")
             print("PASS isolated market creation, replay, price and consent preservation", before)
-        finally:
-            if started:
-                subprocess.run(["docker", "stop", name], check=True, capture_output=True)
 
 
 if __name__ == "__main__":
