@@ -975,8 +975,14 @@ loyalty capabilities for eligible rewards. Defer a separate sale-commission
 affiliate program. The future FieldMarketer role remains independently deferred.
 Measure campaigns within BTHWANI using scoped data. External advertising trackers
 require separate privacy and integration qualification and are off by default.
-Manage approved integrations through Operator developer administration. No
-separate Merchant app marketplace is planned.
+Manage approved integrations through Operator developer administration. Keep
+the experience focused on granting scoped access, viewing delivery status and
+revoking or replacing credentials. Use the existing domain APIs and event
+delivery capabilities. Verify one complete synthetic consumer journey,
+including denied access, credential lifecycle, signed webhook delivery,
+bounded retries and recovery without duplicate effects. External access and
+production activation require separate authorization. A separate Merchant
+app marketplace or public developer portal is outside the initial scope.
 
 Customers may opt in to alerts for new offers from a specific Store. Use the
 shared notification preferences, respect frequency limits and allow immediate
