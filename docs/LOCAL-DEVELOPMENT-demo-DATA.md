@@ -84,6 +84,28 @@ scoped way to prepare newly needed scenarios in an existing local profile, or
 use an isolated profile or an explicit reset when appropriate. Do not create
 orders on every source save or silently reset a developer's market.
 
+## Synthetic media and deletion
+
+Photos, videos and audio created for local scenarios are disposable synthetic
+data. Use fictional or appropriately licensed assets and keep real customer
+media out of fixtures. Keep reusable scenario source assets separate from
+their records in the local market. Resetting a confirmed owned profile removes
+its local database and generated state. Starting it again recreates only the
+media included in its current scenarios.
+
+During ordinary restarts, preserve media edits and consent just like other
+market data. Do not re-upload or overwrite a developer's changes on replay.
+Use the owning domain's authorized upload and publication operations when
+preparing media scenarios.
+
+Deletion inside the product follows the media owner's rules. For Store
+appearance, removing or replacing a draft image can discard an unused asset.
+Published images remain available for authorized restoration even after they
+are removed from a draft. Removing a public reference does not guarantee
+physical deletion of historical media. Do not assume that inquiry or order
+photos, videos or audio support individual deletion. Apply the relevant
+access and retention rules to those records.
+
 ## Schema changes and reset
 
 Synthetic data may be deleted and recreated without owner approval in the confirmed disposable local profile. Update affected scenarios alongside domain or schema changes. A compatible migration may retain local data. An incompatible applied history requires a scoped reset and recreation under the [migration policy](DEVELOPMENT.md#development-and-test-data). Do not retain obsolete schemas or compatibility paths solely for synthetic records.
