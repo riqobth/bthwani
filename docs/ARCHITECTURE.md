@@ -527,7 +527,7 @@ identifiers. Session projections exclude tokens and network addresses.
 Use the provider's actual pagination semantics and verify complete, bounded
 readback across pages.
 
-Commerce owns order obligations and supplies authorized order context. Commerce owns the shared message journal and per-role read positions for Store inquiries and order conversations, with separate participant scopes.
+Commerce owns order obligations and supplies authorized order context. Commerce owns the shared message journal and per-person, per-role read positions for Store inquiries and order conversations, with separate participant scopes. The Merchant inbox routes to these records without copying them. Support cases and assistant sessions remain separate.
 Authorize each read and write against the current order and Store grant.
 Serialize writes with order closure and grant revocation. Message identities
 make identical retries safe and conflicting reuse fails. Use exclusive
@@ -812,7 +812,7 @@ No shared AI service or duplicate business authority is required.
 
 For forecasting or optimization, define the owner, objective, constraints and data provenance. Compare forecasts against a simple baseline on time-separated data, report uncertainty and monitor drift where applicable. A recommendation cannot commit stock, money or rights.
 
-For optional model calls, the owning capability validates the actor, purpose, data scope and current availability before sending data or invoking a provider. A conversational adapter may share transport and presentation across Customer, Merchant and Operator without sharing their sessions or granting domain authority. Tool results and committed outcomes come from the owning domains. Captain task guidance remains independent of conversational models.
+For optional model calls, the owning capability validates the actor, purpose, data scope and current availability before sending data or invoking a provider. Use a reusable conversational integration across Customer, Merchant and Operator when assistance is admitted. Derive actor, active Store and grants server-side, retrieve task-relevant facts through bounded owner contracts, and isolate sessions by actor, role and scope. Share transport and presentation where appropriate without sharing sessions or granting domain authority. Prefer one model when evaluation supports it; model selection and hosting remain separate decisions. See the [coordination specification](COMMUNICATION-INTELLIGENCE-SPEC.ar.md). Tool results and committed outcomes come from the owning domains. Captain task guidance remains independent of conversational models.
 
 For an admitted external communication channel, Identity owns verified account linking and consent, and Notifications owns recipient eligibility, delivery attempts and opt-out enforcement for its messages. Domain owners retain authority over the underlying order or other action. Optional persistent assistant context requires an explicit owner, actor and role scope, retention and deletion contract before storage is admitted. Do not reuse another role's session or infer consent from channel availability.
 

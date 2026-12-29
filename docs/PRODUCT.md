@@ -892,7 +892,7 @@ to fulfill or support a specific order.
 
 - An authorized Merchant may grant a support worker temporary read-only access to specified Store information for a support case. Show scope and expiry, allow revocation and record access.
 
-Provide one conversation capability and a Merchant inbox. Customers can open a Store conversation from the Store or a product, with the product attached as context. Order conversations retain their order-specific participants and permissions, including any authorized delivery participant. The inbox shows context and routes to the correct conversation without exposing private Store inquiries to delivery participants. External WhatsApp inbox integration remains optional for later qualification.
+Provide one conversation capability and a Merchant inbox. Reuse message mechanisms where semantics match while retaining Commerce, Support and Notifications ownership. See the [communication and intelligence specification](COMMUNICATION-INTELLIGENCE-SPEC.ar.md) for coordinated acceptance. Customers can open a Store conversation from the Store or a product, with the product attached as context. Order conversations retain their order-specific participants and permissions, including any authorized delivery participant. The inbox shows context and routes to the correct conversation without exposing private Store inquiries to delivery participants. External WhatsApp inbox integration remains optional for later qualification.
 
 Provide a lost-item support entry from passenger trip history. Route it through
 the existing support process with the trip reference and protect personal
@@ -1020,6 +1020,8 @@ The merchant sees preparation data. Delivery address and recipient details are d
 Operator marketing groups campaigns, visibility and results. Merchants share published Store links and QR codes. Customers can share Stores and products without sharing cart or personal data. Keep sharing voluntary, merchant-funded discounts subject to consent, and marketing messages independent. Use scoped demand and fulfillment evidence for growth suggestions without automatic spending.
 
 ## Optional assistance and operational controls
+
+Use one reusable conversational integration for Customer, Merchant and Operator, with isolated sessions and permissions. The server derives the active role, Store and grants from the authenticated session and retrieves only task-relevant authorized facts. Users should not need to repeat available context. The owning domains validate every tool action and return current results. A single model is preferred when measured task quality and cost support it.
 
 Customer discovery and budgeted baskets, Merchant catalogue matching and stock reporting, and Operator factual analysis are candidates for role-scoped conversational assistance when admitted and enabled. Captain receives direct task guidance without a conversational assistant. Native search, validation, recommendations and operational explanations remain usable without a model. Assistance must show authoritative results, distinguish suggestions from committed actions, and preserve a manual path. Progress reflects real tool events. Allow cancellation without implying reversal of an already committed action.
 
