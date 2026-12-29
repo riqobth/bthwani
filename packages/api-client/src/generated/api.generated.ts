@@ -8718,6 +8718,8 @@ export interface components {
             measuredQuantity?: components["schemas"]["MeasuredQuantity"];
         };
         Order: {
+            /** @description For pending Store orders, whether payment and reserved stock permit manual acceptance. */
+            acceptanceReady?: boolean;
             /** Format: int64 */
             id: number;
             /** Format: int64 */

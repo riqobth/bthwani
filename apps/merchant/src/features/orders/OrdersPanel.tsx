@@ -162,12 +162,16 @@ export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onL
         <Button variant="ghost" disabled={busy} onPress={()=>setConfirmation(undefined)}>رجوع</Button>
        </Stack>
       ) : (
+      <>
+      {order.status === 'pending' && order.acceptanceReady !== true ? (
+       <Body color="muted">راجع حالة الدفع ودفعات المخزون قبل القبول. حدّث الطلب أو راجع الدفعات للتحقق.</Body>
+      ) : null}
       <Stack flexDirection="row" flexWrap="wrap" gap="sm">
        {order.status === 'pending' ? (
         <>
          <Button
           variant="primary"
-          disabled={busy}
+          disabled={busy || order.acceptanceReady !== true}
           onPress={() => onTransition(order.id, { action: 'accept', revision: order.revision })}
          >
           قبول الطلب
@@ -227,6 +231,7 @@ export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onL
         </Button>
        ) : null}
       </Stack>
+      </>
       )}
      </Card>
      );

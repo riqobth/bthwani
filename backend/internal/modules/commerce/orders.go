@@ -101,6 +101,9 @@ func (a Commerce) readStoreOrderRows(ctx context.Context, params commercequeries
 			cityName: row.DeliveryCityName, serviceAreaName: row.DeliveryServiceAreaName,
 			address: row.DeliveryAddress, recipientName: row.RecipientName,
 		})
+		if row.Status == "pending" {
+			order.AcceptanceReady = &row.AcceptanceReady
+		}
 		order.AssignedVehicle, err = httpapi.DecodeAssignedVehicle(row.AssignedVehicle)
 		if err != nil {
 			return nil, err

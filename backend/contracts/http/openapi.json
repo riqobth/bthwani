@@ -69636,6 +69636,10 @@
           "items"
         ],
         "properties": {
+          "acceptanceReady": {
+            "type": "boolean",
+            "description": "For pending Store orders, whether payment and reserved stock permit manual acceptance."
+          },
           "id": {
             "type": "integer",
             "format": "int64",

@@ -418,6 +418,41 @@ def main():
             sql((ROOT / "backend/internal/modules/notifications/testdata/store_offer_marketing_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/content/testdata/store_pages_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/store_policy_snapshot_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/manual_acceptance_verify.sql").read_text(), "refund_check")
+            sql("CREATE DATABASE manual_acceptance_check TEMPLATE refund_check;")
+            try:
+                sql("""
+                  INSERT INTO identity.identity_links(provider_subject,person_id)
+                    VALUES('00000000-0000-4000-8000-000000902002',902002);
+                  INSERT INTO identity.store_access_grants(person_id,store_id) VALUES(902002,902002);
+                """, "manual_acceptance_check")
+                manual_order = int(sql("""SELECT commerce.create_order_with_tender(
+                  '00000000-0000-4000-8000-000000902001',902002,'00000000-0000-4000-8000-000000981020',
+                  ARRAY[902002::bigint],ARRAY[1],'pickup',NULL,NULL,NULL,NULL,NULL,NULL,'FREE','wallet',false);
+                """, "manual_acceptance_check"))
+                if manual_order <= 0:
+                    raise RuntimeError("Could not prepare manual acceptance concurrency fixture")
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    revoke = pool.submit(sql, """BEGIN;
+                      UPDATE identity.store_access_grants SET revoked_at=clock_timestamp()
+                        WHERE person_id=902002 AND store_id=902002;
+                      SELECT pg_advisory_xact_lock(981020); SELECT pg_sleep(1); COMMIT;
+                    """, "manual_acceptance_check")
+                    deadline = time.monotonic() + 10
+                    while sql("SELECT pg_try_advisory_xact_lock(981020);", "manual_acceptance_check") != "f":
+                        if revoke.done() or time.monotonic() > deadline:
+                            raise RuntimeError("Could not coordinate Store grant revocation")
+                        time.sleep(0.02)
+                    accept = pool.submit(sql, f"""SELECT commerce.transition_store_order(
+                      '00000000-0000-4000-8000-000000902002',902002,{manual_order},1,'accept');
+                    """, "manual_acceptance_check")
+                    revoke.result()
+                    if accept.result() != "0":
+                        raise RuntimeError("Concurrent revoked Store grant authorized acceptance")
+                if sql(f"SELECT status FROM commerce.orders WHERE id={manual_order};", "manual_acceptance_check") != "pending":
+                    raise RuntimeError("Revoked Store changed an order")
+            finally:
+                sql("DROP DATABASE manual_acceptance_check;")
             sql((ROOT / "backend/internal/modules/support/testdata/order_cases_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/support/testdata/product_reports_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/offer_allergens_verify.sql").read_text(), "refund_check")
