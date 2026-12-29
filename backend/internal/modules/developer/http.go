@@ -19,6 +19,11 @@ type Reader interface {
 	ListWebhookEndpoints(ctx context.Context, subject uuid.UUID, ownerScope *string) ([]WebhookEndpointRecord, error)
 }
 
+// OrderReader reads the Commerce projection for a verified Store integration.
+type OrderReader interface {
+	ReadIntegrationStoreOrders(context.Context, int64) (json.RawMessage, error)
+}
+
 // Writer abstracts authorized developer-administration writes for HTTP handlers.
 type Writer interface {
 	CreateCredential(ctx context.Context, subject uuid.UUID, ownerScope string, cred Credential, expiresAt *time.Time) (int64, error)
@@ -32,6 +37,7 @@ type Handler struct {
 	reader            Reader
 	writer            Writer
 	credentialLookup  CredentialLookup
+	orders            OrderReader
 	cipher            *SecretCipher
 	allowLoopbackHTTP bool
 	now               func() time.Time
@@ -59,6 +65,11 @@ func (h *Handler) WithWebhookCipher(cipher *SecretCipher, allowLoopbackHTTP bool
 
 func (h *Handler) WithCredentialLookup(lookup CredentialLookup) *Handler {
 	h.credentialLookup = lookup
+	return h
+}
+
+func (h *Handler) WithOrderReader(orders OrderReader) *Handler {
+	h.orders = orders
 	return h
 }
 
@@ -376,8 +387,7 @@ func (h *Handler) HandleRevokeWebhookEndpoint(w http.ResponseWriter, r *http.Req
 	writeJSON(w, http.StatusOK, map[string]any{"id": endpointID, "state": "disabled", "revision": nextRev})
 }
 
-// HandleConsumerOrders is a scoped synthetic consumer endpoint verifying an
-// API credential with orders:read and returning owner-scoped placeholder data.
+// HandleConsumerOrders returns the Store projection for a scoped credential.
 func (h *Handler) HandleConsumerOrders(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	token := bearerTokenFromRequest(r)
@@ -394,9 +404,32 @@ func (h *Handler) HandleConsumerOrders(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
+	store, ok := integrationStoreScope(cred.OwnerScope)
+	if !ok {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	if h.orders == nil {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	items, err := h.orders.ReadIntegrationStoreOrders(r.Context(), store)
+	if err != nil || !json.Valid(items) {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ownerScope": cred.OwnerScope,
 		"scopes":     cred.Scopes,
-		"items":      []any{},
+		"items":      items,
 	})
+}
+
+func integrationStoreScope(scope string) (int64, bool) {
+	raw, ok := strings.CutPrefix(scope, "store:")
+	if !ok || raw == "" {
+		return 0, false
+	}
+	id, err := strconv.ParseInt(raw, 10, 64)
+	return id, err == nil && id >= 1 && id <= 9007199254740991 && strconv.FormatInt(id, 10) == raw
 }

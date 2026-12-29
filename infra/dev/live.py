@@ -1,5 +1,6 @@
 """Persistent, loopback-only synthetic Expo development on Linux."""
 import argparse
+import base64
 import fcntl
 import hashlib
 import json
@@ -507,6 +508,8 @@ def ensure_shared(selected_roles):
     market_marker = state / "market.initialized"
     initialize_market = market_enabled and not market_marker.exists()
     account_roles = set(selected_roles)
+    if args.developer_demo:
+        account_roles.add("operator")
     if args.store_ownership_demo or args.lot_expiry_demo or args.unsafe_lot_demo or args.stock_advice_demo or args.private_image_demo or args.offer_alert_demo or args.comparison_demo or args.bilingual_demo or args.import_demo or args.readiness_demo or args.store_search_demo:
         account_roles.add("merchant")
     if args.delivery_demo or args.shift_demo or args.tip_demo or args.fare_demo or args.custody_return_demo or args.reschedule_demo or args.cod_discrepancy_demo or args.delivery_tracking_demo or initialize_market:
@@ -535,6 +538,13 @@ def ensure_shared(selected_roles):
         execute_seed_sql(Path("infra/dev/demo/order-safety.sql").read_text())
     if args.reschedule_demo:
         execute_seed_sql(Path("infra/dev/demo/delivery-reschedule.sql").read_text())
+    if args.developer_demo:
+        key_path = state / "developer-webhook-key"
+        if not key_path.exists():
+            fd = os.open(key_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "w") as f:
+                f.write(base64.b64encode(secrets.token_bytes(32)).decode())
+        execute_seed_sql(Path("infra/dev/demo/developer.sql").read_text())
     if args.custody_return_demo:
         execute_seed_sql(Path("infra/dev/demo/custody-return.sql").read_text())
     if args.lot_expiry_demo:
@@ -598,12 +608,15 @@ def ensure_shared(selected_roles):
     tools = {k: env["BTHWANI_" + k] for k in ("SQLC", "OAPI", "TS_OPENAPI")}
     browser_origins = all_browser_origins()
     api_config = state / "api.browser-origins"
+    developer_key_path = state / "developer-webhook-key"
+    developer_key = developer_key_path.read_text().strip() if developer_key_path.exists() else ""
     video_tool = env.get("BTHWANI_FFMPEG")
     local_video_tool = Path.home() / ".local/share/bthwani/toolchain/ffmpeg-6.1.1/bin/ffmpeg"
     if not video_tool and local_video_tool.is_file():
         video_tool = str(local_video_tool)
     api_version = hashlib.sha256(browser_origins.encode() + payment_tokens["read"].encode() +
-                                 payment_tokens["payout"].encode() + (video_tool or "").encode()).digest()
+                                 payment_tokens["payout"].encode() + (video_tool or "").encode() +
+                                 developer_key.encode()).digest()
     if active("api") and (not api_config.exists() or api_config.read_bytes() != api_version):
         run("systemctl", "--user", "stop", unit("api"))
     api_paths = APIPaths(state)
@@ -614,6 +627,7 @@ def ensure_shared(selected_roles):
            "BTHWANI_API_SYNTHETIC_LOCAL": "1", "BTHWANI_API_RUNTIME_DSN": dsn.format("scope_runtime", keys["runtime"]),
            "BTHWANI_API_IDENTITY_URL": identity, "BTHWANI_API_LISTEN": "127.0.0.1:60282",
            "BTHWANI_API_BROWSER_ORIGINS": browser_origins,
+           **({"BTHWANI_DEVELOPER_WEBHOOK_KEY": developer_key} if developer_key else {}),
            "BTHWANI_SYNTHETIC_PAYMENT_PROVIDER_URL": "http://127.0.0.1:60283",
            "BTHWANI_SYNTHETIC_PAYMENT_PROVIDER_TOKEN": payment_tokens["read"],
            "BTHWANI_SYNTHETIC_PAYMENT_PAYOUT_TOKEN": payment_tokens["payout"]})
@@ -724,6 +738,7 @@ parser.add_argument("--store-ownership-demo", action="store_true", help="Prepare
 parser.add_argument("--cod-discrepancy-demo", action="store_true", help="Prepare two delivered synthetic cash orders for Captain collection")
 parser.add_argument("--merchant-agreement-demo", action="store_true", help="Prepare a synthetic Store agreement awaiting owner consent")
 parser.add_argument("--reschedule-demo", action="store_true", help="Prepare an assigned synthetic delivery for rescheduling")
+parser.add_argument("--developer-demo", action="store_true", help="Prepare scoped synthetic Store integration administration")
 parser.add_argument("--custody-return-demo", action="store_true", help="Prepare a held synthetic delivery in Captain custody")
 parser.add_argument("--order-safety-demo", action="store_true", help="Prepare a held synthetic market order for Support review")
 parser.add_argument("--tip-demo", action="store_true", help="Prepare completed synthetic delivery and ride tip journeys")
@@ -776,6 +791,8 @@ if args.cod_discrepancy_demo and (args.action != "up" or args.no_market):
     parser.error("--cod-discrepancy-demo requires up with the synthetic market")
 if args.merchant_agreement_demo and (args.action != "up" or args.no_market):
     parser.error("--merchant-agreement-demo requires up with the synthetic market")
+if args.developer_demo and (args.action != "up" or args.no_market):
+    parser.error("--developer-demo requires up with the synthetic market")
 if args.reschedule_demo and (args.action != "up" or args.no_market):
     parser.error("--reschedule-demo requires up with the synthetic market")
 if args.custody_return_demo and args.action != "up":
@@ -805,7 +822,7 @@ if args.action == "up":
                 parser.error("select merchant, customer, captain, operator or all")
 os.umask(0o077)
 profile = args.profile if args.profile is not None else "development"
-market_enabled = args.market or args.store_ownership_demo or args.merchant_agreement_demo or args.custody_return_demo or args.reschedule_demo or args.cod_discrepancy_demo or args.delivery_tracking_demo or args.lot_expiry_demo or args.unsafe_lot_demo or args.stock_advice_demo or args.private_image_demo or args.offer_alert_demo or args.comparison_demo or args.bilingual_demo or args.import_demo or args.readiness_demo or args.location_review_demo or args.store_search_demo or args.staff_policy_demo or (profile == "development" and not args.no_market)
+market_enabled = args.market or args.developer_demo or args.store_ownership_demo or args.merchant_agreement_demo or args.custody_return_demo or args.reschedule_demo or args.cod_discrepancy_demo or args.delivery_tracking_demo or args.lot_expiry_demo or args.unsafe_lot_demo or args.stock_advice_demo or args.private_image_demo or args.offer_alert_demo or args.comparison_demo or args.bilingual_demo or args.import_demo or args.readiness_demo or args.location_review_demo or args.store_search_demo or args.staff_policy_demo or (profile == "development" and not args.no_market)
 if not re.fullmatch(r"[a-z][a-z0-9-]{0,23}", profile):
     parser.error("invalid local profile name")
 state = base_state if profile == "default" else base_state.with_name(base_state.name + "-" + profile)

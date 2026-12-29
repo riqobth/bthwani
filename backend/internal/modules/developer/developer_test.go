@@ -493,11 +493,21 @@ func TestWebhookEndpointHTTPHandlers(t *testing.T) {
 	}
 }
 
+type fakeIntegrationOrders struct {
+	store int64
+}
+
+func (f *fakeIntegrationOrders) ReadIntegrationStoreOrders(_ context.Context, store int64) (json.RawMessage, error) {
+	f.store = store
+	return json.RawMessage(`[{"orderId":7,"storeId":42,"status":"ready","revision":"2"}]`), nil
+}
+
 func TestSyntheticConsumerAuthAndRotation(t *testing.T) {
 	store := newFakeStore()
+	orders := &fakeIntegrationOrders{}
 	now := time.Unix(1700000000, 0).UTC()
 	h := NewHandler(store, func(http.ResponseWriter, *http.Request) (uuid.UUID, bool) { return uuid.Nil, false }).
-		WithCredentialLookup(store)
+		WithCredentialLookup(store).WithOrderReader(orders)
 	h.now = func() time.Time { return now }
 
 	addCred := func(ownerScope string, scopes []string, state string, expiresAt *time.Time) (string, string) {
@@ -512,11 +522,12 @@ func TestSyntheticConsumerAuthAndRotation(t *testing.T) {
 		return token, cred.KeyPrefix
 	}
 
-	validTok, _ := addCred("tenant-a", []string{"orders:read"}, "active", ptrTime(now.Add(time.Hour)))
-	wrongScopeTok, _ := addCred("tenant-a", []string{"webhooks:manage"}, "active", nil)
-	expiredTok, _ := addCred("tenant-a", []string{"orders:read"}, "active", ptrTime(now.Add(-time.Second)))
-	revokedTok, _ := addCred("tenant-a", []string{"orders:read"}, "revoked", nil)
-	oldRotTok, oldPrefix := addCred("tenant-a", []string{"orders:read"}, "active", nil)
+	validTok, _ := addCred("store:42", []string{"orders:read"}, "active", ptrTime(now.Add(time.Hour)))
+	wrongScopeTok, _ := addCred("store:42", []string{"webhooks:manage"}, "active", nil)
+	expiredTok, _ := addCred("store:42", []string{"orders:read"}, "active", ptrTime(now.Add(-time.Second)))
+	revokedTok, _ := addCred("store:42", []string{"orders:read"}, "revoked", nil)
+	oldRotTok, oldPrefix := addCred("store:42", []string{"orders:read"}, "active", nil)
+	invalidStoreTok, _ := addCred("store:042", []string{"orders:read"}, "active", nil)
 
 	callOrders := func(token string) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
@@ -531,8 +542,11 @@ func TestSyntheticConsumerAuthAndRotation(t *testing.T) {
 	if rec := callOrders(""); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("missing token expected 401, got %d", rec.Code)
 	}
-	if rec := callOrders(validTok); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"ownerScope":"tenant-a"`) {
-		t.Fatalf("valid token expected 200 scoped to tenant-a, got %d %s", rec.Code, rec.Body.String())
+	if rec := callOrders(validTok); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"orderId":7`) || orders.store != 42 {
+		t.Fatalf("valid token expected Store 42 orders, got %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := callOrders(invalidStoreTok); rec.Code != http.StatusForbidden {
+		t.Fatalf("invalid store scope expected 403, got %d", rec.Code)
 	}
 	if rec := callOrders(wrongScopeTok); rec.Code != http.StatusForbidden {
 		t.Fatalf("wrong scope expected 403, got %d", rec.Code)
@@ -548,7 +562,7 @@ func TestSyntheticConsumerAuthAndRotation(t *testing.T) {
 	old := store.creds[oldPrefix]
 	old.State = "rotated"
 	store.creds[oldPrefix] = old
-	newRotTok, _ := addCred("tenant-a", []string{"orders:read"}, "active", nil)
+	newRotTok, _ := addCred("store:42", []string{"orders:read"}, "active", nil)
 	if rec := callOrders(oldRotTok); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("rotated old token expected 401, got %d", rec.Code)
 	}

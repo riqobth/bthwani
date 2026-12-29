@@ -340,7 +340,7 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
                 <Card size="small" title="إنشاء مفتاح API جديد">
                   <Form form={credForm} layout="inline" onFinish={(v) => void createCredential(v)}>
                     <Form.Item name="ownerScope" rules={[{ required: true, message: "مطلوب" }]}>
-                      <Input placeholder="نطاق المالك (مثال: tenant-a)" />
+                      <Input placeholder="نطاق المتجر (مثال: store:123)" />
                     </Form.Item>
                     <Form.Item name="scopes" rules={[{ required: true, message: "مطلوب" }]}>
                       <Input placeholder="orders:read, webhooks:manage" />
@@ -360,13 +360,13 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
                 <Card size="small" title="تسجيل نقطة Webhook جديدة">
                   <Form form={webhookForm} layout="inline" onFinish={(v) => void createWebhook(v)}>
                     <Form.Item name="ownerScope" rules={[{ required: true, message: "مطلوب" }]}>
-                      <Input placeholder="نطاق المالك (مثال: tenant-a)" />
+                      <Input placeholder="نطاق المتجر (مثال: store:123)" />
                     </Form.Item>
                     <Form.Item name="destinationUrl" rules={[{ required: true, message: "مطلوب" }]}>
                       <Input placeholder="https://hooks.example.com/events" style={{ minWidth: 260 }} />
                     </Form.Item>
                     <Form.Item name="events" rules={[{ required: true, message: "مطلوب" }]}>
-                      <Input placeholder="order.created, order.updated" />
+                      <Input placeholder="order.created, order.status_changed" />
                     </Form.Item>
                     <Button type="primary" htmlType="submit" loading={writing} disabled={loading || recovery}>تسجيل نقطة</Button>
                   </Form>

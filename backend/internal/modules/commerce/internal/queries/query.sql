@@ -451,3 +451,6 @@ SELECT commerce.decide_order_delivery_reschedule(sqlc.arg(subject)::uuid,sqlc.ar
 
 -- name: CanReadStoreOrders :one
 SELECT (commerce.store_order_projection_subject(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint) IS NOT NULL)::boolean AS allowed;
+
+-- name: ReadIntegrationStoreOrders :one
+SELECT commerce.read_integration_store_orders(sqlc.arg(target_store)::bigint)::jsonb AS result;

@@ -335,3 +335,12 @@ Run `./dev live up merchant --merchant-agreement-demo` to add a synthetic
 agreement awaiting the bakery owner's consent. Open Finance in Merchant.
 Replaying setup preserves the recorded consent. Reset the profile to repeat
 the initial consent journey. The example cannot activate real financial terms.
+
+Use `./dev live up all --profile developer-test --developer-demo` to grant
+synthetic Operator integration permissions for the example Store and create a
+local webhook signing key. The [developer browser check](../tools/verify-developer-integration-browser.cjs)
+uses `BTHWANI_SYNTHETIC_STATE`, `ORDER_ID`, `STORE_ID` and
+`ORDER_REVISION`. Supply an accepted synthetic order belonging to the Store.
+The check marks it ready, verifies scoped access and signed delivery after a
+retry, and revokes the credentials and endpoint it creates. Allow up to 90
+seconds for the retry. Use a fresh isolated profile to repeat the transition.

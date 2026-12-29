@@ -1315,6 +1315,17 @@ func (q *Queries) ReadInquiryVisual(ctx context.Context, arg ReadInquiryVisualPa
 	return result, err
 }
 
+const readIntegrationStoreOrders = `-- name: ReadIntegrationStoreOrders :one
+SELECT commerce.read_integration_store_orders($1::bigint)::jsonb AS result
+`
+
+func (q *Queries) ReadIntegrationStoreOrders(ctx context.Context, targetStore int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readIntegrationStoreOrders, targetStore)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readOrderAudio = `-- name: ReadOrderAudio :one
 SELECT commerce.read_order_audio($1::uuid,$2::bigint,
  $3::bigint,$4::bigint)::jsonb AS result

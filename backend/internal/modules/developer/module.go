@@ -26,6 +26,11 @@ func New(db *pgxpool.Pool, requireOperator func(http.ResponseWriter, *http.Reque
 	return &Developer{handler: handler, store: store}
 }
 
+func (d *Developer) WithOrderReader(orders OrderReader) *Developer {
+	d.handler.WithOrderReader(orders)
+	return d
+}
+
 // ConfigureWebhookSigning enables protected webhook secret storage and durable
 // delivery dispatch. When unconfigured, webhook registration fails closed with 503.
 func (d *Developer) ConfigureWebhookSigning(cipher *SecretCipher, allowLoopbackHTTP bool) {
