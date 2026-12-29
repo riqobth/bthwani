@@ -68,6 +68,11 @@ async function request(context,url,options,status){
   while(effects.size===0&&Date.now()<deadline)await new Promise(r=>setTimeout(r,1000));
   assert.equal(effects.size,1,'Signed retry did not complete');
   assert.equal(attempts.length,2);assert.equal(attempts[0],attempts[1]);
+  await page.getByRole('button',{name:'تحديث بيانات المطورين'}).click();
+  await page.getByText('سجل التسليم المحجوب',{exact:true}).click();
+  const delivered=page.getByRole('row').filter({hasText:attempts[0]}).filter({hasText:'delivered'});
+  await delivered.waitFor();
+  assert.ok((await delivered.innerText()).includes('200'));
   await post('/operator/developer/credentials/'+credential.id+'/revoke',{revision:1},200);
   await request(operator.context,'http://127.0.0.1:60282/developer/v1/orders',{headers:{Authorization:'Bearer '+credential.token}},401);
   credential=null;

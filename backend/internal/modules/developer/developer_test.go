@@ -268,6 +268,12 @@ func (f *fakeDeveloperStore) CreateCredential(_ context.Context, _ uuid.UUID, ow
 func (f *fakeDeveloperStore) RevokeCredential(_ context.Context, _ uuid.UUID, _ int64, _ int64) (int64, error) {
 	return 2, nil
 }
+func (f *fakeDeveloperStore) RotateCredential(_ context.Context, _ uuid.UUID, _ int64, _ int64, _ Credential) (RotatedCredential, error) {
+	if f.denyWrite {
+		return RotatedCredential{}, ErrAccessDenied
+	}
+	return RotatedCredential{ID: 2, OwnerScope: "store:42", KeyPrefix: "btw_12345678", Scopes: []string{"orders:read"}, Revision: 1}, nil
+}
 func (f *fakeDeveloperStore) LookupAPICredential(_ context.Context, keyPrefix string) (APICredentialRecord, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

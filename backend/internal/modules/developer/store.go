@@ -31,6 +31,15 @@ type CredentialRecord struct {
 	RevokedAt  *time.Time `json:"revokedAt"`
 }
 
+// RotatedCredential contains the non-secret replacement metadata.
+type RotatedCredential struct {
+	ID         int64    `json:"id"`
+	OwnerScope string   `json:"ownerScope"`
+	KeyPrefix  string   `json:"keyPrefix"`
+	Scopes     []string `json:"scopes"`
+	Revision   int64    `json:"revision"`
+}
+
 // WebhookEndpointRecord is a redacted webhook endpoint projection with no signing secret.
 type WebhookEndpointRecord struct {
 	ID             int64     `json:"id"`
@@ -195,6 +204,19 @@ func (s *Store) RevokeCredential(ctx context.Context, subject uuid.UUID, credent
 		ExpectedRevision: expectedRevision,
 	})
 	return nextRev, mapPGError(err)
+}
+
+func (s *Store) RotateCredential(ctx context.Context, subject uuid.UUID, credentialID, expectedRevision int64, cred Credential) (RotatedCredential, error) {
+	raw, err := s.queries.RotateCredential(ctx, queries.RotateCredentialParams{
+		Subject: pgUUID(subject), CredentialID: credentialID, ExpectedRevision: expectedRevision,
+		NewPrefix: cred.KeyPrefix, NewHash: cred.SecretHash,
+	})
+	if err != nil {
+		return RotatedCredential{}, mapPGError(err)
+	}
+	var result RotatedCredential
+	err = json.Unmarshal(raw, &result)
+	return result, err
 }
 
 func (s *Store) LookupAPICredential(ctx context.Context, keyPrefix string) (APICredentialRecord, error) {

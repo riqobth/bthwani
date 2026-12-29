@@ -344,3 +344,8 @@ uses `BTHWANI_SYNTHETIC_STATE`, `ORDER_ID`, `STORE_ID` and
 The check marks it ready, verifies scoped access and signed delivery after a
 retry, and revokes the credentials and endpoint it creates. Allow up to 90
 seconds for the retry. Use a fresh isolated profile to repeat the transition.
+
+The [credential lifecycle browser check](../tools/verify-developer-credentials-browser.cjs)
+uses `BTHWANI_SYNTHETIC_STATE` and `STORE_ID` with the same developer profile.
+It verifies concurrent rotation, expiry and recovery after a lost rotation
+response. It revokes only the credentials created by the check.

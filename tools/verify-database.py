@@ -448,6 +448,7 @@ def main():
             sql((ROOT / "backend/internal/modules/promotions/testdata/order_item_removal_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/delivery_reschedule_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/integration_orders_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/developer/testdata/credential_rotation_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/delivery_tracking_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/order_attention_verify.sql").read_text(), "refund_check")
             attention_fixture = (ROOT / "backend/internal/modules/notifications/testdata/order_attention_verify.sql").read_text()

@@ -20,6 +20,7 @@ type CredentialItem = {
   state: string;
   revision: number;
   createdAt: string;
+  expiresAt?: string | null;
   revokedAt?: string | null;
 };
 
@@ -82,7 +83,7 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
   });
   const [recoveryRead, setRecoveryRead] = useState(false);
   const [secretModal, setSecretModal] = useState<{ title: string; value: string } | null>(null);
-  const [credForm] = Form.useForm<{ ownerScope: string; scopes: string }>();
+  const [credForm] = Form.useForm<{ ownerScope: string; scopes: string; expiresAt?: string }>();
   const [webhookForm] = Form.useForm<{ ownerScope: string; destinationUrl: string; events: string }>();
 
   function markPending(pending: boolean) {
@@ -130,7 +131,7 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
     void load();
   }, [load]);
 
-  async function createCredential(values: { ownerScope: string; scopes: string }) {
+  async function createCredential(values: { ownerScope: string; scopes: string; expiresAt?: string }) {
     if (writeInFlight.current || recovery) return;
     writeInFlight.current = true;
     setWriting(true);
@@ -140,7 +141,10 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
       const scopes = values.scopes.split(",").map((s) => s.trim()).filter(Boolean);
       const created = await apiJson<{ token: string; keyPrefix: string }>("/operator/developer/credentials", session, {
         method: "POST",
-        body: JSON.stringify({ ownerScope: values.ownerScope.trim(), scopes }),
+        body: JSON.stringify({
+          ownerScope: values.ownerScope.trim(), scopes,
+          expiresAt: values.expiresAt ? new Date(values.expiresAt).toISOString() : undefined,
+        }),
       });
       setSecretModal({ title: `مفتاح API جديد (${created.keyPrefix}) — يظهر مرة واحدة فقط`, value: created.token });
       credForm.resetFields();
@@ -160,6 +164,41 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
       }
       markPending(false);
       setError("تعذر إنشاء مفتاح API. تحقق من النطاق والمجالات.");
+    } finally {
+      writeInFlight.current = false;
+      setWriting(false);
+    }
+  }
+
+  async function rotateCredential(row: CredentialItem) {
+    if (writeInFlight.current || recovery) return;
+    writeInFlight.current = true;
+    setWriting(true);
+    markPending(true);
+    setError("");
+    try {
+      const created = await apiJson<{ token: string; keyPrefix: string }>(`/operator/developer/credentials/${row.id}/rotate`, session, {
+        method: "POST",
+        body: JSON.stringify({ revision: row.revision }),
+      });
+      setSecretModal({ title: `مفتاح API بديل (${created.keyPrefix}) يظهر مرة واحدة فقط`, value: created.token });
+      await load();
+    } catch (err) {
+      if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+        markPending(false);
+        handleScopedError(err);
+        if (err.status === 403) setError("لا تتوفر صلاحية تدوير المفتاح لهذا الحساب.");
+        return;
+      }
+      if (!isDefiniteWriteRejection(err)) {
+        setRecovery(true);
+        setRecoveryRead(false);
+        await load();
+        return;
+      }
+      markPending(false);
+      if (err instanceof ServiceError && err.status === 409) await load();
+      setError("تعذر تدوير المفتاح أو تغيّر إصداره. حدّث القائمة.");
     } finally {
       writeInFlight.current = false;
       setWriting(false);
@@ -285,13 +324,19 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
     { title: "النطاق", dataIndex: "ownerScope" },
     { title: "المجالات", dataIndex: "scopes", render: (list: string[]) => list.map((s) => <Tag key={s}>{s}</Tag>) },
     { title: "الحالة", dataIndex: "state", render: (s: string) => <Tag color={s === "active" ? "success" : "default"}>{s}</Tag> },
+    { title: "انتهاء الصلاحية", dataIndex: "expiresAt", render: (v?: string | null) => v ? new Date(v).toLocaleString("ar") : "دون تاريخ محدد" },
     {
       title: "إجراء",
       render: (_, row) =>
         row.state === "active" ? (
-          <Popconfirm title="إلغاء هذا المفتاح نهائيًا؟" onConfirm={() => void revokeCredential(row)}>
-            <Button danger size="small" disabled={writing || loading || recovery}>إلغاء</Button>
-          </Popconfirm>
+          <Space>
+            <Popconfirm title="إنشاء بديل وإيقاف المفتاح الحالي فورًا؟" onConfirm={() => void rotateCredential(row)}>
+              <Button size="small" disabled={writing || loading || recovery}>تدوير</Button>
+            </Popconfirm>
+            <Popconfirm title="إلغاء هذا المفتاح نهائيًا؟" onConfirm={() => void revokeCredential(row)}>
+              <Button danger size="small" disabled={writing || loading || recovery}>إلغاء</Button>
+            </Popconfirm>
+          </Space>
         ) : null,
     },
   ];
@@ -344,6 +389,9 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
                     </Form.Item>
                     <Form.Item name="scopes" rules={[{ required: true, message: "مطلوب" }]}>
                       <Input placeholder="orders:read, webhooks:manage" />
+                    </Form.Item>
+                    <Form.Item name="expiresAt">
+                      <Input type="datetime-local" aria-label="انتهاء الصلاحية (اختياري)" />
                     </Form.Item>
                     <Button type="primary" htmlType="submit" loading={writing} disabled={loading || recovery}>إنشاء مفتاح</Button>
                   </Form>

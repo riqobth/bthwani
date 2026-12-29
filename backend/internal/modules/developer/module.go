@@ -79,6 +79,10 @@ func (d *Developer) RevokeDeveloperCredential(w http.ResponseWriter, r *http.Req
 	d.handler.HandleRevokeCredential(w, r, id)
 }
 
+func (d *Developer) RotateDeveloperCredential(w http.ResponseWriter, r *http.Request, id int64) {
+	d.handler.HandleRotateCredential(w, r, id)
+}
+
 func (d *Developer) ListDeveloperDeliveries(w http.ResponseWriter, r *http.Request, _ httpapi.ListDeveloperDeliveriesParams) {
 	d.handler.HandleListDeliveries(w, r)
 }

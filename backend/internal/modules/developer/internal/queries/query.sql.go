@@ -330,3 +330,34 @@ func (q *Queries) RevokeWebhookEndpoint(ctx context.Context, arg RevokeWebhookEn
 	err := row.Scan(&next_revision)
 	return next_revision, err
 }
+
+const rotateCredential = `-- name: RotateCredential :one
+SELECT developer.rotate_credential(
+    $1::uuid,
+    $2::bigint,
+    $3::bigint,
+    $4::text,
+    $5::text
+)::jsonb AS result
+`
+
+type RotateCredentialParams struct {
+	Subject          pgtype.UUID
+	CredentialID     int64
+	ExpectedRevision int64
+	NewPrefix        string
+	NewHash          string
+}
+
+func (q *Queries) RotateCredential(ctx context.Context, arg RotateCredentialParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, rotateCredential,
+		arg.Subject,
+		arg.CredentialID,
+		arg.ExpectedRevision,
+		arg.NewPrefix,
+		arg.NewHash,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}

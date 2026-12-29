@@ -85,3 +85,12 @@ FROM developer.list_redacted_deliveries(
     sqlc.narg(target_endpoint)::bigint,
     sqlc.narg(before_id)::bigint
 ) AS q;
+
+-- name: RotateCredential :one
+SELECT developer.rotate_credential(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(credential_id)::bigint,
+    sqlc.arg(expected_revision)::bigint,
+    sqlc.arg(new_prefix)::text,
+    sqlc.arg(new_hash)::text
+)::jsonb AS result;

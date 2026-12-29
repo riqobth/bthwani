@@ -28,6 +28,7 @@ type OrderReader interface {
 type Writer interface {
 	CreateCredential(ctx context.Context, subject uuid.UUID, ownerScope string, cred Credential, expiresAt *time.Time) (int64, error)
 	RevokeCredential(ctx context.Context, subject uuid.UUID, credentialID, expectedRevision int64) (int64, error)
+	RotateCredential(ctx context.Context, subject uuid.UUID, credentialID, expectedRevision int64, cred Credential) (RotatedCredential, error)
 	CreateWebhookEndpoint(ctx context.Context, subject uuid.UUID, ownerScope, destinationURL string, events []string, signingSecretHash, signingSecretCiphertext string) (int64, error)
 	RevokeWebhookEndpoint(ctx context.Context, subject uuid.UUID, endpointID, expectedRevision int64) (int64, error)
 }
@@ -175,6 +176,10 @@ func (h *Handler) HandleCreateCredential(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "invalid ownerScope", http.StatusBadRequest)
 		return
 	}
+	if req.ExpiresAt != nil && !req.ExpiresAt.After(h.now()) {
+		http.Error(w, "invalid expiry", http.StatusBadRequest)
+		return
+	}
 	token, cred, err := GenerateCredential(req.Scopes)
 	if err != nil {
 		http.Error(w, "invalid scopes", http.StatusBadRequest)
@@ -230,6 +235,44 @@ func (h *Handler) HandleRevokeCredential(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"id": credentialID, "state": "revoked", "revision": nextRev})
+}
+
+func (h *Handler) HandleRotateCredential(w http.ResponseWriter, r *http.Request, credentialID int64) {
+	subject, ok := h.requireOperator(w, r)
+	if !ok {
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	if h.writer == nil || credentialID < 1 {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return
+	}
+	var req struct {
+		Revision int64 `json:"revision"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil || req.Revision < 1 {
+		http.Error(w, "invalid revision", http.StatusBadRequest)
+		return
+	}
+	token, cred, err := generateCredentialSecret()
+	if err != nil {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	result, err := h.writer.RotateCredential(r.Context(), subject, credentialID, req.Revision, cred)
+	switch {
+	case errors.Is(err, ErrAccessDenied):
+		http.Error(w, "forbidden", http.StatusForbidden)
+	case errors.Is(err, ErrConflict):
+		http.Error(w, "conflict", http.StatusConflict)
+	case err != nil:
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+	default:
+		writeJSON(w, http.StatusOK, struct {
+			RotatedCredential
+			Token string `json:"token"`
+		}{result, token})
+	}
 }
 
 func normalizeWebhookEvents(raw []string) ([]string, bool) {
