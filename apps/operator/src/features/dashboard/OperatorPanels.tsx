@@ -21,6 +21,7 @@ const MarketingPanel = lazy(() => import("../promotions/MarketingPanel").then(mo
 const ReelsPanel = lazy(() => import("../content/ReelsPanel").then(module => ({ default: module.ReelsPanel })));
 const MarketingOverview = lazy(() => import("../promotions/MarketingOverview").then(module => ({ default: module.MarketingOverview })));
 const OrderMonitor = lazy(() => import("../orders/OrderMonitor").then(module => ({default:module.OrderMonitor})));
+const OrderAttentionPolicyPanel = lazy(() => import("../orders/OrderAttentionPolicyPanel").then(module => ({default:module.OrderAttentionPolicyPanel})));
 const PromotionsPanel = lazy(() => import("../promotions/PromotionsPanel").then(module => ({ default: module.PromotionsPanel })));
 const FleetPanel = lazy(() => import("../fleet/FleetPanel").then(module => ({ default: module.FleetPanel })));
 const LogisticsPanel = lazy(() => import("../logistics/LogisticsPanel").then(module => ({ default: module.LogisticsPanel })));
@@ -164,7 +165,15 @@ export function OperatorPanels({
           {key:"marketing-campaigns",label:"حملات المنصة",children:<MarketingPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"marketing-overview",label:"نظرة عامة على التسويق",children:<MarketingOverview client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized}/>},
           {key:"delivery-subscriptions",label:"اشتراكات التوصيل",children:<DeliverySubscriptionStudy client={client} session={session}/>},
-          {key:"order-monitor",label:"متابعة الطلبات",children:<OrderMonitor mode="orders" active={activeKey==="order-monitor"} client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"order-monitor",label:"متابعة الطلبات",children:activeKey==="order-monitor"&&sectionView==="order-conditions"?
+            <Space orientation="vertical" size="middle" style={{width:"100%"}}>
+              <Link to={operatorDestination("order-monitor")}>العودة إلى متابعة الطلبات</Link>
+              <OrderAttentionPolicyPanel client={client} session={session} active={true} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+            </Space>:
+            <Space orientation="vertical" size="middle" style={{width:"100%"}}>
+              <Link to={operatorDestination("order-monitor",undefined,undefined,undefined,"order-conditions")}>مدد متابعة طلبات المتاجر</Link>
+              <OrderMonitor mode="orders" active={activeKey==="order-monitor"} client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+            </Space>},
           {key:"dispatch-monitor",label:"متابعة التوصيل",children:<OrderMonitor mode="dispatch" active={activeKey==="dispatch-monitor"} client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"marketing-results",label:"نتائج التسويق",children:<MarketingPanel resultsOnly client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"promotions",label:"العروض والكوبونات",children:<PromotionsPanel client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},

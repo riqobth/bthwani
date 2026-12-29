@@ -210,6 +210,24 @@ func (q *Queries) InquiryHistory(ctx context.Context, arg InquiryHistoryParams) 
 	return result, err
 }
 
+const listOrderAttentionNotifications = `-- name: ListOrderAttentionNotifications :one
+SELECT notifications.order_attention_history($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type ListOrderAttentionNotificationsParams struct {
+	Subject  pgtype.UUID
+	StoreID  pgtype.Int8
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) ListOrderAttentionNotifications(ctx context.Context, arg ListOrderAttentionNotificationsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listOrderAttentionNotifications, arg.Subject, arg.StoreID, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const nextOfferAlertEvents = `-- name: NextOfferAlertEvents :many
 SELECT notifications.next_offer_alert_events()::bigint AS event_id
 `
@@ -449,6 +467,24 @@ type ReadBasketReminderParams struct {
 
 func (q *Queries) ReadBasketReminder(ctx context.Context, arg ReadBasketReminderParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, readBasketReminder, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const readOrderAttentionNotification = `-- name: ReadOrderAttentionNotification :one
+SELECT notifications.read_order_attention($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type ReadOrderAttentionNotificationParams struct {
+	Subject pgtype.UUID
+	StoreID pgtype.Int8
+	Target  int64
+}
+
+func (q *Queries) ReadOrderAttentionNotification(ctx context.Context, arg ReadOrderAttentionNotificationParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readOrderAttentionNotification, arg.Subject, arg.StoreID, arg.Target)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

@@ -5,6 +5,7 @@ import {ServiceError,formatMoney,parseIntegerInput,type OperatorOrderMonitorFilt
  type OperatorOrderMonitorRow,type OperatorOrderMonitorPage,type productClient,type Session} from '@bthwani/api-client';
 import {ArrivalEscalations} from './ArrivalEscalations';
 import {OrderItemsContext} from './OrderItemsContext';
+import {OrderAttentionStatus} from './OrderAttentionStatus';
 import {OrderSupportContext} from './OrderSupportContext';
 import {PeakDispatchAssignment} from './PeakDispatchAssignment';
 import {DispatchRadiusPanel} from './DispatchRadiusPanel';
@@ -219,6 +220,8 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
      ...(selected.handoverMethod==='delivery'?[{key:'stage',label:'مرحلة التوصيل',children:labels[selected.deliveryStage??'unassigned']},
       {key:'captain',label:'الكابتن',children:selected.captainId?'#'+selected.captainId:'غير مسند'}]:[]),
     ]}/>
+    {!detailError&&!detailRefreshing?<OrderAttentionStatus key={selected.id+':'+detailRevision} client={client}
+     session={session} orderId={selected.id} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:null}
     <OrderItemsContext key={selected.id+':'+detailRevision} client={client} session={session} orderId={selected.id}
      currency={selected.currency} onUnauthorized={onUnauthorized}/>
     {!detailError&&!detailRefreshing&&selected.status==='ready'&&selected.handoverMethod==='delivery'&&

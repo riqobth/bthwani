@@ -88,3 +88,14 @@ SELECT support.operator_review_captain_appeal(
     sqlc.arg(next_state)::text,
     sqlc.narg(outcome_note)::text
 )::jsonb AS result;
+
+-- name: ListOrderAttentionEscalations :one
+SELECT support.order_attention_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint,
+ sqlc.arg(filter_state)::text)::jsonb AS result;
+
+-- name: ReadOrderAttentionEscalation :one
+SELECT support.read_order_attention(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: ResolveOrderAttentionEscalation :one
+SELECT support.resolve_order_attention(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(reason)::text)::jsonb AS result;

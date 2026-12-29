@@ -116,3 +116,11 @@ SELECT notifications.basket_reminder_history(sqlc.arg(subject)::uuid,sqlc.narg(b
 
 -- name: ReadBasketReminder :one
 SELECT notifications.read_basket_reminder(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: ListOrderAttentionNotifications :one
+SELECT notifications.order_attention_history(sqlc.arg(subject)::uuid,sqlc.narg(store_id)::bigint,
+ sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: ReadOrderAttentionNotification :one
+SELECT notifications.read_order_attention(sqlc.arg(subject)::uuid,sqlc.narg(store_id)::bigint,
+ sqlc.arg(target)::bigint)::jsonb AS result;

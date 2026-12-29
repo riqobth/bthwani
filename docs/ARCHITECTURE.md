@@ -526,6 +526,25 @@ published media and eligible links. Content grants no authority to change
 catalogue, pricing, inventory or promotion rules. Keep private previews scoped
 to authorized reviewers and record publication decisions.
 
+### Store Order attention ownership
+
+Commerce owns the versioned platform attention policy, the policy captured
+at checkout, eligibility and pickup timestamps, and durable deadline events.
+An active Operator publishes a revision with a request identity and expected
+version. An unconfigured policy has no timed escalation. Acceptance timing
+starts on the first observed payment and stock eligibility and resets when
+loss of eligibility is observed. Each observed eligibility period has its own
+event identity, so prior receipts cannot become actionable again. Pickup readiness is recorded at the actual transition.
+No deadline changes order status, custody, stock or financial obligations.
+
+The local server reconciles bounded pages under the order lock. Notifications
+owns scoped in-app receipts and per-person read state. Support owns the
+system-origin escalation and the authorized Operator's reasoned resolution.
+The event and its receipt commit together. Reads recheck current grants and
+order state. A resolved escalation records review only. Cancellation and
+financial release require their separately authorized domain paths and the
+applicable captured terms.
+
 ### Basket reminder ownership
 
 Notifications owns the one-shot Customer basket reminder consent and its

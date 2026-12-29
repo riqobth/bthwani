@@ -104,6 +104,25 @@ def main():
               FROM notifications.basket_reminders WHERE customer_id=7101
                 AND request_id IN ('00000000-0000-4000-8000-00000000d008','00000000-0000-4000-8000-00000000d009');""") != "t":
                 raise AssertionError("Synthetic basket reminder scenarios missing")
+            if sql("""SELECT count(*)=1 AND bool_and(p.reminder_seconds=300
+              AND p.accept_escalation_seconds=900 AND p.pickup_escalation_seconds=3600)
+              FROM commerce.order_attention_policy_head h JOIN commerce.order_attention_policies p
+                ON p.version=h.version WHERE h.singleton;""") != "t":
+                raise AssertionError("Synthetic order attention policy missing")
+            operator = subjects["operator"]
+            customer = subjects["customer"]
+            sql(f"""DO $$ DECLARE v bigint; receipt jsonb; BEGIN
+              SELECT version INTO STRICT v FROM commerce.order_attention_policy_head WHERE singleton;
+              IF commerce.publish_order_attention_policy('{customer}',
+                '00000000-0000-4000-8000-00000000d00b',v,400,1000,4000)<>'404'::jsonb THEN
+                RAISE EXCEPTION 'Customer published Operator policy'; END IF;
+              receipt:=commerce.publish_order_attention_policy('{operator}',
+                '00000000-0000-4000-8000-00000000d00b',v,400,1000,4000);
+              IF (receipt->>'version')::bigint<>v+1 OR
+                commerce.publish_order_attention_policy('{operator}',
+                  '00000000-0000-4000-8000-00000000d00b',v,400,1000,4000)<>receipt THEN
+                RAISE EXCEPTION 'Order attention policy edit or replay failed'; END IF;
+            END $$;""")
             before = snapshot()
             balance = sql("""SELECT coalesce(sum(balance_minor),0) FROM finance.accounts
               WHERE owner_type='customer' AND owner_id=7101 AND account_kind='available';""")
@@ -151,6 +170,12 @@ def main():
             END $$;""")
             sql(delivery)
             sql(market)
+            if sql("""SELECT p.reminder_seconds=400 AND p.accept_escalation_seconds=1000
+              AND p.pickup_escalation_seconds=4000 AND
+                (SELECT count(*) FROM commerce.order_attention_policies)=2
+              FROM commerce.order_attention_policy_head h JOIN commerce.order_attention_policies p
+                ON p.version=h.version WHERE h.singleton;""") != "t":
+                raise AssertionError("Market replay overwrote the order attention policy")
             if sql("""SELECT count(*)=2 AND count(*) FILTER (WHERE state='cancelled')=1
               AND count(*) FILTER (WHERE state='delivered' AND read_at IS NOT NULL)=1
               FROM notifications.basket_reminders WHERE customer_id=7101

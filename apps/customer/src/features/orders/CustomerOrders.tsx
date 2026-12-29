@@ -84,7 +84,8 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
   <CustomerOrderTabs active="orders" savedCount={savedCartCount} disabled={busy}/>
   <OrderActionRecovery actions={actions} busy={busy||actions.busy} onReceipt={onReceipt}/>
   <InquiryNotifications client={client} session={session} busy={busy} onOpen={storeId=>router.replace({pathname:'/store/[id]',params:{id:String(storeId),inquiry:'1',from:'inquiry-history'}})}/>
-  <OrderNotifications client={client} session={session} busy={busy} onOpen={id=>router.replace({pathname:'/',params:{conversation:String(id)}})}/>
+  <OrderNotifications client={client} session={session} busy={busy} onAttentionOpen={onReceipt}
+   onOpen={id=>router.replace({pathname:'/',params:{conversation:String(id)}})}/>
   <BasketReminderManage client={client} session={session} scope={scope} busy={busy}/>
   <BasketReminderHistory client={client} session={session} busy={busy} onOpen={onReminderOpen}/>
   <Card padding="md" gap="xs" testID="customer-order-lookup">

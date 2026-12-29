@@ -46,6 +46,11 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 	alertsCtx, stopAlerts := context.WithCancel(stop)
 	alertsDone := make(chan struct{})
 	marketingDone := make(chan struct{})
+	orderAttentionDone := make(chan struct{})
+	go func() {
+		defer close(orderAttentionDone)
+		runOrderAttentionReconciliation(alertsCtx, db)
+	}()
 	go func() {
 		defer close(alertsDone)
 		a.Notifications.RunOfferAlertReconciliation(alertsCtx)
@@ -58,6 +63,7 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 		stopAlerts()
 		<-alertsDone
 		<-marketingDone
+		<-orderAttentionDone
 	}()
 	if config.paymentProvider != nil {
 		a.Finance.ConfigureSyntheticPaymentProvider(config.paymentProvider.String(), config.paymentToken, client)

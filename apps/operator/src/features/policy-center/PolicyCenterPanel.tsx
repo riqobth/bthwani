@@ -10,6 +10,7 @@ import {operatorDestination} from '../../ui/operator-destination';
 import {OperatorIcon} from '../../ui/OperatorIcon';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 import {ParcelPolicySummary} from '../logistics/ParcelPolicySummary';
+import {OrderAttentionPolicySummary} from '../orders/OrderAttentionPolicyPanel';
 import {allowedRideClassVehicles, classes, documents, expiryOptions, vehicleServiceLabels, vehicleServices, vehicles} from '../fleet/vehicle-policy-options';
 import {latestPoliciesByCurrency} from './current-policies';
 
@@ -111,6 +112,24 @@ function ParcelReference({client, session, refresh, onUnauthorized, onForbidden}
         </> : <Typography.Text type="secondary">لا يوجد إصدار منشور بعد.</Typography.Text>}
         <OwnerLink to={operatorDestination('logistics', undefined, undefined, undefined, 'service-conditions')}>
           فتح شروط خدمة وصل لي
+        </OwnerLink>
+      </>}
+    </Space>
+  </Card>;
+}
+
+function OrderAttentionReference({client,session,refresh,onUnauthorized,onForbidden}:Props&{refresh:number}){
+  const {handle}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
+  const read=useMemo(()=>()=>client.operatorOrderAttentionPolicy(session),[client,session]);
+  const result=usePolicyReadback(read,refresh,handle);
+  return <Card title="مدد متابعة طلبات المتاجر" extra={<Tag>الطلبات</Tag>}>
+    <Space orientation="vertical" size="middle" style={{width:'100%'}}>
+      <Typography.Text type="secondary">نطاق القاعدة · طلبات المتاجر الجديدة.</Typography.Text>
+      {result.state!=='ready'?<ReadState state={result.state}/>:<>
+        {result.value?<OrderAttentionPolicySummary policy={result.value}/>:
+          <Typography.Text type="secondary">لم تُضبط مدد المتابعة بعد.</Typography.Text>}
+        <OwnerLink to={operatorDestination('order-monitor',undefined,undefined,undefined,'order-conditions')}>
+          فتح إدارة مدد متابعة الطلبات
         </OwnerLink>
       </>}
     </Space>
@@ -224,6 +243,7 @@ export function PolicyCenterPanel(props: Props) {
       <Col xs={24} xl={12}><AppearanceReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><CommissionReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><ParcelReference {...props} refresh={refresh}/></Col>
+      <Col xs={24} xl={12}><OrderAttentionReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><CaptainPayReference {...props} refresh={refresh}/></Col>
       {vehicleServices.map(service => <Col key={service} xs={24} xl={12}>
         <VehicleReference {...props} service={service} label={vehicleServiceLabels[service]} refresh={refresh}/>

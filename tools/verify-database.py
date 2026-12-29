@@ -409,6 +409,9 @@ def main():
                 raise RuntimeError("Expired coupon was redeemed")
 
             sql((ROOT / "backend/internal/modules/commerce/testdata/checkout_saleable_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/order_attention_verify.sql").read_text(), "refund_check")
+            attention_fixture = (ROOT / "backend/internal/modules/notifications/testdata/order_attention_verify.sql").read_text()
+            sql(attention_fixture, "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/checkout_campaign_source_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/merchants/testdata/store_visibility_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/offer_purchase_limit_verify.sql").read_text(), "refund_check")
@@ -428,6 +431,108 @@ def main():
             sql((ROOT / "backend/internal/modules/commerce/testdata/store_inquiry_attachments_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/conversation_visuals_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/notifications/testdata/inquiry_history_verify.sql").read_text(), "refund_check")
+            # Independent runtime connections publish the first policy and replay its receipt.
+            # The fixture prefix creates only synthetic identities and orders in this clone.
+            sql("CREATE DATABASE order_attention_race TEMPLATE refund_check;")
+            sql(attention_fixture.split("DO $test$", 1)[0] + "COMMIT;", "order_attention_race")
+            attention_operator = "'00000000-0000-4000-8000-000000998704'"
+            attention_merchant = "'00000000-0000-4000-8000-000000998702'"
+
+            def attention_race(statements):
+                gate = Barrier(len(statements))
+
+                def execute(statement):
+                    gate.wait(timeout=15)
+                    return sql("SET ROLE scope_runtime; " + statement, "order_attention_race")
+
+                with ThreadPoolExecutor(max_workers=len(statements)) as pool:
+                    return list(pool.map(execute, statements))
+
+            publish = (f"SELECT commerce.publish_order_attention_policy({attention_operator},"
+                       "'00000000-0000-4000-8000-000000998711',0,60,120,180);")
+            published = [json.loads(r) for r in attention_race([publish] * 4)]
+            if any(p != published[0] for p in published):
+                raise RuntimeError("Concurrent initial attention publication did not replay")
+            version = published[0]["version"]
+            competing = [
+                f"SELECT commerce.publish_order_attention_policy({attention_operator},"
+                f"'00000000-0000-4000-8000-00000099871{i}',{version},60,120,180);"
+                for i in (2, 3)
+            ]
+            outcomes = attention_race(competing)
+            if outcomes.count("409") != 1 or sum(r.startswith("{") for r in outcomes) != 1:
+                raise RuntimeError(f"Concurrent attention policy CAS failed: {outcomes}")
+
+            # Prepare due events using the captured policy, then race worker retries.
+            sql(f"""
+              INSERT INTO commerce.order_attention(order_id,policy_version,eligible_at,pickup_ready_at,eligibility_generation) VALUES
+               (998720,{version},clock_timestamp()-interval '10 minutes',NULL,1),
+               (998721,{version},NULL,clock_timestamp()-interval '10 minutes',0);
+              INSERT INTO commerce.order_attention_events(order_id,policy_version,kind,due_at)
+               VALUES(998721,{version},'pickup_ready',clock_timestamp()-interval '9 minutes');
+              SELECT commerce.evaluate_order_attention(998720);
+              SELECT commerce.evaluate_order_attention(998721);
+            """, "order_attention_race")
+            event_ids = sql("SELECT string_agg(id::text,',' ORDER BY id) FROM commerce.order_attention_events "
+                            "WHERE order_id IN (998720,998721);", "order_attention_race").split(",")
+            if len(event_ids) != 4:
+                raise RuntimeError(f"Attention race did not produce four due events: {event_ids}")
+
+            def deliver_attention(event):
+                return (f"BEGIN; SELECT notifications.record_order_attention({event}); "
+                        f"SELECT support.record_order_attention({event}); "
+                        f"SELECT commerce.finish_order_attention_event({event}); COMMIT;")
+
+            for event in event_ids:
+                results = attention_race([deliver_attention(event)] * 4)
+                if any(r.splitlines()[-1] != "t" for r in results):
+                    raise RuntimeError(f"Concurrent attention delivery failed: {results}")
+            if sql("SELECT (SELECT count(*) FROM notifications.order_attention_receipts) || '|' || "
+                   "(SELECT count(*) FROM support.order_attention_escalations) || '|' || "
+                   "(SELECT count(*) FROM commerce.order_attention_events WHERE state='done');",
+                   "order_attention_race") != "2|2|4":
+                raise RuntimeError("Concurrent attention workers duplicated or lost receipts")
+
+            # A manual acceptance racing delivery must leave no actionable stale
+            # reminder. If the worker wins, its receipt remains historical and hidden.
+            sql(f"""
+              BEGIN; SET LOCAL session_replication_role=replica;
+              INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor,handover_method)
+               OVERRIDING SYSTEM VALUE VALUES
+               (998722,'00000000-0000-4000-8000-000000998722',998701,998702,'pending','USD',0,'pickup');
+              INSERT INTO finance.order_commission_terms(order_id,commission_bps,source) VALUES (998722,0,'preview_default');
+              INSERT INTO commerce.order_attention(order_id,policy_version,eligible_at,eligibility_generation)
+               VALUES(998722,{version},clock_timestamp()-interval '10 minutes',1);
+              COMMIT;
+              SELECT commerce.evaluate_order_attention(998722);
+            """, "order_attention_race")
+            pending_event = int(sql("SELECT id FROM commerce.order_attention_events WHERE order_id=998722 "
+                                    "AND kind='store_reminder';", "order_attention_race"))
+            accept = f"SELECT commerce.transition_store_order({attention_merchant},998702,998722,1,'accept');"
+            delivery, accepted = attention_race([deliver_attention(pending_event), accept])
+            if accepted != "2":
+                raise RuntimeError(f"Concurrent attention acceptance failed: {delivery}, {accepted}")
+            sql("SET ROLE scope_runtime; SELECT commerce.evaluate_order_attention(998722);", "order_attention_race")
+            if sql("SELECT count(*) FROM commerce.order_attention_events WHERE order_id=998722 "
+                   "AND (state='pending' OR commerce.order_attention_visible(id));", "order_attention_race") != "0":
+                raise RuntimeError("Acceptance left a pending or visible attention event")
+
+            # Support resolution and the Store's completion serialize on the order.
+            escalation = int(sql("SELECT s.id FROM support.order_attention_escalations s "
+                                 "JOIN commerce.order_attention_events e ON e.id=s.event_id "
+                                 "WHERE e.kind='pickup_escalation';", "order_attention_race"))
+            resolution = (f"SELECT support.resolve_order_attention({attention_operator},{escalation},"
+                          "'00000000-0000-4000-8000-000000998714','Reviewed');")
+            complete = f"SELECT commerce.transition_store_order({attention_merchant},998702,998721,1,'complete');"
+            resolution_result, completion = attention_race([resolution, complete])
+            if completion != "2" or not (resolution_result == "409" or
+                                         json.loads(resolution_result)["state"] == "resolved"):
+                raise RuntimeError(f"Concurrent attention resolution/completion failed: {resolution_result}, {completion}")
+            if sql("SELECT count(*) FROM notifications.order_attention_receipts r "
+                   "JOIN commerce.order_attention_events e ON e.id=r.event_id "
+                   "WHERE e.order_id=998721 AND commerce.order_attention_visible(e.id);",
+                   "order_attention_race") != "0":
+                raise RuntimeError("Completed pickup retained a visible notification")
             # Race independent transactions on the same inquiry request key.
             sql("CREATE DATABASE inquiry_race TEMPLATE refund_check;")
             sql("""

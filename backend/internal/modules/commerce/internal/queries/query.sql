@@ -334,3 +334,14 @@ SELECT commerce.read_order_visual(sqlc.arg(subject)::uuid,sqlc.arg(target_order)
 SELECT commerce.read_inquiry_visual(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.narg(target_inquiry)::bigint,sqlc.arg(merchant)::boolean,sqlc.arg(target_message)::bigint,
  sqlc.arg(kind)::text)::jsonb AS result;
+
+-- name: GetOperatorOrderAttentionPolicy :one
+SELECT commerce.operator_order_attention_policy(sqlc.arg(subject)::uuid)::jsonb AS result;
+
+-- name: PublishOperatorOrderAttentionPolicy :one
+SELECT commerce.publish_order_attention_policy(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid,
+ sqlc.arg(expected_version)::bigint,sqlc.arg(reminder_seconds)::integer,
+ sqlc.arg(accept_escalation_seconds)::integer,sqlc.arg(pickup_escalation_seconds)::integer)::jsonb AS result;
+
+-- name: GetOperatorOrderAttentionStatus :one
+SELECT commerce.operator_order_attention_status(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;

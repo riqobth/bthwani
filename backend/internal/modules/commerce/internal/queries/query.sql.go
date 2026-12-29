@@ -340,6 +340,33 @@ func (q *Queries) GetDraftOrderByToken(ctx context.Context, token pgtype.UUID) (
 	return result, err
 }
 
+const getOperatorOrderAttentionPolicy = `-- name: GetOperatorOrderAttentionPolicy :one
+SELECT commerce.operator_order_attention_policy($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) GetOperatorOrderAttentionPolicy(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getOperatorOrderAttentionPolicy, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const getOperatorOrderAttentionStatus = `-- name: GetOperatorOrderAttentionStatus :one
+SELECT commerce.operator_order_attention_status($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type GetOperatorOrderAttentionStatusParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) GetOperatorOrderAttentionStatus(ctx context.Context, arg GetOperatorOrderAttentionStatusParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getOperatorOrderAttentionStatus, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const guardCheckoutAttempt = `-- name: GuardCheckoutAttempt :one
 SELECT commerce.guard_checkout_attempt($1::uuid, $2::uuid, $3::jsonb)::bigint AS result
 `
@@ -606,6 +633,35 @@ type OrderMessageNotificationHistoryParams struct {
 
 func (q *Queries) OrderMessageNotificationHistory(ctx context.Context, arg OrderMessageNotificationHistoryParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, orderMessageNotificationHistory, arg.Subject, arg.TargetStore, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const publishOperatorOrderAttentionPolicy = `-- name: PublishOperatorOrderAttentionPolicy :one
+SELECT commerce.publish_order_attention_policy($1::uuid,$2::uuid,
+ $3::bigint,$4::integer,
+ $5::integer,$6::integer)::jsonb AS result
+`
+
+type PublishOperatorOrderAttentionPolicyParams struct {
+	Subject                 pgtype.UUID
+	RequestKey              pgtype.UUID
+	ExpectedVersion         int64
+	ReminderSeconds         int32
+	AcceptEscalationSeconds int32
+	PickupEscalationSeconds int32
+}
+
+func (q *Queries) PublishOperatorOrderAttentionPolicy(ctx context.Context, arg PublishOperatorOrderAttentionPolicyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publishOperatorOrderAttentionPolicy,
+		arg.Subject,
+		arg.RequestKey,
+		arg.ExpectedVersion,
+		arg.ReminderSeconds,
+		arg.AcceptEscalationSeconds,
+		arg.PickupEscalationSeconds,
+	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

@@ -1,3 +1,5 @@
+import {orderAttentionOperations} from "./domains/commerce/order-attention";
+export type {OrderAttentionStatus,OrderAttentionPolicy,PublishOrderAttentionPolicyInput,OrderAttentionNotification,OrderAttentionNotificationPage,OrderAttentionEscalation,OrderAttentionEscalationPage,OrderAttentionResolutionInput} from "./domains/commerce/order-attention";
 export type {ReorderLocation,ReorderLocations,ReorderThresholdState,SetReorderThresholdInput,ReorderAlert,ReorderAlertPage} from './domains/inventory/reorder-alerts';
 export type {AccountingPeriod,LockAccountingPeriodInput,PeriodAdjustment,PostPeriodAdjustmentInput} from './domains/finance/accounting-periods';
 export {validLockAccountingPeriodInput,validPostPeriodAdjustmentInput} from './domains/finance/accounting-periods';
@@ -194,6 +196,7 @@ export function productClient(
     ...deliveryArrivalOperations(context),
     ...logisticsOperations(context),
     ...parcelPolicyOperations(context),
+    ...orderAttentionOperations(context),
     ...shoppingOperations(context),
     ...shoppingGroupOperations(context),
     ...gtinOperations(context),
