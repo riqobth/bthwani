@@ -97,6 +97,9 @@ def main():
             if sql("""SELECT purchase_limit FROM catalog.store_items WHERE store_id=
               (SELECT store_id FROM merchants.store_drafts WHERE original_name='مخبز التجربة') ORDER BY id LIMIT 1;""") != "5":
                 raise AssertionError("Synthetic purchase limit missing")
+            if sql("""SELECT count(*) FROM catalog.store_items i JOIN merchants.store_drafts d ON d.store_id=i.store_id
+              WHERE d.original_name='مخبز التجربة' AND catalog.offer_preparation_note_allowed(i.store_id,i.id);""") != "2":
+                raise AssertionError("Synthetic food preparation permissions missing")
             if sql("""SELECT count(*)=2 FROM merchants.store_drafts d
               CROSS JOIN (VALUES ('newest'),('discounted')) k(key)
               CROSS JOIN LATERAL jsonb_array_elements(catalog.public_smart_collection(d.store_id,k.key,24)->'items') e
@@ -250,6 +253,14 @@ def main():
             END $$;""")
             # Local edits and consent withdrawal must survive scenario replay.
             customer = subjects["customer"]
+            sql(f"""DO $$ DECLARE s bigint; i bigint; state jsonb; BEGIN
+              SELECT store_id INTO STRICT s FROM merchants.store_drafts WHERE original_name='مخبز التجربة';
+              SELECT id INTO STRICT i FROM catalog.store_items WHERE store_id=s ORDER BY id LIMIT 1;
+              state:=catalog.owner_offer_preparation_note('{merchant}',s,i);
+              state:=catalog.save_offer_preparation_note('{merchant}',s,i,gen_random_uuid(),
+                (state->>'revision')::bigint,state->>'identityVersion',false);
+              IF state->>'enabled' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'Food permission edit failed'; END IF;
+            END $$;""")
             sql(f"""DO $$ DECLARE pending bigint; delivered bigint; BEGIN
               SELECT id INTO STRICT pending FROM notifications.basket_reminders
                 WHERE customer_id=7101 AND request_id='00000000-0000-4000-8000-00000000d009';
@@ -261,6 +272,10 @@ def main():
             END $$;""")
             sql(delivery)
             sql(market)
+            if sql("""SELECT NOT catalog.offer_preparation_note_allowed(i.store_id,i.id)
+              FROM catalog.store_items i JOIN merchants.store_drafts d ON d.store_id=i.store_id
+              WHERE d.original_name='مخبز التجربة' ORDER BY i.id LIMIT 1;""") != "t":
+                raise AssertionError("Market replay restored revoked food preparation permission")
             if sql("""SELECT NOT EXISTS(SELECT FROM commerce.order_item_removal_decisions d
               WHERE d.proposal_id='00000000-0000-4000-8000-00000000d011')
               AND EXISTS(SELECT FROM commerce.order_item_removal_proposals p

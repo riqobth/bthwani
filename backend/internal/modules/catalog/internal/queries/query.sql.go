@@ -741,6 +741,23 @@ func (q *Queries) OwnerOfferComplements(ctx context.Context, arg OwnerOfferCompl
 	return result, err
 }
 
+const ownerOfferPreparationNote = `-- name: OwnerOfferPreparationNote :one
+SELECT catalog.owner_offer_preparation_note($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
+`
+
+type OwnerOfferPreparationNoteParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Target      int64
+}
+
+func (q *Queries) OwnerOfferPreparationNote(ctx context.Context, arg OwnerOfferPreparationNoteParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerOfferPreparationNote, arg.Subject, arg.TargetStore, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const ownerVariableOffers = `-- name: OwnerVariableOffers :one
 SELECT catalog.owner_variable_offers($1::uuid,$2::bigint,
  $3::bigint)::jsonb AS result
@@ -1283,6 +1300,36 @@ func (q *Queries) SaveOfferAllergens(ctx context.Context, arg SaveOfferAllergens
 		arg.Expected,
 		arg.Version,
 		arg.Declaration,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const saveOfferPreparationNote = `-- name: SaveOfferPreparationNote :one
+SELECT catalog.save_offer_preparation_note($1::uuid,$2::bigint,$3::bigint,
+ $4::uuid,$5::bigint,$6::text,$7::boolean)::jsonb AS result
+`
+
+type SaveOfferPreparationNoteParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Target      int64
+	Key         pgtype.UUID
+	Expected    int64
+	Version     string
+	Enabled     bool
+}
+
+func (q *Queries) SaveOfferPreparationNote(ctx context.Context, arg SaveOfferPreparationNoteParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, saveOfferPreparationNote,
+		arg.Subject,
+		arg.TargetStore,
+		arg.Target,
+		arg.Key,
+		arg.Expected,
+		arg.Version,
+		arg.Enabled,
 	)
 	var result []byte
 	err := row.Scan(&result)

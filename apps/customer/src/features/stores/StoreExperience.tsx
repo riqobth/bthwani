@@ -57,8 +57,8 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
  policies:ReturnType<typeof useStorePolicyReview>;sharedId?:number;sharedCampaignId?:number;initialQuery?:string;initialQuantity?:number;initialMeasuredItem?:number;initialInquiryOpen?:boolean;initialInvoiceOpen?:boolean;initialPickup?:boolean;api:ReturnType<typeof productClient>;session?:Session;scope?:string;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
  onAddBundle:(bundle:PublicBundle)=>boolean;
  onRefreshSavedAddresses:()=>void;
- onMeasuredCheckout:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions)=>boolean;
- onMeasuredRecovery:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions)=>void;
+ onMeasuredCheckout:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions,preparationNote?:{text:string;identityVersion:string})=>boolean;
+ onMeasuredRecovery:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions,preparationNote?:{text:string;identityVersion:string})=>void;
  onChange:(item:Offer,delta:number)=>void;onEdit:(item:Offer,raw:string)=>void;
  onReview:(item:Offer)=>void;onRemove:(id:number)=>void;onClear:()=>void;onApplyBudget:(quantities:BudgetQuantities,budget:number)=>boolean;onCheckout:(choice:CheckoutChoice)=>void;
  onBack:()=>void;backLabel:string;onRefresh:()=>void;refreshDisabled:boolean;
@@ -139,7 +139,7 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
  const detailSheet=width<layout.workspace.breakpoint;
  const [invoiceOpen,setInvoiceOpen]=useState(initialInvoiceOpen);
  const [invoiceAction,setInvoiceAction]=useState<InvoiceAction|null>(null);
- const checkoutDraft=useCartReviewDraft(store);
+ const checkoutDraft=useCartReviewDraft(store,scope?`${scope}:${store.id}`:undefined,Object.keys(cart).join(','));
  const setDock=useCustomerCartDock();
  const openInvoice=useCallback(()=>setInvoiceOpen(true),[]);
  const dockTotal=review.valid&&review.total!==null&&review.currency?formatMoney(review.total,review.currency):'تحتاج السلة إلى مراجعة';
@@ -221,7 +221,7 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
  }
  const renderInquiry=(id:number,title:string)=><StoreInquiry key={id} client={api} session={session} storeId={store.id}
   itemId={id} itemTitle={title} onSignIn={()=>router.push({pathname:'/',params:{account:'1'}})}/>;
- const measuredOffers=<MeasuredOffers renderInquiry={renderInquiry} onComplement={selectComplement} policies={policies} api={api} store={store} initialCode={initialQuery} initialItem={initialMeasuredItem} renderOfferAlert={itemId=><OfferAlertControl key={`${String(scope)}:${itemId}`} client={api} session={session} scope={scope} storeId={store.id} itemId={itemId}/>} busy={busy||locked} canCheckout={canCheckout} signedIn={signedIn} onSubmit={onMeasuredCheckout} onRecover={onMeasuredRecovery}/>;
+ const measuredOffers=<MeasuredOffers key={`${String(scope)}:${store.id}`} scope={scope} renderInquiry={renderInquiry} onComplement={selectComplement} policies={policies} api={api} store={store} initialCode={initialQuery} initialItem={initialMeasuredItem} renderOfferAlert={itemId=><OfferAlertControl key={`${String(scope)}:${itemId}`} client={api} session={session} scope={scope} storeId={store.id} itemId={itemId}/>} busy={busy||locked} canCheckout={canCheckout} signedIn={signedIn} onSubmit={onMeasuredCheckout} onRecover={onMeasuredRecovery}/>;
  const visibleImageIds=results.items.map(item=>item.id).join(',');
  useEffect(()=>{
   let live=true;
@@ -462,7 +462,7 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
     <SafeAreaView edges={[]} style={{width:'100%',maxWidth:520,maxHeight:'90%',backgroundColor:theme.surface,borderRadius:radii.card,overflow:'hidden'}}>
      <ScrollView contentContainerStyle={{padding:spacing.lg}}>
       <Button variant="ghost" onPress={()=>setMeasuredComplement(null)}>إغلاق التفاصيل</Button>
-      <MeasuredOffers key={measuredComplement} renderInquiry={renderInquiry} policies={policies} api={api} store={store} initialItem={measuredComplement}
+      <MeasuredOffers key={measuredComplement} scope={scope} renderInquiry={renderInquiry} policies={policies} api={api} store={store} initialItem={measuredComplement}
        busy={busy||locked} canCheckout={canCheckout} signedIn={signedIn} onSubmit={onMeasuredCheckout}
        onRecover={onMeasuredRecovery} onComplement={selectComplement}/>
      </ScrollView>

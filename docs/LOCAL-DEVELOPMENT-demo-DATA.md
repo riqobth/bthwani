@@ -85,3 +85,10 @@ Use `./dev live up all --profile tip-test --tip-demo` in a fresh isolated profil
 Run `python3 -B infra/dev/verify-market.py` to verify initialization and replay in a disposable PostgreSQL container. This check uses synthetic identities without starting the application or identity provider. Verify affected browser journeys separately.
 
 Use `./dev live up all --profile fare-test --fare-demo` to prepare a requested synthetic ride. The Captain submits an offer in ride history and the Customer selects it or explicitly enables a ceiling for new offers. Replaying the scenario preserves the existing request.
+
+
+The daily synthetic bakery enables preparation notes for its first fixed offer
+and its measured date offer. Other offers remain disabled. The Merchant can
+review the current identity and change permission, and the Customer can enter
+an optional note during checkout. Market replay preserves later permission
+changes. Use a scoped reset to restore the initial example.

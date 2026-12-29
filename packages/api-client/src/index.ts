@@ -11,6 +11,8 @@ export type {StockShipmentDiscrepancy,StockShipmentDiscrepancyKind,StockShipment
 export {validReportShipmentDiscrepancyInput,validReviewShipmentDiscrepancyInput} from './domains/inventory/shipment-discrepancies';
 export {type CatalogOfferIdentity,parseCatalogOfferIdentity,sameCatalogOfferIdentity} from './domains/catalog/offer-identity';
 export type {OwnerBarcodeLabel} from './domains/catalog/gtin';
+import {offerPreparationNoteOperations} from './domains/catalog/offer-preparation-note';
+export {validSaveOfferPreparationNoteInput,validPreparationNoteText,type OfferPreparationNote,type OfferPreparationNoteReceipt,type SaveOfferPreparationNoteInput,type PreparationNote} from './domains/catalog/offer-preparation-note';
 import {offerAllergenOperations} from './domains/catalog/offer-allergens';
 import {offerComplementOperations} from './domains/catalog/offer-complements';
 export {validAllergenDeclaration,validAllergenVersion,validSaveOfferAllergensInput,type AllergenDeclaration,type OfferAllergenReceipt,type OfferAllergenState,type SaveOfferAllergensInput,type PublicOfferAllergenDetail} from './domains/catalog/offer-allergens';
@@ -180,6 +182,7 @@ export function productClient(
     ...catalogueOperations(context),
     ...productReportOperations(context),
     ...offerAllergenOperations(context),
+    ...offerPreparationNoteOperations(context),
     ...offerComplementOperations(context),
     ...categoryIconOperations(context),
     ...productCategoryOperations(context),

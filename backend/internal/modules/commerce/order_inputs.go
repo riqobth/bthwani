@@ -212,6 +212,9 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 		if measured {
 			fieldCount++
 		}
+		if _, present := obj["preparationNote"]; present {
+			fieldCount++
+		}
 		if !ok || len(obj) != fieldCount {
 			return out, nil, nil, false
 		}
@@ -246,7 +249,21 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 			return out, nil, nil, false
 		}
 		seen[itemID] = struct{}{}
-		items = append(items, httpapi.OrderItemInput{ItemId: itemID, Quantity: qty, Expected: expected, MeasuredQuantity: measurement})
+		var preparation *httpapi.CheckoutPreparationNote
+		if raw, present := obj["preparationNote"]; present {
+			note, ok := raw.(map[string]any)
+			if !ok || len(note) != 2 {
+				return out, nil, nil, false
+			}
+			text, textOK := note["text"].(string)
+			version, versionOK := note["identityVersion"].(string)
+			if !textOK || text == "" || !httpapi.ValidTextField(text, 300) ||
+				!versionOK || !httpapi.ValidProductReportVersion(version) {
+				return out, nil, nil, false
+			}
+			preparation = &httpapi.CheckoutPreparationNote{Text: text, IdentityVersion: version}
+		}
+		items = append(items, httpapi.OrderItemInput{ItemId: itemID, Quantity: qty, Expected: expected, MeasuredQuantity: measurement, PreparationNote: preparation})
 		itemIDs = append(itemIDs, itemID)
 		quantities = append(quantities, qty)
 	}

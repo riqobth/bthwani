@@ -183,6 +183,7 @@ def main():
             migrate(expected=len(versions)-291)
             runpy.run_path(str(ROOT / "tools/verify-order-cancellation-races.py"))["verify"](sql, "stores")
             runpy.run_path(str(ROOT / "tools/verify-order-item-removal-races.py"))["verify"](sql, "stores")
+            runpy.run_path(str(ROOT / "tools/verify-preparation-note-races.py"))["verify"](sql, "stores")
             if sql("SELECT count(*) FROM catalog.offer_publications WHERE item_id=990001;") != "0" or sql(
                 "SELECT first_public_at IS NULL FROM catalog.offer_publications WHERE item_id=990002;") != "t":
                 raise RuntimeError("Publication migration misclassified historical Offers")
@@ -786,6 +787,8 @@ def main():
             sql((ROOT / "backend/internal/modules/support/testdata/order_cases_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/support/testdata/product_reports_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/offer_allergens_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/catalog/testdata/offer_preparation_note_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/order_preparation_note_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/barcode_labels_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/inventory/testdata/reorder_alerts_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/inventory/testdata/shipment_discrepancies_verify.sql").read_text(), "refund_check")

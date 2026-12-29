@@ -267,3 +267,9 @@ SELECT catalog.set_offer_complements(sqlc.arg(subject)::uuid,sqlc.arg(target_sto
  sqlc.arg(target)::bigint,sqlc.arg(expected)::bigint,sqlc.arg(choices)::bigint[])::bigint AS revision;
 -- name: PublicOfferComplements :one
 SELECT catalog.public_offer_complements(sqlc.arg(target_store)::bigint,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: OwnerOfferPreparationNote :one
+SELECT catalog.owner_offer_preparation_note(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target)::bigint)::jsonb AS result;
+-- name: SaveOfferPreparationNote :one
+SELECT catalog.save_offer_preparation_note(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target)::bigint,
+ sqlc.arg(key)::uuid,sqlc.arg(expected)::bigint,sqlc.arg(version)::text,sqlc.arg(enabled)::boolean)::jsonb AS result;

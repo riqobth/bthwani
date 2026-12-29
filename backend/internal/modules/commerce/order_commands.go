@@ -103,6 +103,10 @@ func matchesOffers(input httpapi.CreateOrderInput, order httpapi.Order) bool {
 		if !reflect.DeepEqual(item.MeasuredQuantity, line.MeasuredQuantity) {
 			return false
 		}
+		if (item.PreparationNote == nil) != (line.PreparationNote == nil) ||
+			item.PreparationNote != nil && item.PreparationNote.Text != *line.PreparationNote {
+			return false
+		}
 		delete(offers, line.ItemId)
 	}
 	return len(offers) == 0
@@ -263,6 +267,23 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	case orderID < 0:
 		httpapi.WriteError(w, 409)
 	default:
+		bound, err := a.queries.BindOrderPreparationNotes(r.Context(), commercequeries.BindOrderPreparationNotesParams{
+			Subject: subj, TargetOrder: orderID, RequestKey: pgtype.UUID{Bytes: input.RequestId, Valid: true}, Reviewed: reviewed,
+		})
+		if err != nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		if bound != 1 {
+			status := 409
+			if bound == -4 {
+				status = 403
+			} else if bound == -2 {
+				status = 400
+			}
+			httpapi.WriteError(w, status)
+			return
+		}
 		order, err := a.loadCustomerOrder(r.Context(), subj, orderID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			httpapi.WriteError(w, 404)

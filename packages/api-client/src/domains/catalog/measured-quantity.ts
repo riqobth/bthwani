@@ -1,3 +1,4 @@
+import {validPreparationIdentityVersion} from './offer-preparation-note';
 import {isValidWeeklyHours} from '../merchants/stores-validation';
 import {parsePickupBranches} from './pickup-branches';
 import { measuredPriceMinor } from './measurement-price';
@@ -72,9 +73,11 @@ export function parseVariableOffer(value:unknown,store:number,owner=false):Varia
   }
   if(value.availableBase!==maximum)throw new ServiceError(503);
  }else{
+  const hasPreparation=Object.hasOwn(value,'preparationNoteAllowed');
+  if(hasPreparation!==Object.hasOwn(value,'preparationNoteIdentityVersion')||(hasPreparation&&(value.preparationNoteAllowed!==true||!validPreparationIdentityVersion(value.preparationNoteIdentityVersion))))throw new ServiceError(503);
   const hasLimit=Object.hasOwn(value,'purchaseLimit');
   const hasHours=Object.hasOwn(value,'orderingHours');
-  if(Object.keys(value).length!==11+Number(hasLimit)+2*Number(hasHours)||(hasHours!==Object.hasOwn(value,'orderingHoursOpen'))||(hasHours&&typeof value.orderingHoursOpen!=='boolean')||(hasHours&&!isValidWeeklyHours(value.orderingHours))||(hasLimit&&!validBaseAmount(value.purchaseLimit)))throw new ServiceError(503);
+  if(Object.keys(value).length!==11+2*Number(hasPreparation)+Number(hasLimit)+2*Number(hasHours)||(hasHours!==Object.hasOwn(value,'orderingHoursOpen'))||(hasHours&&typeof value.orderingHoursOpen!=='boolean')||(hasHours&&!isValidWeeklyHours(value.orderingHours))||(hasLimit&&!validBaseAmount(value.purchaseLimit)))throw new ServiceError(503);
   parsePickupBranches(value.centralPickup,value.pickupBranchIds);
  }
  trimmedText(value.title,120,503);

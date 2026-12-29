@@ -173,6 +173,10 @@ BEGIN
     SELECT id,revision INTO STRICT offer_id,offer_revision FROM catalog.store_items WHERE store_id=first_shop ORDER BY id LIMIT 1;
     IF catalog.set_offer_purchase_limit(merchant,first_shop,offer_id,offer_revision,5)<>offer_revision+1 THEN
       RAISE EXCEPTION 'Market purchase limit failed'; END IF;
+    receipt:=catalog.owner_offer_preparation_note(merchant,first_shop,offer_id);
+    receipt:=catalog.save_offer_preparation_note(merchant,first_shop,offer_id,
+      '00000000-0000-4000-8000-00000000d012',(receipt->>'revision')::bigint,receipt->>'identityVersion',true);
+    IF receipt->>'enabled' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Market food note permission failed'; END IF;
     -- An editable daily example that remains available throughout the week.
     SELECT id INTO STRICT product_category FROM catalog.product_categories
       WHERE name_ar='تصنيف مخبز التجربة' AND active;
@@ -193,6 +197,10 @@ BEGIN
       gen_random_uuid(),'mass',200,'YER',10000,true);
     IF jsonb_typeof(receipt) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'Market measured Offer failed'; END IF;
     measured_offer:=(receipt->>'itemId')::bigint;
+    receipt:=catalog.owner_offer_preparation_note(merchant,first_shop,measured_offer);
+    receipt:=catalog.save_offer_preparation_note(merchant,first_shop,measured_offer,
+      '00000000-0000-4000-8000-00000000d013',(receipt->>'revision')::bigint,receipt->>'identityVersion',true);
+    IF receipt->>'enabled' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Market measured food note permission failed'; END IF;
     SELECT provider_subject INTO STRICT customer_subject FROM identity.identity_links WHERE person_id=7101;
     receipt:=commerce.send_inquiry(customer_subject,first_shop,NULL,false,
       '00000000-0000-4000-8000-00000000d004','هل يتوفر التمر بالكمية المطلوبة؟',measured_offer);

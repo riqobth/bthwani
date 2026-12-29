@@ -142,9 +142,10 @@ export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onL
       <ReturnInspectionPanel order={order} busy={busy} onRecord={(itemId,input)=>onRecordReturn(order.id,itemId,input)}/>
       <InspectedRefundReadback readFull={client.merchantInspectedWalletRefund} readPartial={client.merchantPartialInspectedWalletRefund} session={session} order={order}/>
       {order.items.map(line => (
-       <Body key={line.itemId}>
+       <Stack key={line.itemId} gap="xs"><Body>
         • {line.title} · {line.measuredQuantity?line.measuredQuantity.requestedBase+' '+line.measuredQuantity.baseUnit:'× '+line.quantity} ({formatMoney(line.lineTotalMinor,order.currency)}){line.packMeasurement?` · ${orderPackLabel(line.packMeasurement,line.quantity)}`:''}
        </Body>
+       {line.preparationNote?<Body color="muted">ملاحظة تحضير الصنف · {line.preparationNote}</Body>:null}</Stack>
       ))}
       {['pending','accepted','ready'].includes(order.status)?
        <OrderStockReview client={client} session={session} order={order} busy={busy} snapshot={orders} onTransition={onTransition}/>:null}

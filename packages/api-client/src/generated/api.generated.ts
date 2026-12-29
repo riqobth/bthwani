@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/stores/{id}/items/{itemId}/preparation-note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStoreOfferPreparationNote"];
+        put: operations["SaveStoreOfferPreparationNote"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orders/{id}/item-removal/proposal": {
         parameters: {
             query?: never;
@@ -8575,6 +8591,41 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CheckoutPreparationNote: {
+            text: string;
+            identityVersion: string;
+        };
+        OfferPreparationNote: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            identityVersion: string;
+            /** Format: int64 */
+            revision: number;
+            enabled: boolean;
+            stale: boolean;
+        };
+        OfferPreparationNoteState: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            identityVersion: string;
+            /** Format: int64 */
+            revision: number;
+            enabled: boolean;
+            stale: boolean;
+            identity: components["schemas"]["CatalogOfferIdentity"];
+        };
+        SaveOfferPreparationNoteInput: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            expectedRevision: number;
+            identityVersion: string;
+            enabled: boolean;
+        };
         OrderItemRemovalQuote: {
             /** Format: int64 */
             currentTotalMinor: number;
@@ -9250,6 +9301,9 @@ export interface components {
             orderingHours?: components["schemas"]["WeeklyHours"];
             /** @description Present with orderingHours. Evaluated at the time of the server read in Asia/Aden. */
             orderingHoursOpen?: boolean;
+            /** @enum {boolean} */
+            preparationNoteAllowed?: true;
+            preparationNoteIdentityVersion?: string;
         };
         OrderItemInput: {
             /** Format: int64 */
@@ -9259,6 +9313,7 @@ export interface components {
             expected: components["schemas"]["ExpectedOffer"];
             /** @description Exact reviewed physical quantity for one priced lot. Only single-line wallet pickup without a coupon is currently supported. */
             measuredQuantity?: components["schemas"]["MeasuredQuantity"];
+            preparationNote?: components["schemas"]["CheckoutPreparationNote"];
         };
         /** @enum {string} */
         HandoverMethod: "pickup" | "delivery";
@@ -9369,6 +9424,7 @@ export interface components {
             };
             /** @description Exact reviewed physical quantity for one priced lot. Only single-line wallet pickup without a coupon is currently supported. */
             measuredQuantity?: components["schemas"]["MeasuredQuantity"];
+            preparationNote?: string;
         };
         Order: {
             /** @description An authorized item removal proposal awaits the payer's decision at the current order revision. */
@@ -9791,6 +9847,7 @@ export interface components {
             expected: components["schemas"]["ExpectedOffer"];
             /** @description Exact reviewed physical quantity for one priced lot. Only single-line wallet pickup without a coupon is currently supported. */
             measuredQuantity?: components["schemas"]["MeasuredQuantity"];
+            preparationNote?: components["schemas"]["CheckoutPreparationNote"];
         };
         ReviewedCheckoutInput: {
             /**
@@ -13356,6 +13413,9 @@ export interface components {
             orderingHours?: components["schemas"]["WeeklyHours"];
             /** @description Present with orderingHours. Evaluated at the time of the server read in Asia/Aden. */
             orderingHoursOpen?: boolean;
+            /** @enum {boolean} */
+            preparationNoteAllowed?: true;
+            preparationNoteIdentityVersion?: string;
         };
         OwnerVariableOffer: {
             /** Format: int64 */
@@ -16044,6 +16104,174 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    GetStoreOfferPreparationNote: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Opaque identity context for matching in-memory requests after focus changes. Never authorizes access. */
+                "X-Merchant-Context"?: string;
+            };
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferPreparationNoteState"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Identity is not linked or the session context is invalid */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    SaveStoreOfferPreparationNote: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Opaque identity context for matching in-memory requests after focus changes. Never authorizes access. */
+                "X-Merchant-Context"?: string;
+            };
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveOfferPreparationNoteInput"];
+            };
+        };
+        responses: {
+            /** @description Result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferPreparationNote"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Identity is not linked or the session context is invalid */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     ReadCustomerOrderItemRemoval: {
         parameters: {
             query?: never;

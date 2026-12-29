@@ -36,7 +36,8 @@ import {useDiscoveryProductSearch} from './products/DiscoveryProductSearch';
 import { acceptsOrders,searchPublishedStores,type StoreFilters,type StoreOrder } from './stores/store-search';
 import {usePublishedStoreRefresh} from './stores/usePublishedStoreRefresh';
 import {useDiscoveryFavoriteIds} from './favorites/useDiscoveryFavoriteIds';
-import {measuredCheckoutBody,useStoreCheckout} from '../checkout/useStoreCheckout';
+import {useStoreCheckout} from '../checkout/useStoreCheckout';
+import {measuredCheckoutBody} from '../checkout/measured-checkout';
 import type {NearbyOrigin} from './locations/nearby-stores';
 import {RelatedStoresPanel} from './stores/RelatedStoresPanel';
 
@@ -270,6 +271,7 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
   {retry.items.map(i=><Stack key={i.itemId} gap="xs">
    <Body emphasis="strong">{i.expected.title}</Body>
    <Body>{i.measuredQuantity?`${i.measuredQuantity.requestedBase} ${i.measuredQuantity.baseUnit}`:`${i.quantity} ${i.expected.unit}`} · {formatMoney(i.expected.priceMinor,i.expected.currency)}</Body>
+   {i.preparationNote?<Body color="muted">ملاحظة تحضير الصنف · {i.preparationNote.text}</Body>:null}
   </Stack>)}
   {retry.items[0]?<Body>الإجمالي {formatMoney(retry.items.reduce((sum,i)=>sum+BigInt(i.quantity)*BigInt(i.expected.priceMinor),0n),retry.items[0].expected.currency)}</Body>:null}
   {retry.handoverMethod==='delivery'?<Body>جهة التوصيل: {retry.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
@@ -519,14 +521,14 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
      },true);
      return applied&&saved;
     }}
-    onMeasuredRecovery={(offer,measurement,pickup,requestId,policies)=>{
+    onMeasuredRecovery={(offer,measurement,pickup,requestId,policies,preparationNote)=>{
      if(!scope)return;
-     setMeasuredRecovery({scope,body:measuredCheckoutBody(detail.store.id,offer,measurement,pickup,requestId,policies)});
+     setMeasuredRecovery({scope,body:measuredCheckoutBody(detail.store.id,offer,measurement,pickup,requestId,policies,preparationNote)});
      showRecovery(requestId);
     }}
-    onMeasuredCheckout={(offer,measurement,pickup,requestId,policies)=>{
+    onMeasuredCheckout={(offer,measurement,pickup,requestId,policies,preparationNote)=>{
      if(loading||checkingStore||busy||!scope||!canCheckout||!detail.store.pickupEnabled||!acceptsOrders(detail.store))return false;
-     reserve(measuredCheckoutBody(detail.store.id,offer,measurement,pickup,requestId,policies));
+     reserve(measuredCheckoutBody(detail.store.id,offer,measurement,pickup,requestId,policies,preparationNote));
      return true;
     }}
     onCheckout={choice=>{if(!loading&&!checkingStore&&!missingCart&&review.valid&&choice.expectedTotalMinor!==undefined&&acceptsOrders(detail.store))reserve({storeId:detail.store.id,requestId:uuid.v4(),items:review.items,...choice,expectedTotalMinor:choice.expectedTotalMinor})}}/>

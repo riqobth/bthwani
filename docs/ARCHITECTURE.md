@@ -915,6 +915,22 @@ For an admitted external communication channel, Identity owns verified account l
 
 Where paid calls are admitted, use the authorized financial and operational owners to enforce a bounded cost before dispatch. Account for concurrent reservations, outstanding unknown outcomes, price version, currency, period and provider usage. Reject calls with unknown maximum cost or insufficient allowance. Reconcile actual usage and preserve uncertain reservations until resolved. Stopping a capability blocks new calls including retries and background work, while tracking already dispatched calls and committed domain effects. Do not introduce a separate ledger or paid fallback. An unavailable control must fail closed for paid calls while ordinary product functions continue.
 
+### Food preparation notes
+
+Catalogue owns the Merchant's explicit declaration that an offer is food and
+may receive a preparation note. It defaults to disabled and binds each change
+to the offer identity revision. A changed identity requires a new declaration.
+The declaration is not a food safety certification. Public offers expose the
+current permission and identity version only when enabled.
+
+Commerce owns the optional per-line text and its reviewed identity version.
+Checkout saves the exact reviewed body, then locks the current Catalogue
+permission after stock locks and binds an immutable snapshot in the order
+transaction. Replays use the original snapshot and cannot add or change text.
+The note does not affect price. Only the Customer and authorized Store order
+projections include the text. Captain, Operator and public projections omit it.
+General delivery notes remain a separate responsibility.
+
 ## Decisions and acceptance
 
 Decision authority follows the responsibility. [Product](PRODUCT.md) and the

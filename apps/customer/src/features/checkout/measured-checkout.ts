@@ -1,0 +1,35 @@
+import type {StorePolicyRevisions,MeasuredQuantity,ReviewedCheckout,VariableOffer} from '@bthwani/api-client';
+import type {MeasuredPickup} from '../stores/measured-pickup';
+
+export function measuredCheckoutBody(
+ storeId: number,
+ offer: VariableOffer,
+ measurement: MeasuredQuantity,
+ pickup: MeasuredPickup,
+ requestId: string,
+ storePolicyRevisions:StorePolicyRevisions,
+ preparationNote?:{text:string;identityVersion:string},
+): ReviewedCheckout {
+ return {
+  storeId,
+  requestId,
+  storePolicyRevisions,
+  expectedTotalMinor: measurement.amountMinor,
+  items: [{
+   itemId: offer.itemId,
+   quantity: 1,
+   expected: {
+    title: offer.title,
+    unit: `${measurement.requestedBase} ${measurement.baseUnit}`,
+    priceMinor: measurement.amountMinor,
+    currency: measurement.currency,
+   },
+   measuredQuantity: measurement,
+   ...(preparationNote?{preparationNote}:{}),
+  }],
+  handoverMethod: 'pickup',
+  ...(pickup.type === 'branch'
+   ? { pickupSelection: { branchId: pickup.location.branchId, revision: pickup.location.revision } }
+   : { centralPickup: { name: pickup.name, city: pickup.city, address: pickup.address } }),
+ };
+}

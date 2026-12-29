@@ -1,4 +1,4 @@
-import { ServiceError, type StorePolicyRevisions, type MeasuredQuantity, type ReviewedCheckout, type Session, type VariableOffer } from '@bthwani/api-client';
+import { ServiceError, type ReviewedCheckout, type Session } from '@bthwani/api-client';
 import type { Client, Commit } from '@bthwani/ui/delivery-board';
 import {useDeviceActionVerification} from '@bthwani/ui/device-action';
 import { confirmationFeedback } from '@bthwani/ui/feedback';
@@ -7,39 +7,7 @@ import { useEffect, useState } from 'react';
 import { retireReviewedCart, type Cart } from '../cart/cart';
 import { recordRecoveredReviewOutcome, recordReviewOutcome, type BasketReviewFlow } from './basket-review-flow';
 import { closeAndReadCheckout } from './close-checkout';
-import type { MeasuredPickup } from '../stores/measured-pickup';
 import type { CustomerPage } from '../home/CustomerNavigation';
-
-export function measuredCheckoutBody(
- storeId: number,
- offer: VariableOffer,
- measurement: MeasuredQuantity,
- pickup: MeasuredPickup,
- requestId: string,
- storePolicyRevisions:StorePolicyRevisions,
-): ReviewedCheckout {
- return {
-  storeId,
-  requestId,
-  storePolicyRevisions,
-  expectedTotalMinor: measurement.amountMinor,
-  items: [{
-   itemId: offer.itemId,
-   quantity: 1,
-   expected: {
-    title: offer.title,
-    unit: `${measurement.requestedBase} ${measurement.baseUnit}`,
-    priceMinor: measurement.amountMinor,
-    currency: measurement.currency,
-   },
-   measuredQuantity: measurement,
-  }],
-  handoverMethod: 'pickup',
-  ...(pickup.type === 'branch'
-   ? { pickupSelection: { branchId: pickup.location.branchId, revision: pickup.location.revision } }
-   : { centralPickup: { name: pickup.name, city: pickup.city, address: pickup.address } }),
- };
-}
 
 type JourneyList = Awaited<ReturnType<Client['checkoutJourneyHistory']>>;
 

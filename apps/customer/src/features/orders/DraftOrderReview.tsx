@@ -78,7 +78,7 @@ function ReviewedDraft({
   const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
   const [addressAttempt, setAddressAttempt] = useState(0);
   const [addressFailed, setAddressFailed] = useState(false);
-  const checkoutDraft = useCartReviewDraft();
+  const checkoutDraft = useCartReviewDraft(undefined,`${scope}:draft:${draft.id}`);
   const policies = useStorePolicyReview(client, draft.storeId, scope, busy);
   const verifyDeviceAction = useDeviceActionVerification();
 

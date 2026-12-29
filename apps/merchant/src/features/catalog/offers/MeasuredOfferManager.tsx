@@ -3,6 +3,7 @@ import {OfferHoursPanel} from './OfferHoursPanel';
 import {OfferPurchaseLimitPanel} from './OfferPurchaseLimitPanel';
 import type { ReorderNavigation } from '../catalog-list';
 import {OfferAllergenEditor} from './OfferAllergenEditor';
+import {OfferPreparationNotePanel} from './OfferPreparationNotePanel';
 import {
   formatMoney,
   measurementBase,
@@ -420,6 +421,7 @@ export function MeasuredOfferManager({
                 {row.baseUnit} مركزي · {row.available ? "متاح" : "متوقف"}
               </Body>
               <OfferAllergenEditor access={access} item={row.itemId} displayTitle={row.title} blocked={disabled}/>
+              <OfferPreparationNotePanel access={access} item={row.itemId} blocked={disabled}/>
               <Button
                 variant="secondary"
                 disabled={disabled}

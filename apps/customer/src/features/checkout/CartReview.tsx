@@ -3,7 +3,7 @@ import type {BudgetQuantities} from '../cart/budget-plan';
 // Store and cart composition adapted from Delivery Plus's ScreenHeader,
 // Card, QuantityStepper and CartScreen patterns. BTHWANI retains its exact
 // quantity drafts, offer review and server-owned checkout protocol.
-import { formatMoney,parseCoordinatePairInput,parseMoneyInput,validDraftText,type StorePolicyRevisions,type CustomerAddress,type DeliveryDestinationInput,type DeliverySource,type HandoverMethod,type OrderQualification,type PickupSelection,type PublishedStore,type Session,type productClient } from '@bthwani/api-client';
+import { formatMoney,parseCoordinatePairInput,parseMoneyInput,validDraftText,type ReviewedCheckout,type StorePolicyRevisions,type CustomerAddress,type DeliveryDestinationInput,type DeliverySource,type HandoverMethod,type OrderQualification,type PickupSelection,type PublishedStore,type Session,type productClient } from '@bthwani/api-client';
 import { motion } from '@bthwani/design-system';
 import { Body,Button,Field,Row,SectionTitle,Stack } from '@bthwani/ui/components';
 import { AddressLocation } from '@bthwani/ui/address-location';
@@ -23,6 +23,7 @@ import {savedDestinationAvailable} from './saved-destination';
 import {DestinationLocationCheck} from './DestinationLocationCheck';
 import {destinationReviewBlocks} from './destination-distance';
 import {LocationPinPicker} from '@bthwani/ui/location-pin-picker';
+import {reviewPreparationNotes,updatePreparationNote,type PreparationNoteDraft} from './preparation-notes';
 
 type Review=ReturnType<typeof reviewCart>;
 function useSystemReducedMotion(){
@@ -63,7 +64,7 @@ function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}
  return <Animated.View style={{alignSelf:'flex-end',transform:[{scale}]}}><SectionTitle>الإجمالي {currency?formatMoney(total,currency):'—'}</SectionTitle></Animated.View>;
 }
 
-export type CheckoutChoice={storePolicyRevisions?:StorePolicyRevisions;campaignId?:number;expectedTotalMinor?:number;savedAddressId?:number;handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection;couponCode?:string;paymentMode?:'cash'|'wallet'|'mixed';walletMinor?:number;riskConfirmed?:boolean};
+export type CheckoutChoice={items?:ReviewedCheckout['items'];storePolicyRevisions?:StorePolicyRevisions;campaignId?:number;expectedTotalMinor?:number;savedAddressId?:number;handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection;couponCode?:string;paymentMode?:'cash'|'wallet'|'mixed';walletMinor?:number;riskConfirmed?:boolean};
 
 function cartItemsCountLabel(count:number){
  if(count===1)return 'صنف واحد';
@@ -73,7 +74,20 @@ function cartItemsCountLabel(count:number){
 }
 
 // Keep checkout inputs when the Store invoice is dismissed and reopened.
-export function useCartReviewDraft(store?:PublishedStore){
+export function useCartReviewDraft(store?:PublishedStore,noteOwner?:string,lineKeys?:string){
+ const [noteDraft,setNoteDraft]=useState<PreparationNoteDraft>();
+ useEffect(()=>{
+  setNoteDraft(current=>{
+   if(!current||current.owner!==noteOwner)return undefined;
+   if(lineKeys===undefined)return current;
+   const ids=new Set(lineKeys.split(',').filter(Boolean).map(Number));
+   const values=Object.fromEntries(Object.entries(current.values).filter(([id])=>ids.has(Number(id))));
+   return {...current,values};
+  });
+ },[noteOwner,lineKeys]);
+ function setPreparationNote(id:number,value:string,identityVersion:string,confirmIdentity=false){
+  if(noteOwner)setNoteDraft(current=>updatePreparationNote(current,noteOwner,id,value,identityVersion,confirmIdentity));
+ }
  const [deliverySource,setDeliverySource]=useState<DeliverySource>();
  const [selectedAreaId,setSelectedAreaId]=useState<number|undefined>(()=>store?.serviceAreas.length===1?store.serviceAreas[0]?.serviceAreaId:undefined);
  const [recipientName,setRecipientName]=useState('');
@@ -87,7 +101,7 @@ export function useCartReviewDraft(store?:PublishedStore){
  const [confirmedCash,setConfirmedCash]=useState<string|null>(null);
  const [walletInput,setWalletInput]=useState('');
  const [cashSelection,setCashSelection]=useState<string|null>(null);
- return {deliverySource,setDeliverySource,selectedAreaId,setSelectedAreaId,recipientName,setRecipientName,street,setStreet,
+ return {noteDraft,noteOwner,setPreparationNote,deliverySource,setDeliverySource,selectedAreaId,setSelectedAreaId,recipientName,setRecipientName,street,setStreet,
   savedSelection,setSavedSelection,selectedPin,setSelectedPin,showDestinationPin,setShowDestinationPin,locationReview,setLocationReview,
   pickupSelection,setPickupSelection,couponState,setCouponState,confirmedCash,setConfirmedCash,walletInput,setWalletInput,cashSelection,setCashSelection};
 }
@@ -104,6 +118,8 @@ export function CartReview({fixedItems=false,onRefreshOffers,policies,api,sessio
   savedSelection,setSavedSelection,selectedPin,setSelectedPin,showDestinationPin,setShowDestinationPin,locationReview,setLocationReview,
   pickupSelection,setPickupSelection,couponState,setCouponState,confirmedCash,setConfirmedCash,walletInput,setWalletInput,
   cashSelection,setCashSelection}=draft;
+ const notes=reviewPreparationNotes(review.items,review.preparationNoteAllowed,draft.noteDraft,draft.noteOwner);
+ const noteValues=draft.noteDraft&&draft.noteDraft.owner===draft.noteOwner?draft.noteDraft.values:{};
  const couponScope=`${store.id}:${review.total ?? ''}:${review.currency ?? ''}`;
  const appliedCoupon=couponState?.scope===couponScope?couponState.coupon:null;
  const canOrder=acceptsOrders(store);
@@ -209,9 +225,9 @@ export function CartReview({fixedItems=false,onRefreshOffers,policies,api,sessio
  const cashConfirmed=!!confirmationKey&&confirmedCash===confirmationKey;
  const riskBlocked=cashSelected&&(!currentQualification||'failed' in currentQualification||
   (needsCashConfirmation&&!cashConfirmed));
- const checkoutChoice:CheckoutChoice={...baseCheckout,...(needsCashConfirmation&&cashConfirmed?{riskConfirmed:true}:{})};
+ const checkoutChoice:CheckoutChoice={...baseCheckout,...(notes.items.some(item=>'preparationNote' in item)?{items:notes.items}:{}),...(needsCashConfirmation&&cashConfirmed?{riskConfirmed:true}:{})};
  const setInvoiceFooter=useContext(InvoiceFooterContext);
- const checkoutDisabled=!policies.ready||busy||locked||!canCheckout||!review.valid||!canOrder||pickupBlocked||stalePickup||eligibilityBlocked||riskBlocked||destinationReviewBlocks(locationReview,locationKey)||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress));
+ const checkoutDisabled=!policies.ready||busy||locked||!canCheckout||!review.valid||notes.blocked.length>0||!canOrder||pickupBlocked||stalePickup||eligibilityBlocked||riskBlocked||destinationReviewBlocks(locationReview,locationKey)||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress));
  const submitRef=useRef(()=>{});
  submitRef.current=()=>onCheckout(checkoutChoice);
  const submit=useMemo(()=>()=>submitRef.current(),[]);
@@ -243,6 +259,16 @@ export function CartReview({fixedItems=false,onRefreshOffers,policies,api,sessio
     {!fixedItems?<Button compact variant="danger" disabled={busy||locked} onPress={()=>onRemove(line.itemId)}>إزالة العرض من السلة</Button>:null}
    </Stack>:null}
    {fixedItems&&review.errors[line.itemId]==='changed'?<Body role="alert" color="warning">تغيّر العرض منذ إنشاء المسودة. اطلب من المتجر إنشاء مسودة محدثة.</Body>:null}
+   {draft.noteOwner&&review.preparationNoteAllowed.has(line.itemId)?<Field label={`ملاحظة تحضير اختيارية · ${line.expected.title}`}
+    value={noteValues[line.itemId]?.text??''} maxLength={600} disabled={busy||locked}
+    onChangeText={value=>draft.setPreparationNote(line.itemId,value,review.preparationNoteAllowed.get(line.itemId)??'')}/>:null}
+   {notes.blocked.includes(line.itemId)?<Stack gap="xs">
+    <Body role="alert" color="warning">{!review.preparationNoteAllowed.has(line.itemId)?'لم يعد المتجر يسمح بملاحظة هذا الصنف. أزلها للمتابعة.':
+     noteValues[line.itemId]?.identityVersion!==review.preparationNoteAllowed.get(line.itemId)?'تغيّرت هوية الصنف. راجع الملاحظة وأكّدها للصنف الحالي.':'اكتب ملاحظة صالحة لا تتجاوز 300 حرف.'}</Body>
+    {review.preparationNoteAllowed.has(line.itemId)&&noteValues[line.itemId]?.identityVersion!==review.preparationNoteAllowed.get(line.itemId)?
+     <Button compact variant="secondary" disabled={busy||locked} onPress={()=>draft.setPreparationNote(line.itemId,noteValues[line.itemId]?.text??'',review.preparationNoteAllowed.get(line.itemId)??'',true)}>تأكيد الملاحظة للصنف الحالي</Button>:null}
+    <Button compact variant="secondary" disabled={busy||locked} onPress={()=>draft.setPreparationNote(line.itemId,'','')}>إزالة ملاحظة الصنف</Button>
+   </Stack>:null}
   </Stack>)}
   {review.mixed?<Body role="alert" color="danger">اختر عروضًا بعملة واحدة في الطلب.</Body>:null}
   {review.tooMany?<Body role="alert" color="danger">لا يمكن أن يتجاوز الطلب 50 صنفًا.</Body>:null}
