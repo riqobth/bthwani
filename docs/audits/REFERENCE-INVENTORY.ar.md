@@ -2,6 +2,29 @@
 
 مرجع بحثي مؤرخ للمقارنات ومصادرها، وتُحفظ القرارات المعتمدة في [سجل قرارات المنتج](../BTHWANI-PRODUCT-AUDIT.ar.md). لا تمثل الملاحظات حالة قبول حالية. أرقام القضايا أدناه روابط تاريخية للمسؤوليات، وتُراجع حالتها في GitHub عند العمل.
 
+## Domain reference index
+
+ابدأ بتحديد مجال المهمة واستخدم الجدول للوصول إلى الأدلة السابقة. يملك
+[كتالوج العمارة](../ARCHITECTURE.md#reference-driven-adoption) أولويات المراجع
+وشروط تأهيلها. القائمة أدناه نقاط بداية مستمدة من المقارنات السابقة، وليست
+حصرًا لكل المصادر أو موافقة على اعتمادها. افحص الكود والقرارات الحالية، ثم
+راجع المصدر المناسب في العمارة إذا لم تكف الأدلة المتاحة. تجد أسماء التقارير
+الأصلية وطريقة قراءتها في [Historical source access](#historical-source-access).
+
+| المجال | أين تبدأ في هذا الجرد | مرشحون للمقارنة حسب المسؤولية |
+| --- | --- | --- |
+| اكتشاف المتاجر والكتالوج والبحث | [كيو](#q)، [شوالك](#shewalk)، [Samrim](#samrim-and-sambthwani)، قرارات المقارنة | Fleetbase Storefront، Shopify، Medusa |
+| السلة والدفع والطلبات | [توصيل ون](#tawseel-one)، [شوالك](#shewalk)، قرارات المقارنة | Fleetbase Storefront، Shopify، أفكار Samrim |
+| إدارة التاجر ونشر المتجر | [إيلين](#elleen-merchant)، [شوالك](#shewalk)، [دراسة السوق](STORE-DISCOVERY-STRATEGY.ar.md) | Fleetbase Storefront، Shopify، Vondera |
+| المخزون والجرد | قرارات المقارنة، [Samrim وSambthwani](#samrim-and-sambthwani)، متابعة 131–140 | Fleetbase Pallet، ERPNext |
+| التوزيع والكابتن والنقل | [وصلني](#waslny)، [Samrim وSambthwani](#samrim-and-sambthwani)، إعادة المطابقة الختامية | Fleetbase FleetOps، Namma Yatri |
+| المالية والمرتجعات | إعادة المطابقة الختامية، قرارات المقارنة، [التقرير التاريخي](#historical-product-audit) | Fleetbase Ledger، Formance Ledger، Shopify |
+| العروض والاشتراكات | مراجع دراسة الاشتراكات والجوائز، [توصيل ون](#tawseel-one) | Fleetbase Storefront، Kill Bill، Medusa |
+| تجربة المستخدم والذكاء | [التجربة والذكاء](#experience-and-intelligence)، [Samrim](#samrim-and-sambthwani) | Delivery Plus، Enatega، إرشادات التصميم في العمارة |
+
+تحقق من ملاءمة المرشح وحدود الحقوق قبل أي اعتماد. الأدلة العامة للمنافسين
+تصف السلوك الظاهر فقط، وتظل المراجع التاريخية المقيّدة بالأفكار ضمن هذا القيد.
+
 ## إعادة مطابقة الجولة الختامية · 2026-12-28
 
 أُعيد التحقق من رؤوس Fleetbase العامة عند المراجعة، ومقارنتها بالنسخ المعزولة.
