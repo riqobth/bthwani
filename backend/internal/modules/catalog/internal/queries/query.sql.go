@@ -1094,17 +1094,23 @@ func (q *Queries) PublicSmartCollection(ctx context.Context, arg PublicSmartColl
 
 const publicVariableOffers = `-- name: PublicVariableOffers :one
 SELECT catalog.public_variable_offers($1::bigint,$2::bigint,
- $3::text)::jsonb AS result
+ $3::text,$4::text)::jsonb AS result
 `
 
 type PublicVariableOffersParams struct {
 	TargetStore int64
 	AfterID     int64
 	Code        pgtype.Text
+	Query       pgtype.Text
 }
 
 func (q *Queries) PublicVariableOffers(ctx context.Context, arg PublicVariableOffersParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, publicVariableOffers, arg.TargetStore, arg.AfterID, arg.Code)
+	row := q.db.QueryRow(ctx, publicVariableOffers,
+		arg.TargetStore,
+		arg.AfterID,
+		arg.Code,
+		arg.Query,
+	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

@@ -1,3 +1,5 @@
+import {useMeasuredStoreSearch} from './useMeasuredStoreSearch';
+import {StoreMeasuredSearchResults} from './StoreMeasuredSearchResults';
 import {AllergenDisclosure,AllergenReadStatus,useOfferAllergens} from './OfferAllergens';
 import {ProductReportButton} from '../support/ProductReportButton';
 import type {useStorePolicyReview} from '../checkout/StorePolicyReview';
@@ -214,6 +216,7 @@ function StoreExperienceContent({contact,retryContact,policies,sharedId,sharedCa
  const [searchFailed,setSearchFailed]=useState<{storeId:number;query:string}|null>(null);
  const [searchRetry,setSearchRetry]=useState(0);
  const normalizedQuery=query.trim();
+ const measuredSearch=useMeasuredStoreSearch(api,store.id,normalizedQuery);
  // biome-ignore lint/correctness/useExhaustiveDependencies: searchRetry explicitly repeats the failed read.
  useEffect(()=>{
   let live=true;
@@ -249,6 +252,7 @@ function StoreExperienceContent({contact,retryContact,policies,sharedId,sharedCa
    setInspectedId(null);setSearchOpen(false);setMeasuredComplement(value.offer.itemId);
   }
  }
+ const measuredSearchResults=<StoreMeasuredSearchResults search={measuredSearch} onSelect={offer=>selectComplement({kind:'measured',offer})}/>;
  const renderInquiry=(id:number,title:string)=><StoreInquiry key={id} client={api} session={session} storeId={store.id}
   itemId={id} itemTitle={title} onSignIn={()=>router.push({pathname:'/',params:{account:'1'}})}/>;
  const measuredOffers=<MeasuredOffers key={`${String(scope)}:${store.id}`} scope={scope} renderInquiry={renderInquiry} onComplement={selectComplement} policies={policies} api={api} store={store} initialCode={initialQuery} initialItem={initialMeasuredItem} renderOfferAlert={itemId=><OfferAlertControl key={`${String(scope)}:${itemId}`} client={api} session={session} scope={scope} storeId={store.id} itemId={itemId}/>} busy={busy||locked} canCheckout={canCheckout} signedIn={signedIn} onSubmit={onMeasuredCheckout} onRecover={onMeasuredRecovery}/>;
@@ -364,7 +368,7 @@ function StoreExperienceContent({contact,retryContact,policies,sharedId,sharedCa
      }}>خيارات العرض</Button>
     </Row>
     {query?<Row gap="sm" alignItems="center" flexWrap="wrap">
-     <Body role="status" color="muted">{currentSearch?`النتائج ${results.count} من ${offers.length}`:'البحث في المنتجات'}</Body>
+     <Body role="status" color="muted">{currentSearch&&measuredSearch.current&&!measuredSearch.current.loading&&!measuredSearch.current.failed?`النتائج المعروضة ${results.count+measuredSearch.current.rows.length}`:'البحث في المنتجات'}</Body>
      <Button variant="ghost" onPress={()=>setSearchOpen(true)}>تعديل البحث</Button>
      <Button variant="ghost" onPress={()=>search('')}>مسح بحث المنتجات</Button>
     </Row>:null}
@@ -402,9 +406,10 @@ function StoreExperienceContent({contact,retryContact,policies,sharedId,sharedCa
      normalizedQuery&&failedSearch?<Stack background="surface" radius="card" padding="lg">
      <Body role="alert" color="warning">تعذر البحث حاليًا.</Body>
      <Button variant="secondary" onPress={retrySearch}>إعادة البحث</Button>
-    </Stack>:normalizedQuery&&!currentSearch?<Body role="status" color="muted">جارٍ البحث…</Body>:!results.count&&!collectionRead.measured.length?<Stack background="surface" radius="card" padding="lg">
+    </Stack>:normalizedQuery&&!currentSearch?<Body role="status" color="muted">جارٍ البحث…</Body>:!results.count&&!collectionRead.measured.length&&(!normalizedQuery||measuredSearch.current?.failed===false&&!measuredSearch.current.loading&&!measuredSearch.current.rows.length)?<Stack background="surface" radius="card" padding="lg">
      <Body role="status" color="muted">{collection==='favorites'?'لا توجد منتجات مفضلة متاحة في هذا المتجر.':collection==='popular'?'لا توجد منتجات متاحة لها طلبات مكتملة خلال آخر 30 يومًا.':collection==='newest'?'لا توجد منتجات جديدة متاحة حاليًا.':collection==='discounted'?'لا توجد منتجات مخفضة حاليًا في هذا المتجر.':offers.length?'لا توجد منتجات مطابقة للبحث.':'لا توجد منتجات متاحة حاليًا.'}</Body>
     </Stack>:null}
+    {normalizedQuery&&collection==='all'?measuredSearchResults:null}
     {collectionRead.measured.length?<Stack testID="smart-measured-collection" gap="sm">
      <Body emphasis="strong">عروض بالقياس</Body>
      {collectionRead.measured.map(offer=><Stack key={offer.itemId} gap="xs">
@@ -513,7 +518,8 @@ function StoreExperienceContent({contact,retryContact,policies,sharedId,sharedCa
     <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={closeProductDialog}/>
     <SafeAreaView edges={detailSheet?['bottom']:[]} testID={searchOpen?'store-product-search':'store-offer-details'} style={{width:'100%',maxWidth:520,maxHeight:'90%',overflow:'hidden',
      backgroundColor:theme.surface,borderRadius:detailSheet?radii.none:radii.card,borderTopLeftRadius:radii.card,borderTopRightRadius:radii.card}}>
-     {searchOpen?<StoreProductSearch api={api} query={query} rows={currentSearch?.rows} failed={failedSearch}
+     {searchOpen?<StoreProductSearch api={api} query={query} rows={currentSearch?.rows} failed={failedSearch} measuredResults={measuredSearchResults}
+      noMatches={!!measuredSearch.current&&!measuredSearch.current.loading&&!measuredSearch.current.failed&&!measuredSearch.current.rows.length}
       onChange={value=>{search(value);setCategoryId(null)}} onRetry={retrySearch} onClose={closeProductDialog}
       onSelect={offer=>{setSearchOpen(false);setFromSearch(true);setFailedModalImage(undefined);setImageExpanded(false);setOptionsMode(!!offer.hasOptions);setInspectedId(offer.id)}}/>:inspectedOffer?<>
      <Row alignItems="center" justifyContent="space-between" gap="sm" padding="md" borderTopWidth={0}>

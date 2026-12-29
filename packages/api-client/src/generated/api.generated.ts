@@ -49021,6 +49021,7 @@ export interface operations {
             query: {
                 after: number;
                 gtin?: string;
+                q?: string;
             };
             header?: never;
             path: {

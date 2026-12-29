@@ -26,6 +26,19 @@ BEGIN
     snapshot->>'availableBase' IS DISTINCT FROM '10000' THEN
   RAISE EXCEPTION 'Direct measured offer missing or incorrect: %',snapshot;
  END IF;
+ -- Store search uses the same published measured offer, with normalized category
+ -- and title matching, intersected barcode and a stable ID cursor.
+ IF catalog.public_variable_offers(902002,0,NULL,'Synthetic measured') IS DISTINCT FROM jsonb_build_array(snapshot)
+  OR catalog.public_variable_offers(902002,0,NULL,'غ') IS DISTINCT FROM jsonb_build_array(snapshot)
+  OR catalog.public_variable_offers(902002,0,NULL,'04006381333948') IS DISTINCT FROM jsonb_build_array(snapshot)
+  OR catalog.public_variable_offers(902002,0,NULL,'4006381333948') IS DISTINCT FROM jsonb_build_array(snapshot)
+  OR catalog.public_variable_offers(902002,0,NULL,'تصنيف قياس') IS DISTINCT FROM jsonb_build_array(snapshot)
+  OR catalog.public_variable_offers(902002,0,NULL,'unmatched title') IS DISTINCT FROM '[]'::jsonb
+  OR catalog.public_variable_offers(902002,item,NULL,'Synthetic') IS DISTINCT FROM '[]'::jsonb
+  OR catalog.public_variable_offers(902002,0,'04006381333948','Synthetic') IS DISTINCT FROM jsonb_build_array(snapshot)
+  OR catalog.public_variable_offers(902003,0,NULL,'Synthetic') IS DISTINCT FROM '[]'::jsonb THEN
+  RAISE EXCEPTION 'Measured Store search did not preserve visibility, filtering or cursor';
+ END IF;
  -- A product inquiry preserves the measured offer's title without a price.
  alert:=commerce.send_inquiry('00000000-0000-4000-8000-000000902001',902002,NULL,false,
   '00000000-0000-4000-8000-000000907005','Measured question',item);

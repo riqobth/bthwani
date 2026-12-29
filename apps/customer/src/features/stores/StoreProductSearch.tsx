@@ -1,5 +1,5 @@
 import {ProductThumbnail,useSearchProductImages} from '../discovery/products/SearchProductImages';
-import {useState} from 'react';
+import {useState,type ReactNode} from 'react';
 import {Pressable,ScrollView} from 'react-native';
 import {formatMoney,type Offer,type productClient} from '@bthwani/api-client';
 import {Body,Button,Field,Row,SectionTitle,Stack} from '@bthwani/ui/components';
@@ -7,9 +7,9 @@ import {useDesignTheme} from '@bthwani/ui/theme';
 import {radii,spacing} from '@bthwani/design-system';
 
 type Props={api:ReturnType<typeof productClient>;query:string;rows?:Offer[];failed:boolean;onChange:(value:string)=>void;
- onRetry:()=>void;onClose:()=>void;onSelect:(offer:Offer)=>void};
+ onRetry:()=>void;onClose:()=>void;onSelect:(offer:Offer)=>void;measuredResults:ReactNode;noMatches:boolean};
 
-export function StoreProductSearch({api,query,rows,failed,onChange,onRetry,onClose,onSelect}:Props){
+export function StoreProductSearch({api,query,rows,failed,onChange,onRetry,onClose,onSelect,measuredResults,noMatches}:Props){
  const theme=useDesignTheme();
  const [limit,setLimit]=useState(24);
  const images=useSearchProductImages(api,failed?[]:(rows??[]).slice(0,limit));
@@ -28,7 +28,7 @@ export function StoreProductSearch({api,query,rows,failed,onChange,onRetry,onClo
       failed?<Stack gap="xs"><Body role="alert" color="warning">تعذر البحث حاليًا.</Body>
        <Button variant="secondary" onPress={onRetry}>إعادة البحث</Button></Stack>:
       !rows?<Body role="status" color="muted">جارٍ البحث…</Body>:
-      rows.length===0?<Body role="status" color="muted">لا توجد منتجات مطابقة للبحث.</Body>:
+      rows.length===0?(noMatches?<Body role="status" color="muted">لا توجد منتجات مطابقة للبحث.</Body>:null):
       <Stack gap="xs">
        <Body role="status" color="muted">النتائج {rows.length}</Body>
        {rows.slice(0,limit).map(offer=><Pressable key={offer.id} accessibilityRole="button" accessibilityLabel={`عرض ${offer.title}`}
@@ -43,6 +43,7 @@ export function StoreProductSearch({api,query,rows,failed,onChange,onRetry,onClo
        </Pressable>)}
        {rows.length>limit?<Button variant="secondary" onPress={()=>setLimit(value=>value+24)}>عرض المزيد من النتائج</Button>:null}
       </Stack>}
+     {query.trim()?measuredResults:null}
     </ScrollView>
  </>;
 }

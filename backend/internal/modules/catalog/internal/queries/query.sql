@@ -167,7 +167,7 @@ SELECT catalog.basket_review(sqlc.arg(source_store)::bigint,sqlc.arg(wanted)::bi
 
 -- name: PublicVariableOffers :one
 SELECT catalog.public_variable_offers(sqlc.arg(target_store)::bigint,sqlc.arg(after_id)::bigint,
- sqlc.narg(code)::text)::jsonb AS result;
+ sqlc.narg(code)::text,sqlc.narg(query)::text)::jsonb AS result;
 
 -- name: OwnerVariableOffers :one
 SELECT catalog.owner_variable_offers(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
