@@ -5,6 +5,164 @@
     "version": "0.2.0"
   },
   "paths": {
+      "/me/order-delivery-tracking/{id}": {
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "get": {
+          "operationId": "GetCustomerDeliveryTracking",
+          "responses": {
+            "200": {
+              "description": "Current delivery tracking information",
+              "headers": {
+                "Cache-Control": {
+                  "schema": {
+                    "type": "string",
+                    "enum": [
+                      "no-store"
+                    ]
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/DeliveryTrackingState"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Request unavailable"
+            },
+            "401": {
+              "description": "Request unavailable"
+            },
+            "404": {
+              "description": "Request unavailable"
+            },
+            "409": {
+              "description": "Request unavailable"
+            },
+            "503": {
+              "description": "Request unavailable"
+            }
+          }
+        },
+        "put": {
+          "operationId": "ChangeCustomerDeliveryTracking",
+          "responses": {
+            "200": {
+              "description": "Current delivery tracking information",
+              "headers": {
+                "Cache-Control": {
+                  "schema": {
+                    "type": "string",
+                    "enum": [
+                      "no-store"
+                    ]
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/DeliveryTrackingState"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Request unavailable"
+            },
+            "401": {
+              "description": "Request unavailable"
+            },
+            "404": {
+              "description": "Request unavailable"
+            },
+            "409": {
+              "description": "Request unavailable"
+            },
+            "503": {
+              "description": "Request unavailable"
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeDeliveryTracking"
+                }
+              }
+            }
+          }
+        }
+      },
+      "/public/delivery-tracking": {
+        "post": {
+          "operationId": "ReadPublicDeliveryTracking",
+          "responses": {
+            "200": {
+              "description": "Current delivery tracking information",
+              "headers": {
+                "Cache-Control": {
+                  "schema": {
+                    "type": "string",
+                    "enum": [
+                      "no-store"
+                    ]
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PublicDeliveryTracking"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Request unavailable"
+            },
+            "401": {
+              "description": "Request unavailable"
+            },
+            "404": {
+              "description": "Request unavailable"
+            },
+            "409": {
+              "description": "Request unavailable"
+            },
+            "503": {
+              "description": "Request unavailable"
+            }
+          },
+          "security": [],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicDeliveryTrackingInput"
+                }
+              }
+            }
+          }
+        }
+      },
     "/captain/orders/{id}/safety/custody-return": {
       "parameters": [
         {
@@ -76616,6 +76774,97 @@
   },
   "components": {
     "schemas": {
+        "DeliveryTrackingState": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "expiresAt",
+            "active"
+          ],
+          "properties": {
+            "version": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "expiresAt": {
+              "type": "string",
+              "format": "date-time",
+              "nullable": true
+            },
+            "active": {
+              "type": "boolean"
+            }
+          }
+        },
+        "ChangeDeliveryTracking": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "expectedVersion",
+            "action"
+          ],
+          "properties": {
+            "expectedVersion": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "create",
+                "revoke"
+              ]
+            },
+            "token": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
+            }
+          }
+        },
+        "PublicDeliveryTrackingInput": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "token"
+          ],
+          "properties": {
+            "token": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
+            }
+          }
+        },
+        "PublicDeliveryTracking": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "stage",
+            "expiresAt"
+          ],
+          "properties": {
+            "stage": {
+              "type": "string",
+              "enum": [
+                "assigned",
+                "in_transit",
+                "delivered"
+              ]
+            },
+            "expiresAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
       "StoreCustodyReturnReceipt": {
         "type": "object",
         "additionalProperties": false,

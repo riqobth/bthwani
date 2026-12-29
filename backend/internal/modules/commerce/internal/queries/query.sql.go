@@ -123,6 +123,30 @@ func (q *Queries) CancelStoreDraftOrder(ctx context.Context, arg CancelStoreDraf
 	return result, err
 }
 
+const changeCustomerDeliveryTracking = `-- name: ChangeCustomerDeliveryTracking :one
+SELECT commerce.change_delivery_tracking($1::uuid,$2::bigint,
+ $3::bigint,$4::text)::jsonb
+`
+
+type ChangeCustomerDeliveryTrackingParams struct {
+	Subject  pgtype.UUID
+	Target   int64
+	Expected int64
+	Hash     pgtype.Text
+}
+
+func (q *Queries) ChangeCustomerDeliveryTracking(ctx context.Context, arg ChangeCustomerDeliveryTrackingParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, changeCustomerDeliveryTracking,
+		arg.Subject,
+		arg.Target,
+		arg.Expected,
+		arg.Hash,
+	)
+	var column_1 []byte
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const closeCheckoutAttempt = `-- name: CloseCheckoutAttempt :one
 SELECT commerce.close_checkout_attempt($1::uuid, $2::uuid)::bigint AS result
 `
@@ -423,6 +447,22 @@ func (q *Queries) DecideOrderItemRemoval(ctx context.Context, arg DecideOrderIte
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
+}
+
+const getCustomerDeliveryTracking = `-- name: GetCustomerDeliveryTracking :one
+SELECT commerce.read_delivery_tracking($1::uuid,$2::bigint)::jsonb
+`
+
+type GetCustomerDeliveryTrackingParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) GetCustomerDeliveryTracking(ctx context.Context, arg GetCustomerDeliveryTrackingParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getCustomerDeliveryTracking, arg.Subject, arg.Target)
+	var column_1 []byte
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const getCustomerOrderRequestID = `-- name: GetCustomerOrderRequestID :one
@@ -1273,6 +1313,17 @@ func (q *Queries) ReadOrderVisual(ctx context.Context, arg ReadOrderVisualParams
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
+}
+
+const readPublicDeliveryTracking = `-- name: ReadPublicDeliveryTracking :one
+SELECT commerce.public_delivery_tracking($1::text)::jsonb
+`
+
+func (q *Queries) ReadPublicDeliveryTracking(ctx context.Context, hash string) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readPublicDeliveryTracking, hash)
+	var column_1 []byte
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const readStoreCustodyReturn = `-- name: ReadStoreCustodyReturn :one

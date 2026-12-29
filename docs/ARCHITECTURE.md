@@ -1026,3 +1026,18 @@ existing orders and their normal authorization. Public availability reflects
 the suspension while the Store's own settings remain independent. Publication,
 account admission and financial records remain unchanged. Safety holds and
 Support escalation require separate controls.
+
+### Store delivery tracking links
+
+Commerce owns the purchaser's versioned creation, replacement and revocation
+of a Store delivery status link. Fulfillment supplies the current delivery
+stage. The public projection contains only that stage and the link expiry.
+It excludes location, addresses, proof, account and financial data. A safety
+hold suppresses public access.
+
+The client generates a random bearer token and shares it in a URL fragment.
+The API accepts it in a request body and stores only its SHA-256 fingerprint.
+Commerce retains fingerprints to prevent reuse after replacement or revocation.
+Links expire after one hour. Order locks serialize changes with public reads,
+and a version check protects concurrent changes. Retrying the same creation or
+revocation returns its recorded state while the matching version remains current.

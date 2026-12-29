@@ -189,6 +189,7 @@ def main():
             runpy.run_path(str(ROOT / "tools/verify-store-business-contact-races.py"))["verify"](sql, "stores")
             runpy.run_path(str(ROOT / "tools/verify-store-preparation-estimate-races.py"))["verify"](sql, "stores")
             runpy.run_path(str(ROOT / "tools/verify-store-suspension-races.py"))["verify"](sql, "stores")
+            runpy.run_path(str(ROOT / "tools/verify-delivery-tracking-races.py"))["verify"](sql, "stores")
             runpy.run_path(str(ROOT / "tools/verify-order-safety-races.py"))["verify"](sql, "stores")
             if sql("SELECT count(*) FROM catalog.offer_publications WHERE item_id=990001;") != "0" or sql(
                 "SELECT first_public_at IS NULL FROM catalog.offer_publications WHERE item_id=990002;") != "t":
@@ -435,6 +436,7 @@ def main():
             sql((ROOT / "backend/internal/modules/finance/testdata/order_item_removal_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/effective_item_refund_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/promotions/testdata/order_item_removal_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/delivery_tracking_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/order_attention_verify.sql").read_text(), "refund_check")
             attention_fixture = (ROOT / "backend/internal/modules/notifications/testdata/order_attention_verify.sql").read_text()
             sql(attention_fixture, "refund_check")

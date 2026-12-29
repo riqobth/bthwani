@@ -15,6 +15,7 @@ import {CustomerCaptainTip} from '../finance/CustomerCaptainTip';
 import {OrderConversation} from '@bthwani/ui/order-conversation';
 import {CustomerArrivalNotice} from '@bthwani/ui/delivery-arrival';
 import {LiveDeliveryLocation} from './LiveDeliveryLocation';
+import {DeliveryTrackingShare} from './DeliveryTrackingShare';
 import {shareOrderReceipt} from './share-order-receipt';
 import {InspectedRefundReadback} from '@bthwani/ui/inspected-refund';
 import {localSimulation} from '@bthwani/ui/local-simulation';
@@ -106,6 +107,8 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,book}:{raw
      {reader.scope?<ReorderButton order={entry} client={reader.client} scope={reader.scope} book={book} busy={busy}/>:null}
      {entry.status==='ready'&&['authorized','picked_up'].includes(entry.deliveryStatus??'')?
       <LiveDeliveryLocation client={reader.client} session={reader.session} id={entry.id}/>:null}
+     {reader.scope&&entry.handoverMethod==='delivery'?
+      <DeliveryTrackingShare key={reader.scope+':tracking:'+entry.id} client={reader.client} session={reader.session} id={entry.id} disabled={busy} canCreate={entry.status==='ready'&&['authorized','picked_up'].includes(entry.deliveryStatus??'')}/>:null}
      <OrderConversation client={reader.client} session={reader.session} orderId={entry.id}
       canSend={['pending','accepted','ready'].includes(entry.status)}/>
      <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{supportOrder:String(entry.id)}})}>التواصل مع دعم الطلب</Button>

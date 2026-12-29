@@ -1,3 +1,5 @@
+import {deliveryTrackingOperations} from './domains/commerce/delivery-tracking';
+export type {DeliveryTrackingState,ChangeDeliveryTracking,PublicDeliveryTracking} from './domains/commerce/delivery-tracking';
 import {storeCustodyReturnOperations} from './domains/commerce/store-custody-return';
 export type {StoreCustodyReturn,StoreCustodyReturnReceipt,StoreCustodyReturnCommand} from './domains/commerce/store-custody-return';
 import {orderSafetyOperations} from './domains/commerce/order-safety';
@@ -220,6 +222,7 @@ export function productClient(
     ...reorderNotificationOperations(context),
     ...storeOfferMarketingOperations(context),
     ...liveLocationOperations(context),
+    ...deliveryTrackingOperations(context),
     ...deliveryArrivalOperations(context),
     ...logisticsOperations(context),
     ...parcelPolicyOperations(context),

@@ -402,3 +402,13 @@ SELECT fulfillment.read_store_custody_return(sqlc.arg(subject)::uuid,sqlc.arg(ta
 SELECT fulfillment.command_store_custody_return(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
  sqlc.narg(target_store)::bigint,sqlc.arg(expected)::bigint,sqlc.arg(request_key)::uuid,
  sqlc.arg(action)::text,sqlc.arg(reason)::text)::jsonb AS result;
+
+-- name: GetCustomerDeliveryTracking :one
+SELECT commerce.read_delivery_tracking(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb;
+
+-- name: ChangeCustomerDeliveryTracking :one
+SELECT commerce.change_delivery_tracking(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(expected)::bigint,sqlc.narg(hash)::text)::jsonb;
+
+-- name: ReadPublicDeliveryTracking :one
+SELECT commerce.public_delivery_tracking(sqlc.arg(hash)::text)::jsonb;

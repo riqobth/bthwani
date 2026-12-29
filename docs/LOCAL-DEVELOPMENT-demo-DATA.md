@@ -149,3 +149,10 @@ The [custody browser verification](../tools/verify-custody-return-browser.cjs)
 uses the same environment variables as the safety browser verification above.
 It requests and confirms the return, including lost-response recovery. Start
 with a fresh isolated profile to repeat the complete journey.
+
+Use `./dev live up all --profile tracking-test --delivery-tracking-demo` in
+an isolated profile to prepare an authorized synthetic Store delivery. The
+Customer can create, replace, share and revoke its status link from the order
+receipt. The recipient sees the delivery stage and expiry only. Replay preserves
+the order and any subsequent sharing or custody decisions. Reset the isolated
+profile to recreate the initial scenario.
