@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -12,15 +13,23 @@ import (
 )
 
 // storeSearchMetadata is shared by the public API and initial Customer Web HTML.
-func storeSearchMetadata(id int64, name string, indexable bool) httpapi.StoreSearchMetadata {
+func storeSearchMetadata(id int64, name, about string, indexable bool) httpapi.StoreSearchMetadata {
 	robots := httpapi.Noindexfollow
 	if indexable {
 		robots = httpapi.Indexfollow
 	}
+	description := strings.Join(strings.Fields(about), " ")
+	if description == "" {
+		description = "تعرّف على " + name + " على بثواني."
+	}
+	runes := []rune(description)
+	if len(runes) > 160 {
+		description = strings.TrimSpace(string(runes[:160]))
+	}
 	return httpapi.StoreSearchMetadata{
 		Path:        "/store/" + strconv.FormatInt(id, 10),
 		Title:       name + " | بثواني",
-		Description: "تصفح منتجات وعروض " + name + " على بثواني.",
+		Description: description,
 		Robots:      robots, SiteName: "بثواني",
 	}
 }

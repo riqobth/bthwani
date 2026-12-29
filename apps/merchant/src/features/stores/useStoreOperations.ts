@@ -176,7 +176,8 @@ export function useStoreOperations({
    }
    if (availabilityResult.status === 'fulfilled') setVerifiedAvailability(availabilityResult.value);
    else invalidateAvailability();
-   if ((nextSection === 'details' ? profileResult : availabilityResult).status === 'rejected') {
+   if ((nextSection === 'details' || nextSection === 'pages' || nextSection === 'appearance'
+     ? profileResult : availabilityResult).status === 'rejected') {
     setError('تعذّر تحديث حالة استقبال الطلبات. أعد المحاولة.');
     return false;
    }

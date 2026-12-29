@@ -17,6 +17,7 @@ import { View } from 'react-native';
 import { FinancePanel } from '../agreements/FinancePanel';
 import { StoreAgreementReadiness } from '../agreements/StoreAgreementReadiness';
 import { StorePublicationStatus } from '../stores/publication/StorePublicationStatus';
+import { StoreSearchReadiness } from '../stores/publication/StoreSearchReadiness';
 import { StoreSubscriptionBillingPanel } from '../agreements/StoreSubscriptionBillingPanel';
 import { StoreDeliveryFundingPanel } from '../agreements/StoreDeliveryFundingPanel';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
@@ -147,6 +148,15 @@ export function MerchantWorkspaceSections({
  const scope = client.context(session);
  const {availability, availabilityVerified, pendingAvailability} = availabilityOps;
  const {orders} = orderOps;
+ async function openOverviewSettings(next:StoreSettingsSection) {
+  const refreshed=await onRefreshIntake(next);
+  if(refreshed&&rawSectionIsOverview()){
+   onChangeSettingsSection(next);
+   onSetSection('store');
+   return true;
+  }
+  return false;
+ }
  return (
   <>
    {workspaceIncomplete ? (
@@ -158,7 +168,7 @@ export function MerchantWorkspaceSections({
     </Banner>
    ) : null}
    {section === 'overview' && profile?.stage === 'published' ? (
-    <StorePublicationStatus
+    <><StorePublicationStatus
      client={client}
      session={session}
      storeId={selected.id}
@@ -168,14 +178,10 @@ export function MerchantWorkspaceSections({
       void onLoadAgreements();
      }}
      onOpenSettings={()=>{
-      void onRefreshIntake('details').then(refreshed=>{
-       if(refreshed&&rawSectionIsOverview()){
-        onChangeSettingsSection('details');
-        onSetSection('store');
-       }
-      });
+      void openOverviewSettings('details');
      }}
-    />
+    /><StoreSearchReadiness key={selected.id} client={client} storeId={selected.id}
+      onRepair={next=>{void openOverviewSettings(next)}}/></>
    ) : null}
    {section === 'overview' ? (
     <MerchantOverview
@@ -189,15 +195,7 @@ export function MerchantWorkspaceSections({
      onRefreshSummary={orderSummary.refresh}
      onOpenCatalog={onOpenCatalog}
      onCatalogDenied={onClearCatalogAccess}
-     onSettings={async next => {
-      const refreshed = await onRefreshIntake(next);
-      if (refreshed && rawSectionIsOverview()) {
-       onChangeSettingsSection(next);
-       onSetSection('store');
-       return true;
-      }
-      return false;
-     }}
+     onSettings={openOverviewSettings}
      busy={busy}
      onOrders={() => {
       onSetSection('orders');

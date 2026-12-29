@@ -226,3 +226,12 @@ Store Management with a reason. The Merchant can withdraw the public point
 and any pending proposal immediately. A later point requires Operator approval.
 Replaying setup preserves subsequent edits and decisions. Reset the development
 profile to repeat the initial scenario.
+
+### Store search readiness
+
+Run `./dev live up merchant --store-search-demo` to publish a synthetic bilingual
+About page for the bakery if it has no previous About decision. The Merchant
+overview shows the current search metadata, language coverage, published images
+and indexing preference, with links to their settings. Replaying setup preserves
+subsequent edits and withdrawals. Reset the development profile to repeat the
+initial scenario.

@@ -224,7 +224,7 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 	}
 	pickups = &rows
 
-	metadata := storeSearchMetadata(v.ID, v.Name, v.Indexable)
+	metadata := storeSearchMetadata(v.ID, v.Name, v.AboutAr, v.Indexable)
 	httpapi.WriteJSON(w, 200, httpapi.PublishedStore{
 		DiscoveryLocation:       location,
 		PublishedAt:             publishedAt,

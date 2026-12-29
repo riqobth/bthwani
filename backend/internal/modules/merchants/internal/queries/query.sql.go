@@ -311,6 +311,8 @@ CASE WHEN $2::boolean THEN
  coalesce(to_char(merchants.next_store_opening(store.id, statement_timestamp()) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '')
  ELSE '' END::text AS next_opening_at,
 EXISTS(SELECT FROM merchants.search_indexable_stores indexed WHERE indexed.id=store.id) AS indexable,
+coalesce((SELECT page->>'arabic' FROM jsonb_array_elements(content.store_pages(NULL::uuid,store.id,true)) page
+ WHERE page->>'kind'='about'),'')::text AS about_ar,
 discovery.store_rating(store.id)::text AS rating_json,store.category_id,dates.published_at,location.latitude,location.longitude
 FROM merchants.published_stores store JOIN merchants.public_store_publication_dates dates ON dates.id=store.id
 LEFT JOIN merchants.public_store_discovery_locations location ON location.id=store.id WHERE store.id = $1
@@ -340,6 +342,7 @@ type GetPublishedStoreRow struct {
 	PlatformDeliveryEnabled bool
 	NextOpeningAt           string
 	Indexable               bool
+	AboutAr                 string
 	RatingJson              string
 	CategoryID              pgtype.Int8
 	PublishedAt             pgtype.Timestamptz
@@ -369,6 +372,7 @@ func (q *Queries) GetPublishedStore(ctx context.Context, arg GetPublishedStorePa
 		&i.PlatformDeliveryEnabled,
 		&i.NextOpeningAt,
 		&i.Indexable,
+		&i.AboutAr,
 		&i.RatingJson,
 		&i.CategoryID,
 		&i.PublishedAt,
