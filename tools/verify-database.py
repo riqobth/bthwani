@@ -411,6 +411,7 @@ def main():
             sql((ROOT / "backend/internal/modules/commerce/testdata/checkout_saleable_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/checkout_campaign_source_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/merchants/testdata/store_visibility_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/catalog/testdata/offer_purchase_limit_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/public_store_offers_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/discovery/testdata/shopping_lists_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/notifications/testdata/offer_alerts_verify.sql").read_text(), "refund_check")
@@ -1557,6 +1558,44 @@ def main():
             sql("DELETE FROM discovery.shopping_lists WHERE customer_id=902001;", "refund_check")
 
             sql((ROOT / "backend/internal/modules/catalog/testdata/discovery_measured_offers_verify.sql").read_text(), "refund_check")
+            # Limit edits and checkout serialize on the same offer row in either order.
+            sql("CREATE DATABASE purchase_limit_race TEMPLATE refund_check;")
+            sql("INSERT INTO identity.identity_links(provider_subject,person_id) VALUES "
+                "('00000000-0000-4000-8000-000000902002',902002); "
+                "INSERT INTO identity.store_access_grants(person_id,store_id) VALUES(902002,902002);",
+                "purchase_limit_race")
+            owner = "'00000000-0000-4000-8000-000000902002'"
+            buyer = "'00000000-0000-4000-8000-000000902001'"
+            def change_limit(value):
+                return (f"SELECT catalog.set_offer_purchase_limit({owner},902002,902002,"
+                        f"(SELECT revision FROM catalog.store_items WHERE id=902002),{value});")
+            def place_order(key):
+                return (f"SELECT commerce.create_order_on_stock_typed({buyer},902002,"
+                        f"'{key}',ARRAY[902002::bigint],ARRAY[2],NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL);")
+            def while_locked(first, second, name):
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    writer = pool.submit(sql, f"BEGIN; SET LOCAL application_name='{name}'; "
+                                         f"{first} SELECT pg_sleep(1.5); COMMIT;", "purchase_limit_race")
+                    deadline = time.monotonic() + 10
+                    while sql(f"SELECT EXISTS(SELECT FROM pg_stat_activity WHERE application_name='{name}' "
+                              "AND wait_event='PgSleep');", "purchase_limit_race") != "t":
+                        if writer.done():
+                            writer.result()
+                            raise RuntimeError("Purchase limit writer did not retain its lock")
+                        if time.monotonic() >= deadline:
+                            raise RuntimeError("Purchase limit writer did not acquire its lock")
+                        time.sleep(0.02)
+                    result = sql("SET lock_timeout='5s'; " + second, "purchase_limit_race")
+                    writer.result()
+                    return result
+            if while_locked(change_limit(1), place_order("00000000-0000-4000-8000-000000982101"),
+                            "bthwani-limit-first") != "-7":
+                raise RuntimeError("Checkout ignored the committed purchase limit")
+            sql(change_limit(2), "purchase_limit_race")
+            if while_locked(place_order("00000000-0000-4000-8000-000000982102"), change_limit(1),
+                            "bthwani-checkout-first") != "-1":
+                raise RuntimeError("Concurrent limit edit ignored the checkout revision")
+
             # Two customers compete for three eligible units; seven expired units
             # must never satisfy either reservation.
             barrier = Barrier(2)

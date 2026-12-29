@@ -8020,6 +8020,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/items/{itemId}/purchase-limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOfferPurchaseLimit"];
+        put: operations["SetOfferPurchaseLimit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8645,6 +8661,8 @@ export interface components {
             centralPickup: boolean;
             /** @description Pickup locations currently selectable for this offer. */
             pickupBranchIds: string[];
+            /** Format: int32 */
+            purchaseLimit?: number;
         };
         OrderItemInput: {
             /** Format: int64 */
@@ -12738,6 +12756,8 @@ export interface components {
             centralPickup: boolean;
             /** @description Pickup locations currently selectable for this offer. */
             pickupBranchIds: string[];
+            /** Format: int32 */
+            purchaseLimit?: number;
         };
         OwnerVariableOffer: {
             /** Format: int64 */
@@ -15113,6 +15133,21 @@ export interface components {
             openNow: boolean;
             location: components["schemas"]["StoreDiscoveryPoint"] | null;
             serviceAreaIds: number[];
+        };
+        OfferPurchaseLimit: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            /** Format: int32 */
+            limit: number | null;
+            revision: string;
+            unit: string;
+        };
+        OfferPurchaseLimitInput: {
+            /** Format: int32 */
+            limit: number | null;
+            revision: string;
         };
     };
     responses: never;
@@ -56904,6 +56939,164 @@ export interface operations {
             503: {
                 headers: {
                     "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetOfferPurchaseLimit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized Store offer purchase limit */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferPurchaseLimit"];
+                };
+            };
+            /** @description Request failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request failed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request failed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request failed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    SetOfferPurchaseLimit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferPurchaseLimitInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized Store offer purchase limit */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferPurchaseLimit"];
+                };
+            };
+            /** @description Request failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request failed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request failed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request failed */
+            503: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {

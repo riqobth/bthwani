@@ -26,14 +26,14 @@ export function offerDisplayTitle(item:Pick<Offer,'title'|'unit'>){
 }
 
 type OfferCardProps={
- imageUri?:string;item:Pick<Offer,'id'|'storeId'|'title'|'unit'|'priceMinor'|'currency'|'comparisonPrice'>;line:{raw:string;expected:{title:string;unit:string;priceMinor:number;currency:string}}|undefined;issue:'missing'|'changed'|'quantity'|undefined;busy:boolean;
+ imageUri?:string;item:Pick<Offer,'id'|'storeId'|'title'|'unit'|'priceMinor'|'currency'|'comparisonPrice'|'purchaseLimit'>;line:{raw:string;expected:{title:string;unit:string;priceMinor:number;currency:string}}|undefined;issue:'missing'|'changed'|'quantity'|undefined;busy:boolean;
  locked:boolean;limitReached:boolean;onChange:(delta:number)=>void;onEdit:(raw:string)=>void;onReview:()=>void;onRemove:()=>void;onInspect:()=>void;
  favorite?:boolean;favoriteBusy?:boolean;onFavorite?:()=>void;onOptions?:()=>void;storefront?:boolean;single?:boolean;
 };
 export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onChange,onEdit,onReview,onRemove,onInspect,favorite,favoriteBusy,onFavorite,onOptions,storefront=false,single=false}:OfferCardProps){
  const [failedImage,setFailedImage]=useState<string>();
  const quantity=line?parseIntegerInput(line.raw,0,10000):0;
- const max=10000;
+ const max=Math.min(10000,item.purchaseLimit??10000);
  const theme=useDesignTheme();
  const action=storefront?<Pressable accessibilityRole="button" accessibilityLabel={onOptions?`عرض خيارات ${item.title}`:`إضافة ${item.title}`}
   accessibilityState={{disabled:!onOptions&&(busy||locked||limitReached||issue==='changed')}}
@@ -67,10 +67,11 @@ export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onC
      <ItemTitle>{offerDisplayTitle(item)}</ItemTitle>
     </Pressable>:<ItemTitle>{item.title}</ItemTitle>}
     <Body size="caption" color="muted">{item.unit}</Body>
+    {item.purchaseLimit!==undefined?<Body size="caption" color="muted">حد الشراء لكل طلب · {item.purchaseLimit} {item.unit}</Body>:null}
     {item.comparisonPrice?<Body size="caption" color="muted">{formatComparisonPrice(item.comparisonPrice,item.currency)}</Body>:null}
     {storefront?<Stack gap="xs">
      {!line?<Row alignItems="center" justifyContent="space-between" gap="xs" flexWrap="wrap"><Body emphasis="strong" color="accent">{formatMoney(item.priceMinor,item.currency)}</Body>{action}</Row>:<Body emphasis="strong" color="accent">{formatMoney(item.priceMinor,item.currency)}</Body>}
-     {line&&issue!=='quantity'?<Row alignItems="center" justifyContent="space-between" gap="none">
+     {line?<Row alignItems="center" justifyContent="space-between" gap="none">
       <QuantityControl label={`إنقاص ${item.title}`} icon="minus" disabled={busy||locked||quantity===null||issue==='changed'} onPress={()=>onChange(-1)}/>
       <View style={{width:44}}><Field touchTarget aria-label={`كمية ${item.title}`} align="center" keyboardType="numeric"
        value={line.raw} disabled={busy||locked||issue==='changed'||limitReached} onChangeText={onEdit}/></View>
@@ -95,7 +96,8 @@ export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onC
   {line&&onOptions?<Button compact variant="secondary" aria-label={`عرض خيارات ${item.title}`} onPress={onOptions}>عرض الخيارات</Button>:null}
   {!storefront?<Button compact variant="ghost" aria-label={`تفاصيل ${item.title}`} onPress={onInspect}>تفاصيل المنتج</Button>:null}
   {line?<Stack gap="xs">
-   {issue==='quantity'?<Body role="alert" color="danger">أدخل كمية صحيحة، أو صفرًا لإزالة الصنف.</Body>:null}
+   {issue==='quantity'?<Body role="alert" color="danger">{quantity!==null&&item.purchaseLimit!==undefined&&quantity>item.purchaseLimit?
+    'الكمية تتجاوز حد الشراء لكل طلب.':'أدخل كمية صحيحة، أو صفرًا لإزالة الصنف.'}</Body>:null}
    {issue==='changed'&&line?<Stack gap="sm" background="warningSurface" radius="control" padding="md">
     <Body role="alert" color="warning">تغير العرض. السابق: {line.expected.title} · {formatMoney(line.expected.priceMinor,line.expected.currency)} / {line.expected.unit}. راجع بيانات العرض أعلاه.</Body>
     <Button disabled={busy||locked} onPress={onReview}>اعتماد العرض الحالي — {item.title}</Button>

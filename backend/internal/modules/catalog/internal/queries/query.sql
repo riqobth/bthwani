@@ -242,3 +242,11 @@ SELECT catalog.public_offer_allergens(sqlc.arg(target_store)::bigint,sqlc.arg(ta
 
 -- name: OwnerBarcodeLabel :one
 SELECT catalog.owner_barcode_label(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_item)::bigint)::jsonb AS result;
+
+-- name: GetOfferPurchaseLimit :one
+SELECT store_id,id,revision,purchase_limit,unit FROM catalog.owner_offer_purchase_limits
+WHERE provider_subject=sqlc.arg(subject)::uuid AND store_id=sqlc.arg(store_id)::bigint AND id=sqlc.arg(item_id)::bigint;
+
+-- name: SetOfferPurchaseLimit :one
+SELECT catalog.set_offer_purchase_limit(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
+ sqlc.arg(item_id)::bigint,sqlc.arg(expected)::bigint,sqlc.narg(maximum)::integer)::bigint AS revision;

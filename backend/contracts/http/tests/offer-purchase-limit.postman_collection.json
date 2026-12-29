@@ -1,0 +1,289 @@
+{
+  "info": {
+    "name": "BTHWANI Offer purchase limit local contract",
+    "description": "Local synthetic owner-scoped Offer. Restores the original limit after verification.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "storeId",
+      "value": "1"
+    },
+    {
+      "key": "itemId",
+      "value": "1"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const base=pm.variables.get('baseUrl')||'';",
+          "if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(base)){pm.execution.skipRequest();throw new Error('Use a local HTTP baseUrl.');}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Reject anonymous read",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/purchase-limit"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401',()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject unrelated Operator",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{operatorToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/purchase-limit"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404',()=>pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read current limit",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/purchase-limit"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "const v=pm.response.json(); pm.collectionVariables.set('original',JSON.stringify(v.limit));",
+              "pm.collectionVariables.set('revision',v.revision); pm.collectionVariables.set('next',v.limit===4?3:4);",
+              "pm.test('Scoped owner readback',()=>{pm.expect(v.storeId).to.eql(Number(pm.variables.get('storeId')));pm.expect(v.itemId).to.eql(Number(pm.variables.get('itemId')));pm.expect(v.unit).to.be.a('string');});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject invalid limit",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/purchase-limit",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"limit\":0,\"revision\":\"{{revision}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400',()=>pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Set limit",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/purchase-limit",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"limit\":{{next}},\"revision\":\"{{revision}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "const v=pm.response.json();pm.test('Saved limit',()=>pm.expect(v.limit).to.eql(Number(pm.variables.get('next'))));",
+              "pm.collectionVariables.set('newRevision',v.revision);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay same change",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/purchase-limit",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"limit\":{{next}},\"revision\":\"{{revision}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject stale conflicting change",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/purchase-limit",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"limit\":1,\"revision\":\"{{revision}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409',()=>pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Restore original limit",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/purchase-limit",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"limit\":{{original}},\"revision\":\"{{newRevision}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Original restored',()=>pm.expect(pm.response.json().limit).to.eql(JSON.parse(pm.variables.get('original'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read back restored limit",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/purchase-limit"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Restored readback',()=>pm.expect(pm.response.json().limit).to.eql(JSON.parse(pm.variables.get('original'))));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

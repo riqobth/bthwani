@@ -74,13 +74,14 @@ func (a Catalog) SetStoreBundlePublication(w http.ResponseWriter, r *http.Reques
 }
 
 type bundleStockSnapshotOffer struct {
-	ID       int64  `json:"id"`
-	StoreID  int64  `json:"storeId"`
-	Title    string `json:"title"`
-	Unit     string `json:"unit"`
-	Price    int64  `json:"priceMinor"`
-	Currency string `json:"currency"`
-	Stock    int32  `json:"stockQty"`
+	ID            int64  `json:"id"`
+	StoreID       int64  `json:"storeId"`
+	Title         string `json:"title"`
+	Unit          string `json:"unit"`
+	Price         int64  `json:"priceMinor"`
+	Currency      string `json:"currency"`
+	Stock         int32  `json:"stockQty"`
+	PurchaseLimit *int32 `json:"purchaseLimit"`
 }
 type bundleStockSnapshot struct {
 	ID         uuid.UUID `json:"id"`
@@ -113,7 +114,7 @@ func validPublicBundle(v bundleStockSnapshot, store int64) bool {
 		if !httpapi.ValidSafeID(o.ID) || o.ID <= previous || o.StoreID != store || o.Title == "" || !httpapi.ValidTextField(o.Title, 120) ||
 			o.Unit == "" || !httpapi.ValidTextField(o.Unit, 40) || o.Price < 0 || o.Price > 9007199254740991 ||
 			!httpapi.ValidCurrencyCodeSyntax(o.Currency) || o.Stock < 1 || c.Quantity < 1 || c.Quantity > 10000 ||
-			int64(v.Max)*int64(c.Quantity) > int64(o.Stock) || (currency != "" && currency != o.Currency) {
+			int64(v.Max)*int64(c.Quantity) > int64(o.Stock) || (o.PurchaseLimit != nil && (*o.PurchaseLimit < 1 || int64(v.Max)*int64(c.Quantity) > int64(*o.PurchaseLimit))) || (currency != "" && currency != o.Currency) {
 			return false
 		}
 		previous = o.ID
@@ -155,7 +156,7 @@ func (a Catalog) ListPublicStoreBundleRecipes(w http.ResponseWriter, r *http.Req
 			offer := component.Offer
 			response.Components = append(response.Components, publicBundleComponent{Quantity: component.Quantity, Offer: httpapi.PublicCatalogItem{
 				Id: offer.ID, StoreId: offer.StoreID, Title: offer.Title, Unit: offer.Unit,
-				PriceMinor: offer.Price, Currency: offer.Currency, CentralPickup: offer.Stock > 0, PickupBranchIds: []uuid.UUID{},
+				PriceMinor: offer.Price, Currency: offer.Currency, PurchaseLimit: offer.PurchaseLimit, CentralPickup: offer.Stock > 0, PickupBranchIds: []uuid.UUID{},
 			}})
 		}
 		public = append(public, response)

@@ -61,7 +61,7 @@ export function reviewCart(cart:Cart,offers:Offer[]){
   const qty=draftQuantity(line);
   if(!offer){errors[line.itemId]='missing';continue}
   if(!sameOffer(line,offer)){errors[line.itemId]='changed';continue}
-  if(qty===null||qty<1){errors[line.itemId]='quantity';continue}
+  if(qty===null||qty<1||(offer.purchaseLimit!==undefined&&qty>offer.purchaseLimit)){errors[line.itemId]='quantity';continue}
   items.push({itemId:line.itemId,quantity:qty,expected:line.expected});
  }
  const currency=items[0]?.expected.currency;
@@ -93,7 +93,7 @@ export function addBundleToCart(cart:Cart,bundle:import('@bthwani/api-client').P
   const existing=previous?draftQuantity(previous):0;
   if(existing===null||quantity<1||!Number.isInteger(quantity))return null;
   const total=existing+quantity;
-  if(total>10000)return null;
+  if(total>10000||(offer.purchaseLimit!==undefined&&total>offer.purchaseLimit))return null;
   next=editLine(next,offer,String(total));
  }
  return Object.keys(next).length<=50?next:null;

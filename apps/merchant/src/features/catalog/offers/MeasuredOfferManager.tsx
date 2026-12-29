@@ -1,3 +1,4 @@
+import {OfferPurchaseLimitPanel} from './OfferPurchaseLimitPanel';
 import type { ReorderNavigation } from '../catalog-list';
 import {OfferAllergenEditor} from './OfferAllergenEditor';
 import {
@@ -473,6 +474,7 @@ export function MeasuredOfferManager({
           >
             إضافة عرض بالقياس المتغير
           </Button>
+          {editing&&!pending?<OfferPurchaseLimitPanel key={editing.itemId} access={access} itemId={editing.itemId} blocked={disabled}/>:null}
           {(creating || editing) && !pending ? (
             <MeasuredOfferForm
               creating={creating}

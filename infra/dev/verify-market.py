@@ -84,6 +84,9 @@ def main():
                    AND p.latitude=15.3694 AND p.longitude=44.191);""")
             if points != "t":
                 raise AssertionError("Synthetic Store locations missing")
+            if sql("""SELECT purchase_limit FROM catalog.store_items WHERE store_id=
+              (SELECT store_id FROM merchants.store_drafts WHERE original_name='مخبز التجربة') ORDER BY id LIMIT 1;""") != "5":
+                raise AssertionError("Synthetic purchase limit missing")
             before = snapshot()
             balance = sql("""SELECT coalesce(sum(balance_minor),0) FROM finance.accounts
               WHERE owner_type='customer' AND owner_id=7101 AND account_kind='available';""")
@@ -102,8 +105,17 @@ def main():
               SELECT search_indexing_revision INTO r FROM merchants.store_drafts WHERE store_id=s;
               IF merchants.set_store_search_indexing('{merchant}',s,r,false)<=0 THEN RAISE EXCEPTION 'index edit failed'; END IF;
             END $$;""")
+            sql(f"""DO $$ DECLARE s bigint; i bigint; r bigint; BEGIN
+              SELECT store_id INTO STRICT s FROM merchants.store_drafts WHERE original_name='مخبز التجربة';
+              SELECT id,revision INTO STRICT i,r FROM catalog.store_items WHERE store_id=s ORDER BY id LIMIT 1;
+              IF catalog.set_offer_purchase_limit('{merchant}',s,i,r,NULL)<>r+1 THEN
+                RAISE EXCEPTION 'Purchase limit removal failed'; END IF;
+            END $$;""")
             sql(delivery)
             sql(market)
+            if sql("""SELECT purchase_limit IS NULL FROM catalog.store_items WHERE store_id=
+              (SELECT store_id FROM merchants.store_drafts WHERE original_name='مخبز التجربة') ORDER BY id LIMIT 1;""") != "t":
+                raise AssertionError("Replay restored removed purchase limit")
             if snapshot() != before:
                 raise AssertionError("Replay duplicated market records")
             result = sql("""SELECT i.price_minor=777 AND NOT d.marketplace_consent AND NOT d.search_indexing_enabled

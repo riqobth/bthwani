@@ -412,6 +412,38 @@ func (q *Queries) FindOwnerGTIN(ctx context.Context, arg FindOwnerGTINParams) ([
 	return items, nil
 }
 
+const getOfferPurchaseLimit = `-- name: GetOfferPurchaseLimit :one
+SELECT store_id,id,revision,purchase_limit,unit FROM catalog.owner_offer_purchase_limits
+WHERE provider_subject=$1::uuid AND store_id=$2::bigint AND id=$3::bigint
+`
+
+type GetOfferPurchaseLimitParams struct {
+	Subject pgtype.UUID
+	StoreID int64
+	ItemID  int64
+}
+
+type GetOfferPurchaseLimitRow struct {
+	StoreID       int64
+	ID            int64
+	Revision      int64
+	PurchaseLimit pgtype.Int4
+	Unit          string
+}
+
+func (q *Queries) GetOfferPurchaseLimit(ctx context.Context, arg GetOfferPurchaseLimitParams) (GetOfferPurchaseLimitRow, error) {
+	row := q.db.QueryRow(ctx, getOfferPurchaseLimit, arg.Subject, arg.StoreID, arg.ItemID)
+	var i GetOfferPurchaseLimitRow
+	err := row.Scan(
+		&i.StoreID,
+		&i.ID,
+		&i.Revision,
+		&i.PurchaseLimit,
+		&i.Unit,
+	)
+	return i, err
+}
+
 const getOwnerGTIN = `-- name: GetOwnerGTIN :one
 SELECT coalesce(catalog.owner_gtin($1::uuid,$2::bigint,$3::bigint),'!')::text AS gtin
 `
@@ -1229,6 +1261,32 @@ func (q *Queries) SetBundlePublication(ctx context.Context, arg SetBundlePublica
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
+}
+
+const setOfferPurchaseLimit = `-- name: SetOfferPurchaseLimit :one
+SELECT catalog.set_offer_purchase_limit($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint,$5::integer)::bigint AS revision
+`
+
+type SetOfferPurchaseLimitParams struct {
+	Subject  pgtype.UUID
+	StoreID  int64
+	ItemID   int64
+	Expected int64
+	Maximum  pgtype.Int4
+}
+
+func (q *Queries) SetOfferPurchaseLimit(ctx context.Context, arg SetOfferPurchaseLimitParams) (int64, error) {
+	row := q.db.QueryRow(ctx, setOfferPurchaseLimit,
+		arg.Subject,
+		arg.StoreID,
+		arg.ItemID,
+		arg.Expected,
+		arg.Maximum,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
 }
 
 const setOperatorVariantImage = `-- name: SetOperatorVariantImage :one

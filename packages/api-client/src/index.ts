@@ -403,3 +403,5 @@ export type {
 } from './domains/content/reels';
 
 export type {StoreBusinessLinks,StoreBusinessLinkInput,RelatedPublicStore} from './domains/merchants/contracts';
+
+export type {OfferPurchaseLimit,OfferPurchaseLimitInput} from './domains/catalog/contracts';

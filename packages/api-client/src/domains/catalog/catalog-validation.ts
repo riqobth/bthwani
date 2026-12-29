@@ -36,8 +36,10 @@ export function parseOffer(value:unknown):Offer{
   if(aliases.some(alias=>Array.from(alias).length<3))throw new ServiceError(503);
   category={id:c.id,nameAr:trimmedText(c.nameAr,120,503),nameEn:optionalTrimmedText(c.nameEn,120,false,503),aliases,parentId:c.parentId as number|null,sortOrder:c.sortOrder as number,icon:c.icon};
  }
- const offer={...base,...identity,...(hasOptions?{hasOptions:value.hasOptions as boolean}:{}),...(category?{category}:{}),...(comparisonPrice?{comparisonPrice}:{})};
- const extras=Number(hasCategory)+Number(hasComparison)+Number(hasOptions)+2*Number(hasLabel);
+ const hasLimit=Object.hasOwn(value,'purchaseLimit');
+ if(hasLimit&&(!Number.isInteger(value.purchaseLimit)||Number(value.purchaseLimit)<1||Number(value.purchaseLimit)>2147483647))throw new ServiceError(503);
+ const offer={...base,...(hasLimit?{purchaseLimit:value.purchaseLimit as number}:{}),...identity,...(hasOptions?{hasOptions:value.hasOptions as boolean}:{}),...(category?{category}:{}),...(comparisonPrice?{comparisonPrice}:{})};
+ const extras=Number(hasCategory)+Number(hasComparison)+Number(hasOptions)+Number(hasLimit)+2*Number(hasLabel);
  if(Object.keys(value).length!==8+extras)throw new ServiceError(503);
  return offer;
 }

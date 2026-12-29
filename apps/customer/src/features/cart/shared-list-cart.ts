@@ -20,7 +20,7 @@ export function addSharedOffers(cart:Cart,rows:readonly SharedOffer[],storeId:nu
   const current=next[offer.id];
   if(current&&!sameOffer(current,offer))return null;
   const count=current?draftQuantity(current):0;
-  if(count===null)return null;
+  if(count===null||(offer.purchaseLimit!==undefined&&count+quantity>offer.purchaseLimit))return null;
   if(Object.values(next).some(line=>line.expected.currency!==offer.currency))return null;
   next=editLine(next,offer,String(count+quantity));
  }

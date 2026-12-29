@@ -45,7 +45,7 @@ export function sameMeasuredQuantity(a:MeasuredQuantity|undefined,b:MeasuredQuan
 }
 export function reviewedMeasurement(offer:VariableOffer,requestedBase:number,branchId?:string):MeasuredQuantity|null{
  const selectable=branchId===undefined?offer.centralPickup:offer.pickupBranchIds.includes(branchId);
- if(!validBaseAmount(requestedBase)||!selectable)return null;
+ if(!validBaseAmount(requestedBase)||!selectable||(offer.purchaseLimit!==undefined&&requestedBase>offer.purchaseLimit))return null;
  const amountMinor=measuredPriceMinor(offer.rateMinor,requestedBase);
  return amountMinor===null?null:{kind:offer.kind,baseUnit:offer.baseUnit,requestedBase,basisBase:1000,
   rateMinor:offer.rateMinor,currency:offer.currency,offerRevision:offer.revision,amountMinor};
@@ -71,7 +71,8 @@ export function parseVariableOffer(value:unknown,store:number,owner=false):Varia
   }
   if(value.availableBase!==maximum)throw new ServiceError(503);
  }else{
-  if(Object.keys(value).length!==11)throw new ServiceError(503);
+  const hasLimit=Object.hasOwn(value,'purchaseLimit');
+  if(Object.keys(value).length!==11+Number(hasLimit)||(hasLimit&&!validBaseAmount(value.purchaseLimit)))throw new ServiceError(503);
   parsePickupBranches(value.centralPickup,value.pickupBranchIds);
  }
  trimmedText(value.title,120,503);

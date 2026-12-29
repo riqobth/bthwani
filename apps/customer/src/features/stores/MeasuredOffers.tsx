@@ -143,8 +143,10 @@ export function MeasuredOffers({policies,api,store,initialCode,initialItem,busy,
      <Button selected={unit==='base'} variant={unit==='base'?'tonal':'secondary'} disabled={busy||!!submitted||amount===null} onPress={()=>changeUnit('base')}>{base}</Button>
      <Button selected={unit==='standard'} variant={unit==='standard'?'tonal':'secondary'} disabled={busy||!!submitted||amount===null} onPress={()=>changeUnit('standard')}>{standard}</Button>
     </Row>
+    {offer.purchaseLimit!==undefined?<Body color="muted">حد الشراء لكل طلب · {offer.purchaseLimit} {offer.baseUnit}</Body>:null}
     <Field label={'المقدار المطلوب ('+(unit==='base'?base:standard)+')'} value={raw} onChangeText={setRaw}
      keyboardType={unit==='base'?'numeric':'decimal-pad'} disabled={busy||!!submitted}/>
+    {amount!==null&&offer.purchaseLimit!==undefined&&amount>offer.purchaseLimit?<Body role="alert" color="warning">المقدار يتجاوز حد الشراء لكل طلب.</Body>:null}
     {measurement?<Stack gap="xs">
      <Body>{measurement.requestedBase} {measurement.baseUnit}</Body>
      <Body emphasis="strong">إجمالي الطلب {formatMoney(measurement.amountMinor,measurement.currency)}</Body>
