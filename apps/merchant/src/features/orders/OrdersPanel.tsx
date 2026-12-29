@@ -2,6 +2,7 @@ import {OrderSafetyGate} from '@bthwani/ui/order-safety';
 import {OrderPreparationEstimate} from '@bthwani/ui/preparation-estimate';
 import {CancellationReview} from './CancellationReview';
 import {StoreOrderItemRemoval} from './StoreOrderItemRemoval';
+import {StoreOrderDeliveryReschedule} from './StoreOrderDeliveryReschedule';
 import {orderPackLabel} from '@bthwani/ui/shared/order-measurement';
 import {ReturnInspectionPanel} from './ReturnInspectionPanel';
 import {StoreCustodyReturn} from './StoreCustodyReturn';
@@ -165,6 +166,7 @@ export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onL
       {['pending','accepted','ready'].includes(order.status)?
        <OrderStockReview client={client} session={session} order={order} busy={busy} snapshot={orders} onTransition={onTransition}/>:null}
       <StoreOrderItemRemoval key={storeId+':'+order.id+':'+client.context(session)} client={client} session={session} order={order} busy={busy} onChanged={onRefresh}/>
+      <StoreOrderDeliveryReschedule key={'reschedule:'+storeId+':'+order.id+':'+client.context(session)} client={client} session={session} order={order} busy={busy} onChanged={onRefresh}/>
       {decision?.action==='reject' ? <CancellationReview key={storeId+':'+order.id+':'+order.revision} client={client} session={session} storeId={storeId} order={order} busy={busy}
        onBack={()=>setConfirmation(undefined)} onConfirm={()=>{setConfirmation(undefined);onTransition(order.id,{action:'reject',revision:decision.revision})}}/> : decision ? (
        <Stack gap="sm">

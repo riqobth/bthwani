@@ -238,6 +238,39 @@ func (q *Queries) CommandStoreCustodyReturn(ctx context.Context, arg CommandStor
 	return result, err
 }
 
+const coordinateOrderDeliveryReschedule = `-- name: CoordinateOrderDeliveryReschedule :one
+SELECT commerce.coordinate_order_delivery_reschedule($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::bigint,
+ $6::uuid,$7::boolean,$8::text)::jsonb AS result
+`
+
+type CoordinateOrderDeliveryRescheduleParams struct {
+	Subject     pgtype.UUID
+	Target      int64
+	TargetStore pgtype.Int8
+	Proposal    pgtype.UUID
+	Expected    int64
+	RequestKey  pgtype.UUID
+	Confirmed   bool
+	Note        pgtype.Text
+}
+
+func (q *Queries) CoordinateOrderDeliveryReschedule(ctx context.Context, arg CoordinateOrderDeliveryRescheduleParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, coordinateOrderDeliveryReschedule,
+		arg.Subject,
+		arg.Target,
+		arg.TargetStore,
+		arg.Proposal,
+		arg.Expected,
+		arg.RequestKey,
+		arg.Confirmed,
+		arg.Note,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const createMeasuredPickupOrder = `-- name: CreateMeasuredPickupOrder :one
 SELECT commerce.create_measured_pickup_order($1::uuid,$2::bigint,
  $3::uuid,$4::bigint,$5::text,
@@ -431,6 +464,37 @@ SELECT commerce.customer_order_qualification($1::uuid)::jsonb AS result
 
 func (q *Queries) CustomerOrderQualification(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
 	row := q.db.QueryRow(ctx, customerOrderQualification, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const decideOrderDeliveryReschedule = `-- name: DecideOrderDeliveryReschedule :one
+SELECT commerce.decide_order_delivery_reschedule($1::uuid,$2::bigint,
+ $3::uuid,$4::bigint,$5::uuid,
+ $6::boolean,$7::boolean)::jsonb AS result
+`
+
+type DecideOrderDeliveryRescheduleParams struct {
+	Subject        pgtype.UUID
+	Target         int64
+	Proposal       pgtype.UUID
+	Expected       int64
+	RequestKey     pgtype.UUID
+	Accept         bool
+	AcceptFeeDelta bool
+}
+
+func (q *Queries) DecideOrderDeliveryReschedule(ctx context.Context, arg DecideOrderDeliveryRescheduleParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, decideOrderDeliveryReschedule,
+		arg.Subject,
+		arg.Target,
+		arg.Proposal,
+		arg.Expected,
+		arg.RequestKey,
+		arg.Accept,
+		arg.AcceptFeeDelta,
+	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -899,6 +963,42 @@ func (q *Queries) ParticipantOrderSafetyBatch(ctx context.Context, arg Participa
 	return result, err
 }
 
+const proposeOrderDeliveryReschedule = `-- name: ProposeOrderDeliveryReschedule :one
+SELECT commerce.propose_order_delivery_reschedule($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint,$5::uuid,
+ $6::timestamptz,$7::timestamptz,
+ $8::bigint,$9::text)::jsonb AS result
+`
+
+type ProposeOrderDeliveryRescheduleParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	Target        int64
+	Expected      int64
+	RequestKey    pgtype.UUID
+	ProposedStart pgtype.Timestamptz
+	ProposedEnd   pgtype.Timestamptz
+	FeeDeltaMinor int64
+	Reason        string
+}
+
+func (q *Queries) ProposeOrderDeliveryReschedule(ctx context.Context, arg ProposeOrderDeliveryRescheduleParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, proposeOrderDeliveryReschedule,
+		arg.Subject,
+		arg.TargetStore,
+		arg.Target,
+		arg.Expected,
+		arg.RequestKey,
+		arg.ProposedStart,
+		arg.ProposedEnd,
+		arg.FeeDeltaMinor,
+		arg.Reason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const proposeOrderItemRemoval = `-- name: ProposeOrderItemRemoval :one
 SELECT commerce.propose_order_item_removal($1::uuid,$2::bigint,
  $3::bigint,$4::bigint,$5::uuid,
@@ -1234,6 +1334,24 @@ func (q *Queries) ReadOrderAudio(ctx context.Context, arg ReadOrderAudioParams) 
 		arg.TargetStore,
 		arg.TargetMessage,
 	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const readOrderDeliveryReschedule = `-- name: ReadOrderDeliveryReschedule :one
+SELECT commerce.read_order_delivery_reschedule($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type ReadOrderDeliveryRescheduleParams struct {
+	Subject     pgtype.UUID
+	Target      int64
+	TargetStore pgtype.Int8
+}
+
+func (q *Queries) ReadOrderDeliveryReschedule(ctx context.Context, arg ReadOrderDeliveryRescheduleParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readOrderDeliveryReschedule, arg.Subject, arg.Target, arg.TargetStore)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

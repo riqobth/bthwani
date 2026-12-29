@@ -21,8 +21,55 @@ SELECT developer.create_webhook_endpoint(
     sqlc.arg(target_owner_scope)::text,
     sqlc.arg(target_url)::text,
     sqlc.arg(target_events)::text[],
-    sqlc.arg(target_signing_secret_hash)::text
+    sqlc.arg(target_signing_secret_hash)::text,
+    sqlc.arg(target_signing_secret_ciphertext)::text
 )::bigint AS id;
+
+-- name: ListWebhookEndpoints :many
+SELECT to_jsonb(q)::jsonb AS row_json
+FROM developer.list_webhook_endpoints(
+    sqlc.arg(subject)::uuid,
+    sqlc.narg(target_scope)::text
+) AS q;
+
+-- name: RevokeWebhookEndpoint :one
+SELECT developer.revoke_webhook_endpoint(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(endpoint_id)::bigint,
+    sqlc.arg(expected_revision)::bigint
+)::bigint AS next_revision;
+
+-- name: LookupAPICredential :one
+SELECT to_jsonb(q)::jsonb AS row_json
+FROM developer.lookup_api_credential(
+    sqlc.arg(target_key_prefix)::text
+) AS q;
+
+-- name: EnqueueWebhookDelivery :one
+SELECT developer.enqueue_webhook_delivery(
+    sqlc.arg(target_owner_scope)::text,
+    sqlc.arg(target_event_id)::text,
+    sqlc.arg(target_event_type)::text,
+    sqlc.arg(target_payload)::jsonb
+)::integer AS inserted_count;
+
+-- name: ClaimPendingWebhookDeliveries :many
+SELECT to_jsonb(q)::jsonb AS row_json
+FROM developer.claim_pending_webhook_deliveries(
+    sqlc.arg(claim_id)::uuid,
+    sqlc.arg(batch_limit)::integer,
+    sqlc.arg(lease_seconds)::integer
+) AS q;
+
+-- name: RecordWebhookDeliveryResult :exec
+SELECT developer.record_webhook_delivery_result(
+    sqlc.arg(delivery_id)::bigint,
+    sqlc.arg(expected_claim)::uuid,
+    sqlc.arg(new_status)::text,
+    sqlc.narg(new_http_status)::integer,
+    sqlc.narg(new_diagnostic_code)::text,
+    sqlc.narg(next_attempt_at)::timestamptz
+);
 
 -- name: ListCredentials :many
 SELECT to_jsonb(q)::jsonb AS row_json

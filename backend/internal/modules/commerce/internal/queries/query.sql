@@ -429,5 +429,25 @@ SELECT commerce.change_delivery_tracking(sqlc.arg(subject)::uuid,sqlc.arg(target
 -- name: ReadPublicDeliveryTracking :one
 SELECT commerce.public_delivery_tracking(sqlc.arg(hash)::text)::jsonb;
 
+-- name: ReadOrderDeliveryReschedule :one
+SELECT commerce.read_order_delivery_reschedule(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.narg(target_store)::bigint)::jsonb AS result;
+
+-- name: ProposeOrderDeliveryReschedule :one
+SELECT commerce.propose_order_delivery_reschedule(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target)::bigint,sqlc.arg(expected)::bigint,sqlc.arg(request_key)::uuid,
+ sqlc.arg(proposed_start)::timestamptz,sqlc.arg(proposed_end)::timestamptz,
+ sqlc.arg(fee_delta_minor)::bigint,sqlc.arg(reason)::text)::jsonb AS result;
+
+-- name: CoordinateOrderDeliveryReschedule :one
+SELECT commerce.coordinate_order_delivery_reschedule(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.narg(target_store)::bigint,sqlc.arg(proposal)::uuid,sqlc.arg(expected)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(confirmed)::boolean,sqlc.narg(note)::text)::jsonb AS result;
+
+-- name: DecideOrderDeliveryReschedule :one
+SELECT commerce.decide_order_delivery_reschedule(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(proposal)::uuid,sqlc.arg(expected)::bigint,sqlc.arg(request_key)::uuid,
+ sqlc.arg(accept)::boolean,sqlc.arg(accept_fee_delta)::boolean)::jsonb AS result;
+
 -- name: CanReadStoreOrders :one
 SELECT (commerce.store_order_projection_subject(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint) IS NOT NULL)::boolean AS allowed;

@@ -23,6 +23,17 @@ type CredentialItem = {
   revokedAt?: string | null;
 };
 
+type WebhookEndpointItem = {
+  id: number;
+  ownerScope: string;
+  destinationUrl: string;
+  events: string[];
+  state: string;
+  revision: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
 type DeliveryItem = {
   id: number;
   endpointId: number;
@@ -60,6 +71,7 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
   const checkpoint = `bthwani:developer-write:${scope}`;
   const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [credentials, setCredentials] = useState<CredentialItem[]>([]);
+  const [webhooks, setWebhooks] = useState<WebhookEndpointItem[]>([]);
   const [deliveries, setDeliveries] = useState<DeliveryItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -71,6 +83,7 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
   const [recoveryRead, setRecoveryRead] = useState(false);
   const [secretModal, setSecretModal] = useState<{ title: string; value: string } | null>(null);
   const [credForm] = Form.useForm<{ ownerScope: string; scopes: string }>();
+  const [webhookForm] = Form.useForm<{ ownerScope: string; destinationUrl: string; events: string }>();
 
   function markPending(pending: boolean) {
     try {
@@ -88,23 +101,26 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
     setLoading(true);
     setError("");
     try {
-      const [c, d] = await Promise.allSettled([
+      const [c, w, d] = await Promise.allSettled([
         apiJson<{ items: CredentialItem[] }>("/operator/developer/credentials", session),
+        apiJson<{ items: WebhookEndpointItem[] }>("/operator/developer/webhooks", session),
         apiJson<{ items: DeliveryItem[] }>("/operator/developer/deliveries", session),
       ]);
       if (c.status === "fulfilled") setCredentials(c.value.items ?? []);
       else setCredentials([]);
+      if (w.status === "fulfilled") setWebhooks(w.value.items ?? []);
+      else setWebhooks([]);
       if (d.status === "fulfilled") setDeliveries(d.value.items ?? []);
       else setDeliveries([]);
-      const failures = [c, d].filter((result): result is PromiseRejectedResult => result.status === "rejected");
+      const failures = [c, w, d].filter((result): result is PromiseRejectedResult => result.status === "rejected");
       for (const failure of failures) {
         if (failure.reason instanceof ServiceError && (failure.reason.status === 401 || failure.reason.status === 403)) {
           handleScopedError(failure.reason);
         }
       }
       if (failures.length) setError("تعذر تحميل بعض بيانات المطورين. تحقق من الصلاحيات أو أعد التحديث.");
-      if (c.status === "fulfilled") setRecoveryRead(true);
-      return c.status === "fulfilled";
+      if (c.status === "fulfilled" && w.status === "fulfilled") setRecoveryRead(true);
+      return c.status === "fulfilled" && w.status === "fulfilled";
     } finally {
       setLoading(false);
     }
@@ -185,6 +201,84 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
     }
   }
 
+  async function createWebhook(values: { ownerScope: string; destinationUrl: string; events: string }) {
+    if (writeInFlight.current || recovery) return;
+    writeInFlight.current = true;
+    setWriting(true);
+    markPending(true);
+    setError("");
+    try {
+      const events = values.events.split(",").map((s) => s.trim()).filter(Boolean);
+      const created = await apiJson<{ id: number; signingSecret: string }>("/operator/developer/webhooks", session, {
+        method: "POST",
+        body: JSON.stringify({
+          ownerScope: values.ownerScope.trim(),
+          destinationUrl: values.destinationUrl.trim(),
+          events,
+        }),
+      });
+      setSecretModal({ title: `سر توقيع Webhook (#${created.id}) — يظهر مرة واحدة فقط`, value: created.signingSecret });
+      webhookForm.resetFields();
+      await load();
+    } catch (err) {
+      if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+        markPending(false);
+        handleScopedError(err);
+        if (err.status === 403) setError("لا تتوفر صلاحية تسجيل نقاط Webhook لهذا الحساب.");
+        return;
+      }
+      if (!isDefiniteWriteRejection(err)) {
+        setRecovery(true);
+        setRecoveryRead(false);
+        await load();
+        return;
+      }
+      markPending(false);
+      if (err instanceof ServiceError && err.status === 503) {
+        setError("خدمة مفاتيح توقيع Webhook غير مهيأة على الخادم.");
+      } else {
+        setError("تعذر تسجيل نقطة Webhook. تحقق من النطاق والرابط والأحداث.");
+      }
+    } finally {
+      writeInFlight.current = false;
+      setWriting(false);
+    }
+  }
+
+  async function revokeWebhook(row: WebhookEndpointItem) {
+    if (writeInFlight.current || recovery) return;
+    writeInFlight.current = true;
+    setWriting(true);
+    markPending(true);
+    setError("");
+    try {
+      await apiJson(`/operator/developer/webhooks/${row.id}/revoke`, session, {
+        method: "POST",
+        body: JSON.stringify({ revision: row.revision }),
+      });
+      markPending(false);
+      await load();
+    } catch (err) {
+      if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+        markPending(false);
+        handleScopedError(err);
+        if (err.status === 403) setError("لا تتوفر صلاحية تعطيل نقاط Webhook لهذا الحساب.");
+        return;
+      }
+      if (!isDefiniteWriteRejection(err)) {
+        setRecovery(true);
+        setRecoveryRead(false);
+        await load();
+        return;
+      }
+      markPending(false);
+      if (err instanceof ServiceError && err.status === 409) await load();
+      setError("تعذر تعطيل نقطة Webhook أو تغيّر إصدارها. حدّث القائمة.");
+    } finally {
+      writeInFlight.current = false;
+      setWriting(false);
+    }
+  }
 
   const credColumns: ColumnsType<CredentialItem> = [
     { title: "البادئة", dataIndex: "keyPrefix", render: (v: string) => <Typography.Text code>{v}</Typography.Text> },
@@ -197,6 +291,23 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
         row.state === "active" ? (
           <Popconfirm title="إلغاء هذا المفتاح نهائيًا؟" onConfirm={() => void revokeCredential(row)}>
             <Button danger size="small" disabled={writing || loading || recovery}>إلغاء</Button>
+          </Popconfirm>
+        ) : null,
+    },
+  ];
+
+  const webhookColumns: ColumnsType<WebhookEndpointItem> = [
+    { title: "المعرّف", dataIndex: "id" },
+    { title: "النطاق", dataIndex: "ownerScope" },
+    { title: "الرابط", dataIndex: "destinationUrl", render: (v: string) => <Typography.Text code>{v}</Typography.Text> },
+    { title: "الأحداث", dataIndex: "events", render: (list: string[]) => list.map((e) => <Tag key={e}>{e}</Tag>) },
+    { title: "الحالة", dataIndex: "state", render: (s: string) => <Tag color={s === "active" ? "success" : "default"}>{s}</Tag> },
+    {
+      title: "إجراء",
+      render: (_, row) =>
+        row.state === "active" ? (
+          <Popconfirm title="تعطيل نقطة Webhook نهائيًا؟" onConfirm={() => void revokeWebhook(row)}>
+            <Button danger size="small" disabled={writing || loading || recovery}>تعطيل</Button>
           </Popconfirm>
         ) : null,
     },
@@ -216,7 +327,7 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
       {error ? <Alert type="warning" showIcon title={error} /> : null}
       {recovery && <Alert type="warning" showIcon
         title="تعذر تأكيد نتيجة الإجراء"
-        description="راجع قائمة المفاتيح وحالتها قبل أي إجراء جديد. إذا أُنشئ مفتاح دون ظهور سره، ألغِه بعد تأكيد حالته ثم أنشئ بديلًا."
+        description="راجع قوائم المفاتيح ونقاط Webhook وحالتها قبل أي إجراء جديد. إذا أُنشئ عنصر دون ظهور سره، ألغِه أو عطّله بعد تأكيد حالته ثم أنشئ بديلًا."
         action={<Button disabled={!recoveryRead || loading || writing} onClick={() => { markPending(false); setRecovery(false); }}>راجعت القائمة</Button>} />}
       <Button loading={loading} disabled={writing} onClick={() => { setRecoveryRead(false); void load(); }}>تحديث بيانات المطورين</Button>
       <Tabs
@@ -245,7 +356,23 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
             key: "webhooks",
             label: "نقاط Webhook",
             children: (
-              <Alert type="info" showIcon title="تسجيل Webhook غير متاح حتى تهيئة خدمة مفاتيح التوقيع والتسليم." />
+              <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
+                <Card size="small" title="تسجيل نقطة Webhook جديدة">
+                  <Form form={webhookForm} layout="inline" onFinish={(v) => void createWebhook(v)}>
+                    <Form.Item name="ownerScope" rules={[{ required: true, message: "مطلوب" }]}>
+                      <Input placeholder="نطاق المالك (مثال: tenant-a)" />
+                    </Form.Item>
+                    <Form.Item name="destinationUrl" rules={[{ required: true, message: "مطلوب" }]}>
+                      <Input placeholder="https://hooks.example.com/events" style={{ minWidth: 260 }} />
+                    </Form.Item>
+                    <Form.Item name="events" rules={[{ required: true, message: "مطلوب" }]}>
+                      <Input placeholder="order.created, order.updated" />
+                    </Form.Item>
+                    <Button type="primary" htmlType="submit" loading={writing} disabled={loading || recovery}>تسجيل نقطة</Button>
+                  </Form>
+                </Card>
+                <Table rowKey="id" loading={loading} dataSource={webhooks} columns={webhookColumns} scroll={{ x: "max-content" }} />
+              </Space>
             ),
           },
           {

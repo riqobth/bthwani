@@ -44,11 +44,15 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 	client := &http.Client{Transport: transport, Timeout: 2 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	a := newAPI(db, config.identity.String(), client)
+	if config.developerWebhookKey != nil {
+		a.Developer.ConfigureWebhookSigning(config.developerWebhookKey, true)
+	}
 	alertsCtx, stopAlerts := context.WithCancel(stop)
 	alertsDone := make(chan struct{})
 	marketingDone := make(chan struct{})
 	orderAttentionDone := make(chan struct{})
 	providerReconciliationDone := make(chan struct{})
+	webhookDeliveryDone := make(chan struct{})
 	go func() {
 		defer close(providerReconciliationDone)
 		finance.RunDailyProviderReconciliation(alertsCtx, db)
@@ -65,12 +69,17 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 		defer close(marketingDone)
 		a.Notifications.RunStoreOfferMarketing(alertsCtx)
 	}()
+	go func() {
+		defer close(webhookDeliveryDone)
+		a.Developer.RunDeliveryRunner(alertsCtx, 2*time.Second)
+	}()
 	defer func() {
 		stopAlerts()
 		<-alertsDone
 		<-marketingDone
 		<-orderAttentionDone
 		<-providerReconciliationDone
+		<-webhookDeliveryDone
 	}()
 	if config.paymentProvider != nil {
 		a.Finance.ConfigureSyntheticPaymentProvider(config.paymentProvider.String(), config.paymentToken, client)
@@ -91,6 +100,7 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 	if err := a.Identity.RegisterBrowserRoutes(mux, product, origins); err != nil {
 		return err
 	}
+	a.Developer.RegisterRoutes(mux)
 	// OpenAPI owns product routing. More specific browser and web routes take
 	// precedence, and unknown product paths are rejected by the generated mux.
 	mux.Handle("/", product)

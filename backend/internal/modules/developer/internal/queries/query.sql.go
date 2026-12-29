@@ -11,6 +11,41 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const claimPendingWebhookDeliveries = `-- name: ClaimPendingWebhookDeliveries :many
+SELECT to_jsonb(q)::jsonb AS row_json
+FROM developer.claim_pending_webhook_deliveries(
+    $1::uuid,
+    $2::integer,
+    $3::integer
+) AS q
+`
+
+type ClaimPendingWebhookDeliveriesParams struct {
+	ClaimID      pgtype.UUID
+	BatchLimit   int32
+	LeaseSeconds int32
+}
+
+func (q *Queries) ClaimPendingWebhookDeliveries(ctx context.Context, arg ClaimPendingWebhookDeliveriesParams) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, claimPendingWebhookDeliveries, arg.ClaimID, arg.BatchLimit, arg.LeaseSeconds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items [][]byte
+	for rows.Next() {
+		var row_json []byte
+		if err := rows.Scan(&row_json); err != nil {
+			return nil, err
+		}
+		items = append(items, row_json)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createCredential = `-- name: CreateCredential :one
 SELECT developer.create_credential(
     $1::uuid,
@@ -51,16 +86,18 @@ SELECT developer.create_webhook_endpoint(
     $2::text,
     $3::text,
     $4::text[],
-    $5::text
+    $5::text,
+    $6::text
 )::bigint AS id
 `
 
 type CreateWebhookEndpointParams struct {
-	Subject                 pgtype.UUID
-	TargetOwnerScope        string
-	TargetUrl               string
-	TargetEvents            []string
-	TargetSigningSecretHash string
+	Subject                       pgtype.UUID
+	TargetOwnerScope              string
+	TargetUrl                     string
+	TargetEvents                  []string
+	TargetSigningSecretHash       string
+	TargetSigningSecretCiphertext string
 }
 
 func (q *Queries) CreateWebhookEndpoint(ctx context.Context, arg CreateWebhookEndpointParams) (int64, error) {
@@ -70,10 +107,39 @@ func (q *Queries) CreateWebhookEndpoint(ctx context.Context, arg CreateWebhookEn
 		arg.TargetUrl,
 		arg.TargetEvents,
 		arg.TargetSigningSecretHash,
+		arg.TargetSigningSecretCiphertext,
 	)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const enqueueWebhookDelivery = `-- name: EnqueueWebhookDelivery :one
+SELECT developer.enqueue_webhook_delivery(
+    $1::text,
+    $2::text,
+    $3::text,
+    $4::jsonb
+)::integer AS inserted_count
+`
+
+type EnqueueWebhookDeliveryParams struct {
+	TargetOwnerScope string
+	TargetEventID    string
+	TargetEventType  string
+	TargetPayload    []byte
+}
+
+func (q *Queries) EnqueueWebhookDelivery(ctx context.Context, arg EnqueueWebhookDeliveryParams) (int32, error) {
+	row := q.db.QueryRow(ctx, enqueueWebhookDelivery,
+		arg.TargetOwnerScope,
+		arg.TargetEventID,
+		arg.TargetEventType,
+		arg.TargetPayload,
+	)
+	var inserted_count int32
+	err := row.Scan(&inserted_count)
+	return inserted_count, err
 }
 
 const listCredentials = `-- name: ListCredentials :many
@@ -144,6 +210,85 @@ func (q *Queries) ListRedactedDeliveries(ctx context.Context, arg ListRedactedDe
 	return items, nil
 }
 
+const listWebhookEndpoints = `-- name: ListWebhookEndpoints :many
+SELECT to_jsonb(q)::jsonb AS row_json
+FROM developer.list_webhook_endpoints(
+    $1::uuid,
+    $2::text
+) AS q
+`
+
+type ListWebhookEndpointsParams struct {
+	Subject     pgtype.UUID
+	TargetScope pgtype.Text
+}
+
+func (q *Queries) ListWebhookEndpoints(ctx context.Context, arg ListWebhookEndpointsParams) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, listWebhookEndpoints, arg.Subject, arg.TargetScope)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items [][]byte
+	for rows.Next() {
+		var row_json []byte
+		if err := rows.Scan(&row_json); err != nil {
+			return nil, err
+		}
+		items = append(items, row_json)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lookupAPICredential = `-- name: LookupAPICredential :one
+SELECT to_jsonb(q)::jsonb AS row_json
+FROM developer.lookup_api_credential(
+    $1::text
+) AS q
+`
+
+func (q *Queries) LookupAPICredential(ctx context.Context, targetKeyPrefix string) ([]byte, error) {
+	row := q.db.QueryRow(ctx, lookupAPICredential, targetKeyPrefix)
+	var row_json []byte
+	err := row.Scan(&row_json)
+	return row_json, err
+}
+
+const recordWebhookDeliveryResult = `-- name: RecordWebhookDeliveryResult :exec
+SELECT developer.record_webhook_delivery_result(
+    $1::bigint,
+    $2::uuid,
+    $3::text,
+    $4::integer,
+    $5::text,
+    $6::timestamptz
+)
+`
+
+type RecordWebhookDeliveryResultParams struct {
+	DeliveryID        int64
+	ExpectedClaim     pgtype.UUID
+	NewStatus         string
+	NewHttpStatus     pgtype.Int4
+	NewDiagnosticCode pgtype.Text
+	NextAttemptAt     pgtype.Timestamptz
+}
+
+func (q *Queries) RecordWebhookDeliveryResult(ctx context.Context, arg RecordWebhookDeliveryResultParams) error {
+	_, err := q.db.Exec(ctx, recordWebhookDeliveryResult,
+		arg.DeliveryID,
+		arg.ExpectedClaim,
+		arg.NewStatus,
+		arg.NewHttpStatus,
+		arg.NewDiagnosticCode,
+		arg.NextAttemptAt,
+	)
+	return err
+}
+
 const revokeCredential = `-- name: RevokeCredential :one
 SELECT developer.revoke_credential(
     $1::uuid,
@@ -160,6 +305,27 @@ type RevokeCredentialParams struct {
 
 func (q *Queries) RevokeCredential(ctx context.Context, arg RevokeCredentialParams) (int64, error) {
 	row := q.db.QueryRow(ctx, revokeCredential, arg.Subject, arg.CredentialID, arg.ExpectedRevision)
+	var next_revision int64
+	err := row.Scan(&next_revision)
+	return next_revision, err
+}
+
+const revokeWebhookEndpoint = `-- name: RevokeWebhookEndpoint :one
+SELECT developer.revoke_webhook_endpoint(
+    $1::uuid,
+    $2::bigint,
+    $3::bigint
+)::bigint AS next_revision
+`
+
+type RevokeWebhookEndpointParams struct {
+	Subject          pgtype.UUID
+	EndpointID       int64
+	ExpectedRevision int64
+}
+
+func (q *Queries) RevokeWebhookEndpoint(ctx context.Context, arg RevokeWebhookEndpointParams) (int64, error) {
+	row := q.db.QueryRow(ctx, revokeWebhookEndpoint, arg.Subject, arg.EndpointID, arg.ExpectedRevision)
 	var next_revision int64
 	err := row.Scan(&next_revision)
 	return next_revision, err

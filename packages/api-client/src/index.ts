@@ -24,6 +24,8 @@ import {deliveryThresholdOperations} from "./domains/merchants/delivery-threshol
 export type {DeliveryThresholdReview,PublicStoreDeliveryThresholds,DeliveryThresholdPolicy,PublishDeliveryThresholdPolicyInput,StoreDeliveryThresholds,SaveStoreDeliveryThresholdsInput} from "./domains/merchants/delivery-thresholds";
 import {orderItemRemovalOperations} from "./domains/commerce/order-item-removal";
 export type {OrderItemRemoval,ProposeOrderItemRemovalInput,DecideOrderItemRemovalInput} from "./domains/commerce/order-item-removal";
+import {orderDeliveryRescheduleOperations} from "./domains/commerce/order-delivery-reschedule";
+export type {OrderDeliveryReschedule,ProposeOrderDeliveryRescheduleInput,CoordinateOrderDeliveryRescheduleInput,DecideOrderDeliveryRescheduleInput} from "./domains/commerce/order-delivery-reschedule";
 import {orderCancellationOperations} from "./domains/commerce/order-cancellation";
 export type {CancellationPolicy,PublishCancellationPolicyInput,OrderCancellationPreview} from "./domains/commerce/order-cancellation";
 import {orderAttentionOperations} from "./domains/commerce/order-attention";
@@ -240,6 +242,7 @@ export function productClient(
     ...storeCustodyReturnOperations(context),
     ...orderCancellationOperations(context),
     ...orderItemRemovalOperations(context),
+    ...orderDeliveryRescheduleOperations(context),
     ...shoppingOperations(context),
     ...shoppingGroupOperations(context),
     ...gtinOperations(context),
