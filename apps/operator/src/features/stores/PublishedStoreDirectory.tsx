@@ -6,6 +6,7 @@ import {matchesSearch} from '@bthwani/ui/shared/search-text';
 import {StoreAppearanceEditor} from './StoreAppearanceEditor';
 import {StoreDiscoveryLocationRead} from './StoreDiscoveryLocationRead';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
+import {StoreSuspensionControls} from './StoreSuspensionControls';
 
 export function PublishedStoreDirectory({client,session,onUnauthorized,onForbidden}:{
  client:ReturnType<typeof productClient>;session:Session;onUnauthorized:()=>void;onForbidden:()=>void;
@@ -15,6 +16,8 @@ export function PublishedStoreDirectory({client,session,onUnauthorized,onForbidd
  const [read,setRead]=useState<{client:typeof client;session:Session;revision:number;rows:StoreSubmission[]|null}>();
  const [query,setQuery]=useState('');
  const [appearance,setAppearance]=useState<{client:typeof client;session:Session;row:StoreSubmission}|null>(null);
+ const [suspension,setSuspension]=useState<{client:typeof client;session:Session;store:{id:number;name:string}}|null>(null);
+ const suspensionStore=suspension?.client===client&&suspension.session===session?suspension.store:null;
  const selected=appearance?.client===client&&appearance.session===session?appearance.row:null;
  const current=read?.client===client&&read.session===session&&read.revision===revision?read:undefined;
  useEffect(()=>{
@@ -37,7 +40,10 @@ export function PublishedStoreDirectory({client,session,onUnauthorized,onForbidd
   {title:'المدينة',dataIndex:'city'},
   {title:'النشاط',dataIndex:'activity'},
   {title:'العنوان',dataIndex:'address'},
-  {title:'الإجراء',render:(_,row)=><Button size="small" onClick={()=>setAppearance({client,session,row})}>مراجعة مظهر المتجر</Button>},
+  {title:'الإجراءات',render:(_,row)=><Space wrap>
+   <Button size="small" onClick={()=>setAppearance({client,session,row})}>مراجعة مظهر المتجر</Button>
+   <Button size="small" onClick={()=>setSuspension({client,session,store:{id:row.id,name:row.name}})}>إدارة استقبال الطلبات</Button>
+  </Space>},
  ];
  const rows=current?.rows;
  return <Space orientation="vertical" size="middle" style={{width:'100%'}}>
@@ -50,6 +56,9 @@ export function PublishedStoreDirectory({client,session,onUnauthorized,onForbidd
   </Space>
   {rows===null?<Alert type="warning" showIcon title="تعذّر تحميل المتاجر المنشورة."
    action={<Button onClick={()=>setRevision(n=>n+1)}>إعادة المحاولة</Button>}/>:null}
+  <StoreSuspensionControls client={client} session={session} selected={suspensionStore}
+   onOpen={store=>setSuspension({client,session,store})} onClose={()=>setSuspension(null)}
+   onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
   <Table<StoreSubmission> rowKey="id" columns={columns} loading={!current} scroll={{x:'max-content'}}
    dataSource={(rows??[]).filter(row=>!query.trim()||matchesSearch(query,[row.id,row.name,row.city,row.activity,row.address]))}
    locale={{emptyText:'لا توجد متاجر منشورة مطابقة.'}}/>

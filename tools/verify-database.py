@@ -188,6 +188,7 @@ def main():
             runpy.run_path(str(ROOT / "tools/verify-delivery-funding-races.py"))["verify"](sql, "stores")
             runpy.run_path(str(ROOT / "tools/verify-store-business-contact-races.py"))["verify"](sql, "stores")
             runpy.run_path(str(ROOT / "tools/verify-store-preparation-estimate-races.py"))["verify"](sql, "stores")
+            runpy.run_path(str(ROOT / "tools/verify-store-suspension-races.py"))["verify"](sql, "stores")
             if sql("SELECT count(*) FROM catalog.offer_publications WHERE item_id=990001;") != "0" or sql(
                 "SELECT first_public_at IS NULL FROM catalog.offer_publications WHERE item_id=990002;") != "t":
                 raise RuntimeError("Publication migration misclassified historical Offers")

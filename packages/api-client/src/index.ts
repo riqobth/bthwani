@@ -1,3 +1,5 @@
+import {storeSuspensionOperations} from './domains/merchants/store-suspension';
+export {validSetStoreSuspensionInput,type StoreSuspension,type SetStoreSuspensionInput} from './domains/merchants/store-suspension';
 import {preparationEstimateOperations} from './domains/merchants/preparation-estimate';
 export {validSaveStorePreparationEstimate,type StorePreparationEstimate,type OrderStorePreparationEstimate,type SaveStorePreparationEstimateInput} from './domains/merchants/preparation-estimate';
 import {businessContactOperations} from './domains/merchants/business-contact';
@@ -186,6 +188,7 @@ export function productClient(
     ...deliveryThresholdOperations(context),
     ...businessContactOperations(context),
     ...preparationEstimateOperations(context),
+    ...storeSuspensionOperations(context),
     ...storeAppearanceOperations(context),
     ...storeMediaOperations(context),
     ...applicationAppearanceOperations(context),

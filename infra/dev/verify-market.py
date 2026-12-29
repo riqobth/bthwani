@@ -313,8 +313,23 @@ def main():
               state:=merchants.save_store_preparation_estimate('{merchant}',s,gen_random_uuid(),1,35);
               IF state->>'revision' IS DISTINCT FROM '2' THEN RAISE EXCEPTION 'Preparation edit failed'; END IF;
             END $$;""")
+            intake = (ROOT / "infra/dev/demo/store-order-intake.sql").read_text().replace("@operator", str(operator))
+            sql(intake)
             sql(delivery)
             sql(market)
+            sql(intake)
+            if sql("""SELECT NOT accepting_orders FROM merchants.published_stores
+              WHERE id=(SELECT store_id FROM merchants.store_drafts WHERE original_name='مخبز التجربة');""") != "t":
+                raise AssertionError("Market replay restored suspended Store intake")
+            sql(f"""DO $$ DECLARE s bigint; state jsonb; BEGIN
+              SELECT store_id INTO STRICT s FROM merchants.store_drafts WHERE original_name='مخبز التجربة';
+              state:=merchants.set_store_suspension('{operator}',s,gen_random_uuid(),1,'active','استعادة تجريبية');
+              IF state->>'state' IS DISTINCT FROM 'active' THEN RAISE EXCEPTION 'Intake restoration failed'; END IF;
+            END $$;""")
+            sql(intake)
+            if sql("""SELECT accepting_orders FROM merchants.published_stores
+              WHERE id=(SELECT store_id FROM merchants.store_drafts WHERE original_name='مخبز التجربة');""") != "t":
+                raise AssertionError("Scenario replay overwrote Store intake restoration")
             if sql("""SELECT merchants.public_store_business_contact(store_id) =
               '{"contactOnly":true,"phone":null,"whatsapp":"+12025550102"}'::jsonb
               FROM merchants.store_drafts WHERE request_id='00000000-0000-4000-8000-00000000d031';""") != "t":

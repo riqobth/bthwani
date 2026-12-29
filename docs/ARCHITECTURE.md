@@ -1016,3 +1016,13 @@ current version for each new Store Order under the same lock as estimate
 changes. Historical orders retain their captured estimate. Customer and Store
 order reads use existing order permissions. The estimate carries no automatic
 acceptance, arrival promise or payment authority.
+
+### Store order intake suspension
+
+Merchants owns the platform's per-Store order intake decisions. An active
+Operator records a reason and version when suspending or restoring intake.
+Commerce serializes new order admission with these decisions and preserves
+existing orders and their normal authorization. Public availability reflects
+the suspension while the Store's own settings remain independent. Publication,
+account admission and financial records remain unchanged. Safety holds and
+Support escalation require separate controls.

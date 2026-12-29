@@ -113,3 +113,10 @@ mode is enabled, and existing order history remains available.
 The synthetic bakery starts with a 25-minute preparation estimate. New orders
 capture the configured version, and market replay preserves subsequent edits.
 Existing orders without a captured estimate remain without one.
+
+The daily bakery remains open by default. The explicit
+[Store order intake scenario](../infra/dev/demo/store-order-intake.sql) accepts
+the synthetic Operator subject in place of `@operator` and suspends the bakery
+once through the owning operation. Replay preserves later Operator decisions.
+The isolated market verification exercises suspension, public availability,
+restoration and replay. Existing orders remain available for authorized work.

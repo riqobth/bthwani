@@ -306,7 +306,7 @@ func (q *Queries) GetPublicStoreDeliveryThresholds(ctx context.Context, target i
 }
 
 const getPublishedStore = `-- name: GetPublishedStore :one
-SELECT store.id, store.name, store.city, store.address, store.activity, store.accepting_orders, store.pause_reason, store.pickup_enabled, store.delivery_enabled, store.schedule_enabled, store.open_now, store.time_zone, store.weekly_hours, store.service_areas::text AS service_areas, store.store_delivery_enabled, store.platform_delivery_enabled,
+SELECT store.id, store.name, store.city, store.address, store.activity, coalesce(store.accepting_orders,false)::boolean AS accepting_orders, coalesce(store.pause_reason,'')::text AS pause_reason, store.pickup_enabled, store.delivery_enabled, store.schedule_enabled, store.open_now, store.time_zone, store.weekly_hours, store.service_areas::text AS service_areas, store.store_delivery_enabled, store.platform_delivery_enabled,
 CASE WHEN $2::boolean THEN
  coalesce(to_char(merchants.next_store_opening(store.id, statement_timestamp()) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '')
  ELSE '' END::text AS next_opening_at,
@@ -743,6 +743,22 @@ func (q *Queries) ManageDiscoveryCategory(ctx context.Context, arg ManageDiscove
 		arg.Expected,
 		arg.Payload,
 	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const operatorStoreSuspension = `-- name: OperatorStoreSuspension :one
+SELECT merchants.operator_store_suspension($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type OperatorStoreSuspensionParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) OperatorStoreSuspension(ctx context.Context, arg OperatorStoreSuspensionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorStoreSuspension, arg.Subject, arg.Target)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -1389,6 +1405,34 @@ func (q *Queries) SetStoreSearchIndexing(ctx context.Context, arg SetStoreSearch
 	var revision int64
 	err := row.Scan(&revision)
 	return revision, err
+}
+
+const setStoreSuspension = `-- name: SetStoreSuspension :one
+SELECT merchants.set_store_suspension($1::uuid,$2::bigint,$3::uuid,
+ $4::bigint,$5::text,$6::text)::jsonb AS result
+`
+
+type SetStoreSuspensionParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	RequestKey pgtype.UUID
+	Expected   int64
+	State      string
+	Reason     string
+}
+
+func (q *Queries) SetStoreSuspension(ctx context.Context, arg SetStoreSuspensionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, setStoreSuspension,
+		arg.Subject,
+		arg.Target,
+		arg.RequestKey,
+		arg.Expected,
+		arg.State,
+		arg.Reason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const storeBusinessLinks = `-- name: StoreBusinessLinks :one

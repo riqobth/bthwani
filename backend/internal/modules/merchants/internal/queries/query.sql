@@ -42,7 +42,7 @@ FROM merchants.discoverable_stores p JOIN merchants.public_store_publication_dat
 LEFT JOIN merchants.public_store_discovery_locations location ON location.id=p.id ORDER BY p.id;
 
 -- name: GetPublishedStore :one
-SELECT store.id, store.name, store.city, store.address, store.activity, store.accepting_orders, store.pause_reason, store.pickup_enabled, store.delivery_enabled, store.schedule_enabled, store.open_now, store.time_zone, store.weekly_hours, store.service_areas::text AS service_areas, store.store_delivery_enabled, store.platform_delivery_enabled,
+SELECT store.id, store.name, store.city, store.address, store.activity, coalesce(store.accepting_orders,false)::boolean AS accepting_orders, coalesce(store.pause_reason,'')::text AS pause_reason, store.pickup_enabled, store.delivery_enabled, store.schedule_enabled, store.open_now, store.time_zone, store.weekly_hours, store.service_areas::text AS service_areas, store.store_delivery_enabled, store.platform_delivery_enabled,
 CASE WHEN sqlc.arg(include_next_opening)::boolean THEN
  coalesce(to_char(merchants.next_store_opening(store.id, statement_timestamp()) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '')
  ELSE '' END::text AS next_opening_at,
@@ -223,3 +223,10 @@ SELECT merchants.save_store_preparation_estimate(sqlc.arg(subject)::uuid,sqlc.ar
 
 -- name: PublicStorePreparationEstimate :one
 SELECT merchants.public_store_preparation_estimate(sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: OperatorStoreSuspension :one
+SELECT merchants.operator_store_suspension(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: SetStoreSuspension :one
+SELECT merchants.set_store_suspension(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(request_key)::uuid,
+ sqlc.arg(expected)::bigint,sqlc.arg(state)::text,sqlc.arg(reason)::text)::jsonb AS result;
