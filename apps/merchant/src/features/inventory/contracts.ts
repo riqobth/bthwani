@@ -178,6 +178,8 @@ export type ShipmentActions = {
 };
 
 export type PurchaseActions = {
+  unsafeRecovery: (itemId:number,root:string) => UnsafeLotStopInput | "unavailable" | null;
+  stopUnsafe: (itemId:number,root:string,input:UnsafeLotStopInput) => Promise<void>;
   evidence: (itemId: number) => Promise<ReplenishmentEvidence>;
   lotCounts: LotCountActions;
   read: (itemId: number, before?: string) => Promise<PurchaseOrderProgress[]>;
@@ -256,3 +258,4 @@ export type PurchaseCommand = {
   | { kind: "supplier"; input: SupplierInput }
   | { kind: "supplier-status"; input: SupplierStatusCommand }
 );
+import type { UnsafeLotStopInput } from '@bthwani/api-client';

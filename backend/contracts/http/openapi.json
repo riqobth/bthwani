@@ -34091,7 +34091,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Current held lot expiry review",
+            "description": "Current held expired or stopped lot review",
             "content": {
               "application/json": {
                 "schema": {
@@ -34120,7 +34120,8 @@
                           "code",
                           "unit",
                           "expiresOn",
-                          "quantity"
+                          "quantity",
+                          "stopped"
                         ],
                         "properties": {
                           "lotId": {
@@ -34139,7 +34140,11 @@
                           },
                           "expiresOn": {
                             "type": "string",
-                            "format": "date"
+                            "format": "date",
+                            "nullable": true
+                          },
+                          "stopped": {
+                            "type": "boolean"
                           },
                           "quantity": {
                             "type": "integer",
@@ -35683,6 +35688,188 @@
           },
           "503": {
             "description": "Outcome unavailable"
+          }
+        }
+      }
+    },
+    "/stores/{id}/items/{itemId}/stock/unsafe-lot-stops": {
+      "post": {
+        "operationId": "StopStoreItemUnsafeLot",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recorded unsafe lot stop",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsafeLotStopReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated identity has no local mapping",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Store absent or not owned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stock movement, held quantity or request conflict; no count recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "description": "Permanently stop sale of a confirmed unsafe lot across Store locations. Physical stock remains recorded.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnsafeLotStopInput"
+              }
+            }
           }
         }
       }
@@ -91183,6 +91370,68 @@
           }
         }
       },
+      "UnsafeLotStopInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "lotId",
+          "reason"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lotId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          }
+        }
+      },
+      "UnsafeLotStopReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "storeId",
+          "itemId",
+          "lotId",
+          "reason"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "itemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "lotId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          }
+        }
+      },
       "StockLotBalance": {
         "type": "object",
         "additionalProperties": false,
@@ -91194,7 +91443,8 @@
           "code",
           "expiresOn",
           "unit",
-          "quantity"
+          "quantity",
+          "stopped"
         ],
         "properties": {
           "id": {
@@ -91231,8 +91481,11 @@
           "quantity": {
             "type": "integer",
             "format": "int32",
-            "minimum": 1,
+            "minimum": 0,
             "maximum": 2147483647
+          },
+          "stopped": {
+            "type": "boolean"
           }
         }
       },

@@ -1046,6 +1046,19 @@ revocation returns its recorded state while the matching version remains current
 
 Inventory owns lot balances and expiry dates. Notifications owns the authorized Merchant's per-Store opt-in window and per-lot read receipts. The in-app notification list derives current positive balances from Inventory using the same Asia/Aden date as stock expiry. Expired balances remain visible until resolved. Preferences use revision checks and access is rechecked on every read and write. Notifications never create a purchase order or change stock.
 
+### Confirmed unsafe lots
+
+Inventory records a permanent, authorized sale stop by Store stock root and lot
+code. The stop preserves physical balances, receipts and historical orders.
+Indexed bundle input relationships carry the stop to traceable assembled lots.
+Untracked stock remains unassigned to a lot. Saleable quantity and allocation
+exclude stopped lots, including when they are also expired. Physical transfers
+retain their lot identities. The stop locks Store stock roots in the same order
+as assembly and checkout and advances affected Offer revisions. Order acceptance,
+pickup and consumption recheck held lots under stock locks. Goods already in
+Captain custody require the existing safety hold and custody-return process
+before cancellation. Authorized customer contact remains with Communications.
+
 ### Store CSV exports
 
 Merchant catalogue and order exports use authorized Store reads and explicit

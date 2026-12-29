@@ -66,6 +66,7 @@ import { inventoryOperations } from "./domains/inventory/inventory";
 export { validBundleAssemblyInput } from "./domains/inventory/inventory-bundles-validation";
 export { validPurchaseBatchInput, validPurchaseLotInput, validPurchaseCancellationInput } from "./domains/inventory/inventory-purchases-validation";
 export { validStockLotAdjustment } from "./domains/inventory/inventory-lots-validation";
+export { validUnsafeLotStop } from "./domains/inventory/inventory-lots-validation";
 import { createClientContext } from "./client-context";
 import type {Session} from './domains/identity/contracts';
 import { bundleRecipeOperations } from "./domains/catalog/bundle-recipes";

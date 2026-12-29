@@ -2,10 +2,12 @@ import {
   isNonNilUuid,
   type StockCountInput,
   type StockLotAdjustmentInput,
+  type UnsafeLotStopInput,
   type StockReceiptInput,
   type StockTransferInput,
   validStockCountInput,
   validStockLotAdjustment,
+  validUnsafeLotStop,
   validStockLotCountInput,
   validStockReceiptInput,
   validStockShipmentInput,
@@ -128,6 +130,10 @@ export function stockLotSlot(
     environment,
     validStockLotAdjustment,
   );
+}
+
+export function unsafeLotSlot(scope:string,root:string,storage:CommandStorage,environment?:string) {
+  return itemSlot<UnsafeLotStopInput>("bthwani.merchant.unsafe-lot.v1.",scope,root,storage,environment,validUnsafeLotStop);
 }
 
 export function shipmentSlot(

@@ -40,7 +40,7 @@ func (a Inventory) ListStoreItemStockLotBalances(w http.ResponseWriter, r *http.
 	}
 	seen := map[uuid.UUID]bool{}
 	for _, v := range rows {
-		if v.Id == uuid.Nil || v.LotId == uuid.Nil || v.StockId == uuid.Nil || v.Quantity < 1 || v.Code == "" ||
+		if v.Id == uuid.Nil || v.LotId == uuid.Nil || v.StockId == uuid.Nil || v.Quantity < 0 || v.Code == "" ||
 			strings.TrimSpace(v.Code) != v.Code || !httpapi.ValidTextField(v.Code, 80) || v.Unit == "" ||
 			!httpapi.ValidTextField(v.Unit, 40) || seen[v.Id] || (params.Before != nil && v.Id == *params.Before) {
 			httpapi.WriteError(w, 503)
@@ -59,6 +59,39 @@ func (a Inventory) ListStoreItemStockLotBalances(w http.ResponseWriter, r *http.
 		seen[v.Id] = true
 	}
 	httpapi.WriteJSON(w, 200, rows)
+}
+
+func (a Inventory) StopStoreItemUnsafeLot(w http.ResponseWriter, r *http.Request, store, item int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(store) || !httpapi.ValidSafeID(item) || r.Body == nil || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	f, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 4096, []string{"requestId", "lotId", "reason"}, nil)
+	request, rok := httpapi.ParseCanonicalUUID(f["requestId"])
+	lot, lok := httpapi.ParseCanonicalUUID(f["lotId"])
+	reason, why := f["reason"].(string)
+	if !ok || !rok || !lok || !why || reason == "" || strings.TrimSpace(reason) != reason || !httpapi.ValidTextField(reason, 240) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.StopUnsafeLot(r.Context(), queries.StopUnsafeLotParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: store, TargetOffer: item,
+		RequestKey: pgtype.UUID{Bytes: request, Valid: true}, Lot: pgtype.UUID{Bytes: lot, Valid: true}, Reason: reason,
+	})
+	if !purchaseStatus(w, raw, err) {
+		return
+	}
+	var out httpapi.UnsafeLotStopReceipt
+	if json.Unmarshal(raw, &out) != nil || out.RequestId != request || out.StoreId != store ||
+		out.ItemId != item || out.LotId != lot || out.Reason != reason {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, out)
 }
 
 func (a Inventory) AdjustStoreItemStockLot(w http.ResponseWriter, r *http.Request, store, item int64) {

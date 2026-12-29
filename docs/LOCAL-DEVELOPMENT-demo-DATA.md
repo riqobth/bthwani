@@ -160,3 +160,8 @@ profile to recreate the initial scenario.
 ### Lot expiry notifications
 
 Start with `./dev live up merchant --lot-expiry-demo` to record a synthetic measured lot expiring in three days. The Merchant opts into a window in Store notifications. Replays preserve the receipt and subsequent edits. The alert does not change stock.
+
+Start with `./dev live up merchant --unsafe-lot-demo` to prepare the synthetic
+`UNSAFE-DEMO` lot in the bakery. Open its stock details and review the recorded
+lots to confirm a sale stop. Replaying the scenario preserves the receipt and
+any stop already recorded. Reset the local profile to repeat the initial journey.

@@ -26,11 +26,12 @@ export function OrderStockReview({client,session,order,busy,snapshot,onTransitio
   }
  }
  return <Stack gap="xs">
-  {current?.lots.length?<Body role="alert" color="warning">يتضمن الطلب دفعات محجوزة انتهت صلاحيتها. راجعها قبل التسليم. لم تتغير حالة الطلب.</Body>:null}
-  {current?.lots.map(lot=><Body key={lot.lotId}>{lot.code} · {lot.quantity} {lot.unit} · انتهاء الصلاحية {lot.expiresOn}</Body>)}
-  {current&&!current.loading&&!current.failed&&current.lots.length===0?<Body role="status" color="muted">لم نجد دفعات مسجلة محجوزة تجاوزت صلاحيتها.</Body>:null}
+  {current?.lots.length?<Body role="alert" color="warning">يتضمن الطلب دفعات محجوزة منتهية أو موقوفة البيع. راجعها قبل التسليم. لم تتغير حالة الطلب.</Body>:null}
+  {current?.lots.map(lot=><Body key={lot.lotId}>{lot.code} · {lot.quantity} {lot.unit} · {lot.stopped?'بيع الدفعة موقوف':`انتهاء الصلاحية ${lot.expiresOn}`}</Body>)}
+  {current?.lots.some(lot=>lot.stopped)?<Body color="warning">راجع الإلغاء الآمن مع الدعم. إذا استلم الكابتن الشحنة، استخدم مسار إرجاع الحيازة قبل الإلغاء.</Body>:null}
+  {current&&!current.loading&&!current.failed&&current.lots.length===0?<Body role="status" color="muted">لم نجد دفعات محجوزة منتهية أو موقوفة البيع.</Body>:null}
   {current?.failed?<Body role="alert" color="warning">تعذّر التحقق من صلاحية الدفعات المحجوزة.</Body>:null}
-  {current?.lots.length&&!current.failed&&!current.loading&&
+  {current?.lots.length&&!current.lots.some(lot=>lot.stopped)&&!current.failed&&!current.loading&&
    (!order.deliveryStatus||['offered','expired','withdrawn'].includes(order.deliveryStatus)) ?
    confirmation===order.revision?<Stack gap="xs">
     <Body role="status">سيُستبدل المحجوز المنتهي بدفعات صالحة مسجلة في الموقع نفسه إن توفرت.</Body>

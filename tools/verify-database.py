@@ -803,6 +803,38 @@ def main():
             sql((ROOT / "backend/internal/modules/catalog/testdata/barcode_labels_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/inventory/testdata/reorder_alerts_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/notifications/testdata/lot_expiry_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/inventory/testdata/unsafe_lot_stops_verify.sql").read_text(), "refund_check")
+            sql("CREATE DATABASE unsafe_lot_race TEMPLATE refund_check;")
+            try:
+                setup = (ROOT / "backend/internal/modules/inventory/testdata/unsafe_lot_stops_verify.sql").read_text()
+                sql(setup.split("DO $$", 1)[0] + "COMMIT;", "unsafe_lot_race")
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    stop = pool.submit(sql, """BEGIN;
+                      SELECT inventory.stop_unsafe_lot('00000000-0000-4000-8000-000000902002',902002,902002,
+                       '00000000-0000-4000-8000-000000994004','00000000-0000-4000-8000-000000994001','Unsafe');
+                      SELECT pg_advisory_xact_lock(994004); SELECT pg_sleep(1); COMMIT;
+                    """, "unsafe_lot_race")
+                    deadline = time.monotonic() + 10
+                    while sql("SELECT pg_try_advisory_xact_lock(994004);", "unsafe_lot_race") != "f":
+                        if stop.done() or time.monotonic() > deadline:
+                            raise RuntimeError("Could not coordinate unsafe lot stop")
+                        time.sleep(0.02)
+                    guard = pool.submit(sql, """DO $$ BEGIN
+                      BEGIN
+                       PERFORM inventory.guard_unsafe_order_lots(994001);
+                       RAISE EXCEPTION 'Concurrent unsafe pickup was allowed';
+                      EXCEPTION WHEN serialization_failure THEN NULL; END;
+                      BEGIN
+                       PERFORM 1 FROM inventory.stock WHERE id='00000000-0000-4000-8000-000000902006' FOR UPDATE;
+                       PERFORM inventory.take_stock_lots('00000000-0000-4000-8000-000000902006',7,6,false);
+                       RAISE EXCEPTION 'Concurrent unsafe allocation was allowed';
+                      EXCEPTION WHEN serialization_failure THEN NULL; END;
+                    END $$;""", "unsafe_lot_race")
+                    stop.result()
+                    guard.result()
+                print("PASS concurrent unsafe lot stop and held-order guard")
+            finally:
+                sql("DROP DATABASE unsafe_lot_race;")
             sql((ROOT / "backend/internal/modules/inventory/testdata/shipment_discrepancies_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/promotions/testdata/campaign_budget_cap_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/accounting_periods_verify.sql").read_text(), "refund_check")

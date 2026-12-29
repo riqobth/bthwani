@@ -381,7 +381,7 @@ func (a Commerce) TransitionStoreOrder(w http.ResponseWriter, r *http.Request, i
 		Action:      string(action),
 	})
 	code, isPG := httpapi.PGErrorCode(err)
-	safetyConflict := isPG && code == "BS002"
+	safetyConflict := isPG && (code == "BS002" || code == "40001")
 	switch {
 	case safetyConflict:
 		httpapi.WriteError(w, 409)

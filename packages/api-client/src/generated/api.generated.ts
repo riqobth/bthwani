@@ -4051,6 +4051,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/items/{itemId}/stock/unsafe-lot-stops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Permanently stop sale of a confirmed unsafe lot across Store locations. Physical stock remains recorded. */
+        post: operations["StopStoreItemUnsafeLot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stores/{id}/items/{itemId}/stock/lot-adjustments": {
         parameters: {
             query?: never;
@@ -12646,6 +12663,24 @@ export interface components {
             /** Format: date-time */
             recordedAt: string;
         };
+        UnsafeLotStopInput: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            lotId: string;
+            reason: string;
+        };
+        UnsafeLotStopReceipt: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            /** Format: uuid */
+            lotId: string;
+            reason: string;
+        };
         StockLotBalance: {
             /** Format: uuid */
             id: string;
@@ -12660,6 +12695,7 @@ export interface components {
             unit: string;
             /** Format: int32 */
             quantity: number;
+            stopped: boolean;
         };
         StockLotAdjustmentInput: {
             /** Format: uuid */
@@ -37689,7 +37725,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Current held lot expiry review */
+            /** @description Current held expired or stopped lot review */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -37704,7 +37740,8 @@ export interface operations {
                             code: string;
                             unit: string;
                             /** Format: date */
-                            expiresOn: string;
+                            expiresOn: string | null;
+                            stopped: boolean;
                             quantity: number;
                         }[];
                         /** Format: uuid */
@@ -38726,6 +38763,94 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    StopStoreItemUnsafeLot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnsafeLotStopInput"];
+            };
+        };
+        responses: {
+            /** @description Recorded unsafe lot stop */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnsafeLotStopReceipt"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store absent or not owned */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Stock movement, held quantity or request conflict; no count recorded */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
         };
     };

@@ -6,7 +6,7 @@ import {
 import { parseCountApprovalHistory } from "./count-approval-history-validation";
 import type { ClientContext } from "../../client-context";
 import type {Session} from '../identity/contracts';
-import type {ShipmentExpiryReview,ShipmentLotPage,StockCountInput,StockLotAdjustmentInput,StockLotCountInput,StockLotAdjustmentReceipt,StockReceiptInput,StockShipmentInput,StockTransferInput} from './contracts';
+import type {ShipmentExpiryReview,ShipmentLotPage,StockCountInput,StockLotAdjustmentInput,StockLotCountInput,StockLotAdjustmentReceipt,StockReceiptInput,StockShipmentInput,StockTransferInput,UnsafeLotStopInput} from './contracts';
 import { ServiceError } from "../../service-error";
 import {
   isIsoDate as validIsoDate,
@@ -35,12 +35,24 @@ import {
 import { validLotCode } from "./inventory-primitives-validation";
 import {
   validStockLotAdjustment,
+  validUnsafeLotStop,
   parseLotBalance,
   validReviewedLots,
 } from "./inventory-lots-validation";
 
 export function stockOperations({ api, headers, writeHeaders, bounded }: ClientContext) {
   return {
+    stopUnsafeLot: (s:Session,id:number,itemId:number,input:UnsafeLotStopInput) =>
+      bounded(async(signal)=>{
+        if(!storeId(id)||!storeId(itemId)||!validUnsafeLotStop(input))throw new ServiceError(400);
+        const r=await api.POST('/stores/{id}/items/{itemId}/stock/unsafe-lot-stops',{
+          signal,headers:writeHeaders(s),params:{path:{id,itemId}},body:input});
+        if(!r.response.ok)throw new ServiceError(r.response.status);
+        const out=r.data;
+        if(!out||out.requestId!==input.requestId||out.storeId!==id||out.itemId!==itemId||
+          out.lotId!==input.lotId||out.reason!==input.reason)throw new ServiceError(503);
+        return out;
+      }),
     storeOrderStockReview: (s: Session, id: number, orderId: number, after?: string) =>
       bounded(async (signal) => {
         if (!storeId(id) || !storeId(orderId) || (after !== undefined && !isNonNilUuid(after)))

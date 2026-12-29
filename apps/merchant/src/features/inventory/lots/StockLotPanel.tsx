@@ -1,4 +1,4 @@
-import { parseIntegerInput, ServiceError, type StockLotAdjustmentInput, type StockLotBalance } from '@bthwani/api-client';
+import { parseIntegerInput, ServiceError, validUnsafeLotStop, type UnsafeLotStopInput, type StockLotAdjustmentInput, type StockLotBalance } from '@bthwani/api-client';
 import { Banner, Body, Button, Card, Field, Row, Stack } from '@bthwani/ui/components';
 import { useRef, useState } from 'react';
 import { merchantRequestId, supportsMerchantRequestId } from '../../../commands/request-id';
@@ -14,7 +14,9 @@ const reasons = {
 type Reason = StockLotAdjustmentInput['reason'];
 
 export function StockLotPanel({ itemId, root, actions, locations, busy }: {
-  itemId: number; root: string; actions: PurchaseActions; locations: StockLocationActions; busy: boolean;
+  itemId: number; root: string;
+  actions: Pick<PurchaseActions,'lotBalances'|'unsafeRecovery'|'stopUnsafe'> & Partial<Pick<PurchaseActions,'lotRecovery'|'adjustLot'>>;
+  locations?: StockLocationActions; busy: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<StockLotBalance[] | null>(null);
@@ -26,9 +28,14 @@ export function StockLotPanel({ itemId, root, actions, locations, busy }: {
   const [review, setReview] = useState(false);
   const [running, setRunning] = useState(false);
   const [message, setMessage] = useState('');
+  const [stopLot,setStopLot]=useState<StockLotBalance>();
+  const [stopReason,setStopReason]=useState('');
+  const [stopReview,setStopReview]=useState(false);
   const lock = useRef(false);
-  const recovery = actions.lotRecovery(itemId, root);
+  const recovery = actions.lotRecovery?.(itemId, root)??null;
   const pending = typeof recovery === 'object' ? recovery : null;
+  const stopRecovery=actions.unsafeRecovery(itemId,root);
+  const stopPending=typeof stopRecovery==='object'?stopRecovery:null;
   const amount = parseIntegerInput(quantity, 1, 2147483647);
   const blocked = busy || running;
 
@@ -45,7 +52,7 @@ export function StockLotPanel({ itemId, root, actions, locations, busy }: {
       if (!before) {
         setSelected(undefined);
         setReview(false);
-        void locations.read(itemId).then(value => {
+        if(locations)void locations.read(itemId).then(value => {
           setBranches(Object.fromEntries(value.branches.map(b => [b.id, b.name])));
         }, () => {});
       }
@@ -53,7 +60,7 @@ export function StockLotPanel({ itemId, root, actions, locations, busy }: {
     finally { lock.current = false; setRunning(false); }
   }
   async function submit() {
-    if (lock.current || busy || recovery === 'unavailable') return;
+    if (lock.current || busy || recovery === 'unavailable' || !actions.adjustLot) return;
     const input = pending ?? (selected && review && amount && amount <= selected.quantity ? {
       requestId: merchantRequestId(), stockId: selected.stockId, lotId: selected.lotId,
       expectedQuantity: selected.quantity, quantity: amount, reason,
@@ -76,6 +83,23 @@ export function StockLotPanel({ itemId, root, actions, locations, busy }: {
           'النتيجة غير مؤكدة. أعد التحقق من العملية نفسها.');
     } finally { lock.current = false; setRunning(false); }
   }
+  async function submitStop() {
+    if(lock.current||busy||stopRecovery==='unavailable')return;
+    const input:UnsafeLotStopInput|null=stopPending??(stopLot&&stopReview?{
+      requestId:merchantRequestId(),lotId:stopLot.lotId,reason:stopReason.trim()
+    }:null);
+    if(!validUnsafeLotStop(input))return;
+    lock.current=true;setRunning(true);setMessage('');
+    try{
+      await actions.stopUnsafe(itemId,root,input);
+      setStopLot(undefined);setStopReview(false);setStopReason('');setRows(null);setMore(false);
+      setMessage('تأكد إيقاف بيع الدفعة في جميع المواقع. حدّث الأرصدة لعرض الحالة.');
+    }catch(error){
+      setMessage(error instanceof CommandStorageError?'تعذّر حفظ مرجع العملية. لم تُرسل.':
+        error instanceof ServiceError&&[400,409].includes(error.status)?
+          'تعذّر إيقاف الدفعة. حدّث الأرصدة وراجع الحالة.':'النتيجة غير مؤكدة. أعد التحقق من العملية نفسها.');
+    }finally{lock.current=false;setRunning(false)}
+  }
   return <Card gap="sm" padding="md" testID="stock-lot-panel">
     <Button variant="secondary" expanded={open} disabled={blocked} onPress={() => setOpen(v => !v)}>
       أرصدة الدفعات المسجلة
@@ -84,16 +108,23 @@ export function StockLotPanel({ itemId, root, actions, locations, busy }: {
       <Body color="muted">الأرصدة المتاحة للدفعات المسجلة بعد تفعيل التتبع. المخزون السابق غير منسوب لدفعات.</Body>
       {message ? <Banner tone="info" role="status">{message}</Banner> : null}
       {recovery === 'unavailable' ? <Banner tone="warning">تعذّر التحقق من عملية تعديل معلقة.</Banner> : null}
+      {stopRecovery==='unavailable'?<Banner tone="warning">تعذّر التحقق من عملية إيقاف معلقة.</Banner>:null}
+      {stopPending?<Button disabled={blocked} onPress={()=>void submitStop()}>إعادة التحقق من إيقاف البيع</Button>:null}
       {pending ? <Button disabled={blocked} onPress={() => void submit()}>إعادة التحقق من تعديل الدفعة</Button> : null}
       <Button variant="ghost" disabled={blocked || !!pending} onPress={() => void load()}>تحديث أرصدة الدفعات</Button>
       {rows?.length === 0 ? <Body role="status">لا توجد أرصدة دفعات مسجلة.</Body> : null}
-      {rows?.map(row => <Stack key={row.id} gap="xs" padding="sm" radius="card" background="surface">
+      {rows?.map(row => <Stack key={row.id} testID={`stock-lot-row-${row.id}`} gap="xs" padding="sm" radius="card" background="surface">
         <Body emphasis="strong">{row.code} · {row.quantity} {row.unit}</Body>
         <Body color="muted">{row.branchId ? branches[row.branchId] ?? 'رصيد فرع' : 'الرصيد المركزي'} · {row.expiresOn ?? 'دون تاريخ صلاحية'}</Body>
-        <Button compact variant="ghost" disabled={blocked || recovery !== null}
+        {row.stopped?<Body color="warning">بيع الدفعة موقوف في جميع المواقع</Body>:null}
+        {actions.adjustLot?<Button compact variant="ghost" disabled={blocked || recovery !== null || row.quantity===0 || stopRecovery!==null}
           onPress={() => { setSelected(row); setQuantity('1'); setReason('damaged'); setReview(false); }}>
           تسجيل خفض الدفعة
-        </Button>
+        </Button>:null}
+        {!row.stopped?<Button compact variant="secondary" disabled={blocked||recovery!==null||stopRecovery!==null}
+          onPress={()=>{setStopLot(row);setStopReason('');setStopReview(false);setSelected(undefined)}}>
+          إيقاف بيع دفعة غير آمنة
+        </Button>:null}
       </Stack>)}
       {more && rows?.length ? <Button variant="secondary" disabled={blocked || !!pending}
         onPress={() => void load(rows.at(-1)?.id)}>تحميل المزيد</Button> : null}
@@ -113,6 +144,17 @@ export function StockLotPanel({ itemId, root, actions, locations, busy }: {
         </Button>
         <Button variant="ghost" disabled={blocked} onPress={() => { setSelected(undefined); setReview(false); }}>إلغاء</Button>
       </Stack> : null}
+      {stopLot&&!stopPending?<Stack gap="sm">
+        <Body>إيقاف بيع {stopLot.code} في جميع المواقع بشكل دائم. يبقى المخزون الفعلي مسجلًا.</Body>
+        <Field label="سبب تأكيد عدم سلامة الدفعة" value={stopReason} maxLength={240} disabled={blocked}
+          onChangeText={v=>{setStopReason(v);setStopReview(false)}}/>
+        {stopReview?<Body role="alert">هل تؤكد إيقاف بيع الدفعة بسبب {stopReason.trim()}؟</Body>:null}
+        <Button disabled={blocked||!stopReason.trim()||!supportsMerchantRequestId()}
+          onPress={()=>stopReview?void submitStop():setStopReview(true)}>
+          {stopReview?'تأكيد إيقاف البيع':'مراجعة إيقاف البيع'}
+        </Button>
+        <Button variant="ghost" disabled={blocked} onPress={()=>{setStopLot(undefined);setStopReview(false)}}>إلغاء</Button>
+      </Stack>:null}
     </Stack> : null}
   </Card>;
 }

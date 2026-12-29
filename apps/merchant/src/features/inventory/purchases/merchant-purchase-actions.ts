@@ -1,6 +1,7 @@
 import {
   ServiceError,
   type StockLotAdjustmentInput,
+  type UnsafeLotStopInput,
 } from "@bthwani/api-client";
 import { CommandStorageError, nativeCommandEnvironment } from "../../../commands/command-slot";
 import { nativeCommandStorage, webCommandStorage } from "../../../commands/command-storage";
@@ -12,7 +13,7 @@ import type {
 import type { MerchantInventoryOptions } from "../merchant-inventory-context";
 import { readBackMerchantStock } from "../merchant-stock-readback";
 import { purchaseBatchSlot, purchaseOrderSlot } from "./purchase-command-slots";
-import { lotCountSlot, stockLotSlot } from "../commands/stock-command-slots";
+import { lotCountSlot, stockLotSlot, unsafeLotSlot } from "../commands/stock-command-slots";
 
 export function createMerchantPurchaseActions(options: MerchantInventoryOptions) {
   const {
@@ -99,6 +100,13 @@ export function createMerchantPurchaseActions(options: MerchantInventoryOptions)
       nativeCommandEnvironment(nativeApi, nativeIdentity),
     );
   }
+  function stopSlot(root:string) {
+    const scope=client&&session?client.context(session):undefined;
+    if(!scope)return null;
+    if(isWeb)return unsafeLotSlot(scope,root,webCommandStorage);
+    if(!nativeApi||!nativeIdentity)return null;
+    return unsafeLotSlot(scope,root,nativeCommandStorage,nativeCommandEnvironment(nativeApi,nativeIdentity));
+  }
   function countLotSlot(root: string) {
     const scope = client && session ? client.context(session) : undefined;
     if (!scope) return null;
@@ -178,6 +186,34 @@ export function createMerchantPurchaseActions(options: MerchantInventoryOptions)
           setBusy(false);
         }
       },
+    },
+    unsafeRecovery: (itemId,root) => {
+      const slot=stopSlot(root);
+      if(!slot)return "unavailable";
+      const pending=slot.read();
+      if(!pending||pending==="unavailable")return pending;
+      return pending.storeId===selected?.id&&pending.itemId===itemId?pending.input:"unavailable";
+    },
+    stopUnsafe: async (itemId,root,input:UnsafeLotStopInput) => {
+      if(!client||!session||!selected||busy||logoutPending||stockDetail?.storeId!==selected.id||
+        stockDetail.itemId!==itemId||typeof stockDetail.result!=="object"||stockDetail.result.stockId!==root)
+        throw new ServiceError(403);
+      const storeId=selected.id,slot=stopSlot(root);
+      if(!slot)throw new CommandStorageError();
+      const previous=slot.read();
+      if(previous==="unavailable")throw new CommandStorageError();
+      if(previous&&(previous.storeId!==storeId||previous.itemId!==itemId||
+        JSON.stringify(previous.input)!==JSON.stringify(input)))throw new ServiceError(403);
+      if(!previous&&!slot.write({storeId,itemId,input}))throw new CommandStorageError();
+      setBusy(true);
+      try{
+        await client.stopUnsafeLot(session,storeId,itemId,input);
+        slot.remove(input.requestId);
+        await readBackMerchantStock(options,storeId,itemId);
+      }catch(error){
+        if(error instanceof ServiceError&&[400,409].includes(error.status))slot.remove(input.requestId);
+        throw error;
+      }finally{setBusy(false)}
     },
     lotBalances: async (itemId, before) => {
       if (!client || !session || !selected || logoutPending)
