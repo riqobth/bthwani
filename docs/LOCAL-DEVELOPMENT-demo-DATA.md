@@ -103,3 +103,9 @@ and its measured date offer. Other offers remain disabled. The Merchant can
 review the current identity and change permission, and the Customer can enter
 an optional note during checkout. Market replay preserves later permission
 changes. Use a scoped reset to restore the initial example.
+
+The synthetic market includes «ورشة التواصل التجريبية», a published
+contact-only profile with explicitly published fictional business numbers.
+Its marketplace consent and contact settings can be changed in Store settings.
+Market replay preserves those changes. New orders are blocked while contact-only
+mode is enabled, and existing order history remains available.

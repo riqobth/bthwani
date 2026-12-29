@@ -799,6 +799,22 @@ func (q *Queries) OwnerDraft(ctx context.Context, arg OwnerDraftParams) (OwnerDr
 	return i, err
 }
 
+const ownerStoreBusinessContact = `-- name: OwnerStoreBusinessContact :one
+SELECT merchants.owner_store_business_contact($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type OwnerStoreBusinessContactParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) OwnerStoreBusinessContact(ctx context.Context, arg OwnerStoreBusinessContactParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerStoreBusinessContact, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const previewBranchPickup = `-- name: PreviewBranchPickup :one
 SELECT merchants.preview_branch_pickup($1::uuid,$2::bigint,
  $3::uuid,$4::bigint,$5::boolean,$6::boolean)::jsonb AS result
@@ -896,6 +912,17 @@ SELECT merchants.public_appearance($1::bigint)::jsonb AS result
 
 func (q *Queries) PublicStoreAppearance(ctx context.Context, target int64) ([]byte, error) {
 	row := q.db.QueryRow(ctx, publicStoreAppearance, target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const publicStoreBusinessContact = `-- name: PublicStoreBusinessContact :one
+SELECT merchants.public_store_business_contact($1::bigint)::jsonb AS result
+`
+
+func (q *Queries) PublicStoreBusinessContact(ctx context.Context, target int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicStoreBusinessContact, target)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -1117,6 +1144,37 @@ func (q *Queries) SaveStoreBranch(ctx context.Context, arg SaveStoreBranchParams
 	var branch []byte
 	err := row.Scan(&branch)
 	return branch, err
+}
+
+const saveStoreBusinessContact = `-- name: SaveStoreBusinessContact :one
+SELECT merchants.set_store_business_contact($1::uuid,$2::bigint,
+ $3::uuid,$4::bigint,$5::boolean,
+ $6::text,$7::text)::jsonb AS result
+`
+
+type SaveStoreBusinessContactParams struct {
+	Subject     pgtype.UUID
+	Target      int64
+	RequestKey  pgtype.UUID
+	Expected    int64
+	ContactOnly bool
+	Phone       pgtype.Text
+	Whatsapp    pgtype.Text
+}
+
+func (q *Queries) SaveStoreBusinessContact(ctx context.Context, arg SaveStoreBusinessContactParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, saveStoreBusinessContact,
+		arg.Subject,
+		arg.Target,
+		arg.RequestKey,
+		arg.Expected,
+		arg.ContactOnly,
+		arg.Phone,
+		arg.Whatsapp,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const saveStoreDeliveryThresholds = `-- name: SaveStoreDeliveryThresholds :one

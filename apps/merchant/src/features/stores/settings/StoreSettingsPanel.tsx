@@ -1,5 +1,6 @@
 import {StoreDeliveryThresholdPanel} from '../delivery/StoreDeliveryThresholdPanel';
 import { StorePublicationConsentPanel } from '../publication/StorePublicationConsentPanel';
+import { StoreBusinessContactPanel } from '../contact/StoreBusinessContactPanel';
 import {StoreDiscoveryLocationPanel} from '../locations/StoreDiscoveryLocationPanel';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
@@ -91,6 +92,8 @@ export function StoreSettingsPanel({
         {profile ? (
           <Stack gap="lg">
             <DraftEditor client={client} profile={profile} busy={busy} change={onProfileChange} save={onSaveProfile} />
+            {client && session && settingsSection === 'details' ?
+              <StoreBusinessContactPanel key={store.id} client={client} session={session} storeId={store.id}/> : null}
             {client&&session&&profile.stage==='published'&&settingsSection==='details'?
               <StoreDiscoveryLocationPanel key={store.id} client={client} session={session} storeId={store.id} busy={busy}/>:null}
             {client&&session?(['marketplace','search'] as const).map(setting=><StorePublicationConsentPanel key={store.id+setting}

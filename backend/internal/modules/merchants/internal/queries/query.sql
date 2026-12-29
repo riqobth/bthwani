@@ -202,3 +202,14 @@ SELECT merchants.save_store_delivery_thresholds(sqlc.arg(subject)::uuid,sqlc.arg
 
 -- name: GetPublicStoreDeliveryThresholds :one
 SELECT merchants.public_delivery_thresholds(sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: OwnerStoreBusinessContact :one
+SELECT merchants.owner_store_business_contact(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: SaveStoreBusinessContact :one
+SELECT merchants.set_store_business_contact(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(expected)::bigint,sqlc.arg(contact_only)::boolean,
+ sqlc.narg(phone)::text,sqlc.narg(whatsapp)::text)::jsonb AS result;
+
+-- name: PublicStoreBusinessContact :one
+SELECT merchants.public_store_business_contact(sqlc.arg(target)::bigint)::jsonb AS result;

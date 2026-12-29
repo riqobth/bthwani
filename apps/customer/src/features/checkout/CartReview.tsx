@@ -19,6 +19,9 @@ import {BasketComparison} from './BasketComparison';
 import {cashConfirmationKey} from './cash-confirmation';
 import {StorePolicyReview,type useStorePolicyReview} from './StorePolicyReview';
 import {NextOpening} from '../stores/NextOpening';
+import {StoreBusinessContact} from '../stores/StoreBusinessContact';
+import {BlockedStoreCart} from './BlockedStoreCart';
+import {useStoreBusinessContact} from '../stores/useStoreBusinessContact';
 import {savedDestinationAvailable} from './saved-destination';
 import {DestinationLocationCheck} from './DestinationLocationCheck';
 import {destinationReviewBlocks} from './destination-distance';
@@ -112,6 +115,7 @@ export function CartReview({fixedItems=false,onRefreshOffers,policies,api,sessio
  api?:ReturnType<typeof productClient>;session?:Session;scope?:string;review:Review;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;store:PublishedStore;handoverMethod:HandoverMethod;onHandoverMethodChange:(method:HandoverMethod)=>void;savedAddresses:CustomerAddress[];onRefreshSavedAddresses:()=>void;onRemove:(id:number)=>void;onClear:()=>void;onApplyBudget:(quantities:BudgetQuantities,budget:number)=>boolean;onCheckout:(choice:CheckoutChoice)=>void;
 }){
  const [confirmClear,setConfirmClear]=useState(false);
+ const businessContact=useStoreBusinessContact(api,store.id);
  const fulfillment=storeFulfillment(store);
  const storeDeliveryOk=fulfillment.storeDelivery;
  const platformDeliveryOk=fulfillment.platformDelivery;
@@ -239,18 +243,28 @@ export function CartReview({fixedItems=false,onRefreshOffers,policies,api,sessio
   (needsCashConfirmation&&!cashConfirmed));
  const checkoutChoice:CheckoutChoice={...baseCheckout,...(notes.items.some(item=>'preparationNote' in item)?{items:notes.items}:{}),...(needsCashConfirmation&&cashConfirmed?{riskConfirmed:true}:{})};
  const setInvoiceFooter=useContext(InvoiceFooterContext);
- const checkoutDisabled=!policies.ready||busy||locked||!canCheckout||!review.valid||notes.blocked.length>0||!canOrder||pickupBlocked||stalePickup||thresholdBlocked||baseFeeBlocked||eligibilityBlocked||riskBlocked||destinationReviewBlocks(locationReview,locationKey)||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress));
+ const contactBlocked=!businessContact.contact||businessContact.contact.contactOnly;
+ const checkoutDisabled=contactBlocked||!policies.ready||busy||locked||!canCheckout||!review.valid||notes.blocked.length>0||!canOrder||pickupBlocked||stalePickup||thresholdBlocked||baseFeeBlocked||eligibilityBlocked||riskBlocked||destinationReviewBlocks(locationReview,locationKey)||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress));
  const submitRef=useRef(()=>{});
- submitRef.current=()=>onCheckout(checkoutChoice);
+ submitRef.current=()=>{if(!checkoutDisabled)onCheckout(checkoutChoice)};
  const submit=useMemo(()=>()=>submitRef.current(),[]);
  const confirmLabel=policies.revisions&&Object.values(policies.revisions).some(Boolean)?'تأكيد الطلب وفق الشروط المعروضة':'تأكيد الطلب';
  const footerTotal=review.currency&&payableTotal!==null?formatMoney(payableTotal,review.currency):'—';
  useEffect(()=>{
   if(!setInvoiceFooter)return;
-  setInvoiceFooter(signedIn&&review.lines.length?{total:footerTotal,disabled:checkoutDisabled,submit,label:confirmLabel}:null);
+  setInvoiceFooter(signedIn&&review.lines.length&&!contactBlocked?{total:footerTotal,disabled:checkoutDisabled,submit,label:confirmLabel}:null);
   return ()=>setInvoiceFooter(null);
- },[setInvoiceFooter,signedIn,review.lines.length,footerTotal,checkoutDisabled,submit,confirmLabel]);
+ },[setInvoiceFooter,signedIn,review.lines.length,footerTotal,checkoutDisabled,contactBlocked,submit,confirmLabel]);
  if(!review.lines.length)return null;
+ if(contactBlocked)return <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="lg" gap="md">
+  {businessContact.contact===null?<><Body role="alert" color="warning">تعذّر التحقق من إمكانية الطلب من المتجر.</Body>
+   {api?<Button variant="secondary" onPress={businessContact.retry}>إعادة التحقق</Button>:null}</>:
+   businessContact.contact?.contactOnly&&api?<>
+    <Body role="status" color="warning">هذا المتجر متاح للتواصل فقط. لا يمكن تأكيد الطلب من السلة.</Body>
+    <StoreBusinessContact contact={businessContact.contact} api={api} session={session} storeId={store.id}/>
+   </>:<Body role="status" color="muted">جارٍ التحقق من إمكانية الطلب…</Body>}
+  <BlockedStoreCart review={review} fixedItems={fixedItems} busy={busy} locked={locked} onRemove={onRemove} onClear={onClear}/>
+ </Stack>;
  return <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="lg" gap="lg">
   <Stack gap="xs">
    <SectionTitle>{fixedItems?"أصناف المسودة":"سلة المتجر"}</SectionTitle>

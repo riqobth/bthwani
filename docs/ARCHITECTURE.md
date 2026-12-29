@@ -997,3 +997,13 @@ discounts and an authorized Finance funding agreement before quoting and
 capturing delivery economics. Revalidate currency and policy versions at
 commitment. A stored threshold with no effective value requires review before
 a quote can change the customer's fee. Preserve captured terms on adjustments.
+
+### Published business contact
+
+Merchants owns versioned, explicitly published business phone and WhatsApp
+numbers and the contact-only profile setting. Private identity contacts are
+never used as a fallback. Publication and marketplace consent remain separate.
+Commerce checks the contact-only setting under a shared transaction lock for
+new orders; contact changes take the exclusive lock. Existing order replays
+retain their original result. Customer reads only the published projection and
+uses existing BTHWANI inquiry capabilities alongside optional contact links.

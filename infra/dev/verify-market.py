@@ -94,6 +94,11 @@ def main():
               JOIN merchants.published_stores p ON p.id=d.store_id AND p.pickup_enabled
               WHERE d.request_id='00000000-0000-4000-8000-00000000d002';""") != "t":
                 raise AssertionError("Synthetic pickup branches or stock missing")
+            if sql("""SELECT merchants.public_store_business_contact(d.store_id) =
+              '{"contactOnly":true,"phone":"+12025550101","whatsapp":"+12025550102"}'::jsonb
+              AND EXISTS(SELECT FROM merchants.discoverable_stores p WHERE p.id=d.store_id)
+              FROM merchants.store_drafts d WHERE d.request_id='00000000-0000-4000-8000-00000000d031';""") != "t":
+                raise AssertionError("Synthetic contact-only profile missing")
             if sql("""SELECT purchase_limit FROM catalog.store_items WHERE store_id=
               (SELECT store_id FROM merchants.store_drafts WHERE original_name='مخبز التجربة') ORDER BY id LIMIT 1;""") != "5":
                 raise AssertionError("Synthetic purchase limit missing")
@@ -174,7 +179,7 @@ def main():
               WHERE owner_type='customer' AND owner_id=7101 AND account_kind='available';""")
             if balance != "8900":
                 raise AssertionError(f"Unexpected available customer balance: {balance}")
-            if before["published"] != 2 or before["products"] != 5 or before["orders"] != 3:
+            if before["stores"] != 4 or before["published"] != 3 or before["products"] != 5 or before["orders"] != 3:
                 raise AssertionError(f"Unexpected initial market: {before}")
             merchant = subjects["merchant"]
             # Consent is exercised in a rolled-back transaction. Replay must
@@ -294,8 +299,18 @@ def main():
                 OR notifications.read_basket_reminder('{customer}',delivered)->>'read' IS DISTINCT FROM 'true'
               THEN RAISE EXCEPTION 'Reminder scenario edit failed'; END IF;
             END $$;""")
+            sql(f"""DO $$ DECLARE s bigint; state jsonb; BEGIN
+              SELECT store_id INTO STRICT s FROM merchants.store_drafts
+                WHERE request_id='00000000-0000-4000-8000-00000000d031';
+              state:=merchants.set_store_business_contact('{merchant}',s,gen_random_uuid(),1,true,NULL,'+12025550102');
+              IF state->>'revision' IS DISTINCT FROM '2' THEN RAISE EXCEPTION 'Contact edit failed'; END IF;
+            END $$;""")
             sql(delivery)
             sql(market)
+            if sql("""SELECT merchants.public_store_business_contact(store_id) =
+              '{"contactOnly":true,"phone":null,"whatsapp":"+12025550102"}'::jsonb
+              FROM merchants.store_drafts WHERE request_id='00000000-0000-4000-8000-00000000d031';""") != "t":
+                raise AssertionError("Market replay restored a revoked public contact")
             if sql("""SELECT NOT catalog.offer_preparation_note_allowed(i.store_id,i.id)
               FROM catalog.store_items i JOIN merchants.store_drafts d ON d.store_id=i.store_id
               WHERE d.original_name='مخبز التجربة' ORDER BY i.id LIMIT 1;""") != "t":

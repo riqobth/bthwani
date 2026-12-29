@@ -5,6 +5,212 @@
     "version": "0.2.0"
   },
   "paths": {
+    "/stores/{id}/business-contact": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      ],
+      "get": {
+        "operationId": "GetStoreBusinessContact",
+        "responses": {
+          "200": {
+            "description": "Business contact result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreBusinessContact"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Store unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "SaveStoreBusinessContact",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveStoreBusinessContactInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Business contact result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreBusinessContact"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Store unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stores/{id}/business-contact/public": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      ],
+      "get": {
+        "operationId": "GetPublicStoreBusinessContact",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Business contact result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicStoreBusinessContact"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Store unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
       "/operator/stores/{id}/delivery-funding": {
         "parameters": [
           {
@@ -74471,6 +74677,100 @@
   },
   "components": {
     "schemas": {
+      "StoreBusinessContact": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "storeId",
+          "revision",
+          "contactOnly",
+          "phone",
+          "whatsapp"
+        ],
+        "properties": {
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "contactOnly": {
+            "type": "boolean"
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^[+][1-9][0-9]{7,14}$",
+            "nullable": true
+          },
+          "whatsapp": {
+            "type": "string",
+            "pattern": "^[+][1-9][0-9]{7,14}$",
+            "nullable": true
+          }
+        }
+      },
+      "PublicStoreBusinessContact": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contactOnly",
+          "phone",
+          "whatsapp"
+        ],
+        "properties": {
+          "contactOnly": {
+            "type": "boolean"
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^[+][1-9][0-9]{7,14}$",
+            "nullable": true
+          },
+          "whatsapp": {
+            "type": "string",
+            "pattern": "^[+][1-9][0-9]{7,14}$",
+            "nullable": true
+          }
+        }
+      },
+      "SaveStoreBusinessContactInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "revision",
+          "contactOnly",
+          "phone",
+          "whatsapp"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "contactOnly": {
+            "type": "boolean"
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^[+][1-9][0-9]{7,14}$",
+            "nullable": true
+          },
+          "whatsapp": {
+            "type": "string",
+            "pattern": "^[+][1-9][0-9]{7,14}$",
+            "nullable": true
+          }
+        }
+      },
         "DeliveryFundingVersion": {
           "type": "object",
           "additionalProperties": false,

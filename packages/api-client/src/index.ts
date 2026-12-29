@@ -1,3 +1,5 @@
+import {businessContactOperations} from './domains/merchants/business-contact';
+export {validSaveStoreBusinessContact,type StoreBusinessContact,type PublicStoreBusinessContact,type SaveStoreBusinessContactInput} from './domains/merchants/business-contact';
 import {deliveryFundingOperations} from './domains/finance/delivery-funding';
 export type {DeliveryFundingVersion,DeliveryFundingState,ProposeDeliveryFundingInput} from './domains/finance/delivery-funding';
 export type {PublicDeliveryBaseFee} from "./domains/geography/geofences";
@@ -180,6 +182,7 @@ export function productClient(
     context: (s: Session) => context.contexts.get(s),
     ...storesOperations(context),
     ...deliveryThresholdOperations(context),
+    ...businessContactOperations(context),
     ...storeAppearanceOperations(context),
     ...storeMediaOperations(context),
     ...applicationAppearanceOperations(context),
