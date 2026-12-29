@@ -11,10 +11,12 @@ import {
   validStockLotCountInput,
   validStockReceiptInput,
   validStockShipmentInput,
+  validReportShipmentDiscrepancyInput,
+  validReviewShipmentDiscrepancyInput,
   validStockTransferInput,
 } from "@bthwani/api-client";
 import { type CommandStorage, createCommandSlot } from "../../../commands/command-slot";
-import type { LotCountCommand, ShipmentCommand } from "../contracts";
+import type { DiscrepancyCommand, LotCountCommand, ShipmentCommand } from "../contracts";
 
 type ItemCommand<T> = { storeId: number; itemId: number; input: T };
 
@@ -192,5 +194,24 @@ export function lotCountSlot(
       );
     },
     requestId: (command) => command.input.requestId,
+  });
+}
+
+export function discrepancySlot(scope: string, stockId: string, storage: CommandStorage, environment?: string) {
+  return createCommandSlot<DiscrepancyCommand>({
+    prefix: "bthwani.merchant.shipment-discrepancy.v1.",
+    scope, entityKey: stockId, storage, environment,
+    validate: (value): value is DiscrepancyCommand => {
+      if (!value || typeof value !== "object") return false;
+      const command = value as DiscrepancyCommand;
+      return Number.isSafeInteger(command.storeId) && command.storeId > 0 &&
+        Number.isSafeInteger(command.itemId) && command.itemId > 0 &&
+        command.stockId === stockId && isNonNilUuid(command.shipmentId) &&
+        (command.kind === "report"
+          ? Object.keys(command).length === 6 && validReportShipmentDiscrepancyInput(command.input)
+          : command.kind === "review" && Object.keys(command).length === 7 &&
+            isNonNilUuid(command.discrepancyId) && validReviewShipmentDiscrepancyInput(command.input));
+    },
+    requestId: command => command.input.requestId,
   });
 }

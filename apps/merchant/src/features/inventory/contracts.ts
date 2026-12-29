@@ -158,17 +158,8 @@ export type ShipmentActions = {
     shipmentId: string,
     before?: string,
   ) => Promise<StockShipmentDiscrepancy[]>;
-  reportDiscrepancy: (
-    itemId: number,
-    shipmentId: string,
-    input: ReportStockShipmentDiscrepancyInput,
-  ) => Promise<StockShipmentDiscrepancy>;
-  reviewDiscrepancy: (
-    itemId: number,
-    shipmentId: string,
-    discrepancyId: string,
-    input: ReviewStockShipmentDiscrepancyInput,
-  ) => Promise<StockShipmentDiscrepancy>;
+  discrepancyRecovery: (itemId: number, stockId: string) => DiscrepancyCommand | "unavailable" | null;
+  submitDiscrepancy: (command: DiscrepancyCommand) => Promise<StockShipmentDiscrepancy>;
   recovery: (
     itemId: number,
     stockId: string,
@@ -210,6 +201,16 @@ export type PurchaseActions = {
   ) => PurchaseCommand | "unavailable" | null;
   submit: (command: PurchaseCommand) => Promise<void>;
 };
+
+export type DiscrepancyCommand = {
+  storeId: number;
+  itemId: number;
+  stockId: string;
+  shipmentId: string;
+} & (
+  | { kind: "report"; input: ReportStockShipmentDiscrepancyInput }
+  | { kind: "review"; discrepancyId: string; input: ReviewStockShipmentDiscrepancyInput }
+);
 
 export type ShipmentCommand = {
   storeId: number;

@@ -1,4 +1,4 @@
-import type { ShipmentActions } from '../contracts';
+import type { DiscrepancyCommand, ShipmentActions } from '../contracts';
 import { useProductDateTime } from '@bthwani/ui/date-time';
 import { parseIntegerInput, ServiceError, validReportShipmentDiscrepancyInput, validReviewShipmentDiscrepancyInput, validStockShipmentInput, type ReportStockShipmentDiscrepancyInput, type StockShipment, type StockShipmentDiscrepancy, type StockShipmentDiscrepancyKind, type StockShipmentDiscrepancyStatus, type StockShipmentEvent, type StockShipmentInput, type StockLocationBalances, type ShipmentExpiryReview, type ShipmentLotPage } from '@bthwani/api-client';
 import { Banner, Body, Button, Card, Field, Stack } from '@bthwani/ui/components';
@@ -34,7 +34,8 @@ export function StockShipmentsPanel({storeId,itemId,stockId,unit,actions,locatio
  const chosenLot=lotPage?.lots.find(l=>l.lotId===allocation);
  const [review,setReview]=useState(false),[message,setMessage]=useState(''),[running,setRunning]=useState(false);
  const lock=useRef(false);
- const pending=actions.recovery(itemId,stockId),blocked=busy||running||pending!==null;
+ const pending=actions.recovery(itemId,stockId),discrepancyPending=actions.discrepancyRecovery(itemId,stockId);
+ const blocked=busy||running||pending!==null||discrepancyPending!==null;
  const selected=rows?.find(r=>r.id===shipment);
  const units=parseIntegerInput(quantity,1,2147483647);
  const available=selected?selected.quantity-selected.received-selected.returned-selected.lost:0;
@@ -97,13 +98,22 @@ export function StockShipmentsPanel({storeId,itemId,stockId,unit,actions,locatio
    setMessage('راجع نوع الفرق والكمية والسبب.');
    return;
   }
+  await sendDiscrepancy({storeId,itemId,stockId,shipmentId:reportShipment,kind:'report',input});
+ }
+ async function sendDiscrepancy(command:DiscrepancyCommand){
+  if(lock.current||busy)return;
   lock.current=true;setRunning(true);setReportReview(false);setMessage('');
   try{
-   await actions.reportDiscrepancy(itemId,reportShipment,input);
-   setReportQty('');setReportReason('');setMessage('سُجّل بلاغ الفرق وهو بانتظار المراجعة.');
-   await loadDiscrepancies(reportShipment);
+   const result=await actions.submitDiscrepancy(command);
+   setReportQty('');setReportReason('');setReportShipment(null);setReviewTarget(null);setReviewNote('');
+   setMessage(command.kind==='report'?'سُجّل بلاغ الفرق وهو بانتظار المراجعة.':
+    command.input.decision==='approve'?'اعتُمد الفرق وحُدّثت الأرصدة.':'رُفض الفرق وبقيت الأرصدة دون تغيير.');
+   await load();
+   await loadDiscrepancies(result.shipmentId);
   }catch(e){
-   setMessage(e instanceof ServiceError&&[400,409].includes(e.status)?'لم يُقبل بلاغ الفرق. حدّث الشحنات وراجع الكمية أو الدفعة.':'تعذر تسجيل بلاغ الفرق. أعد المحاولة.');
+   setMessage(e instanceof ServiceError&&[400,409].includes(e.status)?
+    'لم يُقبل الطلب. حدّث الفروقات والشحنات وراجع البيانات.':
+    'تعذر تأكيد الطلب. أعد التحقق من الطلب نفسه.');
   }finally{lock.current=false;setRunning(false)}
  }
  async function submitDiscrepancyReview(){
@@ -114,16 +124,8 @@ export function StockShipmentsPanel({storeId,itemId,stockId,unit,actions,locatio
    setMessage('أدخل ملاحظة مراجعة واضحة.');
    return;
   }
-  lock.current=true;setRunning(true);setMessage('');
   const target=reviewTarget;
-  try{
-   await actions.reviewDiscrepancy(itemId,target.shipmentId,target.discrepancyId,input);
-   setReviewTarget(null);setReviewNote('');
-   setMessage(target.decision==='approve'?'اعتُمد الفرق وحُدّثت الأرصدة.':'رُفض الفرق وبقيت الأرصدة دون تغيير.');
-   await Promise.all([loadDiscrepancies(target.shipmentId),load()]);
-  }catch(e){
-   setMessage(e instanceof ServiceError&&[400,409].includes(e.status)?'تعذر تنفيذ المراجعة. حدّث الفروقات وتحقق من الحالة.':'تعذر تأكيد المراجعة. أعد المحاولة.');
-  }finally{lock.current=false;setRunning(false)}
+  await sendDiscrepancy({storeId,itemId,stockId,shipmentId:target.shipmentId,kind:'review',discrepancyId:target.discrepancyId,input});
  }
  async function expiry(id:string,after?:string){
   const generation=++expiryGeneration.current;
@@ -178,10 +180,12 @@ export function StockShipmentsPanel({storeId,itemId,stockId,unit,actions,locatio
   {message?<Banner tone="info" role="status">{message}</Banner>:null}
   {pending==='unavailable'?<Banner tone="warning" role="alert">سجل الاسترجاع غير متاح.</Banner>:
    pending?<Button disabled={busy||running} onPress={submit}>إعادة التحقق من حركة الشحنة</Button>:null}
-  <Button variant="secondary" disabled={busy||running} onPress={()=>load()}>{rows?'تحديث الشحنات':'عرض الشحنات'}</Button>
+  {discrepancyPending==='unavailable'?<Banner tone="warning" role="alert">سجل استرجاع فروقات الشحنة غير متاح.</Banner>:
+   discrepancyPending?<Button disabled={busy||running} onPress={()=>void sendDiscrepancy(discrepancyPending)}>إعادة التحقق من فرق الشحنة</Button>:null}
+  <Button variant="secondary" disabled={busy||running} onPress={()=>load()} >{rows?'تحديث الشحنات':'عرض الشحنات'}</Button>
   {rows?.map(row=>{
    const remaining=row.quantity-row.received-row.returned-row.lost;
-   return <Stack key={row.id} gap="xs">
+   return <Stack key={row.id} gap="xs" testID={`stock-shipment-${row.id}`}>
     <Body>{row.reference} · متبقٍ في الطريق {remaining} {row.unit}</Body>
     <Body>وصل {row.received} · أُعيد {row.returned} · فرق {row.lost}</Body>
     <Button variant="ghost" disabled={busy||running} onPress={()=>history(row.id)}>سجل الشحنة</Button>
@@ -236,7 +240,7 @@ export function StockShipmentsPanel({storeId,itemId,stockId,unit,actions,locatio
      {expiryPage.next?<Button variant="ghost" onPress={()=>void expiry(row.id,expiryPage.next??undefined)}>دفعات إضافية</Button>:null}
     </>:null}
     {eventPage?.shipmentId===row.id?<>
-     {eventPage.events.map(e=><Body key={e.requestId}>{labels[e.action]} · {e.quantity} · {e.reference} {e.lotId?'· '+e.lotId:e.untracked?'· غير متتبع':''} · {formatDate(e.recordedAt)}</Body>)}
+     {eventPage.events.map(e=><Body key={e.requestId}>{labels[e.action]} · {e.quantity} · {e.reference} {e.lotId?`· ${e.lotId}`:e.untracked?'· غير متتبع':''} · {formatDate(e.recordedAt)}</Body>)}
      {eventPage.more?<Button variant="ghost" onPress={()=>history(row.id,eventPage.events.at(-1)?.requestId)}>حركات أقدم</Button>:null}
     </>:null}
     {remaining>0?(['receive','return','loss'] as const).map(a=>

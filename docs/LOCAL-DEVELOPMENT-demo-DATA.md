@@ -174,3 +174,9 @@ The estimate remains unavailable until a complete observation day exists.
 Start with `./dev live up merchant operator --private-image-demo` to prepare
 private and public products for direct image upload. Replaying preserves their
 image and offer edits.
+
+The transfer discrepancy recovery browser check uses the same synthetic
+`--stock-advice-demo` shipment. It records and rejects an excess discrepancy,
+interrupts successful responses, and replays the original requests after a
+reload. Each run retains a separate synthetic audit record. Approved stock
+effects and concurrent review are covered by the isolated database verification.

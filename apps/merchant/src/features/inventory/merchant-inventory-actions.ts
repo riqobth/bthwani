@@ -17,6 +17,7 @@ import { readBackMerchantStock } from "./merchant-stock-readback";
 import { createMerchantPurchaseActions } from "./purchases/merchant-purchase-actions";
 
 import {
+  discrepancySlot,
   shipmentSlot,
   stockCountSlot,
   stockReceiptSlot,
@@ -142,6 +143,13 @@ export function createMerchantInventoryActions(
       nativeCommandEnvironment(nativeApi, nativeIdentity),
     );
   }
+  function discrepancyCommandSlot(stockId: string) {
+    const scope = client && session ? client.context(session) : undefined;
+    if (!scope) return null;
+    if (isWeb) return discrepancySlot(scope, stockId, webCommandStorage);
+    if (!nativeApi || !nativeIdentity) return null;
+    return discrepancySlot(scope, stockId, nativeCommandStorage, nativeCommandEnvironment(nativeApi, nativeIdentity));
+  }
   const shipments: ShipmentActions = {
     lots: async (itemId, shipmentId, after) => {
       if (!client || !session || !selected || logoutPending)
@@ -192,42 +200,37 @@ export function createMerchantInventoryActions(
         before,
       );
     },
-    reportDiscrepancy: async (itemId, shipmentId, input) => {
-      if (!client || !session || !selected || busy || logoutPending)
-        throw new ServiceError(403);
-      setBusy(true);
-      try {
-        return await client.reportStockShipmentDiscrepancy(
-          session,
-          selected.id,
-          itemId,
-          shipmentId,
-          input,
-        );
-      } finally {
-        setBusy(false);
-      }
+    discrepancyRecovery: (itemId, stockId) => {
+      const slot = discrepancyCommandSlot(stockId);
+      if (!slot) return "unavailable";
+      const pending = slot.read();
+      if (!pending || pending === "unavailable") return pending;
+      return pending.storeId === selected?.id && pending.itemId === itemId ? pending : "unavailable";
     },
-    reviewDiscrepancy: async (itemId, shipmentId, discrepancyId, input) => {
-      if (!client || !session || !selected || busy || logoutPending)
-        throw new ServiceError(403);
+    submitDiscrepancy: async command => {
+      if (!client || !session || !selected || busy || logoutPending ||
+        command.storeId !== selected.id || stockDetail?.storeId !== selected.id ||
+        stockDetail.itemId !== command.itemId || typeof stockDetail.result !== "object" ||
+        stockDetail.result.stockId !== command.stockId) throw new ServiceError(403);
+      const slot = discrepancyCommandSlot(command.stockId);
+      if (!slot) throw new CommandStorageError();
+      const previous = slot.read();
+      if (previous === "unavailable") throw new CommandStorageError();
+      if (previous && JSON.stringify(previous) !== JSON.stringify(command)) throw new ServiceError(403);
+      if (!previous && !slot.write(command)) throw new CommandStorageError();
       setBusy(true);
       try {
-        const result = await client.reviewStockShipmentDiscrepancy(
-          session,
-          selected.id,
-          itemId,
-          shipmentId,
-          discrepancyId,
-          input,
-        );
-        if (input.decision === "approve") {
-          await readBackMerchantStock(options, selected.id, itemId);
-        }
+        const result = command.kind === "report"
+          ? await client.reportStockShipmentDiscrepancy(session, selected.id, command.itemId, command.shipmentId, command.input)
+          : await client.reviewStockShipmentDiscrepancy(session, selected.id, command.itemId, command.shipmentId, command.discrepancyId, command.input);
+        if (command.kind === "review" && command.input.decision === "approve")
+          await readBackMerchantStock(options, selected.id, command.itemId);
+        slot.remove(command.input.requestId);
         return result;
-      } finally {
-        setBusy(false);
-      }
+      } catch (error) {
+        if (error instanceof ServiceError && [400, 409].includes(error.status)) slot.remove(command.input.requestId);
+        throw error;
+      } finally { setBusy(false); }
     },
     recovery: (itemId, stockId) => {
       const slot = stockShipmentSlot(stockId);
