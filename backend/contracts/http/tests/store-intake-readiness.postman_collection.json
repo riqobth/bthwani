@@ -1,0 +1,170 @@
+{
+  "info": {
+    "name": "BTHWANI Store intake readiness",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for(const k of ['apiUrl','identityUrl'])if(!/^http:\\/\\/(127\\.0\\.0\\.1|localhost):[0-9]+$/.test(pm.variables.get(k)||'')){pm.execution.skipRequest();throw Error('Local origins required');}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Reject anonymous readiness",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/stores/1/intake-readiness",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('denied',()=>pm.expect([401,403]).to.include(pm.response.code));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Start synthetic login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('login flow',()=>pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{loginIdentifier}}\",\"password\":\"{{loginPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('authenticated',()=>pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('token',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read authorized stores",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/stores",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{token}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('authorized stores',()=>pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('context',pm.response.headers.get('X-Merchant-Context'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read Store intake facts",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/stores/1/intake-readiness",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{token}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{context}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('readiness',()=>pm.response.to.have.status(200));",
+              "const v=pm.response.json();pm.test('scoped facts',()=>{pm.expect(v.storeId).to.eql(1);pm.expect(v.contactOnly).to.eql(true);pm.expect(v.orderable).to.eql(false);pm.expect(v).not.to.have.property('reason');});",
+              "pm.test('no caching',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject another Store",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/stores/999999/intake-readiness",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{token}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{context}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('denied',()=>pm.expect([403,404]).to.include(pm.response.code));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

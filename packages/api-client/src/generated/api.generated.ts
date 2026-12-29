@@ -5235,6 +5235,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/intake-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStoreIntakeReadiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stores/{id}/catalogue-import": {
         parameters: {
             query?: never;
@@ -44755,6 +44771,60 @@ export interface operations {
                 content?: never;
             };
             /** @description Outcome unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetStoreIntakeReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current Store intake and catalogue readiness */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: int64 */
+                        storeId: number;
+                        suspended: boolean;
+                        contactOnly: boolean;
+                        marketplace: boolean | null;
+                        enabled: boolean;
+                        saleable: boolean;
+                        orderable: boolean;
+                        /** Format: date-time */
+                        asOf: string;
+                    };
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Store access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Read unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;

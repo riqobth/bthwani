@@ -17,6 +17,7 @@ def verify(execute, database):
         base = ROOT / "backend/internal/modules/merchants/testdata"
         query((base / "store_suspension_fixture.sql").read_text())
         query((base / "store_suspension_verify.sql").read_text())
+        query((base / "store_intake_readiness_verify.sql").read_text())
 
         def sql_query(statement):
             return query(statement)

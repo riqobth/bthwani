@@ -38,6 +38,18 @@ function parsePublicationConsent(value: unknown): {allowed:boolean|null;revision
 export function storesOperations(context: ClientContext) {
   const { api, headers, contexts, writeHeaders, bounded } = context;
   return {
+    storeIntakeReadiness:(s:Session,id:number)=>bounded(async signal=>{
+      if(!storeId(id))throw new ServiceError(400);
+      const r=await api.GET('/stores/{id}/intake-readiness',{signal,cache:'no-store',headers:headers(s),params:{path:{id}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const v=r.data;
+      if(!v||Object.keys(v).length!==8||v.storeId!==id||
+        typeof v.suspended!=='boolean'||typeof v.contactOnly!=='boolean'||
+        (v.marketplace!==null&&typeof v.marketplace!=='boolean')||typeof v.enabled!=='boolean'||typeof v.saleable!=='boolean'||
+        typeof v.orderable!=='boolean'||typeof v.asOf!=='string'||!Number.isFinite(Date.parse(v.asOf))||
+        v.orderable&&(!v.saleable||!v.enabled||v.suspended||v.contactOnly)||v.saleable&&!v.enabled)throw new ServiceError(503);
+      return v;
+    }),
     storeBusinessLinks:(s:Session,id:number,after=0)=>bounded(async signal=>{
       if(!storeId(id)||!Number.isSafeInteger(after)||after<0)throw new ServiceError(400);
       const r=await api.GET('/stores/{id}/business-links',{signal,headers:headers(s),params:{path:{id},query:{after}}});

@@ -230,3 +230,6 @@ SELECT merchants.operator_store_suspension(sqlc.arg(subject)::uuid,sqlc.arg(targ
 -- name: SetStoreSuspension :one
 SELECT merchants.set_store_suspension(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(request_key)::uuid,
  sqlc.arg(expected)::bigint,sqlc.arg(state)::text,sqlc.arg(reason)::text)::jsonb AS result;
+
+-- name: OwnerStoreIntakeReadiness :one
+SELECT merchants.owner_store_intake_readiness(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS readiness;

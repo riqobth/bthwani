@@ -505,13 +505,13 @@ def ensure_shared(selected_roles):
     market_marker = state / "market.initialized"
     initialize_market = market_enabled and not market_marker.exists()
     account_roles = set(selected_roles)
-    if args.lot_expiry_demo or args.unsafe_lot_demo or args.stock_advice_demo or args.private_image_demo or args.offer_alert_demo or args.comparison_demo or args.bilingual_demo or args.import_demo:
+    if args.lot_expiry_demo or args.unsafe_lot_demo or args.stock_advice_demo or args.private_image_demo or args.offer_alert_demo or args.comparison_demo or args.bilingual_demo or args.import_demo or args.readiness_demo:
         account_roles.add("merchant")
     if args.delivery_demo or args.shift_demo or args.tip_demo or args.fare_demo or args.custody_return_demo or args.delivery_tracking_demo or initialize_market:
         account_roles.update(("merchant", "customer", "captain"))
     if initialize_market or args.shift_demo or args.tip_demo or args.fare_demo or args.custody_return_demo or args.delivery_tracking_demo:
         account_roles.add("operator")
-    if args.wallet_demo or args.order_safety_demo or args.private_image_demo or args.offer_alert_demo or args.comparison_demo or args.bilingual_demo or args.import_demo:
+    if args.wallet_demo or args.order_safety_demo or args.private_image_demo or args.offer_alert_demo or args.comparison_demo or args.bilingual_demo or args.import_demo or args.readiness_demo:
         account_roles.add("operator")
     if args.order_safety_demo:
         account_roles.update(("merchant", "customer"))
@@ -541,6 +541,8 @@ def ensure_shared(selected_roles):
         execute_seed_sql(Path("infra/dev/demo/bilingual-product.sql").read_text())
     if args.import_demo:
         execute_seed_sql(Path("infra/dev/demo/catalogue-import.sql").read_text())
+    if args.readiness_demo:
+        execute_seed_sql(Path("infra/dev/demo/store-intake-readiness.sql").read_text())
     if args.offer_alert_demo:
         execute_seed_sql(Path("infra/dev/demo/offer-alerts.sql").read_text())
     if args.private_image_demo:
@@ -692,6 +694,7 @@ parser.add_argument("--fare-demo", action="store_true", help="Prepare a syntheti
 parser.add_argument("--lot-expiry-demo", action="store_true", help="Prepare a synthetic lot nearing expiry")
 parser.add_argument("--bilingual-demo", action="store_true", help="Prepare synthetic bilingual product content")
 parser.add_argument("--import-demo", action="store_true", help="Prepare synthetic catalogue import products")
+parser.add_argument("--readiness-demo", action="store_true", help="Prepare a synthetic contact-only Store for intake review")
 parser.add_argument("--comparison-demo", action="store_true", help="Prepare synthetic products for comparison")
 parser.add_argument("--offer-alert-demo", action="store_true", help="Prepare a synthetic Offer for price and restock alerts")
 parser.add_argument("--private-image-demo", action="store_true", help="Prepare a private synthetic product for image upload")
@@ -722,6 +725,8 @@ if args.bilingual_demo and (args.action != "up" or args.no_market):
     parser.error("--bilingual-demo requires up with the synthetic market")
 if args.import_demo and (args.action != "up" or args.no_market):
     parser.error("--import-demo requires up with the synthetic market")
+if args.readiness_demo and (args.action != "up" or args.no_market):
+    parser.error("--readiness-demo requires up with the synthetic market")
 if args.comparison_demo and (args.action != "up" or args.no_market):
     parser.error("--comparison-demo requires up with the synthetic market")
 if args.offer_alert_demo and (args.action != "up" or args.no_market):
@@ -761,7 +766,7 @@ if args.action == "up":
                 parser.error("select merchant, customer, captain, operator or all")
 os.umask(0o077)
 profile = args.profile if args.profile is not None else "development"
-market_enabled = args.market or args.custody_return_demo or args.delivery_tracking_demo or args.lot_expiry_demo or args.unsafe_lot_demo or args.stock_advice_demo or args.private_image_demo or args.offer_alert_demo or args.comparison_demo or args.bilingual_demo or args.import_demo or (profile == "development" and not args.no_market)
+market_enabled = args.market or args.custody_return_demo or args.delivery_tracking_demo or args.lot_expiry_demo or args.unsafe_lot_demo or args.stock_advice_demo or args.private_image_demo or args.offer_alert_demo or args.comparison_demo or args.bilingual_demo or args.import_demo or args.readiness_demo or (profile == "development" and not args.no_market)
 if not re.fullmatch(r"[a-z][a-z0-9-]{0,23}", profile):
     parser.error("invalid local profile name")
 state = base_state if profile == "default" else base_state.with_name(base_state.name + "-" + profile)

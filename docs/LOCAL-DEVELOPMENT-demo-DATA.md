@@ -209,3 +209,11 @@ The scenario uses stable identities and preserves ordinary edits on replay.
 Reset the development profile before repeating a creation scenario from
 scratch. The import browser verification also exercises partial progress and
 a concurrent creation, then reviews only the remaining rows.
+
+### Store intake readiness
+
+Run `./dev live up merchant operator --readiness-demo` to prepare the
+synthetic bakery in contact-only mode. The initial setup preserves subsequent
+business-contact edits on replay. Review publication, marketplace consent,
+order readiness and Operator suspension independently. Reset the development
+profile to repeat the initial scenario from scratch.

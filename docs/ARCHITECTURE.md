@@ -470,6 +470,14 @@ Store ownership, publication and marketplace discovery eligibility belong to Mer
 
 Merchant setup coordinates Identity grants, Merchants' versioned Store draft and publication, Geography's location and service eligibility, Catalogue and Inventory offers and stock, and Finance's owner-approved agreements. The Merchant application presents ordered steps, resumable drafts and owner-provided readiness actions. It does not write another domain's rules. Keep private account contacts separate from explicitly published business contacts. Published location changes follow the existing Operator review path. Publication, discovery consent, order eligibility and financial status remain independently readable. Contact-only publication does not require checkout readiness. Replayed commands must retain their original actor and payload and avoid duplicate Stores. Optional suggestions cannot approve or publish on the Merchant's behalf.
 
+Store intake readiness reads the authorized Store's suspension, contact-only
+setting and marketplace consent alongside Catalogue's current enabled,
+saleable and orderable offer facts. The orderable indication is point-in-time
+and cannot establish eligibility for a particular Customer, address, branch,
+basket or payment. Operator suspension reasons remain private. Contact-only
+Stores do not require offers to be published. Failed reads leave readiness
+unknown and the workspace provides a retry.
+
 Fulfillment owns task offers, assignment and custody. For ordinary tasks, offer to a configurable number of eligible nearby Captains in bounded rounds, widening only under policy. Reserve COD coverage with assignment and prevent competing acceptance. For local distribution of global shopping orders, an authorized Operator manually selects one Captain for multiple orders; each order retains its own custody and outcome. Store-affiliated Captain membership is separate from task assignment. Mobility and point-to-point logistics own their own lifecycles and require validated map points for both ends where applicable.
 
 Captain Management belongs to the Operator Operations navigation group. It

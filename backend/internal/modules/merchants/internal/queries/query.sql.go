@@ -831,6 +831,22 @@ func (q *Queries) OwnerStoreBusinessContact(ctx context.Context, arg OwnerStoreB
 	return result, err
 }
 
+const ownerStoreIntakeReadiness = `-- name: OwnerStoreIntakeReadiness :one
+SELECT merchants.owner_store_intake_readiness($1::uuid,$2::bigint)::jsonb AS readiness
+`
+
+type OwnerStoreIntakeReadinessParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) OwnerStoreIntakeReadiness(ctx context.Context, arg OwnerStoreIntakeReadinessParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerStoreIntakeReadiness, arg.Subject, arg.Target)
+	var readiness []byte
+	err := row.Scan(&readiness)
+	return readiness, err
+}
+
 const ownerStorePreparationEstimate = `-- name: OwnerStorePreparationEstimate :one
 SELECT merchants.owner_store_preparation_estimate($1::uuid,$2::bigint)::jsonb AS result
 `

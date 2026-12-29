@@ -46065,6 +46065,51 @@
         }
       }
     },
+    "/stores/{id}/intake-readiness": {
+      "get": {
+        "operationId": "GetStoreIntakeReadiness",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current Store intake and catalogue readiness",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["storeId", "suspended", "contactOnly", "marketplace", "enabled", "saleable", "orderable", "asOf"],
+                  "properties": {
+                    "storeId": {"type": "integer", "format": "int64"},
+                    "suspended": {"type": "boolean"},
+                    "contactOnly": {"type": "boolean"},
+                    "marketplace": {"type": "boolean", "nullable": true},
+                    "enabled": {"type": "boolean"},
+                    "saleable": {"type": "boolean"},
+                    "orderable": {"type": "boolean"},
+                    "asOf": {"type": "string", "format": "date-time"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"description": "Invalid request"},
+          "403": {"description": "Store access denied"},
+          "503": {"description": "Read unavailable"}
+        }
+      }
+    },
     "/stores/{id}/catalogue-import": {
       "get": {
         "operationId": "GetStoreCatalogueImport",
