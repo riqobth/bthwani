@@ -491,7 +491,7 @@ def ensure_shared(selected_roles):
             "--force-recreate", "mail-sink")
     if not ready(60281, "/health/ready", 200):
         run(*compose, "run", "--rm", "--pull", "never", "identity", "migrate",
-            "sql", "-e", "--yes", "--config", "/probe/kratos.json", stdout=sp.DEVNULL)
+            "sql", "up", "-e", "--yes", "--config", "/probe/kratos.json", stdout=sp.DEVNULL)
         run(*compose, "up", "-d", "--pull", "never", "identity")
         wait(60281, "/health/ready", 200)
     else:
