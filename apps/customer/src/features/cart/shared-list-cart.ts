@@ -7,7 +7,8 @@ export function sameSharedOffers(before:readonly Offer[],after:readonly Offer[],
  return ids.every(id=>{
   const a=before.find(x=>x.id===id),b=after.find(x=>x.id===id);
   return !!a&&!!b&&a.storeId===b.storeId&&a.title===b.title&&a.unit===b.unit&&
-   a.priceMinor===b.priceMinor&&a.currency===b.currency;
+   a.priceMinor===b.priceMinor&&a.currency===b.currency&&
+   a.purchaseLimit===b.purchaseLimit&&a.orderingHoursOpen===b.orderingHoursOpen;
  });
 }
 
@@ -16,11 +17,11 @@ export function addSharedOffers(cart:Cart,rows:readonly SharedOffer[],storeId:nu
  if(!rows.length||new Set(rows.map(r=>r.offer.id)).size!==rows.length)return null;
  let next={...cart};
  for(const {offer,quantity} of rows){
-  if(offer.storeId!==storeId||!Number.isSafeInteger(quantity)||quantity<1)return null;
+  if(offer.storeId!==storeId||offer.orderingHoursOpen===false||!Number.isSafeInteger(quantity)||quantity<1)return null;
   const current=next[offer.id];
   if(current&&!sameOffer(current,offer))return null;
   const count=current?draftQuantity(current):0;
-  if(count===null)return null;
+  if(count===null||(offer.purchaseLimit!==undefined&&count+quantity>offer.purchaseLimit))return null;
   if(Object.values(next).some(line=>line.expected.currency!==offer.currency))return null;
   next=editLine(next,offer,String(count+quantity));
  }

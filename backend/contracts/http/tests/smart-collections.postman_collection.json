@@ -1,0 +1,94 @@
+{
+  "info": {
+    "name": "BTHWANI smart collections local contract",
+    "description": "Read-only checks against the fresh synthetic daily market.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:60279"
+    },
+    {
+      "key": "storeId",
+      "value": "1"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get('baseUrl')||'')){pm.execution.skipRequest();throw new Error('Use local HTTP only');}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "newest",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/stores/{{storeId}}/smart-collections/newest?limit=24"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+              "const data=pm.response.json();",
+              "pm.test('Store and collection scope',()=>{pm.expect(data.storeId).to.eql(Number(pm.variables.get('storeId')));pm.expect(data.collectionKey).to.eql('newest');});",
+              "pm.test('Bounded public offers',()=>{pm.expect(data.items.length).to.be.at.most(24);data.items.forEach(x=>{pm.expect(x.entry.offer.storeId).to.eql(data.storeId);pm.expect(x.entry.offer).not.to.have.property('stockQty');pm.expect(x.entry.offer).not.to.have.property('availableBase');});});",
+              "pm.test('Measured example present',()=>{pm.expect(data.items.some(x=>x.entry.kind==='measured')).to.eql(true);});",
+              "pm.test('No discounts on newest',()=>data.items.forEach(x=>pm.expect(x.discount).to.eql(null)));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "discounted",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/stores/{{storeId}}/smart-collections/discounted?limit=24"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+              "const data=pm.response.json();",
+              "pm.test('Store and collection scope',()=>{pm.expect(data.storeId).to.eql(Number(pm.variables.get('storeId')));pm.expect(data.collectionKey).to.eql('discounted');});",
+              "pm.test('Bounded public offers',()=>{pm.expect(data.items.length).to.be.at.most(24);data.items.forEach(x=>{pm.expect(x.entry.offer.storeId).to.eql(data.storeId);pm.expect(x.entry.offer).not.to.have.property('stockQty');pm.expect(x.entry.offer).not.to.have.property('availableBase');});});",
+              "pm.test('Measured example present',()=>{pm.expect(data.items.some(x=>x.entry.kind==='measured')).to.eql(true);});",
+              "pm.test('Measured discount uses pricing basis',()=>{const x=data.items.find(x=>x.entry.kind==='measured');pm.expect(x.discount.estimatedDiscountMinor).to.eql(20);pm.expect(x.discount.estimatedPriceMinor).to.eql(180);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "invalid",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/stores/{{storeId}}/smart-collections/invalid?limit=24"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected status',()=>pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

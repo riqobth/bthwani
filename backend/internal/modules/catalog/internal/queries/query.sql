@@ -1,10 +1,15 @@
+-- name: CatalogOperationalAccess :one
+SELECT (catalog.operational_store_actor(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint) IS NOT NULL)::boolean AS allowed;
+
 -- name: ListOwnerItems :many
 SELECT id, store_id, coalesce(title,'')::text AS title, unit, price_minor, currency, stock_qty, available, revision, variant_id
-FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 ORDER BY id;
+FROM catalog.operational_items WHERE provider_subject=sqlc.arg(subject)::uuid AND store_id=sqlc.arg(store_id)::bigint
+ AND catalog.operational_store_actor(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint) IS NOT NULL ORDER BY id;
 
 -- name: GetOwnerItem :one
 SELECT id, store_id, coalesce(title,'')::text AS title, unit, price_minor, currency, stock_qty, available, revision, variant_id
-FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 AND id = $3;
+FROM catalog.operational_items WHERE provider_subject=sqlc.arg(subject)::uuid AND store_id=sqlc.arg(store_id)::bigint AND id=sqlc.arg(item_id)::bigint
+ AND catalog.operational_store_actor(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint) IS NOT NULL;
 
 -- name: UpdateCatalogItem :one
 SELECT catalog.update_item(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
@@ -83,11 +88,6 @@ SELECT catalog.operator_variant_image(sqlc.arg(subject)::uuid,sqlc.arg(variant):
 SELECT catalog.set_operator_variant_image(sqlc.arg(subject)::uuid,sqlc.arg(variant)::bigint,
  sqlc.arg(expected)::text,sqlc.arg(content)::bytea)::integer AS status;
 
--- name: SubmitCatalogueProposal :one
-SELECT catalog.submit_categorized_proposal(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,sqlc.arg(request_id)::uuid,
- sqlc.arg(scope)::text,sqlc.arg(title)::text,sqlc.arg(brand)::text,sqlc.arg(label)::text,
- sqlc.arg(attributes)::jsonb,sqlc.arg(gtin)::text,sqlc.arg(category_id)::bigint)::jsonb AS result;
-
 -- name: PublicSmartCollection :one
 SELECT catalog.public_smart_collection(
  sqlc.arg(target)::bigint,
@@ -107,8 +107,8 @@ SELECT catalog.proposal_candidates(sqlc.arg(subject)::uuid,sqlc.arg(proposal_id)
  sqlc.arg(term)::text,sqlc.arg(after_id)::bigint)::jsonb AS result;
 
 -- name: RequestCataloguePromotion :one
-SELECT catalog.request_promotion(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,sqlc.arg(request_id)::uuid,
- sqlc.arg(variant_id)::bigint,sqlc.arg(consent)::boolean)::jsonb AS result;
+SELECT catalog.request_promotion_checked(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,sqlc.arg(request_id)::uuid,
+ sqlc.arg(variant_id)::bigint,sqlc.arg(consent)::boolean,sqlc.arg(expected)::bigint)::jsonb AS result;
 
 -- name: OperatorCatalogueProposalPage :one
 SELECT catalog.proposal_page(sqlc.arg(subject)::uuid,NULL::bigint,sqlc.arg(after_id)::bigint,sqlc.arg(pending)::boolean)::jsonb AS result;
@@ -172,7 +172,7 @@ SELECT catalog.basket_review(sqlc.arg(source_store)::bigint,sqlc.arg(wanted)::bi
 
 -- name: PublicVariableOffers :one
 SELECT catalog.public_variable_offers(sqlc.arg(target_store)::bigint,sqlc.arg(after_id)::bigint,
- sqlc.narg(code)::text)::jsonb AS result;
+ sqlc.narg(code)::text,sqlc.narg(query)::text)::jsonb AS result;
 
 -- name: OwnerVariableOffers :one
 SELECT catalog.owner_variable_offers(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
@@ -242,3 +242,46 @@ SELECT catalog.public_offer_allergens(sqlc.arg(target_store)::bigint,sqlc.arg(ta
 
 -- name: OwnerBarcodeLabel :one
 SELECT catalog.owner_barcode_label(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_item)::bigint)::jsonb AS result;
+
+-- name: GetOfferPurchaseLimit :one
+SELECT store_id,id,revision,purchase_limit,unit FROM catalog.owner_offer_purchase_limits
+WHERE provider_subject=sqlc.arg(subject)::uuid AND store_id=sqlc.arg(store_id)::bigint AND id=sqlc.arg(item_id)::bigint;
+
+-- name: SetOfferPurchaseLimit :one
+SELECT catalog.set_offer_purchase_limit(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
+ sqlc.arg(item_id)::bigint,sqlc.arg(expected)::bigint,sqlc.narg(maximum)::integer)::bigint AS revision;
+
+-- name: GetOfferHours :one
+SELECT store_id,id,revision,ordering_hours FROM catalog.owner_offer_hours
+WHERE provider_subject=sqlc.arg(subject)::uuid AND store_id=sqlc.arg(store_id)::bigint AND id=sqlc.arg(item_id)::bigint;
+
+-- name: SetOfferHours :one
+SELECT catalog.set_offer_hours(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
+ sqlc.arg(item_id)::bigint,sqlc.arg(expected)::bigint,sqlc.narg(hours)::jsonb)::bigint AS revision;
+
+-- name: OwnerOfferComplements :one
+SELECT catalog.owner_offer_complements(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target)::bigint,sqlc.arg(after_id)::bigint)::jsonb AS result;
+-- name: SetOfferComplements :one
+SELECT catalog.set_offer_complements(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target)::bigint,sqlc.arg(expected)::bigint,sqlc.arg(choices)::bigint[])::bigint AS revision;
+-- name: PublicOfferComplements :one
+SELECT catalog.public_offer_complements(sqlc.arg(target_store)::bigint,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: OwnerOfferPreparationNote :one
+SELECT catalog.owner_offer_preparation_note(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target)::bigint)::jsonb AS result;
+-- name: SaveOfferPreparationNote :one
+SELECT catalog.save_offer_preparation_note(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target)::bigint,
+ sqlc.arg(key)::uuid,sqlc.arg(expected)::bigint,sqlc.arg(version)::text,sqlc.arg(enabled)::boolean)::jsonb AS result;
+
+-- name: PublicOfferComparison :one
+SELECT catalog.public_offer_comparison(sqlc.arg(target_store)::bigint,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: SubmitCatalogueProposalContent :one
+SELECT catalog.submit_proposal_content(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,sqlc.arg(request_id)::uuid,
+ sqlc.arg(scope)::text,sqlc.arg(title)::text,sqlc.arg(brand)::text,sqlc.arg(label)::text,
+ sqlc.arg(attributes)::jsonb,sqlc.arg(gtin)::text,sqlc.arg(category_id)::bigint,sqlc.arg(content)::jsonb)::jsonb AS result;
+
+-- name: UpdateProductContent :one
+SELECT catalog.update_product_content(sqlc.arg(subject)::uuid,sqlc.narg(store_id)::bigint,sqlc.arg(product)::bigint,
+ sqlc.arg(expected)::bigint,sqlc.arg(content)::jsonb)::jsonb AS result;

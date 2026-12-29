@@ -15,7 +15,12 @@ import { Banner, Body, Button, Stack } from '@bthwani/ui/components';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { FinancePanel } from '../agreements/FinancePanel';
+import type { AgreementFailure } from '../agreements/useMerchantFinance';
 import { StoreAgreementReadiness } from '../agreements/StoreAgreementReadiness';
+import { StorePublicationStatus } from '../stores/publication/StorePublicationStatus';
+import { StoreSearchReadiness } from '../stores/publication/StoreSearchReadiness';
+import { StoreSubscriptionBillingPanel } from '../agreements/StoreSubscriptionBillingPanel';
+import { StoreDeliveryFundingPanel } from '../agreements/StoreDeliveryFundingPanel';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
 import type { CatalogStockRequest } from '../catalog/catalog-list';
 import { CatalogPanel } from '../catalog/CatalogPanel';
@@ -30,6 +35,8 @@ import type { BranchSave } from '../stores/locations/BranchesPanel';
 import { StoreSettingsPanel } from '../stores/settings/StoreSettingsPanel';
 import type { useStoreAvailability } from '../stores/availability/useStoreAvailability';
 import { MerchantOverview } from './MerchantOverview';
+import {StoreReviewsPanel} from '../stores/reviews/StoreReviewsPanel';
+import {StoreInquiryInbox} from './StoreInquiryInbox';
 import type { StoreSettingsSection } from './StoreSettingsNavigation';
 import type { useStoreOrderSummary } from './useStoreOrderSummary';
 import type { WorkspaceSection } from './WorkspaceNavigation';
@@ -66,7 +73,7 @@ type Props = {
  onReloadWorkspace: () => void;
  profile: DraftProfile | null;
  onProfileChange: (next: DraftProfile) => void;
- onSaveProfile: (input: DraftProfile) => Promise<void>;
+ onSaveProfile: (input: DraftProfile) => Promise<boolean>;
  activeServiceAreas: ActiveServiceArea[] | null;
  onReloadAreas: () => void;
  availabilityOps: Pick<AvailabilityApi, 'availability' | 'availabilityVerified' | 'pendingAvailability' | 'saveAvailability' | 'recoverAvailability' | 'reloadAvailability'>;
@@ -89,6 +96,7 @@ type Props = {
  walletState: 'ready' | 'unavailable';
  onRefreshWallets: () => void;
  agreements: {storeId: number; versions: MerchantAgreementVersion[]} | null;
+ agreementFailure: {storeId: number; reason: AgreementFailure} | null;
  onLoadAgreements: () => void;
  onConsentAgreement: (versionId: string) => void;
  onClearAgreementAccess: () => void;
@@ -134,6 +142,7 @@ export function MerchantWorkspaceSections({
  walletState,
  onRefreshWallets,
  agreements,
+ agreementFailure,
  onLoadAgreements,
  onConsentAgreement,
  onClearAgreementAccess,
@@ -143,6 +152,15 @@ export function MerchantWorkspaceSections({
  const scope = client.context(session);
  const {availability, availabilityVerified, pendingAvailability} = availabilityOps;
  const {orders} = orderOps;
+ async function openOverviewSettings(next:StoreSettingsSection) {
+  const refreshed=await onRefreshIntake(next);
+  if(refreshed&&rawSectionIsOverview()){
+   onChangeSettingsSection(next);
+   onSetSection('store');
+   return true;
+  }
+  return false;
+ }
  return (
   <>
    {workspaceIncomplete ? (
@@ -154,17 +172,19 @@ export function MerchantWorkspaceSections({
     </Banner>
    ) : null}
    {section === 'overview' && profile?.stage === 'published' ? (
-    <StoreAgreementReadiness
+    <><StorePublicationStatus
      client={client}
      session={session}
      storeId={selected.id}
-     active
-     onDenied={onClearAgreementAccess}
-     onOpen={() => {
+     onFinanceDenied={onClearAgreementAccess}
+     onOpenFinance={() => {
       onSetSection('finance');
-      void onLoadAgreements();
      }}
-    />
+     onOpenSettings={()=>{
+      void openOverviewSettings('details');
+     }}
+    /><StoreSearchReadiness key={selected.id} client={client} storeId={selected.id}
+      onRepair={next=>{void openOverviewSettings(next)}}/></>
    ) : null}
    {section === 'overview' ? (
     <MerchantOverview
@@ -178,15 +198,7 @@ export function MerchantWorkspaceSections({
      onRefreshSummary={orderSummary.refresh}
      onOpenCatalog={onOpenCatalog}
      onCatalogDenied={onClearCatalogAccess}
-     onSettings={async next => {
-      const refreshed = await onRefreshIntake(next);
-      if (refreshed && rawSectionIsOverview()) {
-       onChangeSettingsSection(next);
-       onSetSection('store');
-       return true;
-      }
-      return false;
-     }}
+     onSettings={openOverviewSettings}
      busy={busy}
      onOrders={() => {
       onSetSection('orders');
@@ -272,6 +284,9 @@ export function MerchantWorkspaceSections({
      </Stack>
     )}
    </SectionContent>
+   {section==='reviews'&&!logoutPending?<StoreReviewsPanel key={selected.id} client={client} session={session} storeId={selected.id} busy={busy}/>:null}
+   {section==='inquiries'&&!logoutPending?<StoreInquiryInbox client={client} session={session} storeId={selected.id} busy={busy}
+    onOrder={id=>{onSetSection('orders');void orderOps.refreshOrders(orderOps.orderFilter,[],false,id)}}/>:null}
    <SectionContent active={section === 'orders'}>
     <Stack gap="lg">
      {orders ? (
@@ -346,9 +361,21 @@ export function MerchantWorkspaceSections({
      busy={busy}
      onWallets={onRefreshWallets}
      versions={agreements?.storeId === selected.id ? agreements.versions : null}
+     failure={agreementFailure?.storeId === selected.id ? agreementFailure.reason : null}
      onLoad={onLoadAgreements}
      onConsent={onConsentAgreement}
+    >
+    {section === 'finance' && !logoutPending ? <StoreDeliveryFundingPanel
+     client={client} session={session} storeId={selected.id}
+    /> : null}
+    <StoreSubscriptionBillingPanel
+     key={`subscription-billing-${selected.id}`}
+     client={client}
+     session={session}
+     storeId={selected.id}
+     active={section === 'finance' && !logoutPending}
     />
+    </FinancePanel>
    </SectionContent>
    <SectionContent active={section === 'staff'}>
     <StoreStaffPanel

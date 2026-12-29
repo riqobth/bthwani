@@ -29,6 +29,72 @@ func (q *Queries) AckAfterDeliveryReview(ctx context.Context, arg AckAfterDelive
 	return review, err
 }
 
+const bindOrderPreparationNotes = `-- name: BindOrderPreparationNotes :one
+SELECT commerce.bind_order_preparation_notes($1::uuid,$2::bigint,
+ $3::uuid,$4::jsonb)::bigint AS result
+`
+
+type BindOrderPreparationNotesParams struct {
+	Subject     pgtype.UUID
+	TargetOrder int64
+	RequestKey  pgtype.UUID
+	Reviewed    []byte
+}
+
+func (q *Queries) BindOrderPreparationNotes(ctx context.Context, arg BindOrderPreparationNotesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, bindOrderPreparationNotes,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.RequestKey,
+		arg.Reviewed,
+	)
+	var result int64
+	err := row.Scan(&result)
+	return result, err
+}
+
+const bindReviewedDraft = `-- name: BindReviewedDraft :one
+SELECT commerce.bind_reviewed_draft($1::uuid, $2::uuid,
+ $3::uuid, $4::jsonb, $5::bigint)::bigint AS result
+`
+
+type BindReviewedDraftParams struct {
+	Subject     pgtype.UUID
+	Token       pgtype.UUID
+	RequestKey  pgtype.UUID
+	Reviewed    []byte
+	TargetOrder pgtype.Int8
+}
+
+func (q *Queries) BindReviewedDraft(ctx context.Context, arg BindReviewedDraftParams) (int64, error) {
+	row := q.db.QueryRow(ctx, bindReviewedDraft,
+		arg.Subject,
+		arg.Token,
+		arg.RequestKey,
+		arg.Reviewed,
+		arg.TargetOrder,
+	)
+	var result int64
+	err := row.Scan(&result)
+	return result, err
+}
+
+const canReadStoreOrders = `-- name: CanReadStoreOrders :one
+SELECT (commerce.store_order_projection_subject($1::uuid,$2::bigint) IS NOT NULL)::boolean AS allowed
+`
+
+type CanReadStoreOrdersParams struct {
+	Subject pgtype.UUID
+	StoreID int64
+}
+
+func (q *Queries) CanReadStoreOrders(ctx context.Context, arg CanReadStoreOrdersParams) (bool, error) {
+	row := q.db.QueryRow(ctx, canReadStoreOrders, arg.Subject, arg.StoreID)
+	var allowed bool
+	err := row.Scan(&allowed)
+	return allowed, err
+}
+
 const cancelCustomerOrder = `-- name: CancelCustomerOrder :one
 SELECT commerce.cancel_customer_order($1::uuid, $2::bigint,
  $3::bigint)::bigint AS revision
@@ -73,6 +139,30 @@ func (q *Queries) CancelStoreDraftOrder(ctx context.Context, arg CancelStoreDraf
 	return result, err
 }
 
+const changeCustomerDeliveryTracking = `-- name: ChangeCustomerDeliveryTracking :one
+SELECT commerce.change_delivery_tracking($1::uuid,$2::bigint,
+ $3::bigint,$4::text)::jsonb
+`
+
+type ChangeCustomerDeliveryTrackingParams struct {
+	Subject  pgtype.UUID
+	Target   int64
+	Expected int64
+	Hash     pgtype.Text
+}
+
+func (q *Queries) ChangeCustomerDeliveryTracking(ctx context.Context, arg ChangeCustomerDeliveryTrackingParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, changeCustomerDeliveryTracking,
+		arg.Subject,
+		arg.Target,
+		arg.Expected,
+		arg.Hash,
+	)
+	var column_1 []byte
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const closeCheckoutAttempt = `-- name: CloseCheckoutAttempt :one
 SELECT commerce.close_checkout_attempt($1::uuid, $2::uuid)::bigint AS result
 `
@@ -89,36 +179,59 @@ func (q *Queries) CloseCheckoutAttempt(ctx context.Context, arg CloseCheckoutAtt
 	return result, err
 }
 
-const confirmDraftOrder = `-- name: ConfirmDraftOrder :one
-SELECT commerce.confirm_draft_order(
-    $1::uuid, $2::uuid, $3::uuid,
-    $4::text, $5::bigint,
-    $6::text, $7::text,
-    $8::text
-)::jsonb AS result
+const commandOrderSafety = `-- name: CommandOrderSafety :one
+SELECT commerce.command_order_safety($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::text,$6::text)::jsonb AS result
 `
 
-type ConfirmDraftOrderParams struct {
-	Subject         pgtype.UUID
-	Token           pgtype.UUID
-	RequestKey      pgtype.UUID
-	HandoverMethod  string
-	ServiceAreaID   pgtype.Int8
-	DeliveryAddress pgtype.Text
-	RecipientName   pgtype.Text
-	DeliverySource  pgtype.Text
+type CommandOrderSafetyParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	Expected   int64
+	RequestKey pgtype.UUID
+	Action     string
+	Reason     string
 }
 
-func (q *Queries) ConfirmDraftOrder(ctx context.Context, arg ConfirmDraftOrderParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, confirmDraftOrder,
+func (q *Queries) CommandOrderSafety(ctx context.Context, arg CommandOrderSafetyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, commandOrderSafety,
 		arg.Subject,
-		arg.Token,
+		arg.Target,
+		arg.Expected,
 		arg.RequestKey,
-		arg.HandoverMethod,
-		arg.ServiceAreaID,
-		arg.DeliveryAddress,
-		arg.RecipientName,
-		arg.DeliverySource,
+		arg.Action,
+		arg.Reason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const commandStoreCustodyReturn = `-- name: CommandStoreCustodyReturn :one
+SELECT fulfillment.command_store_custody_return($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint,$5::uuid,
+ $6::text,$7::text)::jsonb AS result
+`
+
+type CommandStoreCustodyReturnParams struct {
+	Subject     pgtype.UUID
+	Target      int64
+	TargetStore pgtype.Int8
+	Expected    int64
+	RequestKey  pgtype.UUID
+	Action      string
+	Reason      string
+}
+
+func (q *Queries) CommandStoreCustodyReturn(ctx context.Context, arg CommandStoreCustodyReturnParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, commandStoreCustodyReturn,
+		arg.Subject,
+		arg.Target,
+		arg.TargetStore,
+		arg.Expected,
+		arg.RequestKey,
+		arg.Action,
+		arg.Reason,
 	)
 	var result []byte
 	err := row.Scan(&result)
@@ -323,6 +436,51 @@ func (q *Queries) CustomerOrderQualification(ctx context.Context, subject pgtype
 	return result, err
 }
 
+const decideOrderItemRemoval = `-- name: DecideOrderItemRemoval :one
+SELECT commerce.decide_order_item_removal($1::uuid,$2::bigint,
+ $3::uuid,$4::bigint,$5::uuid,
+ $6::boolean)::jsonb AS result
+`
+
+type DecideOrderItemRemovalParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	Proposal   pgtype.UUID
+	Expected   int64
+	RequestKey pgtype.UUID
+	Accept     bool
+}
+
+func (q *Queries) DecideOrderItemRemoval(ctx context.Context, arg DecideOrderItemRemovalParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, decideOrderItemRemoval,
+		arg.Subject,
+		arg.Target,
+		arg.Proposal,
+		arg.Expected,
+		arg.RequestKey,
+		arg.Accept,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const getCustomerDeliveryTracking = `-- name: GetCustomerDeliveryTracking :one
+SELECT commerce.read_delivery_tracking($1::uuid,$2::bigint)::jsonb
+`
+
+type GetCustomerDeliveryTrackingParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) GetCustomerDeliveryTracking(ctx context.Context, arg GetCustomerDeliveryTrackingParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getCustomerDeliveryTracking, arg.Subject, arg.Target)
+	var column_1 []byte
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const getCustomerOrderRequestID = `-- name: GetCustomerOrderRequestID :one
 SELECT commerce.customer_order_request($1::uuid, $2::uuid)::bigint AS order_id
 `
@@ -350,6 +508,44 @@ func (q *Queries) GetDraftOrderByToken(ctx context.Context, token pgtype.UUID) (
 	return result, err
 }
 
+const getOperatorCancellationPolicy = `-- name: GetOperatorCancellationPolicy :one
+SELECT commerce.operator_cancellation_policy($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) GetOperatorCancellationPolicy(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getOperatorCancellationPolicy, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const getOperatorOrderAttentionPolicy = `-- name: GetOperatorOrderAttentionPolicy :one
+SELECT commerce.operator_order_attention_policy($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) GetOperatorOrderAttentionPolicy(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getOperatorOrderAttentionPolicy, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const getOperatorOrderAttentionStatus = `-- name: GetOperatorOrderAttentionStatus :one
+SELECT commerce.operator_order_attention_status($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type GetOperatorOrderAttentionStatusParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) GetOperatorOrderAttentionStatus(ctx context.Context, arg GetOperatorOrderAttentionStatusParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getOperatorOrderAttentionStatus, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const guardCheckoutAttempt = `-- name: GuardCheckoutAttempt :one
 SELECT commerce.guard_checkout_attempt($1::uuid, $2::uuid, $3::jsonb)::bigint AS result
 `
@@ -363,6 +559,32 @@ type GuardCheckoutAttemptParams struct {
 func (q *Queries) GuardCheckoutAttempt(ctx context.Context, arg GuardCheckoutAttemptParams) (int64, error) {
 	row := q.db.QueryRow(ctx, guardCheckoutAttempt, arg.Subject, arg.RequestKey, arg.Reviewed)
 	var result int64
+	err := row.Scan(&result)
+	return result, err
+}
+
+const inquiryPage = `-- name: InquiryPage :one
+SELECT commerce.inquiry_page($1::uuid,$2::bigint,
+ $3::bigint,$4::boolean,$5::bigint)::jsonb AS result
+`
+
+type InquiryPageParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	TargetInquiry pgtype.Int8
+	Merchant      bool
+	BeforeID      pgtype.Int8
+}
+
+func (q *Queries) InquiryPage(ctx context.Context, arg InquiryPageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, inquiryPage,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetInquiry,
+		arg.Merchant,
+		arg.BeforeID,
+	)
+	var result []byte
 	err := row.Scan(&result)
 	return result, err
 }
@@ -410,6 +632,32 @@ type ListStoreDraftOrdersParams struct {
 func (q *Queries) ListStoreDraftOrders(ctx context.Context, arg ListStoreDraftOrdersParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, listStoreDraftOrders, arg.Subject, arg.TargetStore)
 	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const markInquiryRead = `-- name: MarkInquiryRead :one
+SELECT commerce.mark_inquiry_read($1::uuid,$2::bigint,
+ $3::bigint,$4::boolean,$5::bigint)::integer AS result
+`
+
+type MarkInquiryReadParams struct {
+	Subject        pgtype.UUID
+	TargetStore    int64
+	TargetInquiry  pgtype.Int8
+	Merchant       bool
+	ThroughMessage int64
+}
+
+func (q *Queries) MarkInquiryRead(ctx context.Context, arg MarkInquiryReadParams) (int32, error) {
+	row := q.db.QueryRow(ctx, markInquiryRead,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetInquiry,
+		arg.Merchant,
+		arg.ThroughMessage,
+	)
+	var result int32
 	err := row.Scan(&result)
 	return result, err
 }
@@ -540,6 +788,22 @@ func (q *Queries) OperatorOrderMonitor(ctx context.Context, arg OperatorOrderMon
 	return items, nil
 }
 
+const operatorOrderSafety = `-- name: OperatorOrderSafety :one
+SELECT commerce.operator_order_safety($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type OperatorOrderSafetyParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) OperatorOrderSafety(ctx context.Context, arg OperatorOrderSafetyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorOrderSafety, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const operatorPlatformAnalytics = `-- name: OperatorPlatformAnalytics :one
 SELECT commerce.operator_platform_analytics($1::integer)::jsonb AS analytics
 `
@@ -549,6 +813,24 @@ func (q *Queries) OperatorPlatformAnalytics(ctx context.Context, windowDays int3
 	var analytics []byte
 	err := row.Scan(&analytics)
 	return analytics, err
+}
+
+const orderCancellationPreview = `-- name: OrderCancellationPreview :one
+SELECT commerce.order_cancellation_preview($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type OrderCancellationPreviewParams struct {
+	Subject     pgtype.UUID
+	Target      int64
+	TargetStore pgtype.Int8
+}
+
+func (q *Queries) OrderCancellationPreview(ctx context.Context, arg OrderCancellationPreviewParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, orderCancellationPreview, arg.Subject, arg.Target, arg.TargetStore)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const orderMessageNotificationHistory = `-- name: OrderMessageNotificationHistory :one
@@ -564,6 +846,145 @@ type OrderMessageNotificationHistoryParams struct {
 
 func (q *Queries) OrderMessageNotificationHistory(ctx context.Context, arg OrderMessageNotificationHistoryParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, orderMessageNotificationHistory, arg.Subject, arg.TargetStore, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const orderStorePreparationEstimate = `-- name: OrderStorePreparationEstimate :one
+SELECT commerce.read_order_store_preparation_estimate($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type OrderStorePreparationEstimateParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) OrderStorePreparationEstimate(ctx context.Context, arg OrderStorePreparationEstimateParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, orderStorePreparationEstimate, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const participantOrderSafety = `-- name: ParticipantOrderSafety :one
+SELECT commerce.participant_order_safety($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ParticipantOrderSafetyParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) ParticipantOrderSafety(ctx context.Context, arg ParticipantOrderSafetyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, participantOrderSafety, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const participantOrderSafetyBatch = `-- name: ParticipantOrderSafetyBatch :one
+SELECT commerce.participant_order_safety_batch($1::uuid,$2::bigint[])::jsonb AS result
+`
+
+type ParticipantOrderSafetyBatchParams struct {
+	Subject pgtype.UUID
+	Targets []int64
+}
+
+func (q *Queries) ParticipantOrderSafetyBatch(ctx context.Context, arg ParticipantOrderSafetyBatchParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, participantOrderSafetyBatch, arg.Subject, arg.Targets)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const proposeOrderItemRemoval = `-- name: ProposeOrderItemRemoval :one
+SELECT commerce.propose_order_item_removal($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint,$5::uuid,
+ $6::bigint[],$7::text)::jsonb AS result
+`
+
+type ProposeOrderItemRemovalParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Target      int64
+	Expected    int64
+	RequestKey  pgtype.UUID
+	Items       []int64
+	Reason      string
+}
+
+func (q *Queries) ProposeOrderItemRemoval(ctx context.Context, arg ProposeOrderItemRemovalParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, proposeOrderItemRemoval,
+		arg.Subject,
+		arg.TargetStore,
+		arg.Target,
+		arg.Expected,
+		arg.RequestKey,
+		arg.Items,
+		arg.Reason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const publishOperatorCancellationPolicy = `-- name: PublishOperatorCancellationPolicy :one
+SELECT commerce.publish_cancellation_policy($1::uuid,$2::uuid,
+ $3::bigint,$4::boolean,$5::boolean,
+ $6::boolean,$7::boolean)::jsonb AS result
+`
+
+type PublishOperatorCancellationPolicyParams struct {
+	Subject               pgtype.UUID
+	RequestKey            pgtype.UUID
+	ExpectedVersion       int64
+	CustomerPending       bool
+	CustomerAccepted      bool
+	CustomerReady         bool
+	MerchantRejectPending bool
+}
+
+func (q *Queries) PublishOperatorCancellationPolicy(ctx context.Context, arg PublishOperatorCancellationPolicyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publishOperatorCancellationPolicy,
+		arg.Subject,
+		arg.RequestKey,
+		arg.ExpectedVersion,
+		arg.CustomerPending,
+		arg.CustomerAccepted,
+		arg.CustomerReady,
+		arg.MerchantRejectPending,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const publishOperatorOrderAttentionPolicy = `-- name: PublishOperatorOrderAttentionPolicy :one
+SELECT commerce.publish_order_attention_policy($1::uuid,$2::uuid,
+ $3::bigint,$4::integer,
+ $5::integer,$6::integer)::jsonb AS result
+`
+
+type PublishOperatorOrderAttentionPolicyParams struct {
+	Subject                 pgtype.UUID
+	RequestKey              pgtype.UUID
+	ExpectedVersion         int64
+	ReminderSeconds         int32
+	AcceptEscalationSeconds int32
+	PickupEscalationSeconds int32
+}
+
+func (q *Queries) PublishOperatorOrderAttentionPolicy(ctx context.Context, arg PublishOperatorOrderAttentionPolicyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publishOperatorOrderAttentionPolicy,
+		arg.Subject,
+		arg.RequestKey,
+		arg.ExpectedVersion,
+		arg.ReminderSeconds,
+		arg.AcceptEscalationSeconds,
+		arg.PickupEscalationSeconds,
+	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -621,6 +1042,7 @@ SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, coales
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.delivery_latitude, o.delivery_longitude, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items,
+       o.item_removal_pending::boolean AS item_removal_pending,
        promotions.order_redemption_for_customer(o.provider_subject, o.id)::jsonb AS applied_coupon,
        finance.order_tender_for_party(o.provider_subject,o.id,NULL)::jsonb AS payment_split,
        CASE WHEN $3::bigint IS NOT NULL THEN commerce.customer_order_store_policies(o.provider_subject,o.id) END::jsonb AS store_policies, lines.items
@@ -629,7 +1051,7 @@ CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
         'itemId', item_id, 'title', title, 'unit', unit, 'unitPriceMinor', unit_price_minor,
         'quantity', quantity, 'lineTotalMinor', line_total_minor
-    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END || CASE WHEN measured_quantity IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('measuredQuantity',measured_quantity) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
+    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END || CASE WHEN measured_quantity IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('measuredQuantity',measured_quantity) END || CASE WHEN preparation_note IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('preparationNote',preparation_note) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
     FROM commerce.customer_order_items
     WHERE provider_subject = o.provider_subject AND order_id = o.id
 ) lines
@@ -672,6 +1094,7 @@ type ReadCustomerOrdersRow struct {
 	AssignedVehicle         []byte
 	AfterDeliveryReview     []byte
 	ReturnedItems           []byte
+	ItemRemovalPending      bool
 	AppliedCoupon           []byte
 	PaymentSplit            []byte
 	StorePolicies           []byte
@@ -718,6 +1141,7 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 			&i.AssignedVehicle,
 			&i.AfterDeliveryReview,
 			&i.ReturnedItems,
+			&i.ItemRemovalPending,
 			&i.AppliedCoupon,
 			&i.PaymentSplit,
 			&i.StorePolicies,
@@ -731,6 +1155,64 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 		return nil, err
 	}
 	return items, nil
+}
+
+const readInquiryAttachment = `-- name: ReadInquiryAttachment :one
+SELECT commerce.read_inquiry_attachment($1::uuid,$2::bigint,
+ $3::bigint,$4::boolean,$5::bigint,
+ $6::text)::jsonb AS result
+`
+
+type ReadInquiryAttachmentParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	TargetInquiry pgtype.Int8
+	Merchant      bool
+	TargetMessage int64
+	Media         string
+}
+
+func (q *Queries) ReadInquiryAttachment(ctx context.Context, arg ReadInquiryAttachmentParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readInquiryAttachment,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetInquiry,
+		arg.Merchant,
+		arg.TargetMessage,
+		arg.Media,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const readInquiryVisual = `-- name: ReadInquiryVisual :one
+SELECT commerce.read_inquiry_visual($1::uuid,$2::bigint,
+ $3::bigint,$4::boolean,$5::bigint,
+ $6::text)::jsonb AS result
+`
+
+type ReadInquiryVisualParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	TargetInquiry pgtype.Int8
+	Merchant      bool
+	TargetMessage int64
+	Kind          string
+}
+
+func (q *Queries) ReadInquiryVisual(ctx context.Context, arg ReadInquiryVisualParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readInquiryVisual,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetInquiry,
+		arg.Merchant,
+		arg.TargetMessage,
+		arg.Kind,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const readOrderAudio = `-- name: ReadOrderAudio :one
@@ -781,6 +1263,24 @@ func (q *Queries) ReadOrderDocument(ctx context.Context, arg ReadOrderDocumentPa
 	return result, err
 }
 
+const readOrderItemRemoval = `-- name: ReadOrderItemRemoval :one
+SELECT commerce.read_order_item_removal($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type ReadOrderItemRemovalParams struct {
+	Subject     pgtype.UUID
+	Target      int64
+	TargetStore pgtype.Int8
+}
+
+func (q *Queries) ReadOrderItemRemoval(ctx context.Context, arg ReadOrderItemRemovalParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readOrderItemRemoval, arg.Subject, arg.Target, arg.TargetStore)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readOrderMessages = `-- name: ReadOrderMessages :one
 SELECT commerce.read_order_messages($1::uuid,$2::bigint,
  $3::bigint,$4::bigint)::jsonb AS result
@@ -805,28 +1305,100 @@ func (q *Queries) ReadOrderMessages(ctx context.Context, arg ReadOrderMessagesPa
 	return result, err
 }
 
+const readOrderVisual = `-- name: ReadOrderVisual :one
+SELECT commerce.read_order_visual($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint,$5::text)::jsonb AS result
+`
+
+type ReadOrderVisualParams struct {
+	Subject       pgtype.UUID
+	TargetOrder   int64
+	TargetStore   pgtype.Int8
+	TargetMessage int64
+	Kind          string
+}
+
+func (q *Queries) ReadOrderVisual(ctx context.Context, arg ReadOrderVisualParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readOrderVisual,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.TargetStore,
+		arg.TargetMessage,
+		arg.Kind,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const readPublicDeliveryTracking = `-- name: ReadPublicDeliveryTracking :one
+SELECT commerce.public_delivery_tracking($1::text)::jsonb
+`
+
+func (q *Queries) ReadPublicDeliveryTracking(ctx context.Context, hash string) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readPublicDeliveryTracking, hash)
+	var column_1 []byte
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const readStoreCustodyReturn = `-- name: ReadStoreCustodyReturn :one
+SELECT fulfillment.read_store_custody_return($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type ReadStoreCustodyReturnParams struct {
+	Subject     pgtype.UUID
+	Target      int64
+	TargetStore pgtype.Int8
+}
+
+func (q *Queries) ReadStoreCustodyReturn(ctx context.Context, arg ReadStoreCustodyReturnParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readStoreCustodyReturn, arg.Subject, arg.Target, arg.TargetStore)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readStoreOrders = `-- name: ReadStoreOrders :many
-WITH page AS MATERIALIZED (
-    SELECT commerce.store_order_page_ids($3::uuid,$5::bigint,
+WITH scope AS MATERIALIZED (
+    SELECT commerce.store_order_projection_subject($1::uuid,$5::bigint) AS subject
+), page AS MATERIALIZED (
+    SELECT commerce.store_order_page_ids((SELECT subject FROM scope),$5::bigint,
            $6::text,$7::bigint)::bigint[] AS order_ids
     WHERE $6::text<>''
 )
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, coalesce(o.delivery_status, '')::text AS delivery_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
-       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
-       CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items,
-       promotions.order_redemption_for_store(o.provider_subject, o.store_id, o.id)::jsonb AS applied_coupon,
-       finance.order_tender_for_party(o.provider_subject,o.id,o.store_id)::jsonb AS payment_split, lines.items
+       coalesce(CASE WHEN (SELECT subject FROM scope)=$1::uuid
+                     THEN o.delivery_address END,'')::text AS delivery_address,
+       coalesce(CASE WHEN (SELECT subject FROM scope)=$1::uuid
+                     THEN o.recipient_name END,'')::text AS recipient_name,
+       o.delivery_source, o.pickup_location,
+       CASE WHEN (SELECT subject FROM scope)=$1::uuid
+            THEN o.assigned_vehicle END::jsonb AS assigned_vehicle,
+       CASE WHEN $2::boolean
+             AND (SELECT subject FROM scope)=$1::uuid
+            THEN o.after_delivery_review END::jsonb AS after_delivery_review,
+       CASE WHEN $3::boolean
+             AND (SELECT subject FROM scope)=$1::uuid
+            THEN o.returned_items END::jsonb AS returned_items,
+       o.item_removal_pending::boolean AS item_removal_pending,
+       CASE WHEN (SELECT subject FROM scope)=$1::uuid
+            THEN promotions.order_redemption_for_store(o.provider_subject,o.store_id,o.id) END::jsonb AS applied_coupon,
+       CASE WHEN (SELECT subject FROM scope)=$1::uuid
+            THEN finance.order_tender_for_party(o.provider_subject,o.id,o.store_id) END::jsonb AS payment_split,
+       commerce.store_order_acceptance_ready(o.provider_subject,o.store_id,o.id)::boolean AS acceptance_ready, lines.items
 FROM commerce.store_orders o
 CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
         'itemId', item_id, 'title', title, 'unit', unit, 'unitPriceMinor', unit_price_minor,
         'quantity', quantity, 'lineTotalMinor', line_total_minor
-    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END || CASE WHEN measured_quantity IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('measuredQuantity',measured_quantity) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
+    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END || CASE WHEN measured_quantity IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('measuredQuantity',measured_quantity) END || CASE WHEN preparation_note IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('preparationNote',preparation_note) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
     FROM commerce.store_order_items
     WHERE provider_subject = o.provider_subject AND order_id = o.id AND store_id = o.store_id
 ) lines
-WHERE o.provider_subject = $3::uuid
+WHERE o.provider_subject = (SELECT subject FROM scope)
   AND ($4::bigint IS NULL OR o.id = $4::bigint)
   AND o.store_id = $5::bigint
   AND ($6::text='' OR o.id=ANY(coalesce((SELECT order_ids FROM page),'{}'::bigint[])))
@@ -834,9 +1406,9 @@ ORDER BY o.id
 `
 
 type ReadStoreOrdersParams struct {
+	ProviderSubject pgtype.UUID
 	IncludeReview   bool
 	IncludeReturns  bool
-	ProviderSubject pgtype.UUID
 	OrderID         pgtype.Int8
 	StoreID         int64
 	PageState       string
@@ -855,23 +1427,25 @@ type ReadStoreOrdersRow struct {
 	DeliveryServiceAreaID   pgtype.Int8
 	DeliveryCityName        pgtype.Text
 	DeliveryServiceAreaName pgtype.Text
-	DeliveryAddress         pgtype.Text
-	RecipientName           pgtype.Text
+	DeliveryAddress         string
+	RecipientName           string
 	DeliverySource          pgtype.Text
 	PickupLocation          []byte
 	AssignedVehicle         []byte
 	AfterDeliveryReview     []byte
 	ReturnedItems           []byte
+	ItemRemovalPending      bool
 	AppliedCoupon           []byte
 	PaymentSplit            []byte
+	AcceptanceReady         bool
 	Items                   []byte
 }
 
 func (q *Queries) ReadStoreOrders(ctx context.Context, arg ReadStoreOrdersParams) ([]ReadStoreOrdersRow, error) {
 	rows, err := q.db.Query(ctx, readStoreOrders,
+		arg.ProviderSubject,
 		arg.IncludeReview,
 		arg.IncludeReturns,
-		arg.ProviderSubject,
 		arg.OrderID,
 		arg.StoreID,
 		arg.PageState,
@@ -903,8 +1477,10 @@ func (q *Queries) ReadStoreOrders(ctx context.Context, arg ReadStoreOrdersParams
 			&i.AssignedVehicle,
 			&i.AfterDeliveryReview,
 			&i.ReturnedItems,
+			&i.ItemRemovalPending,
 			&i.AppliedCoupon,
 			&i.PaymentSplit,
+			&i.AcceptanceReady,
 			&i.Items,
 		); err != nil {
 			return nil, err
@@ -1040,6 +1616,105 @@ func (q *Queries) SaveCheckoutJourneyStore(ctx context.Context, arg SaveCheckout
 	return result, err
 }
 
+const sendInquiry = `-- name: SendInquiry :one
+SELECT commerce.send_inquiry($1::uuid,$2::bigint,
+ $3::bigint,$4::boolean,$5::uuid,
+ $6::text,$7::bigint)::jsonb AS result
+`
+
+type SendInquiryParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	TargetInquiry pgtype.Int8
+	Merchant      bool
+	RequestKey    pgtype.UUID
+	Message       string
+	Item          pgtype.Int8
+}
+
+func (q *Queries) SendInquiry(ctx context.Context, arg SendInquiryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, sendInquiry,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetInquiry,
+		arg.Merchant,
+		arg.RequestKey,
+		arg.Message,
+		arg.Item,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const sendInquiryAttachment = `-- name: SendInquiryAttachment :one
+SELECT commerce.send_inquiry_attachment($1::uuid,$2::bigint,
+ $3::bigint,$4::boolean,$5::uuid,
+ $6::text,$7::bytea,$8::bigint)::jsonb AS result
+`
+
+type SendInquiryAttachmentParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	TargetInquiry pgtype.Int8
+	Merchant      bool
+	RequestKey    pgtype.UUID
+	Media         string
+	Content       []byte
+	Item          pgtype.Int8
+}
+
+func (q *Queries) SendInquiryAttachment(ctx context.Context, arg SendInquiryAttachmentParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, sendInquiryAttachment,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetInquiry,
+		arg.Merchant,
+		arg.RequestKey,
+		arg.Media,
+		arg.Content,
+		arg.Item,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const sendInquiryVisual = `-- name: SendInquiryVisual :one
+SELECT commerce.send_inquiry_visual($1::uuid,$2::bigint,
+ $3::bigint,$4::boolean,$5::uuid,
+ $6::text,$7::bytea,$8::bytea,$9::bigint)::jsonb AS result
+`
+
+type SendInquiryVisualParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	TargetInquiry pgtype.Int8
+	Merchant      bool
+	RequestKey    pgtype.UUID
+	Media         string
+	Content       []byte
+	InputDigest   []byte
+	Item          pgtype.Int8
+}
+
+func (q *Queries) SendInquiryVisual(ctx context.Context, arg SendInquiryVisualParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, sendInquiryVisual,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetInquiry,
+		arg.Merchant,
+		arg.RequestKey,
+		arg.Media,
+		arg.Content,
+		arg.InputDigest,
+		arg.Item,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const sendOrderAudio = `-- name: SendOrderAudio :one
 SELECT commerce.send_order_audio($1::uuid,$2::bigint,
  $3::bigint,$4::uuid,$5::text,$6::bytea)::jsonb AS result
@@ -1120,8 +1795,57 @@ func (q *Queries) SendOrderMessage(ctx context.Context, arg SendOrderMessagePara
 	return result, err
 }
 
+const sendOrderVisual = `-- name: SendOrderVisual :one
+SELECT commerce.send_order_visual($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::text,$6::bytea,
+ $7::bytea)::jsonb AS result
+`
+
+type SendOrderVisualParams struct {
+	Subject     pgtype.UUID
+	TargetOrder int64
+	TargetStore pgtype.Int8
+	RequestKey  pgtype.UUID
+	Media       string
+	Content     []byte
+	InputDigest []byte
+}
+
+func (q *Queries) SendOrderVisual(ctx context.Context, arg SendOrderVisualParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, sendOrderVisual,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.TargetStore,
+		arg.RequestKey,
+		arg.Media,
+		arg.Content,
+		arg.InputDigest,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const storeConversations = `-- name: StoreConversations :one
+SELECT commerce.store_conversations($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type StoreConversationsParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	BeforeID    pgtype.Int8
+}
+
+func (q *Queries) StoreConversations(ctx context.Context, arg StoreConversationsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeConversations, arg.Subject, arg.TargetStore, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const storeOrderActivity = `-- name: StoreOrderActivity :one
-SELECT commerce.store_order_activity($1::uuid,$2::bigint)::jsonb AS activity
+SELECT commerce.store_order_activity(commerce.store_order_projection_subject($1::uuid,$2::bigint),$2::bigint)::jsonb AS activity
 `
 
 type StoreOrderActivityParams struct {
@@ -1137,7 +1861,7 @@ func (q *Queries) StoreOrderActivity(ctx context.Context, arg StoreOrderActivity
 }
 
 const storeOrderAttention = `-- name: StoreOrderAttention :one
-SELECT commerce.store_order_attention($1::uuid,$2::bigint)::jsonb AS attention
+SELECT commerce.store_order_attention(commerce.store_order_projection_subject($1::uuid,$2::bigint),$2::bigint)::jsonb AS attention
 `
 
 type StoreOrderAttentionParams struct {
@@ -1153,6 +1877,7 @@ func (q *Queries) StoreOrderAttention(ctx context.Context, arg StoreOrderAttenti
 }
 
 const storeOrderSummary = `-- name: StoreOrderSummary :one
+WITH scope AS MATERIALIZED (SELECT commerce.store_order_projection_subject($2::uuid,$1::bigint) AS subject)
 SELECT jsonb_build_object('storeId',a.store_id,'asOf',statement_timestamp(),
  'pending',counts.pending,'accepted',counts.accepted,'ready',counts.ready)::jsonb AS summary
 FROM merchants.owner_availability a
@@ -1164,16 +1889,16 @@ CROSS JOIN LATERAL (
  WHERE o.provider_subject=a.provider_subject AND o.store_id=a.store_id
   AND o.status IN ('pending','accepted','ready')
 ) counts
-WHERE a.provider_subject=$1::uuid AND a.store_id=$2::bigint
+WHERE a.provider_subject=(SELECT subject FROM scope) AND a.store_id=$1::bigint
 `
 
 type StoreOrderSummaryParams struct {
-	ProviderSubject pgtype.UUID
 	StoreID         int64
+	ProviderSubject pgtype.UUID
 }
 
 func (q *Queries) StoreOrderSummary(ctx context.Context, arg StoreOrderSummaryParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, storeOrderSummary, arg.ProviderSubject, arg.StoreID)
+	row := q.db.QueryRow(ctx, storeOrderSummary, arg.StoreID, arg.ProviderSubject)
 	var summary []byte
 	err := row.Scan(&summary)
 	return summary, err

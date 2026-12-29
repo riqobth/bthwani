@@ -33,8 +33,8 @@ type TasksState={status:'ready';tasks:CaptainTask[]}|{status:'error'};
 type DispatchBoard={kind:'mission';availability:AvailabilityState;tasksState:TasksState};
 type Board=DispatchBoard|{kind:'earnings';earnings:Awaited<ReturnType<ReturnType<typeof import('@bthwani/api-client').productClient>['captainEarnings']>>}|{kind:'account'}|{kind:'shopping'}|{kind:'history';page:CaptainMissionHistoryPage}|{kind:'cod';summary:CaptainCodCustodySummary}|{kind:'vehicle'}|{kind:'rides';rides:CaptainRide[]}|{kind:'parcels';parcels:CaptainParcel[]};
 type AccountSection='wallet'|'shifts'|'appeals'|'security';
-function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:DispatchBoard;send:Send;busy:boolean;commit:Commit;session:Session;
- client:ReturnType<typeof import('@bthwani/api-client').productClient>;onReminder:()=>void}){
+function Dispatch({board,send,busy,commit,session,client,refreshBoard,onReminder}:{board:DispatchBoard;send:Send;busy:boolean;commit:Commit;session:Session;
+ refreshBoard:()=>void;client:ReturnType<typeof import('@bthwani/api-client').productClient>;onReminder:()=>void}){
  const taskList=board.tasksState.status==='ready'?board.tasksState.tasks:[];
  const availabilityReady=board.availability.status==='ready'?board.availability:undefined;
  const expires=availabilityReady?.expires??0;
@@ -82,7 +82,7 @@ function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:Disp
   {active.length||offers.length?<Stack flexDirection={wide?'row':'column'} gap="lg">
    {active.length?<Stack flex={wide?1:undefined} gap="md">
     <SectionTitle>المهمة الحالية</SectionTitle>
-    {active.map(task=><Mission client={client} seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy} session={session}/>)}
+    {active.map(task=><Mission client={client} seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy} session={session} refreshBoard={refreshBoard}/>)}
    </Stack>:null}
    {offers.length?<View style={{flex:wide?0.7:undefined,minWidth:0}}>
     <Stack gap="md">
@@ -163,7 +163,7 @@ export default function Captain(){
    page==='vehicle'?rows.map(board=>board.kind==='vehicle'?
    <VehiclePanel key="vehicle" client={reader.client} session={reader.session} initialOpenReminder={openReminder}/>:null):
    page==='mission'?rows.map(board=>board.kind==='mission'?
-    <Dispatch key="dispatch" board={board} send={send} busy={busy} commit={commit} session={reader.session} client={reader.client}
+    <Dispatch key="dispatch" board={board} send={send} busy={busy} commit={commit} session={reader.session} client={reader.client} refreshBoard={reader.refresh}
      onReminder={()=>{setPage('vehicle');setOpenReminder(true)}}/>:null):null}/>;
 }
 

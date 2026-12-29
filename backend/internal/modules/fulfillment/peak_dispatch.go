@@ -26,6 +26,10 @@ func validPeakReason(raw string) (string, bool) {
 }
 
 func writePeakDispatchResult[T any](w http.ResponseWriter, raw []byte, err error, validate func(T) bool) {
+	if code, ok := httpapi.PGErrorCode(err); ok && code == "BS002" {
+		httpapi.WriteError(w, 409)
+		return
+	}
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return

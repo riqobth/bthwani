@@ -1,4 +1,6 @@
-import {useState} from 'react';
+import {CaptainCustodyReturn} from './CaptainCustodyReturn';
+import {useOrderSafety,OrderSafetyNotice} from '@bthwani/ui/order-safety';
+import {useEffect,useRef,useState} from 'react';
 import {missionDestination} from '../navigation/mission-directions';
 import {DirectionsButton} from '../navigation/DirectionsButton';
 import {ArrivalPanel} from '../handover/ArrivalPanel';
@@ -20,7 +22,7 @@ const nextStep={offered:'راجع منطقة التوصيل والمركبة ق�
  authorized:'تحقق من نقطة الاستلام واستلم الطلب من المتجر.',
  picked_up:'سلّم الطلب ثم اعرض رمز التسليم للعميل.',
  delivered:'اكتملت المهمة.',expired:'انتهت صلاحية العرض.',withdrawn:'سُحب العرض.'} as const;
-export function Mission({task,send,busy,seconds,session,client,simulation=false,claimBlocked=false,vehicleBlocked=false,staleVehicle=false}:{client?:ReturnType<typeof productClient>;simulation?:boolean;claimBlocked?:boolean;vehicleBlocked?:boolean;staleVehicle?:boolean;task:CaptainTask;send:Send;busy:boolean;seconds:number;session:Session}){
+export function Mission({task,send,busy:externalBusy,seconds,session,client,simulation=false,claimBlocked=false,vehicleBlocked=false,staleVehicle=false,refreshBoard}:{refreshBoard?:()=>void;client?:ReturnType<typeof productClient>;simulation?:boolean;claimBlocked?:boolean;vehicleBlocked?:boolean;staleVehicle?:boolean;task:CaptainTask;send:Send;busy:boolean;seconds:number;session:Session}){
  const tracked=useTracking();
  const [trackingBusy,setTrackingBusy]=useState(false);
  const [trackingError,setTrackingError]=useState('');
@@ -44,6 +46,40 @@ export function Mission({task,send,busy,seconds,session,client,simulation=false,
  const directionKey=destination?`${task.orderId}:${task.stage}:${destination}`:undefined;
  const t=useDesignTheme();
  const {stage,revision,orderId}=task;
+ const safety=useOrderSafety(client,session,orderId,revision,!simulation&&['offered','assigned','authorized','picked_up'].includes(stage));
+ const busy=externalBusy||safety.refreshing;
+ const refreshedHold=useRef<string|undefined>(undefined);
+ useEffect(()=>{
+  if(safety.state==='held'&&stage==='picked_up'&&!task.custodyReturnAvailable&&refreshBoard){
+   const key=orderId+':'+revision;
+   if(refreshedHold.current!==key){refreshedHold.current=key;refreshBoard()}
+  }else if(safety.state==='clear')refreshedHold.current=undefined;
+ },[safety.state,stage,task.custodyReturnAvailable,orderId,revision,refreshBoard]);
+
+ useEffect(()=>{
+  if((safety.state!=='held'&&!task.custodyReturnAvailable)||tracked!==orderId)return;
+  void stopTracking().catch(()=>setTrackingError('لم يتأكد إيقاف مشاركة الموقع. أوقف إذن الموقع من إعدادات الجهاز إذا لزم الأمر.'));
+ },[safety.state,task.custodyReturnAvailable,tracked,orderId]);
+ if(safety.state!=='clear'||task.custodyReturnAvailable)return <Card gap="md">
+  <ItemTitle>طلب رقم {orderId}</ItemTitle>
+  <OrderSafetyNotice {...safety} retry={()=>{safety.retry();refreshBoard?.()}} state={task.custodyReturnAvailable?'held':safety.state}/>
+  {trackingError?<Banner tone="warning" role="status">{trackingError}</Banner>:null}
+  {stage==='picked_up'&&task.custodyReturnAvailable&&client?<Stack gap="sm">
+   {task.pickupLocation?<><Body emphasis="strong">عنوان إرجاع الشحنة للمتجر</Body>
+    <Body>{task.pickupLocation.name} · {task.pickupLocation.city}</Body>
+    <Body color="muted">{task.pickupLocation.address}</Body>
+    {!simulation?<DirectionsButton context={orderId+':custody-return'} busy={busy}
+     destination={[task.pickupLocation.address,task.pickupLocation.city].join('، ')} label="الاتجاهات إلى المتجر"/>:null}
+   </>:<Body color="warning">عنوان الإرجاع غير متوفر. تواصل مع الدعم لتأكيد الموقع.</Body>}
+   <CaptainCustodyReturn key={orderId} client={client} session={session} orderId={orderId}/>
+  </Stack>:null}
+  {safety.state==='held'&&(stage==='assigned'||stage==='offered')?<Stack gap="sm">
+   {declining===revision?<><Body>أكّد أنك لم تستلم الطلب.</Body>
+    <Button variant="danger" disabled={busy} onPress={()=>{setDeclining(undefined);send(orderId,{action:'decline',revision})}}>تأكيد ترك المهمة</Button>
+    <Button variant="ghost" onPress={()=>setDeclining(undefined)}>رجوع</Button></>:
+    <Button variant="ghost" disabled={busy} onPress={()=>setDeclining(revision)}>لا أستطيع استلام الطلب</Button>}
+  </Stack>:null}
+ </Card>;
  return <Card elevated={stage!=='offered'} gap="md">
   <Stack gap="sm">
    <Stack flexDirection="row" alignItems="center" gap="sm" flexWrap="wrap">
@@ -90,7 +126,7 @@ export function Mission({task,send,busy,seconds,session,client,simulation=false,
    </Stack>:null}
   </Stack>:null}
   {!simulation&&destination&&directionKey?<DirectionsButton context={directionKey} destination={destination}
-   busy={busy} label={'الاتجاهات إلى '+(stage==='authorized'?'نقطة الاستلام':'نقطة التسليم')}/>:null}
+    busy={externalBusy} label={'الاتجاهات إلى '+(stage==='authorized'?'نقطة الاستلام':'نقطة التسليم')}/>:null}
   {stage==='offered'?<Stack gap="sm">
    {claimBlocked?<Body role="status" color="muted">أكمل المهمة الجارية أو اتركها قبل قبول عرض آخر.</Body>:null}
    {staleVehicle?<Body role="status" color="muted">العرض مرتبط بمركبة سابقة. اطلب من المتجر إصدار عرض جديد.</Body>:null}

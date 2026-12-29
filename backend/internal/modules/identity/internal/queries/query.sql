@@ -39,25 +39,12 @@ SELECT identity.apply_merchant(sqlc.arg(subject)::uuid)::bigint AS merchant_id;
 -- name: ApplyCaptain :one
 SELECT identity.apply_captain(sqlc.arg(subject)::uuid)::bigint AS person_id;
 
--- name: ListStoreStaff :one
-SELECT identity.list_store_staff(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint)::jsonb AS staff;
+-- name: StaffRead :one
+SELECT identity.staff_read(sqlc.arg(subject)::uuid,sqlc.arg(operation)::text,sqlc.narg(target_store)::bigint)::jsonb AS result;
 
--- name: GrantStoreStaff :one
-SELECT identity.grant_store_staff(
-    sqlc.arg(subject)::uuid,
-    sqlc.arg(target_store)::bigint,
-    sqlc.arg(staff_person_id)::bigint,
-    sqlc.arg(staff_role)::text,
-    sqlc.arg(expected_revision)::bigint
-)::jsonb AS grant;
-
--- name: RevokeStoreStaff :one
-SELECT identity.revoke_store_staff(
-    sqlc.arg(subject)::uuid,
-    sqlc.arg(target_store)::bigint,
-    sqlc.arg(staff_person_id)::bigint,
-    sqlc.arg(expected_revision)::bigint
-)::jsonb AS grant;
+-- name: StaffRequest :one
+SELECT identity.staff_request(sqlc.arg(subject)::uuid,sqlc.arg(operation)::text,sqlc.narg(target_store)::bigint,
+ sqlc.narg(invitation)::uuid,sqlc.arg(body)::jsonb)::jsonb AS result;
 
 -- name: GetLinkedPersonID :one
 SELECT person_id FROM identity.identity_links WHERE provider_subject = sqlc.arg(provider_subject)::uuid;

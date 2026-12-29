@@ -65,6 +65,20 @@ func TestCheckoutRequiresReviewedTerms(t *testing.T) {
 	}
 }
 
+func TestReviewedCheckoutPreservesDraftToken(t *testing.T) {
+	base := `{"requestId":"00000000-0000-4000-8000-000000000001","draftToken":"00000000-0000-4000-8000-000000000002","storeId":1,"expectedTotalMinor":200,"items":[{"itemId":2,"quantity":2,"expected":{"title":"Item","unit":"unit","currency":"USD","priceMinor":100}}]}`
+	input, _, _, ok := decodeCreateOrder(strings.NewReader(base))
+	if !ok || input.DraftToken == nil || input.DraftToken.String() != "00000000-0000-4000-8000-000000000002" {
+		t.Fatal("draft token was not preserved")
+	}
+	for _, token := range []string{`"invalid"`, `"00000000-0000-0000-0000-000000000000"`, "null"} {
+		body := strings.Replace(base, `"00000000-0000-4000-8000-000000000002"`, token, 1)
+		if _, _, _, ok := decodeCreateOrder(strings.NewReader(body)); ok {
+			t.Fatal("invalid draft token accepted")
+		}
+	}
+}
+
 func TestReviewedCheckoutUsesDiscountedPayableForDeliveryAndMixedTender(t *testing.T) {
 	code := "SAVE"
 	delivery := httpapi.HandoverMethodDelivery

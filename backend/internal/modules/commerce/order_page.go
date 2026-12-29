@@ -87,7 +87,9 @@ func (a Commerce) ListStoreOrderPage(w http.ResponseWriter, r *http.Request, id 
 		httpapi.WriteError(w, 400)
 		return
 	}
-	owned, err := a.ownsStore(r.Context(), subject, id)
+	owned, err := a.queries.CanReadStoreOrders(r.Context(), commercequeries.CanReadStoreOrdersParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, StoreID: id,
+	})
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return

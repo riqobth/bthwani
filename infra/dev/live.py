@@ -19,6 +19,7 @@ from uuid import UUID, uuid5, NAMESPACE_URL
 
 from build import install_fingerprint
 from build_artifacts import artifact_identity, build_if_changed
+from docker_tests import reap as reap_docker_tests
 from live_api import APIPaths, current_build_error
 from sql_sources import check_schema, check_schema_state, refresh_schema_manifest, schema_status
 from lifecycle import (
@@ -26,6 +27,7 @@ from lifecycle import (
     database_start_command,
     owned_failed_unit,
     service_start_action,
+    stop_compose,
     wait_database_ready,
 )
 from synthetic_accounts import provision_accounts
@@ -491,7 +493,7 @@ def ensure_shared(selected_roles):
             "--force-recreate", "mail-sink")
     if not ready(60281, "/health/ready", 200):
         run(*compose, "run", "--rm", "--pull", "never", "identity", "migrate",
-            "sql", "-e", "--yes", "--config", "/probe/kratos.json", stdout=sp.DEVNULL)
+            "sql", "up", "-e", "--yes", "--config", "/probe/kratos.json", stdout=sp.DEVNULL)
         run(*compose, "up", "-d", "--pull", "never", "identity")
         wait(60281, "/health/ready", 200)
     else:
@@ -505,14 +507,18 @@ def ensure_shared(selected_roles):
     market_marker = state / "market.initialized"
     initialize_market = market_enabled and not market_marker.exists()
     account_roles = set(selected_roles)
-    if args.delivery_demo or args.shift_demo or args.tip_demo or args.fare_demo or initialize_market:
+    if args.store_ownership_demo or args.lot_expiry_demo or args.unsafe_lot_demo or args.stock_advice_demo or args.private_image_demo or args.offer_alert_demo or args.comparison_demo or args.bilingual_demo or args.import_demo or args.readiness_demo or args.store_search_demo:
+        account_roles.add("merchant")
+    if args.delivery_demo or args.shift_demo or args.tip_demo or args.fare_demo or args.custody_return_demo or args.cod_discrepancy_demo or args.delivery_tracking_demo or initialize_market:
         account_roles.update(("merchant", "customer", "captain"))
-    if initialize_market or args.shift_demo or args.tip_demo or args.fare_demo:
+    if initialize_market or args.store_ownership_demo or args.staff_policy_demo or args.shift_demo or args.tip_demo or args.fare_demo or args.custody_return_demo or args.cod_discrepancy_demo or args.delivery_tracking_demo:
         account_roles.add("operator")
-    if args.wallet_demo:
+    if args.wallet_demo or args.order_safety_demo or args.private_image_demo or args.offer_alert_demo or args.comparison_demo or args.bilingual_demo or args.import_demo or args.readiness_demo:
         account_roles.add("operator")
+    if args.order_safety_demo:
+        account_roles.update(("merchant", "customer"))
     subjects = provision_accounts(account_roles, state, keys["password"], register, execute_seed_sql)
-    if args.delivery_demo or args.shift_demo or args.tip_demo or args.fare_demo or initialize_market:
+    if args.delivery_demo or args.shift_demo or args.tip_demo or args.fare_demo or args.custody_return_demo or args.cod_discrepancy_demo or args.delivery_tracking_demo or initialize_market:
         delivery_demo({role: subjects[role] for role in ("customer", "captain")})
     if args.shift_demo:
         execute_seed_sql(Path("infra/dev/demo/captain-shift.sql").read_text())
@@ -521,8 +527,44 @@ def ensure_shared(selected_roles):
     if args.tip_demo:
         execute_seed_sql(Path("infra/dev/demo/captain-tip.sql").read_text())
         execute_seed_sql(Path("infra/dev/demo/ride-rating-appeal.sql").read_text())
+    if initialize_market or args.staff_policy_demo:
+        execute_seed_sql(Path("infra/dev/demo/staff-policy.sql").read_text())
     if initialize_market:
         execute_seed_sql(Path("infra/dev/demo/market.sql").read_text())
+    if args.order_safety_demo:
+        execute_seed_sql(Path("infra/dev/demo/order-safety.sql").read_text())
+    if args.custody_return_demo:
+        execute_seed_sql(Path("infra/dev/demo/custody-return.sql").read_text())
+    if args.lot_expiry_demo:
+        execute_seed_sql(Path("infra/dev/demo/lot-expiry.sql").read_text())
+    if args.unsafe_lot_demo:
+        execute_seed_sql(Path("infra/dev/demo/unsafe-lot.sql").read_text())
+    if args.comparison_demo or args.bilingual_demo:
+        execute_seed_sql(Path("infra/dev/demo/product-comparison.sql").read_text())
+    if args.bilingual_demo:
+        execute_seed_sql(Path("infra/dev/demo/bilingual-product.sql").read_text())
+    if args.import_demo:
+        execute_seed_sql(Path("infra/dev/demo/catalogue-import.sql").read_text())
+    if args.readiness_demo:
+        execute_seed_sql(Path("infra/dev/demo/store-intake-readiness.sql").read_text())
+    if args.location_review_demo:
+        execute_seed_sql(Path("infra/dev/demo/store-location-review.sql").read_text())
+    if args.store_search_demo:
+        execute_seed_sql(Path("infra/dev/demo/store-search-readiness.sql").read_text())
+    if args.offer_alert_demo:
+        execute_seed_sql(Path("infra/dev/demo/offer-alerts.sql").read_text())
+    if args.private_image_demo:
+        execute_seed_sql(Path("infra/dev/demo/private-product-image.sql").read_text())
+    if args.stock_advice_demo:
+        execute_seed_sql(Path("infra/dev/demo/stock-advice.sql").read_text())
+    if args.store_ownership_demo:
+        execute_seed_sql(Path("infra/dev/demo/store-ownership-transfer.sql").read_text())
+    if args.cod_discrepancy_demo:
+        execute_seed_sql(Path("infra/dev/demo/cod-discrepancy.sql").read_text())
+    if args.merchant_agreement_demo:
+        execute_seed_sql(Path("infra/dev/demo/merchant-agreement.sql").read_text())
+    if args.delivery_tracking_demo:
+        execute_seed_sql(Path("infra/dev/demo/delivery-tracking.sql").read_text())
     payment_tokens = json.loads((state / "synthetic-payment-tokens.json").read_text())
     payment_version = hashlib.sha256(artifact_identity(state / "synthetic-payment-provider") +
                                      (state / "synthetic-payment-tokens.json").read_bytes()).digest()
@@ -554,13 +596,19 @@ def ensure_shared(selected_roles):
     tools = {k: env["BTHWANI_" + k] for k in ("SQLC", "OAPI", "TS_OPENAPI")}
     browser_origins = all_browser_origins()
     api_config = state / "api.browser-origins"
-    api_version = hashlib.sha256(browser_origins.encode() + payment_tokens["read"].encode() + payment_tokens["payout"].encode()).digest()
+    video_tool = env.get("BTHWANI_FFMPEG")
+    local_video_tool = Path.home() / ".local/share/bthwani/toolchain/ffmpeg-6.1.1/bin/ffmpeg"
+    if not video_tool and local_video_tool.is_file():
+        video_tool = str(local_video_tool)
+    api_version = hashlib.sha256(browser_origins.encode() + payment_tokens["read"].encode() +
+                                 payment_tokens["payout"].encode() + (video_tool or "").encode()).digest()
     if active("api") and (not api_config.exists() or api_config.read_bytes() != api_version):
         run("systemctl", "--user", "stop", unit("api"))
     api_paths = APIPaths(state)
     api_paths.root.mkdir(mode=0o700, parents=True, exist_ok=True)
     start("api", root / "backend", [env["BTHWANI_AIR"], "-c", ".air.toml", "-tmp_dir", str(api_paths.air)],
           {**common, **{"BTHWANI_" + k: v for k, v in tools.items()},
+           **({"BTHWANI_FFMPEG": video_tool} if video_tool else {}),
            "BTHWANI_API_SYNTHETIC_LOCAL": "1", "BTHWANI_API_RUNTIME_DSN": dsn.format("scope_runtime", keys["runtime"]),
            "BTHWANI_API_IDENTITY_URL": identity, "BTHWANI_API_LISTEN": "127.0.0.1:60282",
            "BTHWANI_API_BROWSER_ORIGINS": browser_origins,
@@ -647,7 +695,7 @@ def service_url(name):
 
 
 parser = argparse.ArgumentParser()
-parser.add_argument("action", choices=["up", "stop", "status", "logs", "check", "reset"])
+parser.add_argument("action", choices=["up", "stop", "status", "logs", "check", "reset", "clean"])
 parser.add_argument("services", nargs="*", choices=[*services, "all"])
 parser.add_argument("--profile", help="Explicit isolated synthetic data profile for tests; defaults to development")
 market_options = parser.add_mutually_exclusive_group()
@@ -657,10 +705,30 @@ parser.add_argument("--wallet-demo", action="store_true", help="Seed local synth
 parser.add_argument("--delivery-demo", action="store_true", help="Seed a synthetic paid order for the Customer and Captain previews")
 parser.add_argument("--shift-demo", action="store_true", help="Prepare a synthetic active Captain shift and its delivery scenario")
 parser.add_argument("--fare-demo", action="store_true", help="Prepare a synthetic requested ride for Captain fare offers")
+parser.add_argument("--lot-expiry-demo", action="store_true", help="Prepare a synthetic lot nearing expiry")
+parser.add_argument("--bilingual-demo", action="store_true", help="Prepare synthetic bilingual product content")
+parser.add_argument("--import-demo", action="store_true", help="Prepare synthetic catalogue import products")
+parser.add_argument("--readiness-demo", action="store_true", help="Prepare a synthetic contact-only Store for intake review")
+parser.add_argument("--location-review-demo", action="store_true", help="Prepare a synthetic Store location review")
+parser.add_argument("--staff-policy-demo", action="store_true", help="Publish the initial synthetic Store staff policy if absent")
+parser.add_argument("--store-search-demo", action="store_true", help="Prepare synthetic Store search content")
+parser.add_argument("--comparison-demo", action="store_true", help="Prepare synthetic products for comparison")
+parser.add_argument("--offer-alert-demo", action="store_true", help="Prepare a synthetic Offer for price and restock alerts")
+parser.add_argument("--private-image-demo", action="store_true", help="Prepare a private synthetic product for image upload")
+parser.add_argument("--stock-advice-demo", action="store_true", help="Prepare a confirmed synthetic internal transfer for stock advice")
+parser.add_argument("--unsafe-lot-demo", action="store_true", help="Prepare a synthetic lot for a Merchant sale stop")
+parser.add_argument("--delivery-tracking-demo", action="store_true", help="Prepare an authorized synthetic delivery for tracking sharing")
+parser.add_argument("--store-ownership-demo", action="store_true", help="Prepare a second synthetic Merchant for Store ownership transfer")
+parser.add_argument("--cod-discrepancy-demo", action="store_true", help="Prepare two delivered synthetic cash orders for Captain collection")
+parser.add_argument("--merchant-agreement-demo", action="store_true", help="Prepare a synthetic Store agreement awaiting owner consent")
+parser.add_argument("--custody-return-demo", action="store_true", help="Prepare a held synthetic delivery in Captain custody")
+parser.add_argument("--order-safety-demo", action="store_true", help="Prepare a held synthetic market order for Support review")
 parser.add_argument("--tip-demo", action="store_true", help="Prepare completed synthetic delivery and ride tip journeys")
 args = parser.parse_args()
 if args.action == "reset" and args.services:
     parser.error("reset accepts a profile, without service names")
+if args.action == "clean" and args.services:
+    parser.error("clean accepts no service names")
 if args.action == "check" and any(name not in (*roles, "all") for name in args.services):
     parser.error("check accepts customer, merchant, captain, operator or all")
 if (args.market or args.no_market) and args.action != "up":
@@ -673,6 +741,46 @@ if args.shift_demo and args.action != "up":
     parser.error("--shift-demo requires up")
 if args.fare_demo and args.action != "up":
     parser.error("--fare-demo requires up")
+if args.lot_expiry_demo and (args.action != "up" or args.no_market):
+    parser.error("--lot-expiry-demo requires up with the synthetic market")
+if args.bilingual_demo and (args.action != "up" or args.no_market):
+    parser.error("--bilingual-demo requires up with the synthetic market")
+if args.import_demo and (args.action != "up" or args.no_market):
+    parser.error("--import-demo requires up with the synthetic market")
+if args.location_review_demo and (args.action != "up" or args.no_market):
+    parser.error("--location-review-demo requires up with the synthetic market")
+if args.staff_policy_demo and (args.action != "up" or args.no_market):
+    parser.error("--staff-policy-demo requires up with the synthetic market")
+if args.store_search_demo and (args.action != "up" or args.no_market):
+    parser.error("--store-search-demo requires up with the synthetic market")
+if args.readiness_demo and (args.action != "up" or args.no_market):
+    parser.error("--readiness-demo requires up with the synthetic market")
+if args.comparison_demo and (args.action != "up" or args.no_market):
+    parser.error("--comparison-demo requires up with the synthetic market")
+if args.offer_alert_demo and (args.action != "up" or args.no_market):
+    parser.error("--offer-alert-demo requires up with the synthetic market")
+if args.private_image_demo and (args.action != "up" or args.no_market):
+    parser.error("--private-image-demo requires up with the synthetic market")
+if args.stock_advice_demo and (args.action != "up" or args.no_market):
+    parser.error("--stock-advice-demo requires up with the synthetic market")
+if args.unsafe_lot_demo and (args.action != "up" or args.no_market):
+    parser.error("--unsafe-lot-demo requires up with the synthetic market")
+if args.delivery_tracking_demo and (args.action != "up" or args.no_market):
+    parser.error("--delivery-tracking-demo requires up with the synthetic market")
+if args.store_ownership_demo and (args.action != "up" or args.no_market):
+    parser.error("--store-ownership-demo requires up with the synthetic market")
+if args.cod_discrepancy_demo and (args.action != "up" or args.no_market):
+    parser.error("--cod-discrepancy-demo requires up with the synthetic market")
+if args.merchant_agreement_demo and (args.action != "up" or args.no_market):
+    parser.error("--merchant-agreement-demo requires up with the synthetic market")
+if args.custody_return_demo and args.action != "up":
+    parser.error("--custody-return-demo requires up")
+if args.custody_return_demo and args.no_market:
+    parser.error("--custody-return-demo requires the synthetic market")
+if args.order_safety_demo and args.action != "up":
+    parser.error("--order-safety-demo requires up")
+if args.order_safety_demo and args.no_market:
+    parser.error("--order-safety-demo requires the synthetic market")
 if args.tip_demo and args.action != "up":
     parser.error("--tip-demo requires up")
 if args.action == "up":
@@ -692,7 +800,7 @@ if args.action == "up":
                 parser.error("select merchant, customer, captain, operator or all")
 os.umask(0o077)
 profile = args.profile if args.profile is not None else "development"
-market_enabled = args.market or (profile == "development" and not args.no_market)
+market_enabled = args.market or args.store_ownership_demo or args.merchant_agreement_demo or args.custody_return_demo or args.cod_discrepancy_demo or args.delivery_tracking_demo or args.lot_expiry_demo or args.unsafe_lot_demo or args.stock_advice_demo or args.private_image_demo or args.offer_alert_demo or args.comparison_demo or args.bilingual_demo or args.import_demo or args.readiness_demo or args.location_review_demo or args.store_search_demo or args.staff_policy_demo or (profile == "development" and not args.no_market)
 if not re.fullmatch(r"[a-z][a-z0-9-]{0,23}", profile):
     parser.error("invalid local profile name")
 state = base_state if profile == "default" else base_state.with_name(base_state.name + "-" + profile)
@@ -721,7 +829,9 @@ with (base_state / "lifecycle.lock").open("a") as lock:
             for item in args.services:
                 if item not in names:
                     names.append(item)
-    if args.action == "reset":
+    if args.action == "clean":
+        print("Removed abandoned Docker test containers:", reap_docker_tests())
+    elif args.action == "reset":
         owned_units = []
         runtime_dir = Path("/run/user") / str(os.getuid())
         for name in ("android-bridge", *reversed(services)):
@@ -755,7 +865,7 @@ with (base_state / "lifecycle.lock").open("a") as lock:
             # The legacy default profile shares its directory with the lock
             # and reset markers. Keep these lifecycle files in place.
             for child in state.iterdir():
-                if child.name == "lifecycle.lock" or child.name.endswith("-reset-in-progress"):
+                if child.name in ("lifecycle.lock", "docker-tests") or child.name.endswith("-reset-in-progress"):
                     continue
                 if child.is_dir() and not child.is_symlink():
                     shutil.rmtree(child)
@@ -770,6 +880,7 @@ with (base_state / "lifecycle.lock").open("a") as lock:
         isolation_error = check_local_isolation_env(env)
         if isolation_error:
             raise SystemExit(isolation_error)
+        reap_docker_tests()
         up(selected_roles)
         if any(role != "operator" for role in selected_roles):
             from android import connect
@@ -784,7 +895,7 @@ with (base_state / "lifecycle.lock").open("a") as lock:
         if not any(active(role) for role in ("customer", "merchant", "captain")) and active("android-bridge"):
             run("systemctl", "--user", "stop", unit("android-bridge"))
         if not args.services or "all" in args.services:
-            run(*compose, "stop")
+            stop_compose(compose, run)
     elif args.action == "check":
         from runtime_check import check_probe, smoke_probes
 

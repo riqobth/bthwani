@@ -6,10 +6,11 @@ SELECT order_id, store_id, stage, revision, coalesce(handoff_code, '')::text AS 
        coalesce(pickup_store_name, '')::text AS pickup_store_name,
        coalesce(pickup_city, '')::text AS pickup_city,
        coalesce(pickup_address, '')::text AS pickup_address,
+       coalesce(custody_return_available,false)::boolean AS custody_return_available,
        targeted, vehicle_binding::jsonb AS vehicle_binding, assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN delivery_latitude IS NOT NULL AND delivery_longitude IS NOT NULL
          THEN jsonb_build_object('latitude',delivery_latitude,'longitude',delivery_longitude) END::jsonb AS delivery_pin, finance.captain_order_cash_due($1,order_id)::jsonb AS cash_due
 FROM fulfillment.captain_board
-WHERE provider_subject = $1 ORDER BY order_id;
+WHERE provider_subject = $1 AND stage IN ('offered','assigned','authorized','picked_up') ORDER BY order_id;
 
 -- name: DeliveryAction :one
 SELECT fulfillment.act(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint,

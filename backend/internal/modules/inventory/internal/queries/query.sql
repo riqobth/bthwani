@@ -253,3 +253,7 @@ SELECT inventory.report_shipment_discrepancy(sqlc.arg(subject)::uuid,sqlc.arg(ta
 SELECT inventory.review_shipment_discrepancy(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_offer)::bigint,sqlc.arg(shipment)::uuid,sqlc.arg(discrepancy_id)::uuid,
  sqlc.arg(request_key)::uuid,sqlc.arg(decision)::text,sqlc.arg(review_note)::text)::jsonb AS result;
+
+-- name: StopUnsafeLot :one
+SELECT inventory.stop_unsafe_lot(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(lot)::uuid,sqlc.arg(reason)::text)::jsonb AS receipt;

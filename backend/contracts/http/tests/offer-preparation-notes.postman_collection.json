@@ -1,0 +1,357 @@
+{
+  "info": {
+    "name": "BTHWANI Store offer preparation notes",
+    "description": "Local synthetic Merchant contract. Reads, changes, replays and restores the original permission. Run with --report-events=false. Use an isolated synthetic Offer.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for(const key of ['apiUrl','identityUrl']){",
+          "  if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get(key)||'')){",
+          "    pm.execution.skipRequest();throw new Error('Loopback origins required');",
+          "  }",
+          "}",
+          "if (['PUT'].includes(pm.request.method) && !pm.collectionVariables.get('ready')) { pm.execution.skipRequest(); throw new Error('Verified owner state required'); }"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Start local login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "for(const k of ['ready','save','changed','restore','savedRevision','originalEnabled','merchantToken','merchantScope','flowId'])pm.collectionVariables.unset(k);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic Merchant",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{merchantIdentifier}}\",\"password\":\"{{merchantPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('merchantToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bind Merchant Store context",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/stores",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Store owned',()=>pm.expect(pm.response.json().some(s=>s.id===Number(pm.variables.get('storeId')))).to.eql(true));",
+              "pm.collectionVariables.set('merchantScope',pm.response.headers.get('X-Merchant-Context'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject anonymous owner read",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/stores/{{storeId}}/items/{{offerId}}/preparation-note",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401',()=>pm.response.to.have.status(401));",
+              "pm.test('Uncached',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read owner state",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/stores/{{storeId}}/items/{{offerId}}/preparation-note",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "if(pm.response.code===200){",
+              " const s=pm.response.json();",
+              " const valid=s.storeId===Number(pm.variables.get('storeId')) && s.itemId===Number(pm.variables.get('offerId')) && !s.stale && /^[a-f0-9]{64}$/.test(s.identityVersion) && typeof s.enabled==='boolean';",
+              " pm.test('Bound current owner state',()=>pm.expect(valid).to.eql(true));",
+              " if(valid){",
+              "  pm.collectionVariables.set('originalEnabled',s.enabled);",
+              "  const c={requestId:pm.variables.replaceIn('{{$guid}}'),expectedRevision:s.revision,identityVersion:s.identityVersion,enabled:!s.enabled};",
+              "  pm.collectionVariables.set('save',JSON.stringify(c));",
+              "  pm.collectionVariables.set('changed',JSON.stringify({...c,enabled:s.enabled}));",
+              "  pm.collectionVariables.set('ready','true');",
+              " }",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Save changed permission",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/items/{{offerId}}/preparation-note",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{save}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "if(pm.response.code===200){",
+              " const s=pm.response.json(), c=JSON.parse(pm.collectionVariables.get('save'));",
+              " pm.test('Saved revision and identity',()=>{pm.expect(s.revision).to.eql(c.expectedRevision+1);pm.expect(s.enabled).to.eql(c.enabled);pm.expect(s.identityVersion).to.eql(c.identityVersion);pm.expect(s.stale).to.eql(false);});",
+              " pm.collectionVariables.set('savedRevision',s.revision);",
+              " pm.collectionVariables.set('restore',JSON.stringify({requestId:pm.variables.replaceIn('{{$guid}}'),expectedRevision:s.revision,identityVersion:s.identityVersion,enabled:String(pm.collectionVariables.get('originalEnabled'))==='true'}));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay identical command",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/items/{{offerId}}/preparation-note",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{save}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.test('Same revision',()=>pm.expect(pm.response.json().revision).to.eql(Number(pm.collectionVariables.get('savedRevision'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject changed command identity",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/items/{{offerId}}/preparation-note",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{changed}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409',()=>pm.response.to.have.status(409));",
+              "pm.test('Uncached',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Restore original permission",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/items/{{offerId}}/preparation-note",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{restore}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "if(pm.response.code===200){const s=pm.response.json();pm.test('Original permission restored',()=>pm.expect(s.enabled).to.eql(String(pm.collectionVariables.get('originalEnabled'))==='true'));}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify restored owner state",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/stores/{{storeId}}/items/{{offerId}}/preparation-note",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Uncached',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.test('Readback matches original',()=>pm.expect(pm.response.json().enabled).to.eql(String(pm.collectionVariables.get('originalEnabled'))==='true'));",
+              "for(const k of ['merchantToken','merchantScope','flowId','save','changed','restore','ready','savedRevision','originalEnabled'])pm.collectionVariables.unset(k);"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

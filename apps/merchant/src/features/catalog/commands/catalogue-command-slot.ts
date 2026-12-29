@@ -2,6 +2,7 @@ import {
   isNonNilUuid,
   normalizeGTIN,
   validDraftText,
+  validProductContent,
   validCatalogueOffer,
   type CataloguePromotionInput,
   type CatalogueProposalInput,
@@ -63,7 +64,8 @@ function valid(kind: Kind, value: unknown): boolean {
   }
   if (kind === "promotion") {
     return (
-      Object.keys(value).length === 3 &&
+      Object.keys(value).length === 4 &&
+      typeof value.revision === "string" && /^[1-9][0-9]{0,17}$/.test(value.revision) &&
       id(value.variantId) &&
       value.consent === true
     );
@@ -76,7 +78,8 @@ function valid(kind: Kind, value: unknown): boolean {
     );
   }
   if (
-    Object.keys(value).length !== 8 ||
+    Object.keys(value).length !== (value.content === undefined ? 8 : 9) ||
+    (value.content !== undefined && !validProductContent(value.content)) ||
     (value.scope !== "store" && value.scope !== "shared") ||
     !text(value.title) ||
     !text(value.brand, false) ||

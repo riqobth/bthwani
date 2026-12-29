@@ -52,7 +52,7 @@ func (a Catalog) SubmitCatalogueProposal(w http.ResponseWriter, r *http.Request,
 		httpapi.WriteError(w, 400)
 		return
 	}
-	f, ok := httpapi.DecodeObjectFields(r.Body, 8192, "requestId", "scope", "title", "brand", "label", "attributes", "gtin", "categoryId")
+	f, ok := httpapi.DecodeStrictObjectFieldsWithOptional(r.Body, 32768, []string{"requestId", "scope", "title", "brand", "label", "attributes", "gtin", "categoryId"}, []string{"content"})
 	key, k := f["requestId"].(string)
 	request, validRequest := httpapi.ParseCanonicalUUID(key)
 	scope, s := f["scope"].(string)
@@ -62,16 +62,17 @@ func (a Catalog) SubmitCatalogueProposal(w http.ResponseWriter, r *http.Request,
 	code, c := f["gtin"].(string)
 	attrs, at := f["attributes"].(map[string]any)
 	raw, valid := parseCatalogueAttributes(attrs)
+	content, contentOK := parseProductContent(f["content"], true)
 	category, categoryOK := httpapi.ParseStrictInt64(f["categoryId"], 1, 9007199254740991)
-	if !categoryOK || !ok || !k || !validRequest || !s || (scope != "shared" && scope != "store") ||
+	if !contentOK || !categoryOK || !ok || !k || !validRequest || !s || (scope != "shared" && scope != "store") ||
 		!t || title == "" || !httpapi.ValidTextField(title, 120) || !b || !httpapi.ValidTextField(brand, 120) ||
 		!l || label == "" || !httpapi.ValidTextField(label, 120) || !c || (code != "" && !validGTIN(code)) || !at || !valid {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	data, err := a.queries.SubmitCatalogueProposal(r.Context(), queries.SubmitCatalogueProposalParams{
+	data, err := a.queries.SubmitCatalogueProposalContent(r.Context(), queries.SubmitCatalogueProposalContentParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, StoreID: id, RequestID: pgtype.UUID{Bytes: request, Valid: true},
-		Scope: scope, Title: title, Brand: brand, Label: label, Attributes: raw, Gtin: code, CategoryID: category,
+		Scope: scope, Title: title, Brand: brand, Label: label, Attributes: raw, Gtin: code, CategoryID: category, Content: content,
 	})
 	catalogueResponse(w, data, err)
 }
@@ -123,18 +124,19 @@ func (a Catalog) RequestCataloguePromotion(w http.ResponseWriter, r *http.Reques
 		httpapi.WriteError(w, 400)
 		return
 	}
-	f, ok := httpapi.DecodeObjectFields(r.Body, 2048, "requestId", "variantId", "consent")
+	f, ok := httpapi.DecodeObjectFields(r.Body, 2048, "requestId", "variantId", "consent", "revision")
 	key, k := f["requestId"].(string)
 	request, validRequest := httpapi.ParseCanonicalUUID(key)
 	variant, v := httpapi.ParseStrictInt64(f["variantId"], 1, 9007199254740991)
 	consent, c := f["consent"].(bool)
-	if !ok || !k || !validRequest || !v || !c || !consent {
+	revision, revOK := parseCatalogueRevision(f["revision"])
+	if !revOK || !ok || !k || !validRequest || !v || !c || !consent {
 		httpapi.WriteError(w, 400)
 		return
 	}
 	data, err := a.queries.RequestCataloguePromotion(r.Context(), queries.RequestCataloguePromotionParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, StoreID: id, RequestID: pgtype.UUID{Bytes: request, Valid: true},
-		VariantID: variant, Consent: consent,
+		VariantID: variant, Consent: consent, Expected: revision,
 	})
 	catalogueResponse(w, data, err)
 }

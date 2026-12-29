@@ -3,6 +3,7 @@ package finance
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -72,6 +73,11 @@ func RunScheduledDailyReconciliation(ctx context.Context, db *pgxpool.Pool, now 
 	}
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return out, err
+	}
+	if out.Id < 1 || out.RunDate != adenRunDate(now).Format("2006-01-02") ||
+		out.Provider != httpapi.ProviderReconciliationRunProviderAll ||
+		out.TriggerKind != httpapi.ScheduledDaily || !out.Status.Valid() {
+		return out, errors.New("invalid scheduled reconciliation receipt")
 	}
 	return out, nil
 }

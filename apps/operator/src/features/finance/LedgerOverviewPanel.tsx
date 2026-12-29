@@ -5,6 +5,7 @@ import {SubscriptionEntitlementsPanel} from './SubscriptionEntitlementsPanel';
 import {EntryReconciliationPanel} from './EntryReconciliationPanel';
 import {LedgerTables} from './LedgerTables';
 import {CodCustodyPanel} from './CodCustodyPanel';
+import {CodDiscrepanciesPanel} from './CodDiscrepanciesPanel';
 import {settlementAttention} from './settlement-attention';
 import {matchesSearch} from '@bthwani/ui/shared/search-text';
 import {formatProductDateTime} from '@bthwani/ui/shared/product-date-time';
@@ -272,6 +273,9 @@ export function LedgerOverviewPanel({
       <Link to={operatorDestination('ledger', undefined, storeId, undefined, 'commissions')}>
         إدارة عمولات المتاجر
       </Link>
+      <Link to={operatorDestination('ledger', undefined, storeId, undefined, 'delivery-funding')}>
+        اتفاقيات تمويل التوصيل التجريبية
+      </Link>
       <ShoppingFinanceEvidencePanel key={shoppingEvidenceId??'all'} client={client} session={session} active={active}
        evidenceId={shoppingEvidenceId} focusKey={focusShopping}
        onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
@@ -314,6 +318,7 @@ export function LedgerOverviewPanel({
       <AgreementPreviewPanel client={client} session={session} stores={commissions}
         onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
       <CodCustodyPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+      <CodDiscrepanciesPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
       <AccountingPeriodsPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
       <ProviderReconciliationPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
       <SubscriptionEntitlementsPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>

@@ -1,6 +1,7 @@
 import {CustomerOfferAlerts} from '../discovery/CustomerOfferAlerts';
 import type {
 ActiveServiceArea,
+BasketReminderItem,
 CustomerAddress,
 ReviewedCheckout,
 Session,
@@ -11,6 +12,9 @@ import { Body,Button,SectionTitle,Stack } from "@bthwani/ui/components";
 import { DeliveryBoard,partialBoardRead,type Client } from "@bthwani/ui/delivery-board";
 import { router,useGlobalSearchParams,usePathname } from "expo-router";
 import { useState } from "react";
+import {VerifiedBasketReminder} from "../checkout/VerifiedBasketReminder";
+import {BasketReminderRestore} from "../checkout/BasketReminderRestore";
+import {clearBasketReminderCommands} from "../checkout/BasketReminderControl";
 import {CustomerMobileNavigation} from "./CustomerNavigation";
 import {CustomerCartDock,CustomerCartDockProvider} from './CustomerCartDock';
 import {CustomerBrowsingHeader} from './CustomerBrowsingLocation';
@@ -92,13 +96,14 @@ async function loadCustomer(
 }
 export default function Customer() {
   const draftBook = useCartDraftBook();
+  const [basketRestore,setBasketRestore]=useState<{scope:string;items:BasketReminderItem[]}|null>(null);
   const [browsingLocation,setBrowsingLocation]=useState<BrowsingLocation|null>(null);
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
   const [orderPages, setOrderPages] = useState<{scope:string; cursors:number[]}|null>(null);
   const pathname = usePathname();
   const routeParts = pathname.split('/').filter(Boolean);
   const routeSegment = routeParts[0];
-  const { order,fromBasket,orders:qOrders,subscriptions:qSubscriptions,cart:qCart,browse,search:qSearch,favorites,account:qAccount,accountSection,conversation,supportOrder,supportRide,warrantyItem,supportStore,supportOffer,support:qSupport,parcels:qParcels,rides:qRides,shopping,from,id,savedLists,token:qToken } = useGlobalSearchParams<{order?:string;fromBasket?:string;orders?:string;subscriptions?:string;cart?:string;browse?:string;search?:string;favorites?:string;account?:string;accountSection?:string;conversation?:string;supportOrder?:string;supportRide?:string;warrantyItem?:string;supportStore?:string;supportOffer?:string;support?:string;parcels?:string;rides?:string;shopping?:string;from?:string;id?:string;savedLists?:string;token?:string}>();
+  const { order,fromBasket,orders:qOrders,subscriptions:qSubscriptions,cart:qCart,browse,search:qSearch,favorites,account:qAccount,accountSection,conversation,supportOrder,supportRide,warrantyItem,supportStore,supportOffer,support:qSupport,parcels:qParcels,rides:qRides,shopping,from,id,savedLists,basketReminderRestore,token:qToken } = useGlobalSearchParams<{order?:string;fromBasket?:string;orders?:string;subscriptions?:string;cart?:string;browse?:string;search?:string;favorites?:string;account?:string;accountSection?:string;conversation?:string;supportOrder?:string;supportRide?:string;warrantyItem?:string;supportStore?:string;supportOffer?:string;support?:string;parcels?:string;rides?:string;shopping?:string;from?:string;id?:string;savedLists?:string;basketReminderRestore?:string;token?:string}>();
   const draftOrderToken = routeSegment === 'draft-orders' ? (qToken ?? routeParts[1]) : undefined;
   const orders = qOrders ?? (routeSegment === 'orders' ? '1' : undefined);
   const subscriptions = qSubscriptions ?? (routeSegment === 'subscriptions' ? '1' : undefined);
@@ -121,7 +126,7 @@ export default function Customer() {
     else router.push({pathname:'/',params:{account:'1',accountSection:destination}});
   }
   const storeRoute=id!==undefined;
-  const onLogout=()=>{setBrowsingLocation(null);clearCustomerSupportDrafts();draftBook.forget();setOrderFilter("all");setOrderPages(null);};
+  const onLogout=()=>{clearBasketReminderCommands();setBasketRestore(null);setBrowsingLocation(null);clearCustomerSupportDrafts();draftBook.forget();setOrderFilter("all");setOrderPages(null);};
   if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout} book={draftBook} fromBasket={fromBasket==='1'}/>;
   if(draftOrderToken!==undefined)return <DraftOrderReview key={String(draftOrderToken)} token={String(draftOrderToken)} onLogout={onLogout}/>;
   if(conversation!==undefined)return <CustomerConversation key={String(conversation)} rawID={conversation} onLogout={onLogout}/>;
@@ -167,7 +172,13 @@ export default function Customer() {
       title={showOrders?'طلباتي':showSubscriptions?'الاشتراكات':'المتاجر'}
       subtitle={showOrders?'تابع الطلبات واستلم الإيصالات وتواصل بشأنها.':showSubscriptions?'تفاصيل الباقات والعروض عند تفعيلها.':'اختر منتجاتك وتابع طلبك حتى الاستلام.'}
       empty="لا توجد طلبات بعد."
-      renderWorkspace={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session, retryRead) => showOrders||showSubscriptions||account==='1'||parcels!==undefined||rides!==undefined?null:(
+      renderWorkspace={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session, retryRead) => <>
+       <VerifiedBasketReminder client={api} session={session} scope={scope} owner={draftOwner} canEdit={canEditDraft} book={draftBook}
+        onOpen={items=>{if(scope){setBasketRestore({scope,items});router.replace({pathname:'/',params:{basketReminderRestore:'1'}})}}}/>
+       {basketReminderRestore==='1'&&basketRestore&&basketRestore.scope===scope&&scope?
+        <BasketReminderRestore key={scope} client={api} scope={scope} book={draftBook} items={basketRestore.items} busy={busy}
+         onClose={()=>{setBasketRestore(null);router.replace({pathname:'/',params:{cart:'1'}})}}/>:
+       showOrders||showSubscriptions||account==='1'||parcels!==undefined||rides!==undefined?null:(
         <StoreWorkspace
           page={page}
           searchMode={searchMode}
@@ -187,7 +198,7 @@ export default function Customer() {
           draftBook={draftBook}
           savedAddresses={scope ? (rows?.[0]?.addresses ?? []) : []}
         />
-      )}
+      )}</>}
       load={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||(account==='1'&&accountPanel!=='addresses'&&accountPanel!=='wallet'&&accountPanel!=='offerAlerts')?loadVerifiedWorkspace:loadCustomer}
       onLogout={onLogout}
       render={(rows, send, busy, commit, reader) =>
@@ -205,7 +216,8 @@ export default function Customer() {
             const cursors=previous&&previous.scope===reader.scope?previous.cursors:[];
             return {scope:reader.scope??'',cursors:typeof update==='function'?update(cursors):update};
           })}
-          onReceipt={openOrderReceipt} send={send} busy={busy} book={draftBook} scope={reader.scope}/><OrderQualificationPanel key={'qualification:'+reader.scope} client={reader.client} session={reader.session}/></Stack>:null):
+          onReceipt={openOrderReceipt} send={send} busy={busy} book={draftBook} scope={reader.scope}
+          onReminderOpen={items=>{setBasketRestore({scope:reader.scope??'',items});router.replace({pathname:'/',params:{basketReminderRestore:'1'}})}}/><OrderQualificationPanel key={'qualification:'+reader.scope} client={reader.client} session={reader.session}/></Stack>:null):
         accountPanel==='offerAlerts'?(reader.scope?<CustomerOfferAlerts key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope}/>:null):
         account!=='1'?null:!accountPanel?(
           <CustomerAccountLinks onOpen={openAccountDestination} appearanceContent={<AccountAppearanceRow/>}/>

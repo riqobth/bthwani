@@ -1,3 +1,4 @@
+import {ProductContentEditor} from './identity/ProductContentEditor';
 import {ProductReportsPanel} from './ProductReportsPanel';
 import {ProductCategorySelect} from './categories/ProductCategorySelect';
 import {categoryOptions,suggestCategories} from './categories/catalogue-category-suggestions';
@@ -37,6 +38,7 @@ export function CataloguePanel({client,session,onUnauthorized,onForbidden}:Props
  const [editor,setEditor]=useState<Editor|null>(null);
  const [categoryTarget,setCategoryTarget]=useState<CatalogueVariant|null>(null);
  const [proposalVersion,setProposalVersion]=useState(0);
+ const [contentVariant,setContentVariant]=useState<CatalogueVariant|null>(null);
  const [imageVariant,setImageVariant]=useState<CatalogueVariant|null>(null);
  const [storeVariant,setStoreVariant]=useState<CatalogueVariant|null>(null);
  const [stores,setStores]=useState<CatalogueStore[]>([]);
@@ -177,7 +179,7 @@ export function CataloguePanel({client,session,onUnauthorized,onForbidden}:Props
     }},
     {title:'المتغير',dataIndex:'label'},
     {title:'الباركود',dataIndex:'gtin',render:v=>v||'—'},
-    {title:'إجراءات',render:(_,r)=><Space wrap><Button onClick={()=>setCategoryTarget(r)}>تصنيف المنتج</Button><Button onClick={()=>open({kind:'edit',row:r})}>تعديل المنتج</Button><Button onClick={()=>open({kind:'editVariant',row:r})}>تعديل المتغير</Button><Button onClick={()=>open({kind:'variant',row:r})}>إضافة متغير</Button><Button onClick={()=>setImageVariant(r)}>صورة المتغير</Button><Button onClick={()=>void showStores(r)}>المتاجر المرتبطة</Button></Space>},
+    {title:'إجراءات',render:(_,r)=><Space wrap><Button onClick={()=>setCategoryTarget(r)}>تصنيف المنتج</Button><Button onClick={()=>open({kind:'edit',row:r})}>تعديل المنتج</Button><Button onClick={()=>setContentVariant(r)}>الأسماء والأوصاف</Button><Button onClick={()=>open({kind:'editVariant',row:r})}>تعديل المتغير</Button><Button onClick={()=>open({kind:'variant',row:r})}>إضافة متغير</Button><Button onClick={()=>setImageVariant(r)}>صورة المتغير</Button><Button onClick={()=>void showStores(r)}>المتاجر المرتبطة</Button></Space>},
    ]}/>
    {hasMore&&rows.length>0?<Button loading={loading} onClick={()=>{const last=rows.at(-1);if(last)void load(term,last.variantId);}}>تحميل المزيد</Button>:null}
   </Space>;
@@ -196,6 +198,11 @@ export function CataloguePanel({client,session,onUnauthorized,onForbidden}:Props
    {key:'requests',label:'طلبات التصنيف',children:<ProductCategoryRequestsPanel client={client} session={session} onChanged={async()=>{setCategoryRefresh(n=>n+1);await load(term)}}
     onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>}
   ]}/>
+  <Modal open={!!contentVariant} title="أسماء المنتج وأوصافه" onCancel={()=>{setContentVariant(null);void load(term)}}
+   footer={null} destroyOnHidden>
+   {contentVariant?<ProductContentEditor key={contentVariant.productId} row={contentVariant} client={client} session={session}
+    onSaved={()=>{setContentVariant(null);void load(term)}}/>:null}
+  </Modal>
   <Modal open={!!imageVariant} title={imageVariant?'صورة '+imageVariant.title+' · '+imageVariant.label:'صورة المتغير'} onCancel={()=>setImageVariant(null)} footer={<Button onClick={()=>setImageVariant(null)}>إغلاق</Button>} destroyOnHidden>
    {imageVariant?<VariantImageEditor key={imageVariant.variantId} client={client} session={session} variantId={imageVariant.variantId}
     readOnly={imageVariant.scopeStoreId!==null}/>:null}

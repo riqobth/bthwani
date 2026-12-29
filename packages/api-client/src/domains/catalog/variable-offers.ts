@@ -27,9 +27,10 @@ function page(value:unknown,store:number,after:number,owner:boolean):(VariableOf
 export function variableOfferOperations({api,contexts,headers,bounded}:ClientContext){
  const validPage=(id:number,after:number)=>storeId(id)&&Number.isSafeInteger(after)&&after>=0;
  return {
-  publicVariableOffers:(id:number,after=0,gtin?:string)=>bounded(async signal=>{
-   if(!validPage(id,after)||(gtin!==undefined&&canonicalGtin(gtin)!==gtin))throw new ServiceError(400);
-   const r=await api.GET('/public/stores/{id}/variable-offers',{signal,cache:'no-store',params:{path:{id},query:{after,...(gtin?{gtin}:{})}}});
+  publicVariableOffers:(id:number,after=0,gtin?:string,q?:string)=>bounded(async signal=>{
+   if(!validPage(id,after)||(gtin!==undefined&&canonicalGtin(gtin)!==gtin)||
+    (q!==undefined&&(typeof q!=='string'||!q.trim()||[...q].length>120||/[\p{Cc}]/u.test(q))))throw new ServiceError(400);
+   const r=await api.GET('/public/stores/{id}/variable-offers',{signal,cache:'no-store',params:{path:{id},query:{after,...(gtin?{gtin}:{}),...(q!==undefined?{q:q.trim()}:{})}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return page(r.data,id,after,false);
   }),

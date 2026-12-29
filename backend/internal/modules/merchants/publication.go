@@ -43,6 +43,7 @@ func submissionFromReviewable(v merchantsqueries.GetReviewableStoreRow) httpapi.
 		Address:    v.Address,
 		Activity:   v.Activity,
 		CategoryId: categoryIDPointer(v.CategoryID),
+		Latitude:   draftCoordinate(v.DraftLatitude), Longitude: draftCoordinate(v.DraftLongitude), PublishLocation: v.PublishLocation,
 		Stage:      httpapi.StoreSubmissionStage(v.Stage),
 		Revision:   strconv.FormatInt(v.Revision, 10),
 		ReviewNote: v.ReviewNote,
@@ -224,7 +225,7 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 	}
 	pickups = &rows
 
-	metadata := storeSearchMetadata(v.ID, v.Name, v.Indexable)
+	metadata := storeSearchMetadata(v.ID, v.Name, v.AboutAr, v.Indexable)
 	httpapi.WriteJSON(w, 200, httpapi.PublishedStore{
 		DiscoveryLocation:       location,
 		PublishedAt:             publishedAt,

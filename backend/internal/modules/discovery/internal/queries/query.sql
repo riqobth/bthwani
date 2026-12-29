@@ -5,7 +5,7 @@ SELECT discovery.select_favorites(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::
  sqlc.narg(store_ids)::bigint[])::jsonb AS result;
 
 -- name: OrderStoreRating :one
-SELECT discovery.order_store_rating(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.narg(desired)::integer)::jsonb AS result;
+SELECT discovery.order_store_rating(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.narg(desired)::integer,sqlc.narg(expected)::bigint)::jsonb AS result;
 -- name: StoreRating :one
 SELECT discovery.store_rating(sqlc.arg(target)::bigint)::jsonb AS result;
 
@@ -13,8 +13,10 @@ SELECT discovery.store_rating(sqlc.arg(target)::bigint)::jsonb AS result;
 SELECT discovery.customer_review(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.narg(submitted)::text)::jsonb AS result;
 -- name: ReviewQueue :one
 SELECT discovery.review_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS result;
+-- name: EditCustomerReview :one
+SELECT discovery.edit_customer_review(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(expected)::bigint,sqlc.arg(submitted)::text)::jsonb AS result;
 -- name: DecideReview :one
-SELECT discovery.decide_review(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(decision)::text,sqlc.arg(note)::text)::jsonb AS result;
+SELECT discovery.decide_review(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(expected)::bigint,sqlc.arg(decision)::text,sqlc.arg(note)::text)::jsonb AS result;
 -- name: PublicReviews :one
 SELECT discovery.public_reviews(sqlc.arg(target)::bigint,sqlc.narg(before_id)::bigint)::jsonb AS result;
 
@@ -28,3 +30,19 @@ SELECT discovery.popular_offers(sqlc.arg(store_id)::bigint)::jsonb AS result;
 
 -- name: ShoppingLists :one
 SELECT discovery.shopping_lists(sqlc.arg(subject)::uuid,sqlc.narg(expected)::bigint,sqlc.narg(desired)::jsonb)::jsonb AS result;
+
+-- name: PublishedReviewQueue :one
+SELECT discovery.published_review_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: ReviewLifecycle :one
+SELECT discovery.review_lifecycle(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(store)::bigint,sqlc.arg(expected)::bigint,sqlc.arg(action)::text,sqlc.arg(body)::text)::jsonb AS result;
+
+-- name: MerchantReviews :one
+SELECT discovery.merchant_reviews(sqlc.arg(subject)::uuid,sqlc.arg(store)::bigint,sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: ReviewReportQueue :one
+SELECT discovery.review_report_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: ResolveReviewReport :one
+SELECT discovery.resolve_review_report(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(note)::text)::jsonb AS result;

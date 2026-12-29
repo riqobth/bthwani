@@ -3,6 +3,7 @@ import { LotCountPanel } from './counts/LotCountPanel';
 import { StockLotPanel } from './lots/StockLotPanel';
 import type { StockDetail } from '@bthwani/api-client';
 import type { GTINAccess } from '../catalog/identity/GTINLookup';
+import { ReplenishmentPanel } from './replenishment/ReplenishmentPanel';
 import { ReorderSettings } from './reorder/ReorderSettings';
 import { Banner, Body, Button, Card, MetricTile, Row, SectionTitle } from '@bthwani/ui/components';
 import { useRef, useState } from 'react';
@@ -18,7 +19,7 @@ import { PurchaseOrdersPanel } from './purchases/PurchaseOrdersPanel';
 import { StockReceivingPanel } from './receiving/StockReceivingPanel';
 
 const kinds={opening:'رصيد افتتاحي',recount:'جرد الكمية',unit_recount:'جرد بوحدة جديدة',reserve:'حجز',release:'تحرير',consume:'استهلاك',transfer_in:'وارد من نقل',transfer_out:'صادر في نقل',receive:'استلام مخزون'};
-const states={held:'محجوز',released:'محرر',consumed:'مستهلك'};
+const states={held:'محجوز',released:'محرر',consumed:'مستهلك',removed:'غير متاح بعد تعديل الطلب'};
 
 export function StockDetailPanel({result,busy,onReload,onClose,history,locations,counts,receiving,purchases,shipments,access,focusStock}:{result:StockInspection['result'];busy:boolean;onReload:()=>void;onClose:()=>void;history:ReadStockHistory;locations:StockLocationActions;counts:StockCountActions;receiving:StockReceivingActions;purchases:PurchaseActions;shipments:ShipmentActions;access:GTINAccess;focusStock?:string}){
  const detail=typeof result==='object'?result:null;
@@ -29,6 +30,8 @@ export function StockDetailPanel({result,busy,onReload,onClose,history,locations
   {result==='unavailable'?<Banner tone="warning" role="alert">تعذّر عرض تفاصيل المخزون. أعد المحاولة.</Banner>:null}
   <Button disabled={busy} onPress={onReload}>تحديث تفاصيل المخزون</Button>
   {detail?<>
+   <ReplenishmentPanel key={`advice-${identity}`} storeId={detail.storeId} itemId={detail.itemId} stockId={detail.stockId}
+    disabled={busy||!access.active} read={id=>access.client.replenishmentEvidence(access.session,detail.storeId,id)}/>
    <ReorderSettings key={`reorder-${identity}-${focusStock??""}`} access={access} itemId={detail.itemId} focusStock={focusStock}/>
    <StockTransferPanel key={identity} itemId={detail.itemId} stockId={detail.stockId} actions={locations} counts={counts} receiving={receiving} busy={busy} onReloadDetail={onReload}/>
    <StockCountPanel key={`count-${identity}`} detail={{...detail,expectedMovement:detail.recentMovements[0]?.id}} actions={counts} busy={busy} onReload={onReload}/>
@@ -37,7 +40,7 @@ export function StockDetailPanel({result,busy,onReload,onClose,history,locations
    <StockShipmentsPanel key={`shipments-${identity}`} storeId={detail.storeId} itemId={detail.itemId} stockId={detail.stockId} unit={detail.unit} actions={shipments} locations={locations} busy={busy}/>
    <LotCountPanel key={`lot-count-${identity}`} storeId={detail.storeId} itemId={detail.itemId} root={detail.stockId} actions={purchases.lotCounts} locations={locations} busy={busy}/>
    <StockLotPanel key={`lots-${identity}`} itemId={detail.itemId} root={detail.stockId} actions={purchases} locations={locations} busy={busy}/>
-   <PurchaseOrdersPanel key={`purchases-${identity}`} storeId={detail.storeId} itemId={detail.itemId} stockId={detail.stockId} stockVersion={detail.recentMovements[0]?.id} unit={detail.unit} actions={purchases} locations={locations} busy={busy}/>
+   <PurchaseOrdersPanel key={`purchases-${identity}`} storeId={detail.storeId} itemId={detail.itemId} stockId={detail.stockId} unit={detail.unit} actions={purchases} locations={locations} busy={busy}/>
    <StockSnapshot key={identity} detail={detail} busy={busy} history={history}/>
   </>:null}
   <Button disabled={busy} onPress={onClose}>إغلاق تفاصيل المخزون</Button>

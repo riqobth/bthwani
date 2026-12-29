@@ -1,3 +1,4 @@
+import {OrderSafetyQueue} from '../orders/OrderSafetyControls';
 import {formatProductDateTime} from '@bthwani/ui/shared/product-date-time';
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Input,Space,Typography,Popconfirm,Tag} from 'antd';
@@ -8,6 +9,7 @@ import {MessageValidation} from './MessageValidation';
 import {InternalNotes} from './InternalNotes';
 import {ResponsibilityPanel} from './ResponsibilityPanel';
 import {ResponsibilityQueue} from './ResponsibilityQueue';
+import {OrderAttentionQueue} from './OrderAttentionQueue';
 import {CaptainAppealsPanel} from './CaptainAppealsPanel';
 import {matchesSearch} from '@bthwani/ui/shared/search-text';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
@@ -118,7 +120,9 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
  const visibleCases=list?.items.filter(c=>!query.trim()||matchesSearch(query,[
   c.id,c.orderId??'',c.rideId??'',c.productReport?.title??'',c.subject,c.state==='open'?'مفتوحة':'محلولة',
  ]));
- return <Card title={selected?"تفاصيل حالة الدعم":"حالات الدعم"}><Space orientation="vertical" size="middle" style={{width:'100%'}}>
+ return <Space orientation="vertical" style={{width:'100%'}}>
+ {!selected?<CodDiscrepanciesPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} onOpenOrder={onOpenOrder}/>:null}
+ <Card title={selected?"تفاصيل حالة الدعم":"حالات الدعم"}><Space orientation="vertical" size="middle" style={{width:'100%'}}>
   <Space wrap>{selected?<Button disabled={busy} onClick={()=>select()}>العودة إلى الحالات</Button>:null}
    <Button disabled={busy} onClick={()=>setVersion(v=>v+1)}>تحديث</Button>
    {back.length?<Button disabled={busy} onClick={()=>{setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>الصفحة السابقة</Button>:null}
@@ -167,7 +171,7 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
     <MessageValidation value={explanation}/>
     <Popconfirm title="حل الحالة وإيقاف الردود؟" onConfirm={()=>void resolve()}><Button disabled={busy||locked||!validOrderMessageBody(explanation.trim())}>{resolutionLocked?'إعادة محاولة الحل':'حل الحالة'}</Button></Popconfirm></>:null}
   </>:!error?'جارٍ التحميل…':null:
-  <><ResponsibilityQueue client={client} session={session} onOpenCase={select} onUnauthorized={onUnauthorized}/><CaptainAppealsPanel client={client} session={session} onUnauthorized={onUnauthorized}/>
+  <><OrderSafetyQueue client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} onOpenOrder={onOpenOrder}/><OrderAttentionQueue client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} onOpenOrder={onOpenOrder}/><ResponsibilityQueue client={client} session={session} onOpenCase={select} onUnauthorized={onUnauthorized}/><CaptainAppealsPanel client={client} session={session} onUnauthorized={onUnauthorized}/>
   {list?visibleCases?.length?<div className="operator-case-list">
    <div className="operator-case-head"><span>الحالة</span><span>الطلب</span><span>الإجراء</span></div>
    {visibleCases.map(c=><div className="operator-case-row" key={c.id}>
@@ -176,5 +180,6 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
     <Button disabled={busy} onClick={()=>select(c.id)}>عرض التفاصيل</Button>
    </div>)}
   </div>:<Typography.Text type="secondary">{query.trim()?'لا توجد حالات مطابقة في هذه الصفحة.':'لا توجد حالات دعم ضمن هذا التصنيف.'}</Typography.Text>:!error?'جارٍ التحميل…':null}</>}
- </Space></Card>;
+ </Space></Card></Space>;
 }
+import {CodDiscrepanciesPanel} from '../finance/CodDiscrepanciesPanel';

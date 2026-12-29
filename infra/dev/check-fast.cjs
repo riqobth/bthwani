@@ -1,6 +1,7 @@
 const { execFileSync, spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 
 const ROOT = path.resolve(__dirname, '../..');
 const ROOT_BUILD_FILES = new Set([
@@ -302,7 +303,9 @@ function planChecks(files, options = {}) {
   }
   if (files.some(file => ['infra/dev/sql_sources.py', 'infra/dev/test_sql_sources.py',
     'infra/dev/build.py', 'infra/dev/build_artifacts.py', 'infra/dev/test_build_artifacts.py',
-    'infra/dev/lifecycle.py', 'infra/dev/live.py', 'infra/dev/live_api.py', 'infra/dev/test_live_api.py'].includes(file))) {
+    'infra/dev/lifecycle.py', 'infra/dev/test_lifecycle.py', 'infra/dev/docker_tests.py',
+    'infra/dev/test_docker_tests.py', 'infra/dev/live.py',
+    'infra/dev/live_api.py', 'infra/dev/test_live_api.py'].includes(file))) {
     steps.push({
       id: 'dev-python-tests', label: 'Development build and source tests', cmd: 'python3',
       args: ['-B', '-m', 'unittest', 'discover', '-s', 'infra/dev', '-p', 'test_*.py'],
@@ -325,6 +328,7 @@ function planChecks(files, options = {}) {
   }
   const databaseContractChanged = files.some(file => dbMigrationFile(file) ||
     file === 'backend/database/migrations.sha256' || file === 'tools/verify-database.py' ||
+    file === 'infra/dev/docker_tests.py' ||
     lockedMigrateFile(file) || databaseFixtureFile(file));
   const marketChanged = databaseContractChanged || files.some(file =>
     (file.startsWith("infra/dev/demo/") && file.endsWith(".sql")) ||
@@ -400,6 +404,7 @@ function planChecks(files, options = {}) {
   const backendGoFiles = files.filter(backendGoFile);
   if (backendGoFiles.length) {
     const pkgs = resolveGoPackages(backendGoFiles, options.goPackageDeps);
+    const videoTool = path.join(os.homedir(), '.local/share/bthwani/toolchain/ffmpeg-6.1.1/bin/ffmpeg');
     steps.push({
       id: 'go-test',
       label:
@@ -409,6 +414,7 @@ function planChecks(files, options = {}) {
       cmd: 'go',
       args: ['test', ...pkgs],
       cwd: 'backend',
+      env: process.env.BTHWANI_FFMPEG || !fs.existsSync(videoTool) ? {} : { BTHWANI_FFMPEG: videoTool },
     });
   }
   return steps;

@@ -3,6 +3,9 @@ package catalog
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -37,9 +40,16 @@ func publicVariableListResponse(w http.ResponseWriter, raw []byte, err error) {
 	}
 	httpapi.WriteJSON(w, 200, out)
 }
+func validMeasuredSearch(value string) bool {
+	trimmed := strings.TrimSpace(value)
+	return utf8.ValidString(value) && trimmed != "" && utf8.RuneCountInString(value) <= 120 &&
+		!strings.ContainsFunc(value, unicode.IsControl)
+}
+
 func (a Catalog) ListPublicVariableOffers(w http.ResponseWriter, r *http.Request, id int64, p httpapi.ListPublicVariableOffersParams) {
 	if !httpapi.ValidSafeID(id) || !variablePage(p.After) || len(r.URL.Query()["gtin"]) > 1 ||
-		p.Gtin != nil && !validGTIN(*p.Gtin) {
+		len(r.URL.Query()["q"]) > 1 || p.Gtin != nil && !validGTIN(*p.Gtin) ||
+		p.Q != nil && !validMeasuredSearch(*p.Q) {
 		httpapi.WriteError(w, 400)
 		return
 	}
@@ -47,7 +57,11 @@ func (a Catalog) ListPublicVariableOffers(w http.ResponseWriter, r *http.Request
 	if p.Gtin != nil {
 		code = pgtype.Text{String: *p.Gtin, Valid: true}
 	}
-	raw, err := a.queries.PublicVariableOffers(r.Context(), queries.PublicVariableOffersParams{TargetStore: id, AfterID: p.After, Code: code})
+	var query pgtype.Text
+	if p.Q != nil {
+		query = pgtype.Text{String: strings.TrimSpace(*p.Q), Valid: true}
+	}
+	raw, err := a.queries.PublicVariableOffers(r.Context(), queries.PublicVariableOffersParams{TargetStore: id, AfterID: p.After, Code: code, Query: query})
 	publicVariableListResponse(w, raw, err)
 }
 func (a Catalog) SearchDiscoveryVariableBarcode(w http.ResponseWriter, r *http.Request, p httpapi.SearchDiscoveryVariableBarcodeParams) {

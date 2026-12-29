@@ -8,11 +8,6 @@ export type DraftOrderItem = components["schemas"]["DraftOrderItem"];
 export type DraftOrder = components["schemas"]["DraftOrder"];
 export type CreateDraftOrderInput =
   components["schemas"]["CreateDraftOrderInput"];
-export type ConfirmDraftOrderInput =
-  components["schemas"]["ConfirmDraftOrderInput"];
-export type ConfirmDraftOrderResult =
-  components["schemas"]["ConfirmDraftOrderResult"];
-
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const positiveRevision = (v: unknown): v is string =>
@@ -47,6 +42,7 @@ export function parseDraftOrder(value: unknown): DraftOrder {
       !record(item) ||
       !storeId(item.itemId) ||
       typeof item.title !== "string" ||
+      (item.unit !== null && (typeof item.unit !== "string" || !item.unit.length || item.unit.length > 40)) ||
       typeof item.quantity !== "number" ||
       !Number.isInteger(item.quantity) ||
       item.quantity < 1 ||
@@ -60,20 +56,6 @@ export function parseDraftOrder(value: unknown): DraftOrder {
     }
   }
   return value as DraftOrder;
-}
-
-export function parseConfirmDraftOrderResult(
-  value: unknown,
-): ConfirmDraftOrderResult {
-  if (
-    !record(value) ||
-    !storeId(value.draftOrderId) ||
-    !storeId(value.orderId) ||
-    value.status !== "converted"
-  ) {
-    throw new ServiceError(503);
-  }
-  return value as ConfirmDraftOrderResult;
 }
 
 export function draftOrderOperations(context: ClientContext) {
@@ -142,24 +124,6 @@ export function draftOrderOperations(context: ClientContext) {
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseDraftOrder(r.data);
-      }),
-    confirmDraftOrder: (
-      s: Session,
-      token: string,
-      input: ConfirmDraftOrderInput,
-    ) =>
-      bounded(async (signal) => {
-        if (!uuidPattern.test(token) || !uuidPattern.test(input.requestId)) {
-          throw new ServiceError(400);
-        }
-        const r = await api.POST("/draft-orders/{token}/confirm", {
-          signal,
-          headers: writeHeaders(s),
-          params: { path: { token } },
-          body: input,
-        });
-        if (!r.response.ok) throw new ServiceError(r.response.status);
-        return parseConfirmDraftOrderResult(r.data);
       }),
   };
 }

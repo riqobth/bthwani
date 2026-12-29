@@ -17,10 +17,80 @@ registerHooks({
 });
 
 const {
+  geofenceOperations,
   validGeofenceInput,
   parseServiceAreaGeofence,
   parseDeliveryZoneResolution,
 } = await import("./geofences.ts");
+
+function publicFeeFixture(data, status = 200) {
+  const calls = [];
+  const signal = new AbortController().signal;
+  const operations = geofenceOperations({
+    api: {
+      GET: async (path, options) => {
+        calls.push({ path, options });
+        return { data, response: { ok: status === 200, status } };
+      },
+    },
+    bounded: (run) => run(signal),
+  });
+  return { operations, calls, signal };
+}
+
+test("public delivery base fee preserves unconfigured, zero and positive fees", async () => {
+  for (const fee of [
+    { serviceAreaId: 10, baseFeeMinor: null, currency: null, revision: null },
+    { serviceAreaId: 10, baseFeeMinor: 0, currency: "YER", revision: "1" },
+    { serviceAreaId: 10, baseFeeMinor: 500, currency: "YER", revision: "2" },
+  ]) {
+    const { operations, calls, signal } = publicFeeFixture(fee);
+    assert.deepEqual(await operations.publicDeliveryBaseFee(10), fee);
+    assert.deepEqual(calls, [
+      {
+        path: "/service-areas/{id}/delivery-base-fee",
+        options: { signal, params: { path: { id: 10 } } },
+      },
+    ]);
+  }
+});
+
+test("public delivery base fee rejects malformed or inconsistent responses", async () => {
+  const fee = { serviceAreaId: 10, baseFeeMinor: 500, currency: "YER", revision: "1" };
+  for (const data of [
+    null,
+    {},
+    { ...fee, serviceAreaId: 11 },
+    { ...fee, extra: true },
+    { ...fee, baseFeeMinor: null },
+    { ...fee, baseFeeMinor: null, currency: null },
+    { ...fee, baseFeeMinor: -1 },
+    { ...fee, baseFeeMinor: 1.5 },
+    { ...fee, baseFeeMinor: Number.MAX_SAFE_INTEGER + 1 },
+    { ...fee, currency: "yer" },
+    { ...fee, currency: null },
+    { ...fee, revision: null },
+    { ...fee, revision: "0" },
+    { ...fee, revision: 1 },
+  ]) {
+    await assert.rejects(publicFeeFixture(data).operations.publicDeliveryBaseFee(10), {
+      status: 503,
+    });
+  }
+});
+
+test("public delivery base fee rejects invalid IDs and preserves HTTP errors", async () => {
+  const { operations, calls } = publicFeeFixture(null);
+  for (const id of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    await assert.rejects(operations.publicDeliveryBaseFee(id), { status: 400 });
+  }
+  assert.equal(calls.length, 0);
+  for (const status of [404, 429, 503]) {
+    await assert.rejects(publicFeeFixture(null, status).operations.publicDeliveryBaseFee(10), {
+      status,
+    });
+  }
+});
 
 test("validGeofenceInput enforces circle and polygon rules", () => {
   assert.equal(

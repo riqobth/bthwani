@@ -60,7 +60,7 @@ export function CatalogueProposalsPanel({client,session,onUnauthorized,onForbidd
     <Button type={!pendingOnly?'primary':'default'} onClick={()=>setPendingOnly(false)}>جميع الاقتراحات</Button></Space>
    <Table rowKey="id"  loading={busy} dataSource={rows} pagination={{pageSize:20}} columns={[
     {title:'المنتج',render:(_,r)=><Space orientation="vertical" size={0}><Typography.Text strong>{r.title} · {r.label}</Typography.Text><Typography.Text type="secondary">{r.brand||'بدون علامة'} · {r.gtin||'بدون باركود'}</Typography.Text></Space>},
-    {title:'النطاق',render:(_,r)=>r.scope==='store'?'خاص بـ '+r.storeName:'متاح للمتاجر · '+r.storeName},
+    {title:'النطاق',render:(_,r)=>r.scope==='store'?`خاص بـ ${r.storeName}`:`متاح للمتاجر · ${r.storeName}`},
     {title:'الحالة',render:(_,r)=><Tag>{r.state==='pending'?'قيد المراجعة':r.state==='approved'?'معتمد':'مرفوض'}</Tag>},
     {title:'إجراء',render:(_,r)=>{const variant=r.variant;return r.state==='pending'?<Button onClick={()=>open(r)}>مراجعة</Button>:
      variant?<Space wrap><Button onClick={()=>onCategory(variant)}>تصنيف المنتج</Button><Button onClick={()=>onProduct(variant)}>تعديل المنتج</Button><Button onClick={()=>onManage(variant)}>تعديل المتغير</Button><Button onClick={()=>onImage(variant)}>الصورة</Button></Space>:r.note;}},
@@ -77,21 +77,26 @@ export function CatalogueProposalsPanel({client,session,onUnauthorized,onForbidd
    {current?<Space orientation="vertical" style={{width:'100%'}}>
     <Typography.Text strong>{current.title} · {current.label}</Typography.Text>
     <Typography.Text>{current.brand} · {current.gtin||'بدون باركود'}</Typography.Text>
+    {current.content?<Space orientation="vertical" size={0}>
+     {current.content.nameEn?<Typography.Text>الاسم بالإنجليزية · {current.content.nameEn}</Typography.Text>:null}
+     {current.content.descriptionAr?<Typography.Text>الوصف بالعربية · {current.content.descriptionAr}</Typography.Text>:null}
+     {current.content.descriptionEn?<Typography.Text>الوصف بالإنجليزية · {current.content.descriptionEn}</Typography.Text>:null}
+    </Space>:null}
     {!current.promotionVariants&&Object.keys(current.attributes).length>0?
      <Typography.Text>{JSON.stringify(current.attributes)}</Typography.Text>:null}
     {current.promotionVariants?<Alert type="warning" showIcon title="طلب نشر المنتج الخاص بجميع متغيراته وصوره"
      description={<Space orientation="vertical">{current.promotionVariants.map(v=><Typography.Text key={v.variantId}>
-      {v.label} · {v.gtin||'بدون باركود'}{Object.keys(v.attributes).length>0?' · '+JSON.stringify(v.attributes):''}</Typography.Text>)}
+      {v.label} · {v.gtin||'بدون باركود'}{Object.keys(v.attributes).length>0?` · ${JSON.stringify(v.attributes)}`:''}</Typography.Text>)}
       <Typography.Text>أكد موافقة أصحاب الحقوق قبل الاعتماد.</Typography.Text></Space>}/>:null}
     {current.promotionVariants?<PromotionImageReview key={current.id} proposal={current} client={client}
      session={session} onReviewed={setImagesReviewed}/>:null}
-    <Tag>{current.scope==='store'?'خاص بـ '+current.storeName:'متاح لجميع المتاجر'}</Tag>
+    <Tag>{current.scope==='store'?`خاص بـ ${current.storeName}`:'متاح لجميع المتاجر'}</Tag>
     {!current.promotionVariants?<Input.Search value={query} onChange={e=>{setQuery(e.target.value);setSelected(null)}} onSearch={()=>void search()} enterButton="بحث عن مطابق"/>:null}
     {options.map(v=>{
      const conflict=!!current.gtin&&current.gtin!==v.gtin;
      return <Button key={v.variantId} disabled={conflict} type={selected===v.variantId?'primary':'default'}
       onClick={()=>setSelected(v.variantId)}>
-      {v.title} · {v.brand} · {v.label} · {v.gtin||'—'}{conflict?' · باركود غير مطابق':''}
+      {v.title} · {v.brand} · {v.label} · {v.gtin||'—'}{v.content?.nameEn?` · ${v.content.nameEn}`:''}{conflict?' · باركود غير مطابق':''}
      </Button>;
     })}
     {options.length>0&&options.length%50===0?<Button onClick={()=>{const last=options.at(-1);if(last)void search(last.variantId);}}>تحميل المزيد</Button>:null}

@@ -92,3 +92,46 @@ SELECT notifications.owner_reorder_alerts(sqlc.arg(subject)::uuid,sqlc.arg(store
 -- name: ReadReorderAlert :one
 SELECT notifications.read_reorder_alert(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
  sqlc.arg(alert_id)::bigint)::jsonb AS result;
+
+-- name: InquiryHistory :one
+SELECT notifications.inquiry_history(sqlc.arg(subject)::uuid,sqlc.narg(store_id)::bigint,
+ sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: SetBasketReminder :one
+SELECT notifications.set_basket_reminder(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid,
+ sqlc.arg(consent)::boolean,sqlc.arg(items)::jsonb)::jsonb AS result;
+
+-- name: PendingBasketReminder :one
+SELECT notifications.pending_basket_reminder(sqlc.arg(subject)::uuid)::jsonb AS result;
+
+-- name: CancelBasketReminder :one
+SELECT notifications.cancel_basket_reminder(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: ReconcileBasketReminder :one
+SELECT notifications.reconcile_basket_reminder(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(items)::jsonb)::jsonb AS result;
+
+-- name: BasketReminderHistory :one
+SELECT notifications.basket_reminder_history(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: ReadBasketReminder :one
+SELECT notifications.read_basket_reminder(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: ListOrderAttentionNotifications :one
+SELECT notifications.order_attention_history(sqlc.arg(subject)::uuid,sqlc.narg(store_id)::bigint,
+ sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: ReadOrderAttentionNotification :one
+SELECT notifications.read_order_attention(sqlc.arg(subject)::uuid,sqlc.narg(store_id)::bigint,
+ sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: LotExpiryPreference :one
+SELECT notifications.lot_expiry_preference(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
+ sqlc.arg(expected)::bigint,sqlc.narg(days)::integer,sqlc.arg(writing)::boolean)::jsonb;
+
+-- name: LotExpiryAlerts :one
+SELECT notifications.owner_lot_expiry_alerts(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,sqlc.narg(after_id)::uuid)::jsonb;
+
+-- name: ReadLotExpiryAlert :one
+SELECT notifications.read_lot_expiry_alert(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
+ sqlc.arg(balance_id)::uuid,sqlc.arg(expiry)::date)::jsonb;

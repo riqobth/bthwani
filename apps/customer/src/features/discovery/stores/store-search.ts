@@ -10,8 +10,15 @@ export function supportsDelivery(store: PublishedStore) {
  return storeFulfillment(store).delivery;
 }
 
+export function orderableStoreState(store: {
+ acceptingOrders:boolean;pickupEnabled:boolean;deliveryEnabled:boolean;hasDeliveryAreas:boolean;scheduleEnabled:boolean;openNow:boolean;
+}) {
+ return store.acceptingOrders && (store.pickupEnabled || (store.deliveryEnabled && store.hasDeliveryAreas)) &&
+  (!store.scheduleEnabled || store.openNow);
+}
+
 export function acceptsOrders(store: PublishedStore) {
- return store.acceptingOrders && (store.pickupEnabled || supportsDelivery(store)) && (!store.scheduleEnabled || store.openNow);
+ return orderableStoreState({...store,hasDeliveryAreas:store.serviceAreas.length>0});
 }
 
 export function searchPublishedStores(stores: PublishedStore[], query: string, filters: StoreFilters = {}) {
@@ -50,7 +57,7 @@ export type StoreOrder='original'|'name'|'available'|'recent'|'nearby';
 export const storePageSize=12;
 const storeNames=new Intl.Collator('ar',{numeric:true,sensitivity:'base'});
 function publicationKey(value:string|undefined){
- return value?value.slice(0,19)+'.'+value.slice(19,-1).replace('.','').padEnd(9,'0'):'';
+ return value?`${value.slice(0,19)}.${value.slice(19,-1).replace('.','').padEnd(9,'0')}`:'';
 }
 export function browsePublishedStores(stores:PublishedStore[],order:StoreOrder,requested:number,origin?:NearbyOrigin|null){
  const ordered=order==='original'?[...stores]:[...stores].sort((a,b)=>{

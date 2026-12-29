@@ -1,3 +1,33 @@
+import {staffInvitationOperations} from './domains/identity/staff-invitations';
+export type {StaffRole,StaffInvitation,StaffPolicy,StaffWorkspace,StaffInviteInput,StaffRevokeInput,StaffClaimInput,StaffClaimPreview,StaffInviteResult,StaffPolicyInput} from './domains/identity/staff-invitations';
+import {lotExpiryOperations} from './domains/inventory/lot-expiry';
+export type {LotExpiryPreference,LotExpiryAlert,LotExpiryAlertPage} from './domains/inventory/lot-expiry';
+import {deliveryTrackingOperations} from './domains/commerce/delivery-tracking';
+export type {DeliveryTrackingState,ChangeDeliveryTracking,PublicDeliveryTracking} from './domains/commerce/delivery-tracking';
+import {storeCustodyReturnOperations} from './domains/commerce/store-custody-return';
+export type {StoreCustodyReturn,StoreCustodyReturnReceipt,StoreCustodyReturnCommand} from './domains/commerce/store-custody-return';
+import {orderSafetyOperations} from './domains/commerce/order-safety';
+export type {ParticipantOrderSafety,OperatorOrderSafety,OrderSafetyReceipt,OrderSafetyCommandInput,OrderSafetyEscalation,OrderSafetyQueue,OrderSafetyResolutionInput} from './domains/commerce/order-safety';
+import {storeSuspensionOperations} from './domains/merchants/store-suspension';
+import {storeOwnershipTransferOperations} from './domains/merchants/store-ownership-transfer';
+export {validStoreOwnershipTransferInput,validStoreOwnershipTransferProposalInput,type StoreOwnershipTransferProposal,type StoreOwnershipTransferProposalInput,type StoreOwnershipTransferStatus,type StoreOwnershipTransferInput,type StoreOwnershipTransferReceipt} from './domains/merchants/store-ownership-transfer';
+export {validSetStoreSuspensionInput,type StoreSuspension,type SetStoreSuspensionInput} from './domains/merchants/store-suspension';
+import {preparationEstimateOperations} from './domains/merchants/preparation-estimate';
+export {validSaveStorePreparationEstimate,type StorePreparationEstimate,type OrderStorePreparationEstimate,type SaveStorePreparationEstimateInput} from './domains/merchants/preparation-estimate';
+import {businessContactOperations} from './domains/merchants/business-contact';
+export {validSaveStoreBusinessContact,type StoreBusinessContact,type PublicStoreBusinessContact,type SaveStoreBusinessContactInput} from './domains/merchants/business-contact';
+import {deliveryFundingOperations} from './domains/finance/delivery-funding';
+export type {DeliveryFundingVersion,DeliveryFundingState,ProposeDeliveryFundingInput} from './domains/finance/delivery-funding';
+export type {PublicDeliveryBaseFee} from "./domains/geography/geofences";
+export {validSaveStoreDeliveryThresholdsInput,validPublishDeliveryThresholdPolicyInput} from "./domains/merchants/delivery-thresholds";
+import {deliveryThresholdOperations} from "./domains/merchants/delivery-thresholds";
+export type {DeliveryThresholdReview,PublicStoreDeliveryThresholds,DeliveryThresholdPolicy,PublishDeliveryThresholdPolicyInput,StoreDeliveryThresholds,SaveStoreDeliveryThresholdsInput} from "./domains/merchants/delivery-thresholds";
+import {orderItemRemovalOperations} from "./domains/commerce/order-item-removal";
+export type {OrderItemRemoval,ProposeOrderItemRemovalInput,DecideOrderItemRemovalInput} from "./domains/commerce/order-item-removal";
+import {orderCancellationOperations} from "./domains/commerce/order-cancellation";
+export type {CancellationPolicy,PublishCancellationPolicyInput,OrderCancellationPreview} from "./domains/commerce/order-cancellation";
+import {orderAttentionOperations} from "./domains/commerce/order-attention";
+export type {OrderAttentionStatus,OrderAttentionPolicy,PublishOrderAttentionPolicyInput,OrderAttentionNotification,OrderAttentionNotificationPage,OrderAttentionEscalation,OrderAttentionEscalationPage,OrderAttentionResolutionInput} from "./domains/commerce/order-attention";
 export type {ReorderLocation,ReorderLocations,ReorderThresholdState,SetReorderThresholdInput,ReorderAlert,ReorderAlertPage} from './domains/inventory/reorder-alerts';
 export type {AccountingPeriod,LockAccountingPeriodInput,PeriodAdjustment,PostPeriodAdjustmentInput} from './domains/finance/accounting-periods';
 export {validLockAccountingPeriodInput,validPostPeriodAdjustmentInput} from './domains/finance/accounting-periods';
@@ -5,7 +35,10 @@ export type {StockShipmentDiscrepancy,StockShipmentDiscrepancyKind,StockShipment
 export {validReportShipmentDiscrepancyInput,validReviewShipmentDiscrepancyInput} from './domains/inventory/shipment-discrepancies';
 export {type CatalogOfferIdentity,parseCatalogOfferIdentity,sameCatalogOfferIdentity} from './domains/catalog/offer-identity';
 export type {OwnerBarcodeLabel} from './domains/catalog/gtin';
+import {offerPreparationNoteOperations} from './domains/catalog/offer-preparation-note';
+export {validSaveOfferPreparationNoteInput,validPreparationNoteText,type OfferPreparationNote,type OfferPreparationNoteReceipt,type SaveOfferPreparationNoteInput,type PreparationNote} from './domains/catalog/offer-preparation-note';
 import {offerAllergenOperations} from './domains/catalog/offer-allergens';
+import {offerComplementOperations} from './domains/catalog/offer-complements';
 export {validAllergenDeclaration,validAllergenVersion,validSaveOfferAllergensInput,type AllergenDeclaration,type OfferAllergenReceipt,type OfferAllergenState,type SaveOfferAllergensInput,type PublicOfferAllergenDetail} from './domains/catalog/offer-allergens';
 import {productReportOperations} from './domains/catalog/product-reports';
 export type {ProductReportSnapshot,ProductReportDecision,ProductReportReview,ProductReportEntry,ProductReportPage} from './domains/catalog/product-report-contract';
@@ -37,6 +70,7 @@ import { inventoryOperations } from "./domains/inventory/inventory";
 export { validBundleAssemblyInput } from "./domains/inventory/inventory-bundles-validation";
 export { validPurchaseBatchInput, validPurchaseLotInput, validPurchaseCancellationInput } from "./domains/inventory/inventory-purchases-validation";
 export { validStockLotAdjustment } from "./domains/inventory/inventory-lots-validation";
+export { validUnsafeLotStop } from "./domains/inventory/inventory-lots-validation";
 import { createClientContext } from "./client-context";
 import type {Session} from './domains/identity/contracts';
 import { bundleRecipeOperations } from "./domains/catalog/bundle-recipes";
@@ -92,16 +126,21 @@ export type { AccountSession, AccountSessionPage } from "./domains/identity/iden
 import {storeOfferMarketingOperations} from "./domains/notifications/store-offer-marketing";
 export type {StoreOfferFollow,FollowedOfferStore,StoreOfferMessage,StoreOfferInboxPage} from "./domains/notifications/store-offer-marketing";
 import {reorderNotificationOperations} from './domains/inventory/reorder-alerts';
+import {basketReminderOperations} from './domains/notifications/basket-reminders';
+export {canonicalBasketItems} from './domains/notifications/basket-reminders';
+export type {BasketReminder,BasketReminderItem} from './domains/notifications/basket-reminders';
 import {offerAlertOperations} from "./domains/notifications/offer-alerts";
 export type {OfferAlert,OfferPriceAlert,CustomerNotificationPreferences} from "./domains/notifications/offer-alerts";
 import { pushDeviceOperations } from "./domains/notifications/push-devices";
+import { inquiryNotificationOperations } from "./domains/commerce/inquiry-notifications";
+import { inquiryOperations } from "./domains/commerce/inquiries";
 import { messageOperations } from "./domains/commerce/messages";
 import { mobilityOperations } from "./domains/mobility/mobility";
 import { ordersOperations } from "./domains/commerce/orders";
 import { promotionsOperations } from "./domains/promotions/promotions";
 import { marketingOperations } from "./domains/promotions/marketing";
 import { storeReviewOperations } from "./domains/discovery/store-reviews";
-import { storeStaffOperations } from "./domains/identity/store-staff";
+
 import { supportOperations } from "./domains/support/support";
 import {supportResponsibilityOperations} from "./domains/support/responsibility";
 export type {SupportResponsibilityEvidence,SupportResponsibilityReview,SupportResponsibilityPage,SupportResponsibilityCommand,SupportResponsibilityQueue,ResponsibilityProposal} from "./domains/support/responsibility";
@@ -132,9 +171,9 @@ export type * from './domains/promotions/contracts';
 export type * from './read-models/platform-analytics';
 export {isStoreDiscoveryPoint,validStoreDiscoveryLocationInput} from "./domains/merchants/store-discovery-location-validation";
 export type { PushRole } from "./domains/notifications/push-devices";
-export type {CustomerStoreReview,OperatorStoreReview,PublicStoreReview} from "./domains/discovery/store-reviews";
-export type { OrderAudio, OrderDocument, OrderMessage, OrderMessagePage,OrderMessageNotification,OrderMessageNotifications,OrderMessageHistory,OrderMessageHistoryItem } from "./domains/commerce/messages";
-export { validOrderMessageBody, validOrderDocument } from "./domains/commerce/messages";
+export type {CustomerStoreReview,OperatorStoreReview,OperatorStoreReviewReport,PublicStoreReview,MerchantStoreReview} from "./domains/discovery/store-reviews";
+export type { ConversationVisual, OrderAudio, OrderDocument, OrderMessage, OrderMessagePage,OrderMessageNotification,OrderMessageNotifications,OrderMessageHistory,OrderMessageHistoryItem } from "./domains/commerce/messages";
+export { validConversationVisual, validOrderMessageBody, validOrderDocument } from "./domains/commerce/messages";
 export { ServiceError, isDefiniteWriteRejection } from "./service-error";
 export {rememberRecoveryFlow,consumeRecoveryFlow} from "./domains/identity/recovery-binding";
 export { parseHandoffProofInput } from "./domains/fulfillment/fulfillment-validation";
@@ -159,6 +198,11 @@ export function productClient(
   return {
     context: (s: Session) => context.contexts.get(s),
     ...storesOperations(context),
+    ...deliveryThresholdOperations(context),
+    ...businessContactOperations(context),
+    ...preparationEstimateOperations(context),
+    ...storeSuspensionOperations(context),
+    ...storeOwnershipTransferOperations(context),
     ...storeAppearanceOperations(context),
     ...storeMediaOperations(context),
     ...applicationAppearanceOperations(context),
@@ -168,6 +212,8 @@ export function productClient(
     ...catalogueOperations(context),
     ...productReportOperations(context),
     ...offerAllergenOperations(context),
+    ...offerPreparationNoteOperations(context),
+    ...offerComplementOperations(context),
     ...categoryIconOperations(context),
     ...productCategoryOperations(context),
     ...discoveryCategoryOperations(context),
@@ -175,15 +221,25 @@ export function productClient(
     ...promotionsOperations(context),
     ...marketingOperations(context),
     ...messageOperations(context),
+    ...inquiryOperations(context),
+    ...inquiryNotificationOperations(context),
     ...mobilityOperations(context),
     ...pushDeviceOperations(context),
     ...offerAlertOperations(context),
+    ...basketReminderOperations(context),
     ...reorderNotificationOperations(context),
+    ...lotExpiryOperations(context),
     ...storeOfferMarketingOperations(context),
     ...liveLocationOperations(context),
+    ...deliveryTrackingOperations(context),
     ...deliveryArrivalOperations(context),
     ...logisticsOperations(context),
     ...parcelPolicyOperations(context),
+    ...orderAttentionOperations(context),
+    ...orderSafetyOperations(context),
+    ...storeCustodyReturnOperations(context),
+    ...orderCancellationOperations(context),
+    ...orderItemRemovalOperations(context),
     ...shoppingOperations(context),
     ...shoppingGroupOperations(context),
     ...gtinOperations(context),
@@ -193,7 +249,7 @@ export function productClient(
     ...captainAppealOperations(context),
     ...smartCollectionOperations(context),
     ...storeReviewOperations(context),
-    ...storeStaffOperations(context),
+    ...staffInvitationOperations(context),
     ...checkoutOperations(context),
     ...deliveryStudyOperations(context),
     ...variableOfferOperations(context),
@@ -207,6 +263,7 @@ export function productClient(
     ...offerFavoriteOperations(context),
     ...savedShoppingListOperations(context),
     ...financeOperations(context),
+    ...deliveryFundingOperations(context),
     ...captainEarningsOperations(context),
     ...captainPayoutOperations(context),
     ...inspectedWalletRefundOperations(context),
@@ -319,6 +376,7 @@ export {
 export type {
   SubscriptionInvoice,
   ServiceSubscription,
+  StoreSubscriptionBilling,
   CreateServiceSubscriptionInput,
 } from './domains/finance/service-subscriptions';
 
@@ -376,14 +434,11 @@ export type {
 
 export {
   parseDraftOrder,
-  parseConfirmDraftOrderResult,
 } from './domains/commerce/draft-orders';
 export type {
   DraftOrderItem,
   DraftOrder,
   CreateDraftOrderInput,
-  ConfirmDraftOrderInput,
-  ConfirmDraftOrderResult,
 } from './domains/commerce/draft-orders';
 
 export type {RideFareOffer,RideFareOffers} from './domains/mobility/ride-offers';
@@ -403,3 +458,20 @@ export type {
   ReviewOperatorReelInput,
   SubmitStoreReelInput,
 } from './domains/content/reels';
+
+export type {StoreBusinessLinks,StoreBusinessLinkInput,RelatedPublicStore} from './domains/merchants/contracts';
+
+export type {OfferPurchaseLimit,OfferPurchaseLimitInput} from './domains/catalog/contracts';
+
+export type {OfferHours,OfferHoursInput} from './domains/catalog/contracts';
+
+export type {ComplementCandidate,OfferComplements,OfferComplementsInput,PublicComplement} from './domains/catalog/offer-complements';
+
+export type {InquiryMessage,InquiryPage,InquiryCommand,StoreConversations} from "./domains/commerce/inquiries";
+
+export type {InquiryNotificationItem,InquiryNotificationHistory} from "./domains/commerce/inquiry-notifications";
+
+export type {OfferComparison} from './domains/discovery/offer-comparison';
+
+export {emptyProductContent,validProductContent,type ProductContent} from './domains/catalog/product-content';
+export type {CodDiscrepancyReview} from './domains/finance/cod-discrepancies';

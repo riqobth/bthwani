@@ -102,6 +102,22 @@ func (q *Queries) BundlePublication(ctx context.Context, arg BundlePublicationPa
 	return result, err
 }
 
+const catalogOperationalAccess = `-- name: CatalogOperationalAccess :one
+SELECT (catalog.operational_store_actor($1::uuid,$2::bigint) IS NOT NULL)::boolean AS allowed
+`
+
+type CatalogOperationalAccessParams struct {
+	Subject pgtype.UUID
+	StoreID int64
+}
+
+func (q *Queries) CatalogOperationalAccess(ctx context.Context, arg CatalogOperationalAccessParams) (bool, error) {
+	row := q.db.QueryRow(ctx, catalogOperationalAccess, arg.Subject, arg.StoreID)
+	var allowed bool
+	err := row.Scan(&allowed)
+	return allowed, err
+}
+
 const catalogueImportJob = `-- name: CatalogueImportJob :one
 SELECT catalog.offer_import_job($1::uuid,$2::bigint,$3::text,
  $4::uuid,$5::jsonb,$6::integer)::jsonb AS result
@@ -412,6 +428,68 @@ func (q *Queries) FindOwnerGTIN(ctx context.Context, arg FindOwnerGTINParams) ([
 	return items, nil
 }
 
+const getOfferHours = `-- name: GetOfferHours :one
+SELECT store_id,id,revision,ordering_hours FROM catalog.owner_offer_hours
+WHERE provider_subject=$1::uuid AND store_id=$2::bigint AND id=$3::bigint
+`
+
+type GetOfferHoursParams struct {
+	Subject pgtype.UUID
+	StoreID int64
+	ItemID  int64
+}
+
+type GetOfferHoursRow struct {
+	StoreID       int64
+	ID            int64
+	Revision      int64
+	OrderingHours []byte
+}
+
+func (q *Queries) GetOfferHours(ctx context.Context, arg GetOfferHoursParams) (GetOfferHoursRow, error) {
+	row := q.db.QueryRow(ctx, getOfferHours, arg.Subject, arg.StoreID, arg.ItemID)
+	var i GetOfferHoursRow
+	err := row.Scan(
+		&i.StoreID,
+		&i.ID,
+		&i.Revision,
+		&i.OrderingHours,
+	)
+	return i, err
+}
+
+const getOfferPurchaseLimit = `-- name: GetOfferPurchaseLimit :one
+SELECT store_id,id,revision,purchase_limit,unit FROM catalog.owner_offer_purchase_limits
+WHERE provider_subject=$1::uuid AND store_id=$2::bigint AND id=$3::bigint
+`
+
+type GetOfferPurchaseLimitParams struct {
+	Subject pgtype.UUID
+	StoreID int64
+	ItemID  int64
+}
+
+type GetOfferPurchaseLimitRow struct {
+	StoreID       int64
+	ID            int64
+	Revision      int64
+	PurchaseLimit pgtype.Int4
+	Unit          string
+}
+
+func (q *Queries) GetOfferPurchaseLimit(ctx context.Context, arg GetOfferPurchaseLimitParams) (GetOfferPurchaseLimitRow, error) {
+	row := q.db.QueryRow(ctx, getOfferPurchaseLimit, arg.Subject, arg.StoreID, arg.ItemID)
+	var i GetOfferPurchaseLimitRow
+	err := row.Scan(
+		&i.StoreID,
+		&i.ID,
+		&i.Revision,
+		&i.PurchaseLimit,
+		&i.Unit,
+	)
+	return i, err
+}
+
 const getOwnerGTIN = `-- name: GetOwnerGTIN :one
 SELECT coalesce(catalog.owner_gtin($1::uuid,$2::bigint,$3::bigint),'!')::text AS gtin
 `
@@ -431,13 +509,14 @@ func (q *Queries) GetOwnerGTIN(ctx context.Context, arg GetOwnerGTINParams) (str
 
 const getOwnerItem = `-- name: GetOwnerItem :one
 SELECT id, store_id, coalesce(title,'')::text AS title, unit, price_minor, currency, stock_qty, available, revision, variant_id
-FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 AND id = $3
+FROM catalog.operational_items WHERE provider_subject=$1::uuid AND store_id=$2::bigint AND id=$3::bigint
+ AND catalog.operational_store_actor($1::uuid,$2::bigint) IS NOT NULL
 `
 
 type GetOwnerItemParams struct {
-	ProviderSubject pgtype.UUID
-	StoreID         int64
-	ID              int64
+	Subject pgtype.UUID
+	StoreID int64
+	ItemID  int64
 }
 
 type GetOwnerItemRow struct {
@@ -454,7 +533,7 @@ type GetOwnerItemRow struct {
 }
 
 func (q *Queries) GetOwnerItem(ctx context.Context, arg GetOwnerItemParams) (GetOwnerItemRow, error) {
-	row := q.db.QueryRow(ctx, getOwnerItem, arg.ProviderSubject, arg.StoreID, arg.ID)
+	row := q.db.QueryRow(ctx, getOwnerItem, arg.Subject, arg.StoreID, arg.ItemID)
 	var i GetOwnerItemRow
 	err := row.Scan(
 		&i.ID,
@@ -491,12 +570,13 @@ func (q *Queries) ListBundleRecipes(ctx context.Context, arg ListBundleRecipesPa
 
 const listOwnerItems = `-- name: ListOwnerItems :many
 SELECT id, store_id, coalesce(title,'')::text AS title, unit, price_minor, currency, stock_qty, available, revision, variant_id
-FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 ORDER BY id
+FROM catalog.operational_items WHERE provider_subject=$1::uuid AND store_id=$2::bigint
+ AND catalog.operational_store_actor($1::uuid,$2::bigint) IS NOT NULL ORDER BY id
 `
 
 type ListOwnerItemsParams struct {
-	ProviderSubject pgtype.UUID
-	StoreID         int64
+	Subject pgtype.UUID
+	StoreID int64
 }
 
 type ListOwnerItemsRow struct {
@@ -513,7 +593,7 @@ type ListOwnerItemsRow struct {
 }
 
 func (q *Queries) ListOwnerItems(ctx context.Context, arg ListOwnerItemsParams) ([]ListOwnerItemsRow, error) {
-	rows, err := q.db.Query(ctx, listOwnerItems, arg.ProviderSubject, arg.StoreID)
+	rows, err := q.db.Query(ctx, listOwnerItems, arg.Subject, arg.StoreID)
 	if err != nil {
 		return nil, err
 	}
@@ -650,6 +730,47 @@ type OwnerOfferAllergensParams struct {
 
 func (q *Queries) OwnerOfferAllergens(ctx context.Context, arg OwnerOfferAllergensParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, ownerOfferAllergens, arg.Subject, arg.TargetStore, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const ownerOfferComplements = `-- name: OwnerOfferComplements :one
+SELECT catalog.owner_offer_complements($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint)::jsonb AS result
+`
+
+type OwnerOfferComplementsParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Target      int64
+	AfterID     int64
+}
+
+func (q *Queries) OwnerOfferComplements(ctx context.Context, arg OwnerOfferComplementsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerOfferComplements,
+		arg.Subject,
+		arg.TargetStore,
+		arg.Target,
+		arg.AfterID,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const ownerOfferPreparationNote = `-- name: OwnerOfferPreparationNote :one
+SELECT catalog.owner_offer_preparation_note($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
+`
+
+type OwnerOfferPreparationNoteParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Target      int64
+}
+
+func (q *Queries) OwnerOfferPreparationNote(ctx context.Context, arg OwnerOfferPreparationNoteParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerOfferPreparationNote, arg.Subject, arg.TargetStore, arg.Target)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -891,6 +1012,38 @@ func (q *Queries) PublicOfferAllergens(ctx context.Context, arg PublicOfferAller
 	return result, err
 }
 
+const publicOfferComparison = `-- name: PublicOfferComparison :one
+SELECT catalog.public_offer_comparison($1::bigint,$2::bigint)::jsonb AS result
+`
+
+type PublicOfferComparisonParams struct {
+	TargetStore int64
+	Target      int64
+}
+
+func (q *Queries) PublicOfferComparison(ctx context.Context, arg PublicOfferComparisonParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicOfferComparison, arg.TargetStore, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const publicOfferComplements = `-- name: PublicOfferComplements :one
+SELECT catalog.public_offer_complements($1::bigint,$2::bigint)::jsonb AS result
+`
+
+type PublicOfferComplementsParams struct {
+	TargetStore int64
+	Target      int64
+}
+
+func (q *Queries) PublicOfferComplements(ctx context.Context, arg PublicOfferComplementsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicOfferComplements, arg.TargetStore, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const publicOfferOptionIDs = `-- name: PublicOfferOptionIDs :one
 SELECT catalog.public_offer_option_ids($1::bigint,$2::bigint[])::bigint[] AS items
 `
@@ -959,17 +1112,23 @@ func (q *Queries) PublicSmartCollection(ctx context.Context, arg PublicSmartColl
 
 const publicVariableOffers = `-- name: PublicVariableOffers :one
 SELECT catalog.public_variable_offers($1::bigint,$2::bigint,
- $3::text)::jsonb AS result
+ $3::text,$4::text)::jsonb AS result
 `
 
 type PublicVariableOffersParams struct {
 	TargetStore int64
 	AfterID     int64
 	Code        pgtype.Text
+	Query       pgtype.Text
 }
 
 func (q *Queries) PublicVariableOffers(ctx context.Context, arg PublicVariableOffersParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, publicVariableOffers, arg.TargetStore, arg.AfterID, arg.Code)
+	row := q.db.QueryRow(ctx, publicVariableOffers,
+		arg.TargetStore,
+		arg.AfterID,
+		arg.Code,
+		arg.Query,
+	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -994,8 +1153,8 @@ func (q *Queries) ReadBasketComparison(ctx context.Context, arg ReadBasketCompar
 }
 
 const requestCataloguePromotion = `-- name: RequestCataloguePromotion :one
-SELECT catalog.request_promotion($1::uuid,$2::bigint,$3::uuid,
- $4::bigint,$5::boolean)::jsonb AS result
+SELECT catalog.request_promotion_checked($1::uuid,$2::bigint,$3::uuid,
+ $4::bigint,$5::boolean,$6::bigint)::jsonb AS result
 `
 
 type RequestCataloguePromotionParams struct {
@@ -1004,6 +1163,7 @@ type RequestCataloguePromotionParams struct {
 	RequestID pgtype.UUID
 	VariantID int64
 	Consent   bool
+	Expected  int64
 }
 
 func (q *Queries) RequestCataloguePromotion(ctx context.Context, arg RequestCataloguePromotionParams) ([]byte, error) {
@@ -1013,6 +1173,7 @@ func (q *Queries) RequestCataloguePromotion(ctx context.Context, arg RequestCata
 		arg.RequestID,
 		arg.VariantID,
 		arg.Consent,
+		arg.Expected,
 	)
 	var result []byte
 	err := row.Scan(&result)
@@ -1187,6 +1348,36 @@ func (q *Queries) SaveOfferAllergens(ctx context.Context, arg SaveOfferAllergens
 	return result, err
 }
 
+const saveOfferPreparationNote = `-- name: SaveOfferPreparationNote :one
+SELECT catalog.save_offer_preparation_note($1::uuid,$2::bigint,$3::bigint,
+ $4::uuid,$5::bigint,$6::text,$7::boolean)::jsonb AS result
+`
+
+type SaveOfferPreparationNoteParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Target      int64
+	Key         pgtype.UUID
+	Expected    int64
+	Version     string
+	Enabled     bool
+}
+
+func (q *Queries) SaveOfferPreparationNote(ctx context.Context, arg SaveOfferPreparationNoteParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, saveOfferPreparationNote,
+		arg.Subject,
+		arg.TargetStore,
+		arg.Target,
+		arg.Key,
+		arg.Expected,
+		arg.Version,
+		arg.Enabled,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const searchPublicStoreCatalogue = `-- name: SearchPublicStoreCatalogue :one
 SELECT catalog.search_public_store_catalogue($1::bigint,$2::text)::jsonb AS catalogue
 `
@@ -1229,6 +1420,84 @@ func (q *Queries) SetBundlePublication(ctx context.Context, arg SetBundlePublica
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
+}
+
+const setOfferComplements = `-- name: SetOfferComplements :one
+SELECT catalog.set_offer_complements($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint,$5::bigint[])::bigint AS revision
+`
+
+type SetOfferComplementsParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Target      int64
+	Expected    int64
+	Choices     []int64
+}
+
+func (q *Queries) SetOfferComplements(ctx context.Context, arg SetOfferComplementsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, setOfferComplements,
+		arg.Subject,
+		arg.TargetStore,
+		arg.Target,
+		arg.Expected,
+		arg.Choices,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
+}
+
+const setOfferHours = `-- name: SetOfferHours :one
+SELECT catalog.set_offer_hours($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint,$5::jsonb)::bigint AS revision
+`
+
+type SetOfferHoursParams struct {
+	Subject  pgtype.UUID
+	StoreID  int64
+	ItemID   int64
+	Expected int64
+	Hours    []byte
+}
+
+func (q *Queries) SetOfferHours(ctx context.Context, arg SetOfferHoursParams) (int64, error) {
+	row := q.db.QueryRow(ctx, setOfferHours,
+		arg.Subject,
+		arg.StoreID,
+		arg.ItemID,
+		arg.Expected,
+		arg.Hours,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
+}
+
+const setOfferPurchaseLimit = `-- name: SetOfferPurchaseLimit :one
+SELECT catalog.set_offer_purchase_limit($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint,$5::integer)::bigint AS revision
+`
+
+type SetOfferPurchaseLimitParams struct {
+	Subject  pgtype.UUID
+	StoreID  int64
+	ItemID   int64
+	Expected int64
+	Maximum  pgtype.Int4
+}
+
+func (q *Queries) SetOfferPurchaseLimit(ctx context.Context, arg SetOfferPurchaseLimitParams) (int64, error) {
+	row := q.db.QueryRow(ctx, setOfferPurchaseLimit,
+		arg.Subject,
+		arg.StoreID,
+		arg.ItemID,
+		arg.Expected,
+		arg.Maximum,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
 }
 
 const setOperatorVariantImage = `-- name: SetOperatorVariantImage :one
@@ -1338,13 +1607,13 @@ func (q *Queries) StoreCatalogue(ctx context.Context, arg StoreCatalogueParams) 
 	return page, err
 }
 
-const submitCatalogueProposal = `-- name: SubmitCatalogueProposal :one
-SELECT catalog.submit_categorized_proposal($1::uuid,$2::bigint,$3::uuid,
+const submitCatalogueProposalContent = `-- name: SubmitCatalogueProposalContent :one
+SELECT catalog.submit_proposal_content($1::uuid,$2::bigint,$3::uuid,
  $4::text,$5::text,$6::text,$7::text,
- $8::jsonb,$9::text,$10::bigint)::jsonb AS result
+ $8::jsonb,$9::text,$10::bigint,$11::jsonb)::jsonb AS result
 `
 
-type SubmitCatalogueProposalParams struct {
+type SubmitCatalogueProposalContentParams struct {
 	Subject    pgtype.UUID
 	StoreID    int64
 	RequestID  pgtype.UUID
@@ -1355,10 +1624,11 @@ type SubmitCatalogueProposalParams struct {
 	Attributes []byte
 	Gtin       string
 	CategoryID int64
+	Content    []byte
 }
 
-func (q *Queries) SubmitCatalogueProposal(ctx context.Context, arg SubmitCatalogueProposalParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, submitCatalogueProposal,
+func (q *Queries) SubmitCatalogueProposalContent(ctx context.Context, arg SubmitCatalogueProposalContentParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, submitCatalogueProposalContent,
 		arg.Subject,
 		arg.StoreID,
 		arg.RequestID,
@@ -1369,6 +1639,7 @@ func (q *Queries) SubmitCatalogueProposal(ctx context.Context, arg SubmitCatalog
 		arg.Attributes,
 		arg.Gtin,
 		arg.CategoryID,
+		arg.Content,
 	)
 	var result []byte
 	err := row.Scan(&result)
@@ -1448,6 +1719,32 @@ func (q *Queries) UpdateCatalogItem(ctx context.Context, arg UpdateCatalogItemPa
 	var revision int64
 	err := row.Scan(&revision)
 	return revision, err
+}
+
+const updateProductContent = `-- name: UpdateProductContent :one
+SELECT catalog.update_product_content($1::uuid,$2::bigint,$3::bigint,
+ $4::bigint,$5::jsonb)::jsonb AS result
+`
+
+type UpdateProductContentParams struct {
+	Subject  pgtype.UUID
+	StoreID  pgtype.Int8
+	Product  int64
+	Expected int64
+	Content  []byte
+}
+
+func (q *Queries) UpdateProductContent(ctx context.Context, arg UpdateProductContentParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, updateProductContent,
+		arg.Subject,
+		arg.StoreID,
+		arg.Product,
+		arg.Expected,
+		arg.Content,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const updatePublicProduct = `-- name: UpdatePublicProduct :one

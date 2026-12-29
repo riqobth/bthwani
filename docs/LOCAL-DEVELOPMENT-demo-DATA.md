@@ -12,9 +12,55 @@ Keep local market scenario SQL in [`infra/dev/demo/`](../infra/dev/demo/). Name 
 
 Initialize a small, useful market in the daily local profile. Include published stores, offers, stock and authorized accounts sufficient to exercise the available Customer, Merchant, Captain and Operator journeys. Use configurable synthetic examples and add scenarios as needed. Exact names, prices and counts are development inputs.
 
+Use YER for the daily market's product prices and choose plausible fictional
+amounts for the Yemeni market. Store amounts in the currency's minor units.
+There is no requirement to vary prices by city. When developing a feature,
+correct unrealistic prices in the scenarios touched by that work and keep
+related totals and fees consistent. There is no need for a separate cleanup of
+all existing prices. Tests may retain small amounts chosen to exercise
+arithmetic or boundary cases.
+
 Use the owning domain operations for business changes, including publication, consent, inventory, orders and financial records. Use the local identity and payment providers. Keep orchestration in local development tooling. Applications read persisted data through their authorized contracts and allow normal authorized edits.
 
 Ordinary restarts preserve data, user edits, revoked consent and completed operations. Repeated initialization must not duplicate records or overwrite edits. Detect conflicts and expose partial failures with a safe retry path. The local profile records successful initialization. Later starts leave the market alone, even when the seed source changes. A scoped reset recreates it from the current source. Additional scenarios are explicit and bounded. Automated market activity is optional and must not alter the daily market unexpectedly.
+
+The fresh market publishes a synthetic manager invitation policy with a one-hour
+invitation limit and a one-day access limit. An owner creates a private
+invitation code for the recipient and can revoke access.
+Use `./dev live up all --staff-policy-demo` to initialize the policy in an
+existing market without overwriting a later Operator decision. Market replay
+preserves subsequent policy versions and staff decisions.
+
+The fresh daily market includes a measured offer and an active seven-day
+synthetic campaign in the bakery Store for the newest and discounted collections.
+The bakery Store inquiry includes a synthetic product photo and a recorded video reply.
+The Customer has one pending in-app basket reminder and one unread delivered
+reminder for a bakery offer. The delivered example uses a synthetic clock
+adjustment and the normal consent and reconciliation operations. Reminder
+history and cancellation remain editable during ordinary use.
+The fresh market also publishes explicit Store cancellation choices and
+creates one pending unpaid Store Order for Customer cancellation and Merchant
+rejection. The order captures that policy. Replay preserves later decisions
+and Operator policy edits. The second Store has two published pickup branches
+with different stock balances for reviewing a new pickup order. Branch edits
+remain intact on replay. The bakery also has a paid, accepted Store Order
+with a pending whole-line removal proposal. The Customer can review the
+revised total and approve or reject it. Replay preserves that decision and
+the corresponding financial and stock records.
+The fresh market publishes permission for optional Store delivery thresholds
+and configures fictional YER minimum and free-delivery thresholds for the bakery.
+Customer checkout displays these thresholds and checks the minimum after discounts.
+The order retains the reviewed versions and eligibility. The synthetic delivery
+area has an explicit zero base fee. A positive fee blocks new delivery until
+funding is integrated. These settings do not
+activate delivery fees or identify a funding party.
+Market replay preserves later Store settings and platform publications.
+The bakery also has a pending synthetic platform-funded threshold-exemption
+proposal in Finance. The Store owner can consent and the Operator can activate
+its agreement evidence. This does not activate fees or financial postings.
+Reset the owned profile to recreate these initial attachments.
+An existing profile retains its edits and campaign dates. An explicit development
+profile reset recreates the example.
 
 ## Development alongside product changes
 
@@ -65,3 +111,196 @@ Use `./dev live up all --profile tip-test --tip-demo` in a fresh isolated profil
 Run `python3 -B infra/dev/verify-market.py` to verify initialization and replay in a disposable PostgreSQL container. This check uses synthetic identities without starting the application or identity provider. Verify affected browser journeys separately.
 
 Use `./dev live up all --profile fare-test --fare-demo` to prepare a requested synthetic ride. The Captain submits an offer in ride history and the Customer selects it or explicitly enables a ceiling for new offers. Replaying the scenario preserves the existing request.
+
+
+The daily synthetic bakery enables preparation notes for its first fixed offer
+and its measured date offer. Other offers remain disabled. The Merchant can
+review the current identity and change permission, and the Customer can enter
+an optional note during checkout. Market replay preserves later permission
+changes. Use a scoped reset to restore the initial example.
+
+The synthetic market includes «ورشة التواصل التجريبية», a published
+contact-only profile with explicitly published fictional business numbers.
+Its marketplace consent and contact settings can be changed in Store settings.
+Market replay preserves those changes. New orders are blocked while contact-only
+mode is enabled, and existing order history remains available.
+
+The synthetic bakery starts with a 25-minute preparation estimate. New orders
+capture the configured version, and market replay preserves subsequent edits.
+Existing orders without a captured estimate remain without one.
+
+The daily bakery remains open by default. The explicit
+[Store order intake scenario](../infra/dev/demo/store-order-intake.sql) accepts
+the synthetic Operator subject in place of `@operator` and suspends the bakery
+once through the owning operation. Replay preserves later Operator decisions.
+The isolated market verification exercises suspension, public availability,
+restoration and replay. Existing orders remain available for authorized work.
+
+Use `./dev live up all --order-safety-demo` with the synthetic market to prepare
+a paid order held for safety review. The [scenario](../infra/dev/demo/order-safety.sql)
+creates the order through Checkout and Finance, then records the Operator hold
+and Support escalation. Replaying preserves later reviews, releases and order
+changes. Reset the local profile to recreate the initial scenario.
+
+The [browser verification](../tools/verify-order-safety-browser.cjs) resolves and
+releases the selected synthetic order. Run it against a fresh scenario with
+`ORDER_ID`, `BTHWANI_SYNTHETIC_STATE` and `BTHWANI_AXE_PATH` set to the order
+number, local profile state directory and local axe script respectively.
+Set `BTHWANI_PLAYWRIGHT_MODULE` when Playwright is installed outside the
+default local tool directory. The optional `BTHWANI_PORT` selects the local
+gateway port. The [local load test](../infra/performance/synthetic-order-safety.js)
+accepts a synthetic session cookie and authorized order IDs. Keep the cookie
+in the local environment and remove it after the run.
+
+Use `./dev live up all --profile custody-test --custody-return-demo` in a
+fresh isolated profile to prepare a synthetic delivery held for safety after
+Captain pickup. The Captain can request return and the Store owner can confirm
+receipt. The hold remains for Support and financial review. The
+[scenario](../infra/dev/demo/custody-return.sql) preserves subsequent decisions
+on replay. A conflicting active assignment or changed shift can require a
+fresh isolated profile.
+
+The [custody browser verification](../tools/verify-custody-return-browser.cjs)
+uses the same environment variables as the safety browser verification above.
+It requests and confirms the return, including lost-response recovery. Start
+with a fresh isolated profile to repeat the complete journey.
+
+Use `./dev live up all --profile cod-test --cod-discrepancy-demo` in a
+fresh isolated profile to prepare two delivered cash orders for the Captain.
+The Captain can confirm the expected amount or record the actual net cash for
+Support and Finance review. The scenario uses a separate synthetic Store,
+funds Captain coverage through a completed delivery and tip, and preserves
+subsequent collections and reports on replay. Reset the isolated profile to
+repeat the journey. A changed shift or disabled synthetic pay authority can
+require a fresh profile.
+
+The [COD browser verification](../tools/verify-cod-discrepancy-browser.cjs)
+uses the local browser tools and synthetic state described above. It checks
+exact collection, a discrepancy, a lost response, recovery after reload,
+operator readback, Arabic layout and automated accessibility.
+
+Use `./dev live up all --profile tracking-test --delivery-tracking-demo` in
+an isolated profile to prepare an authorized synthetic Store delivery. The
+Customer can create, replace, share and revoke its status link from the order
+receipt. The recipient sees the delivery stage and expiry only. Replay preserves
+the order and any subsequent sharing or custody decisions. Reset the isolated
+profile to recreate the initial scenario.
+
+### Lot expiry notifications
+
+Start with `./dev live up merchant --lot-expiry-demo` to record a synthetic measured lot expiring in three days. The Merchant opts into a window in Store notifications. Replays preserve the receipt and subsequent edits. The alert does not change stock.
+
+Start with `./dev live up merchant --unsafe-lot-demo` to prepare the synthetic
+`UNSAFE-DEMO` lot in the bakery. Open its stock details and review the recorded
+lots to confirm a sale stop. Replaying the scenario preserves the receipt and
+any stop already recorded. Reset the local profile to repeat the initial journey.
+
+Start with `./dev live up merchant --stock-advice-demo` to prepare a confirmed
+internal transfer for the first fixed-unit bakery offer. Replaying preserves
+receipts, losses and branch edits. Open stock details to review the advice.
+The estimate remains unavailable until a complete observation day exists.
+
+Start with `./dev live up merchant operator --private-image-demo` to prepare
+private and public products for direct image upload. Replaying preserves their
+image and offer edits.
+
+The transfer discrepancy recovery browser check uses the same synthetic
+`--stock-advice-demo` shipment. It records and rejects an excess discrepancy,
+interrupts successful responses, and replays the original requests after a
+reload. Each run retains a separate synthetic audit record. Approved stock
+effects and concurrent review are covered by the isolated database verification.
+
+Start with `./dev live up customer merchant operator --offer-alert-demo` to
+prepare a dedicated synthetic Offer for price-drop and restock alerts. Replay
+preserves the Offer's current edits. The browser verification requires the
+explicit development database container in `BTHWANI_DEMO_DB_CONTAINER` and
+the synthetic state and axe paths. It changes the dedicated Offer through
+authorized Catalogue and Inventory commands, then restores its original
+price and quantity. It stops if the starting values differ from the fixture.
+
+Start with `./dev live up customer merchant operator --comparison-demo` to
+prepare two fixed and one measured synthetic Offers with distinct Catalogue
+attributes. Replay preserves later edits. The comparison browser check uses
+marketplace product search and does not change prices or stock.
+
+Start with `./dev live up customer merchant operator --bilingual-demo` for
+synthetic bilingual fixed and measured Offers and a private product. The
+scenario reuses comparison Offers and restores its designated text on replay.
+The browser check verifies English search, customer details, Merchant and
+Operator editing, lost-response recovery, Arabic layout and accessibility.
+
+### Catalogue import recovery
+
+Run `./dev live up merchant --import-demo` to prepare three synthetic
+Catalogue identities. The third has an existing Store Offer. Use a CSV or
+XLSX with the displayed titles and explicit unit, currency, price and stock.
+The scenario uses stable identities and preserves ordinary edits on replay.
+Reset the development profile before repeating a creation scenario from
+scratch. The import browser verification also exercises partial progress and
+a concurrent creation, then reviews only the remaining rows.
+
+### Store intake readiness
+
+Run `./dev live up merchant operator --readiness-demo` to prepare the
+synthetic bakery in contact-only mode. The initial setup preserves subsequent
+business-contact edits on replay. Review publication, marketplace consent,
+order readiness and Operator suspension independently. Reset the development
+profile to repeat the initial scenario from scratch.
+
+### Published Store location review
+
+Run `./dev live up merchant operator --location-review-demo` to prepare a
+synthetic published bakery location and a pending change. Review it in Operator
+Store Management with a reason. The Merchant can withdraw the public point
+and any pending proposal immediately. A later point requires Operator approval.
+Replaying setup preserves subsequent edits and decisions. Reset the development
+profile to repeat the initial scenario.
+
+### Store search readiness
+
+Run `./dev live up merchant --store-search-demo` to publish a synthetic bilingual
+About page for the bakery if it has no previous About decision. The Merchant
+overview shows the current search metadata, language coverage, published images
+and indexing preference, with links to their settings. Replaying setup preserves
+subsequent edits and withdrawals. Reset the development profile to repeat the
+initial scenario.
+
+### Store staff invitations
+
+Run `./dev live up all --staff-policy-demo` to initialize the synthetic
+staff policy if none exists. Ordinary restarts preserve subsequent policy
+changes and invitations. The owner issues a private, single-use code and the
+recipient signs in, reviews the Store and role, and accepts explicitly.
+
+The browser verification in `tools/verify-store-staff-browser.cjs` can use
+`BTHWANI_VERIFY_FRESH_STAFF=1` to register a new synthetic identity after
+issuance. It revokes the test grant and restores policy and preparation
+values. The new synthetic identity and audit history remain in the local
+profile. Reset the profile to remove them when needed.
+
+### Checkout schedule boundaries
+
+Use the synthetic market's Store settings and Offer ordering hours to configure
+independent schedules. Platform city hours are managed in Operator geography.
+The isolated database verification includes Store, Offer, coverage and platform
+policy cases. Run `BTHWANI_VERIFY_SCHEDULE_BOUNDARY=1 python3 -B tools/verify-database.py`
+to also verify checkout across a real minute boundary. This optional check can
+wait up to one minute and uses a disposable database.
+
+### Store ownership transfer
+
+Run `./dev live up merchant operator --store-ownership-demo` to prepare a
+second active synthetic Merchant for the bakery transfer. The Operator Store
+Management transfer form accepts the new Merchant ID and verification,
+consent and obligations-review references. The second Merchant is the
+synthetic Customer (person 7101); find its Merchant ID in Operator Merchant
+management. The same synthetic identity can sign in to Merchant. Replaying
+setup preserves admission decisions, ownership and transfer receipts. Reset
+the development profile to repeat the original transfer.
+
+### Merchant financial agreement
+
+Run `./dev live up merchant --merchant-agreement-demo` to add a synthetic
+agreement awaiting the bakery owner's consent. Open Finance in Merchant.
+Replaying setup preserves the recorded consent. Reset the profile to repeat
+the initial consent journey. The example cannot activate real financial terms.

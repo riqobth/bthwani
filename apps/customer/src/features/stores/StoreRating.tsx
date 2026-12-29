@@ -25,44 +25,46 @@ export function StoreRatingSummary({client,id,compact=false}:{client:Client;id:n
 }
 
 export function OrderStoreRatingPanel({client,session,id}:{client:Client;session:Session;id:number}){
- const [score,setScore]=useState<number|null>();
- const [selected,setSelected]=useState<number>();
+ const [rating,setRating]=useState<Awaited<ReturnType<Client['orderStoreRating']>>>();
+ const [selected,setSelected]=useState<number>(),[editing,setEditing]=useState(false);
  const [confirm,setConfirm]=useState(false);
- const [uncertain,setUncertain]=useState(false);
- const [error,setError]=useState('');
- const [version,setVersion]=useState(0);
- const [busy,setBusy]=useState(false);
+ const [command,setCommand]=useState<{score:number;revision?:string}>();
+ const [error,setError]=useState(''),[version,setVersion]=useState(0),[busy,setBusy]=useState(false);
  const writing=useRef(false);
  useEffect(()=>{
-  void version;let live=true;setScore(undefined);
-  void client.orderStoreRating(session,id).then(r=>{if(live)setScore(r.score)}).catch(()=>{
-   if(live){setScore(undefined);setError('تعذّر تحميل تقييم الطلب.')}
+  void version;let live=true;setRating(undefined);
+  void client.orderStoreRating(session,id).then(r=>{if(live)setRating(r)}).catch(()=>{
+   if(live)setError('تعذّر تحميل تقييم الطلب.')
   });
   return ()=>{live=false};
  },[client,session,id,version]);
  async function submit(){
-  if(writing.current||selected===undefined)return;
-  writing.current=true;setBusy(true);setError('');
+  const intent=command??(selected===undefined?undefined:{score:selected,revision:rating?.revision??undefined});
+  if(writing.current||!intent)return;
+  writing.current=true;setBusy(true);setCommand(intent);setError('');
   try{
-   const result=await client.orderStoreRating(session,id,selected);
-   setScore(result.score);setConfirm(false);setUncertain(false);
+   const result=await client.orderStoreRating(session,id,intent.score,intent.revision);
+   setRating(result);setConfirm(false);setEditing(false);setCommand(undefined);setSelected(undefined);
   }catch(e){
    if(isDefiniteWriteRejection(e)){
-    setUncertain(false);setConfirm(false);setError('تعذّر حفظ التقييم. حدّث بيانات الطلب.');setVersion(v=>v+1);
-   }else{setUncertain(true);setError('لم يتأكد الحفظ. أعد محاولة التقييم نفسه.')}
+    setCommand(undefined);setConfirm(false);setEditing(false);
+    setError('تعذّر حفظ التقييم. حدّث بيانات الطلب.');setVersion(v=>v+1);
+   }else setError('لم يتأكد الحفظ. أعد محاولة التقييم نفسه.');
   }finally{writing.current=false;setBusy(false)}
  }
  return <Card gap="sm">
   <Body emphasis="strong">تقييم المتجر</Body>
   {error?<Banner tone="warning" role="alert">{error}</Banner>:null}
-  {score===undefined?<Button variant="ghost" onPress={()=>setVersion(v=>v+1)}>إعادة قراءة التقييم</Button>:
-   score!==null?<Badge tone="success">{`تقييمك المسجّل ${score} من 5`}</Badge>:
-   confirm?<><Banner tone="info">{`سيُنشر تقييم ${selected} من 5 ضمن متوسط المتجر. لا يمكن تغييره بعد الحفظ.`}</Banner>
-    <Button disabled={busy} onPress={()=>void submit()}>{uncertain?'إعادة محاولة التقييم':'تأكيد التقييم'}</Button>
-    {!uncertain?<Button variant="ghost" disabled={busy} onPress={()=>setConfirm(false)}>رجوع</Button>:null}</>:
+  {!rating?<Button variant="ghost" onPress={()=>{setError('');setVersion(v=>v+1)}}>إعادة قراءة التقييم</Button>:
+   confirm||command?<><Banner tone="info">{'التقييم المختار '+(command?.score??selected)+' من 5.'}{rating.score!==null?' تبقى النسخة المنشورة من المراجعة حتى اعتماد التعديل.':''}</Banner>
+    <Button disabled={busy} onPress={()=>void submit()}>{command?'إعادة محاولة التقييم':'تأكيد التقييم'}</Button>
+    {!command?<Button variant="ghost" disabled={busy} onPress={()=>setConfirm(false)}>رجوع</Button>:null}</>:
+   rating.score!==null&&!editing?<><Badge tone="success">{'تقييمك المسجّل '+rating.score+' من 5'}</Badge>
+    <Button variant="ghost" onPress={()=>{setSelected(rating.score??undefined);setEditing(true);setError('')}}>تعديل التقييم</Button></>:
    <><Body>اختر تقييمًا من 1 إلى 5.</Body>
     <Stack gap="xs">{[1,2,3,4,5].map(n=><Button key={n} selected={selected===n} variant={selected===n?'primary':'secondary'} onPress={()=>setSelected(n)}>{n} من 5</Button>)}</Stack>
-    <Button disabled={selected===undefined||busy} onPress={()=>setConfirm(true)}>مراجعة التقييم</Button></>}
-  {score!==undefined&&score!==null?<CustomerReviewPanel client={client} session={session} id={id}/>:null}
+    <Button disabled={selected===undefined||selected===rating.score||busy} onPress={()=>setConfirm(true)}>مراجعة التقييم</Button>
+    {editing?<Button variant="ghost" onPress={()=>{setEditing(false);setSelected(undefined)}}>إلغاء التعديل</Button>:null}</>}
+  {rating?.score!=null&&!editing?<CustomerReviewPanel key={id+':'+rating.revision} client={client} session={session} id={id}/>:null}
  </Card>;
 }

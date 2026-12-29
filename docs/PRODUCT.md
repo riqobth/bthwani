@@ -345,6 +345,22 @@ restock alert remains available through the shared notification capability.
 
 ### Checkout and orders
 
+For Store Orders, organize the primary Customer journey around checkout review
+and the current order view. Checkout presents the selected fulfillment method,
+eligible address or pickup location, items, applicable discounts, fees, payment
+allocation and final total before confirmation. Reuse authorized saved context
+and reveal optional controls when needed. Each Store retains its own order and
+result when checkout includes multiple Stores.
+
+The order view can bring together the recorded preparation and delivery stages,
+payment status, order conversation, support and eligible post-completion
+reviews. Show the next available action for the actual state. Present location
+and arrival estimates only when authorized, current source data supports them.
+Explain unavailable or stale tracking and preserve access to recovery. Keep
+product, Store and delivery reviews distinct and optional. Additional screens or
+dialogs may support address management, payment challenges, pickup and support
+when those journeys require them. The number of screens is a design choice.
+
 Apply the delivery minimum and any free-delivery threshold to each Store
 Order's goods subtotal after eligible product and order discounts, before
 delivery fees. Show the applicable condition before confirmation and recalculate
@@ -374,10 +390,9 @@ If the Customer changes the delivery address before Store acceptance to a zone
 with a different delivery fee, recalculate the fee and obtain the payer's
 explicit confirmation of the revised total before updating the order.
 
-An authorized Merchant may opt into automatic order acceptance in Store
-settings where platform policy permits it. Check the same eligibility and
-payment conditions as manual acceptance. If a Store does not respond, notify
-it and escalate after the configured period. Apply cancellation and refunds
+An authorized Merchant accepts Store orders manually after eligibility and
+payment checks. Store orders have no automatic acceptance setting. If a Store
+does not respond, notify it and escalate after the configured period. Apply cancellation and refunds
 under the captured order policy without an automatic fee.
 
 After acceptance, a Merchant may propose removing an unavailable item before
@@ -893,7 +908,7 @@ to fulfill or support a specific order.
 
 - An authorized Merchant may grant a support worker temporary read-only access to specified Store information for a support case. Show scope and expiry, allow revocation and record access.
 
-Provide one conversation capability and a Merchant inbox. Customers can open a Store conversation from the Store or a product, with the product attached as context. Order conversations retain their order-specific participants and permissions, including any authorized delivery participant. The inbox shows context and routes to the correct conversation without exposing private Store inquiries to delivery participants. External WhatsApp inbox integration remains optional for later qualification.
+Provide one conversation capability and a Merchant inbox. Reuse message mechanisms where semantics match while retaining Commerce, Support and Notifications ownership. See the [communication and intelligence specification](COMMUNICATION-INTELLIGENCE-SPEC.ar.md) for coordinated acceptance. Customers can open a Store conversation from the Store or a product, with the product attached as context. Order conversations retain their order-specific participants and permissions, including any authorized delivery participant. The inbox shows context and routes to the correct conversation without exposing private Store inquiries to delivery participants. External WhatsApp inbox integration remains optional for later qualification. Authorized participants can exchange text, images, recorded audio, recorded video and documents in the conversation. Apply attachment limits and access checks, and provide clear upload and failure states. Live video and voice calls between participants are outside the initial scope.
 
 Provide a lost-item support entry from passenger trip history. Route it through
 the existing support process with the trip reference and protect personal
@@ -960,8 +975,14 @@ loyalty capabilities for eligible rewards. Defer a separate sale-commission
 affiliate program. The future FieldMarketer role remains independently deferred.
 Measure campaigns within BTHWANI using scoped data. External advertising trackers
 require separate privacy and integration qualification and are off by default.
-Manage approved integrations through Operator developer administration. No
-separate Merchant app marketplace is planned.
+Manage approved integrations through Operator developer administration. Keep
+the experience focused on granting scoped access, viewing delivery status and
+revoking or replacing credentials. Use the existing domain APIs and event
+delivery capabilities. Verify one complete synthetic consumer journey,
+including denied access, credential lifecycle, signed webhook delivery,
+bounded retries and recovery without duplicate effects. External access and
+production activation require separate authorization. A separate Merchant
+app marketplace or public developer portal is outside the initial scope.
 
 Customers may opt in to alerts for new offers from a specific Store. Use the
 shared notification preferences, respect frequency limits and allow immediate
@@ -1022,7 +1043,13 @@ Operator marketing groups campaigns, visibility and results. Merchants share pub
 
 ## Optional assistance and operational controls
 
+Use one reusable conversational integration for Customer, Merchant and Operator, with isolated sessions and permissions. The server derives the active role, Store and grants from the authenticated session and retrieves only task-relevant authorized facts. Users should not need to repeat available context. The owning domains validate every tool action and return current results. A single model is preferred when measured task quality and cost support it.
+
 Customer discovery and budgeted baskets, Merchant catalogue matching and stock reporting, and Operator factual analysis are candidates for role-scoped conversational assistance when admitted and enabled. Captain receives direct task guidance without a conversational assistant. Native search, validation, recommendations and operational explanations remain usable without a model. Assistance must show authoritative results, distinguish suggestions from committed actions, and preserve a manual path. Progress reflects real tool events. Allow cancellation without implying reversal of an already committed action.
+
+Keep the same assistant session available across authorized pages within the active account, role and Store. Show answers, cards and drafts in chat by default. Open the existing page when requested or when a specialized editor is needed. Offer a compact in-page panel and a full conversation view suited to screen size. The user can close the panel and resume the task. Do not navigate for ordinary questions. Use the current selected resource for phrases such as “this order”, and ask when it is ambiguous. Preserve unsaved edits and prevent stale private results after scope changes. Confirm consequential actions through the same owner operation used by the page, with visible outcomes and safe recovery.
+
+The optional assistant supports text and image input and user-initiated microphone input with spoken replies and visible text. Show the recording state, allow stopping or interrupting playback, and let the user review uncertain transcriptions before consequential actions. Deliver responses progressively where useful and measured. Continuous full-duplex voice, background listening and live camera streaming are outside the initial scope. Qualify speech quality, latency and cost before enabling voice.
 
 For admitted media or voice, request purpose-specific permission and provide visible recording state and an immediate stop. Background listening is off by default and requires separate justification and approval. Match extracted information to current authorized records, expose uncertainty and require review. Images cannot prove product authenticity, food safety or payment.
 

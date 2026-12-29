@@ -5,6 +5,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import re
+import runpy
 import secrets
 import subprocess
 import sys
@@ -16,6 +17,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "infra/dev"))
 from sql_sources import check_definition_ownership, check_function_privileges, check_trigger_ownership, check_write_ownership
+from docker_tests import disposable_postgres
 
 MIGRATIONS = ROOT / "backend/database/migrations"
 IMAGE = "postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
@@ -32,6 +34,21 @@ def run(args, **kwargs):
         raise RuntimeError(f"{args[0]} failed ({error.returncode}): {detail}") from None
 
 
+def staff_store_orders_fixture():
+    # Exercise the exact sqlc read query for list, detail and direct lookup.
+    source = (ROOT / "backend/internal/modules/commerce/internal/queries/query.sql").read_text()
+    query = source.split("-- name: ReadStoreOrders :many", 1)[1].split("-- name: TransitionStoreOrder", 1)[0].strip().rstrip(";")
+    parameters = {
+        "provider_subject": "$1", "store_id": "$2", "order_id": "$3", "page_state": "$4",
+        "before_id": "NULL", "include_review": "true", "include_returns": "true",
+    }
+    query = re.sub(r"sqlc\.(?:n?arg)\((\w+)\)", lambda match: parameters[match[1]], query)
+    projection = ("CREATE FUNCTION pg_temp.staff_order_projection(uuid,bigint,bigint,text) RETURNS SETOF jsonb "
+                  "LANGUAGE sql VOLATILE AS $projection$ SELECT to_jsonb(r) FROM (" + query +
+                  ") r; $projection$;\n")
+    return projection + (ROOT / "backend/internal/modules/commerce/testdata/staff_store_orders_verify.sql").read_text()
+
+
 def main():
     versions = [int(p.name.split("_", 1)[0]) for p in sorted(MIGRATIONS.glob("*.sql"))]
     if not versions or versions != list(range(1, len(versions) + 1)):
@@ -45,15 +62,7 @@ def main():
         executor = str(Path(temporary) / "migrate")
         run(["go", "build", "-mod=readonly", "-o", executor, "."], cwd=ROOT / "tools/locked-migrate")
         password = secrets.token_hex(24)
-        name = "bthwani-db-check-" + uuid.uuid4().hex
-        container = None
-        try:
-            container = run([
-                "docker", "run", "--detach", "--rm", "--name", name,
-                "--tmpfs", "/var/lib/postgresql", "--publish", "127.0.0.1::5432",
-                "--env", "POSTGRES_DB=stores", "--env", "POSTGRES_PASSWORD=" + password, IMAGE,
-            ], capture_output=True, text=True).stdout.strip()
-
+        with disposable_postgres(IMAGE, password, "db-check") as container:
             def sql(statement, database="stores"):
                 return run(["docker", "exec", "-i", container, "psql", "-X", "-qAt",
                             "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", database],
@@ -180,6 +189,16 @@ def main():
                SELECT n,990000,'unit',100,'USD',10,false FROM generate_series(990001,990002) n;
               COMMIT;""")
             migrate(expected=len(versions)-291)
+            runpy.run_path(str(ROOT / "tools/verify-order-cancellation-races.py"))["verify"](sql, "stores")
+            runpy.run_path(str(ROOT / "tools/verify-order-item-removal-races.py"))["verify"](sql, "stores")
+            runpy.run_path(str(ROOT / "tools/verify-preparation-note-races.py"))["verify"](sql, "stores")
+            runpy.run_path(str(ROOT / "tools/verify-delivery-threshold-races.py"))["verify"](sql, "stores")
+            runpy.run_path(str(ROOT / "tools/verify-delivery-funding-races.py"))["verify"](sql, "stores")
+            runpy.run_path(str(ROOT / "tools/verify-store-business-contact-races.py"))["verify"](sql, "stores")
+            runpy.run_path(str(ROOT / "tools/verify-store-preparation-estimate-races.py"))["verify"](sql, "stores")
+            runpy.run_path(str(ROOT / "tools/verify-store-suspension-races.py"))["verify"](sql, "stores")
+            runpy.run_path(str(ROOT / "tools/verify-delivery-tracking-races.py"))["verify"](sql, "stores")
+            runpy.run_path(str(ROOT / "tools/verify-order-safety-races.py"))["verify"](sql, "stores")
             if sql("SELECT count(*) FROM catalog.offer_publications WHERE item_id=990001;") != "0" or sql(
                 "SELECT first_public_at IS NULL FROM catalog.offer_publications WHERE item_id=990002;") != "t":
                 raise RuntimeError("Publication migration misclassified historical Offers")
@@ -187,6 +206,7 @@ def main():
               DELETE FROM catalog.offer_publications WHERE item_id IN (990001,990002);
               DELETE FROM catalog.offer_creation_receipts WHERE offer_id IN (990001,990002);
               DELETE FROM catalog.store_items WHERE id IN (990001,990002);
+              DELETE FROM identity.staff_store_epochs WHERE store_id=990000;
               DELETE FROM merchants.stores WHERE id=990000; COMMIT;""")
             checked_routines = validate_routines()
             if not fingerprint().startswith("0:") or sql("SELECT count(*) FROM catalog.product_category_terms;") != "0":
@@ -199,24 +219,24 @@ def main():
             sql((ROOT / "backend/internal/modules/identity/testdata/store_staff_grants_verify.sql").read_text())
             grant_barrier = Barrier(2)
 
-            def compete_for_staff_grant(revoke):
+            def compete_for_staff_invitation(revoke):
                 grant_barrier.wait(timeout=15)
-                subject = "00000000-0000-4000-8000-000000908001"
-                command = (f"identity.revoke_store_staff('{subject}',908001,908002,4)" if revoke else
-                           f"identity.grant_store_staff('{subject}',908001,908002,'catalog',4)")
-                try:
-                    return sql(f"SET ROLE scope_runtime; SELECT {command}->>'revision';")
-                except RuntimeError as error:
-                    if "staff grant revision conflict" not in str(error):
-                        raise
-                    return "conflict"
+                owner = "00000000-0000-4000-8000-000000908001"
+                recipient = "00000000-0000-4000-8000-000000908003"
+                invitation = "00000000-0000-4000-8000-000000908013"
+                command = (f"identity.staff_request('{owner}','revoke',908001,'{invitation}',"
+                           "jsonb_build_object('requestId',gen_random_uuid(),'expectedRevision',1))" if revoke else
+                           f"identity.staff_request('{recipient}','claim',NULL,NULL,"
+                           "jsonb_build_object('requestId',gen_random_uuid(),'tokenHash',repeat('aa',32),"
+                           "'expectedRevision',1,'accept',true))")
+                return sql("SET ROLE scope_runtime; SELECT CASE WHEN jsonb_typeof(result)='object' "
+                           "THEN result->>'status' ELSE result::text END FROM "
+                           f"(SELECT {command} AS result) q;")
 
             with ThreadPoolExecutor(max_workers=2) as pool:
-                grants = list(pool.map(compete_for_staff_grant, (False, True)))
-            if sorted(grants) != ["5", "conflict"] or sql(
-                "SELECT revision FROM identity.store_staff_grants WHERE store_id=908001 AND person_id=908002;"
-            ) != "5":
-                raise RuntimeError("Concurrent staff grant changes did not enforce the revision")
+                grants = list(pool.map(compete_for_staff_invitation, (False, True)))
+            if "409" not in grants or len(set(grants) & {"accepted", "revoked"}) != 1:
+                raise RuntimeError("Concurrent staff invitation decisions did not serialize")
             before = fingerprint()
             sql((FINANCE_TESTS / "return_evidence_seed.sql").read_text())
             snapshots = ("SELECT jsonb_agg(finance.return_evidence_snapshot(id,id) ORDER BY id) "
@@ -369,7 +389,7 @@ def main():
                    "AND reference_id=900104;", "refund_check") != "1":
                 raise RuntimeError("Concurrent retries produced duplicate postings")
 
-            # Exercise the real coupon lock and cancellation trigger in the isolated database.
+            # Exercise coupon locking and explicit financial cancellation release in the isolated database.
             sql((ROOT / "backend/internal/modules/promotions/testdata/coupon_seed.sql").read_text(), "refund_check")
             redeem = """
                 CREATE FUNCTION pg_temp.try_redeem(target bigint) RETURNS text LANGUAGE plpgsql AS $$
@@ -400,6 +420,10 @@ def main():
             if snapshot != "merchant:400:50:350:350":
                 raise RuntimeError("Coupon funding or payable snapshot mismatch")
             sql(f"UPDATE commerce.orders SET status='cancelled' WHERE id={winner};", "refund_check")
+            if sql("SELECT redeemed_count FROM promotions.coupons WHERE id=901001;", "refund_check") != "1":
+                raise RuntimeError("A raw status change restored coupon funding")
+            if sql(f"SELECT promotions.release_order_coupon({winner});", "refund_check") != "t":
+                raise RuntimeError("Explicit coupon release failed")
             if sql(f"SELECT promotions.release_order_coupon({winner});", "refund_check") != "f":
                 raise RuntimeError("Coupon release was not idempotent")
             if sql("SELECT redeemed_count FROM promotions.coupons WHERE id=901001;", "refund_check") != "0":
@@ -409,8 +433,29 @@ def main():
                 raise RuntimeError("Expired coupon was redeemed")
 
             sql((ROOT / "backend/internal/modules/commerce/testdata/checkout_saleable_verify.sql").read_text(), "refund_check")
+            sql(staff_store_orders_fixture(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/order_cancellation_policy_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/merchants/testdata/store_delivery_threshold_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/merchants/testdata/store_business_contact_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/merchants/testdata/store_preparation_estimate_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/order_cancellation_commands_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/order_item_removal_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/finance/testdata/order_cancellation_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/order_item_projection_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/inventory/testdata/order_item_removal_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/finance/testdata/order_item_removal_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/finance/testdata/effective_item_refund_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/promotions/testdata/order_item_removal_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/delivery_tracking_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/order_attention_verify.sql").read_text(), "refund_check")
+            attention_fixture = (ROOT / "backend/internal/modules/notifications/testdata/order_attention_verify.sql").read_text()
+            sql(attention_fixture, "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/checkout_campaign_source_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/merchants/testdata/store_visibility_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/catalog/testdata/staff_operational_offers_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/catalog/testdata/offer_purchase_limit_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/catalog/testdata/offer_hours_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/catalog/testdata/offer_complements_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/public_store_offers_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/discovery/testdata/shopping_lists_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/notifications/testdata/offer_alerts_verify.sql").read_text(), "refund_check")
@@ -418,11 +463,407 @@ def main():
             sql((ROOT / "backend/internal/modules/notifications/testdata/store_offer_marketing_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/content/testdata/store_pages_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/store_policy_snapshot_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/manual_acceptance_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/order_store_identity_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/store_inquiries_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/store_conversations_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/store_inquiry_attachments_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/conversation_visuals_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/notifications/testdata/inquiry_history_verify.sql").read_text(), "refund_check")
+            # Independent runtime connections publish the first policy and replay its receipt.
+            # The fixture prefix creates only synthetic identities and orders in this clone.
+            sql("CREATE DATABASE order_attention_race TEMPLATE refund_check;")
+            sql(attention_fixture.split("DO $test$", 1)[0] + "COMMIT;", "order_attention_race")
+            attention_operator = "'00000000-0000-4000-8000-000000998704'"
+            attention_merchant = "'00000000-0000-4000-8000-000000998702'"
+
+            def attention_race(statements):
+                gate = Barrier(len(statements))
+
+                def execute(statement):
+                    gate.wait(timeout=15)
+                    return sql("SET ROLE scope_runtime; " + statement, "order_attention_race")
+
+                with ThreadPoolExecutor(max_workers=len(statements)) as pool:
+                    return list(pool.map(execute, statements))
+
+            publish = (f"SELECT commerce.publish_order_attention_policy({attention_operator},"
+                       "'00000000-0000-4000-8000-000000998711',0,60,120,180);")
+            published = [json.loads(r) for r in attention_race([publish] * 4)]
+            if any(p != published[0] for p in published):
+                raise RuntimeError("Concurrent initial attention publication did not replay")
+            version = published[0]["version"]
+            competing = [
+                f"SELECT commerce.publish_order_attention_policy({attention_operator},"
+                f"'00000000-0000-4000-8000-00000099871{i}',{version},60,120,180);"
+                for i in (2, 3)
+            ]
+            outcomes = attention_race(competing)
+            if outcomes.count("409") != 1 or sum(r.startswith("{") for r in outcomes) != 1:
+                raise RuntimeError(f"Concurrent attention policy CAS failed: {outcomes}")
+
+            # Prepare due events using the captured policy, then race worker retries.
+            sql(f"""
+              INSERT INTO commerce.order_attention(order_id,policy_version,eligible_at,pickup_ready_at,eligibility_generation) VALUES
+               (998720,{version},clock_timestamp()-interval '10 minutes',NULL,1),
+               (998721,{version},NULL,clock_timestamp()-interval '10 minutes',0);
+              INSERT INTO commerce.order_attention_events(order_id,policy_version,kind,due_at)
+               VALUES(998721,{version},'pickup_ready',clock_timestamp()-interval '9 minutes');
+              SELECT commerce.evaluate_order_attention(998720);
+              SELECT commerce.evaluate_order_attention(998721);
+            """, "order_attention_race")
+            event_ids = sql("SELECT string_agg(id::text,',' ORDER BY id) FROM commerce.order_attention_events "
+                            "WHERE order_id IN (998720,998721);", "order_attention_race").split(",")
+            if len(event_ids) != 4:
+                raise RuntimeError(f"Attention race did not produce four due events: {event_ids}")
+
+            def deliver_attention(event):
+                return (f"BEGIN; SELECT notifications.record_order_attention({event}); "
+                        f"SELECT support.record_order_attention({event}); "
+                        f"SELECT commerce.finish_order_attention_event({event}); COMMIT;")
+
+            for event in event_ids:
+                results = attention_race([deliver_attention(event)] * 4)
+                if any(r.splitlines()[-1] != "t" for r in results):
+                    raise RuntimeError(f"Concurrent attention delivery failed: {results}")
+            if sql("SELECT (SELECT count(*) FROM notifications.order_attention_receipts) || '|' || "
+                   "(SELECT count(*) FROM support.order_attention_escalations) || '|' || "
+                   "(SELECT count(*) FROM commerce.order_attention_events WHERE state='done');",
+                   "order_attention_race") != "2|2|4":
+                raise RuntimeError("Concurrent attention workers duplicated or lost receipts")
+
+            # A manual acceptance racing delivery must leave no actionable stale
+            # reminder. If the worker wins, its receipt remains historical and hidden.
+            sql(f"""
+              BEGIN; SET LOCAL session_replication_role=replica;
+              INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor,handover_method)
+               OVERRIDING SYSTEM VALUE VALUES
+               (998722,'00000000-0000-4000-8000-000000998722',998701,998702,'pending','USD',0,'pickup');
+              INSERT INTO finance.order_commission_terms(order_id,commission_bps,source) VALUES (998722,0,'preview_default');
+              INSERT INTO commerce.order_attention(order_id,policy_version,eligible_at,eligibility_generation)
+               VALUES(998722,{version},clock_timestamp()-interval '10 minutes',1);
+              COMMIT;
+              SELECT commerce.evaluate_order_attention(998722);
+            """, "order_attention_race")
+            pending_event = int(sql("SELECT id FROM commerce.order_attention_events WHERE order_id=998722 "
+                                    "AND kind='store_reminder';", "order_attention_race"))
+            accept = f"SELECT commerce.transition_store_order({attention_merchant},998702,998722,1,'accept');"
+            delivery, accepted = attention_race([deliver_attention(pending_event), accept])
+            if accepted != "2":
+                raise RuntimeError(f"Concurrent attention acceptance failed: {delivery}, {accepted}")
+            sql("SET ROLE scope_runtime; SELECT commerce.evaluate_order_attention(998722);", "order_attention_race")
+            if sql("SELECT count(*) FROM commerce.order_attention_events WHERE order_id=998722 "
+                   "AND (state='pending' OR commerce.order_attention_visible(id));", "order_attention_race") != "0":
+                raise RuntimeError("Acceptance left a pending or visible attention event")
+
+            # Support resolution and the Store's completion serialize on the order.
+            escalation = int(sql("SELECT s.id FROM support.order_attention_escalations s "
+                                 "JOIN commerce.order_attention_events e ON e.id=s.event_id "
+                                 "WHERE e.kind='pickup_escalation';", "order_attention_race"))
+            resolution = (f"SELECT support.resolve_order_attention({attention_operator},{escalation},"
+                          "'00000000-0000-4000-8000-000000998714','Reviewed');")
+            complete = f"SELECT commerce.transition_store_order({attention_merchant},998702,998721,1,'complete');"
+            resolution_result, completion = attention_race([resolution, complete])
+            if completion != "2" or not (resolution_result == "409" or
+                                         json.loads(resolution_result)["state"] == "resolved"):
+                raise RuntimeError(f"Concurrent attention resolution/completion failed: {resolution_result}, {completion}")
+            if sql("SELECT count(*) FROM notifications.order_attention_receipts r "
+                   "JOIN commerce.order_attention_events e ON e.id=r.event_id "
+                   "WHERE e.order_id=998721 AND commerce.order_attention_visible(e.id);",
+                   "order_attention_race") != "0":
+                raise RuntimeError("Completed pickup retained a visible notification")
+            # Race independent transactions on the same inquiry request key.
+            sql("CREATE DATABASE inquiry_race TEMPLATE refund_check;")
+            sql("""
+              BEGIN;
+              SET LOCAL session_replication_role=replica;
+              INSERT INTO identity.people(id) VALUES (998101),(998102);
+              INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
+               ('00000000-0000-4000-8000-000000998101',998101),
+               ('00000000-0000-4000-8000-000000998102',998102);
+              INSERT INTO merchants.merchants(id,person_id,state) VALUES (998102,998102,'active');
+              INSERT INTO merchants.stores(id,name) VALUES (998102,'Synthetic inquiry race Store');
+              INSERT INTO merchants.store_owners(store_id,merchant_id) VALUES (998102,998102);
+              INSERT INTO merchants.store_drafts(store_id,request_id,original_name,city,address,stage,published_at)
+               VALUES (998102,'00000000-0000-4000-8000-000000998110','Synthetic inquiry race Store','City','Address','published',now());
+              INSERT INTO merchants.store_availability(store_id) VALUES (998102);
+              INSERT INTO identity.store_access_grants(person_id,store_id) VALUES (998102,998102);
+              COMMIT;
+            """, "inquiry_race")
+            inquiry_barrier = Barrier(2)
+
+            def compete_inquiry(command):
+                inquiry_barrier.wait(timeout=15)
+                return sql("SET ROLE scope_runtime; SELECT " + command + "::text;", "inquiry_race")
+
+            inquiry_actor = "'00000000-0000-4000-8000-000000998101',998102,NULL,false"
+            inquiry_audio = "'audio/webm',decode('1a45dfa30000000000000000','hex'),NULL"
+            inquiry_audio_changed = "'audio/webm',decode('1a45dfa3000000000000000001','hex'),NULL"
+
+            def inquiry_attachment(key, attachment):
+                return (f"commerce.send_inquiry_attachment({inquiry_actor},"
+                        f"'00000000-0000-4000-8000-000000{key}',{attachment})")
+
+            first_attachment = inquiry_attachment("998121", inquiry_audio)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                replayed = list(pool.map(compete_inquiry, (first_attachment, first_attachment)))
+            if (replayed[0] != replayed[1] or not replayed[0].startswith("{") or
+                    json.loads(replayed[0]).get("audio") is not True or sql(
+                    "SELECT count(*) FROM commerce.order_messages WHERE request_id="
+                    "'00000000-0000-4000-8000-000000998121';", "inquiry_race") != "1"):
+                raise RuntimeError(f"Concurrent inquiry attachment replay failed: {replayed}")
+
+            inquiry_barrier = Barrier(2)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                changed = list(pool.map(compete_inquiry, (
+                    inquiry_attachment("998122", inquiry_audio),
+                    inquiry_attachment("998122", inquiry_audio_changed))))
+            if changed.count("409") != 1 or sum(r.startswith("{") for r in changed) != 1:
+                raise RuntimeError(f"Concurrent inquiry attachment changes did not conflict: {changed}")
+
+            inquiry_barrier = Barrier(2)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                collision = list(pool.map(compete_inquiry, (
+                    inquiry_attachment("998123", inquiry_audio),
+                    f"commerce.send_inquiry({inquiry_actor},"
+                    "'00000000-0000-4000-8000-000000998123','رسالة صوتية',NULL)")))
+            if collision.count("409") != 1 or sum(r.startswith("{") for r in collision) != 1:
+                raise RuntimeError(f"Concurrent inquiry text and attachment did not conflict: {collision}")
+            if sql("""
+              SELECT count(*) FROM commerce.order_messages m
+              WHERE m.request_id IN ('00000000-0000-4000-8000-000000998121',
+                '00000000-0000-4000-8000-000000998122','00000000-0000-4000-8000-000000998123');
+            """, "inquiry_race") != "3":
+                raise RuntimeError("Concurrent inquiry sends duplicated messages")
+            if sql("""
+              SELECT count(*) FROM commerce.order_message_audio a
+              JOIN commerce.order_messages m ON m.id=a.message_id
+              WHERE m.request_id='00000000-0000-4000-8000-000000998123';
+            """, "inquiry_race") != ("1" if json.loads(next(r for r in collision if r != "409")).get("audio") is True else "0"):
+                raise RuntimeError("Concurrent inquiry collision produced an orphan attachment")
+            sql((ROOT / "backend/internal/modules/merchants/testdata/store_business_links_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/merchants/testdata/operator_store_discovery_location_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/merchants/testdata/private_draft_location_verify.sql").read_text(), "refund_check")
+            # Two writers with the same profile revision must not replace each other's private pin.
+            sql("CREATE DATABASE location_race TEMPLATE stores;")
+            location_fixture = (ROOT / "backend/internal/modules/merchants/testdata/private_draft_location_verify.sql").read_text()
+            sql(location_fixture.split("DO $$", 1)[0] + "COMMIT;", "location_race")
+            location_store = int(sql("SELECT merchants.create_draft('00000000-0000-4000-8000-000000902010',"
+                                     "'00000000-0000-4000-8000-000000902098','Location race');", "location_race"))
+            location_barrier = Barrier(2)
+            def compete_location(latitude):
+                location_barrier.wait()
+                return sql("SET ROLE scope_runtime; SELECT merchants.save_draft_location_profile("
+                           f"'00000000-0000-4000-8000-000000902010',{location_store},1,'Location race',"
+                           f"'City','Street',902010,'draft',{latitude},44.2,false);", "location_race")
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                location_results = list(pool.map(compete_location, (15.3, 15.4)))
+            if sorted(location_results) != ["-1", "2"]:
+                raise RuntimeError(f"Concurrent draft location writes did not conflict: {location_results}")
+            # The visual journal shares idempotency keys with all other message kinds.
+            # Exercise independent transactions for both order and inquiry scopes.
+            sql("""
+              BEGIN;
+              SET LOCAL session_replication_role=replica;
+              INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor)
+               OVERRIDING SYSTEM VALUE VALUES
+               (998420,'00000000-0000-4000-8000-000000998420',998101,998102,'pending','USD',100);
+              COMMIT;
+            """, "inquiry_race")
+            visual_jpeg = "'image/jpeg',decode('ffd8ff00000000000000ffd9','hex')"
+            visual_png = "'image/png',decode('89504e470d0a1a0a0000000049454e44ae426082','hex')"
+
+            def visual_command(scope, key, media):
+                request = f"'00000000-0000-4000-8000-000000{key}'"
+                digest = f"sha256({media.split(',', 1)[1]})"
+                if scope == "order":
+                    return (f"commerce.send_order_visual('00000000-0000-4000-8000-000000998101',"
+                            f"998420,NULL,{request},{media},{digest})")
+                return f"commerce.send_inquiry_visual({inquiry_actor},{request},{media},{digest},NULL)"
+
+            for scope, replay_key, conflict_key in (("order", "998431", "998432"),
+                                                     ("inquiry", "998433", "998434")):
+                inquiry_barrier = Barrier(2)
+                command = visual_command(scope, replay_key, visual_jpeg)
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    replay = list(pool.map(compete_inquiry, (command, command)))
+                if replay[0] != replay[1] or not replay[0].startswith("{") or json.loads(replay[0]).get("image") is not True:
+                    raise RuntimeError(f"Concurrent {scope} visual replay failed: {replay}")
+                inquiry_barrier = Barrier(2)
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    conflict = list(pool.map(compete_inquiry, (
+                        visual_command(scope, conflict_key, visual_jpeg),
+                        visual_command(scope, conflict_key, visual_png))))
+                if conflict.count("409") != 1 or sum(r.startswith("{") for r in conflict) != 1:
+                    raise RuntimeError(f"Concurrent {scope} visual media conflict failed: {conflict}")
+                if sql(f"""
+                  SELECT count(*),count(v.message_id) FROM commerce.order_messages m
+                  LEFT JOIN commerce.order_message_visuals v ON v.message_id=m.id
+                  WHERE m.request_id IN ('00000000-0000-4000-8000-000000{replay_key}',
+                    '00000000-0000-4000-8000-000000{conflict_key}');
+                """, "inquiry_race") != "2|2":
+                    raise RuntimeError(f"Concurrent {scope} visuals duplicated messages or lost content")
+
+            basket_fixture = (ROOT / "backend/internal/modules/notifications/testdata/basket_reminders_verify.sql").read_text()
+            sql(basket_fixture, "refund_check")
+            # Isolate committed fixture setup and race independent transactions.
+            sql("CREATE DATABASE basket_reminder_race TEMPLATE refund_check;")
+            sql(basket_fixture.split("DO $test$", 1)[0] + "COMMIT;", "basket_reminder_race")
+            basket_subject = "'00000000-0000-4000-8000-000000998501'"
+            basket_key = "'00000000-0000-4000-8000-000000998511'"
+            basket_items = """'[{"storeId":998502,"itemId":998508,"quantity":2}]'::jsonb"""
+
+            def compete_basket(statements):
+                gate = Barrier(len(statements))
+
+                def execute(statement):
+                    gate.wait(timeout=15)
+                    return sql("SET ROLE scope_runtime; SELECT " + statement + "::text;", "basket_reminder_race")
+
+                with ThreadPoolExecutor(max_workers=len(statements)) as pool:
+                    return list(pool.map(execute, statements))
+
+            create = f"notifications.set_basket_reminder({basket_subject},{basket_key},true,{basket_items})"
+            replays = [json.loads(r) for r in compete_basket([create] * 8)]
+            reminder = replays[0]["id"]
+            if any(r != replays[0] for r in replays) or sql(
+                "SELECT count(*) FROM notifications.basket_reminders WHERE customer_id=998501 AND state='pending';",
+                "basket_reminder_race"
+            ) != "1":
+                raise RuntimeError("Concurrent basket reminder creation did not replay")
+            other = f"notifications.set_basket_reminder({basket_subject},gen_random_uuid(),true,{basket_items})"
+            if any(r != "409" for r in compete_basket([other] * 8)):
+                raise RuntimeError("Concurrent basket reminder accepted a second pending consent")
+            sql(f"UPDATE notifications.basket_reminders SET created_at=created_at-interval '2 days',"
+                f"due_at=due_at-interval '2 days' WHERE id={reminder};", "basket_reminder_race")
+            cancel = f"notifications.cancel_basket_reminder({basket_subject},{reminder})"
+            reconcile = f"notifications.reconcile_basket_reminder({basket_subject},{reminder},{basket_items})"
+            terminal = [json.loads(r) for r in compete_basket([cancel, reconcile] * 4)]
+            if (len({r["state"] for r in terminal}) != 1 or terminal[0]["state"] not in ("cancelled", "delivered")
+                    or sql(f"SELECT count(*) FROM notifications.basket_reminders WHERE id={reminder} "
+                           "AND state IN ('cancelled','delivered');", "basket_reminder_race") != "1"):
+                raise RuntimeError("Concurrent basket reminder cancellation and delivery diverged")
+            new_keys = compete_basket([other] * 8)
+            if new_keys.count("409") != 7 or sum(r.startswith("{") for r in new_keys) != 1:
+                raise RuntimeError("Concurrent distinct basket reminder consents did not enforce one pending")
+            sql("DROP DATABASE basket_reminder_race;")
+
+            sql("CREATE DATABASE business_links_race TEMPLATE refund_check;")
+            try:
+                fixture = (ROOT / "backend/internal/modules/merchants/testdata/store_business_links_verify.sql").read_text()
+                sql(fixture.split("DO $$", 1)[0] + "COMMIT;", "business_links_race")
+                link_barrier = Barrier(2)
+                link_keys = [str(uuid.uuid4()), str(uuid.uuid4())]
+
+                def race_link(index):
+                    link_barrier.wait()
+                    return sql(f"""SELECT merchants.change_store_business_link(
+                      '00000000-0000-4000-8000-000000902002',902002,{902004 + index},
+                      'link',0,'{link_keys[index]}');""", "business_links_race")
+
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    results = list(pool.map(race_link, range(2)))
+                if sorted(results) != ["-1", "1"]:
+                    raise RuntimeError(f"Concurrent Store links were not fenced: {results}")
+                winner = results.index("1")
+                if sql(f"""SELECT merchants.change_store_business_link(
+                  '00000000-0000-4000-8000-000000902002',902002,{902004 + winner},
+                  'link',0,'{link_keys[winner]}');""", "business_links_race") != "1":
+                    raise RuntimeError("Concurrent Store link replay did not recover its receipt")
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    revoke = pool.submit(sql, """BEGIN;
+                      UPDATE identity.store_access_grants SET revoked_at=clock_timestamp()
+                        WHERE person_id=902002 AND store_id=902002;
+                      SELECT pg_advisory_xact_lock(981021); SELECT pg_sleep(1); COMMIT;
+                    """, "business_links_race")
+                    deadline = time.monotonic() + 10
+                    while sql("SELECT pg_try_advisory_xact_lock(981021);", "business_links_race") != "f":
+                        if revoke.done() or time.monotonic() > deadline:
+                            raise RuntimeError("Could not coordinate Store link grant revocation")
+                        time.sleep(0.02)
+                    replay = pool.submit(sql, f"""SELECT merchants.change_store_business_link(
+                      '00000000-0000-4000-8000-000000902002',902002,{902004 + winner},
+                      'link',0,'{link_keys[winner]}');""", "business_links_race")
+                    revoke.result()
+                    if replay.result() != "-4":
+                        raise RuntimeError("Revoked Store grant could read a link receipt")
+            finally:
+                sql("DROP DATABASE business_links_race;")
+            sql("CREATE DATABASE manual_acceptance_check TEMPLATE refund_check;")
+            try:
+                sql("""
+                  INSERT INTO identity.identity_links(provider_subject,person_id)
+                    VALUES('00000000-0000-4000-8000-000000902002',902002);
+                  INSERT INTO identity.store_access_grants(person_id,store_id) VALUES(902002,902002);
+                """, "manual_acceptance_check")
+                manual_order = int(sql("""SELECT commerce.create_order_with_tender(
+                  '00000000-0000-4000-8000-000000902001',902002,'00000000-0000-4000-8000-000000981020',
+                  ARRAY[902002::bigint],ARRAY[1],'pickup',NULL,NULL,NULL,NULL,NULL,NULL,'FREE','wallet',false);
+                """, "manual_acceptance_check"))
+                if manual_order <= 0:
+                    raise RuntimeError("Could not prepare manual acceptance concurrency fixture")
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    revoke = pool.submit(sql, """BEGIN;
+                      UPDATE identity.store_access_grants SET revoked_at=clock_timestamp()
+                        WHERE person_id=902002 AND store_id=902002;
+                      SELECT pg_advisory_xact_lock(981020); SELECT pg_sleep(1); COMMIT;
+                    """, "manual_acceptance_check")
+                    deadline = time.monotonic() + 10
+                    while sql("SELECT pg_try_advisory_xact_lock(981020);", "manual_acceptance_check") != "f":
+                        if revoke.done() or time.monotonic() > deadline:
+                            raise RuntimeError("Could not coordinate Store grant revocation")
+                        time.sleep(0.02)
+                    accept = pool.submit(sql, f"""SELECT commerce.transition_store_order(
+                      '00000000-0000-4000-8000-000000902002',902002,{manual_order},1,'accept');
+                    """, "manual_acceptance_check")
+                    revoke.result()
+                    if accept.result() != "0":
+                        raise RuntimeError("Concurrent revoked Store grant authorized acceptance")
+                if sql(f"SELECT status FROM commerce.orders WHERE id={manual_order};", "manual_acceptance_check") != "pending":
+                    raise RuntimeError("Revoked Store changed an order")
+            finally:
+                sql("DROP DATABASE manual_acceptance_check;")
             sql((ROOT / "backend/internal/modules/support/testdata/order_cases_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/support/testdata/product_reports_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/offer_allergens_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/catalog/testdata/offer_preparation_note_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/order_preparation_note_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/barcode_labels_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/inventory/testdata/reorder_alerts_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/notifications/testdata/lot_expiry_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/inventory/testdata/unsafe_lot_stops_verify.sql").read_text(), "refund_check")
+            sql("CREATE DATABASE unsafe_lot_race TEMPLATE refund_check;")
+            try:
+                setup = (ROOT / "backend/internal/modules/inventory/testdata/unsafe_lot_stops_verify.sql").read_text()
+                sql(setup.split("DO $$", 1)[0] + "COMMIT;", "unsafe_lot_race")
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    stop = pool.submit(sql, """BEGIN;
+                      SELECT inventory.stop_unsafe_lot('00000000-0000-4000-8000-000000902002',902002,902002,
+                       '00000000-0000-4000-8000-000000994004','00000000-0000-4000-8000-000000994001','Unsafe');
+                      SELECT pg_advisory_xact_lock(994004); SELECT pg_sleep(1); COMMIT;
+                    """, "unsafe_lot_race")
+                    deadline = time.monotonic() + 10
+                    while sql("SELECT pg_try_advisory_xact_lock(994004);", "unsafe_lot_race") != "f":
+                        if stop.done() or time.monotonic() > deadline:
+                            raise RuntimeError("Could not coordinate unsafe lot stop")
+                        time.sleep(0.02)
+                    guard = pool.submit(sql, """DO $$ BEGIN
+                      BEGIN
+                       PERFORM inventory.guard_unsafe_order_lots(994001);
+                       RAISE EXCEPTION 'Concurrent unsafe pickup was allowed';
+                      EXCEPTION WHEN serialization_failure THEN NULL; END;
+                      BEGIN
+                       PERFORM 1 FROM inventory.stock WHERE id='00000000-0000-4000-8000-000000902006' FOR UPDATE;
+                       PERFORM inventory.take_stock_lots('00000000-0000-4000-8000-000000902006',7,6,false);
+                       RAISE EXCEPTION 'Concurrent unsafe allocation was allowed';
+                      EXCEPTION WHEN serialization_failure THEN NULL; END;
+                    END $$;""", "unsafe_lot_race")
+                    stop.result()
+                    guard.result()
+                print("PASS concurrent unsafe lot stop and held-order guard")
+            finally:
+                sql("DROP DATABASE unsafe_lot_race;")
+            sql((ROOT / "backend/internal/modules/inventory/testdata/confirmed_transfer_advice_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/inventory/testdata/shipment_discrepancies_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/promotions/testdata/campaign_budget_cap_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/accounting_periods_verify.sql").read_text(), "refund_check")
@@ -430,8 +871,12 @@ def main():
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/peak_multi_assignment_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/geography/testdata/service_area_geofences_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/provider_reconciliation_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/finance/testdata/cod_discrepancy_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/discovery/testdata/store_review_revisions_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/discovery/testdata/store_rating_edit_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/draft_orders_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/subscription_entitlements_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/finance/testdata/store_subscription_billing_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_location_freshness_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/vehicle_registry_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_shifts_verify.sql").read_text(), "refund_check")
@@ -586,20 +1031,40 @@ def main():
                 "draft_check",
             ))
             draft_tok = draft_created["reviewToken"]
-            def compete_draft(req_key):
+            reviewed_key = "00000000-0000-4000-8000-000000916901"
+            reviewed = {
+                "requestId": reviewed_key, "draftToken": draft_tok, "storeId": 902002,
+                "items": [{"itemId": 902002, "quantity": 1, "expected": {
+                    "title": draft_created["items"][0]["title"], "unit": draft_created["items"][0]["unit"], "currency": draft_created["currency"],
+                    "priceMinor": draft_created["items"][0]["unitPriceMinor"],
+                }}],
+                "expectedTotalMinor": draft_created["subtotalMinor"], "handoverMethod": "pickup",
+            }
+            reviewed_json = json.dumps(reviewed).replace("'", "''")
+            sql("""CREATE FUNCTION public.test_reviewed_draft(body jsonb) RETURNS bigint
+            LANGUAGE plpgsql AS $test$
+            DECLARE
+              actor uuid := '00000000-0000-4000-8000-000000902001';
+              token uuid := (body->>'draftToken')::uuid;
+              req uuid := (body->>'requestId')::uuid;
+              order_id bigint;
+            BEGIN
+              IF commerce.save_checkout_attempt(actor, req, body) <> 1 THEN RETURN -1; END IF;
+              IF commerce.bind_reviewed_draft(actor, token, req, body, NULL) <> 1 THEN RETURN -2; END IF;
+              order_id := commerce.create_order_with_tender(actor, 902002, req, ARRAY[902002::bigint], ARRAY[1],
+                'pickup', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'wallet', false);
+              IF order_id IS NULL OR order_id <= 0 THEN RETURN -3; END IF;
+              IF commerce.bind_reviewed_draft(actor, token, req, body, order_id) <> 1 THEN RETURN -4; END IF;
+              RETURN order_id;
+            END $test$;""", "draft_check")
+            def compete_draft(_):
                 draft_barrier.wait(timeout=15)
-                return sql(
-                    f"SELECT commerce.confirm_draft_order('00000000-0000-4000-8000-000000902001', '{draft_tok}', '{req_key}', 'pickup', NULL, NULL, NULL, NULL)::text;",
-                    "draft_check",
-                )
+                return sql(f"SELECT public.test_reviewed_draft('{reviewed_json}'::jsonb);", "draft_check")
             draft_barrier = Barrier(2)
             with ThreadPoolExecutor(max_workers=2) as pool:
-                draft_results = list(pool.map(compete_draft, [
-                    "00000000-0000-4000-8000-000000916901",
-                    "00000000-0000-4000-8000-000000916902",
-                ]))
-            if sum(1 for r in draft_results if r == "409") != 1 or sum(1 for r in draft_results if r.startswith("{")) != 1:
-                raise RuntimeError(f"Concurrent draft confirm race failed: {draft_results}")
+                draft_results = list(pool.map(compete_draft, [1, 2]))
+            if draft_results[0] != draft_results[1] or int(draft_results[0]) <= 0:
+                raise RuntimeError(f"Concurrent reviewed draft replay failed: {draft_results}")
             sql("DROP DATABASE draft_check;")
 
             # Independent connections race the same scheduled daily provider reconciliation run.
@@ -712,6 +1177,104 @@ def main():
             if sum(1 for r in period_results if r == "409") != 1 or sum(1 for r in period_results if r.startswith("{")) != 1:
                 raise RuntimeError(f"Concurrent period lock race failed: {period_results}")
             sql("DROP DATABASE period_lock_check;")
+
+            # A writer and a close must observe one serial order even when the
+            # writer's outer statement started before the close committed.
+            sql("CREATE DATABASE period_fence_check TEMPLATE refund_check;")
+            try:
+                period_db = "period_fence_check"
+                def wait_for_period_lock(sentinel, holder, waiter=None):
+                    deadline = time.monotonic() + 10
+                    while sql(f"SELECT pg_try_advisory_xact_lock({sentinel});", period_db) != "f":
+                        if holder.done() or time.monotonic() > deadline:
+                            raise RuntimeError("Could not coordinate accounting fence")
+                        time.sleep(0.02)
+                    if waiter is not None:
+                        while sql("SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname = current_database() "
+                                  "AND application_name = 'period_fence_waiter' AND wait_event = 'advisory');", period_db) != "t":
+                            if holder.done() or waiter.done() or time.monotonic() > deadline:
+                                raise RuntimeError("Accounting fence did not block the competing statement")
+                            time.sleep(0.02)
+
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    writer = pool.submit(sql, """BEGIN;
+                        INSERT INTO finance.journal_entries(id, idempotency_key, reference_type, reference_id, currency, amount_minor, created_at)
+                        VALUES (nextval('finance.entry_ids'), 'period-fence-first', 'topup', 1, 'YER', 100, '2025-01-15T00:00:00Z');
+                        SELECT pg_advisory_xact_lock(995101); SELECT pg_sleep(3); COMMIT;""", period_db)
+                    wait_for_period_lock(995101, writer)
+                    closer = pool.submit(sql, """SET application_name = 'period_fence_waiter';
+                        SELECT finance.lock_accounting_period('00000000-0000-4000-8000-000000000101',
+                        '00000000-0000-4000-8000-000000995101', '2025-01',
+                        '2025-01-01T00:00:00Z', '2025-02-01T00:00:00Z', 'Writer first');""", period_db)
+                    wait_for_period_lock(995101, writer, closer)
+                    writer.result()
+                    if not closer.result().startswith("{"):
+                        raise RuntimeError("Close after writer failed")
+
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    closer = pool.submit(sql, """BEGIN;
+                        SELECT finance.lock_accounting_period('00000000-0000-4000-8000-000000000101',
+                        '00000000-0000-4000-8000-000000995102', '2025-02',
+                        '2025-02-01T00:00:00Z', '2025-03-01T00:00:00Z', 'Close first');
+                        SELECT pg_advisory_xact_lock(995102); SELECT pg_sleep(3); COMMIT;""", period_db)
+                    wait_for_period_lock(995102, closer)
+                    writer = pool.submit(sql, """SET application_name = 'period_fence_waiter';
+                        DO $$ BEGIN
+                          BEGIN
+                            INSERT INTO finance.journal_entries(id, idempotency_key, reference_type, reference_id, currency, amount_minor, created_at)
+                            VALUES (nextval('finance.entry_ids'), 'period-fence-late', 'topup', 2, 'YER', 100, '2025-02-15T00:00:00Z');
+                            RAISE EXCEPTION 'Write into concurrently closed period succeeded';
+                          EXCEPTION WHEN serialization_failure THEN NULL; END;
+                        END $$;""", period_db)
+                    wait_for_period_lock(995102, closer, writer)
+                    closer.result()
+                    writer.result()
+                if sql("SELECT count(*) FROM finance.journal_entries WHERE idempotency_key = 'period-fence-late';", period_db) != "0":
+                    raise RuntimeError("Concurrent closed-period write persisted")
+
+                sql("""INSERT INTO finance.accounts(id, owner_type, owner_id, account_kind, currency, balance_minor)
+                    VALUES (995101, 'platform', 995101, 'clearing', 'YER', 0),
+                           (995102, 'platform', 995101, 'revenue', 'YER', 1000);""", period_db)
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    closer = pool.submit(sql, """BEGIN;
+                        SELECT pg_advisory_xact_lock(hashtextextended('finance.accounting-periods', 0));
+                        SELECT pg_advisory_xact_lock(995103); SELECT pg_sleep(3);
+                        SELECT finance.lock_accounting_period('00000000-0000-4000-8000-000000000101',
+                        '00000000-0000-4000-8000-000000995103', '2025-03',
+                        clock_timestamp() - interval '1 hour', clock_timestamp(), 'Adjustment race');
+                        COMMIT;""", period_db)
+                    wait_for_period_lock(995103, closer)
+                    adjustment = pool.submit(sql, """SET application_name = 'period_fence_waiter';
+                        SELECT finance.post_period_adjustment('00000000-0000-4000-8000-000000000101',
+                        '00000000-0000-4000-8000-000000995104',
+                        (SELECT id FROM finance.journal_entries WHERE idempotency_key = 'period-fence-first'),
+                        995101, 995102, 100, 'Concurrent close');""", period_db)
+                    wait_for_period_lock(995103, closer, adjustment)
+                    closer.result()
+                    if adjustment.result() != "409":
+                        raise RuntimeError("Concurrent adjustment did not return conflict")
+                if sql("SELECT count(*) FROM finance.period_adjustments WHERE request_id = "
+                       "'00000000-0000-4000-8000-000000995104';", period_db) != "0":
+                    raise RuntimeError("Conflicting adjustment persisted")
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    writer = pool.submit(sql, """BEGIN;
+                        INSERT INTO finance.journal_entries(id, idempotency_key, reference_type, reference_id, currency, amount_minor, created_at)
+                        VALUES (nextval('finance.entry_ids'), 'period-fence-rollback', 'topup', 3, 'YER', 100, '2024-01-15T00:00:00Z');
+                        SELECT pg_advisory_xact_lock(995105); SELECT pg_sleep(3); ROLLBACK;""", period_db)
+                    wait_for_period_lock(995105, writer)
+                    closer = pool.submit(sql, """SET application_name = 'period_fence_waiter';
+                        SELECT finance.lock_accounting_period('00000000-0000-4000-8000-000000000101',
+                        '00000000-0000-4000-8000-000000995105', '2024-01',
+                        '2024-01-01T00:00:00Z', '2024-02-01T00:00:00Z', 'Writer rolled back');""", period_db)
+                    wait_for_period_lock(995105, writer, closer)
+                    writer.result()
+                    if not closer.result().startswith("{"):
+                        raise RuntimeError("Close after writer rollback failed")
+                if sql("SELECT count(*) FROM finance.journal_entries WHERE idempotency_key = 'period-fence-rollback';", period_db) != "0":
+                    raise RuntimeError("Rolled back journal entry persisted")
+                print("PASS concurrent accounting close and journal write fences")
+            finally:
+                sql("DROP DATABASE period_fence_check;")
 
             # Independent connections race for the final budget slot of a capped campaign.
             sql("CREATE DATABASE budget_check TEMPLATE refund_check;")
@@ -1457,6 +2020,44 @@ def main():
             sql("DELETE FROM discovery.shopping_lists WHERE customer_id=902001;", "refund_check")
 
             sql((ROOT / "backend/internal/modules/catalog/testdata/discovery_measured_offers_verify.sql").read_text(), "refund_check")
+            # Limit edits and checkout serialize on the same offer row in either order.
+            sql("CREATE DATABASE purchase_limit_race TEMPLATE refund_check;")
+            sql("INSERT INTO identity.identity_links(provider_subject,person_id) VALUES "
+                "('00000000-0000-4000-8000-000000902002',902002); "
+                "INSERT INTO identity.store_access_grants(person_id,store_id) VALUES(902002,902002);",
+                "purchase_limit_race")
+            owner = "'00000000-0000-4000-8000-000000902002'"
+            buyer = "'00000000-0000-4000-8000-000000902001'"
+            def change_limit(value):
+                return (f"SELECT catalog.set_offer_purchase_limit({owner},902002,902002,"
+                        f"(SELECT revision FROM catalog.store_items WHERE id=902002),{value});")
+            def place_order(key):
+                return (f"SELECT commerce.create_order_on_stock_typed({buyer},902002,"
+                        f"'{key}',ARRAY[902002::bigint],ARRAY[2],NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL);")
+            def while_locked(first, second, name):
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    writer = pool.submit(sql, f"BEGIN; SET LOCAL application_name='{name}'; "
+                                         f"{first} SELECT pg_sleep(1.5); COMMIT;", "purchase_limit_race")
+                    deadline = time.monotonic() + 10
+                    while sql(f"SELECT EXISTS(SELECT FROM pg_stat_activity WHERE application_name='{name}' "
+                              "AND wait_event='PgSleep');", "purchase_limit_race") != "t":
+                        if writer.done():
+                            writer.result()
+                            raise RuntimeError("Purchase limit writer did not retain its lock")
+                        if time.monotonic() >= deadline:
+                            raise RuntimeError("Purchase limit writer did not acquire its lock")
+                        time.sleep(0.02)
+                    result = sql("SET lock_timeout='5s'; " + second, "purchase_limit_race")
+                    writer.result()
+                    return result
+            if while_locked(change_limit(1), place_order("00000000-0000-4000-8000-000000982101"),
+                            "bthwani-limit-first") != "-7":
+                raise RuntimeError("Checkout ignored the committed purchase limit")
+            sql(change_limit(2), "purchase_limit_race")
+            if while_locked(place_order("00000000-0000-4000-8000-000000982102"), change_limit(1),
+                            "bthwani-checkout-first") != "-1":
+                raise RuntimeError("Concurrent limit edit ignored the checkout revision")
+
             # Two customers compete for three eligible units; seven expired units
             # must never satisfy either reservation.
             barrier = Barrier(2)
@@ -1488,7 +2089,12 @@ def main():
             if sql("SELECT quantity FROM inventory.stock_lot_balances WHERE "
                    "lot_id='00000000-0000-4000-8000-000000902008';", "refund_check") != "7":
                 raise RuntimeError("Concurrent checkout consumed expired stock")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/delivery_threshold_checkout_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/delivery_base_fee_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/finance/testdata/delivery_funding_agreement_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/offer_creation_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/catalog/testdata/offer_comparison_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/catalog/testdata/product_content_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/inventory/testdata/stock_count_approvals_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/import_receipts_verify.sql").read_text(), "refund_check")
             sql((FINANCE_TESTS / "mixed_return_evidence_verify.sql").read_text(), "refund_check")
@@ -1643,9 +2249,6 @@ def main():
             print(f"PASS isolated fresh migration 1–{versions[-1]}, {checked_routines} validated routines, repeat, "
                   "city hours, refunds, site publishing, offer alerts, preferences, coupon limits and cancellation, concurrent retries, "
                   "evidence, data, privileges and restore")
-        finally:
-            if container:
-                subprocess.run(["docker", "rm", "--force", container], check=False, capture_output=True)
 
 
 if __name__ == "__main__":

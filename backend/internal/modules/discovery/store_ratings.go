@@ -9,7 +9,7 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
-func (d Discovery) orderRating(w http.ResponseWriter, r *http.Request, id int64, desired pgtype.Int4) {
+func (d Discovery) orderRating(w http.ResponseWriter, r *http.Request, id int64, desired pgtype.Int4, expected pgtype.Int8) {
 	subject, ok := d.subject(w, r)
 	if !ok {
 		return
@@ -19,16 +19,16 @@ func (d Discovery) orderRating(w http.ResponseWriter, r *http.Request, id int64,
 		return
 	}
 	raw, err := d.queries.OrderStoreRating(r.Context(), queries.OrderStoreRatingParams{
-		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Target: id, Desired: desired})
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Target: id, Desired: desired, Expected: expected})
 	respond(w, raw, err, func(raw []byte) bool {
 		var v httpapi.OrderStoreRating
 		return json.Unmarshal(raw, &v) == nil && v.OrderId == id && httpapi.ValidSafeID(v.StoreId) &&
-			(v.Score == nil || (*v.Score >= 1 && *v.Score <= 5)) && (!desired.Valid || (v.Score != nil && *v.Score == int(desired.Int32)))
+			((v.Score == nil && v.Revision == nil) || (v.Score != nil && *v.Score >= 1 && *v.Score <= 5 && v.Revision != nil && validReviewRevision(*v.Revision))) && (!desired.Valid || (v.Score != nil && *v.Score == int(desired.Int32)))
 	})
 }
 
 func (d Discovery) GetOrderStoreRating(w http.ResponseWriter, r *http.Request, id int64) {
-	d.orderRating(w, r, id, pgtype.Int4{})
+	d.orderRating(w, r, id, pgtype.Int4{}, pgtype.Int8{})
 }
 
 func (d Discovery) SetOrderStoreRating(w http.ResponseWriter, r *http.Request, id int64) {
@@ -36,13 +36,23 @@ func (d Discovery) SetOrderStoreRating(w http.ResponseWriter, r *http.Request, i
 		httpapi.WriteError(w, 400)
 		return
 	}
-	fields, ok := httpapi.DecodeObjectFields(r.Body, 1024, "score")
+	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 1024, []string{"score"}, []string{"revision"})
 	score, valid := httpapi.ParseStrictInt32(fields["score"], 1, 5)
 	if !ok || !valid {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	d.orderRating(w, r, id, pgtype.Int4{Int32: score, Valid: true})
+	var expected pgtype.Int8
+	if raw, exists := fields["revision"]; exists {
+		rev, ok := raw.(string)
+		n, valid := reviewRevision(rev)
+		if !ok || !valid {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		expected = pgtype.Int8{Int64: n, Valid: true}
+	}
+	d.orderRating(w, r, id, pgtype.Int4{Int32: score, Valid: true}, expected)
 }
 
 func validPublishedStoreRating(v httpapi.StoreRatingSummary, id int64) bool {

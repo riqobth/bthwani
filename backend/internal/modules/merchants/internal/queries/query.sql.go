@@ -65,6 +65,34 @@ func (q *Queries) ChangeStoreAppearance(ctx context.Context, arg ChangeStoreAppe
 	return result, err
 }
 
+const changeStoreBusinessLink = `-- name: ChangeStoreBusinessLink :one
+SELECT merchants.change_store_business_link($1::uuid,$2::bigint,$3::bigint,
+ $4::text,$5::bigint,$6::uuid)::bigint AS revision
+`
+
+type ChangeStoreBusinessLinkParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	Other      pgtype.Int8
+	Action     string
+	Expected   int64
+	RequestKey pgtype.UUID
+}
+
+func (q *Queries) ChangeStoreBusinessLink(ctx context.Context, arg ChangeStoreBusinessLinkParams) (int64, error) {
+	row := q.db.QueryRow(ctx, changeStoreBusinessLink,
+		arg.Subject,
+		arg.Target,
+		arg.Other,
+		arg.Action,
+		arg.Expected,
+		arg.RequestKey,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
+}
+
 const changeStoreMedia = `-- name: ChangeStoreMedia :one
 SELECT merchants.change_store_media($1::uuid,$2::bigint,$3::boolean,
  $4::bigint,$5::text,$6::jsonb,$7::bytea,$8::bigint)::jsonb AS result
@@ -92,6 +120,22 @@ func (q *Queries) ChangeStoreMedia(ctx context.Context, arg ChangeStoreMediaPara
 		arg.Image,
 		arg.Restore,
 	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const consentStoreTransfer = `-- name: ConsentStoreTransfer :one
+SELECT merchants.consent_store_transfer($1::uuid,$2::uuid)::jsonb AS result
+`
+
+type ConsentStoreTransferParams struct {
+	Subject    pgtype.UUID
+	RequestKey pgtype.UUID
+}
+
+func (q *Queries) ConsentStoreTransfer(ctx context.Context, arg ConsentStoreTransferParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, consentStoreTransfer, arg.Subject, arg.RequestKey)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -172,13 +216,20 @@ func (q *Queries) GetMarketplaceConsent(ctx context.Context, arg GetMarketplaceC
 	return i, err
 }
 
+const getOperatorDeliveryThresholdPolicy = `-- name: GetOperatorDeliveryThresholdPolicy :one
+SELECT merchants.operator_delivery_threshold_policy($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) GetOperatorDeliveryThresholdPolicy(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getOperatorDeliveryThresholdPolicy, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const getOperatorStoreDiscoveryLocation = `-- name: GetOperatorStoreDiscoveryLocation :one
-SELECT d.city,d.address,d.revision AS profile_revision,
- COALESCE(p.revision,0)::bigint AS revision,p.latitude,p.longitude,
- p.pending_latitude,p.pending_longitude
-FROM merchants.store_drafts d
-LEFT JOIN merchants.store_discovery_locations p ON p.store_id=d.store_id AND p.profile_revision=d.revision
-WHERE d.store_id=$1::bigint AND d.stage='published'
+SELECT city,address,profile_revision,revision,latitude,longitude,pending_latitude,pending_longitude
+FROM operators.store_discovery_locations WHERE store_id=$1::bigint
 `
 
 type GetOperatorStoreDiscoveryLocationRow struct {
@@ -259,12 +310,25 @@ func (q *Queries) GetOwnerAvailability(ctx context.Context, arg GetOwnerAvailabi
 	return i, err
 }
 
+const getPublicStoreDeliveryThresholds = `-- name: GetPublicStoreDeliveryThresholds :one
+SELECT merchants.public_delivery_thresholds($1::bigint)::jsonb AS result
+`
+
+func (q *Queries) GetPublicStoreDeliveryThresholds(ctx context.Context, target int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getPublicStoreDeliveryThresholds, target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const getPublishedStore = `-- name: GetPublishedStore :one
-SELECT store.id, store.name, store.city, store.address, store.activity, store.accepting_orders, store.pause_reason, store.pickup_enabled, store.delivery_enabled, store.schedule_enabled, store.open_now, store.time_zone, store.weekly_hours, store.service_areas::text AS service_areas, store.store_delivery_enabled, store.platform_delivery_enabled,
+SELECT store.id, store.name, store.city, store.address, store.activity, coalesce(store.accepting_orders,false)::boolean AS accepting_orders, coalesce(store.pause_reason,'')::text AS pause_reason, store.pickup_enabled, store.delivery_enabled, store.schedule_enabled, store.open_now, store.time_zone, store.weekly_hours, store.service_areas::text AS service_areas, store.store_delivery_enabled, store.platform_delivery_enabled,
 CASE WHEN $2::boolean THEN
  coalesce(to_char(merchants.next_store_opening(store.id, statement_timestamp()) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '')
  ELSE '' END::text AS next_opening_at,
 EXISTS(SELECT FROM merchants.search_indexable_stores indexed WHERE indexed.id=store.id) AS indexable,
+coalesce((SELECT page->>'arabic' FROM jsonb_array_elements(content.store_pages(NULL::uuid,store.id,true)) page
+ WHERE page->>'kind'='about'),'')::text AS about_ar,
 discovery.store_rating(store.id)::text AS rating_json,store.category_id,dates.published_at,location.latitude,location.longitude
 FROM merchants.published_stores store JOIN merchants.public_store_publication_dates dates ON dates.id=store.id
 LEFT JOIN merchants.public_store_discovery_locations location ON location.id=store.id WHERE store.id = $1
@@ -294,6 +358,7 @@ type GetPublishedStoreRow struct {
 	PlatformDeliveryEnabled bool
 	NextOpeningAt           string
 	Indexable               bool
+	AboutAr                 string
 	RatingJson              string
 	CategoryID              pgtype.Int8
 	PublishedAt             pgtype.Timestamptz
@@ -323,6 +388,7 @@ func (q *Queries) GetPublishedStore(ctx context.Context, arg GetPublishedStorePa
 		&i.PlatformDeliveryEnabled,
 		&i.NextOpeningAt,
 		&i.Indexable,
+		&i.AboutAr,
 		&i.RatingJson,
 		&i.CategoryID,
 		&i.PublishedAt,
@@ -333,20 +399,23 @@ func (q *Queries) GetPublishedStore(ctx context.Context, arg GetPublishedStorePa
 }
 
 const getReviewableStore = `-- name: GetReviewableStore :one
-SELECT id, name, city, address, activity::text AS activity, stage, revision, review_note, category_id
+SELECT id, name, city, address, activity::text AS activity, stage, revision, review_note, category_id, draft_latitude, draft_longitude, publish_location
 FROM operators.reviewable_stores WHERE id = $1
 `
 
 type GetReviewableStoreRow struct {
-	ID         int64
-	Name       string
-	City       string
-	Address    string
-	Activity   string
-	Stage      string
-	Revision   int64
-	ReviewNote string
-	CategoryID pgtype.Int8
+	ID              int64
+	Name            string
+	City            string
+	Address         string
+	Activity        string
+	Stage           string
+	Revision        int64
+	ReviewNote      string
+	CategoryID      pgtype.Int8
+	DraftLatitude   pgtype.Float8
+	DraftLongitude  pgtype.Float8
+	PublishLocation bool
 }
 
 func (q *Queries) GetReviewableStore(ctx context.Context, id int64) (GetReviewableStoreRow, error) {
@@ -362,8 +431,27 @@ func (q *Queries) GetReviewableStore(ctx context.Context, id int64) (GetReviewab
 		&i.Revision,
 		&i.ReviewNote,
 		&i.CategoryID,
+		&i.DraftLatitude,
+		&i.DraftLongitude,
+		&i.PublishLocation,
 	)
 	return i, err
+}
+
+const getStoreDeliveryThresholds = `-- name: GetStoreDeliveryThresholds :one
+SELECT merchants.owner_store_delivery_thresholds($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type GetStoreDeliveryThresholdsParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+}
+
+func (q *Queries) GetStoreDeliveryThresholds(ctx context.Context, arg GetStoreDeliveryThresholdsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getStoreDeliveryThresholds, arg.Subject, arg.TargetStore)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const getStoreDiscoveryLocation = `-- name: GetStoreDiscoveryLocation :one
@@ -549,22 +637,25 @@ func (q *Queries) ListDiscoverableStores(ctx context.Context) ([]ListDiscoverabl
 }
 
 const listOperatorPublishedStores = `-- name: ListOperatorPublishedStores :many
-SELECT r.id, r.name, r.city, r.address, r.activity::text AS activity, r.stage, r.revision, r.review_note, r.category_id
+SELECT r.id, r.name, r.city, r.address, r.activity::text AS activity, r.stage, r.revision, r.review_note, r.category_id, r.draft_latitude, r.draft_longitude, r.publish_location
 FROM operators.reviewable_stores r
 WHERE r.stage = 'published'
 ORDER BY r.id
 `
 
 type ListOperatorPublishedStoresRow struct {
-	ID         int64
-	Name       string
-	City       string
-	Address    string
-	Activity   string
-	Stage      string
-	Revision   int64
-	ReviewNote string
-	CategoryID pgtype.Int8
+	ID              int64
+	Name            string
+	City            string
+	Address         string
+	Activity        string
+	Stage           string
+	Revision        int64
+	ReviewNote      string
+	CategoryID      pgtype.Int8
+	DraftLatitude   pgtype.Float8
+	DraftLongitude  pgtype.Float8
+	PublishLocation bool
 }
 
 func (q *Queries) ListOperatorPublishedStores(ctx context.Context) ([]ListOperatorPublishedStoresRow, error) {
@@ -586,6 +677,9 @@ func (q *Queries) ListOperatorPublishedStores(ctx context.Context) ([]ListOperat
 			&i.Revision,
 			&i.ReviewNote,
 			&i.CategoryID,
+			&i.DraftLatitude,
+			&i.DraftLongitude,
+			&i.PublishLocation,
 		); err != nil {
 			return nil, err
 		}
@@ -614,20 +708,23 @@ func (q *Queries) ListStoreBranches(ctx context.Context, arg ListStoreBranchesPa
 }
 
 const listStoreSubmissions = `-- name: ListStoreSubmissions :many
-SELECT id, name, city, address, activity::text AS activity, stage, revision, review_note, category_id
+SELECT id, name, city, address, activity::text AS activity, stage, revision, review_note, category_id, draft_latitude, draft_longitude, publish_location
 FROM operators.submitted_stores ORDER BY id
 `
 
 type ListStoreSubmissionsRow struct {
-	ID         int64
-	Name       string
-	City       string
-	Address    string
-	Activity   string
-	Stage      string
-	Revision   int64
-	ReviewNote string
-	CategoryID pgtype.Int8
+	ID              int64
+	Name            string
+	City            string
+	Address         string
+	Activity        string
+	Stage           string
+	Revision        int64
+	ReviewNote      string
+	CategoryID      pgtype.Int8
+	DraftLatitude   pgtype.Float8
+	DraftLongitude  pgtype.Float8
+	PublishLocation bool
 }
 
 func (q *Queries) ListStoreSubmissions(ctx context.Context) ([]ListStoreSubmissionsRow, error) {
@@ -649,6 +746,9 @@ func (q *Queries) ListStoreSubmissions(ctx context.Context) ([]ListStoreSubmissi
 			&i.Revision,
 			&i.ReviewNote,
 			&i.CategoryID,
+			&i.DraftLatitude,
+			&i.DraftLongitude,
+			&i.PublishLocation,
 		); err != nil {
 			return nil, err
 		}
@@ -686,6 +786,67 @@ func (q *Queries) ManageDiscoveryCategory(ctx context.Context, arg ManageDiscove
 	return result, err
 }
 
+const merchantTransferProposal = `-- name: MerchantTransferProposal :one
+SELECT merchants.merchant_transfer_proposal($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) MerchantTransferProposal(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, merchantTransferProposal, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const operatorStoreLocationReviews = `-- name: OperatorStoreLocationReviews :one
+SELECT merchants.operator_store_location_reviews($1::uuid,$2::bigint,$3::bigint)::jsonb AS reviews
+`
+
+type OperatorStoreLocationReviewsParams struct {
+	Subject pgtype.UUID
+	Target  int64
+	Before  pgtype.Int8
+}
+
+func (q *Queries) OperatorStoreLocationReviews(ctx context.Context, arg OperatorStoreLocationReviewsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorStoreLocationReviews, arg.Subject, arg.Target, arg.Before)
+	var reviews []byte
+	err := row.Scan(&reviews)
+	return reviews, err
+}
+
+const operatorStoreSuspension = `-- name: OperatorStoreSuspension :one
+SELECT merchants.operator_store_suspension($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type OperatorStoreSuspensionParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) OperatorStoreSuspension(ctx context.Context, arg OperatorStoreSuspensionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorStoreSuspension, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const operatorTransferProposal = `-- name: OperatorTransferProposal :one
+SELECT merchants.operator_transfer_proposal($1::uuid,$2::bigint,$3::uuid)::jsonb AS result
+`
+
+type OperatorTransferProposalParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	RequestKey pgtype.UUID
+}
+
+func (q *Queries) OperatorTransferProposal(ctx context.Context, arg OperatorTransferProposalParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorTransferProposal, arg.Subject, arg.Target, arg.RequestKey)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const orderDiscoveryCategories = `-- name: OrderDiscoveryCategories :one
 SELECT merchants.order_discovery_categories($1::uuid,$2::jsonb)::jsonb AS result
 `
@@ -703,7 +864,7 @@ func (q *Queries) OrderDiscoveryCategories(ctx context.Context, arg OrderDiscove
 }
 
 const ownerDraft = `-- name: OwnerDraft :one
-SELECT name, city, address, activity::text AS activity, stage, revision, category_id
+SELECT name, city, address, activity::text AS activity, stage, revision, category_id, draft_latitude, draft_longitude, publish_location
 FROM merchants.owner_drafts WHERE provider_subject=$1 AND id=$2
 `
 
@@ -713,13 +874,16 @@ type OwnerDraftParams struct {
 }
 
 type OwnerDraftRow struct {
-	Name       string
-	City       string
-	Address    string
-	Activity   string
-	Stage      string
-	Revision   int64
-	CategoryID pgtype.Int8
+	Name            string
+	City            string
+	Address         string
+	Activity        string
+	Stage           string
+	Revision        int64
+	CategoryID      pgtype.Int8
+	DraftLatitude   pgtype.Float8
+	DraftLongitude  pgtype.Float8
+	PublishLocation bool
 }
 
 func (q *Queries) OwnerDraft(ctx context.Context, arg OwnerDraftParams) (OwnerDraftRow, error) {
@@ -733,8 +897,59 @@ func (q *Queries) OwnerDraft(ctx context.Context, arg OwnerDraftParams) (OwnerDr
 		&i.Stage,
 		&i.Revision,
 		&i.CategoryID,
+		&i.DraftLatitude,
+		&i.DraftLongitude,
+		&i.PublishLocation,
 	)
 	return i, err
+}
+
+const ownerStoreBusinessContact = `-- name: OwnerStoreBusinessContact :one
+SELECT merchants.owner_store_business_contact($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type OwnerStoreBusinessContactParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) OwnerStoreBusinessContact(ctx context.Context, arg OwnerStoreBusinessContactParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerStoreBusinessContact, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const ownerStoreIntakeReadiness = `-- name: OwnerStoreIntakeReadiness :one
+SELECT merchants.owner_store_intake_readiness($1::uuid,$2::bigint)::jsonb AS readiness
+`
+
+type OwnerStoreIntakeReadinessParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) OwnerStoreIntakeReadiness(ctx context.Context, arg OwnerStoreIntakeReadinessParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerStoreIntakeReadiness, arg.Subject, arg.Target)
+	var readiness []byte
+	err := row.Scan(&readiness)
+	return readiness, err
+}
+
+const ownerStorePreparationEstimate = `-- name: OwnerStorePreparationEstimate :one
+SELECT merchants.owner_store_preparation_estimate($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type OwnerStorePreparationEstimateParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) OwnerStorePreparationEstimate(ctx context.Context, arg OwnerStorePreparationEstimateParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerStorePreparationEstimate, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const previewBranchPickup = `-- name: PreviewBranchPickup :one
@@ -817,6 +1032,46 @@ func (q *Queries) PreviewStoreSchedule(ctx context.Context, arg PreviewStoreSche
 	return result, err
 }
 
+const proposeStoreTransfer = `-- name: ProposeStoreTransfer :one
+SELECT merchants.propose_store_transfer($1::uuid,$2::bigint,
+ $3::uuid,$4::bigint,$5::bigint,
+ $6::bigint,$7::uuid,$8::uuid,
+ $9::uuid,$10::text,$11::text)::jsonb AS result
+`
+
+type ProposeStoreTransferParams struct {
+	Subject        pgtype.UUID
+	Target         int64
+	RequestKey     pgtype.UUID
+	Expected       int64
+	FromMerchant   int64
+	ToMerchant     int64
+	FromRef        pgtype.UUID
+	ToRef          pgtype.UUID
+	ObligationsRef pgtype.UUID
+	Reason         string
+	Snapshot       string
+}
+
+func (q *Queries) ProposeStoreTransfer(ctx context.Context, arg ProposeStoreTransferParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, proposeStoreTransfer,
+		arg.Subject,
+		arg.Target,
+		arg.RequestKey,
+		arg.Expected,
+		arg.FromMerchant,
+		arg.ToMerchant,
+		arg.FromRef,
+		arg.ToRef,
+		arg.ObligationsRef,
+		arg.Reason,
+		arg.Snapshot,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const publicPickupLocations = `-- name: PublicPickupLocations :one
 SELECT merchants.public_pickup_locations($1::bigint)::jsonb AS locations
 `
@@ -834,6 +1089,17 @@ SELECT merchants.public_appearance($1::bigint)::jsonb AS result
 
 func (q *Queries) PublicStoreAppearance(ctx context.Context, target int64) ([]byte, error) {
 	row := q.db.QueryRow(ctx, publicStoreAppearance, target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const publicStoreBusinessContact = `-- name: PublicStoreBusinessContact :one
+SELECT merchants.public_store_business_contact($1::bigint)::jsonb AS result
+`
+
+func (q *Queries) PublicStoreBusinessContact(ctx context.Context, target int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicStoreBusinessContact, target)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -865,6 +1131,44 @@ func (q *Queries) PublicStoreMediaImage(ctx context.Context, arg PublicStoreMedi
 	var image []byte
 	err := row.Scan(&image)
 	return image, err
+}
+
+const publicStorePreparationEstimate = `-- name: PublicStorePreparationEstimate :one
+SELECT merchants.public_store_preparation_estimate($1::bigint)::jsonb AS result
+`
+
+func (q *Queries) PublicStorePreparationEstimate(ctx context.Context, target int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicStorePreparationEstimate, target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const publishOperatorDeliveryThresholdPolicy = `-- name: PublishOperatorDeliveryThresholdPolicy :one
+SELECT merchants.publish_delivery_threshold_policy($1::uuid,$2::uuid,
+ $3::bigint,$4::boolean,
+ $5::boolean)::jsonb AS result
+`
+
+type PublishOperatorDeliveryThresholdPolicyParams struct {
+	Subject                 pgtype.UUID
+	RequestKey              pgtype.UUID
+	ExpectedVersion         int64
+	AllowStoreMinimum       bool
+	AllowStoreFreeThreshold bool
+}
+
+func (q *Queries) PublishOperatorDeliveryThresholdPolicy(ctx context.Context, arg PublishOperatorDeliveryThresholdPolicyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publishOperatorDeliveryThresholdPolicy,
+		arg.Subject,
+		arg.RequestKey,
+		arg.ExpectedVersion,
+		arg.AllowStoreMinimum,
+		arg.AllowStoreFreeThreshold,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const readStoreAppearance = `-- name: ReadStoreAppearance :one
@@ -901,9 +1205,20 @@ func (q *Queries) ReadStoreMedia(ctx context.Context, arg ReadStoreMediaParams) 
 	return result, err
 }
 
+const relatedPublicStores = `-- name: RelatedPublicStores :one
+SELECT merchants.related_public_stores($1::bigint)::jsonb AS stores
+`
+
+func (q *Queries) RelatedPublicStores(ctx context.Context, target int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, relatedPublicStores, target)
+	var stores []byte
+	err := row.Scan(&stores)
+	return stores, err
+}
+
 const reviewStoreDiscoveryLocation = `-- name: ReviewStoreDiscoveryLocation :one
 SELECT merchants.review_store_discovery_location($1::uuid,$2::bigint,
- $3::bigint,$4::boolean)::bigint AS revision
+ $3::bigint,$4::boolean,$5::text)::bigint AS revision
 `
 
 type ReviewStoreDiscoveryLocationParams struct {
@@ -911,6 +1226,7 @@ type ReviewStoreDiscoveryLocationParams struct {
 	Target          int64
 	Expected        int64
 	Approve         bool
+	Reason          string
 }
 
 func (q *Queries) ReviewStoreDiscoveryLocation(ctx context.Context, arg ReviewStoreDiscoveryLocationParams) (int64, error) {
@@ -919,6 +1235,7 @@ func (q *Queries) ReviewStoreDiscoveryLocation(ctx context.Context, arg ReviewSt
 		arg.Target,
 		arg.Expected,
 		arg.Approve,
+		arg.Reason,
 	)
 	var revision int64
 	err := row.Scan(&revision)
@@ -926,7 +1243,7 @@ func (q *Queries) ReviewStoreDiscoveryLocation(ctx context.Context, arg ReviewSt
 }
 
 const reviewSubmission = `-- name: ReviewSubmission :one
-SELECT merchants.review_submission($1::uuid, $2::bigint,
+SELECT merchants.review_submission_with_location($1::uuid, $2::bigint,
  $3::bigint, $4::text, $5::text)::bigint AS revision
 `
 
@@ -952,20 +1269,23 @@ func (q *Queries) ReviewSubmission(ctx context.Context, arg ReviewSubmissionPara
 }
 
 const saveDraft = `-- name: SaveDraft :one
-SELECT merchants.save_categorized_draft($1::uuid,$2::bigint,
+SELECT merchants.save_draft_location_profile($1::uuid,$2::bigint,
  $3::bigint,$4::text,$5::text,
- $6::text,$7::bigint,$8::text)::bigint AS revision
+ $6::text,$7::bigint,$8::text,$9::double precision,$10::double precision,$11::boolean)::bigint AS revision
 `
 
 type SaveDraftParams struct {
-	Subject     pgtype.UUID
-	Target      int64
-	Expected    int64
-	DisplayName string
-	City        string
-	Address     string
-	CategoryID  pgtype.Int8
-	Stage       string
+	Subject         pgtype.UUID
+	Target          int64
+	Expected        int64
+	DisplayName     string
+	City            string
+	Address         string
+	CategoryID      pgtype.Int8
+	Stage           string
+	Latitude        pgtype.Float8
+	Longitude       pgtype.Float8
+	PublishLocation bool
 }
 
 func (q *Queries) SaveDraft(ctx context.Context, arg SaveDraftParams) (int64, error) {
@@ -978,6 +1298,9 @@ func (q *Queries) SaveDraft(ctx context.Context, arg SaveDraftParams) (int64, er
 		arg.Address,
 		arg.CategoryID,
 		arg.Stage,
+		arg.Latitude,
+		arg.Longitude,
+		arg.PublishLocation,
 	)
 	var revision int64
 	err := row.Scan(&revision)
@@ -1017,6 +1340,96 @@ func (q *Queries) SaveStoreBranch(ctx context.Context, arg SaveStoreBranchParams
 	var branch []byte
 	err := row.Scan(&branch)
 	return branch, err
+}
+
+const saveStoreBusinessContact = `-- name: SaveStoreBusinessContact :one
+SELECT merchants.set_store_business_contact($1::uuid,$2::bigint,
+ $3::uuid,$4::bigint,$5::boolean,
+ $6::text,$7::text)::jsonb AS result
+`
+
+type SaveStoreBusinessContactParams struct {
+	Subject     pgtype.UUID
+	Target      int64
+	RequestKey  pgtype.UUID
+	Expected    int64
+	ContactOnly bool
+	Phone       pgtype.Text
+	Whatsapp    pgtype.Text
+}
+
+func (q *Queries) SaveStoreBusinessContact(ctx context.Context, arg SaveStoreBusinessContactParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, saveStoreBusinessContact,
+		arg.Subject,
+		arg.Target,
+		arg.RequestKey,
+		arg.Expected,
+		arg.ContactOnly,
+		arg.Phone,
+		arg.Whatsapp,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const saveStoreDeliveryThresholds = `-- name: SaveStoreDeliveryThresholds :one
+SELECT merchants.save_store_delivery_thresholds($1::uuid,$2::bigint,
+ $3::uuid,$4::bigint,$5::bigint,
+ $6::text,$7::bigint,$8::bigint)::jsonb AS result
+`
+
+type SaveStoreDeliveryThresholdsParams struct {
+	Subject                 pgtype.UUID
+	TargetStore             int64
+	RequestKey              pgtype.UUID
+	ExpectedVersion         int64
+	ExpectedPlatformVersion int64
+	Currency                pgtype.Text
+	MinimumMinor            pgtype.Int8
+	FreeThresholdMinor      pgtype.Int8
+}
+
+func (q *Queries) SaveStoreDeliveryThresholds(ctx context.Context, arg SaveStoreDeliveryThresholdsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, saveStoreDeliveryThresholds,
+		arg.Subject,
+		arg.TargetStore,
+		arg.RequestKey,
+		arg.ExpectedVersion,
+		arg.ExpectedPlatformVersion,
+		arg.Currency,
+		arg.MinimumMinor,
+		arg.FreeThresholdMinor,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const saveStorePreparationEstimate = `-- name: SaveStorePreparationEstimate :one
+SELECT merchants.save_store_preparation_estimate($1::uuid,$2::bigint,
+ $3::uuid,$4::bigint,$5::integer)::jsonb AS result
+`
+
+type SaveStorePreparationEstimateParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	RequestKey pgtype.UUID
+	Expected   int64
+	Minutes    pgtype.Int4
+}
+
+func (q *Queries) SaveStorePreparationEstimate(ctx context.Context, arg SaveStorePreparationEstimateParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, saveStorePreparationEstimate,
+		arg.Subject,
+		arg.Target,
+		arg.RequestKey,
+		arg.Expected,
+		arg.Minutes,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const setMarketplaceConsent = `-- name: SetMarketplaceConsent :one
@@ -1147,6 +1560,51 @@ func (q *Queries) SetStoreSearchIndexing(ctx context.Context, arg SetStoreSearch
 	return revision, err
 }
 
+const setStoreSuspension = `-- name: SetStoreSuspension :one
+SELECT merchants.set_store_suspension($1::uuid,$2::bigint,$3::uuid,
+ $4::bigint,$5::text,$6::text)::jsonb AS result
+`
+
+type SetStoreSuspensionParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	RequestKey pgtype.UUID
+	Expected   int64
+	State      string
+	Reason     string
+}
+
+func (q *Queries) SetStoreSuspension(ctx context.Context, arg SetStoreSuspensionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, setStoreSuspension,
+		arg.Subject,
+		arg.Target,
+		arg.RequestKey,
+		arg.Expected,
+		arg.State,
+		arg.Reason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const storeBusinessLinks = `-- name: StoreBusinessLinks :one
+SELECT merchants.store_business_links($1::uuid,$2::bigint,$3::bigint)::jsonb AS links
+`
+
+type StoreBusinessLinksParams struct {
+	Subject pgtype.UUID
+	Target  int64
+	AfterID int64
+}
+
+func (q *Queries) StoreBusinessLinks(ctx context.Context, arg StoreBusinessLinksParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeBusinessLinks, arg.Subject, arg.Target, arg.AfterID)
+	var links []byte
+	err := row.Scan(&links)
+	return links, err
+}
+
 const storeCategoryAssignments = `-- name: StoreCategoryAssignments :one
 SELECT merchants.store_category_assignments($1::uuid,$2::bigint)::jsonb AS result
 `
@@ -1175,6 +1633,88 @@ type StoreMediaRevisionParams struct {
 
 func (q *Queries) StoreMediaRevision(ctx context.Context, arg StoreMediaRevisionParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, storeMediaRevision, arg.Subject, arg.Target, arg.Revision)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const storeOwnershipReceipt = `-- name: StoreOwnershipReceipt :one
+SELECT merchants.store_ownership_receipt_read($1::uuid,$2::bigint,$3::uuid)::jsonb AS result
+`
+
+type StoreOwnershipReceiptParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	RequestKey pgtype.UUID
+}
+
+func (q *Queries) StoreOwnershipReceipt(ctx context.Context, arg StoreOwnershipReceiptParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeOwnershipReceipt, arg.Subject, arg.Target, arg.RequestKey)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const storeOwnershipStatus = `-- name: StoreOwnershipStatus :one
+SELECT merchants.store_ownership_status($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type StoreOwnershipStatusParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) StoreOwnershipStatus(ctx context.Context, arg StoreOwnershipStatusParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeOwnershipStatus, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const transferObligationsPreview = `-- name: TransferObligationsPreview :one
+SELECT merchants.transfer_obligations_preview($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type TransferObligationsPreviewParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) TransferObligationsPreview(ctx context.Context, arg TransferObligationsPreviewParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, transferObligationsPreview, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const transferStoreOwnership = `-- name: TransferStoreOwnership :one
+SELECT merchants.transfer_store_ownership($1::uuid,$2::bigint,$3::uuid,
+ $4::bigint,$5::bigint,$6::bigint,
+ $7::text::jsonb,$8::text)::jsonb AS result
+`
+
+type TransferStoreOwnershipParams struct {
+	Subject      pgtype.UUID
+	Target       int64
+	RequestKey   pgtype.UUID
+	Expected     int64
+	FromMerchant int64
+	ToMerchant   int64
+	Evidence     string
+	Reason       string
+}
+
+func (q *Queries) TransferStoreOwnership(ctx context.Context, arg TransferStoreOwnershipParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, transferStoreOwnership,
+		arg.Subject,
+		arg.Target,
+		arg.RequestKey,
+		arg.Expected,
+		arg.FromMerchant,
+		arg.ToMerchant,
+		arg.Evidence,
+		arg.Reason,
+	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

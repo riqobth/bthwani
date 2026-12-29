@@ -23,13 +23,15 @@ export function Row(props:LayoutProps){return <Stack flexDirection="row" {...pro
 type BodyProps=Pick<TextProps,'children'|'accessibilityRole'|'role'> & {
  align?:'center';color?:ThemeColorRole;emphasis?:'strong'|'code'|'wordmark';background?:ThemeColorRole;radius?:Radius;padding?:Space;
 };
-function Copy({type,heading,children,align,color,emphasis,background,radius,padding,accessibilityRole,role}:BodyProps&{type:keyof typeof typography;heading?:boolean}){
+function Copy({type,heading,level,children,align,color,emphasis,background,radius,padding,accessibilityRole,role}:BodyProps&{type:keyof typeof typography;heading?:boolean;level?:1}){
  const t=useDesignTheme(),typeStyle=useDesignTypography();
- return <Text accessibilityRole={accessibilityRole??(heading?'header':undefined)} role={role}
+ return <Text accessibilityRole={accessibilityRole??(heading?'header':undefined)} role={level?'heading':role}
+  {...(level?{'aria-level':level}:{})}
   style={[typeStyle(emphasis??type),{textAlign:align,color:t[color??'text'],backgroundColor:background?t[background]:undefined,borderRadius:radius===undefined?undefined:radii[radius],padding:padding===undefined?undefined:spacing[padding]}]}>{children}</Text>;
 }
 export const Body=({size='body',...p}:BodyProps&{size?:'body'|'caption'})=><Copy type={size} {...p}/>;
 export const Title=(p:BodyProps)=><Copy type="title" heading {...p}/>;
+export const PageTitle=(p:BodyProps)=><Copy type="title" heading level={1} {...p}/>;
 export const SectionTitle=(p:BodyProps)=><Copy type="section" heading {...p}/>;
 export const ItemTitle=(p:BodyProps)=><Copy type="item" heading {...p}/>;
 
@@ -82,17 +84,19 @@ export function Button({children,onPress,disabled=false,selected,expanded,varian
 }
 export function BrandIconAction({label,icon,onPress,badge,disabled=false}:{label:string;icon:ReactNode;onPress:()=>void;badge?:number;disabled?:boolean}){
  const theme=useDesignTheme();
- return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled}} disabled={disabled} onPress={onPress}
+ return <View>
+ <Pressable accessibilityRole="button" accessibilityLabel={badge!==undefined&&badge>0?`${label} (${badge})`:label} accessibilityState={{disabled}} disabled={disabled} onPress={onPress}
   style={({pressed})=>({width:controlMetrics.minWidth,height:controlMetrics.compactHeight,
    alignItems:'center',justifyContent:'center',borderRadius:controlMetrics.radius,
    opacity:disabled?0.55:1,backgroundColor:pressed?theme.brand:theme.brandActive})}>
-  {icon}
-  {badge!==undefined&&badge>0?<View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+  <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{icon}</View>
+ </Pressable>
+  {badge!==undefined&&badge>0?<View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
    style={{position:'absolute',top:-4,end:-4,minWidth:20,height:20,paddingHorizontal:3,borderRadius:radii.pill,
     backgroundColor:theme.brandHighlight,alignItems:'center',justifyContent:'center'}}>
    <Text style={{color:onColor(theme.brandHighlight),fontSize:12,fontWeight:'700'}}>{badge}</Text>
   </View>:null}
- </Pressable>;
+ </View>;
 }
 export function Loading({'aria-label':label}:{'aria-label'?:string}){
  const t=useDesignTheme();return <ActivityIndicator accessibilityLabel={label??'جارٍ التحميل'} color={t.focus}/>;

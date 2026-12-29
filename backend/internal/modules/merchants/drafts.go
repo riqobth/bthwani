@@ -1,6 +1,7 @@
 package merchants
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -79,7 +80,7 @@ func (a Merchants) GetDraftProfile(w http.ResponseWriter, r *http.Request, id in
 		httpapi.WriteError(w, 503)
 		return
 	}
-	httpapi.WriteJSON(w, 200, httpapi.DraftProfile{Name: row.Name, City: row.City, Activity: row.Activity, Address: row.Address, Revision: strconv.FormatInt(row.Revision, 10), Stage: httpapi.DraftProfileStage(row.Stage), CategoryId: categoryIDPointer(row.CategoryID)})
+	httpapi.WriteJSON(w, 200, httpapi.DraftProfile{Name: row.Name, City: row.City, Activity: row.Activity, Address: row.Address, Revision: strconv.FormatInt(row.Revision, 10), Stage: httpapi.DraftProfileStage(row.Stage), CategoryId: categoryIDPointer(row.CategoryID), Latitude: draftCoordinate(row.DraftLatitude), Longitude: draftCoordinate(row.DraftLongitude), PublishLocation: row.PublishLocation})
 }
 
 func (a Merchants) SaveDraftProfile(w http.ResponseWriter, r *http.Request, id int64, _ httpapi.SaveDraftProfileParams) {
@@ -92,7 +93,9 @@ func (a Merchants) SaveDraftProfile(w http.ResponseWriter, r *http.Request, id i
 		return
 	}
 	// 500 Unicode code points can take 6000 bytes as escaped surrogate pairs.
-	f, ok := httpapi.DecodeNullableObjectFields(r.Body, 8192, []string{"categoryId"}, "name", "city", "address", "stage", "revision", "categoryId")
+	f, ok := httpapi.DecodeObjectFieldsWithOptionalNullable(r.Body, 8192,
+		[]string{"name", "city", "address", "stage", "revision", "categoryId"},
+		[]string{"latitude", "longitude", "publishLocation"}, []string{"categoryId", "latitude", "longitude"})
 	revisionText, rv := f["revision"].(string)
 	revision, err := strconv.ParseInt(revisionText, 10, 64)
 	name, n := f["name"].(string)
@@ -108,6 +111,29 @@ func (a Merchants) SaveDraftProfile(w http.ResponseWriter, r *http.Request, id i
 		}
 		category = pgtype.Int8{Int64: id, Valid: true}
 	}
+	var lat, lon pgtype.Float8
+	consent := false
+	if v, exists := f["publishLocation"]; exists {
+		var valid bool
+		consent, valid = v.(bool)
+		if !valid {
+			ok = false
+		}
+	}
+	if f["latitude"] != nil || f["longitude"] != nil {
+		a, aOK := f["latitude"].(json.Number)
+		b, bOK := f["longitude"].(json.Number)
+		x, xErr := a.Float64()
+		y, yErr := b.Float64()
+		if !aOK || !bOK || xErr != nil || yErr != nil {
+			ok = false
+		}
+		lat = pgtype.Float8{Float64: x, Valid: true}
+		lon = pgtype.Float8{Float64: y, Valid: true}
+	}
+	if _, valid := discoveryPoint(lat, lon); !valid || (consent && (stage != "submitted" || !lat.Valid)) {
+		ok = false
+	}
 	if !ok || !rv || err != nil || revision < 1 || strconv.FormatInt(revision, 10) != revisionText ||
 		!n || name == "" || !httpapi.ValidTextField(name, 100) || !c || !httpapi.ValidTextField(city, 80) ||
 		!ad || !httpapi.ValidTextField(address, 240) ||
@@ -120,7 +146,7 @@ func (a Merchants) SaveDraftProfile(w http.ResponseWriter, r *http.Request, id i
 	}
 	next, err := a.queries.SaveDraft(r.Context(), merchantsqueries.SaveDraftParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Target: id, Expected: revision, DisplayName: name,
-		City: city, Address: address, CategoryID: category, Stage: stage,
+		City: city, Address: address, CategoryID: category, Stage: stage, Latitude: lat, Longitude: lon, PublishLocation: consent,
 	})
 	switch {
 	case err != nil:
@@ -136,6 +162,13 @@ func (a Merchants) SaveDraftProfile(w http.ResponseWriter, r *http.Request, id i
 			return
 		}
 		httpapi.WriteJSON(w, 200, httpapi.DraftProfile{Name: row.Name, City: row.City, Address: row.Address, Activity: row.Activity,
-			Stage: httpapi.DraftProfileStage(row.Stage), Revision: strconv.FormatInt(row.Revision, 10), CategoryId: categoryIDPointer(row.CategoryID)})
+			Stage: httpapi.DraftProfileStage(row.Stage), Revision: strconv.FormatInt(row.Revision, 10), CategoryId: categoryIDPointer(row.CategoryID), Latitude: draftCoordinate(row.DraftLatitude), Longitude: draftCoordinate(row.DraftLongitude), PublishLocation: row.PublishLocation})
 	}
+}
+
+func draftCoordinate(value pgtype.Float8) *float64 {
+	if !value.Valid {
+		return nil
+	}
+	return &value.Float64
 }

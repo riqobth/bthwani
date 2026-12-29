@@ -28,9 +28,12 @@ func TestPagesAndAPIUseTheirOwners(t *testing.T) {
 		{http.MethodPost, "/rides/fare-estimate", "application/json", "API"},
 		{http.MethodGet, "/orders", "text/html", "customer UI"},
 		{http.MethodGet, "/orders", "application/json", "API"},
+		{http.MethodGet, "/inquiry-notifications?before=1", "application/json", "API"},
 		{http.MethodPost, "/orders", "application/json", "API"},
+		{http.MethodPost, "/identity/staff-invitations/preview", "application/json", "API"},
+		{http.MethodPost, "/identity/staff-invitations/claim", "application/json", "API"},
 		{http.MethodGet, "/draft-orders/example", "text/html", "customer UI"},
-		{http.MethodPost, "/draft-orders/example/confirm", "application/json", "API"},
+		{http.MethodGet, "/draft-orders/example", "application/json", "API"},
 	} {
 		req := httptest.NewRequest(tc.method, public.String()+tc.path, nil)
 		req.Header.Set("Accept", tc.accept)

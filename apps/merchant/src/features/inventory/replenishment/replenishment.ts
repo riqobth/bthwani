@@ -1,39 +1,24 @@
-import {
-  normalizeDecimalDigits,
-  parseIntegerInput,
-  type ReplenishmentEvidence,
-} from '@bthwani/api-client';
+import { parseIntegerInput } from '@bthwani/api-client/integer-input';
+import type { ReplenishmentEvidence } from '@bthwani/api-client';
 
 export type ReplenishmentEstimate =
   | { kind: 'invalid' }
   | { kind: 'no-history' }
-  | { kind: 'estimate'; demand: bigint; suggested: bigint; canPrefill: boolean };
+  | { kind: 'estimate'; demand: bigint; suggested: bigint };
 
-// The observed period contains complete rolling days. All quantities use the
-// same stock unit and integer arithmetic, including the ceiling division.
+// Quantities share the current stock unit. Round demand up using integer arithmetic.
 export function replenishmentEstimate(
-  e: ReplenishmentEvidence,
+  evidence: ReplenishmentEvidence,
   lead: string,
   coverage: string,
-  incoming: string,
 ): ReplenishmentEstimate {
-  const leadDays = parseIntegerInput(lead, 0, 365),
-    coverageDays = parseIntegerInput(coverage, 1, 365);
-  const normalized = normalizeDecimalDigits(incoming.trim());
-  if (leadDays === null || coverageDays === null || !/^[0-9]{1,30}$/.test(normalized))
-    return { kind: 'invalid' };
-  const expected = BigInt(normalized);
-  if (expected > BigInt(e.incoming)) return { kind: 'invalid' };
-  if (e.historyDays < 1) return { kind: 'no-history' };
-  const numerator = BigInt(e.consumed) * BigInt(leadDays + coverageDays);
-  const denominator = BigInt(e.historyDays);
+  const leadDays = parseIntegerInput(lead, 0, 365);
+  const coverageDays = parseIntegerInput(coverage, 1, 365);
+  if (leadDays === null || coverageDays === null) return { kind: 'invalid' };
+  if (evidence.historyDays < 1) return { kind: 'no-history' };
+  const numerator = BigInt(evidence.consumed) * BigInt(leadDays + coverageDays);
+  const denominator = BigInt(evidence.historyDays);
   const demand = (numerator + denominator - 1n) / denominator;
-  const gap = demand - BigInt(e.available) - expected;
-  const suggested = gap > 0n ? gap : 0n;
-  return {
-    kind: 'estimate',
-    demand,
-    suggested,
-    canPrefill: suggested > 0n && suggested <= 2147483647n,
-  };
+  const gap = demand - BigInt(evidence.available) - BigInt(evidence.confirmedTransfers);
+  return { kind: 'estimate', demand, suggested: gap > 0n ? gap : 0n };
 }

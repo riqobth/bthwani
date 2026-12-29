@@ -39,3 +39,9 @@ export type PublicProductCategory=Omit<components['schemas']['PublicProductCateg
 export type ProductCategoryRequest=components['schemas']['ProductCategoryRequest'];
 export type ProductCategoryRequestCreate=components['schemas']['ProductCategoryRequestCreate'];
 export type ProductCategoryRequestDecision=components['schemas']['ProductCategoryRequestDecision'];
+
+export type OfferPurchaseLimit=components['schemas']['OfferPurchaseLimit'];
+export type OfferPurchaseLimitInput=components['schemas']['OfferPurchaseLimitInput'];
+
+export type OfferHours=components['schemas']['OfferHours'];
+export type OfferHoursInput=components['schemas']['OfferHoursInput'];

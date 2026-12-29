@@ -1,3 +1,4 @@
+import {ProductContentFields} from './ProductContentFields';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Banner,
@@ -7,6 +8,7 @@ import {
   Stack,
 } from "@bthwani/ui/components";
 import {
+  emptyProductContent, validProductContent,
   normalizeGTIN,
   ServiceError,
   productCategoryTree,
@@ -48,9 +50,9 @@ export function CatalogueProposals({
   const [promotion, setPromotion] = useState<
     CataloguePromotionInput | null | "unavailable"
   >(() => promotionSlot?.read() ?? (promotionSlot ? null : "unavailable"));
-  const [consentProduct, setConsentProduct] = useState<number | null>(null);
+  const [consentProduct, setConsentProduct] = useState<string | null>(null);
   const consent =
-    consentProduct !== null && consentProduct === selected?.productId;
+    consentProduct !== null && consentProduct === (selected ? `${selected.productId}:${selected.revision}` : null);
   const [open, setOpen] = useState(false);
   const [categories, setCategories] = useState<PublicProductCategory[] | null>(
     null,
@@ -64,6 +66,8 @@ export function CatalogueProposals({
     [brand, setBrand] = useState(""),
     [label, setLabel] = useState(""),
     [gtin, setGtin] = useState("");
+  const [content,setContent]=useState(emptyProductContent);
+  const [contentOpen,setContentOpen]=useState(false);
   const [rows, setRows] = useState<CatalogueProposal[]>([]);
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
@@ -129,7 +133,10 @@ export function CatalogueProposals({
         );
         return;
       }
+      const text={nameEn:content.nameEn.trim(),descriptionAr:content.descriptionAr.trim(),descriptionEn:content.descriptionEn.trim()};
+      if(!validProductContent(text)){setMessage('تحقق من الأسماء والأوصاف.');return}
       body = {
+        content:text,
         requestId: merchantRequestId(),
         scope,
         categoryId,
@@ -156,6 +163,8 @@ export function CatalogueProposals({
       );
       slot.remove(body.requestId);
       setPending(null);
+      setContent(emptyProductContent);
+      setContentOpen(false);
       setTitle("");
       setBrand("");
       setLabel("");
@@ -204,6 +213,7 @@ export function CatalogueProposals({
       body = {
         requestId: merchantRequestId(),
         variantId: selected.variantId,
+        revision:selected.revision,
         consent: true,
       };
       if (!promotionSlot.write(body)) {
@@ -254,9 +264,12 @@ export function CatalogueProposals({
       selected?.scopeStoreId === access.storeId ? (
         <Stack gap="xs">
           <Body>
-            طلب نشر المنتج الخاص يشمل جميع متغيراته وصوره للمتاجر المؤهلة بعد
+            طلب نشر المنتج الخاص يشمل أسماءه وأوصافه وجميع متغيراته وصوره للمتاجر المؤهلة بعد
             مراجعة المشغّل.
           </Body>
+          {selected?.content&&selected.scopeStoreId===access.storeId?<Body>
+            {[selected.content.nameEn,selected.content.descriptionAr,selected.content.descriptionEn].filter(Boolean).join(' · ')||'لا توجد أسماء أو أوصاف إضافية.'}
+          </Body>:null}
           {!promotion ? (
             <Button
               variant="secondary"
@@ -264,7 +277,7 @@ export function CatalogueProposals({
               disabled={busy}
               onPress={() =>
                 setConsentProduct(
-                  consent ? null : (selected?.productId ?? null),
+                  consent || !selected ? null : `${selected.productId}:${selected.revision}`,
                 )
               }
             >
@@ -389,6 +402,10 @@ export function CatalogueProposals({
             disabled={busy || !!pending}
             maxLength={120}
           />
+          <Button variant="secondary" disabled={busy||!!pending} onPress={()=>setContentOpen(v=>!v)}>
+            {contentOpen?'إخفاء الأسماء والأوصاف':'إضافة أسماء وأوصاف اختيارية'}
+          </Button>
+          {contentOpen?<ProductContentFields value={content} onChange={setContent} disabled={busy||!!pending}/>:null}
           <Field
             label="العلامة التجارية المقترحة"
             value={brand}

@@ -2,6 +2,29 @@
 
 مرجع بحثي مؤرخ للمقارنات ومصادرها، وتُحفظ القرارات المعتمدة في [سجل قرارات المنتج](../BTHWANI-PRODUCT-AUDIT.ar.md). لا تمثل الملاحظات حالة قبول حالية. أرقام القضايا أدناه روابط تاريخية للمسؤوليات، وتُراجع حالتها في GitHub عند العمل.
 
+## Domain reference index
+
+ابدأ بتحديد مجال المهمة واستخدم الجدول للوصول إلى الأدلة السابقة. يملك
+[كتالوج العمارة](../ARCHITECTURE.md#reference-driven-adoption) أولويات المراجع
+وشروط تأهيلها. القائمة أدناه نقاط بداية مستمدة من المقارنات السابقة، وليست
+حصرًا لكل المصادر أو موافقة على اعتمادها. افحص الكود والقرارات الحالية، ثم
+راجع المصدر المناسب في العمارة إذا لم تكف الأدلة المتاحة. تجد أسماء التقارير
+الأصلية وطريقة قراءتها في [Historical source access](#historical-source-access).
+
+| المجال | أين تبدأ في هذا الجرد | مرشحون للمقارنة حسب المسؤولية |
+| --- | --- | --- |
+| اكتشاف المتاجر والكتالوج والبحث | [كيو](#q)، [شوالك](#shewalk)، [Samrim](#samrim-and-sambthwani)، قرارات المقارنة | Fleetbase Storefront، Shopify، Medusa |
+| السلة والدفع والطلبات | [توصيل ون](#tawseel-one)، [شوالك](#shewalk)، قرارات المقارنة | Fleetbase Storefront، Shopify، أفكار Samrim |
+| إدارة التاجر ونشر المتجر | [إيلين](#elleen-merchant)، [شوالك](#shewalk)، [دراسة السوق](STORE-DISCOVERY-STRATEGY.ar.md) | Fleetbase Storefront، Shopify، Vondera |
+| المخزون والجرد | قرارات المقارنة، [Samrim وSambthwani](#samrim-and-sambthwani)، متابعة 131–140 | Fleetbase Pallet، ERPNext |
+| التوزيع والكابتن والنقل | [وصلني](#waslny)، [Samrim وSambthwani](#samrim-and-sambthwani)، إعادة المطابقة الختامية | Fleetbase FleetOps، Namma Yatri |
+| المالية والمرتجعات | إعادة المطابقة الختامية، قرارات المقارنة، [التقرير التاريخي](#historical-product-audit) | Fleetbase Ledger، Formance Ledger، Shopify |
+| العروض والاشتراكات | مراجع دراسة الاشتراكات والجوائز، [توصيل ون](#tawseel-one) | Fleetbase Storefront، Kill Bill، Medusa |
+| تجربة المستخدم والذكاء | [التجربة والذكاء](#experience-and-intelligence)، [Samrim](#samrim-and-sambthwani) | Delivery Plus، Enatega، إرشادات التصميم في العمارة |
+
+تحقق من ملاءمة المرشح وحدود الحقوق قبل أي اعتماد. الأدلة العامة للمنافسين
+تصف السلوك الظاهر فقط، وتظل المراجع التاريخية المقيّدة بالأفكار ضمن هذا القيد.
+
 ## إعادة مطابقة الجولة الختامية · 2026-12-28
 
 أُعيد التحقق من رؤوس Fleetbase العامة عند المراجعة، ومقارنتها بالنسخ المعزولة.
@@ -152,28 +175,78 @@
 
 تضمنت المراجعة المؤرخة 21 ديسمبر 2026 أفكارًا من Samrim المؤرشف عند `426d67b47beb8c66b09acd8c7394086b53ac5aae`، ونسخة `c3346be478a4ef27dbe6aa0f940ce3ef5ce4c5ab`، وSambthwani عند `3c6f448ee0bc214c45ce6133f71e6f1e41a216cb`، وسجل العمل عند `d38901c0a3d6898673936904497842b489abf333`. شملت أفكارًا للاكتشاف والبنرات واستيراد الكتالوج وعزل الحساب واستعادة الطلب والتوزيع. تُستخدم هذه المراجع للأفكار فقط. لا يُنقل منها كود أو مخطط أو اختبارات أو حوكمة أو أسرار. كانت المراجعة قراءة للمصدر والوثائق دون تشغيل التطبيقات.
 
+### تدقيق تأكيد الطلب والمتابعة والتقييم · 2026-12-29
+
+قورنت رحلة طلب المتجر في [Samrim المؤرشف](https://github.com/bthwani3-netizen/samrim/tree/426d67b47beb8c66b09acd8c7394086b53ac5aae)
+و[Samrim الحالي](https://github.com/bthwani3-netizen/samrim/tree/0fae2b0300eb9985a23e04b254f9110962b75fb9)
+و[Suite Next](https://github.com/bthwani3-netizen/bthwani-suite-next/tree/416336db7f42c7131e214bfe72d7e3eaf6353869).
+خط أساس بثواني `922dcc0d1fb1bdb900bb30c54ffcb889a9689477`. المراجعة قراءة
+للمصدر والوثائق والعقود وSQL. لم تُشغّل التطبيقات المرجعية. لا تثبت
+الشاشات أو الاختبارات المنفردة قبول الرحلة المتكاملة. استُخدمت أفكار السلوك
+في المقارنة دون نقل شيفرة أو مخطط أو أصول أو حوكمة. يبقى Samrim للأفكار فقط،
+ويخضع أي اقتراح لإعادة استخدام أصل من Suite Next لتأهيل الحقوق والتكامل.
+
+| السلوك المرجعي | مقابل بثواني والقرار |
+|---|---|
+| [تأكيد Samrim المؤرشف](https://github.com/bthwani3-netizen/samrim/blob/426d67b47beb8c66b09acd8c7394086b53ac5aae/apps/app-client/src/features/cart-checkout/cart-checkout.tsx) يعرض المتجر والعنوان والمستلم والتنفيذ والفاتورة وزرًا ثابتًا | لدى بثواني مراجعة سلة وتذييل فاتورة مشترك. نحافظ على عرض الإجمالي والخطوة التالية وإعادة استخدام العنوان المصرح به. تتحقق أهلية كل متجر وموقع عند الالتزام. يتابع #52 و#29 و#54. |
+| يعرض المرجع النقد والمحفظة والتقسيم وشحن العجز | لدى بثواني التحقق من أهلية وسيلة الدفع وتقسيمها. تطبق اتفاقية المتجر والسياسة المعتمدة ويظهر المحصل والمبالغ. لا تُعمم خيارات المرجع على كل متجر أو استلام. يتابع #23 و#52. |
+| تعرض [مراجعة Suite](https://github.com/bthwani3-netizen/bthwani-suite-next/blob/416336db7f42c7131e214bfe72d7e3eaf6353869/services/dsh/frontend/app-client/cart/CartItemsSection.tsx) السعر المتغير وتعارض السلة، وتعرض [الفاتورة](https://github.com/bthwani3-netizen/bthwani-suite-next/blob/416336db7f42c7131e214bfe72d7e3eaf6353869/services/dsh/frontend/app-client/cart/CartQuoteSummary.tsx) مكونات السعر وصلاحية العرض | تعاد مراجعة السعر والتوفر والخصم لكل طلب متجر، ويُعرض التغيير للحصول على موافقة جديدة. تظهر الرسوم والضرائب والتقريب حيث تنطبق على السعر الفعلي فقط. يتابع #24 و#52 و#23. |
+| [حالات دفع Suite](https://github.com/bthwani3-netizen/bthwani-suite-next/blob/416336db7f42c7131e214bfe72d7e3eaf6353869/services/dsh/frontend/app-client/cart/CheckoutProgress.tsx) تتيح قراءة المحاولة المعلقة | يحافظ بثواني على مرجع المحاولة الأصلية ويعرض نتيجة كل متجر. يلزم إثبات التعافي عند فقد الرد وعدم تكرار الحجز أو الخصم، مع حفظ الطلبات الناجحة. يتابع #52 و#23. |
+| [متابعة Samrim المؤرشف](https://github.com/bthwani3-netizen/samrim/blob/426d67b47beb8c66b09acd8c7394086b53ac5aae/apps/app-client/src/features/orders/order-detail.tsx) تعرض مراحل الطلب ومحادثته وخريطة المتجر والوجهة | لدى بثواني إيصال وحالة ومحادثة وموقع يفتحه العميل عند توفره. خريطة المرجع التاريخي لا تتبع الكابتن مباشرة. نربط التقدم بالحيازة الفعلية ونفرق بين التوصيل والاستلام والإلغاء. يتابع #55 و#52 و#29. |
+| تعرض [بطاقة تتبع Suite](https://github.com/bthwani3-netizen/bthwani-suite-next/blob/416336db7f42c7131e214bfe72d7e3eaf6353869/services/dsh/frontend/app-client/orders/ClientLiveTrackingCard.tsx) وقت الوصول والمسافة وحداثة الموقع عند توفر البيانات | تعرض بطاقة بثواني الموقع بعد طلب العميل وتخفي القراءة القديمة. لم يظهر تقدير الوصول في مسار العميل الذي فُحص. تُراجع إمكانية عرض تقدير موثوق ومرخص مع #55 و#29. لا يُختلق وقت أو موقع. |
+| تعرض [قرارات تجهيز Suite](https://github.com/bthwani3-netizen/bthwani-suite-next/blob/416336db7f42c7131e214bfe72d7e3eaf6353869/services/dsh/frontend/app-client/orders/ClientPreparationDecisionPanel.tsx) الموافقة على البديل أو رفضه | يطلب بثواني القرار عند ظهور المشكلة الفعلية وفق المرحلة والصلاحية. يعرض أثر التعديل ويطلب موافقة الدافع عند تغير الالتزام. يتابع #52 و#24 و#23. |
+| تعرض [بطاقة إثبات Suite](https://github.com/bthwani3-netizen/bthwani-suite-next/blob/416336db7f42c7131e214bfe72d7e3eaf6353869/services/dsh/frontend/app-client/orders/ClientDeliveryProofPanel.tsx) ملخص الإثبات والرمز المشروط | يستخدم بثواني إثبات الطريقة المعتمدة وصلاحياتها. لا يكشف بيانات الموقع أو الوسائط الخاصة في روابط المشاركة. يتحقق #55 و#59 من مراحل الحيازة والوصول والإثبات. |
+| يعرض Samrim تقييم المتجر بعد الاكتمال، وتعرض [نافذة Suite](https://github.com/bthwani3-netizen/bthwani-suite-next/blob/416336db7f42c7131e214bfe72d7e3eaf6353869/services/dsh/frontend/app-client/ratings/ClientOrderRatingGate.tsx) درجتي الكابتن والطلب | يفصل قرار بثواني 30 تقييم المنتج والمتجر والتوصيل ويجعله اختياريًا. واجهة تقييم المتجر وSQL الحالية تمنعان تغيير الدرجة بعد الحفظ. يتابع #58 تعديل التقييم والرد والمراجعة، و#24 و#55 تقييم المنتج والتوصيل. تبقى صورة المراجعة خاضعة للمراجعة، والفيديو مؤجل. |
+
+يفصل [تنبيه تعارض Suite](https://github.com/bthwani3-netizen/bthwani-suite-next/blob/416336db7f42c7131e214bfe72d7e3eaf6353869/services/dsh/frontend/app-client/cart/CartConflictSheet.tsx)
+المزامنة مع الخادم عن إبقاء التعديل المحلي معلقًا. تعرض بطاقة التتبع بيانات
+المسار، ولا ترسم خريطة بنفسها. كما تطلب نافذة Suite درجتي الكابتن والطلب
+معًا، بينما يحافظ بثواني على استقلال موضوع التقييم وإمكان تأجيله.
+
+تظهر [واجهة Samrim الحالية](https://github.com/bthwani3-netizen/samrim/blob/0fae2b0300eb9985a23e04b254f9110962b75fb9/apps/customer/src/features/checkout/checkout-screen.tsx)
+حدود المراجعة وإتاحة التأكيد والدفع في نسختها الحالية. وفي Fleetbase Storefront
+تربط [Checkout](https://github.com/fleetbase/storefront/blob/e7e6c706c73aa7b460a9a6dc21f01c883d3b157d/server/src/Models/Checkout.php)
+العربة وعرض الخدمة وبيانات الالتزام، ويربط
+[Review](https://github.com/fleetbase/storefront/blob/e7e6c706c73aa7b460a9a6dc21f01c883d3b157d/server/src/Models/Review.php)
+التقييم بطلب مكتمل ووسائط. هذه نماذج مرجعية للحدود فقط. يحتفظ بثواني
+بعقوده ومالكيه وضوابطه، وتبقى مراجعة الحقوق لازمة لأي إعادة استخدام.
+
+تشمل قراءة بثواني [مراجعة السلة](../../apps/customer/src/features/checkout/CartReview.tsx)
+و[إيصال الطلب](../../apps/customer/src/features/orders/CustomerOrderReceipt.tsx)
+و[الموقع الحي](../../apps/customer/src/features/orders/LiveDeliveryLocation.tsx)
+و[واجهة تقييم المتجر](../../apps/customer/src/features/stores/StoreRating.tsx)
+و[عقد التقييم في SQL](../../backend/database/migrations/00074_discovery_store_reviews.sql).
+يرفض العقد تغيير الدرجة أو النص بعد الحفظ، بينما يتطلب القرار إمكانية
+التعديل مع إبقاء النسخة المنشورة حتى مراجعة التعديل. لم يثبت الفحص وجود
+مسار مكتمل لرد التاجر أو تقييم مستقل للمنتج والتوصيل.
+
+تجمع واجهتا التأكيد والمتابعة السلوك الأساسي، وتبقى الشاشات المساعدة
+متاحة عندما تتطلبها الرحلة. تسجل القضايا أدلة التنفيذ والقبول الفعلية.
+لم يتحقق هذا التدقيق من العرض في المتصفح أو القبول المتكامل.
+انظر [سجل القرارات](../BTHWANI-PRODUCT-AUDIT.ar.md#مصالحة-واجهتي-تأكيد-الطلب-ومتابعته).
+
 ## experience-and-intelligence
 
 تدقيق 26 ديسمبر 2026 رصد مخاطر تتعلق بعزل الحساب والمتجر، واستعادة العمليات، وإظهار أسباب التعذر والإجراءات التالية، وعرض المؤشرات المفقودة أو القديمة، والوصولية والحركة. شملت المقارنة العميل والتاجر والكابتن والمشغل. يُقاس الجهد بالإنجاز والأخطاء والإدخال المتكرر، مع بقاء المسار اليدوي عند تعطيل الذكاء. نتائج الفحص المصدرية لا تثبت قبول الرحلات أو الأجهزة. تُراجع الأدلة الحالية في القضية المالكة لكل مجال.
 
 ## Historical source access
 
-حُفظت التقارير الأصلية والجرد المضغوط في Git عند الالتزام `679767628ad08313a0ef29ff2d823364137b8f7d`. لاسترجاع تقرير مثلًا استخدم `git show 679767628ad08313a0ef29ff2d823364137b8f7d:docs/audits/AUDIT-2026-12-20.ar.md`. أسماء الملفات الأصلية ظاهرة في مسارات الالتزام تحت `docs/audits/`. الجرد الخام يسجل تغييرات المسارات والالتزامات آليًا ولا يحتوي محتوى الملفات أو يثبت تكافؤ السلوك. يمكن إعادة توليده بأداة `tools/reference-inventory.py` باستخدام المرايا المصرح بها والمراجعة المحددة.
+حُفظت التقارير الأصلية والجرد المضغوط في Git عند الالتزام `679767628ad08313a0ef29ff2d823364137b8f7d`. اقرأ التقارير المستعادة من الروابط المحلية أدناه. لاسترجاع نسخة تاريخية مثلًا استخدم `git show 679767628ad08313a0ef29ff2d823364137b8f7d:docs/audits/AUDIT-2026-12-20.ar.md`. أسماء الملفات الأصلية ظاهرة في مسارات الالتزام تحت `docs/audits/`. الجرد الخام يسجل تغييرات المسارات والالتزامات آليًا ولا يحتوي محتوى الملفات أو يثبت تكافؤ السلوك. يمكن إعادة توليده بأداة `tools/reference-inventory.py` باستخدام المرايا المصرح بها والمراجعة المحددة.
 
 ### Original report paths
 
-جميع المسارات التالية تحت `docs/audits/` في الالتزام المذكور في قسم الوصول التاريخي.
+التقارير المرتبطة أدناه متاحة محليًا في `docs/audits/`، وتبقى النسخ الأصلية في الالتزام المذكور. الجرد السابق للقراءة التاريخية فقط. راجع أيضًا [دراسة السوق التاريخية](MARKET-DIRECT-STRATEGY.ar.md) بجانب [الدراسة الحالية](STORE-DISCOVERY-STRATEGY.ar.md).
 
 | الموضوع | الملف الأصلي |
 | --- | --- |
-| تدقيق المنتج وFleetbase | `AUDIT-2026-12-20.ar.md` |
-| لوحة إيلين | `COMPETITOR-ELLEEN-MERCHANT-2026-12-21.ar.md` |
-| كيو | `COMPETITOR-Q-2026-12-21.ar.md` |
-| شوالك | `COMPETITOR-SHEWALAK-2026-12-21.ar.md` |
-| توصيل ون | `COMPETITOR-TAWSEELONE-2026-12-21.ar.md` |
-| وصلني | `COMPETITOR-WASLNY-2026-12-22.ar.md` |
-| Samrim وSambthwani | `REFERENCE-SAMRIM-SAMBTHWANI-2026-12-21.ar.md` |
-| التجربة والذكاء | `UX-INTELLIGENCE-REVIEW-2026-12-26.ar.md` |
+| تدقيق المنتج وFleetbase | [`AUDIT-2026-12-20.ar.md`](AUDIT-2026-12-20.ar.md) |
+| لوحة إيلين | [`COMPETITOR-ELLEEN-MERCHANT-2026-12-21.ar.md`](COMPETITOR-ELLEEN-MERCHANT-2026-12-21.ar.md) |
+| كيو | [`COMPETITOR-Q-2026-12-21.ar.md`](COMPETITOR-Q-2026-12-21.ar.md) |
+| شوالك | [`COMPETITOR-SHEWALAK-2026-12-21.ar.md`](COMPETITOR-SHEWALAK-2026-12-21.ar.md) |
+| توصيل ون | [`COMPETITOR-TAWSEELONE-2026-12-21.ar.md`](COMPETITOR-TAWSEELONE-2026-12-21.ar.md) |
+| وصلني | [`COMPETITOR-WASLNY-2026-12-22.ar.md`](COMPETITOR-WASLNY-2026-12-22.ar.md) |
+| Samrim وSambthwani | [`REFERENCE-SAMRIM-SAMBTHWANI-2026-12-21.ar.md`](REFERENCE-SAMRIM-SAMBTHWANI-2026-12-21.ar.md) |
+| التجربة والذكاء | [`UX-INTELLIGENCE-REVIEW-2026-12-26.ar.md`](UX-INTELLIGENCE-REVIEW-2026-12-26.ar.md) |
 | الجرد قبل الاختصار | `REFERENCE-INVENTORY-2026-12-26.ar.md` |
 
 تتضمن المقارنات المرجعية أمثلة فصل شحن المخزون عن استلامه في Sambthwani، وعزل ردود الطلب عند تبديل الحساب والمتجر في Samrim، ومراجعة المطابقة قبل اعتماد استيراد الكتالوج. تفحص هذه السلوكيات لدى مالكي المخزون والهوية والكتالوج في بثواني. تبقى حقوق الاستخدام والتكامل والتصرف الفعلي خاضعة للتأهيل عند كل استعمال.

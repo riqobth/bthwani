@@ -106,7 +106,7 @@ function validateReservations(reservations:unknown[],before?:number){
  const orders=new Set<number>(before===undefined?[]:[before]);
  for(const row of reservations){
   if(!record(row)||Object.keys(row).length!==7||!storeId(row.orderId)||orders.has(row.orderId)||
-   !positive(row.quantity)||(typeof row.state!=='string'||!['held','released','consumed'].includes(row.state))||
+   !positive(row.quantity)||(typeof row.state!=='string'||!['held','released','consumed','removed'].includes(row.state))||
    row.origin!=='native'||!date(row.recordedAt)||
    !(row.resolvedAt===null||date(row.resolvedAt))||row.state==='held'&&row.resolvedAt!==null||
    row.origin==='native'&&row.state!=='held'&&row.resolvedAt===null)fail();

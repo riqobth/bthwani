@@ -24,6 +24,7 @@ const allowedStages = new Set([
   "authorized",
   "picked_up",
   "delivered",
+  "returned",
 ]);
 
 const activeStages = new Set([

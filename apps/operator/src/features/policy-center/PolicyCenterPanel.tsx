@@ -9,7 +9,10 @@ import {formatProductDateTime} from '@bthwani/ui/shared/product-date-time';
 import {operatorDestination} from '../../ui/operator-destination';
 import {OperatorIcon} from '../../ui/OperatorIcon';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
+import {StoreStaffPolicySummary} from '../merchants/StoreStaffPolicyPanel';
 import {ParcelPolicySummary} from '../logistics/ParcelPolicySummary';
+import {OrderAttentionPolicySummary} from '../orders/OrderAttentionPolicyPanel';
+import {cancellationScopeDescription, OrderCancellationPolicySummary} from '../orders/OrderCancellationPolicyPanel';
 import {allowedRideClassVehicles, classes, documents, expiryOptions, vehicleServiceLabels, vehicleServices, vehicles} from '../fleet/vehicle-policy-options';
 import {latestPoliciesByCurrency} from './current-policies';
 
@@ -112,6 +115,72 @@ function ParcelReference({client, session, refresh, onUnauthorized, onForbidden}
         <OwnerLink to={operatorDestination('logistics', undefined, undefined, undefined, 'service-conditions')}>
           فتح شروط خدمة وصل لي
         </OwnerLink>
+      </>}
+    </Space>
+  </Card>;
+}
+
+function OrderAttentionReference({client,session,refresh,onUnauthorized,onForbidden}:Props&{refresh:number}){
+  const {handle}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
+  const read=useMemo(()=>()=>client.operatorOrderAttentionPolicy(session),[client,session]);
+  const result=usePolicyReadback(read,refresh,handle);
+  return <Card title="مدد متابعة طلبات المتاجر" extra={<Tag>الطلبات</Tag>}>
+    <Space orientation="vertical" size="middle" style={{width:'100%'}}>
+      <Typography.Text type="secondary">نطاق القاعدة · طلبات المتاجر الجديدة.</Typography.Text>
+      {result.state!=='ready'?<ReadState state={result.state}/>:<>
+        {result.value?<OrderAttentionPolicySummary policy={result.value}/>:
+          <Typography.Text type="secondary">لم تُضبط مدد المتابعة بعد.</Typography.Text>}
+        <OwnerLink to={operatorDestination('order-monitor',undefined,undefined,undefined,'order-conditions')}>
+          فتح إدارة مدد متابعة الطلبات
+        </OwnerLink>
+      </>}
+    </Space>
+  </Card>;
+}
+
+function OrderCancellationReference({client,session,refresh,onUnauthorized,onForbidden}:Props&{refresh:number}){
+  const {handle}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
+  const read=useMemo(()=>()=>client.operatorCancellationPolicy(session),[client,session]);
+  const result=usePolicyReadback(read,refresh,handle);
+  return <Card title="سياسة إلغاء طلبات المتاجر" extra={<Tag>الطلبات</Tag>}>
+    <Space orientation="vertical" size="middle" style={{width:'100%'}}>
+      <Typography.Text type="secondary">{cancellationScopeDescription}</Typography.Text>
+      {result.state!=='ready'?<ReadState state={result.state}/>:<>
+        {result.value?<OrderCancellationPolicySummary policy={result.value}/>:
+          <Typography.Text type="secondary">لم يُنشر إصدار لسياسة الإلغاء بعد.</Typography.Text>}
+        <OwnerLink to={operatorDestination('order-monitor',undefined,undefined,undefined,'cancellation-conditions')}>
+          فتح إدارة سياسة الإلغاء
+        </OwnerLink>
+      </>}
+    </Space>
+  </Card>;
+}
+
+function StoreStaffReference({client,session,refresh,onUnauthorized,onForbidden}:Props&{refresh:number}){
+  const {handle}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
+  const read=useMemo(()=>()=>client.operatorStoreStaffPolicy(session),[client,session]);
+  const result=usePolicyReadback(read,refresh,handle);
+  return <Card title="سياسة دعوات موظفي المتاجر" extra={<Tag>المتاجر</Tag>}>
+    <Space orientation="vertical" size="middle">
+      {result.state!=='ready'?<ReadState state={result.state}/>:<>
+        <StoreStaffPolicySummary policy={result.value}/>
+        <OwnerLink to={operatorDestination('stores',undefined,undefined,undefined,'staff-policy')}>فتح إدارة سياسة الدعوات</OwnerLink>
+      </>}
+    </Space>
+  </Card>;
+}
+
+function DeliveryThresholdReference({client,session,refresh,onUnauthorized,onForbidden}:Props&{refresh:number}){
+  const {handle}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
+  const read=useMemo(()=>()=>client.operatorDeliveryThresholdPolicy(session),[client,session]);
+  const result=usePolicyReadback(read,refresh,handle);
+  return <Card title="سياسة حدود توصيل المتاجر" extra={<Tag>المتاجر</Tag>}>
+    <Space orientation="vertical" size="middle">
+      {result.state!=='ready'?<ReadState state={result.state}/>:<>
+        <Typography.Text>الحد الأدنى · {result.value.allowStoreMinimum?'مسموح':'غير مسموح'}</Typography.Text>
+        <Typography.Text>حد التوصيل المجاني · {result.value.allowStoreFreeThreshold?'مسموح':'غير مسموح'}</Typography.Text>
+        <Typography.Text type="secondary">الإصدار {result.value.version}</Typography.Text>
+        <OwnerLink to={operatorDestination('stores',undefined,undefined,undefined,'delivery-threshold-policy')}>فتح إدارة السياسة</OwnerLink>
       </>}
     </Space>
   </Card>;
@@ -224,6 +293,10 @@ export function PolicyCenterPanel(props: Props) {
       <Col xs={24} xl={12}><AppearanceReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><CommissionReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><ParcelReference {...props} refresh={refresh}/></Col>
+      <Col xs={24} xl={12}><OrderAttentionReference {...props} refresh={refresh}/></Col>
+      <Col xs={24} xl={12}><StoreStaffReference {...props} refresh={refresh}/></Col>
+      <Col xs={24} xl={12}><DeliveryThresholdReference {...props} refresh={refresh}/></Col>
+      <Col xs={24} xl={12}><OrderCancellationReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><CaptainPayReference {...props} refresh={refresh}/></Col>
       {vehicleServices.map(service => <Col key={service} xs={24} xl={12}>
         <VehicleReference {...props} service={service} label={vehicleServiceLabels[service]} refresh={refresh}/>

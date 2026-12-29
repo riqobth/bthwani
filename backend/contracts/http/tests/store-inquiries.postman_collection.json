@@ -1,0 +1,347 @@
+{
+  "info": {
+    "name": "BTHWANI Store inquiries local contract",
+    "description": "Synthetic local Store only. Sends a uniquely identified test conversation message and reply.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get('baseUrl')||'')){pm.execution.skipRequest();throw new Error('Use local HTTP only');}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Reject anonymous customer read",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/stores/{{storeId}}/my-inquiry",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected status',()=>pm.response.to.have.status(401));"
+            ]
+          }
+        },
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('inquiryRequest',pm.variables.replaceIn('{{$guid}}'));pm.collectionVariables.set('replyRequest',pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Send customer message",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/stores/{{storeId}}/my-inquiry",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "ory_kratos_session={{customerCookie}}"
+          },
+          {
+            "key": "Origin",
+            "value": "http://customer.localhost:60279"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\": \"{{inquiryRequest}}\", \"body\": \"Synthetic inquiry contract test\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+              "const v=pm.response.json();pm.collectionVariables.set('messageId',v.id);pm.test('Customer message',()=>{pm.expect(v.role).to.eql('customer');pm.expect(v.body).to.eql('Synthetic inquiry contract test');});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay same message",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/stores/{{storeId}}/my-inquiry",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "ory_kratos_session={{customerCookie}}"
+          },
+          {
+            "key": "Origin",
+            "value": "http://customer.localhost:60279"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\": \"{{inquiryRequest}}\", \"body\": \"Synthetic inquiry contract test\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+              "pm.test('Stable identity',()=>pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('messageId'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject changed replay",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/stores/{{storeId}}/my-inquiry",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "ory_kratos_session={{customerCookie}}"
+          },
+          {
+            "key": "Origin",
+            "value": "http://customer.localhost:60279"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\": \"{{inquiryRequest}}\", \"body\": \"Changed synthetic message\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected status',()=>pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read customer thread",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/stores/{{storeId}}/my-inquiry",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "ory_kratos_session={{customerCookie}}"
+          },
+          {
+            "key": "Origin",
+            "value": "http://customer.localhost:60279"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+              "const v=pm.response.json();pm.collectionVariables.set('inquiryId',v.inquiryId);pm.test('Message readable',()=>pm.expect(v.items.some(x=>x.id===Number(pm.collectionVariables.get('messageId')))).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject customer using merchant route",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/stores/{{storeId}}/inquiries/{{inquiryId}}",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "ory_kratos_session={{customerCookie}}"
+          },
+          {
+            "key": "Origin",
+            "value": "http://customer.localhost:60279"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected status',()=>pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read merchant inbox",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/stores/{{storeId}}/conversations",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "ory_kratos_session={{merchantCookie}}"
+          },
+          {
+            "key": "Origin",
+            "value": "http://merchant.localhost:60279"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+              "pm.test('Thread present',()=>pm.expect(pm.response.json().items.some(x=>x.kind==='inquiry'&&x.id===Number(pm.collectionVariables.get('inquiryId')))).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Send merchant reply",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/stores/{{storeId}}/inquiries/{{inquiryId}}",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "ory_kratos_session={{merchantCookie}}"
+          },
+          {
+            "key": "Origin",
+            "value": "http://merchant.localhost:60279"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\": \"{{replyRequest}}\", \"body\": \"Synthetic merchant reply\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+              "const v=pm.response.json();pm.collectionVariables.set('replyId',v.id);pm.test('Merchant reply',()=>pm.expect(v.role).to.eql('merchant'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Mark customer read",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/stores/{{storeId}}/my-inquiry/read",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "ory_kratos_session={{customerCookie}}"
+          },
+          {
+            "key": "Origin",
+            "value": "http://customer.localhost:60279"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"throughId\":{{replyId}}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+              "pm.test('Read cursor acknowledged',()=>pm.expect(pm.response.json().throughId).to.eql(Number(pm.collectionVariables.get('replyId'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read customer reply",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/stores/{{storeId}}/my-inquiry",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "ory_kratos_session={{customerCookie}}"
+          },
+          {
+            "key": "Origin",
+            "value": "http://customer.localhost:60279"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+              "pm.test('Reply readable',()=>pm.expect(pm.response.json().items.some(x=>x.id===Number(pm.collectionVariables.get('replyId')))).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

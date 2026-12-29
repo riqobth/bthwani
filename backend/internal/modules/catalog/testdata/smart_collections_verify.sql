@@ -40,6 +40,13 @@ BEGIN
     IF res->>'collectionKey' <> 'newest' OR res->>'titleAr' <> 'الأحدث' OR jsonb_array_length(res->'items') < 1 THEN
         RAISE EXCEPTION 'Unexpected newest smart collection result: %', res;
     END IF;
+    IF NOT EXISTS(SELECT FROM jsonb_array_elements(res->'items') e WHERE e->'entry'->>'kind'='fixed')
+       OR EXISTS(SELECT FROM jsonb_array_elements(res->'items') e
+         WHERE e->'entry'->>'kind'='fixed' AND NOT EXISTS(
+          SELECT FROM catalog.public_store_items i WHERE i.store_id=target_store
+           AND i.id=(e->'entry'->'offer'->>'id')::bigint AND i.offer=e->'entry'->'offer')) THEN
+      RAISE EXCEPTION 'Fixed collection projection differs from catalogue: %',res;
+    END IF;
     IF (res->'items'->0->'discount') <> 'null'::jsonb THEN
         RAISE EXCEPTION 'Expected null discount for newest collection';
     END IF;

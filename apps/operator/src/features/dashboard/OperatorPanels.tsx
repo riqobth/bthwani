@@ -21,6 +21,8 @@ const MarketingPanel = lazy(() => import("../promotions/MarketingPanel").then(mo
 const ReelsPanel = lazy(() => import("../content/ReelsPanel").then(module => ({ default: module.ReelsPanel })));
 const MarketingOverview = lazy(() => import("../promotions/MarketingOverview").then(module => ({ default: module.MarketingOverview })));
 const OrderMonitor = lazy(() => import("../orders/OrderMonitor").then(module => ({default:module.OrderMonitor})));
+const OrderCancellationPolicyPanel = lazy(() => import("../orders/OrderCancellationPolicyPanel").then(module => ({default:module.OrderCancellationPolicyPanel})));
+const OrderAttentionPolicyPanel = lazy(() => import("../orders/OrderAttentionPolicyPanel").then(module => ({default:module.OrderAttentionPolicyPanel})));
 const PromotionsPanel = lazy(() => import("../promotions/PromotionsPanel").then(module => ({ default: module.PromotionsPanel })));
 const FleetPanel = lazy(() => import("../fleet/FleetPanel").then(module => ({ default: module.FleetPanel })));
 const LogisticsPanel = lazy(() => import("../logistics/LogisticsPanel").then(module => ({ default: module.LogisticsPanel })));
@@ -39,10 +41,13 @@ const CaptainPayPanel = lazy(() => import("../finance/CaptainPayPanel").then(mod
 const PayoutReviewPanel = lazy(() => import("../finance/PayoutReviewPanel").then(module => ({ default: module.PayoutReviewPanel })));
 const WalletChangeReviewPanel = lazy(() => import("../finance/WalletChangeReviewPanel").then(module => ({ default: module.WalletChangeReviewPanel })));
 const ServiceAreaPanel = lazy(() => import("../geography/ServiceAreaPanel").then(module => ({ default: module.ServiceAreaPanel })));
+const StoreStaffPolicyPanel = lazy(() => import('../merchants/StoreStaffPolicyPanel').then(module => ({default:module.StoreStaffPolicyPanel})));
+const DeliveryThresholdPolicyPanel = lazy(() => import('../merchants/DeliveryThresholdPolicyPanel').then(module => ({default:module.DeliveryThresholdPolicyPanel})));
 const MerchantAdmissionPanel = lazy(() => import("../merchants/MerchantAdmissionPanel").then(module => ({ default: module.MerchantAdmissionPanel })));
 const PolicyCenterPanel = lazy(() => import("../policy-center/PolicyCenterPanel").then(module => ({ default: module.PolicyCenterPanel })));
 const ParcelPolicyPanel = lazy(() => import("../logistics/ParcelPolicyPanel").then(module => ({ default: module.ParcelPolicyPanel })));
 const CommissionPolicyPanel = lazy(() => import("../finance/CommissionPolicyPanel").then(module => ({ default: module.CommissionPolicyPanel })));
+const DeliveryFundingPanel = lazy(() => import("../finance/DeliveryFundingPanel").then(module => ({ default: module.DeliveryFundingPanel })));
 const SupportPanel = lazy(() => import("../support/SupportPanel").then(module => ({ default: module.SupportPanel })));
 const StoreReviewModeration = lazy(() => import("../stores/StoreReviewModeration").then(module => ({ default: module.StoreReviewModeration })));
 const DiscoveryCategoriesPanel = lazy(() => import("../stores/DiscoveryCategoriesPanel").then(module => ({ default: module.DiscoveryCategoriesPanel })));
@@ -164,7 +169,18 @@ export function OperatorPanels({
           {key:"marketing-campaigns",label:"حملات المنصة",children:<MarketingPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"marketing-overview",label:"نظرة عامة على التسويق",children:<MarketingOverview client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized}/>},
           {key:"delivery-subscriptions",label:"اشتراكات التوصيل",children:<DeliverySubscriptionStudy client={client} session={session}/>},
-          {key:"order-monitor",label:"متابعة الطلبات",children:<OrderMonitor mode="orders" active={activeKey==="order-monitor"} client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"order-monitor",label:"متابعة الطلبات",children:activeKey==="order-monitor"&&(sectionView==="order-conditions"||sectionView==="cancellation-conditions")?
+            <Space orientation="vertical" size="middle" style={{width:"100%"}}>
+              <Link to={operatorDestination("order-monitor")}>العودة إلى متابعة الطلبات</Link>
+              {sectionView==="cancellation-conditions"?
+                <OrderCancellationPolicyPanel client={client} session={session} active={true} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:
+                <OrderAttentionPolicyPanel client={client} session={session} active={true} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>}
+            </Space>:
+            <Space orientation="vertical" size="middle" style={{width:"100%"}}>
+              <Link to={operatorDestination("order-monitor",undefined,undefined,undefined,"order-conditions")}>مدد متابعة طلبات المتاجر</Link>
+              <Link to={operatorDestination("order-monitor",undefined,undefined,undefined,"cancellation-conditions")}>سياسة إلغاء طلبات المتاجر</Link>
+              <OrderMonitor mode="orders" active={activeKey==="order-monitor"} client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+            </Space>},
           {key:"dispatch-monitor",label:"متابعة التوصيل",children:<OrderMonitor mode="dispatch" active={activeKey==="dispatch-monitor"} client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"marketing-results",label:"نتائج التسويق",children:<MarketingPanel resultsOnly client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"promotions",label:"العروض والكوبونات",children:<PromotionsPanel client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
@@ -179,10 +195,16 @@ export function OperatorPanels({
             children: (
               <Space orientation="vertical" size="middle" style={{width:"100%"}}>
                 <Space wrap>
-                  <Button type={sectionView==="published"?"default":"primary"} onClick={()=>onNavigate("stores")}>طلبات النشر</Button>
+                  <Button type={sectionView==="published"||sectionView==="delivery-threshold-policy"||sectionView==="staff-policy"?"default":"primary"} onClick={()=>onNavigate("stores")}>طلبات النشر</Button>
                   <Button type={sectionView==="published"?"primary":"default"} onClick={()=>onNavigate("stores",undefined,undefined,undefined,"published")}>المتاجر المنشورة</Button>
                 </Space>
-                {sectionView==="published"?
+                <Button type={sectionView==="delivery-threshold-policy"?"primary":"default"} onClick={()=>onNavigate("stores",undefined,undefined,undefined,"delivery-threshold-policy")}>سياسة حدود التوصيل</Button>
+                <Button type={sectionView==="staff-policy"?"primary":"default"} onClick={()=>onNavigate("stores",undefined,undefined,undefined,"staff-policy")}>سياسة دعوات الموظفين</Button>
+                {sectionView==="staff-policy"?
+                  <StoreStaffPolicyPanel client={client} session={session} active={activeKey==="stores"} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:
+                 sectionView==="delivery-threshold-policy"?
+                  <DeliveryThresholdPolicyPanel client={client} session={session} active={activeKey==="stores"} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:
+                 sectionView==="published"?
                   <PublishedStoreDirectory client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:
                   <StoreReviewQueue
                     key={storeReviewTarget===undefined?'all-stores':storeReviewNavigationKey}
@@ -311,7 +333,13 @@ export function OperatorPanels({
           {
             key: "ledger",
             label: "دفتر الأستاذ",
-            children: activeKey === "ledger" && sectionView === "commissions" ? (
+            children: activeKey === "ledger" && sectionView === "delivery-funding" ? (
+              <Space orientation="vertical" size="middle" style={{width:"100%"}}>
+                <Link to={operatorDestination("ledger", undefined, ledgerStoreId)}>العودة إلى دفتر الأستاذ</Link>
+                <DeliveryFundingPanel active client={client} session={session}
+                  onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+              </Space>
+            ) : activeKey === "ledger" && sectionView === "commissions" ? (
               <Space orientation="vertical" size="middle" style={{width:"100%"}}>
                 <Link to={operatorDestination("ledger", undefined, ledgerStoreId)}>العودة إلى دفتر الأستاذ</Link>
                 <CommissionPolicyPanel active refresh={0} client={client} session={session}

@@ -92,6 +92,12 @@ jobs:
           go -C tools/locked-migrate mod verify
           go -C tools/locked-migrate vet -mod=readonly ./...
           go -C tools/locked-migrate build -mod=readonly -o /dev/null .
+      - name: Install qualified conversation video tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg=7:6.1.1-3ubuntu5
+          echo 'BTHWANI_FFMPEG=/usr/bin/ffmpeg' >> "$GITHUB_ENV"
+          echo 'BTHWANI_REQUIRE_FFMPEG=1' >> "$GITHUB_ENV"
       - working-directory: backend
         run: |
           go mod download

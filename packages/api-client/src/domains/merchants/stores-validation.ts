@@ -15,8 +15,13 @@ export function parseStores(v:unknown):Store[]{
  if(new Set(stores.map(s=>s.id)).size!==stores.length)throw new ServiceError(503);
  return stores;
 }
+function validDraftLocation(v:Record<string,unknown>){
+ return typeof v.publishLocation==='boolean' &&
+  (v.latitude===null&&v.longitude===null || isStoreDiscoveryPoint({latitude:v.latitude,longitude:v.longitude})) &&
+  (!v.publishLocation || v.latitude!==null && v.stage!=='draft');
+}
 export function parseProfile(value:unknown):DraftProfile{
- if(!record(value)||Object.keys(value).length!==7||(value.categoryId!==null&&!storeId(value.categoryId))||
+ if(!record(value)||!validDraftLocation(value)||Object.keys(value).length!==10||(value.categoryId!==null&&!storeId(value.categoryId))||
   typeof value.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(value.revision)||
   (value.stage!=='draft'&&value.stage!=='submitted'&&value.stage!=='published'))throw new ServiceError(503);
  // Match Go TrimSpace. ECMAScript trim also strips U+FEFF from saved names.
@@ -27,10 +32,10 @@ export function parseProfile(value:unknown):DraftProfile{
  const complete=value.stage==='submitted'||value.stage==='published';
  return {name:field(value.name,100,true),city:field(value.city,80,complete),
   address:field(value.address,240,complete),activity:field(value.activity,80,false),
-  stage:value.stage,revision:value.revision,categoryId:value.categoryId as number|null};
+  stage:value.stage,revision:value.revision,categoryId:value.categoryId as number|null,latitude:value.latitude as number|null,longitude:value.longitude as number|null,publishLocation:value.publishLocation as boolean};
 }
 export function parseStoreSubmission(value:unknown):StoreSubmission{
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==9||(value.categoryId!==null&&!storeId(value.categoryId))||!storeId(value.id)||
+ if(!record(value)||!validDraftLocation(value)||Array.isArray(value)||Object.keys(value).length!==12||(value.categoryId!==null&&!storeId(value.categoryId))||!storeId(value.id)||
   typeof value.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(value.revision)||
   (value.stage!=='draft'&&value.stage!=='submitted'&&value.stage!=='published'))throw new ServiceError(503);
  const complete=value.stage==='submitted'||value.stage==='published';
@@ -42,7 +47,7 @@ export function parseStoreSubmission(value:unknown):StoreSubmission{
   activity:optionalTrimmedText(value.activity,80,false,503),
   stage:value.stage,
   revision:value.revision,
-  reviewNote:optionalTrimmedText(value.reviewNote,240,false,503),categoryId:value.categoryId as number|null
+  reviewNote:optionalTrimmedText(value.reviewNote,240,false,503),categoryId:value.categoryId as number|null,latitude:value.latitude as number|null,longitude:value.longitude as number|null,publishLocation:value.publishLocation as boolean
  };
 }
 export function parseStoreSubmissions(value:unknown):StoreSubmission[]{

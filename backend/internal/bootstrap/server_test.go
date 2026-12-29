@@ -42,6 +42,25 @@ func TestRequestBoundary(t *testing.T) {
 	}
 }
 
+func TestConversationSendDeadline(t *testing.T) {
+	for _, tc := range []struct {
+		method, path string
+		long         bool
+	}{
+		{"POST", "/stores/1/my-inquiry", true},
+		{"POST", "/stores/1/inquiries/2", true},
+		{"POST", "/orders/1/conversation/messages", true},
+		{"POST", "/stores/1/orders/2/messages", true},
+		{"GET", "/orders/1/conversation/messages", false},
+		{"POST", "/stores/1/my-inquiry/read", false},
+		{"POST", "/orders/1/cancel", false},
+	} {
+		if got := conversationSend(httptest.NewRequest(tc.method, tc.path, nil)); got != tc.long {
+			t.Errorf("%s %s: got %v", tc.method, tc.path, got)
+		}
+	}
+}
+
 func TestServeUntilStopped(t *testing.T) {
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {

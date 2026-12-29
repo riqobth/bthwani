@@ -36,6 +36,10 @@ func (a Commerce) readCustomerOrderRows(ctx context.Context, params commercequer
 			address: row.DeliveryAddress, recipientName: row.RecipientName,
 			latitude: row.DeliveryLatitude, longitude: row.DeliveryLongitude,
 		})
+		if row.ItemRemovalPending {
+			pending := true
+			order.ItemRemovalPending = &pending
+		}
 		order.AssignedVehicle, err = httpapi.DecodeAssignedVehicle(row.AssignedVehicle)
 		if err != nil {
 			return nil, err
@@ -99,8 +103,16 @@ func (a Commerce) readStoreOrderRows(ctx context.Context, params commercequeries
 		order := buildOrder(row.ID, row.StoreID, row.Status, row.Currency, row.DeliveryStatus, row.TotalMinor, row.Revision, lines, orderHandover{
 			method: row.HandoverMethod, source: row.DeliverySource, serviceAreaID: row.DeliveryServiceAreaID,
 			cityName: row.DeliveryCityName, serviceAreaName: row.DeliveryServiceAreaName,
-			address: row.DeliveryAddress, recipientName: row.RecipientName,
+			address:       pgtype.Text{String: row.DeliveryAddress, Valid: row.DeliveryAddress != ""},
+			recipientName: pgtype.Text{String: row.RecipientName, Valid: row.RecipientName != ""},
 		})
+		if row.Status == "pending" {
+			order.AcceptanceReady = &row.AcceptanceReady
+		}
+		if row.ItemRemovalPending {
+			pending := true
+			order.ItemRemovalPending = &pending
+		}
 		order.AssignedVehicle, err = httpapi.DecodeAssignedVehicle(row.AssignedVehicle)
 		if err != nil {
 			return nil, err
@@ -232,7 +244,9 @@ func (a Commerce) ListStoreOrders(w http.ResponseWriter, r *http.Request, id int
 		return
 	}
 	subj := pgtype.UUID{Bytes: subject, Valid: true}
-	owned, err := a.ownsStore(r.Context(), subject, id)
+	owned, err := a.queries.CanReadStoreOrders(r.Context(), commercequeries.CanReadStoreOrdersParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, StoreID: id,
+	})
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return

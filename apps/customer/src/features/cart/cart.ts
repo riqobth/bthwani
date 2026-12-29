@@ -55,13 +55,16 @@ export function reviewCart(cart:Cart,offers:Offer[]){
  const lines=Object.values(cart);
  const byId=new Map(offers.map(o=>[o.id,o]));
  const items:ReviewedCheckout['items']=[];
- const errors:Record<number,'missing'|'changed'|'quantity'>={};
+ const errors:Record<number,'missing'|'changed'|'quantity'|'hours'>={};
+ const preparationNoteAllowed=new Map<number,string>();
  for(const line of lines){
   const offer=byId.get(line.itemId);
   const qty=draftQuantity(line);
   if(!offer){errors[line.itemId]='missing';continue}
+  if(offer.orderingHoursOpen===false){errors[line.itemId]='hours';continue}
   if(!sameOffer(line,offer)){errors[line.itemId]='changed';continue}
-  if(qty===null||qty<1){errors[line.itemId]='quantity';continue}
+  if(qty===null||qty<1||(offer.purchaseLimit!==undefined&&qty>offer.purchaseLimit)){errors[line.itemId]='quantity';continue}
+  if(offer.preparationNoteAllowed&&offer.preparationNoteIdentityVersion)preparationNoteAllowed.set(line.itemId,offer.preparationNoteIdentityVersion);
   items.push({itemId:line.itemId,quantity:qty,expected:line.expected});
  }
  const currency=items[0]?.expected.currency;
@@ -76,7 +79,7 @@ export function reviewCart(cart:Cart,offers:Offer[]){
  }
  const overflow=sum>BigInt(Number.MAX_SAFE_INTEGER);
  const valid=lines.length>0&&Object.keys(errors).length===0&&!mixed&&!tooMany&&!overflow;
- return {lines,items,lineTotals,errors,currency,mixed,tooMany,overflow,valid,total:valid?Number(sum):null};
+ return {lines,items,lineTotals,errors,preparationNoteAllowed,currency,mixed,tooMany,overflow,valid,total:valid?Number(sum):null};
 }
 
 
@@ -93,7 +96,7 @@ export function addBundleToCart(cart:Cart,bundle:import('@bthwani/api-client').P
   const existing=previous?draftQuantity(previous):0;
   if(existing===null||quantity<1||!Number.isInteger(quantity))return null;
   const total=existing+quantity;
-  if(total>10000)return null;
+  if(total>10000||(offer.purchaseLimit!==undefined&&total>offer.purchaseLimit))return null;
   next=editLine(next,offer,String(total));
  }
  return Object.keys(next).length<=50?next:null;

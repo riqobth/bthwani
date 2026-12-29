@@ -3,9 +3,10 @@ import type {Session} from '../identity/contracts';
 import { ServiceError } from '../../service-error';
 import { record,storeId } from '../../validation/primitives';
 
+export type ConversationVisual={mediaType:'image/jpeg'|'image/png'|'video/mp4';base64:string};
 export type OrderAudio={mediaType:'audio/mp4'|'audio/webm'|'audio/ogg';base64:string};
 export type OrderDocument={base64:string};
-export type OrderMessage={id:number;role:'customer'|'merchant';body:string;sentAt:string;audio?:true;document?:true};
+export type OrderMessage={id:number;role:'customer'|'merchant';body:string;sentAt:string;audio?:true;document?:true;image?:true;video?:true};
 export type OrderMessagePage={items:OrderMessage[];more:boolean};
 export type OrderMessageNotification={orderId:number;latestId:number;count:number};
 export type OrderMessageNotifications={items:OrderMessageNotification[];more:boolean};
@@ -18,6 +19,19 @@ export function validOrderMessageBody(body:string):boolean {
   const code=char.codePointAt(0)??0;
   return code>=32&&(code<127||code>159)&&code!==0xfffd&&(code<0xd800||code>0xdfff);
  });
+}
+export function validConversationVisual(value:unknown):value is ConversationVisual {
+ if(!record(value)||Object.keys(value).length!==2||
+  (value.mediaType!=='image/jpeg'&&value.mediaType!=='image/png'&&value.mediaType!=='video/mp4')||
+  typeof value.base64!=='string'||value.base64.length<16||value.base64.length>1398104||
+  value.base64.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(value.base64))return false;
+ const size=value.base64.length/4*3-(value.base64.endsWith('==')?2:value.base64.endsWith('=')?1:0);
+ if(size<12||size>1048576)return false;
+ try{
+  const head=atob(value.base64.slice(0,24));
+  return value.mediaType==='image/jpeg'?head.startsWith('\xff\xd8\xff'):
+   value.mediaType==='image/png'?head.startsWith('\x89PNG\r\n\x1a\n'):head.slice(4,8)==='ftyp';
+ }catch{return false}
 }
 export function validOrderAudio(value:unknown):value is OrderAudio {
  return record(value)&&Object.keys(value).length===2&&
@@ -37,12 +51,15 @@ export function validOrderDocument(value:unknown):value is OrderDocument {
  }catch{return false}
 }
 function parseMessage(value:unknown):OrderMessage {
- if(!record(value)||Object.keys(value).length!==(value.audio===true||value.document===true?5:4)||(value.audio!==undefined&&value.audio!==true)||
-  (value.document!==undefined&&value.document!==true)||(value.audio===true&&value.document===true)||!storeId(value.id)||
-  (value.role!=='customer'&&value.role!=='merchant')||typeof value.body!=='string'||!validOrderMessageBody(value.body)||
-  typeof value.sentAt!=='string'||!Number.isFinite(Date.parse(value.sentAt)))throw new ServiceError(503);
- return {id:value.id,role:value.role,body:value.body,sentAt:value.sentAt,...(value.audio===true?{audio:true as const}:{}),
-  ...(value.document===true?{document:true as const}:{})};
+ if(!record(value)||!storeId(value.id)||(value.role!=='customer'&&value.role!=='merchant')||
+  typeof value.body!=='string'||!validOrderMessageBody(value.body)||typeof value.sentAt!=='string'||
+  !Number.isFinite(Date.parse(value.sentAt)))throw new ServiceError(503);
+ const flags=['audio','document','image','video'] as const;
+ if(flags.some(k=>value[k]!==undefined&&value[k]!==true)||flags.filter(k=>value[k]===true).length>1||
+  Object.keys(value).length!==4+flags.filter(k=>value[k]===true).length)throw new ServiceError(503);
+ return {id:value.id,role:value.role,body:value.body,sentAt:value.sentAt,
+  ...(value.audio===true?{audio:true as const}:{}),...(value.document===true?{document:true as const}:{}),
+  ...(value.image===true?{image:true as const}:{}),...(value.video===true?{video:true as const}:{})};
 }
 export function messageOperations(context:ClientContext){
  const {api,writeHeaders,bounded}=context;
@@ -128,6 +145,28 @@ export function messageOperations(context:ClientContext){
    if(!validOrderDocument(r.data))throw new ServiceError(503);
    return r.data;
   }),
+  orderVisual:(session:Session,order:number,store:number|undefined,message:number,kind:'image'|'video')=>bounded(async(signal):Promise<ConversationVisual>=>{
+   validScope(order,store,message);const headers=writeHeaders(session);
+   const r=store===undefined?
+    await api.GET('/orders/{id}/conversation/messages/{messageId}/visual/{kind}',{signal,headers,params:{path:{id:order,messageId:message,kind}}}):
+    await api.GET('/stores/{id}/orders/{orderId}/messages/{messageId}/visual/{kind}',{signal,headers,params:{path:{id:store,orderId:order,messageId:message,kind}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   if(!validConversationVisual(r.data)||(kind==='video')!==(r.data.mediaType==='video/mp4'))throw new ServiceError(503);
+   return r.data;
+  }),
+  sendOrderVisual:(session:Session,order:number,store:number|undefined,requestId:string,visual:ConversationVisual)=>bounded(async(signal)=>{
+   validScope(order,store);
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(requestId)||
+    requestId==='00000000-0000-0000-0000-000000000000'||!validConversationVisual(visual))throw new ServiceError(400);
+   const video=visual.mediaType==='video/mp4',body={requestId,body:video?'فيديو مسجل':'صورة',visualType:visual.mediaType,visualBase64:visual.base64};
+   const r=store===undefined?
+    await api.POST('/orders/{id}/conversation/messages',{signal,headers:writeHeaders(session),params:{path:{id:order}},body}):
+    await api.POST('/stores/{id}/orders/{orderId}/messages',{signal,headers:writeHeaders(session),params:{path:{id:store,orderId:order}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const message=parseMessage(r.data);
+   if((video?!message.video:!message.image)||message.body!==body.body||message.role!==(store===undefined?'customer':'merchant'))throw new ServiceError(503);
+   return message;
+  },visual.mediaType==='video/mp4'?22000:10000),
   sendOrderDocument:(session:Session,order:number,store:number|undefined,requestId:string,document:OrderDocument)=>bounded(async(signal)=>{
    validScope(order,store);
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(requestId)||
@@ -164,7 +203,7 @@ export function messageOperations(context:ClientContext){
     await api.POST('/stores/{id}/orders/{orderId}/messages',{signal,headers:writeHeaders(session),params:{path:{id:store,orderId:order}},body:input});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const message=parseMessage(r.data);
-   if(message.audio||message.document||message.body!==body||message.role!==(store===undefined?'customer':'merchant'))throw new ServiceError(503);
+   if(message.audio||message.document||message.image||message.video||message.body!==body||message.role!==(store===undefined?'customer':'merchant'))throw new ServiceError(503);
    return message;
   })
  };

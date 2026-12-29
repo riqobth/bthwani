@@ -42,6 +42,7 @@ SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, coales
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.delivery_latitude, o.delivery_longitude, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN sqlc.arg(include_review)::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN sqlc.arg(include_returns)::boolean THEN o.returned_items END::jsonb AS returned_items,
+       o.item_removal_pending::boolean AS item_removal_pending,
        promotions.order_redemption_for_customer(o.provider_subject, o.id)::jsonb AS applied_coupon,
        finance.order_tender_for_party(o.provider_subject,o.id,NULL)::jsonb AS payment_split,
        CASE WHEN sqlc.narg(order_id)::bigint IS NOT NULL THEN commerce.customer_order_store_policies(o.provider_subject,o.id) END::jsonb AS store_policies, lines.items
@@ -50,7 +51,7 @@ CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
         'itemId', item_id, 'title', title, 'unit', unit, 'unitPriceMinor', unit_price_minor,
         'quantity', quantity, 'lineTotalMinor', line_total_minor
-    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END || CASE WHEN measured_quantity IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('measuredQuantity',measured_quantity) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
+    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END || CASE WHEN measured_quantity IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('measuredQuantity',measured_quantity) END || CASE WHEN preparation_note IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('preparationNote',preparation_note) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
     FROM commerce.customer_order_items
     WHERE provider_subject = o.provider_subject AND order_id = o.id
 ) lines
@@ -67,27 +68,44 @@ SELECT commerce.cancel_customer_order(sqlc.arg(subject)::uuid, sqlc.arg(target_o
  sqlc.arg(expected)::bigint)::bigint AS revision;
 
 -- name: ReadStoreOrders :many
-WITH page AS MATERIALIZED (
-    SELECT commerce.store_order_page_ids(sqlc.arg(provider_subject)::uuid,sqlc.arg(store_id)::bigint,
+WITH scope AS MATERIALIZED (
+    SELECT commerce.store_order_projection_subject(sqlc.arg(provider_subject)::uuid,sqlc.arg(store_id)::bigint) AS subject
+), page AS MATERIALIZED (
+    SELECT commerce.store_order_page_ids((SELECT subject FROM scope),sqlc.arg(store_id)::bigint,
            sqlc.arg(page_state)::text,sqlc.narg(before_id)::bigint)::bigint[] AS order_ids
     WHERE sqlc.arg(page_state)::text<>''
 )
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, coalesce(o.delivery_status, '')::text AS delivery_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
-       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN sqlc.arg(include_review)::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
-       CASE WHEN sqlc.arg(include_returns)::boolean THEN o.returned_items END::jsonb AS returned_items,
-       promotions.order_redemption_for_store(o.provider_subject, o.store_id, o.id)::jsonb AS applied_coupon,
-       finance.order_tender_for_party(o.provider_subject,o.id,o.store_id)::jsonb AS payment_split, lines.items
+       coalesce(CASE WHEN (SELECT subject FROM scope)=sqlc.arg(provider_subject)::uuid
+                     THEN o.delivery_address END,'')::text AS delivery_address,
+       coalesce(CASE WHEN (SELECT subject FROM scope)=sqlc.arg(provider_subject)::uuid
+                     THEN o.recipient_name END,'')::text AS recipient_name,
+       o.delivery_source, o.pickup_location,
+       CASE WHEN (SELECT subject FROM scope)=sqlc.arg(provider_subject)::uuid
+            THEN o.assigned_vehicle END::jsonb AS assigned_vehicle,
+       CASE WHEN sqlc.arg(include_review)::boolean
+             AND (SELECT subject FROM scope)=sqlc.arg(provider_subject)::uuid
+            THEN o.after_delivery_review END::jsonb AS after_delivery_review,
+       CASE WHEN sqlc.arg(include_returns)::boolean
+             AND (SELECT subject FROM scope)=sqlc.arg(provider_subject)::uuid
+            THEN o.returned_items END::jsonb AS returned_items,
+       o.item_removal_pending::boolean AS item_removal_pending,
+       CASE WHEN (SELECT subject FROM scope)=sqlc.arg(provider_subject)::uuid
+            THEN promotions.order_redemption_for_store(o.provider_subject,o.store_id,o.id) END::jsonb AS applied_coupon,
+       CASE WHEN (SELECT subject FROM scope)=sqlc.arg(provider_subject)::uuid
+            THEN finance.order_tender_for_party(o.provider_subject,o.id,o.store_id) END::jsonb AS payment_split,
+       commerce.store_order_acceptance_ready(o.provider_subject,o.store_id,o.id)::boolean AS acceptance_ready, lines.items
 FROM commerce.store_orders o
 CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
         'itemId', item_id, 'title', title, 'unit', unit, 'unitPriceMinor', unit_price_minor,
         'quantity', quantity, 'lineTotalMinor', line_total_minor
-    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END || CASE WHEN measured_quantity IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('measuredQuantity',measured_quantity) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
+    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END || CASE WHEN measured_quantity IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('measuredQuantity',measured_quantity) END || CASE WHEN preparation_note IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('preparationNote',preparation_note) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
     FROM commerce.store_order_items
     WHERE provider_subject = o.provider_subject AND order_id = o.id AND store_id = o.store_id
 ) lines
-WHERE o.provider_subject = sqlc.arg(provider_subject)::uuid
+WHERE o.provider_subject = (SELECT subject FROM scope)
   AND (sqlc.narg(order_id)::bigint IS NULL OR o.id = sqlc.narg(order_id)::bigint)
   AND o.store_id = sqlc.arg(store_id)::bigint
   AND (sqlc.arg(page_state)::text='' OR o.id=ANY(coalesce((SELECT order_ids FROM page),'{}'::bigint[])))
@@ -177,7 +195,7 @@ SELECT commerce.read_order_document(sqlc.arg(subject)::uuid,sqlc.arg(target_orde
  sqlc.narg(target_store)::bigint,sqlc.arg(target_message)::bigint)::jsonb AS result;
 
 -- name: StoreOrderActivity :one
-SELECT commerce.store_order_activity(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint)::jsonb AS activity;
+SELECT commerce.store_order_activity(commerce.store_order_projection_subject(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint),sqlc.arg(store_id)::bigint)::jsonb AS activity;
 
 -- name: StorePerformance :one
 SELECT commerce.store_performance(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,sqlc.arg(window_days)::integer)::jsonb AS performance;
@@ -217,9 +235,10 @@ FROM commerce.operator_order_monitor o WHERE o.id=sqlc.arg(order_id)::bigint;
 SELECT commerce.customer_order_qualification(sqlc.arg(subject)::uuid)::jsonb AS result;
 
 -- name: StoreOrderAttention :one
-SELECT commerce.store_order_attention(sqlc.arg(provider_subject)::uuid,sqlc.arg(store_id)::bigint)::jsonb AS attention;
+SELECT commerce.store_order_attention(commerce.store_order_projection_subject(sqlc.arg(provider_subject)::uuid,sqlc.arg(store_id)::bigint),sqlc.arg(store_id)::bigint)::jsonb AS attention;
 
 -- name: StoreOrderSummary :one
+WITH scope AS MATERIALIZED (SELECT commerce.store_order_projection_subject(sqlc.arg(provider_subject)::uuid,sqlc.arg(store_id)::bigint) AS subject)
 SELECT jsonb_build_object('storeId',a.store_id,'asOf',statement_timestamp(),
  'pending',counts.pending,'accepted',counts.accepted,'ready',counts.ready)::jsonb AS summary
 FROM merchants.owner_availability a
@@ -231,7 +250,7 @@ CROSS JOIN LATERAL (
  WHERE o.provider_subject=a.provider_subject AND o.store_id=a.store_id
   AND o.status IN ('pending','accepted','ready')
 ) counts
-WHERE a.provider_subject=sqlc.arg(provider_subject)::uuid AND a.store_id=sqlc.arg(store_id)::bigint;
+WHERE a.provider_subject=(SELECT subject FROM scope) AND a.store_id=sqlc.arg(store_id)::bigint;
 
 -- name: CreateMeasuredPickupOrder :one
 SELECT commerce.create_measured_pickup_order(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
@@ -284,10 +303,131 @@ SELECT commerce.cancel_store_draft_order(
 -- name: GetDraftOrderByToken :one
 SELECT commerce.get_draft_order_by_token(sqlc.arg(token)::uuid)::jsonb AS result;
 
--- name: ConfirmDraftOrder :one
-SELECT commerce.confirm_draft_order(
-    sqlc.arg(subject)::uuid, sqlc.arg(token)::uuid, sqlc.arg(request_key)::uuid,
-    sqlc.arg(handover_method)::text, sqlc.narg(service_area_id)::bigint,
-    sqlc.narg(delivery_address)::text, sqlc.narg(recipient_name)::text,
-    sqlc.narg(delivery_source)::text
-)::jsonb AS result;
+-- name: BindReviewedDraft :one
+SELECT commerce.bind_reviewed_draft(sqlc.arg(subject)::uuid, sqlc.arg(token)::uuid,
+ sqlc.arg(request_key)::uuid, sqlc.arg(reviewed)::jsonb, sqlc.narg(target_order)::bigint)::bigint AS result;
+
+-- name: InquiryPage :one
+SELECT commerce.inquiry_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.narg(target_inquiry)::bigint,sqlc.arg(merchant)::boolean,sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: SendInquiry :one
+SELECT commerce.send_inquiry(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.narg(target_inquiry)::bigint,sqlc.arg(merchant)::boolean,sqlc.arg(request_key)::uuid,
+ sqlc.arg(message)::text,sqlc.narg(item)::bigint)::jsonb AS result;
+
+-- name: MarkInquiryRead :one
+SELECT commerce.mark_inquiry_read(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.narg(target_inquiry)::bigint,sqlc.arg(merchant)::boolean,sqlc.arg(through_message)::bigint)::integer AS result;
+
+-- name: StoreConversations :one
+SELECT commerce.store_conversations(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: SendInquiryAttachment :one
+SELECT commerce.send_inquiry_attachment(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.narg(target_inquiry)::bigint,sqlc.arg(merchant)::boolean,sqlc.arg(request_key)::uuid,
+ sqlc.arg(media)::text,sqlc.arg(content)::bytea,sqlc.narg(item)::bigint)::jsonb AS result;
+
+-- name: ReadInquiryAttachment :one
+SELECT commerce.read_inquiry_attachment(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.narg(target_inquiry)::bigint,sqlc.arg(merchant)::boolean,sqlc.arg(target_message)::bigint,
+ sqlc.arg(media)::text)::jsonb AS result;
+
+-- name: SendOrderVisual :one
+SELECT commerce.send_order_visual(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.narg(target_store)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(media)::text,sqlc.arg(content)::bytea,
+ sqlc.arg(input_digest)::bytea)::jsonb AS result;
+
+-- name: SendInquiryVisual :one
+SELECT commerce.send_inquiry_visual(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.narg(target_inquiry)::bigint,sqlc.arg(merchant)::boolean,sqlc.arg(request_key)::uuid,
+ sqlc.arg(media)::text,sqlc.arg(content)::bytea,sqlc.arg(input_digest)::bytea,sqlc.narg(item)::bigint)::jsonb AS result;
+
+-- name: ReadOrderVisual :one
+SELECT commerce.read_order_visual(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.narg(target_store)::bigint,sqlc.arg(target_message)::bigint,sqlc.arg(kind)::text)::jsonb AS result;
+
+-- name: ReadInquiryVisual :one
+SELECT commerce.read_inquiry_visual(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.narg(target_inquiry)::bigint,sqlc.arg(merchant)::boolean,sqlc.arg(target_message)::bigint,
+ sqlc.arg(kind)::text)::jsonb AS result;
+
+-- name: GetOperatorOrderAttentionPolicy :one
+SELECT commerce.operator_order_attention_policy(sqlc.arg(subject)::uuid)::jsonb AS result;
+
+-- name: PublishOperatorOrderAttentionPolicy :one
+SELECT commerce.publish_order_attention_policy(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid,
+ sqlc.arg(expected_version)::bigint,sqlc.arg(reminder_seconds)::integer,
+ sqlc.arg(accept_escalation_seconds)::integer,sqlc.arg(pickup_escalation_seconds)::integer)::jsonb AS result;
+
+-- name: GetOperatorOrderAttentionStatus :one
+SELECT commerce.operator_order_attention_status(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: GetOperatorCancellationPolicy :one
+SELECT commerce.operator_cancellation_policy(sqlc.arg(subject)::uuid)::jsonb AS result;
+
+-- name: PublishOperatorCancellationPolicy :one
+SELECT commerce.publish_cancellation_policy(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid,
+ sqlc.arg(expected_version)::bigint,sqlc.arg(customer_pending)::boolean,sqlc.arg(customer_accepted)::boolean,
+ sqlc.arg(customer_ready)::boolean,sqlc.arg(merchant_reject_pending)::boolean)::jsonb AS result;
+
+-- name: OrderCancellationPreview :one
+SELECT commerce.order_cancellation_preview(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.narg(target_store)::bigint)::jsonb AS result;
+
+-- name: ReadOrderItemRemoval :one
+SELECT commerce.read_order_item_removal(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.narg(target_store)::bigint)::jsonb AS result;
+
+-- name: ProposeOrderItemRemoval :one
+SELECT commerce.propose_order_item_removal(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target)::bigint,sqlc.arg(expected)::bigint,sqlc.arg(request_key)::uuid,
+ sqlc.arg(items)::bigint[],sqlc.arg(reason)::text)::jsonb AS result;
+
+-- name: DecideOrderItemRemoval :one
+SELECT commerce.decide_order_item_removal(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(proposal)::uuid,sqlc.arg(expected)::bigint,sqlc.arg(request_key)::uuid,
+ sqlc.arg(accept)::boolean)::jsonb AS result;
+
+-- name: BindOrderPreparationNotes :one
+SELECT commerce.bind_order_preparation_notes(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(reviewed)::jsonb)::bigint AS result;
+
+-- name: OrderStorePreparationEstimate :one
+SELECT commerce.read_order_store_preparation_estimate(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: ParticipantOrderSafety :one
+SELECT commerce.participant_order_safety(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: OperatorOrderSafety :one
+SELECT commerce.operator_order_safety(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: CommandOrderSafety :one
+SELECT commerce.command_order_safety(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(expected)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(action)::text,sqlc.arg(reason)::text)::jsonb AS result;
+
+-- name: ParticipantOrderSafetyBatch :one
+SELECT commerce.participant_order_safety_batch(sqlc.arg(subject)::uuid,sqlc.arg(targets)::bigint[])::jsonb AS result;
+
+-- name: ReadStoreCustodyReturn :one
+SELECT fulfillment.read_store_custody_return(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.narg(target_store)::bigint)::jsonb AS result;
+
+-- name: CommandStoreCustodyReturn :one
+SELECT fulfillment.command_store_custody_return(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.narg(target_store)::bigint,sqlc.arg(expected)::bigint,sqlc.arg(request_key)::uuid,
+ sqlc.arg(action)::text,sqlc.arg(reason)::text)::jsonb AS result;
+
+-- name: GetCustomerDeliveryTracking :one
+SELECT commerce.read_delivery_tracking(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb;
+
+-- name: ChangeCustomerDeliveryTracking :one
+SELECT commerce.change_delivery_tracking(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(expected)::bigint,sqlc.narg(hash)::text)::jsonb;
+
+-- name: ReadPublicDeliveryTracking :one
+SELECT commerce.public_delivery_tracking(sqlc.arg(hash)::text)::jsonb;
+
+-- name: CanReadStoreOrders :one
+SELECT (commerce.store_order_projection_subject(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint) IS NOT NULL)::boolean AS allowed;

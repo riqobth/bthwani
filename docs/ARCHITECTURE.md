@@ -435,6 +435,15 @@ Catalogue owns one Product and Variant model. Visibility belongs to the Product 
 
 Commerce preserves the requested quantity and accepted price and terms on the order. When fulfillment changes a measured quantity, obtain any required Customer consent through Commerce, coordinate physical stock through Inventory and record financial effects through Finance. Preserve the original references and reconcile uncertain writes before retrying.
 
+Customer checkout and order views compose the authorized read models of their
+owners. Commerce coordinates the Store Order, Inventory owns stock commitments,
+Promotions owns redemption, Finance owns payment effects and Fulfillment owns
+assignment, custody and delivery proof. A displayed estimate or local progress
+indicator cannot establish a commitment or a delivery. Review eligibility and
+moderation must use the completed experience and preserve the separate review
+subjects described in PRODUCT. Trace the existing review contracts and their
+consumers before changing ownership or persistence.
+
 Finance captures the approved Captain pay policy on each eligible Store delivery
 claim. Confirmation binds to the current claim and verifies the applicable wallet
 and cash postings before recording earnings. Repeated confirmation preserves the
@@ -457,9 +466,31 @@ Finance owns cash collection, applicable handover postings, allocation and benef
 
 ### Store publication, discovery, delivery and privacy
 
-Store ownership, publication and marketplace discovery eligibility belong to Merchants. Store links and discovery resolve the same Store and catalogue/Offer. Discovery opt-in controls inclusion in discovery. Keep publication, commercial agreement and delivery source independent. Capture the accepted agreement, seller, delivery source, price and fee bases on the order. Changes and withdrawal apply prospectively, preserving existing orders and settlements. A public URL never grants administration access. Merchants owns the separate external search-indexing preference. Public metadata and the initial Store HTML use the same eligible published Store data. Search indexes only eligible published content and distinguishes marketplace inclusion from external indexing.
+Store ownership, publication and marketplace discovery eligibility belong to Merchants. Store links and discovery resolve the same Store and catalogue/Offer. Discovery opt-in controls inclusion in discovery. Keep publication, commercial agreement and delivery source independent. Capture the accepted agreement, seller, delivery source, price and fee bases on the order. Changes and withdrawal apply prospectively, preserving existing orders and settlements. A public URL never grants administration access. Merchants owns the separate external search-indexing preference. Public metadata and the initial Store HTML use the same eligible published Store data. The title uses the approved Store name. The description uses the published Arabic About page, normalized and bounded to the metadata limit, with a generated fallback when no About page is published. The Merchant search checklist reads this public projection, published page languages and published media. Its repair actions open the owning settings. Search indexes only eligible published content and distinguishes marketplace inclusion from external indexing.
+
+Checkout rechecks independent Store and Offer schedules after acquiring stock
+and Offer locks, using the same wall-clock instant. Platform service hours
+are checked on order insertion with the current wall clock. Committed request
+replays retain their original result after a schedule closes.
 
 Merchant setup coordinates Identity grants, Merchants' versioned Store draft and publication, Geography's location and service eligibility, Catalogue and Inventory offers and stock, and Finance's owner-approved agreements. The Merchant application presents ordered steps, resumable drafts and owner-provided readiness actions. It does not write another domain's rules. Keep private account contacts separate from explicitly published business contacts. Published location changes follow the existing Operator review path. Publication, discovery consent, order eligibility and financial status remain independently readable. Contact-only publication does not require checkout readiness. Replayed commands must retain their original actor and payload and avoid duplicate Stores. Optional suggestions cannot approve or publish on the Merchant's behalf.
+
+Merchants owns published discovery coordinates and pending changes. Withdrawal
+removes public coordinates and pending proposals immediately. A subsequent
+point requires Operator review once a point has been published. Unrelated
+profile revisions preserve the live point and invalidate pending proposals.
+Location decisions retain the actor, time, reason, Store reference and
+before/after revisions in an Operator-readable history. Public projections
+exclude pending coordinates and decision history. Confirmed orders retain
+their captured location.
+
+Store intake readiness reads the authorized Store's suspension, contact-only
+setting and marketplace consent alongside Catalogue's current enabled,
+saleable and orderable offer facts. The orderable indication is point-in-time
+and cannot establish eligibility for a particular Customer, address, branch,
+basket or payment. Operator suspension reasons remain private. Contact-only
+Stores do not require offers to be published. Failed reads leave readiness
+unknown and the workspace provides a retry.
 
 Fulfillment owns task offers, assignment and custody. For ordinary tasks, offer to a configurable number of eligible nearby Captains in bounded rounds, widening only under policy. Reserve COD coverage with assignment and prevent competing acceptance. For local distribution of global shopping orders, an authorized Operator manually selects one Captain for multiple orders; each order retains its own custody and outcome. Store-affiliated Captain membership is separate from task assignment. Mobility and point-to-point logistics own their own lifecycles and require validated map points for both ends where applicable.
 
@@ -517,6 +548,45 @@ published media and eligible links. Content grants no authority to change
 catalogue, pricing, inventory or promotion rules. Keep private previews scoped
 to authorized reviewers and record publication decisions.
 
+### Store Order attention ownership
+
+Commerce owns the versioned platform attention policy, the policy captured
+at checkout, eligibility and pickup timestamps, and durable deadline events.
+An active Operator publishes a revision with a request identity and expected
+version. An unconfigured policy has no timed escalation. Acceptance timing
+starts on the first observed payment and stock eligibility and resets when
+loss of eligibility is observed. Each observed eligibility period has its own
+event identity, so prior receipts cannot become actionable again. Pickup readiness is recorded at the actual transition.
+No deadline changes order status, custody, stock or financial obligations.
+
+The local server reconciles bounded pages under the order lock. Notifications
+owns scoped in-app receipts and per-person read state. Support owns the
+system-origin escalation and the authorized Operator's reasoned resolution.
+The event and its receipt commit together. Reads recheck current grants and
+order state. A resolved escalation records review only. Cancellation and
+financial release require their separately authorized domain paths and the
+applicable captured terms.
+
+### Basket reminder ownership
+
+Notifications owns the one-shot Customer basket reminder consent and its
+in-app receipt. The Customer reviews the current fixed-sale basket across
+Stores before opting in. The initial delivery time is 24 hours after server
+consent, with delivery on a subsequent authenticated foreground check.
+Catalogue rechecks current orderability, prices and purchase limits. A
+reminder creates no order, stock reservation, financial entry or external
+message. The stored snapshot contains only Store and Offer references and
+quantities. Opening the receipt fetches current offers and requires explicit
+confirmation before adding missing quantities to the local cart.
+
+The originating device durably records consent and cancellation intent.
+Other devices can read the consented snapshot without changing their carts.
+Cancellation and delivery serialize on the server. An offline edit or
+cancellation cannot reach the server until connectivity returns, so another
+device may deliver an already due reminder first. Read back the terminal
+result and preserve the receipt in that case. Retain scoped recovery intent
+until the server confirms the outcome. Never infer marketing consent.
+
 ### Account and communication boundaries
 
 Identity owns the provider-bound account and session scope. Browser writes
@@ -527,7 +597,7 @@ identifiers. Session projections exclude tokens and network addresses.
 Use the provider's actual pagination semantics and verify complete, bounded
 readback across pages.
 
-Commerce owns order obligations and supplies authorized order context. Commerce owns the shared message journal and per-role read positions for Store inquiries and order conversations, with separate participant scopes.
+Commerce owns order obligations and supplies authorized order context. Commerce owns the shared message journal and per-person, per-role read positions for Store inquiries and order conversations, with separate participant scopes. The Merchant inbox routes to these records without copying them. Support cases and assistant sessions remain separate.
 Authorize each read and write against the current order and Store grant.
 Serialize writes with order closure and grant revocation. Message identities
 make identical retries safe and conflicting reuse fails. Use exclusive
@@ -581,6 +651,44 @@ snapshot published 2026-09-17 with SHA-256
 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`.
 Review the mapping when the currency data changes. Use exact integer parsing
 and formatting. Locale display defaults do not determine the monetary scale.
+
+### Store order cancellation
+
+Commerce owns the versioned cancellation policy and snapshots the published
+version on checkout. Operators publish explicit phase choices with a revision
+and a replayable request identity. Later publications do not change existing
+orders. An absent policy requires support review. No cancellation fee is
+assessed automatically.
+
+Customer cancellation and Merchant rejection share an order-locked command.
+Check the current actor, revision, captured policy, fulfillment custody and
+Finance evidence before changing stock or order state. Active offers and
+committed custody block direct cancellation. An expired unclaimed offer can
+be withdrawn in the same transaction. Finance confirms an uncollected hold
+release or an unpaid state before Promotions restores the redemption.
+Uncertain or collected funds require separate authorized review. Retain the
+actor, revision, policy and financial effect as immutable decision evidence.
+Readers expose the expected effect and deny reasons before confirmation.
+Replays return the recorded result only for the original authorized actor.
+
+### Unavailable Store order items
+
+Commerce records a Merchant's proposed whole-line removal against the order
+revision. The authorized payer accepts or rejects the exact revised total and
+payment allocation. Keep checkout facts immutable and project the effective
+lines and economics from accepted decisions. A repeated request returns its
+recorded outcome. Changed payloads, stale revisions and unauthorized actors
+cannot change the order.
+
+Fulfillment serializes the change with delivery transitions. An assigned or
+authorized delivery can retain its assignment before pickup. A live unclaimed
+offer or transferred custody blocks direct removal. Inventory validates the
+remaining reservation and lot evidence before proposing and accepting a change.
+Removed unavailable units do not return to saleable stock. Promotions evaluates
+the captured coupon terms against the remaining lines. Finance records eligible
+wallet releases and cash reservation changes with the original references.
+Unproven allocations and unsupported measured or zero-total changes require
+authorized review. Preserve the effective order in settlement and return evidence.
 
 ### Variable-measure order adjustments
 
@@ -812,11 +920,38 @@ No shared AI service or duplicate business authority is required.
 
 For forecasting or optimization, define the owner, objective, constraints and data provenance. Compare forecasts against a simple baseline on time-separated data, report uncertainty and monitor drift where applicable. A recommendation cannot commit stock, money or rights.
 
-For optional model calls, the owning capability validates the actor, purpose, data scope and current availability before sending data or invoking a provider. A conversational adapter may share transport and presentation across Customer, Merchant and Operator without sharing their sessions or granting domain authority. Tool results and committed outcomes come from the owning domains. Captain task guidance remains independent of conversational models.
+For optional model calls, the owning capability validates the actor, purpose, data scope and current availability before sending data or invoking a provider. Use a reusable conversational integration across Customer, Merchant and Operator when assistance is admitted. Derive actor, active Store and grants server-side, retrieve task-relevant facts through bounded owner contracts, and isolate sessions by actor, role and scope. Share transport and presentation where appropriate without sharing sessions or granting domain authority. Prefer one model when evaluation supports it; model selection and hosting remain separate decisions. See the [coordination specification](COMMUNICATION-INTELLIGENCE-SPEC.ar.md). Tool results and committed outcomes come from the owning domains. Captain task guidance remains independent of conversational models.
+
+Keep the assistant session scoped to the authenticated actor, role and Store across navigation. Expose bounded page context and typed, allowlisted navigation targets through each application’s existing router and feature actions. Use the existing owner operation for writes from either the page or assistant, with current authorization, revision checks, confirmation and idempotent recovery. Never execute model-supplied URLs or UI scripts. Reuse page editors and preserve unsaved work. Clear private view state and discard delayed results on scope changes. The shared integration may present a compact panel or full chat without creating a second session or navigation authority. See the [coordination specification](COMMUNICATION-INTELLIGENCE-SPEC.ar.md).
+
+Reuse qualified media capture, upload and playback components across conversations and assistance where appropriate. Conversation attachments retain owner-scoped authorization on access. Assistant microphone input and spoken replies use purpose-specific permission and explicit stop controls. Continuous duplex voice, background listening and live video are outside the initial scope. Qualify voice quality, latency and cost before enablement.
+
+Commerce decodes and re-encodes conversation images and recorded MP4 before
+storage. The video boundary uses a locally provisioned FFmpeg/ffprobe pair
+with bounded input, duration, dimensions, processing time and concurrency.
+Only sanitized output is stored. Missing processing capacity fails the upload
+without changing the conversation. Deployment must provision and security-review
+the executable and its system libraries. The product does not bundle the binary.
 
 For an admitted external communication channel, Identity owns verified account linking and consent, and Notifications owns recipient eligibility, delivery attempts and opt-out enforcement for its messages. Domain owners retain authority over the underlying order or other action. Optional persistent assistant context requires an explicit owner, actor and role scope, retention and deletion contract before storage is admitted. Do not reuse another role's session or infer consent from channel availability.
 
 Where paid calls are admitted, use the authorized financial and operational owners to enforce a bounded cost before dispatch. Account for concurrent reservations, outstanding unknown outcomes, price version, currency, period and provider usage. Reject calls with unknown maximum cost or insufficient allowance. Reconcile actual usage and preserve uncertain reservations until resolved. Stopping a capability blocks new calls including retries and background work, while tracking already dispatched calls and committed domain effects. Do not introduce a separate ledger or paid fallback. An unavailable control must fail closed for paid calls while ordinary product functions continue.
+
+### Food preparation notes
+
+Catalogue owns the Merchant's explicit declaration that an offer is food and
+may receive a preparation note. It defaults to disabled and binds each change
+to the offer identity revision. A changed identity requires a new declaration.
+The declaration is not a food safety certification. Public offers expose the
+current permission and identity version only when enabled.
+
+Commerce owns the optional per-line text and its reviewed identity version.
+Checkout saves the exact reviewed body, then locks the current Catalogue
+permission after stock locks and binds an immutable snapshot in the order
+transaction. Replays use the original snapshot and cannot add or change text.
+The note does not affect price. Only the Customer and authorized Store order
+projections include the text. Captain, Operator and public projections omit it.
+General delivery notes remain a separate responsibility.
 
 ## Decisions and acceptance
 
@@ -847,3 +982,145 @@ cannot change an approved product decision or grant new authority without the
 applicable owner authorization.
 
 Validate choices through real vertical slices, not tool installation. Use proportionate decision notes for material choices, alternatives, evidence and reversal conditions; no ADR per edit. Specific dependencies, supported versions and boundaries are qualified/pinned in native sources. Distinguish binding requirements, preferred defaults, candidates and verified facts; revisit decisions when requirements, risk, evidence or alternatives change, not for uniformity. Product licensing remains an owner decision, not inferred from reference licenses or repository visibility; never publish or adopt assets with unresolved rights. No required final stack migration before first working slice. Follow PRODUCT and DEVELOPMENT for actual acceptance and authorization.
+
+### Store delivery thresholds
+
+Merchants owns versioned platform permissions for optional Store minimum and
+free-delivery thresholds, and the Store owner's scoped threshold settings.
+Operator publication and Store writes require current authority and revision
+checks. Preserve immutable history and replay the original request identity.
+A platform revocation masks the affected setting. Re-enabling permission
+requires Store reconfirmation for that setting. Unrelated publications preserve
+continuously permitted settings.
+
+Customer checkout reads the public effective conditions and submits the reviewed
+Store and platform versions. Commerce locks and revalidates both versions after
+discounts, before committing an order. It captures the qualifying amount and
+threshold eligibility as immutable order evidence. A failed check rolls back
+stock and promotion effects. Replays retain the original evidence.
+
+Geography owns the service-area base fee and its revision. Checkout discloses
+the configured amount and captures the observed base fee under an area lock.
+A positive fee blocks new delivery orders until an authorized funding and
+settlement path exists. Unconfigured areas retain their current zero-charge
+behavior with an explicit disclosure. Committed orders replay their original
+evidence. Pickup remains available.
+
+Finance owns synthetic threshold-exemption funding proposals, Store-owner
+consent and Operator activation. A consenting owner cannot activate the same
+agreement as Operator. The immutable version records the named sponsor and
+scope. Activation records agreement evidence only. Checkout pricing and ledger
+postings remain disabled until the corresponding settlement and refund paths
+are integrated. The agreement does not authorize real funds.
+
+Threshold settings alone do not authorize a delivery charge or a sponsor.
+Commerce must obtain current Geography service-area fees, eligible Promotions
+discounts and an authorized Finance funding agreement before quoting and
+capturing delivery economics. Revalidate currency and policy versions at
+commitment. A stored threshold with no effective value requires review before
+a quote can change the customer's fee. Preserve captured terms on adjustments.
+
+### Published business contact
+
+Merchants owns versioned, explicitly published business phone and WhatsApp
+numbers and the contact-only profile setting. Private identity contacts are
+never used as a fallback. Publication and marketplace consent remain separate.
+Commerce checks the contact-only setting under a shared transaction lock for
+new orders; contact changes take the exclusive lock. Existing order replays
+retain their original result. Customer reads only the published projection and
+uses existing BTHWANI inquiry capabilities alongside optional contact links.
+
+### Store preparation estimates
+
+Merchants owns versioned informational preparation estimates. Store owners
+and explicitly granted managers may maintain them. Commerce captures the
+current version for each new Store Order under the same lock as estimate
+changes. Historical orders retain their captured estimate. Customer and Store
+order reads use existing order permissions. The estimate carries no automatic
+acceptance, arrival promise or payment authority.
+
+### Store order intake suspension
+
+Merchants owns the platform's per-Store order intake decisions. An active
+Operator records a reason and version when suspending or restoring intake.
+Commerce serializes new order admission with these decisions and preserves
+existing orders and their normal authorization. Public availability reflects
+the suspension while the Store's own settings remain independent. Publication,
+account admission and financial records remain unchanged. Safety holds and
+Support escalation require separate controls.
+
+### Store delivery tracking links
+
+Commerce owns the purchaser's versioned creation, replacement and revocation
+of a Store delivery status link. Fulfillment supplies the current delivery
+stage. The public projection contains only that stage and the link expiry.
+It excludes location, addresses, proof, account and financial data. A safety
+hold suppresses public access.
+
+The client generates a random bearer token and shares it in a URL fragment.
+The API accepts it in a request body and stores only its SHA-256 fingerprint.
+Commerce retains fingerprints to prevent reuse after replacement or revocation.
+Links expire after one hour. Order locks serialize changes with public reads,
+and a version check protects concurrent changes. Retrying the same creation or
+revocation returns its recorded state while the matching version remains current.
+
+### Store lot expiry notifications
+
+Inventory owns lot balances and expiry dates. Notifications owns the authorized Merchant's per-Store opt-in window and per-lot read receipts. The in-app notification list derives current positive balances from Inventory using the same Asia/Aden date as stock expiry. Expired balances remain visible until resolved. Preferences use revision checks and access is rechecked on every read and write. Notifications never create a purchase order or change stock.
+
+### Confirmed unsafe lots
+
+Inventory records a permanent, authorized sale stop by Store stock root and lot
+code. The stop preserves physical balances, receipts and historical orders.
+Indexed bundle input relationships carry the stop to traceable assembled lots.
+Untracked stock remains unassigned to a lot. Saleable quantity and allocation
+exclude stopped lots, including when they are also expired. Physical transfers
+retain their lot identities. The stop locks Store stock roots in the same order
+as assembly and checkout and advances affected Offer revisions. Order acceptance,
+pickup and consumption recheck held lots under stock locks. Goods already in
+Captain custody require the existing safety hold and custody-return process
+before cancellation. Authorized customer contact remains with Communications.
+
+### Store CSV exports
+
+Merchant catalogue and order exports use authorized Store reads and explicit
+column allowlists. Order export reads all pages in descending order, rechecks
+Store access before sharing and splits output into bounded files. Customer
+contact details and delivery addresses are excluded from the export projection.
+Pages are read sequentially, so changes during preparation can appear in later
+pages. Reprepare to obtain current data. Spreadsheet formula prefixes and
+control characters are rejected by the shared CSV validation.
+
+### Store stock advice
+
+Inventory owns read-only stock advice. Evidence counts saleable stock once per
+root across active locations and confirmed in-transit quantities for enabled
+branches. Received, returned, lost, expired and stopped quantities are excluded
+from transit evidence. The Merchant reviews observed consumption and complete
+history days, capped at 28, and enters lead and coverage days. Advice rounds
+demand up and subtracts saleable stock and confirmed transfers, with a floor
+of zero. It never creates or prefills a purchase order. Unit changes reset the
+observation period.
+
+### Public product comparison
+
+Catalogue exposes a read-only comparison projection for a currently eligible
+Store Offer. It uses the same public eligibility sources as discovery and
+returns the current price, sale unit and canonical variant attributes. Measured
+Offers retain their measurement basis. Stock quantities and private inventory
+fields are excluded. Marketplace selection holds up to three Offer identities
+and refreshes the projection before displaying their comparison. Comparison
+does not reserve stock or change a basket.
+
+### Bilingual product content
+
+The catalogue product owns its primary title, optional English name and Arabic
+and English descriptions. Store pages retain their own content and publishing
+history. Product proposals retain submitted text for review. Linking preserves
+the selected canonical product. Private product edits require access to the
+owning Store and shared edits require an active Operator. Edits check the
+product revision, advance dependent Offer revisions and record the new text.
+Publication snapshots include product identity, revision, text, variants and
+images. A changed snapshot requires fresh consent. Public Offer projections
+expose text only through current eligible Offers. Search includes the English
+name alongside the primary title and retains the original title ranking.

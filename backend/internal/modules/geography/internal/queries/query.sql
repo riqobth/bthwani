@@ -108,3 +108,6 @@ SELECT geography.resolve_delivery_zone(
     sqlc.arg(longitude)::double precision,
     sqlc.narg(filter_city_id)::bigint
 )::jsonb AS result;
+
+-- name: PublicDeliveryBaseFee :one
+SELECT geography.public_delivery_base_fee(sqlc.arg(target)::bigint)::jsonb AS result;

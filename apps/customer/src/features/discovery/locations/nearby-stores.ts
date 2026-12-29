@@ -2,7 +2,7 @@ import {isStoreDiscoveryPoint,type StoreDiscoveryPoint,type CustomerAddress} fro
 
 export type NearbyOrigin={
  scope:string|undefined;label:string;point:StoreDiscoveryPoint;
- address?:{id:number;revision:string};
+ address?:{id:number;revision:string;serviceAreaId:number};
 };
 
 export function straightLineKm(a:StoreDiscoveryPoint,b:StoreDiscoveryPoint):number{
@@ -15,14 +15,14 @@ export function straightLineKm(a:StoreDiscoveryPoint,b:StoreDiscoveryPoint):numb
 export function addressOrigin(address:CustomerAddress,scope:string):NearbyOrigin|null{
  const point={latitude:address.latitude,longitude:address.longitude};
  if(!address.serviceAreaActive||!isStoreDiscoveryPoint(point))return null;
- return {scope,label:address.label,point,address:{id:address.id,revision:address.revision}};
+ return {scope,label:address.label,point,address:{id:address.id,revision:address.revision,serviceAreaId:address.serviceAreaId}};
 }
 export function stillAuthorizedOrigin(origin:NearbyOrigin,addresses:CustomerAddress[],scope:string){
  if(origin.scope!==scope)return false;
  if(!origin.address)return true;
  const current=addresses.find(a=>a.id===origin.address?.id&&a.revision===origin.address.revision);
  const resolved=current&&addressOrigin(current,scope);
- return !!resolved&&resolved.point.latitude===origin.point.latitude&&resolved.point.longitude===origin.point.longitude;
+ return !!resolved&&resolved.address?.serviceAreaId===origin.address.serviceAreaId&&resolved.point.latitude===origin.point.latitude&&resolved.point.longitude===origin.point.longitude;
 }
 const number=new Intl.NumberFormat('ar',{maximumFractionDigits:1});
 export function distanceLabel(km:number){

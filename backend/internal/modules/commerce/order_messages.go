@@ -46,7 +46,8 @@ func writeMessageResult(w http.ResponseWriter, raw []byte, err error, page bool)
 	}
 	validMessage := func(m httpapi.OrderMessage) bool {
 		return httpapi.ValidSafeID(m.Id) && m.Role.Valid() && (m.Audio == nil || bool(*m.Audio)) &&
-			(m.Document == nil || bool(*m.Document)) && (m.Audio == nil || m.Document == nil) && validMessageBody(m.Body) && !m.SentAt.IsZero()
+			(m.Document == nil || bool(*m.Document)) && (m.Image == nil || bool(*m.Image)) && (m.Video == nil || bool(*m.Video)) &&
+			inquiryMediaCount(m.Audio != nil, m.Document != nil, m.Image != nil, m.Video != nil) <= 1 && validMessageBody(m.Body) && !m.SentAt.IsZero()
 	}
 	if page {
 		var p httpapi.OrderMessagePage
@@ -99,12 +100,15 @@ func (a Commerce) sendMessage(w http.ResponseWriter, r *http.Request, order int6
 		return
 	}
 	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 1400000,
-		[]string{"requestId", "body"}, []string{"audioType", "audioBase64", "documentBase64"})
+		[]string{"requestId", "body"}, []string{"audioType", "audioBase64", "documentBase64", "visualType", "visualBase64"})
 	requestID, idOK := fields["requestId"].(string)
 	body, bodyOK := fields["body"].(string)
 	key, validKey := httpapi.ParseCanonicalUUID(requestID)
 	if !ok || !idOK || !bodyOK || !validKey || !validMessageBody(body) {
 		httpapi.WriteError(w, 400)
+		return
+	}
+	if a.sendOrderVisual(w, r, subject, order, store, key, body, fields) {
 		return
 	}
 	media, hasMedia := fields["audioType"]

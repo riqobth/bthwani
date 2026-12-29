@@ -114,7 +114,11 @@ func (a Finance) PayCustomerOrder(w http.ResponseWriter, r *http.Request, id int
 			ExpectedRevision: revision, ExpectedAmount: input.Terms.TotalMinor, ExpectedCurrency: input.Terms.Currency,
 		})
 	}
+	code, isPG := httpapi.PGErrorCode(err)
+	safetyConflict := isPG && code == "BS002"
 	switch {
+	case safetyConflict:
+		httpapi.WriteError(w, 409)
 	case err != nil:
 		httpapi.WriteError(w, 503)
 	case entryID == 0:

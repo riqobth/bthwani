@@ -1,0 +1,279 @@
+{
+  "info": {
+    "name": "BTHWANI Store order intake local contract",
+    "description": "Local synthetic Store only. Supply baseUrl, storeId and local session tokens. Restores the initial active platform state after suspension.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "storeId",
+      "value": "1"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const base=pm.variables.get('baseUrl')||'';",
+          "if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(base)){pm.execution.skipRequest();throw new Error('Use a local HTTP baseUrl.');}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Reject anonymous read",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/operator/stores/{{storeId}}/order-intake"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401',()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject Merchant read",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/operator/stores/{{storeId}}/order-intake"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403',()=>pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read Operator intake state",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{operatorToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/operator/stores/{{storeId}}/order-intake"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "const v=pm.response.json();",
+              "pm.test('Active initial platform state',()=>{pm.expect(v.storeId).to.eql(Number(pm.variables.get('storeId')));pm.expect(v.state).to.eql('active');pm.expect(v.revision).to.match(/^(0|[1-9][0-9]*)$/);});",
+              "pm.collectionVariables.set('revision',v.revision);",
+              "pm.collectionVariables.set('requestKey',pm.variables.replaceIn('{{$guid}}'));",
+              "pm.collectionVariables.set('restoreKey',pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject malformed reason",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{operatorToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/operator/stores/{{storeId}}/order-intake",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\": \"{{requestKey}}\", \"revision\": \"{{revision}}\", \"state\": \"suspended\", \"reason\": \"\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400',()=>pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Suspend Store intake",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{operatorToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/operator/stores/{{storeId}}/order-intake",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\": \"{{requestKey}}\", \"revision\": \"{{revision}}\", \"state\": \"suspended\", \"reason\": \"Synthetic intake review\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "const v=pm.response.json();",
+              "pm.test('Versioned suspension',()=>{pm.expect(v.state).to.eql('suspended');pm.expect(Number(v.revision)).to.eql(Number(pm.variables.get('revision'))+1);});",
+              "pm.collectionVariables.set('suspendedRevision',v.revision);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay exact suspension",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{operatorToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/operator/stores/{{storeId}}/order-intake",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\": \"{{requestKey}}\", \"revision\": \"{{revision}}\", \"state\": \"suspended\", \"reason\": \"Synthetic intake review\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "const v=pm.response.json();",
+              "pm.test('Same receipt',()=>{pm.expect(v.state).to.eql('suspended');pm.expect(v.revision).to.eql(pm.variables.get('suspendedRevision'));});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Restore Store intake",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{operatorToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/operator/stores/{{storeId}}/order-intake",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\": \"{{restoreKey}}\", \"revision\": \"{{suspendedRevision}}\", \"state\": \"active\", \"reason\": \"Synthetic intake restored\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "const v=pm.response.json();",
+              "pm.test('Restored',()=>{pm.expect(v.state).to.eql('active');pm.expect(Number(v.revision)).to.eql(Number(pm.variables.get('suspendedRevision'))+1);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read restored state",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{operatorToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/operator/stores/{{storeId}}/order-intake"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Restored platform state',()=>pm.expect(pm.response.json().state).to.eql('active'));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

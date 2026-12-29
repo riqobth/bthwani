@@ -1,4 +1,7 @@
+import {StoreDeliveryThresholdPanel} from '../delivery/StoreDeliveryThresholdPanel';
 import { StorePublicationConsentPanel } from '../publication/StorePublicationConsentPanel';
+import { StorePreparationEstimatePanel } from '../preparation/StorePreparationEstimatePanel';
+import { StoreBusinessContactPanel } from '../contact/StoreBusinessContactPanel';
 import {StoreDiscoveryLocationPanel} from '../locations/StoreDiscoveryLocationPanel';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
@@ -13,10 +16,11 @@ import type {
   StoreBranchInput,
   productClient as merchantClient,
 } from '@bthwani/api-client';
-import { Body, Stack, Title } from '@bthwani/ui/components';
+import { Body, Button, Stack, Title } from '@bthwani/ui/components';
 import { StoreSettingsNavigation, type StoreSettingsSection } from '../../dashboard/StoreSettingsNavigation';
 import { AvailabilityPanel } from '../availability/AvailabilityPanel';
 import { BranchesPanel, type BranchSave } from '../locations/BranchesPanel';
+import { StoreBusinessLinksPanel } from '../locations/StoreBusinessLinksPanel';
 import { DraftEditor } from './DraftEditor';
 import { StoreAppearanceEditor } from '../appearance/StoreAppearanceEditor';
 import { StoreMediaEditor } from '../appearance/StoreMediaEditor';
@@ -51,7 +55,7 @@ type Props = {
   activeServiceAreas: ActiveServiceArea[] | null;
   busy: boolean;
   onProfileChange: (next: DraftProfile) => void;
-  onSaveProfile: (input: DraftProfile) => Promise<void>;
+  onSaveProfile: (input: DraftProfile) => Promise<boolean>;
   onReloadAreas: () => void;
   onSaveAvailability: (input: SetStoreAvailabilityInput) => Promise<void>;
   onReadBranches: () => Promise<StoreBranch[] | null>;
@@ -88,7 +92,13 @@ export function StoreSettingsPanel({
       <SectionContent active={settingsSection === 'details'}>
         {profile ? (
           <Stack gap="lg">
-            <DraftEditor client={client} profile={profile} busy={busy} change={onProfileChange} save={onSaveProfile} />
+            <DraftEditor key={`draft-${store.id}`} client={client} profile={profile} busy={busy} change={onProfileChange} save={onSaveProfile}
+              openOptional={onChangeSection} contact={client && session && settingsSection === 'details' && profile.stage === 'draft' ?
+                <StoreBusinessContactPanel key={`contact-${store.id}`} client={client} session={session} storeId={store.id}/> : null}/>
+            {client && session && settingsSection === 'details' && profile.stage !== 'draft' ?
+              <StoreBusinessContactPanel key={`contact-${store.id}`} client={client} session={session} storeId={store.id}/> : null}
+            {client && session && settingsSection === 'details' ?
+              <StorePreparationEstimatePanel key={`preparation-${store.id}`} client={client} session={session} storeId={store.id}/> : null}
             {client&&session&&profile.stage==='published'&&settingsSection==='details'?
               <StoreDiscoveryLocationPanel key={store.id} client={client} session={session} storeId={store.id} busy={busy}/>:null}
             {client&&session?(['marketplace','search'] as const).map(setting=><StorePublicationConsentPanel key={store.id+setting}
@@ -98,6 +108,9 @@ export function StoreSettingsPanel({
           <Body>لا توجد بيانات متجر متاحة.</Body>
         )}
       </SectionContent>
+      {settingsSection === 'delivery' && client && session ? (
+        <StoreDeliveryThresholdPanel key={store.id} client={client} session={session} storeId={store.id} blocked={busy}/>
+      ) : null}
       <SectionContent
         active={
           settingsSection === 'operations' ||
@@ -128,12 +141,14 @@ export function StoreSettingsPanel({
       <SectionContent active={settingsSection === 'appearance'}>
         {settingsSection === 'appearance' && client && session ? (
           <Stack gap="md">
+            {profile?.stage === 'draft' ? <Button variant="secondary" onPress={() => onChangeSection('details')}>العودة لإعداد المتجر</Button> : null}
             <StoreAppearanceEditor key={store.id} client={client} session={session} id={store.id} name={store.name} />
             <StoreMediaEditor key={`media-${store.id}`} client={client} session={session} id={store.id} />
           </Stack>
         ) : null}
       </SectionContent>
       <SectionContent active={settingsSection === 'branches'}>
+        {settingsSection==='branches' && client && session ? <StoreBusinessLinksPanel key={`business-${store.id}`} client={client} session={session} storeId={store.id}/> : null}
         {availability&&availabilityVerified ? (
           <BranchesPanel
             key={store.id}
@@ -153,6 +168,7 @@ export function StoreSettingsPanel({
       <SectionContent active={settingsSection === 'pages'}>
         {settingsSection === 'pages' && client && session ? (
           <>
+            {profile?.stage === 'draft' ? <Button variant="secondary" onPress={() => onChangeSection('details')}>العودة لإعداد المتجر</Button> : null}
             <StoreInfoPagesEditor client={client} session={session} storeId={store.id} busy={busy} />
             <StoreReelsPanel client={client} session={session} storeId={store.id} />
           </>

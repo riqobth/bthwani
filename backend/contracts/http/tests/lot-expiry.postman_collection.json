@@ -1,0 +1,216 @@
+{
+  "info": {
+    "name": "BTHWANI Store lot expiry",
+    "description": "Local synthetic Merchant and --lot-expiry-demo only. Restores the preference. Run with report events disabled.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for(const key of ['apiUrl','identityUrl']){",
+          "  if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get(key)||'')){",
+          "    pm.execution.skipRequest();throw new Error('Loopback origins required');",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Start local login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic merchant",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{loginIdentifier}}\",\"password\":\"{{loginPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('sessionToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read personal preference",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/stores/{{storeId}}/lot-expiry-preference",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200){const p=pm.response.json();pm.collectionVariables.set('initialDays',JSON.stringify(p.days));pm.collectionVariables.set('revision',p.revision)}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Opt into expiry window",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/lot-expiry-preference",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"days\":7,\"revision\":\"{{revision}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200){const p=pm.response.json();pm.test('Seven days enabled',()=>pm.expect(p.days).to.eql(7));pm.collectionVariables.set('revision',p.revision)}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read current lot alerts",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/stores/{{storeId}}/lot-expiry-alerts",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200){const a=pm.response.json().items.find(x=>x.code==='EXPIRY-DEMO');",
+              "pm.test('Synthetic lot present',()=>pm.expect(a).to.be.an('object'));",
+              "if(a){pm.collectionVariables.set('balance',a.balanceId);pm.collectionVariables.set('expiry',a.expiresOn)}}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acknowledge synthetic lot",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/lot-expiry-alerts/{{balance}}/read?expiry={{expiry}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Read receipt',()=>pm.expect(pm.response.json().read).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Restore original preference",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/stores/{{storeId}}/lot-expiry-preference",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"days\":{{initialDays}},\"revision\":\"{{revision}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Original window restored',()=>pm.expect(JSON.stringify(pm.response.json().days)).to.eql(pm.collectionVariables.get('initialDays')));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

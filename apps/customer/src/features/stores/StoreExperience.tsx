@@ -1,9 +1,13 @@
+import {useMeasuredStoreSearch} from './useMeasuredStoreSearch';
+import {StoreMeasuredSearchResults} from './StoreMeasuredSearchResults';
 import {AllergenDisclosure,AllergenReadStatus,useOfferAllergens} from './OfferAllergens';
 import {ProductReportButton} from '../support/ProductReportButton';
 import type {useStorePolicyReview} from '../checkout/StorePolicyReview';
 import {OfferAlertControl} from '../discovery/OfferAlertControl';
 import {InvoiceFooter,InvoiceFooterContext,type InvoiceAction} from '../checkout/InvoiceFooter';
 import {StoreShare} from '@bthwani/ui/store-share';
+import {StoreInquiry} from '@bthwani/ui/store-inquiry';
+import type {PublicComplement} from '@bthwani/api-client';
 import {MeasuredOffers} from './MeasuredOffers';
 import type {MeasuredPickup} from './measured-pickup';
 import type {BudgetQuantities} from '../cart/budget-plan';
@@ -33,37 +37,81 @@ import { browseStoreOffers,filterProductCategory,storeProductCategories,type Off
 import {useProductCategories} from '../discovery/useProductCategories';
 import {useStoreMedia} from '../discovery/useStoreMedia';
 import { StoreOverview } from '@bthwani/ui/storefront-overview';
+import {OfferComplements} from './OfferComplements';
 import {StoreProductOptions} from './StoreProductOptions';
 import {StoreProductSearch} from './StoreProductSearch';
 import {StorefrontHeader,StorefrontSurface} from '@bthwani/ui/storefront-header';
 import {StoreCategoryNavigation} from '@bthwani/ui/storefront-categories';
 import {preferredHandover} from '@bthwani/ui/storefront-fulfillment';
 import {availableHandover} from '@bthwani/api-client';
+import {pickupIntentUnavailable} from './pickup-intent';
 import { NextOpening } from './NextOpening';
 import {useCustomerCartDock} from '../home/CustomerCartDock';
 import {useOfferFavorites} from '../discovery/favorites/FavoriteOffers';
 import {useStoreOfferCollection,type StoreOfferCollection} from './useStoreOfferCollection';
 import {router} from 'expo-router';
+import {ContactOnlyStore} from './ContactOnlyStore';
+import {StoreBusinessContact} from './StoreBusinessContact';
+import {useStoreBusinessContact,type PublishedBusinessContact} from './useStoreBusinessContact';
+import {StorePreparationEstimate} from '@bthwani/ui/preparation-estimate';
+import {BlockedStoreCart} from '../checkout/BlockedStoreCart';
 
 
 // Enatega CartItem uses a quantity-change scale response. Adapt the same
 // interaction to the authoritative reviewed total with no timeout, no change
 // to its text/amount, and system reduced-motion support.
-export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery,initialQuantity,initialMeasuredItem,initialInvoiceOpen=false,api,session,scope,store,offers,complete,onNextPage,onRequestAll,cart,review,busy,locked,canCheckout,signedIn,savedAddresses,onRefreshSavedAddresses,onChange,onEdit,onReview,onRemove,onClear,onApplyBudget,onCheckout,onMeasuredCheckout,onMeasuredRecovery,onAddBundle,favoriteControl,ratingControl,onBack,backLabel,onRefresh,refreshDisabled}:{
- policies:ReturnType<typeof useStorePolicyReview>;sharedId?:number;sharedCampaignId?:number;initialQuery?:string;initialQuantity?:number;initialMeasuredItem?:number;initialInvoiceOpen?:boolean;api:ReturnType<typeof productClient>;session?:Session;scope?:string;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
+type StoreExperienceProps=Omit<Parameters<typeof StoreExperienceContent>[0],'contact'|'retryContact'>;
+
+export function StoreExperience(props:StoreExperienceProps){
+ const {api,store,onBack,backLabel}=props;
+ const {contact,retry}=useStoreBusinessContact(api,store.id);
+ if(contact?.contactOnly)return <ContactOnlyStore api={api} session={props.session} store={store}
+  contact={contact} offers={props.offers} complete={props.complete} onNextPage={props.onNextPage}
+  cartPanel={props.review.lines.length?<BlockedStoreCart review={props.review} busy={props.busy} locked={props.locked}
+   onRemove={props.onRemove} onClear={props.onClear}/>:null}
+  onBack={onBack} backLabel={backLabel} initialInquiryOpen={props.initialInquiryOpen}
+  onRefresh={()=>{retry();props.onRefresh()}} sharedId={props.sharedId} initialQuery={props.initialQuery}/>;
+ const allowed=!!contact&&!contact.contactOnly;
+ return <StoreExperienceContent {...props} contact={contact} retryContact={retry}
+  onChange={(item,delta)=>{if(allowed)props.onChange(item,delta)}}
+  onEdit={(item,raw)=>{if(allowed)props.onEdit(item,raw)}}
+  onReview={item=>{if(allowed)props.onReview(item)}}
+  onAddBundle={bundle=>allowed&&props.onAddBundle(bundle)}
+  onApplyBudget={(quantities,budget)=>allowed&&props.onApplyBudget(quantities,budget)}
+  onCheckout={choice=>{if(allowed)props.onCheckout(choice)}}
+  onMeasuredCheckout={(...args)=>allowed&&props.onMeasuredCheckout(...args)}
+  onRefresh={()=>{retry();props.onRefresh()}}/>;
+}
+
+function StoreExperienceContent({contact,retryContact,policies,sharedId,sharedCampaignId,initialQuery,initialQuantity,initialMeasuredItem,initialInquiryOpen=false,initialInvoiceOpen=false,initialPickup=false,api,session,scope,store,offers,complete,onNextPage,onRequestAll,cart,review,busy,locked,canCheckout,signedIn,savedAddresses,onRefreshSavedAddresses,onChange,onEdit,onReview,onRemove,onClear,onApplyBudget,onCheckout,onMeasuredCheckout,onMeasuredRecovery,onAddBundle,favoriteControl,ratingControl,onBack,backLabel,onRefresh,refreshDisabled}:{
+ contact:PublishedBusinessContact|null|undefined;retryContact:()=>void;
+ policies:ReturnType<typeof useStorePolicyReview>;sharedId?:number;sharedCampaignId?:number;initialQuery?:string;initialQuantity?:number;initialMeasuredItem?:number;initialInquiryOpen?:boolean;initialInvoiceOpen?:boolean;initialPickup?:boolean;api:ReturnType<typeof productClient>;session?:Session;scope?:string;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
  onAddBundle:(bundle:PublicBundle)=>boolean;
  onRefreshSavedAddresses:()=>void;
- onMeasuredCheckout:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions)=>boolean;
- onMeasuredRecovery:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions)=>void;
+ onMeasuredCheckout:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions,preparationNote?:{text:string;identityVersion:string})=>boolean;
+ onMeasuredRecovery:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions,preparationNote?:{text:string;identityVersion:string})=>void;
  onChange:(item:Offer,delta:number)=>void;onEdit:(item:Offer,raw:string)=>void;
  onReview:(item:Offer)=>void;onRemove:(id:number)=>void;onClear:()=>void;onApplyBudget:(quantities:BudgetQuantities,budget:number)=>boolean;onCheckout:(choice:CheckoutChoice)=>void;
  onBack:()=>void;backLabel:string;onRefresh:()=>void;refreshDisabled:boolean;
 }){
- const [handoverMethod,setHandoverMethod]=useState<HandoverMethod>(()=>preferredHandover(store));
+ const shoppingLocked=locked||!contact||contact.contactOnly;
+ const [handoverMethod,setHandoverMethod]=useState<HandoverMethod>(()=>initialPickup?'pickup':preferredHandover(store));
+ const [pickupRequested,setPickupRequested]=useState(initialPickup);
+ const pickupUnavailable=pickupIntentUnavailable(pickupRequested,store.pickupEnabled);
+ function chooseHandover(method:HandoverMethod){
+  setPickupRequested(method==='pickup');
+  setHandoverMethod(method);
+ }
  const availableMethod=availableHandover(store,handoverMethod);
  useEffect(()=>{
-  if(availableMethod!==handoverMethod)setHandoverMethod(availableMethod);
- },[availableMethod,handoverMethod]);
+  if(!pickupUnavailable&&availableMethod!==handoverMethod)setHandoverMethod(availableMethod);
+ },[availableMethod,handoverMethod,pickupUnavailable]);
+ const pickupWarning=pickupUnavailable?<Stack gap="sm">
+  <Body role="alert" color="warning">الاستلام الذي اخترته غير متاح حاليًا. حدّث توفر الاستلام قبل تأكيد الطلب.</Body>
+  <Button variant="secondary" disabled={busy||refreshDisabled} onPress={onRefresh}>تحديث توفر الاستلام</Button>
+  {availableHandover(store,'pickup')==='delivery'?<Button variant="secondary" disabled={busy||locked}
+   onPress={()=>chooseHandover('delivery')}>اختيار التوصيل بدلًا من الاستلام</Button>:null}
+ </Stack>:null;
  const [query,setQuery]=useState(initialQuery??'');
  const [order,setOrder]=useState<OfferOrder>('original');
  const [orderOpen,setOrderOpen]=useState(false);
@@ -78,6 +126,7 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
  const [requestedPage,setRequestedPage]=useState(0);
  const [inspectedId,setInspectedId]=useState<number|null>(sharedId??null);
  const [optionsMode,setOptionsMode]=useState(false);
+ const [measuredComplement,setMeasuredComplement]=useState<number|null>(null);
  const [searchOpen,setSearchOpen]=useState(false);
  const [fromSearch,setFromSearch]=useState(false);
  const [shared,setShared]=useState<Offer|'failed'|'missing'>();
@@ -122,7 +171,7 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
  const detailSheet=width<layout.workspace.breakpoint;
  const [invoiceOpen,setInvoiceOpen]=useState(initialInvoiceOpen);
  const [invoiceAction,setInvoiceAction]=useState<InvoiceAction|null>(null);
- const checkoutDraft=useCartReviewDraft(store);
+ const checkoutDraft=useCartReviewDraft(store,scope?`${scope}:${store.id}`:undefined,Object.keys(cart).join(','));
  const setDock=useCustomerCartDock();
  const openInvoice=useCallback(()=>setInvoiceOpen(true),[]);
  const dockTotal=review.valid&&review.total!==null&&review.currency?formatMoney(review.total,review.currency):'تحتاج السلة إلى مراجعة';
@@ -160,12 +209,14 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
     {source==='failed'?<Button compact onPress={()=>{setSource(undefined);setSourceRetry(n=>n+1)}}>إعادة التحقق</Button>:null}
    </>}
   </Stack>:null}
-  <CartReview key={store.id} policies={policies} draft={checkoutDraft} api={api} session={session} scope={scope} review={review} busy={busy} locked={locked} canCheckout={canCheckout} signedIn={signedIn} store={store} handoverMethod={availableMethod} onHandoverMethodChange={setHandoverMethod} savedAddresses={savedAddresses} onRefreshSavedAddresses={onRefreshSavedAddresses} onRemove={onRemove} onClear={onClear} onApplyBudget={onApplyBudget}
-   onCheckout={choice=>onCheckout({...choice,...(selectedSource===undefined?{}:{campaignId:selectedSource})})}/>
+  {pickupWarning}
+  <CartReview key={store.id} onRefreshOffers={onRefresh} policies={policies} draft={checkoutDraft} api={api} session={session} scope={scope} review={review} busy={busy} locked={locked} canCheckout={canCheckout&&!!contact&&!contact.contactOnly&&!pickupUnavailable} signedIn={signedIn} store={store} handoverMethod={availableMethod} onHandoverMethodChange={chooseHandover} savedAddresses={savedAddresses} onRefreshSavedAddresses={onRefreshSavedAddresses} onRemove={onRemove} onClear={onClear} onApplyBudget={onApplyBudget}
+   onCheckout={choice=>{if(!pickupUnavailable)onCheckout({...choice,...(selectedSource===undefined?{}:{campaignId:selectedSource})})}}/>
  </Stack>:null;
  const [searchFailed,setSearchFailed]=useState<{storeId:number;query:string}|null>(null);
  const [searchRetry,setSearchRetry]=useState(0);
  const normalizedQuery=query.trim();
+ const measuredSearch=useMeasuredStoreSearch(api,store.id,normalizedQuery);
  // biome-ignore lint/correctness/useExhaustiveDependencies: searchRetry explicitly repeats the failed read.
  useEffect(()=>{
   let live=true;
@@ -193,7 +244,18 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
  const sectionTitle=collection==='favorites'?'المفضلة':collection==='popular'?'الأكثر طلبًا':collection==='newest'?'الأحدث':collection==='discounted'?'المخفضة':
   productCategories.find(({category})=>category.id===categoryId)?.path??'المنتجات المتاحة';
  const storeAppearance=appearance?.id===store.id?appearance.value:undefined;
- const measuredOffers=<MeasuredOffers policies={policies} api={api} store={store} initialCode={initialQuery} initialItem={initialMeasuredItem} renderOfferAlert={itemId=><OfferAlertControl key={`${String(scope)}:${itemId}`} client={api} session={session} scope={scope} storeId={store.id} itemId={itemId}/>} busy={busy||locked} canCheckout={canCheckout} signedIn={signedIn} onSubmit={onMeasuredCheckout} onRecover={onMeasuredRecovery}/>;
+ function selectComplement(value:PublicComplement){
+  if(value.kind==='fixed'){
+   setShared(value.offer);setInspectedId(value.offer.id);setOptionsMode(false);setSearchOpen(false);
+   setFailedModalImage(undefined);setImageExpanded(false);setMeasuredComplement(null);
+  }else{
+   setInspectedId(null);setSearchOpen(false);setMeasuredComplement(value.offer.itemId);
+  }
+ }
+ const measuredSearchResults=<StoreMeasuredSearchResults search={measuredSearch} onSelect={offer=>selectComplement({kind:'measured',offer})}/>;
+ const renderInquiry=(id:number,title:string)=><StoreInquiry key={id} client={api} session={session} storeId={store.id}
+  itemId={id} itemTitle={title} onSignIn={()=>router.push({pathname:'/',params:{account:'1'}})}/>;
+ const measuredOffers=<MeasuredOffers key={`${String(scope)}:${store.id}`} scope={scope} renderInquiry={renderInquiry} onComplement={selectComplement} policies={policies} api={api} store={store} initialCode={initialQuery} initialItem={initialMeasuredItem} renderOfferAlert={itemId=><OfferAlertControl key={`${String(scope)}:${itemId}`} client={api} session={session} scope={scope} storeId={store.id} itemId={itemId}/>} busy={busy||locked} canCheckout={canCheckout} signedIn={signedIn} onSubmit={onMeasuredCheckout} onRecover={onMeasuredRecovery}/>;
  const visibleImageIds=results.items.map(item=>item.id).join(',');
  useEffect(()=>{
   let live=true;
@@ -264,12 +326,22 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
     cartCount={review.lines.reduce((sum,line)=>sum+(draftQuantity(line)??0),0)}
     onSearch={()=>setSearchOpen(true)} onCart={openInvoice} onAccount={()=>router.push({pathname:'/',params:{account:'1'}})}
     shareAction={<StoreShare storeId={store.id} iconOnly statusColor={storeAppearance?.template==='featured'?onColor(storeAppearance.accent):theme.onBrand}/>}/>
-  <StoreOverview shopping store={store} mapNavigation onRefresh={onRefresh} refreshDisabled={refreshDisabled} handoverMethod={availableMethod} onHandoverMethodChange={setHandoverMethod} handoverDisabled={busy||locked} media={storeMedia.rows[0]} mediaFailed={storeMedia.failed} onMediaRetry={storeMedia.retry}
+  <StoreOverview shopping store={store} mapNavigation onRefresh={onRefresh} refreshDisabled={refreshDisabled} handoverMethod={availableMethod} onHandoverMethodChange={chooseHandover} handoverDisabled={busy||locked} media={storeMedia.rows[0]} mediaFailed={storeMedia.failed} onMediaRetry={storeMedia.retry}
    mediaImageUri={api.storeMediaImageUri}
    onRetry={appearance===null?()=>setAppearanceRetry(n=>n+1):undefined}>
    {ratingControl}{favoriteControl}
   </StoreOverview>
+  <StorePreparationEstimate client={api} storeId={store.id}/>
+  {pickupWarning}
   </StorefrontSurface>
+  {contact?<StoreBusinessContact contact={contact} api={api} session={session} storeId={store.id} initialInquiryOpen={initialInquiryOpen}/>:<>
+   <StoreInquiry client={api} session={session} storeId={store.id} initialOpen={initialInquiryOpen}
+    onSignIn={()=>router.push({pathname:'/',params:{account:'1'}})}/>
+   {contact===null?<Stack gap="xs">
+    <Body role="alert" color="warning">تعذّر التحقق من إمكانية الطلب من المتجر.</Body>
+    <Button variant="secondary" onPress={retryContact}>إعادة التحقق</Button>
+   </Stack>:<Body role="status" color="muted">جارٍ التحقق من إمكانية الطلب…</Body>}
+  </>}
   <StoreInformationPages key={store.id} api={api} storeId={store.id}/>
   {needsLookup&&!inspectedOffer?<Stack gap="xs">
    <Body role="status">{shared==='missing'?'المنتج غير متاح حاليًا.':shared==='failed'?'تعذر تحميل المنتج.':'جارٍ تحميل المنتج…'}</Body>
@@ -290,13 +362,13 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
      imageUri={api.categoryIconImageUri} onCollection={selectCollection} onCategory={id=>void selectCategory(id)}/>:null}
     <Row alignItems="center" gap="sm" background="surface" radius="card" padding="md">
      <Stack flex={1}><ItemTitle>{sectionTitle}</ItemTitle></Stack>
-     <Body color="muted">{results.count} منتج</Body>
+     <Body color="muted">{results.count+collectionRead.measured.length} منتج</Body>
      <Button compact touchTarget variant="ghost" expanded={displayOptionsOpen} onPress={()=>{
       setDisplayOptionsOpen(value=>!value);setCategoriesOpen(false);setOrderOpen(false);
      }}>خيارات العرض</Button>
     </Row>
     {query?<Row gap="sm" alignItems="center" flexWrap="wrap">
-     <Body role="status" color="muted">{currentSearch?`النتائج ${results.count} من ${offers.length}`:'البحث في المنتجات'}</Body>
+     <Body role="status" color="muted">{currentSearch&&measuredSearch.current&&!measuredSearch.current.loading&&!measuredSearch.current.failed?`النتائج المعروضة ${results.count+measuredSearch.current.rows.length}`:'البحث في المنتجات'}</Body>
      <Button variant="ghost" onPress={()=>setSearchOpen(true)}>تعديل البحث</Button>
      <Button variant="ghost" onPress={()=>search('')}>مسح بحث المنتجات</Button>
     </Row>:null}
@@ -334,15 +406,27 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
      normalizedQuery&&failedSearch?<Stack background="surface" radius="card" padding="lg">
      <Body role="alert" color="warning">تعذر البحث حاليًا.</Body>
      <Button variant="secondary" onPress={retrySearch}>إعادة البحث</Button>
-    </Stack>:normalizedQuery&&!currentSearch?<Body role="status" color="muted">جارٍ البحث…</Body>:!results.count?<Stack background="surface" radius="card" padding="lg">
+    </Stack>:normalizedQuery&&!currentSearch?<Body role="status" color="muted">جارٍ البحث…</Body>:!results.count&&!collectionRead.measured.length&&(!normalizedQuery||measuredSearch.current?.failed===false&&!measuredSearch.current.loading&&!measuredSearch.current.rows.length)?<Stack background="surface" radius="card" padding="lg">
      <Body role="status" color="muted">{collection==='favorites'?'لا توجد منتجات مفضلة متاحة في هذا المتجر.':collection==='popular'?'لا توجد منتجات متاحة لها طلبات مكتملة خلال آخر 30 يومًا.':collection==='newest'?'لا توجد منتجات جديدة متاحة حاليًا.':collection==='discounted'?'لا توجد منتجات مخفضة حاليًا في هذا المتجر.':offers.length?'لا توجد منتجات مطابقة للبحث.':'لا توجد منتجات متاحة حاليًا.'}</Body>
+    </Stack>:null}
+    {normalizedQuery&&collection==='all'?measuredSearchResults:null}
+    {collectionRead.measured.length?<Stack testID="smart-measured-collection" gap="sm">
+     <Body emphasis="strong">عروض بالقياس</Body>
+     {collectionRead.measured.map(offer=><Stack key={offer.itemId} gap="xs">
+      <Button variant="secondary" onPress={()=>selectComplement({kind:'measured',offer})}>
+       {offer.title} · {formatMoney(offer.rateMinor,offer.currency)} لكل {offer.basisBase} {offer.baseUnit}
+      </Button>
+      {(()=>{const discount=collectionRead.discounts[offer.itemId];return discount?<Body size="caption" color="muted">
+       {`تخفيض تقديري لكل وحدة تسعير: ${formatMoney(discount.estimatedDiscountMinor,offer.currency)} · ${discount.campaignTitle}`}
+      </Body>:null})()}
+     </Stack>)}
     </Stack>:null}
     <StorefrontOfferGrid>
      {results.items.map(item=><View key={item.id} style={{gap:12}}>
       <OfferCard storefront single={results.items.length===1} item={item} imageUri={images.find(image=>image.itemId===item.id)?.uri} line={cart[item.id]} issue={review.errors[item.id]}
        favorite={offerFavorites.saved?.has(item.id)} favoriteBusy={!!session&&!!scope&&(!offerFavorites.saved||offerFavorites.isPending(item.id))}
        onFavorite={()=>void toggleFavorite(item.id)}
-       busy={busy} locked={locked} limitReached={!cart[item.id]&&review.lines.length>=50}
+       busy={busy} locked={shoppingLocked} limitReached={!cart[item.id]&&review.lines.length>=50}
        onOptions={item.hasOptions?()=>{setFromSearch(false);setFailedModalImage(undefined);setImageExpanded(false);setOptionsMode(true);setInspectedId(item.id)}:undefined}
        onChange={delta=>onChange(item,delta)} onEdit={raw=>onEdit(item,raw)} onReview={()=>onReview(item)} onRemove={()=>onRemove(item.id)} onInspect={()=>{setFromSearch(false);setFailedModalImage(undefined);setImageExpanded(false);setOptionsMode(false);setInspectedId(item.id)}}/>
       {(()=>{
@@ -364,7 +448,7 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
         (!line?review.lines.length<50:sameOffer(line,item)&&!review.errors[item.id]);
        return <Stack gap="xs">
         <Body color="muted">الكمية التي قارنتها · {initialQuantity}</Body>
-        <Button variant="secondary" disabled={busy||locked||!canAdd} onPress={()=>{
+        <Button variant="secondary" disabled={busy||shoppingLocked||!canAdd} onPress={()=>{
          if(canAdd)onChange(item,initialQuantity);
         }}>إضافة الكمية المقارنة إلى السلة</Button>
         {!canAdd?<Body color="warning">راجع كمية السلة قبل الإضافة.</Body>:null}
@@ -385,7 +469,7 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
     </Row>:null}
     <StoreSections appearance={storeAppearance} content={{
      campaigns:<StoreMarketingCampaigns api={api} storeId={store.id}/>,
-     bundles:<StoreBundles api={api} storeId={store.id} disabled={busy||locked} onAdd={onAddBundle}/>
+     bundles:<StoreBundles api={api} storeId={store.id} disabled={busy||shoppingLocked} onAdd={onAddBundle}/>
     }}/>
     {!initialQuery&&!initialMeasuredItem?measuredOffers:null}
    </Stack>
@@ -396,7 +480,7 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
     </Stack>}
    </View>:null}
   </Stack>
-  {invoiceOpen?<Modal visible transparent animationType="fade" onRequestClose={()=>setInvoiceOpen(false)}>
+  {invoiceOpen?<Modal accessibilityLabel="فاتورة المتجر" visible transparent animationType="fade" onRequestClose={()=>setInvoiceOpen(false)}>
    <View accessibilityViewIsModal style={{flex:1,justifyContent:'center',alignItems:'center',padding:detailSheet?0:16,backgroundColor:theme.overlay}}>
     <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={()=>setInvoiceOpen(false)}/>
     <SafeAreaView edges={detailSheet?['top','bottom']:[]} style={{width:'100%',maxWidth:detailSheet?undefined:560,flex:detailSheet?1:undefined,backgroundColor:theme.surface}}>
@@ -416,13 +500,26 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
     </SafeAreaView>
    </View>
   </Modal>:null}
+  {measuredComplement!==null?<Modal visible transparent animationType="fade" onRequestClose={()=>setMeasuredComplement(null)}>
+   <View accessibilityViewIsModal role="dialog" accessibilityLabel="تفاصيل العرض بالقياس" style={{flex:1,justifyContent:'center',alignItems:'center',padding:spacing.lg,backgroundColor:theme.overlay}}>
+    <SafeAreaView edges={[]} style={{width:'100%',maxWidth:520,maxHeight:'90%',backgroundColor:theme.surface,borderRadius:radii.card,overflow:'hidden'}}>
+     <ScrollView contentContainerStyle={{padding:spacing.lg}}>
+      <Button variant="ghost" onPress={()=>setMeasuredComplement(null)}>إغلاق التفاصيل</Button>
+      <MeasuredOffers key={measuredComplement} scope={scope} renderInquiry={renderInquiry} policies={policies} api={api} store={store} initialItem={measuredComplement}
+       busy={busy||locked} canCheckout={canCheckout&&!shoppingLocked} signedIn={signedIn} onSubmit={onMeasuredCheckout}
+       onRecover={onMeasuredRecovery} onComplement={selectComplement}/>
+     </ScrollView>
+    </SafeAreaView>
+   </View>
+  </Modal>:null}
   {searchOpen||inspectedOffer?<Modal visible transparent animationType="fade" onRequestClose={closeProductDialog}>
    <View accessibilityViewIsModal role="dialog" accessibilityLabel={searchOpen?'بحث منتجات المتجر':optionsMode?'الخيارات المتاحة':'تفاصيل المنتج'}
     style={{flex:1,justifyContent:detailSheet?'flex-end':'center',alignItems:'center',padding:detailSheet?0:spacing.lg,backgroundColor:theme.overlay}}>
     <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={closeProductDialog}/>
     <SafeAreaView edges={detailSheet?['bottom']:[]} testID={searchOpen?'store-product-search':'store-offer-details'} style={{width:'100%',maxWidth:520,maxHeight:'90%',overflow:'hidden',
      backgroundColor:theme.surface,borderRadius:detailSheet?radii.none:radii.card,borderTopLeftRadius:radii.card,borderTopRightRadius:radii.card}}>
-     {searchOpen?<StoreProductSearch api={api} query={query} rows={currentSearch?.rows} failed={failedSearch}
+     {searchOpen?<StoreProductSearch api={api} query={query} rows={currentSearch?.rows} failed={failedSearch} measuredResults={measuredSearchResults}
+      noMatches={!!measuredSearch.current&&!measuredSearch.current.loading&&!measuredSearch.current.failed&&!measuredSearch.current.rows.length}
       onChange={value=>{search(value);setCategoryId(null)}} onRetry={retrySearch} onClose={closeProductDialog}
       onSelect={offer=>{setSearchOpen(false);setFromSearch(true);setFailedModalImage(undefined);setImageExpanded(false);setOptionsMode(!!offer.hasOptions);setInspectedId(offer.id)}}/>:inspectedOffer?<>
      <Row alignItems="center" justifyContent="space-between" gap="sm" padding="md" borderTopWidth={0}>
@@ -446,6 +543,9 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
         </View>}
         <Stack flex={1} gap="xs">
          <SectionTitle>{offerDisplayTitle(inspectedOffer)}</SectionTitle>
+         {inspectedOffer.content?.nameEn?<Body color="muted">{inspectedOffer.content.nameEn}</Body>:null}
+         {inspectedOffer.content?.descriptionAr?<Body>{inspectedOffer.content.descriptionAr}</Body>:null}
+         {inspectedOffer.content?.descriptionEn?<Body>{inspectedOffer.content.descriptionEn}</Body>:null}
          <Body color="muted">{inspectedOffer.unit}</Body>
          <Body emphasis="strong" color="accent">{formatMoney(inspectedOffer.priceMinor,inspectedOffer.currency)}</Body>
          {inspectedOffer.comparisonPrice?<Body color="muted">{formatComparisonPrice(inspectedOffer.comparisonPrice,inspectedOffer.currency)}</Body>:null}
@@ -459,11 +559,14 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
         <Button compact variant="secondary" disabled={!!session&&!!scope&&(!offerFavorites.saved||offerFavorites.isPending(inspectedOffer.id))}
          onPress={()=>void toggleFavorite(inspectedOffer.id)}>{offerFavorites.saved?.has(inspectedOffer.id)?'إزالة من المفضلة':'حفظ في المفضلة'}</Button>
        </Row>
+       <StoreInquiry client={api} session={session} storeId={store.id} itemId={inspectedOffer.id} itemTitle={inspectedOffer.title}
+        onSignIn={()=>router.push({pathname:'/',params:{account:'1'}})}/>
        <ProductReportButton storeId={store.id} offerId={inspectedOffer.id}/>
+       <OfferComplements key={inspectedOffer.id} api={api} storeId={store.id} itemId={inspectedOffer.id} onSelect={selectComplement}/>
        <OfferAlertControl key={`${String(scope)}:${inspectedOffer.id}`} client={api} session={session} scope={scope} storeId={store.id} itemId={inspectedOffer.id}/>
        </>}
        <StoreProductOptions key={inspectedOffer.id} api={api} storeId={store.id} anchor={inspectedOffer}
-        selectionSheet={optionsMode} cart={cart} busy={busy} locked={locked} onChange={onChange} onReview={onReview} onRemove={onRemove}/>
+        selectionSheet={optionsMode} cart={cart} busy={busy} locked={shoppingLocked} onChange={onChange} onReview={onReview} onRemove={onRemove}/>
       </Stack>
      </ScrollView>
      </>:null}

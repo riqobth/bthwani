@@ -69,3 +69,15 @@ test('rejects non-integer quantities even when they could be coerced to a valid 
  for(const quantity of ['1',1.5,NaN,Infinity,Number.MAX_SAFE_INTEGER+1])
   assert.equal(addSharedOffers({},[{offer:offer(1,2),quantity}],2),null);
 });
+
+test('rejects closed Offers and quantities above the current purchase limit',()=>{
+ const closed={...offer(1,2),orderingHoursOpen:false};
+ const limited={...offer(1,2),purchaseLimit:2};
+ assert.equal(addSharedOffers({},[{offer:closed,quantity:1}],2),null);
+ assert.equal(addSharedOffers({},[{offer:limited,quantity:3}],2),null);
+ const existing=addSharedOffers({},[{offer:limited,quantity:2}],2);
+ assert.equal(addSharedOffers(existing,[{offer:limited,quantity:1}],2),null);
+ assert.equal(existing[1].raw,'2');
+ assert.equal(sameSharedOffers([offer(1,2)],[closed],[1]),false);
+ assert.equal(sameSharedOffers([limited],[{...limited,purchaseLimit:1}],[1]),false);
+});

@@ -1,10 +1,11 @@
-import {useEffect,useState,type Dispatch,type SetStateAction} from 'react';
-import type { CustomerOrderFilter, CustomerOrderPage,Session } from '@bthwani/api-client';
+import {useCallback,useEffect,useState,type Dispatch,type SetStateAction} from 'react';
+import type { BasketReminderItem,CustomerOrderFilter, CustomerOrderPage,Session } from '@bthwani/api-client';
 import { parseIntegerInput, ServiceError, validCustomerOrderSearch } from '@bthwani/api-client';
 import Feather from '@expo/vector-icons/Feather';
-import { Banner, Body, Button, Card, EmptyState, Field, Row, SkeletonCard, Stack } from '@bthwani/ui/components';
+import { Banner, Body, Button, Card, EmptyState, Field, PageTitle, Row, SkeletonCard, Stack } from '@bthwani/ui/components';
 import { useDesignTheme } from '@bthwani/ui/theme';
 import type { Client,Send } from '@bthwani/ui/delivery-board';
+import {InquiryNotifications} from '@bthwani/ui/store-inquiry';
 import { OrderConversation,OrderNotifications } from '@bthwani/ui/order-conversation';
 import {router} from 'expo-router';
 import {CustomerOrderTabs} from './CustomerOrderTabs';
@@ -12,9 +13,12 @@ import {LiveDeliveryLocation} from './LiveDeliveryLocation';
 import {ReorderButton} from './ReorderReview';
 import type {CartDraftBook} from '../cart/useCartDraftBook';
 import { CustomerOrder } from './CustomerOrder';
+import {ItemRemovalNotice,type ItemRemovalOutcome} from './ItemRemovalNotice';
 import {CustomerCaptainTip} from '../finance/CustomerCaptainTip';
 import {useOrderActions} from './useOrderActions';
 import {OrderActionRecovery} from './OrderActionRecovery';
+import {BasketReminderHistory} from '../notifications/BasketReminderHistory';
+import {BasketReminderManage} from '../checkout/BasketReminderReview';
 
 const filters = [
  ['all', 'كل الطلبات', 'لا توجد طلبات بعد.'],
@@ -24,9 +28,10 @@ const filters = [
 export type OrderFilter = CustomerOrderFilter;
 type PageRead={key:string;client:Client;session:Session;result:CustomerOrderPage|'unavailable'};
 
-export function CustomerOrders({client,session,filter,onFilter,cursors,setCursors,onReceipt,send,busy,book,scope}:{
+export function CustomerOrders({client,session,filter,onFilter,cursors,setCursors,onReceipt,send,busy,book,scope,onReminderOpen}:{
  client:Client;session:Session;filter:OrderFilter;onFilter:(next:OrderFilter)=>void;
  cursors:number[];setCursors:Dispatch<SetStateAction<number[]>>;onReceipt:(id:number)=>void;send:Send;busy:boolean;book:CartDraftBook;scope:string;
+ onReminderOpen:(items:BasketReminderItem[],id:number)=>void;
 }){
  const actions=useOrderActions(client,session,scope);
  const [lookup,setLookup]=useState('');
@@ -37,6 +42,11 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
  const invalid=!!draft&&!validCustomerOrderSearch(draft);
  const orderNumber=parseIntegerInput(lookup,1,Number.MAX_SAFE_INTEGER);
  const [retry,setRetry]=useState(0);
+ const refreshOrder=useCallback(()=>setRetry(n=>n+1),[]);
+ const [itemRemovalNotice,setItemRemovalNotice]=useState<ItemRemovalOutcome>();
+ const refreshItemRemoval=useCallback((outcome:ItemRemovalOutcome)=>{
+  setItemRemovalNotice(outcome);setRetry(n=>n+1);
+ },[]);
  const [read,setRead]=useState<PageRead>();
  const before=cursors.at(-1);
  const key=`${filter}:${handover??'all'}:${before??'newest'}:${search}:${retry}:${actions.version}`;
@@ -77,9 +87,15 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
  const page=current&&current!=='unavailable'?current:undefined;
  const next=page?.more?page.items.at(-1)?.id:undefined;
  return <Stack gap="md" testID="customer-order-history">
+  <PageTitle>طلباتي</PageTitle>
+  {itemRemovalNotice?<ItemRemovalNotice outcome={itemRemovalNotice}/>:null}
   <CustomerOrderTabs active="orders" savedCount={savedCartCount} disabled={busy}/>
-  <OrderActionRecovery actions={actions} busy={busy||actions.busy} onReceipt={onReceipt}/>
-  <OrderNotifications client={client} session={session} busy={busy} onOpen={id=>router.replace({pathname:'/',params:{conversation:String(id)}})}/>
+  <OrderActionRecovery client={client} session={session} actions={actions} busy={busy||actions.busy} onReceipt={onReceipt}/>
+  <InquiryNotifications client={client} session={session} busy={busy} onOpen={storeId=>router.replace({pathname:'/store/[id]',params:{id:String(storeId),inquiry:'1',from:'inquiry-history'}})}/>
+  <OrderNotifications client={client} session={session} busy={busy} onAttentionOpen={onReceipt}
+   onOpen={id=>router.replace({pathname:'/',params:{conversation:String(id)}})}/>
+  <BasketReminderManage client={client} session={session} scope={scope} busy={busy}/>
+  <BasketReminderHistory client={client} session={session} busy={busy} onOpen={onReminderOpen}/>
   <Card padding="md" gap="xs" testID="customer-order-lookup">
    <Field label="رقم الطلب" aria-label="رقم الطلب" keyboardType="numeric"
     returnKeyType="search" onSubmitEditing={()=>{if(!busy&&orderNumber!==null)onReceipt(orderNumber)}}
@@ -114,10 +130,10 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
    {invalid?<Body role="alert" color="warning">استخدم حتى ٨ كلمات للبحث.</Body>:null}
   </Stack>
   {page?.items.map(order=><Stack key={order.id} gap="xs" testID={`customer-history-order-${order.id}`}>
-   <CustomerOrder key={`${order.revision}:${order.paymentStatus}`} order={order} send={send} busy={busy||actions.busy}
-    actionPending={!actions.ready||actions.commands.some(a=>a.orderId===order.id)} onAction={actions.start}/>
+   <CustomerOrder key={`${order.revision}:${order.paymentStatus}`} client={client} session={session} order={order} send={send} busy={busy||actions.busy}
+    actionPending={!actions.ready||actions.commands.some(a=>a.orderId===order.id)} onAction={actions.start} onChanged={refreshItemRemoval} onRefresh={refreshOrder}/>
    {scope&&order.status==='completed'&&order.deliveryStatus==='delivered'?
-    <CustomerCaptainTip key={scope+':delivery:'+order.id} client={client} session={session} scope={scope} kind="delivery" id={order.id}/>:null}
+    <CustomerCaptainTip key={`${scope}:delivery:${order.id}`} client={client} session={session} scope={scope} kind="delivery" id={order.id}/>:null}
    {order.status==='ready'&&['authorized','picked_up'].includes(order.deliveryStatus??'')?
     <LiveDeliveryLocation client={client} session={session} id={order.id}/>:null}
    <OrderConversation client={client} session={session} orderId={order.id} canSend={!actions.busy&&['pending','accepted','ready'].includes(order.status)}/>

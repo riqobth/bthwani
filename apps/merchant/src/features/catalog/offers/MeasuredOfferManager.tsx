@@ -1,5 +1,9 @@
+import {OfferComplementEditor} from './OfferComplementEditor';
+import {OfferHoursPanel} from './OfferHoursPanel';
+import {OfferPurchaseLimitPanel} from './OfferPurchaseLimitPanel';
 import type { ReorderNavigation } from '../catalog-list';
 import {OfferAllergenEditor} from './OfferAllergenEditor';
+import {OfferPreparationNotePanel} from './OfferPreparationNotePanel';
 import {
   formatMoney,
   measurementBase,
@@ -417,6 +421,7 @@ export function MeasuredOfferManager({
                 {row.baseUnit} مركزي · {row.available ? "متاح" : "متوقف"}
               </Body>
               <OfferAllergenEditor access={access} item={row.itemId} displayTitle={row.title} blocked={disabled}/>
+              <OfferPreparationNotePanel access={access} item={row.itemId} blocked={disabled}/>
               <Button
                 variant="secondary"
                 disabled={disabled}
@@ -473,6 +478,9 @@ export function MeasuredOfferManager({
           >
             إضافة عرض بالقياس المتغير
           </Button>
+          {editing&&!pending?<OfferHoursPanel key={editing.itemId} access={access} itemId={editing.itemId} blocked={disabled}/>:null}
+          {editing&&!pending?<OfferComplementEditor key={editing.itemId} access={access} itemId={editing.itemId} blocked={disabled}/>:null}
+          {editing&&!pending?<OfferPurchaseLimitPanel key={editing.itemId} access={access} itemId={editing.itemId} blocked={disabled}/>:null}
           {(creating || editing) && !pending ? (
             <MeasuredOfferForm
               creating={creating}

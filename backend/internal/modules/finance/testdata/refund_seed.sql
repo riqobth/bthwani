@@ -59,8 +59,11 @@ VALUES ('00000000-0000-4000-8000-000000000305',900105,900102,1,400,'USD',9001051
 INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor)
 VALUES (900106,'00000000-0000-4000-8000-000000000106',900102,900104,'completed','USD',400);
 INSERT INTO finance.order_tenders(order_id,mode) VALUES (900106,'cash');
+INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
+VALUES ('00000000-0000-4000-8000-000000000106',900104,'USD',1250,'order_total','platform','cash','truncate_minor',
+ tstzrange('2020-01-01','2100-01-01','[)'),'synthetic_preview');
 INSERT INTO finance.order_commission_terms(order_id,commission_bps,source,agreement_version_id)
-VALUES (900106,1250,'preview_agreement','00000000-0000-4000-8000-000000000100');
+VALUES (900106,1250,'preview_agreement','00000000-0000-4000-8000-000000000106');
 INSERT INTO finance.accounts(id,owner_type,owner_id,account_kind,currency,balance_minor)
 VALUES (900105,'platform',0,'clearing','USD',0);
 INSERT INTO finance.journal_entries(id,idempotency_key,reference_type,reference_id,currency,amount_minor,settled_commission_bps)
@@ -104,4 +107,7 @@ INSERT INTO finance.cod_reservations(order_id,assignment_revision,captain_person
 VALUES (900108,1,900107,900107,'USD',150,'collected');
 INSERT INTO finance.order_payment_attempts(request_id,order_id,customer_person_id,order_revision,amount_minor,currency,hold_entry_id)
 VALUES ('00000000-0000-4000-8000-000000000308',900108,900102,1,400,'USD',9001081);
+-- Replica mode bypasses the order insert trigger; retain the original beneficiary explicitly.
+INSERT INTO finance.order_beneficiaries(order_id,merchant_id)
+SELECT id,900103 FROM commerce.orders WHERE id BETWEEN 900101 AND 900108;
 SET session_replication_role=origin;

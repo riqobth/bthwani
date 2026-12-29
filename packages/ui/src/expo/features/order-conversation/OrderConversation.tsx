@@ -1,10 +1,12 @@
 import { uuid } from 'expo';
 import { useCallback,useEffect,useRef,useState } from 'react';
 import {AppState} from 'react-native';
-import { isDefiniteWriteRejection, ServiceError,validOrderMessageBody,type OrderAudio,type OrderDocument,type OrderMessagePage,type ProductClient as Client,type Session } from '@bthwani/api-client';
+import { isDefiniteWriteRejection, ServiceError,validOrderMessageBody,type OrderAudio,type OrderDocument,type ConversationVisual,type OrderMessagePage,type ProductClient as Client,type Session } from '@bthwani/api-client';
 import { Body,Button,Field,Row,Stack } from '../../components/primitives';
 import {useProductDateTime} from '../../date-time/provider';
 import { VoicePlayback, VoiceRecorder } from './VoiceMessage';
+import {VisualPicker,VisualPlayback} from './VisualMessage';
+import {ConversationVisualAttachment} from './ConversationVisualAttachment';
 import {pickOrderDocument} from './document-file';
 import {shareOrderDocument} from './share-document';
 import {localSimulation} from '../../development/local-simulation';
@@ -24,13 +26,14 @@ function ScopedOrderConversation({client,session,orderId,storeId,canSend,scope,i
  const formatDate=useProductDateTime();
  const [open,setOpen]=useState(initialOpen);
  const [pending,setPending]=useState<Pending|null>(()=>conversationCommands.get(scope)??null);
- const [draft,setDraftState]=useState(()=>pending?.audio||pending?.document?'':pending?.body??conversationDrafts.get(scope)??'');
+ const [draft,setDraftState]=useState(()=>pending?.audio||pending?.document||pending?.visual?'':pending?.body??conversationDrafts.get(scope)??'');
  const setDraft=useCallback((value:string)=>{
   if(value)conversationDrafts.set(scope,value);else conversationDrafts.delete(scope);
   setDraftState(value);
  },[scope]);
  const [audio,setAudio]=useState<OrderAudio|null>(()=>pending?.audio??null);
  const [document,setDocument]=useState<OrderDocument|null>(()=>pending?.document??null);
+ const [visual,setVisual]=useState<ConversationVisual|null>(()=>pending?.visual??null);
  const [picking,setPicking]=useState(false);
  const remember=useCallback((command:Pending|null)=>{
   if(command)conversationCommands.set(scope,command);else conversationCommands.delete(scope);
@@ -39,7 +42,7 @@ function ScopedOrderConversation({client,session,orderId,storeId,canSend,scope,i
  const accessEpoch=useRef(0);
  const clearPrivateDraft=useCallback(()=>{
   accessEpoch.current++;
-  setDraft('');setAudio(null);setDocument(null);remember(null);
+  setDraft('');setAudio(null);setDocument(null);setVisual(null);remember(null);
  },[remember,setDraft]);
  const [sending,setSending]=useState(false);
  const [recording,setRecording]=useState(false);
@@ -50,7 +53,7 @@ function ScopedOrderConversation({client,session,orderId,storeId,canSend,scope,i
  const [read,setRead]=useState<{key:string;page:OrderMessagePage|'unavailable'}>();
  const [notice,setNotice]=useState('');
  const [marking,setMarking]=useState(false);
- const key=String(before??'newest')+':'+version;
+ const key=`${String(before??'newest')}:${version}`;
  const page=read?.key===key?read.page:undefined;
  useEffect(()=>{
   if(!open)return;
@@ -85,15 +88,16 @@ function ScopedOrderConversation({client,session,orderId,storeId,canSend,scope,i
  async function send(){
   if(writing.current||recording||picking||!canSend&&!pending)return;
   const body=draft.trim();
-  if(!pending&&!audio&&!document&&!validOrderMessageBody(body))return;
-  const command:Pending=pending??(audio?{requestId:uuid.v4(),body:'رسالة صوتية',audio}:
+  if(!pending&&!audio&&!document&&!visual&&!validOrderMessageBody(body))return;
+  const command:Pending=pending??(visual?{requestId:uuid.v4(),body:visual.mediaType==='video/mp4'?'فيديو مسجل':'صورة',visual}:audio?{requestId:uuid.v4(),body:'رسالة صوتية',audio}:
    document?{requestId:uuid.v4(),body:'مستند PDF',document}:{requestId:uuid.v4(),body});
  writing.current=true;remember(command);setSending(true);setNotice('');
   try{
-   if(command.document)await client.sendOrderDocument(session,orderId,storeId,command.requestId,command.document);
+   if(command.visual)await client.sendOrderVisual(session,orderId,storeId,command.requestId,command.visual);
+   else if(command.document)await client.sendOrderDocument(session,orderId,storeId,command.requestId,command.document);
    else if(command.audio)await client.sendOrderAudio(session,orderId,storeId,command.requestId,command.audio);
    else await client.sendOrderMessage(session,orderId,storeId,command.requestId,command.body);
-   remember(null);if(command.document)setDocument(null);else if(command.audio)setAudio(null);else setDraft('');setNotice('تم تسجيل الرسالة.');
+   remember(null);if(command.visual)setVisual(null);else if(command.document)setDocument(null);else if(command.audio)setAudio(null);else setDraft('');setNotice('تم تسجيل الرسالة.');
    setBefore(undefined);setBack([]);setVersion(n=>n+1);
   }catch(error){
    if(isDefiniteWriteRejection(error)){
@@ -140,6 +144,8 @@ function ScopedOrderConversation({client,session,orderId,storeId,canSend,scope,i
       <Body emphasis="strong">{message.role==='customer'?'العميل':'التاجر'}</Body>
       <Body>{message.body}</Body>
       {message.audio?<MessageAudio client={client} session={session} orderId={orderId} storeId={storeId} messageId={message.id}/>:null}
+      {message.image||message.video?<ConversationVisualAttachment kind={message.video?'video':'image'}
+       load={()=>client.orderVisual(session,orderId,storeId,message.id,message.video?'video':'image')}/>:null}
       {message.document?<MessageDocument client={client} session={session} orderId={orderId} storeId={storeId} messageId={message.id}/>:null}
       <Body color="muted">{formatDate(message.sentAt)}</Body>
      </Stack>)}
@@ -156,9 +162,14 @@ function ScopedOrderConversation({client,session,orderId,storeId,canSend,scope,i
      </Row>
     </>}
    {(canSend||pending)&&page!==undefined&&page!=='unavailable'?<>
-    {!pending&&!audio&&!document?<VoiceRecorder disabled={sending||picking} onReady={setAudio} onBusy={setRecording}/>:null}
-    {!pending&&!audio&&!document?<Button variant="secondary" disabled={sending||recording||picking}
+    {!pending&&!audio&&!document&&!visual?<VoiceRecorder disabled={sending||picking} onReady={setAudio} onBusy={setRecording}/>:null}
+    {!pending&&!audio&&!document&&!visual?<Button variant="secondary" disabled={sending||recording||picking}
      onPress={()=>void selectDocument()}>اختيار مستند PDF</Button>:null}
+    {!pending&&!audio&&!document&&!visual?<VisualPicker disabled={sending||recording||picking} onReady={setVisual} onBusy={setPicking}/>:null}
+    {visual?<Stack gap="sm"><VisualPlayback visual={visual}/>
+     <Button disabled={sending||!!pending} onPress={()=>void send()}>إرسال الوسائط</Button>
+     <Button variant="ghost" disabled={sending||!!pending} onPress={()=>setVisual(null)}>حذف الوسائط المختارة</Button>
+    </Stack>:null}
     {document?<Stack gap="sm">
      <Body>تم اختيار مستند PDF للمحادثة.</Body>
      <Button disabled={sending||!!pending} onPress={()=>void send()}>إرسال المستند</Button>
@@ -171,7 +182,7 @@ function ScopedOrderConversation({client,session,orderId,storeId,canSend,scope,i
     </Stack>:null}
     <Field aria-label="نص الرسالة" label="نص الرسالة" value={draft} onChangeText={setDraft}
      maxLength={1000} disabled={sending||!!pending}/>
-    {(!audio&&!document)||pending?<Button variant="primary" disabled={sending||recording||picking||(!pending&&!validOrderMessageBody(draft.trim()))}
+    {(!audio&&!document&&!visual)||pending?<Button variant="primary" disabled={sending||recording||picking||(!pending&&!validOrderMessageBody(draft.trim()))}
      onPress={()=>void send()}>{pending?'إعادة محاولة الرسالة نفسها':'إرسال الرسالة'}</Button>:null}
    </>:null}
   </Stack>:null}

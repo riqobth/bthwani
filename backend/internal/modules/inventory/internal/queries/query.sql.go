@@ -1550,6 +1550,34 @@ func (q *Queries) StockShipmentPage(ctx context.Context, arg StockShipmentPagePa
 	return result, err
 }
 
+const stopUnsafeLot = `-- name: StopUnsafeLot :one
+SELECT inventory.stop_unsafe_lot($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid,$6::text)::jsonb AS receipt
+`
+
+type StopUnsafeLotParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	RequestKey  pgtype.UUID
+	Lot         pgtype.UUID
+	Reason      string
+}
+
+func (q *Queries) StopUnsafeLot(ctx context.Context, arg StopUnsafeLotParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, stopUnsafeLot,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.RequestKey,
+		arg.Lot,
+		arg.Reason,
+	)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
 const supplierPage = `-- name: SupplierPage :one
 SELECT inventory.supplier_page($1::uuid,$2::bigint,$3::uuid)::jsonb AS result
 `

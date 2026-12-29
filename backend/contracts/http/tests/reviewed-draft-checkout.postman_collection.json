@@ -1,0 +1,450 @@
+{
+  "info": {
+    "name": "BTHWANI reviewed draft checkout",
+    "description": "Local synthetic Merchant and Customer only. Supply loopback apiUrl and identityUrl, merchantIdentifier, merchantPassword, customerIdentifier, customerPassword, storeId and itemId. Creates a draft and one unpaid order. Run with --report-events=false.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for(const key of ['apiUrl','identityUrl']){",
+          "  if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get(key)||'')){",
+          "    pm.execution.skipRequest();throw new Error('Loopback origins required');",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Start local login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('merchantFlow',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic merchant",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{merchantFlow}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{merchantIdentifier}}\",\"password\":\"{{merchantPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('merchantToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bind merchant",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('merchantScope',pm.response.headers.get('X-Merchant-Context'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create non-reserving draft",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/stores/{{storeId}}/draft-orders",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{merchantScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"items\":[{\"itemId\":{{itemId}},\"quantity\":1}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "const d=pm.response.json();pm.test('No reservation',()=>pm.expect(d.reservesStockOrFunds).to.eql(false));pm.collectionVariables.set('draftToken',d.reviewToken);pm.collectionVariables.set('draft',JSON.stringify(d));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read public review",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/draft-orders/{{draftToken}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Open with unit',()=>{const d=pm.response.json();pm.expect(d.status).to.eql('open');pm.expect(d.items[0].unit).to.be.a('string');});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Start local login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('customerFlow',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic customer",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{customerFlow}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{customerIdentifier}}\",\"password\":\"{{customerPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('customerToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bind customer",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('customerScope',pm.response.headers.get('X-Merchant-Context'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read current policies",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/content/stores/{{storeId}}/pages",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "const rev={returns:0,warranty:0,privacy:0,terms:0};for(const p of pm.response.json())if(Object.hasOwn(rev,p.kind))rev[p.kind]=p.revision;",
+              "const d=JSON.parse(pm.collectionVariables.get('draft'));const body={requestId:pm.variables.replaceIn('{{$guid}}'),draftToken:d.reviewToken,storeId:d.storeId,expectedTotalMinor:d.subtotalMinor,handoverMethod:'pickup',storePolicyRevisions:rev,items:d.items.map(i=>({itemId:i.itemId,quantity:i.quantity,expected:{title:i.title,unit:i.unit,priceMinor:i.unitPriceMinor,currency:d.currency}}))};pm.collectionVariables.set('reviewed',JSON.stringify(body));body.draftToken='00000000-0000-4000-8000-000000000001';pm.collectionVariables.set('forged',JSON.stringify(body));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Save reviewed draft",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/orders/checkout-attempt",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{customerScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{reviewed}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Token retained',()=>pm.expect(pm.response.json().draftToken).to.eql(pm.collectionVariables.get('draftToken')));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject changed saved token",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/orders",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{customerScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{forged}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409',()=>pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Confirm reviewed draft",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/orders",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{customerScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{reviewed}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('orderId',pm.response.json().id);",
+              "pm.collectionVariables.set('requestId',JSON.parse(pm.collectionVariables.get('reviewed')).requestId);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay reviewed draft",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/orders",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{customerScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{reviewed}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Same order',()=>pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('orderId'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read converted draft",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/draft-orders/{{draftToken}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Bound order',()=>{const d=pm.response.json();pm.expect(d.status).to.eql('converted');pm.expect(d.convertedOrderId).to.eql(Number(pm.collectionVariables.get('orderId')));});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Close saved attempt",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/orders/checkout-attempt/{{requestId}}/close",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{customerScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

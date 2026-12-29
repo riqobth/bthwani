@@ -47,6 +47,8 @@ BEGIN
     open_entry_id := nextval('finance.entry_ids');
     INSERT INTO finance.journal_entries(id, idempotency_key, reference_type, reference_id, currency, amount_minor, created_at)
     VALUES (open_entry_id, 'verify-open-entry-1', 'topup', 2, 'YER', 200, clock_timestamp());
+    INSERT INTO finance.postings(entry_id, account_id, amount_minor)
+    VALUES (open_entry_id, acc_a, -200), (open_entry_id, acc_b, 200);
 
     -- Lock January 2026
     p := finance.lock_accounting_period(op_sub, lock_req, '2026-01', '2026-01-01T00:00:00Z', '2026-02-01T00:00:00Z', 'Close Jan 2026');
@@ -91,6 +93,22 @@ BEGIN
     END;
     IF NOT blocked THEN RAISE EXCEPTION 'Delete of closed period posting succeeded'; END IF;
 
+    blocked := false;
+    BEGIN
+        UPDATE finance.postings SET entry_id = open_entry_id
+        WHERE entry_id = closed_entry_id AND account_id = acc_a;
+    EXCEPTION WHEN serialization_failure THEN blocked := true;
+    END;
+    IF NOT blocked THEN RAISE EXCEPTION 'Posting moved out of closed period'; END IF;
+
+    blocked := false;
+    BEGIN
+        UPDATE finance.postings SET entry_id = closed_entry_id
+        WHERE entry_id = open_entry_id AND account_id = acc_a;
+    EXCEPTION WHEN serialization_failure THEN blocked := true;
+    END;
+    IF NOT blocked THEN RAISE EXCEPTION 'Posting moved into closed period'; END IF;
+
     -- Adjustment referencing an open-period entry is rejected (409)
     IF finance.post_period_adjustment(op_sub, '00000000-0000-4000-8000-000000908010', open_entry_id, acc_a, acc_b, 100, 'Open ref') IS DISTINCT FROM '409'::jsonb THEN
         RAISE EXCEPTION 'Adjustment against open-period entry was allowed';
@@ -109,6 +127,31 @@ BEGIN
     IF (SELECT reference_type FROM finance.journal_entries WHERE id = (adj->>'entryId')::bigint) <> 'period_adjustment' THEN
         RAISE EXCEPTION 'Period adjustment entry missing reference_type';
     END IF;
+END;
+$test$;
+ROLLBACK;
+
+BEGIN ISOLATION LEVEL REPEATABLE READ;
+DO $test$
+DECLARE
+    blocked boolean := false;
+BEGIN
+    BEGIN
+        INSERT INTO finance.journal_entries(id, idempotency_key, reference_type, reference_id, currency, amount_minor)
+        VALUES (nextval('finance.entry_ids'), 'verify-isolation-entry', 'topup', 1, 'YER', 100);
+    EXCEPTION WHEN feature_not_supported THEN blocked := true;
+    END;
+    IF NOT blocked THEN RAISE EXCEPTION 'Snapshot isolation write was allowed'; END IF;
+    blocked := false;
+    BEGIN
+        PERFORM finance.lock_accounting_period(
+            '00000000-0000-4000-8000-000000000101',
+            '00000000-0000-4000-8000-000000908099',
+            '2026-03', '2026-03-01T00:00:00Z', '2026-04-01T00:00:00Z', 'Isolation test'
+        );
+    EXCEPTION WHEN feature_not_supported THEN blocked := true;
+    END;
+    IF NOT blocked THEN RAISE EXCEPTION 'Snapshot isolation closure was allowed'; END IF;
 END;
 $test$;
 ROLLBACK;

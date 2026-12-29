@@ -1,0 +1,162 @@
+{
+  "info": {
+    "name": "BTHWANI Offer complements local contract",
+    "description": "Synthetic local Store only. Replays the current selection without changing it.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get('baseUrl')||'')){pm.execution.skipRequest();throw new Error('Use local HTTP only');}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Reject anonymous owner read",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/complements",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Unauthorized',()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read authorized selection",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/complements",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "ory_kratos_session={{merchantCookie}}"
+          },
+          {
+            "key": "Origin",
+            "value": "http://merchant.localhost:60279"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Success',()=>pm.response.to.have.status(200));",
+              "const v=pm.response.json(); pm.collectionVariables.set('revision',v.revision);pm.collectionVariables.set('items',JSON.stringify(v.selected.map(x=>x.id)));",
+              "pm.test('Store scoped',()=>{pm.expect(v.storeId).to.eql(Number(pm.variables.get('storeId')));pm.expect(v.itemId).to.eql(Number(pm.variables.get('itemId')));});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject duplicate identities",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/complements",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "ory_kratos_session={{merchantCookie}}"
+          },
+          {
+            "key": "Origin",
+            "value": "http://merchant.localhost:60279"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"revision\":\"{{revision}}\",\"items\":[1,1]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Invalid',()=>pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay unchanged selection",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/complements",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "ory_kratos_session={{merchantCookie}}"
+          },
+          {
+            "key": "Origin",
+            "value": "http://merchant.localhost:60279"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"revision\":\"{{revision}}\",\"items\":{{items}}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Success',()=>pm.response.to.have.status(200));",
+              "pm.test('Selection unchanged',()=>pm.expect(pm.response.json().selected.map(x=>x.id)).to.eql(JSON.parse(pm.variables.get('items'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read public projections",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/public/stores/{{storeId}}/items/{{itemId}}/complements",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Success',()=>pm.response.to.have.status(200));",
+              "pm.test('Public only',()=>{const rows=pm.response.json();pm.expect(rows.length).to.be.at.most(6);rows.forEach(x=>{pm.expect(x.kind).to.be.oneOf(['fixed','measured']);pm.expect(x.offer.storeId).to.eql(Number(pm.variables.get('storeId')));pm.expect(x.offer).not.to.have.property('stockQty');pm.expect(x.offer).not.to.have.property('availableBase');});});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

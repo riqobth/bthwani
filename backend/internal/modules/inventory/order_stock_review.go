@@ -15,7 +15,8 @@ type reviewedStockLot struct {
 	LotID     uuid.UUID `json:"lotId"`
 	Code      string    `json:"code"`
 	Unit      string    `json:"unit"`
-	ExpiresOn string    `json:"expiresOn"`
+	ExpiresOn *string   `json:"expiresOn"`
+	Stopped   bool      `json:"stopped"`
 	Quantity  int64     `json:"quantity"`
 }
 type orderStockReview struct {
@@ -37,7 +38,10 @@ func validReviewedLots(lots []reviewedStockLot, next *uuid.UUID, after *uuid.UUI
 		previous = *after
 	}
 	for _, lot := range lots {
-		_, validDate := lotDate(lot.ExpiresOn)
+		validDate := lot.Stopped && lot.ExpiresOn == nil
+		if lot.ExpiresOn != nil {
+			_, validDate = lotDate(*lot.ExpiresOn)
+		}
 		if lot.LotID == uuid.Nil || bytes.Compare(lot.LotID[:], previous[:]) <= 0 ||
 			!httpapi.ValidTextField(lot.Code, 80) || !httpapi.ValidTextField(lot.Unit, 40) ||
 			lot.Code == "" || lot.Unit == "" || !validDate || lot.Quantity < 1 || lot.Quantity > 9007199254740991 {

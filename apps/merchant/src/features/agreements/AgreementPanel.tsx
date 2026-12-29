@@ -1,22 +1,25 @@
 import type { MerchantAgreementVersion } from '@bthwani/api-client';
-import { Badge,Body,Button,Card,EmptyState,Row,SectionTitle,Stack } from '@bthwani/ui/components';
+import { Badge,Banner,Body,Button,Card,EmptyState,Row,SectionTitle,Stack } from '@bthwani/ui/components';
 import { useState } from 'react';
+import type {AgreementFailure} from './useMerchantFinance';
 
 function dateLabel(value:string){
  return new Intl.DateTimeFormat('ar',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Aden'}).format(new Date(value));
 }
-export function AgreementPanel({versions,busy,onLoad,onConsent}:{
- versions:MerchantAgreementVersion[]|null;busy:boolean;onLoad:()=>void;onConsent:(versionId:string)=>void
+export function AgreementPanel({versions,failure,busy,onLoad,onConsent}:{
+ versions:MerchantAgreementVersion[]|null;failure:AgreementFailure|null;busy:boolean;onLoad:()=>void;onConsent:(versionId:string)=>void
 }){
  const [confirm,setConfirm]=useState<string|null>(null);
- return <Card gap="md" padding="lg">
+ return <Card testID="merchant-agreements" gap="md" padding="lg">
   <Stack flexDirection="row" alignItems="center" gap="sm">
    <Stack flex={1} gap="xs">
     <SectionTitle>اتفاقيات المتجر</SectionTitle>
-    <Body color="muted">نسخ تجريبية للتطوير فقط. الموافقة لا تعني التفعيل أو التزامًا ماليًا حقيقيًا.</Body>
+    <Body color="muted">يوافق مالك المتجر على النسخ التجريبية. تراجع المالية النسخة وتجدولها بشكل مستقل.</Body>
    </Stack>
-   <Button compact disabled={busy} onPress={()=>{setConfirm(null);onLoad()}}>{versions===null?'عرض الاتفاقيات':'تحديث الاتفاقيات'}</Button>
+   <Button compact disabled={busy} onPress={()=>{setConfirm(null);onLoad()}}>{failure?'إعادة المحاولة':'تحديث الاتفاقيات'}</Button>
   </Stack>
+  {failure?<Banner tone="warning" role="alert">{failure==='denied'?'لم تعد مخولًا لعرض اتفاقيات هذا المتجر. تحقق من صلاحية الملكية.':'تعذر تحميل الاتفاقيات. أعد المحاولة للتحقق.'}</Banner>:
+   versions===null?<Body color="muted">جارٍ تحميل الاتفاقيات…</Body>:null}
   {versions?.length===0?<EmptyState title="لا توجد اتفاقيات متاحة لهذا المتجر."/>:null}
   {versions?.map(v=><Card key={v.versionId} gap="md" padding="md">
    <Stack gap="xs">
@@ -24,7 +27,8 @@ export function AgreementPanel({versions,busy,onLoad,onConsent}:{
      <Body emphasis="strong">عمولة { (v.commissionBps/100).toFixed(2) }% من إجمالي الطلب</Body>
      <Badge tone={v.consented?'success':'warning'}>{v.consented?'الموافقة مسجلة':'بانتظار موافقة التاجر'}</Badge>
     </Row>
-    <Body color="muted">{v.reviewed?'تمت المراجعة':'لم تراجع'} · {v.scheduled?'مجدولة للسريان':'غير مجدولة للسريان'}</Body>
+    <Body color="muted">{v.reviewed?'راجعتها المالية':'بانتظار مراجعة المالية'} · {v.scheduled?'مجدولة للسريان':'غير مجدولة للسريان'}</Body>
+    {Date.parse(v.effectiveUntil)<=Date.now()?<Badge tone="warning">انتهت فترة النسخة</Badge>:null}
    </Stack>
    <Stack flexDirection="row" flexWrap="wrap" gap="lg">
     <Stack gap="xs"><Body color="muted">العملة</Body><Body emphasis="strong">{v.currency}</Body></Stack>

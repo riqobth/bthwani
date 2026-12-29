@@ -1,253 +1,400 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import Feather from '@expo/vector-icons/Feather';
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Platform, Share, Text } from "react-native";
+import { useDesignTheme } from "@bthwani/ui/theme";
 import {
-  ServiceError,
   parseIntegerInput,
-  type Session,
-  type StoreStaffGrant,
-  type StoreStaffRole,
   type productClient,
-} from '@bthwani/api-client';
+  type Session,
+  type StaffRole,
+} from "@bthwani/api-client";
 import {
   Badge,
   Banner,
   Body,
   Button,
   Card,
-  MetricTile,
-  EmptyState,
   Field,
-  ItemTitle,
   Row,
   SectionTitle,
-  SkeletonCard,
   Stack,
   Title,
-} from '@bthwani/ui/components';
-import { useDesignTheme } from '@bthwani/ui/theme';
+} from "@bthwani/ui/components";
+import { useStaffCommand, type StaffCommand } from "./staff-command";
 
-const roleLabels: Record<StoreStaffRole, string> = {
-  manager: 'مدير متجر',
-  orders: 'إدارة الطلبات',
-  catalog: 'إدارة المنتجات',
+type Client = ReturnType<typeof productClient>;
+type Invitation = Awaited<ReturnType<Client["staffInvitations"]>>[number];
+const labels: Record<StaffRole, string> = {
+  manager: "مدير متجر",
+  orders: "إدارة الطلبات",
+  catalog: "إدارة المنتجات",
 };
-const roleOptions: StoreStaffRole[] = ['manager', 'orders', 'catalog'];
+const statuses: Record<Invitation["status"], string> = {
+  pending: "بانتظار أول دخول وقبول الدعوة",
+  accepted: "مقبولة",
+  declined: "مرفوضة",
+  revoked: "مسحوبة",
+  expired: "منتهية",
+};
+const date = (value: string) => new Date(value).toLocaleString("ar");
 
-type Props = {
-  client: ReturnType<typeof productClient>;
+export function StoreStaffPanel({
+  client,
+  session,
+  storeId,
+  disabled = false,
+  active = true,
+}: {
+  client: Client;
   session: Session;
   storeId: number;
   disabled?: boolean;
   active?: boolean;
-};
-
-export function StoreStaffPanel({ client, session, storeId, disabled = false, active = true }: Props) {
+}) {
+  return (
+    <StaffEditor
+      key={client.context(session) + ":" + storeId}
+      {...{ client, session, storeId, disabled, active }}
+    />
+  );
+}
+function StaffEditor({
+  client,
+  session,
+  storeId,
+  disabled,
+  active,
+}: {
+  client: Client;
+  session: Session;
+  storeId: number;
+  disabled: boolean;
+  active: boolean;
+}) {
+  const [rows, setRows] = useState<Invitation[] | null>(null);
+  const [policy, setPolicy] = useState<Awaited<
+    ReturnType<Client["storeStaffInvitationPolicy"]>
+  > | null>(null);
+  const [error, setError] = useState("");
   const theme = useDesignTheme();
-  const [rows, setRows] = useState<StoreStaffGrant[] | null>(null);
-  const [loading, setLoading] = useState(true);
-  const activeRef = useRef(active);
-  activeRef.current = active;
-  const readGeneration = useRef(0);
-  const [saving, setSaving] = useState(false);
-  const [personInput, setPersonInput] = useState('');
-  const [role, setRole] = useState<StoreStaffRole>('orders');
-  const [confirmRevoke, setConfirmRevoke] = useState<number | null>(null);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-
-  const load = useCallback(async (message = '') => {
-    if (!activeRef.current) return;
-    const generation = ++readGeneration.current;
-    setLoading(true);
-    setRows(null);
-    setConfirmRevoke(null);
-    setError('');
-    setNotice('');
+  const [secret, setSecret] = useState<{
+    id: string;
+    token: string | null;
+  } | null>(null);
+  const [shareStatus, setShareStatus] = useState("");
+  async function shareInvitation() {
+    if (!secret?.token) return;
     try {
-      const data = await client.storeStaff(session, storeId);
-      if (generation !== readGeneration.current || !activeRef.current) return;
-      setRows(data);
-      setError(message);
+      if (Platform.OS === "web") {
+        await navigator.clipboard.writeText(secret.token);
+        setShareStatus("تم نسخ رمز الدعوة.");
+      } else {
+        await Share.share({ message: secret.token });
+      }
     } catch {
-      if (generation !== readGeneration.current || !activeRef.current) return;
-      setError('تعذّر تحميل قائمة موظفي المتجر.');
-    } finally {
-      if (generation === readGeneration.current && activeRef.current) setLoading(false);
+      setShareStatus("يمكنك تحديد الرمز ونسخه يدويًا.");
+    }
+  }
+  const [role, setRole] = useState<StaffRole>("manager");
+  const [inviteMinutes, setInviteMinutes] = useState("60");
+  const [accessMinutes, setAccessMinutes] = useState("1440");
+  const [revoke, setRevoke] = useState<string | null>(null);
+  const generation = useRef(0);
+  const load = useCallback(async () => {
+    const n = ++generation.current;
+    setRows(null);
+    setPolicy(null);
+    setError("");
+    setRevoke(null);
+    try {
+      const [invitations, rules] = await Promise.all([
+        client.staffInvitations(session, storeId),
+        client.storeStaffInvitationPolicy(session, storeId),
+      ]);
+      if (n !== generation.current) return;
+      setRows(invitations);
+      setPolicy(rules);
+      if (rules.roles[0])
+        setRole(rules.roles.includes("manager") ? "manager" : rules.roles[0]);
+      setInviteMinutes(
+        String(
+          Math.max(
+            1,
+            Math.min(60, Math.floor(rules.maximumInvitationSeconds / 60)),
+          ),
+        ),
+      );
+      setAccessMinutes(
+        String(
+          Math.max(
+            1,
+            Math.min(1440, Math.floor(rules.maximumAccessSeconds / 60)),
+          ),
+        ),
+      );
+    } catch {
+      if (n === generation.current)
+        setError("تعذّر تحميل دعوات الموظفين أو سياسة التفويض.");
     }
   }, [client, session, storeId]);
-
   useEffect(() => {
-    activeRef.current = active;
+    if (!active) {
+      setSecret(null);
+      setShareStatus("");
+    }
+  }, [active]);
+  useEffect(() => {
     if (active) void load();
-    else {
-      setRows(null);
-      setConfirmRevoke(null);
-      setNotice('');
-      setError('');
-    }
-    return () => { activeRef.current = false; readGeneration.current++; };
+    return () => {
+      generation.current++;
+    };
   }, [active, load]);
-
-  async function handleGrant() {
-    if (saving || disabled || !activeRef.current || !rows || loading) return;
-    setError('');
-    setNotice('');
-    const personId = parseIntegerInput(personInput, 1, Number.MAX_SAFE_INTEGER);
-    if (personId === null) {
-      setError('أدخل رقم شخص صحيحًا للموظف.');
-      return;
-    }
-    const previous = rows.find(row => row.personId === personId);
-    setSaving(true);
-    try {
-      const saved = await client.grantStoreStaff(session, storeId, {
-        personId, role, expectedRevision: previous?.revision ?? 0,
+  async function send(command: StaffCommand) {
+    if (command.kind === "invite") {
+      const result = await client.inviteStoreStaff(session, storeId, {
+        requestId: command.requestId,
+        role: command.role,
+        invitationSeconds: command.invitationSeconds,
+        accessSeconds: command.accessSeconds,
       });
-      if (activeRef.current) {
-        setPersonInput('');
-        await load();
-        if (activeRef.current) setNotice(`تم حفظ صلاحية «${roleLabels[saved.role]}» للموظف #${saved.personId}.`);
-      }
-    } catch (e) {
-      if (!activeRef.current) return;
-      if (e instanceof ServiceError && e.status === 409) {
-        await load('تغيّرت صلاحية الموظف. راجع النسخة الحالية قبل الحفظ.');
-      } else if (e instanceof ServiceError && e.status === 400) {
-        setError('تعذّر منح الصلاحية. تأكد من صحة رقم الشخص وأنه ليس حساب المالك نفسه.');
-      } else {
-        await load('تعذّر تأكيد حفظ الصلاحية. راجع القائمة قبل المحاولة.');
-      }
-    } finally {
-      setSaving(false);
-    }
+      setSecret({ id: result.invitation.id, token: result.token });
+      setShareStatus("");
+    } else if (command.kind === "revoke") {
+      await client.revokeStoreInvitation(
+        session,
+        storeId,
+        command.invitationId,
+        {
+          requestId: command.requestId,
+          expectedRevision: command.expectedRevision,
+        },
+      );
+      setSecret(null);
+      setShareStatus("");
+    } else throw Error("Invalid command");
   }
-
-  async function handleRevoke(grant: StoreStaffGrant) {
-    if (saving || disabled || !activeRef.current || !rows || loading) return;
-    setSaving(true);
-    setError('');
-    setNotice('');
-    try {
-      const updated = await client.revokeStoreStaff(session, storeId, grant.personId, {
-        revision: grant.revision,
-      });
-      if (activeRef.current) {
-        await load();
-        if (activeRef.current) setNotice(`تم سحب صلاحية الموظف #${updated.personId}.`);
-      }
-    } catch (e) {
-      if (!activeRef.current) return;
-      if (e instanceof ServiceError && e.status === 409) {
-        await load('تغيّرت بيانات الموظف. تم تحديث القائمة.');
-      } else {
-        await load('تعذّر تأكيد سحب الصلاحية. راجع القائمة قبل المحاولة.');
-      }
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  const totalCount = rows?.length ?? 0;
-  const activeCount = rows?.filter(r => r.active).length ?? 0;
-  const enteredPerson = parseIntegerInput(personInput, 1, Number.MAX_SAFE_INTEGER);
-  const regrant = rows?.find(row => row.personId === enteredPerson && !row.active);
-
+  const command = useStaffCommand(client.context(session), storeId, send, load);
+  const inviteMins = parseIntegerInput(inviteMinutes, 1, 43200);
+  const accessMins = parseIntegerInput(accessMinutes, 1, 525600);
+  const locked =
+    disabled || command.busy || !command.available || !rows || !policy;
+  const pending = command.pending;
+  if (!active) return null;
   return (
     <Stack gap="lg" testID="merchant-staff-panel">
-      <Stack gap="xs">
-        <Title>موظفو المتجر</Title>
-        <Body color="muted">تفويض صلاحيات تشغيلية محددة للموظفين، منفصلة تمامًا عن ملكية المتجر.</Body>
-      </Stack>
-
-      {rows ? <Row gap="md" flexWrap="wrap">
-        <MetricTile label="المسجلون" value={totalCount} tone="neutral" />
-        <MetricTile label="نشطون" value={activeCount} tone={activeCount > 0 ? 'success' : 'neutral'} />
-        <MetricTile label="موقوفون" value={totalCount - activeCount} tone={totalCount - activeCount > 0 ? 'warning' : 'neutral'} />
-      </Row> : null}
-
+      <Title>موظفو المتجر</Title>
+      <Body color="muted">
+        أرسل دعوة محددة المدة والدور. تبدأ صلاحية الموظف بعد قبولها من حسابه.
+      </Body>
+      {error ? (
+        <Banner tone="warning" role="alert">
+          {error}
+        </Banner>
+      ) : null}
+      {command.message ? (
+        <Banner tone="info" role="status">
+          {command.message}
+        </Banner>
+      ) : null}
+      {pending === "unavailable" ? (
+        <Banner tone="warning" role="alert">
+          تعذّر فتح سجل المحاولات لهذا الحساب.
+        </Banner>
+      ) : pending ? (
+        <Stack gap="sm">
+          <Body role="alert">توجد محاولة لم تتأكد نتيجتها.</Body>
+          <Button
+            disabled={disabled || command.busy}
+            onPress={() => void command.execute(pending)}
+          >
+            إعادة تأكيد المحاولة نفسها
+          </Button>
+        </Stack>
+      ) : null}
       <Card padding="lg" gap="md">
-        <SectionTitle>تفويض موظف جديد أو تحديث دوره</SectionTitle>
-        <Field
-          label="رقم الشخص (الموظف)"
-          placeholder="أدخل رقم الشخص"
-          keyboardType="number-pad"
-          value={personInput}
-          disabled={saving || disabled}
-          onChangeText={value => {
-            setPersonInput(value);
-            if (error) setError('');
-          }}
-        />
-        <Row gap="xs" flexWrap="wrap">
-          {roleOptions.map(option => (
+        <SectionTitle>دعوة موظف</SectionTitle>
+        {policy && policy.version > 0 ? (
+          <>
+            <Body color="muted">
+              الحد الأقصى للدعوة ·{" "}
+              {Math.floor(policy.maximumInvitationSeconds / 60)} دقيقة
+            </Body>
+            <Body color="muted">
+              الحد الأقصى للصلاحية ·{" "}
+              {Math.floor(policy.maximumAccessSeconds / 60)} دقيقة
+            </Body>
+            <Body color="muted">
+              أنشئ رمزًا لمرة واحدة وأرسله للموظف عبر قناة خاصة موثوقة. يستطيع
+              الموظف التسجيل ثم مراجعة الدعوة وقبولها.
+            </Body>
+            <Row gap="xs" flexWrap="wrap">
+              {policy.roles.map((option) => (
+                <Button
+                  key={option}
+                  compact
+                  selected={role === option}
+                  variant={role === option ? "tonal" : "secondary"}
+                  disabled={locked}
+                  onPress={() => setRole(option)}
+                >
+                  {labels[option]}
+                </Button>
+              ))}
+            </Row>
+            <Field
+              label="مدة صلاحية الدعوة بالدقائق"
+              value={inviteMinutes}
+              keyboardType="number-pad"
+              disabled={locked}
+              onChangeText={setInviteMinutes}
+            />
+            <Field
+              label="مدة صلاحية الموظف بالدقائق"
+              value={accessMinutes}
+              keyboardType="number-pad"
+              disabled={locked}
+              onChangeText={setAccessMinutes}
+            />
             <Button
-              key={option}
-              compact
-              selected={role === option}
-              variant={role === option ? 'tonal' : 'secondary'}
-              disabled={saving || disabled}
-              onPress={() => setRole(option)}
+              variant="primary"
+              disabled={
+                locked ||
+                inviteMins === null ||
+                accessMins === null ||
+                !policy.roles.includes(role) ||
+                inviteMins * 60 > policy.maximumInvitationSeconds ||
+                accessMins * 60 > policy.maximumAccessSeconds
+              }
+              onPress={() => {
+                if (inviteMins !== null && accessMins !== null)
+                  void command.execute({
+                    kind: "invite",
+                    requestId: command.createId(),
+                    role,
+                    invitationSeconds: inviteMins * 60,
+                    accessSeconds: accessMins * 60,
+                  });
+              }}
             >
-              {roleLabels[option]}
+              إنشاء رمز الدعوة
             </Button>
-          ))}
-        </Row>
-        <Button variant="primary" disabled={saving || disabled || loading || !rows || !personInput.trim()} onPress={() => void handleGrant()}>
-          {regrant ? 'إعادة منح صلاحية الموظف' : 'حفظ صلاحية الموظف'}
-        </Button>
-        {notice ? <Banner tone="success">{notice}</Banner> : null}
-        {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
+          </>
+        ) : (
+          <Body role="status" color="muted">
+            سياسة الدعوات غير متاحة.
+          </Body>
+        )}
       </Card>
-
+      {secret ? (
+        <Card padding="lg" gap="md">
+          <SectionTitle>رمز الدعوة</SectionTitle>
+          {secret.token ? (
+            <>
+              <Body color="muted">
+                شارك الرمز بشكل خاص مع الموظف المقصود. يستطيع حامل الرمز طلب
+                قبول الدعوة.
+              </Body>
+              <Text
+                selectable
+                style={{ color: theme.text }}
+              >
+                {secret.token}
+              </Text>
+              <Button
+                variant="secondary"
+                onPress={() => void shareInvitation()}
+              >
+                {Platform.OS === "web" ? "نسخ الرمز" : "مشاركة الرمز"}
+              </Button>
+              {shareStatus ? <Body role="status">{shareStatus}</Body> : null}
+            </>
+          ) : (
+            <Banner tone="warning" role="alert">
+              أُنشئت الدعوة، لكن الرمز لم يعد متاحًا. اسحب الدعوة وأنشئ دعوة جديدة
+              لمشاركة رمزها.
+            </Banner>
+          )}
+          <Button
+            variant="ghost"
+            onPress={() => {
+              setSecret(null);
+              setShareStatus("");
+            }}
+          >
+            إخفاء الرمز
+          </Button>
+        </Card>
+      ) : null}
       <Card padding="lg" gap="md">
-        <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
-          <SectionTitle>الصلاحيات المفوّضة</SectionTitle>
-          <Button compact variant="ghost" disabled={loading || saving} onPress={() => void load()}>
-            تحديث الموظفين
+        <Row alignItems="center" justifyContent="space-between" flexWrap="wrap">
+          <SectionTitle>الدعوات والصلاحيات</SectionTitle>
+          <Button
+            variant="ghost"
+            disabled={command.busy || disabled}
+            onPress={() => void load()}
+          >
+            تحديث الدعوات
           </Button>
         </Row>
-        {loading && !rows ? (
-          <Stack gap="sm">
-            <Body role="status" color="muted">جارٍ تحميل الموظفين…</Body>
-            <SkeletonCard lines={2} />
-          </Stack>
-        ) : !rows ? (
-          <Body role="status" color="muted">قائمة الموظفين غير متاحة. أعد تحميلها للتحقق من صلاحيتك.</Body>
-        ) : rows.length === 0 ? (
-          <EmptyState
-            icon={<Feather name="user-check" size={24} color={theme.accent} />}
-            role="status"
-            title="لا يوجد موظفون مفوّضون لهذا المتجر بعد."
-            description="أضف رقم شخص مسجل واختر دوره التشغيلي من النموذج أعلاه."
-          />
+        {!rows ? (
+          <Body role="status" color="muted">
+            قائمة الدعوات غير متاحة حاليًا.
+          </Body>
+        ) : !rows.length ? (
+          <Body color="muted">لا توجد دعوات لهذا المتجر.</Body>
         ) : (
-          rows.map(grant => (
-            <Card key={grant.personId} gap="sm" padding="md">
-              <Row alignItems="center" justifyContent="space-between" flexWrap="wrap" gap="sm">
-                <Row alignItems="center" gap="xs" flexWrap="wrap">
-                  <ItemTitle>{`موظف #${grant.personId}`}</ItemTitle>
-                  <Badge tone="accent">{roleLabels[grant.role]}</Badge>
-                  <Badge tone={grant.active ? 'success' : 'neutral'}>
-                    {grant.active ? 'نشط' : 'مسحوبة'}
-                  </Badge>
-                </Row>
+          rows.map((row) => (
+            <Card key={row.id} testID={"staff-invitation-" + row.id} padding="md" gap="sm">
+              <Row gap="sm" flexWrap="wrap">
+                <Body emphasis="strong">
+                  {row.personId
+                    ? "موظف #" + row.personId
+                    : "دعوة لم تُربط بحساب بعد"}
+                </Body>
+                <Badge tone="accent">{labels[row.role]}</Badge>
+                <Badge tone={row.status === "accepted" ? "success" : "neutral"}>
+                  {statuses[row.status]}
+                </Badge>
               </Row>
-              {grant.active ? (
-                confirmRevoke === grant.personId ? (
-                  <Stack gap="xs" background="control" padding="sm" radius="control">
-                    <Body>تأكيد سحب صلاحية هذا الموظف؟</Body>
-                    <Row gap="xs" flexWrap="wrap">
-                      <Button compact variant="danger" disabled={saving || disabled} onPress={() => void handleRevoke(grant)}>
-                        تأكيد السحب
-                      </Button>
-                      <Button compact variant="ghost" disabled={saving} onPress={() => setConfirmRevoke(null)}>
-                        إلغاء
-                      </Button>
-                    </Row>
+              <Body color="muted">
+                {"تنتهي الدعوة · " + date(row.invitationExpiresAt)}
+              </Body>
+              {row.accessExpiresAt ? (
+                <Body color="muted">
+                  {"تنتهي الصلاحية · " + date(row.accessExpiresAt)}
+                </Body>
+              ) : null}
+              {["pending", "accepted"].includes(row.status) ? (
+                revoke === row.id ? (
+                  <Stack gap="xs">
+                    <Body role="alert">
+                      تأكيد سحب الدعوة والصلاحية المرتبطة بها؟
+                    </Body>
+                    <Button
+                      variant="danger"
+                      disabled={locked}
+                      onPress={() => {
+                        setRevoke(null);
+                        void command.execute({
+                          kind: "revoke",
+                          requestId: command.createId(),
+                          invitationId: row.id,
+                          expectedRevision: row.revision,
+                        });
+                      }}
+                    >
+                      تأكيد السحب
+                    </Button>
+                    <Button variant="ghost" onPress={() => setRevoke(null)}>
+                      إلغاء
+                    </Button>
                   </Stack>
                 ) : (
-                  <Button compact variant="ghost" disabled={saving || disabled} onPress={() => setConfirmRevoke(grant.personId)}>
-                    سحب الصلاحية
+                  <Button
+                    variant="ghost"
+                    disabled={locked}
+                    onPress={() => setRevoke(row.id)}
+                  >
+                    سحب الدعوة والصلاحية
                   </Button>
                 )
               ) : null}

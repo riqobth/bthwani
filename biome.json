@@ -32,6 +32,7 @@
             "skip": [
               "Body",
               "Title",
+              "PageTitle",
               "SectionTitle",
               "ItemTitle",
               "Button",

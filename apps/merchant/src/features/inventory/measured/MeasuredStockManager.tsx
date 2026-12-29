@@ -7,8 +7,11 @@ import { createCommandSlot, nativeCommandEnvironment } from '../../../commands/c
 import { nativeCommandStorage, webCommandStorage } from '../../../commands/command-storage';
 import { merchantRequestId, supportsMerchantRequestId } from '../../../commands/request-id';
 import type { GTINAccess } from '../../catalog/identity/GTINLookup';
+import { ReplenishmentPanel } from '../replenishment/ReplenishmentPanel';
 import { ReorderSettings } from '../reorder/ReorderSettings';
 import { measuredStockSummary } from './measured-stock-summary';
+import {StockLotPanel} from '../lots/StockLotPanel';
+import {measuredUnsafeLotActions} from '../lots/measured-unsafe-lot-actions';
 import { MeasuredPurchasesPanel } from '../purchases/MeasuredPurchasesPanel';
 import { measuredPurchaseSummary, validLocalSupplierCommand, type LocalSupplierCommand } from '../purchases/measured-purchase-command';
 
@@ -188,6 +191,10 @@ function MeasuredStockEditor({access,offer,blocked,onChanged,onPendingChange,foc
  return <Stack gap="sm" testID={`measured-stock-${offer.itemId}`}>
   <Button variant="secondary" expanded={open} disabled={busy} onPress={()=>setOpen(v=>!v)}>إدارة مخزون القياس</Button>
   {open?<>
+   <ReplenishmentPanel key={`advice-${offer.itemId}`} storeId={storeId} itemId={offer.itemId} stockId={offer.stockId}
+    disabled={blocked||!!pending} read={id=>access.client.replenishmentEvidence(access.session,storeId,id)}/>
+   <StockLotPanel itemId={offer.itemId} root={offer.stockId}
+    actions={measuredUnsafeLotActions(access,onChanged)} busy={blocked||!!pending}/>
    {!pending?<ReorderSettings access={access} itemId={offer.itemId} focusStock={focusStock}/>:null}
    {message?<Banner tone="info" role="status">{message}</Banner>:null}
    {pending==='unavailable'?<Banner tone="warning" role="alert">تعذر قراءة مرجع الحركة. استعد سياق الحساب قبل أي تغيير.</Banner>:

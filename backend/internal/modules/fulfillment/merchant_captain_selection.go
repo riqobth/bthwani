@@ -10,7 +10,7 @@ import (
 )
 
 func writeCaptainOfferError(w http.ResponseWriter, err error) {
-	if code, ok := httpapi.PGErrorCode(err); ok && code == "40001" {
+	if code, ok := httpapi.PGErrorCode(err); ok && (code == "40001" || code == "BS002") {
 		httpapi.WriteError(w, 409)
 		return
 	}

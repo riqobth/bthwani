@@ -1,13 +1,17 @@
 import type {OperatorOrderMonitorFilters} from '@bthwani/api-client';
 
-export type OperatorSectionView='published'|'active'|'joining'|'unsettled'|'open'|'shopping-evidence'|'expired-offers'|'unassigned-deliveries'|'service-conditions'|'commissions';
+export type OperatorSectionView='published'|'active'|'joining'|'unsettled'|'open'|'shopping-evidence'|'expired-offers'|'unassigned-deliveries'|'service-conditions'|'order-conditions'|'cancellation-conditions'|'commissions'|'delivery-threshold-policy'|'delivery-funding'|'staff-policy';
 
 export function operatorDestination(
  key:string,targetId?:number,storeId?:number,
  status?:OperatorOrderMonitorFilters['status'],view?:OperatorSectionView,
 ):string{
+ if(key==='stores'&&view==='staff-policy')return '/stores?view=staff-policy';
+ if(key==='stores'&&view==='delivery-threshold-policy')return '/stores?view=delivery-threshold-policy';
  if(key==='logistics'&&view==='service-conditions')return '/logistics?view=service-conditions';
- if(key==='ledger'&&view==='commissions'){
+ if(key==='order-monitor'&&view==='cancellation-conditions')return '/order-monitor?view=cancellation-conditions';
+ if(key==='order-monitor'&&view==='order-conditions')return '/order-monitor?view=order-conditions';
+ if(key==='ledger'&&(view==='commissions'||view==='delivery-funding')){
   const query=new URLSearchParams({view,...(storeId!==undefined?{storeId:String(storeId)}:{})});
   return `/ledger?${query}`;
  }

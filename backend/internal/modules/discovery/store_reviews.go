@@ -3,6 +3,7 @@ package discovery
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riqobth/bthwani/backend/internal/modules/discovery/internal/queries"
@@ -11,9 +12,16 @@ import (
 
 func reviewScore(score int) bool { return score >= 1 && score <= 5 }
 
+func reviewRevision(s string) (int64, bool) {
+	n, err := strconv.ParseInt(s, 10, 64)
+	return n, err == nil && n > 0 && n < 9223372036854775807 && strconv.FormatInt(n, 10) == s
+}
+
+func validReviewRevision(s string) bool { _, ok := reviewRevision(s); return ok }
+
 func validOperatorReview(v httpapi.OperatorStoreReview) bool {
 	return httpapi.ValidSafeID(v.Id) && httpapi.ValidSafeID(v.OrderId) && httpapi.ValidSafeID(v.StoreId) &&
-		reviewScore(v.Score) && v.State.Valid() && !v.CreatedAt.IsZero() && httpapi.ValidTextField(v.Body, 500)
+		reviewScore(v.Score) && v.State.Valid() && !v.CreatedAt.IsZero() && httpapi.ValidTextField(v.Body, 500) && validReviewRevision(v.Revision)
 }
 
 func customerReviewResult(raw []byte, id int64) bool {
@@ -22,9 +30,34 @@ func customerReviewResult(raw []byte, id int64) bool {
 		return false
 	}
 	if string(v.State) == "none" {
-		return v.Body == nil
+		return v.Body == nil && v.Revision == nil
 	}
-	return v.Body != nil && httpapi.ValidTextField(*v.Body, 500)
+	return v.Body != nil && httpapi.ValidTextField(*v.Body, 500) && v.Revision != nil && validReviewRevision(*v.Revision)
+}
+
+func (d Discovery) EditCustomerStoreReview(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := d.subject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	f, ok := httpapi.DecodeStringFields(r.Body, 4096, "body", "revision")
+	revision, valid := reviewRevision(f["revision"])
+	if !ok || !valid || !httpapi.ValidTextField(f["body"], 500) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := d.queries.EditCustomerReview(r.Context(), queries.EditCustomerReviewParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Target: id, Expected: revision, Submitted: f["body"],
+	})
+	respond(w, raw, err, func(raw []byte) bool {
+		var v httpapi.CustomerStoreReview
+		return customerReviewResult(raw, id) && json.Unmarshal(raw, &v) == nil && v.Body != nil &&
+			*v.Body == f["body"] && v.Revision != nil
+	})
 }
 
 func (d Discovery) GetCustomerStoreReview(w http.ResponseWriter, r *http.Request, id int64) {
@@ -105,15 +138,16 @@ func (d Discovery) DecideOperatorStoreReview(w http.ResponseWriter, r *http.Requ
 		httpapi.WriteError(w, 400)
 		return
 	}
-	f, ok := httpapi.DecodeStringFields(r.Body, 4096, "decision", "note")
-	if !ok || (f["decision"] != "published" && f["decision"] != "rejected") || !httpapi.ValidTextField(f["note"], 500) {
+	f, ok := httpapi.DecodeStringFields(r.Body, 4096, "decision", "note", "revision")
+	revision, valid := reviewRevision(f["revision"])
+	if !ok || !valid || (f["decision"] != "published" && f["decision"] != "rejected") || !httpapi.ValidTextField(f["note"], 500) {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	raw, err := d.queries.DecideReview(r.Context(), queries.DecideReviewParams{Subject: pgtype.UUID{Bytes: subject, Valid: true}, Target: id, Decision: f["decision"], Note: f["note"]})
+	raw, err := d.queries.DecideReview(r.Context(), queries.DecideReviewParams{Subject: pgtype.UUID{Bytes: subject, Valid: true}, Target: id, Expected: revision, Decision: f["decision"], Note: f["note"]})
 	respond(w, raw, err, func(raw []byte) bool {
 		var v httpapi.OperatorStoreReview
-		return json.Unmarshal(raw, &v) == nil && validOperatorReview(v) && v.Id == id && string(v.State) == f["decision"]
+		return json.Unmarshal(raw, &v) == nil && validOperatorReview(v) && v.Id == id && v.Revision == strconv.FormatInt(revision+1, 10) && string(v.State) == f["decision"]
 	})
 }
 

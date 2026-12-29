@@ -29,12 +29,13 @@ func (q *Queries) CustomerReview(ctx context.Context, arg CustomerReviewParams) 
 }
 
 const decideReview = `-- name: DecideReview :one
-SELECT discovery.decide_review($1::uuid,$2::bigint,$3::text,$4::text)::jsonb AS result
+SELECT discovery.decide_review($1::uuid,$2::bigint,$3::bigint,$4::text,$5::text)::jsonb AS result
 `
 
 type DecideReviewParams struct {
 	Subject  pgtype.UUID
 	Target   int64
+	Expected int64
 	Decision string
 	Note     string
 }
@@ -43,8 +44,32 @@ func (q *Queries) DecideReview(ctx context.Context, arg DecideReviewParams) ([]b
 	row := q.db.QueryRow(ctx, decideReview,
 		arg.Subject,
 		arg.Target,
+		arg.Expected,
 		arg.Decision,
 		arg.Note,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const editCustomerReview = `-- name: EditCustomerReview :one
+SELECT discovery.edit_customer_review($1::uuid,$2::bigint,$3::bigint,$4::text)::jsonb AS result
+`
+
+type EditCustomerReviewParams struct {
+	Subject   pgtype.UUID
+	Target    int64
+	Expected  int64
+	Submitted string
+}
+
+func (q *Queries) EditCustomerReview(ctx context.Context, arg EditCustomerReviewParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, editCustomerReview,
+		arg.Subject,
+		arg.Target,
+		arg.Expected,
+		arg.Submitted,
 	)
 	var result []byte
 	err := row.Scan(&result)
@@ -68,6 +93,23 @@ func (q *Queries) FavoriteState(ctx context.Context, arg FavoriteStateParams) ([
 	return result, err
 }
 
+const merchantReviews = `-- name: MerchantReviews :one
+SELECT discovery.merchant_reviews($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
+`
+
+type MerchantReviewsParams struct {
+	Subject  pgtype.UUID
+	Store    int64
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) MerchantReviews(ctx context.Context, arg MerchantReviewsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, merchantReviews, arg.Subject, arg.Store, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const offerFavoriteState = `-- name: OfferFavoriteState :one
 SELECT discovery.offer_favorite_state($1::uuid,$2::bigint,$3::boolean)::jsonb AS result
 `
@@ -86,17 +128,23 @@ func (q *Queries) OfferFavoriteState(ctx context.Context, arg OfferFavoriteState
 }
 
 const orderStoreRating = `-- name: OrderStoreRating :one
-SELECT discovery.order_store_rating($1::uuid,$2::bigint,$3::integer)::jsonb AS result
+SELECT discovery.order_store_rating($1::uuid,$2::bigint,$3::integer,$4::bigint)::jsonb AS result
 `
 
 type OrderStoreRatingParams struct {
-	Subject pgtype.UUID
-	Target  int64
-	Desired pgtype.Int4
+	Subject  pgtype.UUID
+	Target   int64
+	Desired  pgtype.Int4
+	Expected pgtype.Int8
 }
 
 func (q *Queries) OrderStoreRating(ctx context.Context, arg OrderStoreRatingParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, orderStoreRating, arg.Subject, arg.Target, arg.Desired)
+	row := q.db.QueryRow(ctx, orderStoreRating,
+		arg.Subject,
+		arg.Target,
+		arg.Desired,
+		arg.Expected,
+	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -129,6 +177,67 @@ func (q *Queries) PublicReviews(ctx context.Context, arg PublicReviewsParams) ([
 	return result, err
 }
 
+const publishedReviewQueue = `-- name: PublishedReviewQueue :one
+SELECT discovery.published_review_queue($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type PublishedReviewQueueParams struct {
+	Subject  pgtype.UUID
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) PublishedReviewQueue(ctx context.Context, arg PublishedReviewQueueParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publishedReviewQueue, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const resolveReviewReport = `-- name: ResolveReviewReport :one
+SELECT discovery.resolve_review_report($1::uuid,$2::bigint,$3::text)::jsonb AS result
+`
+
+type ResolveReviewReportParams struct {
+	Subject pgtype.UUID
+	Target  int64
+	Note    string
+}
+
+func (q *Queries) ResolveReviewReport(ctx context.Context, arg ResolveReviewReportParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, resolveReviewReport, arg.Subject, arg.Target, arg.Note)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const reviewLifecycle = `-- name: ReviewLifecycle :one
+SELECT discovery.review_lifecycle($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint,$5::text,$6::text)::jsonb AS result
+`
+
+type ReviewLifecycleParams struct {
+	Subject  pgtype.UUID
+	Target   int64
+	Store    int64
+	Expected int64
+	Action   string
+	Body     string
+}
+
+func (q *Queries) ReviewLifecycle(ctx context.Context, arg ReviewLifecycleParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, reviewLifecycle,
+		arg.Subject,
+		arg.Target,
+		arg.Store,
+		arg.Expected,
+		arg.Action,
+		arg.Body,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const reviewQueue = `-- name: ReviewQueue :one
 SELECT discovery.review_queue($1::uuid,$2::bigint)::jsonb AS result
 `
@@ -140,6 +249,22 @@ type ReviewQueueParams struct {
 
 func (q *Queries) ReviewQueue(ctx context.Context, arg ReviewQueueParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, reviewQueue, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const reviewReportQueue = `-- name: ReviewReportQueue :one
+SELECT discovery.review_report_queue($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ReviewReportQueueParams struct {
+	Subject  pgtype.UUID
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) ReviewReportQueue(ctx context.Context, arg ReviewReportQueueParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, reviewReportQueue, arg.Subject, arg.BeforeID)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

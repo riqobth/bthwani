@@ -1,3 +1,4 @@
+import {emptyProductContent,parseProductContent,validProductContent,type ProductContent} from './product-content';
 import type {ClientContext} from '../../client-context';
 import type {Session} from '../identity/contracts';
 import type {CataloguePromotionInput,CatalogueProposal,CatalogueProposalInput,CatalogueProposalDecision,CatalogueReviewInput,CatalogueReviewMatch,CatalogueVariant,CatalogueStore,CatalogueProductInput,CatalogueAddVariantInput,CatalogueUpdateInput,CatalogueVariantUpdateInput,CatalogueOfferInput,CatalogueOfferReceipt,CatalogueImportCommand,CatalogueImportCreate,CatalogueImportJob} from './contracts';
@@ -11,6 +12,7 @@ function validAttributes(v:unknown){
  return record(v)&&!Array.isArray(v)&&Object.values(v).every(x=>['string','number','boolean'].includes(typeof x));
 }
 function variant(v:unknown):CatalogueVariant{
+ if(record(v))parseProductContent(v.content);
  if(!record(v)||!storeId(v.productId)||!storeId(v.variantId)||typeof v.title!=='string'||!v.title||
   typeof v.brand!=='string'||typeof v.label!=='string'||!v.label||!revision(v.revision)||
   (v.scopeStoreId!==null&&!storeId(v.scopeStoreId))||(v.categoryId!=null&&!storeId(v.categoryId))||typeof v.gtin!=='string'||(v.gtin!==''&&normalizeGTIN(v.gtin)!==v.gtin)||!validAttributes(v.attributes))throw new ServiceError(503);
@@ -88,6 +90,7 @@ function sameImportCommand(a:CatalogueImportCommand,b:CatalogueImportCommand){
 export function catalogueOperations({api,headers,writeHeaders,bounded}:ClientContext){
  const check=(q:string,after:number)=>{if(q.trim()!==q||Array.from(q).length>120||!Number.isSafeInteger(after)||after<0)throw new ServiceError(400)};
  function proposal(v:unknown):CatalogueProposal{
+  if(record(v))parseProductContent(v.content);
   if(!record(v)||!storeId(v.id)||!storeId(v.storeId)||typeof v.storeName!=='string'||
    (v.scope!=='shared'&&v.scope!=='store')||typeof v.title!=='string'||!v.title||
    typeof v.brand!=='string'||typeof v.label!=='string'||!v.label||!validAttributes(v.attributes)||
@@ -118,11 +121,11 @@ export function catalogueOperations({api,headers,writeHeaders,bounded}:ClientCon
  }
  return {
   requestCataloguePromotion:(s:Session,id:number,body:CataloguePromotionInput)=>bounded(async signal=>{
-   if(!storeId(id)||!storeId(body.variantId)||!isNonNilUuid(body.requestId)||body.consent!==true)throw new ServiceError(400);
+   if(!storeId(id)||!storeId(body.variantId)||!isNonNilUuid(body.requestId)||!revision(body.revision)||body.consent!==true)throw new ServiceError(400);
    const r=await api.POST('/stores/{id}/catalogue-promotions',{signal,headers:writeHeaders(s),params:{path:{id}},body});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const row=proposal(r.data);
-   if(row.storeId!==id||row.scope!=='shared'||!row.promotionVariants?.some(v=>v.variantId===body.variantId))throw new ServiceError(503);
+   if(row.storeId!==id||row.scope!=='shared'||!row.promotionVariants?.some(v=>v.variantId===body.variantId&&v.revision===body.revision))throw new ServiceError(503);
    return row;
   }),
   storeCatalogueProposals:(s:Session,id:number,after=0)=>bounded(async signal=>{
@@ -132,12 +135,13 @@ export function catalogueOperations({api,headers,writeHeaders,bounded}:ClientCon
    const rows=proposals(r.data,after);if(rows.some(x=>x.storeId!==id))throw new ServiceError(503);return rows;
   }),
   submitCatalogueProposal:(s:Session,id:number,body:CatalogueProposalInput)=>bounded(async signal=>{
-   if(!storeId(id)||!isNonNilUuid(body.requestId)||!storeId(body.categoryId))throw new ServiceError(400);
+   if(!storeId(id)||!isNonNilUuid(body.requestId)||!storeId(body.categoryId)||(body.content!==undefined&&!validProductContent(body.content)))throw new ServiceError(400);
    const r=await api.POST('/stores/{id}/catalogue-proposals',{signal,headers:writeHeaders(s),params:{path:{id}},body});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const row=proposal(r.data);
    if(row.storeId!==id||row.scope!==body.scope||row.title!==body.title||row.brand!==body.brand||
-    row.label!==body.label||row.gtin!==body.gtin||row.categoryId!==body.categoryId)throw new ServiceError(503);
+    row.label!==body.label||row.gtin!==body.gtin||row.categoryId!==body.categoryId||
+    (['nameEn','descriptionAr','descriptionEn'] as const).some(k=>(row.content??emptyProductContent)[k]!==(body.content??emptyProductContent)[k]))throw new ServiceError(503);
    return row;
   }),
   catalogueProposalCandidates:(s:Session,id:number,q='',after=0)=>bounded(async signal=>{
@@ -200,6 +204,12 @@ export function catalogueOperations({api,headers,writeHeaders,bounded}:ClientCon
    const r=await api.POST('/operator/catalogue/products/{id}/variants',{signal,headers:writeHeaders(s),params:{path:{id}},body});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const row=variant(r.data);if(row.productId!==id)throw new ServiceError(503);return row;
+  }),
+  updateProductContent:(s:Session,id:number,store:number|null,revisionValue:string,content:ProductContent)=>bounded(async signal=>{
+   if(!storeId(id)||(store!==null&&!storeId(store))||!revision(revisionValue)||!validProductContent(content))throw new ServiceError(400);
+   const r=await api.PUT('/catalogue/products/{id}/content',{signal,headers:writeHeaders(s),params:{path:{id}},body:{storeId:store,revision:revisionValue,content}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   if(!r.data||!revision(r.data.revision))throw new ServiceError(503);return r.data.revision;
   }),
   updateOperatorPublicProduct:(s:Session,id:number,body:CatalogueUpdateInput)=>bounded(async signal=>{
    if(!storeId(id)||!revision(body.revision))throw new ServiceError(400);

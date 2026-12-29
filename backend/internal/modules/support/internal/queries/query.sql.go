@@ -194,6 +194,41 @@ func (q *Queries) ListCustomerCases(ctx context.Context, arg ListCustomerCasesPa
 	return result, err
 }
 
+const listOrderAttentionEscalations = `-- name: ListOrderAttentionEscalations :one
+SELECT support.order_attention_queue($1::uuid,$2::bigint,
+ $3::text)::jsonb AS result
+`
+
+type ListOrderAttentionEscalationsParams struct {
+	Subject     pgtype.UUID
+	BeforeID    pgtype.Int8
+	FilterState string
+}
+
+func (q *Queries) ListOrderAttentionEscalations(ctx context.Context, arg ListOrderAttentionEscalationsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listOrderAttentionEscalations, arg.Subject, arg.BeforeID, arg.FilterState)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const listOrderSafety = `-- name: ListOrderSafety :one
+SELECT support.order_safety_queue($1::uuid,$2::bigint,$3::text)::jsonb AS result
+`
+
+type ListOrderSafetyParams struct {
+	Subject     pgtype.UUID
+	BeforeID    pgtype.Int8
+	FilterState string
+}
+
+func (q *Queries) ListOrderSafety(ctx context.Context, arg ListOrderSafetyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listOrderSafety, arg.Subject, arg.BeforeID, arg.FilterState)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const notificationHistory = `-- name: NotificationHistory :one
 SELECT support.notification_history($1::uuid,$2::bigint)::jsonb AS result
 `
@@ -404,6 +439,38 @@ func (q *Queries) ReadNotification(ctx context.Context, arg ReadNotificationPara
 	return result, err
 }
 
+const readOrderAttentionEscalation = `-- name: ReadOrderAttentionEscalation :one
+SELECT support.read_order_attention($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ReadOrderAttentionEscalationParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) ReadOrderAttentionEscalation(ctx context.Context, arg ReadOrderAttentionEscalationParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readOrderAttentionEscalation, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const readOrderSafety = `-- name: ReadOrderSafety :one
+SELECT support.read_order_safety($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ReadOrderSafetyParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) ReadOrderSafety(ctx context.Context, arg ReadOrderSafetyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readOrderSafety, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readResponsibility = `-- name: ReadResponsibility :one
 SELECT support.read_responsibility($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
 `
@@ -459,6 +526,54 @@ type ResolveCaseParams struct {
 
 func (q *Queries) ResolveCase(ctx context.Context, arg ResolveCaseParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, resolveCase, arg.Subject, arg.Target, arg.Explanation)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const resolveOrderAttentionEscalation = `-- name: ResolveOrderAttentionEscalation :one
+SELECT support.resolve_order_attention($1::uuid,$2::bigint,
+ $3::uuid,$4::text)::jsonb AS result
+`
+
+type ResolveOrderAttentionEscalationParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	RequestKey pgtype.UUID
+	Reason     string
+}
+
+func (q *Queries) ResolveOrderAttentionEscalation(ctx context.Context, arg ResolveOrderAttentionEscalationParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, resolveOrderAttentionEscalation,
+		arg.Subject,
+		arg.Target,
+		arg.RequestKey,
+		arg.Reason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const resolveOrderSafety = `-- name: ResolveOrderSafety :one
+SELECT support.resolve_order_safety($1::uuid,$2::bigint,
+ $3::uuid,$4::text)::jsonb AS result
+`
+
+type ResolveOrderSafetyParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	RequestKey pgtype.UUID
+	Reason     string
+}
+
+func (q *Queries) ResolveOrderSafety(ctx context.Context, arg ResolveOrderSafetyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, resolveOrderSafety,
+		arg.Subject,
+		arg.Target,
+		arg.RequestKey,
+		arg.Reason,
+	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

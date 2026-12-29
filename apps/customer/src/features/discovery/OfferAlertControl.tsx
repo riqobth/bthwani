@@ -55,7 +55,7 @@ function OfferAlertOption({client,session,scope,storeId,itemId,kind}:Props&{kind
  if(failure==='missing')return null;
  const price=kind==='price'&&current&&isPriceAlert(current)?current:null;
  const free=price!==null&&!price.subscribed&&price.referencePriceMinor===0;
- return <Stack gap="xs">
+ return <Stack gap="xs" testID={`offer-alert-${kind}-${itemId}`}>
   {current&&!free?<Button compact variant="secondary" disabled={pending} onPress={()=>void change()}>
    {pending?'جارٍ الحفظ…':current.subscribed?(kind==='price'?'إلغاء تنبيه السعر':'إلغاء تنبيه المنتج'):
     (kind==='price'?'نبّهني عند انخفاض السعر':'نبّهني عند عودة المنتج للتوفر')}

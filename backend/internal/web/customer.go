@@ -34,6 +34,7 @@ func RegisterCustomer(mux *http.ServeMux, assets fs.FS, origin string, read cust
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
 		http.ServeFileFS(w, r, assets, name)
 	}
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { serveFile(w, r, "index.html") })

@@ -3,6 +3,7 @@ import {accountingPeriodOperations} from './accounting-periods';
 import {providerReconciliationOperations} from './provider-reconciliation';
 import {serviceSubscriptionOperations} from './service-subscriptions';
 import {captainTipOperations} from './captain-tips';
+import {codDiscrepancyOperations,codReferralOperations} from './cod-discrepancies';
 import type { ClientContext } from "../../client-context";
 import type {SyntheticTopupInput,SyntheticWalletChangeInput,SyntheticWalletChangeReview,SyntheticMerchantPayoutInput,SyntheticPayoutReview,SyntheticProvider,ReturnPaymentEvidence,SetStoreCommissionPolicyInput} from './contracts';
 import type {Session} from '../identity/contracts';
@@ -516,18 +517,18 @@ export function financeOperations(context: ClientContext) {
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseCaptainCodCustodySummary(r.data);
       }),
-    recordCaptainCodCollection: (s: Session, id: number, requestId: string) =>
+    recordCaptainCodCollection: (s: Session, id: number, requestId: string, netCashMinor: number) =>
       bounded(async (signal) => {
-        if (!storeId(id) || !isNonNilUuid(requestId)) throw new ServiceError(400);
+        if (!storeId(id) || !isNonNilUuid(requestId) || !storeId(netCashMinor)) throw new ServiceError(400);
         const r = await api.POST("/captain/deliveries/{id}/cod-collect", {
           signal,
           headers: writeHeaders(s),
           params: { path: { id } },
-          body: { requestId },
+          body: { requestId, netCashMinor },
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         const saved = parseCodCustodyRecord(r.data);
-        if (saved.orderId !== id) throw new ServiceError(503);
+        if (saved.orderId !== id || saved.amountMinor !== netCashMinor) throw new ServiceError(503);
         return saved;
       }),
     operatorCodCustody: (s: Session) =>
@@ -558,5 +559,7 @@ export function financeOperations(context: ClientContext) {
     ...providerReconciliationOperations(context),
     ...serviceSubscriptionOperations(context),
     ...captainTipOperations(context),
+    ...codDiscrepancyOperations(context),
+    ...codReferralOperations(context),
   };
 }

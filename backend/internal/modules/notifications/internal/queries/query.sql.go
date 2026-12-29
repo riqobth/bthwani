@@ -28,6 +28,38 @@ func (q *Queries) AuthorizeAndroid(ctx context.Context, arg AuthorizeAndroidPara
 	return authorized, err
 }
 
+const basketReminderHistory = `-- name: BasketReminderHistory :one
+SELECT notifications.basket_reminder_history($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type BasketReminderHistoryParams struct {
+	Subject  pgtype.UUID
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) BasketReminderHistory(ctx context.Context, arg BasketReminderHistoryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, basketReminderHistory, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const cancelBasketReminder = `-- name: CancelBasketReminder :one
+SELECT notifications.cancel_basket_reminder($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type CancelBasketReminderParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) CancelBasketReminder(ctx context.Context, arg CancelBasketReminderParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, cancelBasketReminder, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const claimAndroid = `-- name: ClaimAndroid :many
 SELECT q.job_id::bigint AS job_id,q.token::text AS token,q.attempts::integer AS attempts FROM notifications.claim_android($1::uuid) AS q(job_id,token,attempts)
 `
@@ -158,6 +190,85 @@ func (q *Queries) FollowedOfferStores(ctx context.Context, subject pgtype.UUID) 
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
+}
+
+const inquiryHistory = `-- name: InquiryHistory :one
+SELECT notifications.inquiry_history($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type InquiryHistoryParams struct {
+	Subject  pgtype.UUID
+	StoreID  pgtype.Int8
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) InquiryHistory(ctx context.Context, arg InquiryHistoryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, inquiryHistory, arg.Subject, arg.StoreID, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const listOrderAttentionNotifications = `-- name: ListOrderAttentionNotifications :one
+SELECT notifications.order_attention_history($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type ListOrderAttentionNotificationsParams struct {
+	Subject  pgtype.UUID
+	StoreID  pgtype.Int8
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) ListOrderAttentionNotifications(ctx context.Context, arg ListOrderAttentionNotificationsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listOrderAttentionNotifications, arg.Subject, arg.StoreID, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const lotExpiryAlerts = `-- name: LotExpiryAlerts :one
+SELECT notifications.owner_lot_expiry_alerts($1::uuid,$2::bigint,$3::uuid)::jsonb
+`
+
+type LotExpiryAlertsParams struct {
+	Subject pgtype.UUID
+	StoreID int64
+	AfterID pgtype.UUID
+}
+
+func (q *Queries) LotExpiryAlerts(ctx context.Context, arg LotExpiryAlertsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, lotExpiryAlerts, arg.Subject, arg.StoreID, arg.AfterID)
+	var column_1 []byte
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const lotExpiryPreference = `-- name: LotExpiryPreference :one
+SELECT notifications.lot_expiry_preference($1::uuid,$2::bigint,
+ $3::bigint,$4::integer,$5::boolean)::jsonb
+`
+
+type LotExpiryPreferenceParams struct {
+	Subject  pgtype.UUID
+	StoreID  int64
+	Expected int64
+	Days     pgtype.Int4
+	Writing  bool
+}
+
+func (q *Queries) LotExpiryPreference(ctx context.Context, arg LotExpiryPreferenceParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, lotExpiryPreference,
+		arg.Subject,
+		arg.StoreID,
+		arg.Expected,
+		arg.Days,
+		arg.Writing,
+	)
+	var column_1 []byte
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const nextOfferAlertEvents = `-- name: NextOfferAlertEvents :many
@@ -350,6 +461,17 @@ func (q *Queries) OwnerReorderAlerts(ctx context.Context, arg OwnerReorderAlerts
 	return result, err
 }
 
+const pendingBasketReminder = `-- name: PendingBasketReminder :one
+SELECT notifications.pending_basket_reminder($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) PendingBasketReminder(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, pendingBasketReminder, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const processOfferAlertEvent = `-- name: ProcessOfferAlertEvent :one
 SELECT notifications.process_offer_alert_event($1::bigint)::boolean AS processed
 `
@@ -375,6 +497,64 @@ func (q *Queries) ProcessStoreOfferMessage(ctx context.Context, arg ProcessStore
 	var processed bool
 	err := row.Scan(&processed)
 	return processed, err
+}
+
+const readBasketReminder = `-- name: ReadBasketReminder :one
+SELECT notifications.read_basket_reminder($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ReadBasketReminderParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) ReadBasketReminder(ctx context.Context, arg ReadBasketReminderParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readBasketReminder, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const readLotExpiryAlert = `-- name: ReadLotExpiryAlert :one
+SELECT notifications.read_lot_expiry_alert($1::uuid,$2::bigint,
+ $3::uuid,$4::date)::jsonb
+`
+
+type ReadLotExpiryAlertParams struct {
+	Subject   pgtype.UUID
+	StoreID   int64
+	BalanceID pgtype.UUID
+	Expiry    pgtype.Date
+}
+
+func (q *Queries) ReadLotExpiryAlert(ctx context.Context, arg ReadLotExpiryAlertParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readLotExpiryAlert,
+		arg.Subject,
+		arg.StoreID,
+		arg.BalanceID,
+		arg.Expiry,
+	)
+	var column_1 []byte
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const readOrderAttentionNotification = `-- name: ReadOrderAttentionNotification :one
+SELECT notifications.read_order_attention($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type ReadOrderAttentionNotificationParams struct {
+	Subject pgtype.UUID
+	StoreID pgtype.Int8
+	Target  int64
+}
+
+func (q *Queries) ReadOrderAttentionNotification(ctx context.Context, arg ReadOrderAttentionNotificationParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readOrderAttentionNotification, arg.Subject, arg.StoreID, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const readReorderAlert = `-- name: ReadReorderAlert :one
@@ -406,6 +586,24 @@ type ReadStoreOfferMessageParams struct {
 
 func (q *Queries) ReadStoreOfferMessage(ctx context.Context, arg ReadStoreOfferMessageParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, readStoreOfferMessage, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const reconcileBasketReminder = `-- name: ReconcileBasketReminder :one
+SELECT notifications.reconcile_basket_reminder($1::uuid,$2::bigint,
+ $3::jsonb)::jsonb AS result
+`
+
+type ReconcileBasketReminderParams struct {
+	Subject pgtype.UUID
+	Target  int64
+	Items   []byte
+}
+
+func (q *Queries) ReconcileBasketReminder(ctx context.Context, arg ReconcileBasketReminderParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, reconcileBasketReminder, arg.Subject, arg.Target, arg.Items)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -458,6 +656,30 @@ func (q *Queries) RemoveAndroid(ctx context.Context, arg RemoveAndroidParams) (i
 	var status int32
 	err := row.Scan(&status)
 	return status, err
+}
+
+const setBasketReminder = `-- name: SetBasketReminder :one
+SELECT notifications.set_basket_reminder($1::uuid,$2::uuid,
+ $3::boolean,$4::jsonb)::jsonb AS result
+`
+
+type SetBasketReminderParams struct {
+	Subject    pgtype.UUID
+	RequestKey pgtype.UUID
+	Consent    bool
+	Items      []byte
+}
+
+func (q *Queries) SetBasketReminder(ctx context.Context, arg SetBasketReminderParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, setBasketReminder,
+		arg.Subject,
+		arg.RequestKey,
+		arg.Consent,
+		arg.Items,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const setCustomerAddressBell = `-- name: SetCustomerAddressBell :one

@@ -1,3 +1,5 @@
+import {OrderSafetyGate} from '@bthwani/ui/order-safety';
+import {OrderPreparationEstimate} from '@bthwani/ui/preparation-estimate';
 import { router } from 'expo-router';
 import { useCallback,useState } from 'react';
 import { ServiceError, type Order,type AfterDeliveryReason,type ReturnCondition } from '@bthwani/api-client';
@@ -7,10 +9,13 @@ import { OrderStoreRatingPanel } from '../stores/StoreRating';
 import {ReorderButton} from './ReorderReview';
 import type {CartDraftBook} from '../cart/useCartDraftBook';
 import { CustomerOrderSummary } from './CustomerOrder';
+import {CustomerItemRemoval} from './CustomerItemRemoval';
+import {ItemRemovalNotice,type ItemRemovalOutcome} from './ItemRemovalNotice';
 import {CustomerCaptainTip} from '../finance/CustomerCaptainTip';
 import {OrderConversation} from '@bthwani/ui/order-conversation';
 import {CustomerArrivalNotice} from '@bthwani/ui/delivery-arrival';
 import {LiveDeliveryLocation} from './LiveDeliveryLocation';
+import {DeliveryTrackingShare} from './DeliveryTrackingShare';
 import {shareOrderReceipt} from './share-order-receipt';
 import {InspectedRefundReadback} from '@bthwani/ui/inspected-refund';
 import {localSimulation} from '@bthwani/ui/local-simulation';
@@ -48,7 +53,14 @@ function ReceiptDownload({order}:{order:Order}){
 }
 
 export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,book}:{rawID:unknown;onLogout:()=>void;fromBasket?:boolean;book:CartDraftBook}){
+ const [change,setChange]=useState(0);
+ const refreshOrder=useCallback(()=>setChange(n=>n+1),[]);
+ const [itemRemovalNotice,setItemRemovalNotice]=useState<ItemRemovalOutcome>();
+ const refreshItemRemoval=useCallback((outcome:ItemRemovalOutcome)=>{
+  setItemRemovalNotice(outcome);setChange(n=>n+1);
+ },[]);
  const id=typeof rawID==='string'&&/^[1-9][0-9]*$/.test(rawID)?Number(rawID):Number.NaN;
+ // biome-ignore lint/correctness/useExhaustiveDependencies: A confirmed decision restarts the board read.
  const load=useCallback(async(api:Client,session:Parameters<Client['customerOrderByID']>[0])=>{
   try{
    return [await api.customerOrderByID(session,id,true,true)??'missing'] satisfies Receipt[];
@@ -57,7 +69,7 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,book}:{raw
    if(retryable)return partialBoardRead<Receipt>(['unavailable'],error);
    throw error;
   }
- },[id]);
+ },[id,change]);
 
  if(!Number.isSafeInteger(id))return <Stack padding="lg" gap="md">
   <Banner tone="warning" role="alert">رابط الطلب غير صالح.</Banner>
@@ -72,7 +84,13 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,book}:{raw
    {entry==='unavailable'?<Banner tone="warning" role="status">تعذّر تحميل الإيصال. حاول التحديث.</Banner>:
     !entry||entry==='missing'?<Banner tone="info" role="status">هذا الطلب غير متاح لهذا الحساب.</Banner>:
     <>
+     {itemRemovalNotice?<ItemRemovalNotice outcome={itemRemovalNotice}/>:null}
      <CustomerOrderSummary order={entry} showPrices/>
+     <OrderSafetyGate client={reader.client} session={reader.session} id={entry.id} revision={entry.revision}
+      enabled={['pending','accepted','ready'].includes(entry.status)}>
+      <CustomerItemRemoval key={reader.scope+':'+entry.id} client={reader.client} session={reader.session} order={entry} busy={busy} onChanged={refreshItemRemoval} onRefresh={refreshOrder}/>
+     </OrderSafetyGate>
+     <OrderPreparationEstimate client={reader.client} session={reader.session} orderId={entry.id}/>
      {reader.scope&&entry.status==='completed'&&entry.deliveryStatus==='delivered'?
       <CustomerCaptainTip key={reader.scope+':delivery:'+entry.id} client={reader.client} session={reader.session} scope={reader.scope} kind="delivery" id={entry.id}/>:null}
      {entry.status==='ready'&&entry.deliveryStatus==='picked_up'?
@@ -89,6 +107,8 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,book}:{raw
      {reader.scope?<ReorderButton order={entry} client={reader.client} scope={reader.scope} book={book} busy={busy}/>:null}
      {entry.status==='ready'&&['authorized','picked_up'].includes(entry.deliveryStatus??'')?
       <LiveDeliveryLocation client={reader.client} session={reader.session} id={entry.id}/>:null}
+     {reader.scope&&entry.handoverMethod==='delivery'?
+      <DeliveryTrackingShare key={reader.scope+':tracking:'+entry.id} client={reader.client} session={reader.session} id={entry.id} disabled={busy} canCreate={entry.status==='ready'&&['authorized','picked_up'].includes(entry.deliveryStatus??'')}/>:null}
      <OrderConversation client={reader.client} session={reader.session} orderId={entry.id}
       canSend={['pending','accepted','ready'].includes(entry.status)}/>
      <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{supportOrder:String(entry.id)}})}>التواصل مع دعم الطلب</Button>

@@ -9,11 +9,12 @@ import (
 )
 
 type Discovery struct {
-	queries  *queries.Queries
+	db *pgxpool.Pool
+ queries  *queries.Queries
 	subject  func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
 	operator func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
 }
 
 func New(db *pgxpool.Pool, subject, operator func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)) *Discovery {
-	return &Discovery{queries: queries.New(db), subject: subject, operator: operator}
+	return &Discovery{db: db, queries: queries.New(db), subject: subject, operator: operator}
 }

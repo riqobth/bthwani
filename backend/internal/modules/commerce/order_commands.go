@@ -103,6 +103,10 @@ func matchesOffers(input httpapi.CreateOrderInput, order httpapi.Order) bool {
 		if !reflect.DeepEqual(item.MeasuredQuantity, line.MeasuredQuantity) {
 			return false
 		}
+		if (item.PreparationNote == nil) != (line.PreparationNote == nil) ||
+			item.PreparationNote != nil && item.PreparationNote.Text != *line.PreparationNote {
+			return false
+		}
 		delete(offers, line.ItemId)
 	}
 	return len(offers) == 0
@@ -145,6 +149,22 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	if guard != 1 {
 		httpapi.WriteError(w, 409)
 		return
+	}
+	var draftBinding commercequeries.BindReviewedDraftParams
+	if input.DraftToken != nil {
+		draftBinding = commercequeries.BindReviewedDraftParams{
+			Subject: subj, Token: pgtype.UUID{Bytes: *input.DraftToken, Valid: true},
+			RequestKey: pgtype.UUID{Bytes: input.RequestId, Valid: true}, Reviewed: reviewed,
+		}
+		result, err := a.queries.BindReviewedDraft(r.Context(), draftBinding)
+		if err != nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		if result != 1 {
+			httpapi.WriteError(w, 409)
+			return
+		}
 	}
 	var handoverMethod, deliveryAddress, recipientName, deliverySource pgtype.Text
 	var serviceAreaID pgtype.Int8
@@ -247,6 +267,23 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	case orderID < 0:
 		httpapi.WriteError(w, 409)
 	default:
+		bound, err := a.queries.BindOrderPreparationNotes(r.Context(), commercequeries.BindOrderPreparationNotesParams{
+			Subject: subj, TargetOrder: orderID, RequestKey: pgtype.UUID{Bytes: input.RequestId, Valid: true}, Reviewed: reviewed,
+		})
+		if err != nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		if bound != 1 {
+			status := 409
+			if bound == -4 {
+				status = 403
+			} else if bound == -2 {
+				status = 400
+			}
+			httpapi.WriteError(w, status)
+			return
+		}
 		order, err := a.loadCustomerOrder(r.Context(), subj, orderID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			httpapi.WriteError(w, 404)
@@ -259,6 +296,18 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		if !matchesOffers(input, order) {
 			httpapi.WriteError(w, 409)
 			return
+		}
+		if input.DraftToken != nil {
+			draftBinding.TargetOrder = pgtype.Int8{Int64: orderID, Valid: true}
+			result, err := a.queries.BindReviewedDraft(r.Context(), draftBinding)
+			if err != nil {
+				httpapi.WriteError(w, 503)
+				return
+			}
+			if result != 1 {
+				httpapi.WriteError(w, 409)
+				return
+			}
 		}
 		if err := tx.Commit(r.Context()); err != nil {
 			httpapi.WriteError(w, 503)
@@ -331,7 +380,11 @@ func (a Commerce) TransitionStoreOrder(w http.ResponseWriter, r *http.Request, i
 		Expected:    rev,
 		Action:      string(action),
 	})
+	code, isPG := httpapi.PGErrorCode(err)
+	safetyConflict := isPG && (code == "BS002" || code == "40001")
 	switch {
+	case safetyConflict:
+		httpapi.WriteError(w, 409)
 	case err != nil:
 		httpapi.WriteError(w, 503)
 	case next == 0:

@@ -1,4 +1,4 @@
-import { measuredPriceMinor, normalizeGTIN, parseIntegerInput, type CatalogItem, type CatalogueVariant, type CatalogueOfferInput } from '@bthwani/api-client';
+import { measuredPriceMinor, normalizeGTIN, parseIntegerInput, type CatalogItem, type CatalogueVariant, type CatalogueOfferInput, type CatalogueImportJob } from '@bthwani/api-client';
 import type { CommandStorage } from '../../../commands/command-slot';
 
 export const importFields=['title','unit','priceMinor','currency','stockQty','available','gtin','packKind','baseAmount','rateMinor'] as const;
@@ -50,6 +50,32 @@ export function workbookOfferTable(rows:string[][]):ImportTable{
 
 type PackMeasurement=NonNullable<CatalogueOfferInput['measurement']>;
 export type ImportRow={line:number;title:string;unit:string;priceMinor:number;currency:string;stockQty:number;available:boolean;gtin:string;error:string;measurement?:PackMeasurement};
+
+// Only unconfirmed commands are reviewed again. Original receipts stay in the
+// closed job and a new approval supplies new request identities.
+export function remainingImportTable(job:CatalogueImportJob,variants:CatalogueVariant[]){
+ if(!job.closed||variants.length!==job.commands.length-job.next)throw Error('job');
+ const commands=job.commands.slice(job.next);
+ if(commands.some((command,i)=>command.input.variantId!==variants[i]?.variantId))throw Error('variant');
+ const table=offerTableFromRows([Array.from(importFields),...commands.map((command,i)=>{
+  const x=command.input,m=x.measurement;
+  return [variants[i]?.title??'',x.unit,String(x.priceMinor),x.currency,String(x.stockQty),
+   String(x.available),variants[i]?.gtin??'',m?.kind??'',m?String(m.baseAmount):'',m?String(m.rateMinor):''];
+ })]);
+ const matches=Object.fromEntries(variants.map((variant,i)=>[i,variant])) as Record<number,CatalogueVariant>;
+ return {table,matches};
+}
+
+export function editImportCell(table:ImportTable,row:number,field:ImportField,value:string):ImportTable{
+ const column=table.mapping[field];
+ if(!table.rows[row])return table;
+ if(column<0){
+  if(table.headers.length>=32)return table;
+  return {headers:[...table.headers,field],mapping:{...table.mapping,[field]:table.headers.length},
+   rows:table.rows.map((cells,i)=>[...cells,i===row?value:''])};
+ }
+ return {...table,rows:table.rows.map((cells,i)=>i===row?cells.map((cell,j)=>j===column?value:cell):cells)};
+}
 export function mapOfferRows(table:ImportTable,mapping:ImportMapping):ImportRow[]{
  const indices=importFields.map(k=>mapping[k]).filter(n=>n>=0);
  const validMapping=indices.length===new Set(indices).size&&importFields.slice(0,6).every(k=>mapping[k]>=0)&&indices.every(n=>n<table.headers.length);

@@ -65,7 +65,7 @@ func (a Catalog) ListStoreItems(w http.ResponseWriter, r *http.Request, id int64
 		return
 	}
 	subj := pgtype.UUID{Bytes: subject, Valid: true}
-	owned, err := a.ownsStore(r.Context(), subject, id)
+	owned, err := a.queries.CatalogOperationalAccess(r.Context(), catalogqueries.CatalogOperationalAccessParams{Subject: subj, StoreID: id})
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return
@@ -75,8 +75,8 @@ func (a Catalog) ListStoreItems(w http.ResponseWriter, r *http.Request, id int64
 		return
 	}
 	rows, err := a.queries.ListOwnerItems(r.Context(), catalogqueries.ListOwnerItemsParams{
-		ProviderSubject: subj,
-		StoreID:         id,
+		Subject: subj,
+		StoreID: id,
 	})
 	if err != nil {
 		httpapi.WriteError(w, 503)
@@ -126,9 +126,9 @@ func (a Catalog) UpdateStoreItem(w http.ResponseWriter, r *http.Request, id int6
 		httpapi.WriteError(w, 409)
 	default:
 		row, err := a.queries.GetOwnerItem(r.Context(), catalogqueries.GetOwnerItemParams{
-			ProviderSubject: subj,
-			StoreID:         id,
-			ID:              itemId,
+			Subject: subj,
+			StoreID: id,
+			ItemID:  itemId,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			httpapi.WriteError(w, 404)

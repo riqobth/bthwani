@@ -4,6 +4,7 @@ import { ServiceError } from "../../service-error";
 import { record, storeId } from "../../validation/primitives";
 import type { Session } from "../identity/contracts";
 
+export type PublicDeliveryBaseFee = components["schemas"]["PublicDeliveryBaseFee"];
 export type GeoPoint = components["schemas"]["GeoPoint"];
 export type ServiceAreaGeofence =
   components["schemas"]["ServiceAreaGeofence"];
@@ -146,6 +147,20 @@ export function parseDeliveryZoneResolution(
 export function geofenceOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
   return {
+    publicDeliveryBaseFee: (id: number) =>
+      bounded(async signal => {
+        if (!storeId(id)) throw new ServiceError(400);
+        const r = await api.GET("/service-areas/{id}/delivery-base-fee", {signal, params: {path: {id}}});
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const v = r.data;
+        if (!record(v) || Object.keys(v).length !== 4 || v.serviceAreaId !== id ||
+          (v.baseFeeMinor === null
+            ? v.currency !== null || v.revision !== null
+            : typeof v.baseFeeMinor !== "number" || !Number.isSafeInteger(v.baseFeeMinor) || v.baseFeeMinor < 0 ||
+              typeof v.currency !== "string" || !currencyPattern.test(v.currency) || !positiveRevision(v.revision)))
+          throw new ServiceError(503);
+        return v as PublicDeliveryBaseFee;
+      }),
     listServiceAreaGeofences: (s: Session) =>
       bounded(async (signal) => {
         const r = await api.GET("/operator/service-areas/geofences", {

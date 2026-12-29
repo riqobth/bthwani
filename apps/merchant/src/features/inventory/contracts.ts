@@ -9,7 +9,6 @@ import type {
   PurchaseOrderInput,
   PurchaseOrderProgress,
   PurchaseReceiptHistoryEntry,
-  ReplenishmentEvidence,
   ShipmentExpiryReview,
   ShipmentLotPage,
   StockCountInput,
@@ -159,17 +158,8 @@ export type ShipmentActions = {
     shipmentId: string,
     before?: string,
   ) => Promise<StockShipmentDiscrepancy[]>;
-  reportDiscrepancy: (
-    itemId: number,
-    shipmentId: string,
-    input: ReportStockShipmentDiscrepancyInput,
-  ) => Promise<StockShipmentDiscrepancy>;
-  reviewDiscrepancy: (
-    itemId: number,
-    shipmentId: string,
-    discrepancyId: string,
-    input: ReviewStockShipmentDiscrepancyInput,
-  ) => Promise<StockShipmentDiscrepancy>;
+  discrepancyRecovery: (itemId: number, stockId: string) => DiscrepancyCommand | "unavailable" | null;
+  submitDiscrepancy: (command: DiscrepancyCommand) => Promise<StockShipmentDiscrepancy>;
   recovery: (
     itemId: number,
     stockId: string,
@@ -178,7 +168,8 @@ export type ShipmentActions = {
 };
 
 export type PurchaseActions = {
-  evidence: (itemId: number) => Promise<ReplenishmentEvidence>;
+  unsafeRecovery: (itemId:number,root:string) => UnsafeLotStopInput | "unavailable" | null;
+  stopUnsafe: (itemId:number,root:string,input:UnsafeLotStopInput) => Promise<void>;
   lotCounts: LotCountActions;
   read: (itemId: number, before?: string) => Promise<PurchaseOrderProgress[]>;
   lots: (itemId: number, before?: string) => Promise<PurchaseLot[]>;
@@ -210,6 +201,16 @@ export type PurchaseActions = {
   ) => PurchaseCommand | "unavailable" | null;
   submit: (command: PurchaseCommand) => Promise<void>;
 };
+
+export type DiscrepancyCommand = {
+  storeId: number;
+  itemId: number;
+  stockId: string;
+  shipmentId: string;
+} & (
+  | { kind: "report"; input: ReportStockShipmentDiscrepancyInput }
+  | { kind: "review"; discrepancyId: string; input: ReviewStockShipmentDiscrepancyInput }
+);
 
 export type ShipmentCommand = {
   storeId: number;
@@ -256,3 +257,4 @@ export type PurchaseCommand = {
   | { kind: "supplier"; input: SupplierInput }
   | { kind: "supplier-status"; input: SupplierStatusCommand }
 );
+import type { UnsafeLotStopInput } from '@bthwani/api-client';

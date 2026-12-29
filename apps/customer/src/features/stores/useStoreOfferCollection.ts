@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Offer, Session, SmartCollectionDiscount, productClient } from "@bthwani/api-client";
+import type { Offer, VariableOffer, Session, SmartCollectionDiscount, productClient } from "@bthwani/api-client";
 
 export type {StoreOfferCollection} from "@bthwani/ui/storefront-categories";
 import type {StoreOfferCollection} from "@bthwani/ui/storefront-categories";
@@ -17,6 +17,7 @@ export function useStoreOfferCollection(
   const [read, setRead] = useState<{
     key: string;
     rows: Offer[];
+    measured: VariableOffer[];
     discounts: Record<number, SmartCollectionDiscount>;
     before?: number;
     more: boolean;
@@ -46,13 +47,18 @@ export function useStoreOfferCollection(
       try {
         if (collection === "newest" || collection === "discounted") {
           const smart = await api.getStoreSmartCollection(store, collection, 24);
-          const rows: Offer[] = smart.items.map((item) => item.offer);
+          const rows: Offer[] = [];
+          const measured: VariableOffer[] = [];
+          for (const {entry} of smart.items) {
+            if (entry.kind === "fixed") rows.push(entry.offer);
+            else measured.push(entry.offer);
+          }
           const discounts: Record<number, SmartCollectionDiscount> = {};
           for (const item of smart.items) {
-            if (item.discount) discounts[item.offer.id] = item.discount;
+            if (item.discount) discounts[item.entry.kind === "fixed" ? item.entry.offer.id : item.entry.offer.itemId] = item.discount;
           }
           if (current === generation.current && key)
-            setRead({ key, rows, discounts, more: false, failed: false });
+            setRead({ key, rows, measured, discounts, more: false, failed: false });
           return;
         }
         let ids: number[],
@@ -68,10 +74,10 @@ export function useStoreOfferCollection(
         else throw new Error("Authentication required");
         const rows = await lookup(ids);
         if (current === generation.current && key)
-          setRead({ key, rows, discounts: {}, before, more, failed: false });
+          setRead({ key, rows, measured: [], discounts: {}, before, more, failed: false });
       } catch {
         if (current === generation.current && key)
-          setRead({ key, rows: [], discounts: {}, more: false, failed: true });
+          setRead({ key, rows: [], measured: [], discounts: {}, more: false, failed: true });
       } finally {
         if (current === generation.current) {
           inFlight.current = false;
@@ -107,6 +113,7 @@ export function useStoreOfferCollection(
             ? {
                 key,
                 rows: [...previous.rows, ...rows],
+                measured: previous.measured,
                 discounts: previous.discounts,
                 before: page.items.at(-1)?.itemId,
                 more: page.more,
@@ -128,6 +135,7 @@ export function useStoreOfferCollection(
   }
   return {
     rows: current?.rows ?? [],
+    measured: current?.measured ?? [],
     discounts: current?.discounts ?? {},
     more: current?.more ?? false,
     failed: current?.failed ?? false,

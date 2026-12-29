@@ -43,6 +43,52 @@ func validSubscriptionPlanCode(raw string) (string, bool) {
 	return trimmed, true
 }
 
+// GetStoreSubscriptionBilling returns only the selected owner's billing summaries.
+func (a Finance) GetStoreSubscriptionBilling(w http.ResponseWriter, r *http.Request, id int64, params httpapi.GetStoreSubscriptionBillingParams) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) || len(r.URL.Query()["before"]) > 1 ||
+		(params.Before != nil && !httpapi.ValidSafeID(*params.Before)) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	var before pgtype.Int8
+	if params.Before != nil {
+		before = pgtype.Int8{Int64: *params.Before, Valid: true}
+	}
+	raw, err := a.queries.StoreSubscriptionBilling(r.Context(), queries.StoreSubscriptionBillingParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: id, BeforeID: before,
+	})
+	if err == nil && string(raw) == "403" {
+		httpapi.WriteError(w, 403)
+		return
+	}
+	var rows []httpapi.StoreSubscriptionBilling
+	if err != nil || json.Unmarshal(raw, &rows) != nil || rows == nil || len(rows) > 30 {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	for i, row := range rows {
+		if !httpapi.ValidSafeID(row.Id) || row.StoreId != id || (i > 0 && rows[i-1].Id <= row.Id) ||
+			(params.Before != nil && row.Id >= *params.Before) || !httpapi.ValidCurrencyCodeSyntax(row.Currency) ||
+			row.PriceMinor < 0 || row.PriceMinor > 9007199254740991 || !row.EntitlementState.Valid() ||
+			(row.EntitlementState == httpapi.StoreSubscriptionBillingEntitlementStateActive && !row.EntitlementActive) ||
+			((row.EntitlementState == httpapi.StoreSubscriptionBillingEntitlementStateSuspended ||
+				row.EntitlementState == httpapi.StoreSubscriptionBillingEntitlementStateCancelled) && row.EntitlementActive) ||
+			(row.EntitlementState == httpapi.StoreSubscriptionBillingEntitlementStateGracePeriod && row.GraceEndsAt == nil) ||
+			row.GracePeriodDays < 1 || row.GracePeriodDays > 60 || row.CurrentPeriodEnd.IsZero() ||
+			(row.Invoice != nil && (!httpapi.ValidSafeID(row.Invoice.Id) || row.Invoice.AmountMinor < 0 || row.Invoice.AmountMinor > 9007199254740991 || !row.Invoice.State.Valid() ||
+				!httpapi.ValidCurrencyCodeSyntax(row.Invoice.Currency) || row.Invoice.DueAt.IsZero())) {
+			httpapi.WriteError(w, 503)
+			return
+		}
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	httpapi.WriteJSON(w, 200, rows)
+}
+
 func writeSubscriptionResult[T any](w http.ResponseWriter, raw []byte, err error) {
 	if err != nil {
 		httpapi.WriteError(w, 503)

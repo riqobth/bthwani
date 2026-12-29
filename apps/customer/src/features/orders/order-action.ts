@@ -30,8 +30,8 @@ const safeId = (value: unknown): value is number => Number.isSafeInteger(value) 
 const activeOrder = (order: OrderFacts) => ['pending', 'accepted', 'ready'].includes(order.status);
 
 export function canCancelOrder(order: OrderFacts): boolean {
-  return order.status === 'pending' || (order.status === 'ready' && order.handoverMethod !== 'pickup' &&
-    (!order.deliveryStatus || order.deliveryStatus === 'expired'));
+  // The server checks the captured policy, custody and financial evidence.
+  return activeOrder(order);
 }
 
 function validAction(value: unknown): value is OrderAction {

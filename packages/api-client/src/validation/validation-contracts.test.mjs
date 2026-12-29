@@ -37,6 +37,9 @@ test("public offers accept pickup identities and reject stock balances", () => {
   const offer = { id: 1, storeId: 2, title: "Tea", unit: "piece", priceMinor: 100, currency: "YER",
     centralPickup: false, pickupBranchIds: [branch] };
   assert.deepEqual(parseOffer(offer), offer);
+  assert.deepEqual(parseOffer({ ...offer, purchaseLimit: 2 }), { ...offer, purchaseLimit: 2 });
+  for (const purchaseLimit of [0, -1, 1.5, null, "2", 2147483648])
+    invalid(() => parseOffer({ ...offer, purchaseLimit }));
   invalid(() => parseOffer({ ...offer, stockQty: 7 }));
   invalid(() => parseOffer({ ...offer, pickupBranchIds: [branch, branch] }));
   invalid(() => parseOffer({ ...offer, centralPickup: undefined }));
@@ -47,6 +50,11 @@ test("measured offers price the requested amount without exposing a stock balanc
   const offer = { storeId: 2, itemId: 1, title: "Rice", kind: "mass", baseUnit: "غ", basisBase: 1000,
     rateMinor: 200, currency: "YER", revision: "1", centralPickup: false, pickupBranchIds: [branch] };
   assert.deepEqual(parseVariableOffer(offer, 2), offer);
+  const limited = { ...offer, purchaseLimit: 1000 };
+  assert.deepEqual(parseVariableOffer(limited, 2), limited);
+  assert.equal(reviewedMeasurement(limited, 1000, branch)?.amountMinor, 200);
+  assert.equal(reviewedMeasurement(limited, 1001, branch), null);
+  invalid(() => parseVariableOffer({ ...offer, purchaseLimit: 0 }, 2));
   invalid(() => parseVariableOffer({ ...offer, availableBase: 5000 }, 2));
   assert.equal(reviewedMeasurement(offer, 1000), null);
   assert.equal(reviewedMeasurement(offer, 1000, branch)?.amountMinor, 200);
@@ -89,6 +97,9 @@ test("reviewed checkout preserves the payable total and rejects impossible total
     couponCode: "SAVE", expectedTotalMinor: 175,
   };
   assert.equal(parseReviewedCheckout(body).expectedTotalMinor, 175);
+  const draftToken = "00000000-0000-4000-8000-000000000002";
+  assert.equal(parseReviewedCheckout({ ...body, draftToken }).draftToken, draftToken);
+  invalid(() => parseReviewedCheckout({ ...body, draftToken: "invalid" }));
   const { expectedTotalMinor, ...withoutTotal } = body;
   invalid(() => parseReviewedCheckout(withoutTotal));
   invalid(() => parseReviewedCheckout({ ...body, items: [{ itemId: 2, quantity: 2 }] }));

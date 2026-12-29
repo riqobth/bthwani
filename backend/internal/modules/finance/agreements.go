@@ -75,8 +75,16 @@ func (a Finance) ListMerchantAgreementVersions(w http.ResponseWriter, r *http.Re
 	data, err := a.queries.ListMerchantAgreementVersions(r.Context(), financequeries.ListMerchantAgreementVersionsParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: id,
 	})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if data == nil {
+		httpapi.WriteError(w, 404)
+		return
+	}
 	var versions []httpapi.MerchantAgreementVersion
-	if err != nil || json.Unmarshal(data, &versions) != nil || versions == nil {
+	if json.Unmarshal(data, &versions) != nil || versions == nil {
 		httpapi.WriteError(w, 503)
 		return
 	}

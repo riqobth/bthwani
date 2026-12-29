@@ -31,7 +31,7 @@ func (a Inventory) GetStoreItemReplenishmentEvidence(w http.ResponseWriter, r *h
 	if json.Unmarshal(raw, &out) != nil || out.StoreId != store || out.ItemId != item ||
 		out.StockId.String() == "00000000-0000-0000-0000-000000000000" || out.Unit == "" ||
 		out.HistoryDays < 0 || out.HistoryDays > 28 || !replenishmentCount.MatchString(out.Available) ||
-		!replenishmentCount.MatchString(out.Consumed) || !replenishmentCount.MatchString(out.Incoming) ||
+		!replenishmentCount.MatchString(out.Consumed) || !replenishmentCount.MatchString(out.ConfirmedTransfers) || !replenishmentCount.MatchString(out.Incoming) ||
 		!replenishmentCount.MatchString(out.UnitEpoch) || !replenishmentCount.MatchString(out.UnverifiedOrders) {
 		httpapi.WriteError(w, 503)
 		return

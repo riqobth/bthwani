@@ -1,7 +1,8 @@
+import {OfferComparisonPanel,comparisonKey,type ComparisonSelection} from './OfferComparisonPanel';
 import {discoveryOfferDetails} from './discovery-offer';
 import {ProductThumbnail,useSearchProductImages} from './SearchProductImages';
 import {useRef,useState} from 'react';
-import {type DiscoveryOffer,type PublishedStore,type productClient} from '@bthwani/api-client';
+import type {DiscoveryOffer,PublishedStore,productClient} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,EmptyState,ItemTitle,Row,Stack} from '@bthwani/ui/components';
 import {useDesignTheme} from '@bthwani/ui/theme';
 import Feather from '@expo/vector-icons/Feather';
@@ -49,6 +50,11 @@ export function DiscoveryProductSearch({api,search,stores,busy,onOpen}:{
  onOpen:(storeId:number,itemId:number,measured:boolean)=>void;
 }){
  const theme=useDesignTheme();
+ const [selected,setSelected]=useState<ComparisonSelection[]>([]);
+ function toggle(item:ComparisonSelection){
+  setSelected(previous=>previous.some(x=>comparisonKey(x)===comparisonKey(item))?
+   previous.filter(x=>comparisonKey(x)!==comparisonKey(item)):previous.length<3?[...previous,item]:previous);
+ }
  const {term,category,page,valid,change,run}=search;
  const loading=page?.status==='loading';
  const displayed=page?.status==='ready'?page:page?.previous;
@@ -78,11 +84,15 @@ export function DiscoveryProductSearch({api,search,stores,busy,onOpen}:{
     <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{parcels:'1'}})}>فتح وصل لي</Button>
    </Stack>:null}
   </Stack>:null}
+  <OfferComparisonPanel api={api} selected={selected} onRemove={toggle} onOpen={onOpen}/>
   {results.length>0?<Stack gap="sm">
    <Body role="status" color="muted">{`عرض ${results.length} نتيجة${offset>0?` (بدءًا من ${offset+1})`:''}`}</Body>
    {results.map(item=>{
     const store=storeById.get(item.storeId);
     const details=discoveryOfferDetails(item);
+    const choice:ComparisonSelection={storeId:item.storeId,itemId:details.id,title:item.title,
+     storeName:store?.name??`متجر #${item.storeId}`,measured:details.measured};
+    const chosen=selected.some(x=>comparisonKey(x)===comparisonKey(choice));
     return <Stack key={details.id} borderTopWidth={1} borderColor="border" padding="sm" gap="xs">
      <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
       <ProductThumbnail key={images?.get(details.id)??'placeholder'} uri={images?.get(details.id)} title={item.title}/>
@@ -95,6 +105,10 @@ export function DiscoveryProductSearch({api,search,stores,busy,onOpen}:{
      <Row alignItems="center" gap="xs" flexWrap="wrap">
       <Button compact variant="tonal" aria-label={`عرض تفاصيل ${item.title}`} disabled={busy}
        onPress={()=>onOpen(item.storeId,details.id,details.measured)}>عرض التفاصيل</Button>
+      <Button compact variant="ghost" selected={chosen} disabled={busy||(!chosen&&selected.length>=3)}
+       aria-label={`${chosen?'إزالة':'إضافة'} ${item.title} للمقارنة`} onPress={()=>toggle(choice)}>
+       {chosen?'محدد للمقارنة':'للمقارنة'}
+      </Button>
      </Row>
     </Stack>;
    })}

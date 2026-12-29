@@ -58,5 +58,5 @@ func (a Merchants) ReadPublicStorePage(ctx context.Context, storeID int64) (Publ
 	if err != nil {
 		return PublicStorePage{}, false, err
 	}
-	return PublicStorePage{ID: v.ID, Name: v.Name, SearchMetadata: storeSearchMetadata(v.ID, v.Name, v.Indexable)}, true, nil
+	return PublicStorePage{ID: v.ID, Name: v.Name, SearchMetadata: storeSearchMetadata(v.ID, v.Name, v.AboutAr, v.Indexable)}, true, nil
 }

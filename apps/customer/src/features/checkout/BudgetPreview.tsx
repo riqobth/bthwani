@@ -2,7 +2,7 @@ import {formatMoney,moneyInputText,parseIntegerInput,parseMoneyInput,ServiceErro
 import {Body,Button,Field,Stack} from '@bthwani/ui/components';
 import {useEffect,useRef,useState} from 'react';
 import type {reviewCart} from '../cart/cart';
-import {budgetPlanTotal,suggestBudget,type BudgetQuantities} from '../cart/budget-plan';
+import {budgetPlanTotal,matchesBudgetOffers,suggestBudget,type BudgetQuantities} from '../cart/budget-plan';
 
 type Review=ReturnType<typeof reviewCart>;
 type Preview=Awaited<ReturnType<ReturnType<typeof productClient>['previewStoreBudget']>>;
@@ -24,11 +24,11 @@ export function BudgetPreview({api,storeId,review,disabled,onApply}:{
  const amount=currency?parseMoneyInput(budget,currency):null;
  const suggested=currency&&review.total!==null?moneyInputText(review.total,currency):null;
  const scope=JSON.stringify([storeId,currency,amount,review.valid,review.items]);
- // biome-ignore lint/correctness/useExhaustiveDependencies: changing the API client invalidates pending previews.
+ // biome-ignore lint/correctness/useExhaustiveDependencies: scope and availability changes invalidate pending previews.
  useEffect(()=>{
   setLoading(false);setResult(null);setFailure(null);setProposal(null);
   return ()=>{sequence.current++};
- },[scope,api]);
+ },[scope,api,disabled]);
  const current=result?.scope===scope?result.value:null;
  const error=failure?.scope===scope?failure:null;
  const quantities=proposal?.scope===scope?proposal.quantities:null;
@@ -38,22 +38,41 @@ export function BudgetPreview({api,storeId,review,disabled,onApply}:{
   const next=suggestBudget(review.items,amount);
   if(next){setProposal({scope,quantities:next});setNotice('')}
  }
+ async function readPreview(amount:number,currency:string){
+  return api.previewStoreBudget(storeId,{currency,budgetMinor:amount,
+   items:review.items.map(item=>({itemId:item.itemId,quantity:item.quantity}))});
+ }
  async function compare(){
   if(disabled||!review.valid||!currency||amount===null)return;
   const request=++sequence.current;
   setLoading(true);setFailure(null);setResult(null);setProposal(null);setNotice('');
   try{
-   const value=await api.previewStoreBudget(storeId,{currency,budgetMinor:amount,
-    items:review.items.map(item=>({itemId:item.itemId,quantity:item.quantity}))});
+   const value=await readPreview(amount,currency);
    if(request!==sequence.current)return;
-   const unchanged=value.items.every((item,index)=>{
-    const expected=review.items[index]?.expected;
-    return expected&&item.title===expected.title&&item.unit===expected.unit&&item.priceMinor===expected.priceMinor;
-   });
-   if(!unchanged){setFailure({scope,changed:true});return}
+   if(!matchesBudgetOffers(review.items,value)){setFailure({scope,changed:true});return}
    setResult({scope,value});
   }catch(error){
    if(request===sequence.current)setFailure({scope,changed:error instanceof ServiceError&&error.status===409});
+  }finally{if(request===sequence.current)setLoading(false)}
+ }
+ async function apply(){
+  if(disabled||loading||!quantities||amount===null||!currency||proposalTotal===null)return;
+  const request=++sequence.current;
+  setLoading(true);setFailure(null);setNotice('');
+  try{
+   const value=await readPreview(amount,currency);
+   if(request!==sequence.current)return;
+   if(!matchesBudgetOffers(review.items,value)){
+    setResult(null);setProposal(null);setFailure({scope,changed:true});return;
+   }
+   const saved=onApply(quantities,amount);
+   setNotice(saved?'تم تحديث السلة. راجعها قبل تأكيد الشراء.':'تغيرت السلة أو تعذر حفظها. راجع السلة الحالية.');
+   if(saved)setProposal(null);
+  }catch(error){
+   if(request!==sequence.current)return;
+   const changed=error instanceof ServiceError&&error.status===409;
+   if(changed){setResult(null);setProposal(null)}
+   setFailure({scope,changed});
   }finally{if(request===sequence.current)setLoading(false)}
  }
  return <Stack gap="sm">
@@ -86,12 +105,7 @@ export function BudgetPreview({api,storeId,review,disabled,onApply}:{
      <Body role="alert" color="warning">راجع الكميات. يجب ألا يتجاوز المقترح الميزانية أو كميات السلة.</Body>}
     <Button variant="primary" disabled={disabled||loading||proposalTotal===null||
      !Object.values(quantities).some(value=>(parseIntegerInput(value,0,10000)??0)>0)}
-     onPress={()=>{
-      if(proposalTotal===null)return;
-      const saved=onApply(quantities,amount);
-      setNotice(saved?'تم تحديث السلة. راجعها قبل تأكيد الشراء.':'تغيرت السلة أو تعذر حفظها. راجع السلة الحالية.');
-      if(saved)setProposal(null);
-     }}>تطبيق السلة المقترحة</Button>
+     onPress={()=>void apply()}>{loading?'جارٍ التحقق…':'تطبيق السلة المقترحة'}</Button>
     <Button variant="ghost" disabled={disabled} onPress={()=>setProposal(null)}>إغلاق الاقتراح</Button>
    </>:null}
    {notice?<Body role="status">{notice}</Body>:null}

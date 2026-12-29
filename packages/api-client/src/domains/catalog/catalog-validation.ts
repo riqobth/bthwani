@@ -1,3 +1,6 @@
+import {parseProductContent} from './product-content';
+import {isValidWeeklyHours} from '../merchants/stores-validation';
+import {validPreparationIdentityVersion} from './offer-preparation-note';
 import {parsePickupBranches} from './pickup-branches';
 import {isProductCategoryIcon} from './product-category-tree';
 import { ServiceError } from '../../service-error';
@@ -36,8 +39,15 @@ export function parseOffer(value:unknown):Offer{
   if(aliases.some(alias=>Array.from(alias).length<3))throw new ServiceError(503);
   category={id:c.id,nameAr:trimmedText(c.nameAr,120,503),nameEn:optionalTrimmedText(c.nameEn,120,false,503),aliases,parentId:c.parentId as number|null,sortOrder:c.sortOrder as number,icon:c.icon};
  }
- const offer={...base,...identity,...(hasOptions?{hasOptions:value.hasOptions as boolean}:{}),...(category?{category}:{}),...(comparisonPrice?{comparisonPrice}:{})};
- const extras=Number(hasCategory)+Number(hasComparison)+Number(hasOptions)+2*Number(hasLabel);
+ const hasPreparation=Object.hasOwn(value,'preparationNoteAllowed');
+ if(hasPreparation!==Object.hasOwn(value,'preparationNoteIdentityVersion')||(hasPreparation&&(value.preparationNoteAllowed!==true||!validPreparationIdentityVersion(value.preparationNoteIdentityVersion))))throw new ServiceError(503);
+ const hasLimit=Object.hasOwn(value,'purchaseLimit');
+ if(hasLimit&&(!Number.isInteger(value.purchaseLimit)||Number(value.purchaseLimit)<1||Number(value.purchaseLimit)>2147483647))throw new ServiceError(503);
+ const hasHours=Object.hasOwn(value,'orderingHours');
+ if(hasHours!==Object.hasOwn(value,'orderingHoursOpen')||(hasHours&&typeof value.orderingHoursOpen!=='boolean')||(hasHours&&!isValidWeeklyHours(value.orderingHours)))throw new ServiceError(503);
+ const content=parseProductContent(value.content);
+ const offer={...base,...(content?{content}:{}),...(hasPreparation?{preparationNoteAllowed:true as const,preparationNoteIdentityVersion:value.preparationNoteIdentityVersion as string}:{}),...(hasHours&&isValidWeeklyHours(value.orderingHours)?{orderingHours:value.orderingHours,orderingHoursOpen:value.orderingHoursOpen as boolean}:{}),...(hasLimit?{purchaseLimit:value.purchaseLimit as number}:{}),...identity,...(hasOptions?{hasOptions:value.hasOptions as boolean}:{}),...(category?{category}:{}),...(comparisonPrice?{comparisonPrice}:{})};
+ const extras=Number(content!==undefined)+2*Number(hasPreparation)+Number(hasCategory)+Number(hasComparison)+Number(hasOptions)+Number(hasLimit)+2*Number(hasHours)+2*Number(hasLabel);
  if(Object.keys(value).length!==8+extras)throw new ServiceError(503);
  return offer;
 }

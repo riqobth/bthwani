@@ -16,7 +16,7 @@ registerHooks({
   },
 });
 
-const { parseDraftOrder, parseConfirmDraftOrderResult } = await import(
+const { parseDraftOrder } = await import(
   "./draft-orders.ts"
 );
 
@@ -41,6 +41,7 @@ test("parseDraftOrder enforces non-reserving invariant and line math", () => {
       {
         itemId: 5,
         title: "Coffee",
+        unit: "cup",
         quantity: 2,
         unitPriceMinor: 500,
         lineTotalMinor: 1000,
@@ -55,10 +56,4 @@ test("parseDraftOrder enforces non-reserving invariant and line math", () => {
       items: [{ ...valid.items[0], lineTotalMinor: 999 }],
     }),
   );
-});
-
-test("parseConfirmDraftOrderResult validates converted shape", () => {
-  const res = { draftOrderId: 1, orderId: 99, status: "converted" };
-  assert.deepEqual(parseConfirmDraftOrderResult(res), res);
-  assert.throws(() => parseConfirmDraftOrderResult({ ...res, status: "open" }));
 });

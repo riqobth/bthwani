@@ -50,7 +50,7 @@ export function PrivateVariantImageEditor({access,variantId,itemId,blocked,onPen
    }else setMessage('لم تتأكد نتيجة الحفظ. أعد تأكيد العملية نفسها أو أعد التحميل.');
   }finally{lock.current=false;setBusy(false)}
  }
- return <Stack gap="sm">
+ return <Stack gap="sm" testID="private-product-image-editor">
   <Body emphasis="strong">صورة المنتج الخاص بالمتجر</Body>
   {message?<Banner tone="info" role="status">{message}</Banner>:null}
   {draft||image?.base64?<Image source={{uri:'data:image/'+(draft?(draft.startsWith('iVBORw0KGgo')?'png':'jpeg'):'jpeg')+';base64,'+(draft||image?.base64)}}
