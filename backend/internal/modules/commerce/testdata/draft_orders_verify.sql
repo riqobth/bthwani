@@ -88,6 +88,13 @@ BEGIN
         RAISE EXCEPTION 'Expected idempotent replay orderId %, got %', confirm_res->>'orderId', confirm_replay->>'orderId';
     END IF;
 
+    -- Reusing a reference with different delivery intent must not confirm it.
+    confirm_conflict := commerce.confirm_draft_order(customer, draft_tok,
+        '00000000-0000-4000-8000-000000916101', 'delivery', 1, 'Changed', 'Recipient', 'bthwani');
+    IF confirm_conflict IS DISTINCT FROM '409'::jsonb THEN
+        RAISE EXCEPTION 'Changed confirmation intent was replayed';
+    END IF;
+
     -- Different request_key on already-converted draft returns 409
     confirm_conflict := commerce.confirm_draft_order(
         customer, draft_tok,
