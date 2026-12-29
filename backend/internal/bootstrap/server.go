@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riqobth/bthwani/backend/internal/modules/finance"
 	"github.com/riqobth/bthwani/backend/internal/transport/browser"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 	"github.com/riqobth/bthwani/backend/internal/web"
@@ -47,6 +48,11 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 	alertsDone := make(chan struct{})
 	marketingDone := make(chan struct{})
 	orderAttentionDone := make(chan struct{})
+	providerReconciliationDone := make(chan struct{})
+	go func() {
+		defer close(providerReconciliationDone)
+		finance.RunDailyProviderReconciliation(alertsCtx, db)
+	}()
 	go func() {
 		defer close(orderAttentionDone)
 		runOrderAttentionReconciliation(alertsCtx, db)
@@ -64,6 +70,7 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 		<-alertsDone
 		<-marketingDone
 		<-orderAttentionDone
+		<-providerReconciliationDone
 	}()
 	if config.paymentProvider != nil {
 		a.Finance.ConfigureSyntheticPaymentProvider(config.paymentProvider.String(), config.paymentToken, client)
