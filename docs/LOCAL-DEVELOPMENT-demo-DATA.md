@@ -235,3 +235,12 @@ overview shows the current search metadata, language coverage, published images
 and indexing preference, with links to their settings. Replaying setup preserves
 subsequent edits and withdrawals. Reset the development profile to repeat the
 initial scenario.
+
+### Checkout schedule boundaries
+
+Use the synthetic market's Store settings and Offer ordering hours to configure
+independent schedules. Platform city hours are managed in Operator geography.
+The isolated database verification includes Store, Offer, coverage and platform
+policy cases. Run `BTHWANI_VERIFY_SCHEDULE_BOUNDARY=1 python3 -B tools/verify-database.py`
+to also verify checkout across a real minute boundary. This optional check can
+wait up to one minute and uses a disposable database.

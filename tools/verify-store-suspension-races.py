@@ -1,6 +1,7 @@
 """Verify Store suspension behavior and serialized checkout on an isolated database."""
 from concurrent.futures import ThreadPoolExecutor
 import json
+import os
 from pathlib import Path
 import time
 
@@ -18,6 +19,7 @@ def verify(execute, database):
         query((base / "store_suspension_fixture.sql").read_text())
         query((base / "store_suspension_verify.sql").read_text())
         query((base / "store_intake_readiness_verify.sql").read_text())
+        query((ROOT / "backend/internal/modules/commerce/testdata/store_schedule_verify.sql").read_text())
 
         def sql_query(statement):
             return query(statement)
@@ -66,6 +68,47 @@ def verify(execute, database):
 
         def run_races():
             with ThreadPoolExecutor(max_workers=4) as pool:
+                # First platform schedule activation serializes with unbound checkout.
+                closed_hours = "'[[],[],[],[],[],[],[]]'::jsonb"
+                activation = pool.submit(hold, "schedule-first-activation",
+                    f"SELECT geography.set_city_operating_hours({OP},929002,true,{closed_hours},1);")
+                sleeping("schedule-first-activation", activation)
+                unbound = pool.submit(named, "schedule-unbound-checkout",
+                    f"DO $$ BEGIN PERFORM commerce.create_order_with_tender({CUSTOMER},929002,{key(929121)},"
+                    "ARRAY[929002::bigint],ARRAY[1],'pickup',NULL,NULL,NULL,NULL,NULL,NULL,NULL,'wallet',false); "
+                    "RAISE EXCEPTION 'Unbound checkout passed first activation'; "
+                    "EXCEPTION WHEN serialization_failure THEN NULL; END $$; SELECT 'rejected';")
+                blocked("schedule-unbound-checkout", unbound)
+                activation.result()
+                assert unbound.result() == "rejected"
+                assert sql(f"SELECT geography.set_city_operating_hours({OP},929002,false,{closed_hours},2);") == "3"
+                if os.environ.get("BTHWANI_VERIFY_SCHEDULE_BOUNDARY") == "1":
+                    # Hold the city lock across a Store closing boundary.
+                    sql("""DO $$ DECLARE t timestamp; hours jsonb; BEGIN
+                     IF extract(second FROM clock_timestamp())>50 THEN
+                      PERFORM pg_sleep(61-extract(second FROM clock_timestamp())); END IF;
+                     t:=date_trunc('minute',clock_timestamp() AT TIME ZONE 'Asia/Aden');
+                     SELECT jsonb_agg(jsonb_build_array(jsonb_build_object('opensAt',to_char(t,'HH24:MI'),
+                      'closesAt',CASE WHEN (t+interval '1 minute')::date<>t::date THEN '24:00'
+                       ELSE to_char(t+interval '1 minute','HH24:MI') END)) ORDER BY n)
+                     INTO hours FROM generate_series(1,7) n;
+                     UPDATE merchants.store_availability SET accepting_orders=true,schedule_enabled=true,
+                      weekly_hours=hours,platform_city_id=929002 WHERE store_id=929002;
+                     END $$;""")
+                    assert sql("SELECT merchants.store_schedule_open(929002,clock_timestamp());") == "t"
+                    city_lock = pool.submit(sql, "SET application_name='schedule-city-lock'; BEGIN; "
+                        "SELECT id FROM geography.cities WHERE id=929002 FOR UPDATE; "
+                        "SELECT pg_sleep(greatest(0,extract(epoch FROM "
+                        "date_trunc('minute',clock_timestamp())+interval '1 minute'-clock_timestamp()))+0.5); COMMIT;")
+                    sleeping("schedule-city-lock", city_lock)
+                    waiting = pool.submit(named, "schedule-city-checkout",
+                        f"SELECT commerce.create_order_with_tender({CUSTOMER},929002,{key(929120)},"
+                        "ARRAY[929002::bigint],ARRAY[1],'pickup',NULL,NULL,NULL,NULL,NULL,NULL,NULL,'wallet',false);")
+                    blocked("schedule-city-checkout", waiting)
+                    city_lock.result()
+                    assert waiting.result() == "-6", "Checkout passed a Store closure while waiting for the city lock"
+                    sql("UPDATE merchants.store_availability SET schedule_enabled=false,platform_city_id=NULL "
+                        "WHERE store_id=929002;")
                 profile = int(sql("SELECT revision FROM merchants.store_drafts WHERE store_id=929002;"))
                 owner = "'00000000-0000-4000-8000-000000929002'"
 
