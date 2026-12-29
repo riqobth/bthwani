@@ -16,7 +16,7 @@ import type {
   StoreBranchInput,
   productClient as merchantClient,
 } from '@bthwani/api-client';
-import { Body, Stack, Title } from '@bthwani/ui/components';
+import { Body, Button, Stack, Title } from '@bthwani/ui/components';
 import { StoreSettingsNavigation, type StoreSettingsSection } from '../../dashboard/StoreSettingsNavigation';
 import { AvailabilityPanel } from '../availability/AvailabilityPanel';
 import { BranchesPanel, type BranchSave } from '../locations/BranchesPanel';
@@ -93,7 +93,7 @@ export function StoreSettingsPanel({
         {profile ? (
           <Stack gap="lg">
             <DraftEditor key={`draft-${store.id}`} client={client} profile={profile} busy={busy} change={onProfileChange} save={onSaveProfile}
-              contact={client && session && settingsSection === 'details' && profile.stage === 'draft' ?
+              openOptional={onChangeSection} contact={client && session && settingsSection === 'details' && profile.stage === 'draft' ?
                 <StoreBusinessContactPanel key={`contact-${store.id}`} client={client} session={session} storeId={store.id}/> : null}/>
             {client && session && settingsSection === 'details' && profile.stage !== 'draft' ?
               <StoreBusinessContactPanel key={`contact-${store.id}`} client={client} session={session} storeId={store.id}/> : null}
@@ -141,6 +141,7 @@ export function StoreSettingsPanel({
       <SectionContent active={settingsSection === 'appearance'}>
         {settingsSection === 'appearance' && client && session ? (
           <Stack gap="md">
+            {profile?.stage === 'draft' ? <Button variant="secondary" onPress={() => onChangeSection('details')}>العودة لإعداد المتجر</Button> : null}
             <StoreAppearanceEditor key={store.id} client={client} session={session} id={store.id} name={store.name} />
             <StoreMediaEditor key={`media-${store.id}`} client={client} session={session} id={store.id} />
           </Stack>
@@ -167,6 +168,7 @@ export function StoreSettingsPanel({
       <SectionContent active={settingsSection === 'pages'}>
         {settingsSection === 'pages' && client && session ? (
           <>
+            {profile?.stage === 'draft' ? <Button variant="secondary" onPress={() => onChangeSection('details')}>العودة لإعداد المتجر</Button> : null}
             <StoreInfoPagesEditor client={client} session={session} storeId={store.id} busy={busy} />
             <StoreReelsPanel client={client} session={session} storeId={store.id} />
           </>

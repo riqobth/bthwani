@@ -15,14 +15,16 @@ type Props = {
  change: (profile: DraftProfile) => void;
  save: (profile: DraftProfile) => Promise<boolean>;
  contact?: ReactNode;
+ openOptional?: (section: 'appearance' | 'pages') => void;
 };
 
-export function DraftEditor({ client, profile, busy, change, save, contact }: Props) {
+export function DraftEditor({ client, profile, busy, change, save, contact, openOptional }: Props) {
  const locked = profile.stage !== 'draft';
  const [step, setStep] = useState<SetupStep>(() => firstSetupStep(profile));
  const [attempt, setAttempt] = useState(0);
  const [read, setRead] = useState<{client: typeof client; attempt: number; items: DiscoveryCategory[] | null}>();
  const [showContact, setShowContact] = useState(false);
+ const [showOptional, setShowOptional] = useState(false);
  const [editingReview, setEditingReview] = useState(false);
  const saving = useRef(false);
  const categories = read?.client === client && read.attempt === attempt ? read.items : undefined;
@@ -120,6 +122,16 @@ export function DraftEditor({ client, profile, busy, change, save, contact }: Pr
     <Stack gap="xs"><Body emphasis="strong">{label}</Body><Body color={value ? 'text' : 'muted'}>{value || 'غير محدد'}</Body></Stack>
     <Button variant="ghost" compact disabled={busy} aria-label={`تعديل ${label}`} onPress={() => {setEditingReview(true); setStep(target);}}>تعديل</Button>
    </Row>)}
+   {openOptional ? <Stack gap="sm">
+    <Button variant="ghost" expanded={showOptional} onPress={() => setShowOptional(value => !value)}>
+     {showOptional ? 'إخفاء تحسينات المتجر الاختيارية' : 'تحسينات المتجر الاختيارية'}
+    </Button>
+    {showOptional ? <>
+     <Body color="muted">يمكنك متابعة الإرسال دون إضافة شعار أو نبذة.</Body>
+     <Button variant="secondary" onPress={() => openOptional('appearance')}>إدارة شعار المتجر</Button>
+     <Button variant="secondary" onPress={() => openOptional('pages')}>تحرير نبذة المتجر</Button>
+    </> : null}
+   </Stack> : null}
    {categories === null ? <Banner tone="warning">تعذر التحقق من التصنيف.
     <Button variant="secondary" onPress={() => setAttempt(n => n + 1)}>إعادة المحاولة</Button>
    </Banner> : categories && profile.categoryId && !category ?

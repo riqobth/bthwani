@@ -74,6 +74,12 @@ if (!state || !axe || !Number.isSafeInteger(id) || id < 1 || !name) throw Error(
   const violations = await page.evaluate(async()=> (await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>({html:n.html.slice(0,350),target:n.target,context:document.querySelector(n.target[0])?.parentElement?.textContent?.slice(0,300)}))})));
   assert.deepEqual(violations,[]);
   await page.screenshot({path:'/tmp/bthwani-setup-review.png',fullPage:true});
+  await page.getByRole('button',{name:'تحسينات المتجر الاختيارية'}).click();
+  await page.getByRole('button',{name:'إدارة شعار المتجر'}).click();
+  await page.getByRole('button',{name:'العودة لإعداد المتجر'}).filter({visible:true}).first().click();
+  await page.getByRole('button',{name:'تحرير نبذة المتجر'}).click();
+  await page.getByTestId('merchant-store-pages-editor').waitFor({timeout:30000});
+  await page.getByRole('button',{name:'العودة لإعداد المتجر'}).filter({visible:true}).first().click();
   await page.getByRole('button',{name:'تعديل المدينة والعنوان'}).click();
   await page.getByRole('textbox',{name:'العنوان'}).waitFor();
   await page.getByRole('button',{name:'حفظ ومتابعة'}).click();
