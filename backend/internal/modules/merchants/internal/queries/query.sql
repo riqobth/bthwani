@@ -171,12 +171,8 @@ SELECT merchants.review_store_discovery_location(sqlc.arg(operator_subject)::uui
  sqlc.arg(expected)::bigint,sqlc.arg(approve)::boolean)::bigint AS revision;
 
 -- name: GetOperatorStoreDiscoveryLocation :one
-SELECT d.city,d.address,d.revision AS profile_revision,
- COALESCE(p.revision,0)::bigint AS revision,p.latitude,p.longitude,
- p.pending_latitude,p.pending_longitude
-FROM merchants.store_drafts d
-LEFT JOIN merchants.store_discovery_locations p ON p.store_id=d.store_id AND p.profile_revision=d.revision
-WHERE d.store_id=sqlc.arg(target)::bigint AND d.stage='published';
+SELECT city,address,profile_revision,revision,latitude,longitude,pending_latitude,pending_longitude
+FROM operators.store_discovery_locations WHERE store_id=sqlc.arg(target)::bigint;
 
 -- name: StoreBusinessLinks :one
 SELECT merchants.store_business_links(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(after_id)::bigint)::jsonb AS links;
