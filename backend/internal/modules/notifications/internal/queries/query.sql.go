@@ -28,6 +28,38 @@ func (q *Queries) AuthorizeAndroid(ctx context.Context, arg AuthorizeAndroidPara
 	return authorized, err
 }
 
+const basketReminderHistory = `-- name: BasketReminderHistory :one
+SELECT notifications.basket_reminder_history($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type BasketReminderHistoryParams struct {
+	Subject  pgtype.UUID
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) BasketReminderHistory(ctx context.Context, arg BasketReminderHistoryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, basketReminderHistory, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const cancelBasketReminder = `-- name: CancelBasketReminder :one
+SELECT notifications.cancel_basket_reminder($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type CancelBasketReminderParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) CancelBasketReminder(ctx context.Context, arg CancelBasketReminderParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, cancelBasketReminder, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const claimAndroid = `-- name: ClaimAndroid :many
 SELECT q.job_id::bigint AS job_id,q.token::text AS token,q.attempts::integer AS attempts FROM notifications.claim_android($1::uuid) AS q(job_id,token,attempts)
 `
@@ -368,6 +400,17 @@ func (q *Queries) OwnerReorderAlerts(ctx context.Context, arg OwnerReorderAlerts
 	return result, err
 }
 
+const pendingBasketReminder = `-- name: PendingBasketReminder :one
+SELECT notifications.pending_basket_reminder($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) PendingBasketReminder(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, pendingBasketReminder, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const processOfferAlertEvent = `-- name: ProcessOfferAlertEvent :one
 SELECT notifications.process_offer_alert_event($1::bigint)::boolean AS processed
 `
@@ -393,6 +436,22 @@ func (q *Queries) ProcessStoreOfferMessage(ctx context.Context, arg ProcessStore
 	var processed bool
 	err := row.Scan(&processed)
 	return processed, err
+}
+
+const readBasketReminder = `-- name: ReadBasketReminder :one
+SELECT notifications.read_basket_reminder($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ReadBasketReminderParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) ReadBasketReminder(ctx context.Context, arg ReadBasketReminderParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readBasketReminder, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const readReorderAlert = `-- name: ReadReorderAlert :one
@@ -424,6 +483,24 @@ type ReadStoreOfferMessageParams struct {
 
 func (q *Queries) ReadStoreOfferMessage(ctx context.Context, arg ReadStoreOfferMessageParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, readStoreOfferMessage, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const reconcileBasketReminder = `-- name: ReconcileBasketReminder :one
+SELECT notifications.reconcile_basket_reminder($1::uuid,$2::bigint,
+ $3::jsonb)::jsonb AS result
+`
+
+type ReconcileBasketReminderParams struct {
+	Subject pgtype.UUID
+	Target  int64
+	Items   []byte
+}
+
+func (q *Queries) ReconcileBasketReminder(ctx context.Context, arg ReconcileBasketReminderParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, reconcileBasketReminder, arg.Subject, arg.Target, arg.Items)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -476,6 +553,30 @@ func (q *Queries) RemoveAndroid(ctx context.Context, arg RemoveAndroidParams) (i
 	var status int32
 	err := row.Scan(&status)
 	return status, err
+}
+
+const setBasketReminder = `-- name: SetBasketReminder :one
+SELECT notifications.set_basket_reminder($1::uuid,$2::uuid,
+ $3::boolean,$4::jsonb)::jsonb AS result
+`
+
+type SetBasketReminderParams struct {
+	Subject    pgtype.UUID
+	RequestKey pgtype.UUID
+	Consent    bool
+	Items      []byte
+}
+
+func (q *Queries) SetBasketReminder(ctx context.Context, arg SetBasketReminderParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, setBasketReminder,
+		arg.Subject,
+		arg.RequestKey,
+		arg.Consent,
+		arg.Items,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const setCustomerAddressBell = `-- name: SetCustomerAddressBell :one

@@ -3,6 +3,7 @@ import { useCallback,useRef,useState } from 'react';
 import { Platform } from 'react-native';
 import { updateDraft,type Cart,type CartDrafts,type StoreCarts } from './cart';
 import { restoreCartCheckpoint,saveCartCheckpoint } from './cart-checkpoint';
+import {prepareBasketCartChange} from './basket-reminder-draft';
 
 const key='bthwani.customer.cart.v1';
 const keychain={keychainAccessible:SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY};
@@ -22,6 +23,7 @@ export function useCartDraftBook(){
  const current=useRef<CartDrafts>(empty());
  const [drafts,setDrafts]=useState(current.current);
  const [memoryOnly,setMemoryOnly]=useState(false);
+ const [reminderStorageBlocked,setReminderStorageBlocked]=useState(false);
  const replace=useCallback((next:CartDrafts)=>{current.current=next;setDrafts(next)},[]);
  const sync=useCallback((owner:string|undefined,admitted:boolean)=>{
   if(!admitted||current.current.owner===owner)return;
@@ -37,9 +39,11 @@ export function useCartDraftBook(){
  const edit=useCallback((owner:string|undefined,storeId:number,update:(cart:Cart)=>Cart,preserveOnBlocked=false)=>{
   const next=updateDraft(current.current,owner,storeId,update);
   if(current.current.owner!==owner)return false;
+  const undo=prepareBasketCartChange(owner,next.stores);
+  setReminderStorageBlocked(!undo);if(!undo)return false;
   if(preserveOnBlocked&&owner){
    const result=saveCartCheckpoint(slot,next,partition);
-   if(result==='blocked'){setMemoryOnly(true);return false}
+   if(result==='blocked'){undo();setMemoryOnly(true);return false}
    replace(next);setMemoryOnly(result!=='saved');return true;
   }
   replace(next);
@@ -54,10 +58,12 @@ export function useCartDraftBook(){
   const stores=update(current.current.stores);
   if(!stores)return false;
   const next={owner,stores};
+  const undo=prepareBasketCartChange(owner,stores);
+  setReminderStorageBlocked(!undo);if(!undo)return false;
   if(owner){
    const result=saveCartCheckpoint(slot,next,partition);
    setMemoryOnly(result!=='saved');
-   if(result==='blocked')return false;
+   if(result==='blocked'){undo();return false}
   }
   replace(next);return true;
  },[replace]);
@@ -66,7 +72,7 @@ export function useCartDraftBook(){
   replace(state);
   setMemoryOnly(saveCartCheckpoint(slot,state,partition)==='blocked');
  },[replace]);
- return {drafts,memoryOnly,sync,edit,editMany,forget};
+ return {drafts,memoryOnly,reminderStorageBlocked,sync,edit,editMany,forget};
 }
 
 export type CartDraftBook=ReturnType<typeof useCartDraftBook>;

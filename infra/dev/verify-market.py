@@ -99,6 +99,11 @@ def main():
               JOIN commerce.order_messages m ON m.id=v.message_id
               WHERE m.request_id IN ('00000000-0000-4000-8000-00000000d006','00000000-0000-4000-8000-00000000d007');""") != "2":
                 raise AssertionError("Synthetic inquiry visuals missing")
+            if sql("""SELECT count(*)=2 AND count(*) FILTER (WHERE state='pending')=1
+              AND count(*) FILTER (WHERE state='delivered' AND read_at IS NULL)=1
+              FROM notifications.basket_reminders WHERE customer_id=7101
+                AND request_id IN ('00000000-0000-4000-8000-00000000d008','00000000-0000-4000-8000-00000000d009');""") != "t":
+                raise AssertionError("Synthetic basket reminder scenarios missing")
             before = snapshot()
             balance = sql("""SELECT coalesce(sum(balance_minor),0) FROM finance.accounts
               WHERE owner_type='customer' AND owner_id=7101 AND account_kind='available';""")
@@ -133,8 +138,24 @@ def main():
               IF catalog.set_offer_complements('{merchant}',s,i,r,ARRAY[]::bigint[])<>r+1 THEN
                 RAISE EXCEPTION 'Complement removal failed'; END IF;
             END $$;""")
+            # Local edits and consent withdrawal must survive scenario replay.
+            customer = subjects["customer"]
+            sql(f"""DO $$ DECLARE pending bigint; delivered bigint; BEGIN
+              SELECT id INTO STRICT pending FROM notifications.basket_reminders
+                WHERE customer_id=7101 AND request_id='00000000-0000-4000-8000-00000000d009';
+              SELECT id INTO STRICT delivered FROM notifications.basket_reminders
+                WHERE customer_id=7101 AND request_id='00000000-0000-4000-8000-00000000d008';
+              IF notifications.cancel_basket_reminder('{customer}',pending)->>'state' IS DISTINCT FROM 'cancelled'
+                OR notifications.read_basket_reminder('{customer}',delivered)->>'read' IS DISTINCT FROM 'true'
+              THEN RAISE EXCEPTION 'Reminder scenario edit failed'; END IF;
+            END $$;""")
             sql(delivery)
             sql(market)
+            if sql("""SELECT count(*)=2 AND count(*) FILTER (WHERE state='cancelled')=1
+              AND count(*) FILTER (WHERE state='delivered' AND read_at IS NOT NULL)=1
+              FROM notifications.basket_reminders WHERE customer_id=7101
+                AND request_id IN ('00000000-0000-4000-8000-00000000d008','00000000-0000-4000-8000-00000000d009');""") != "t":
+                raise AssertionError("Market replay changed reminder consent or read state")
             if sql("""SELECT cardinality(i.complementary_items)=0 FROM catalog.store_items i
               JOIN merchants.store_drafts d ON d.store_id=i.store_id
               WHERE d.original_name='مخبز التجربة' ORDER BY i.id LIMIT 1;""") != "t":

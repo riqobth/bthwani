@@ -19,6 +19,10 @@ Ordinary restarts preserve data, user edits, revoked consent and completed opera
 The fresh daily market includes a measured offer and an active seven-day
 synthetic campaign in the bakery Store for the newest and discounted collections.
 The bakery Store inquiry includes a synthetic product photo and a recorded video reply.
+The Customer has one pending in-app basket reminder and one unread delivered
+reminder for a bakery offer. The delivered example uses a synthetic clock
+adjustment and the normal consent and reconciliation operations. Reminder
+history and cancellation remain editable during ordinary use.
 Reset the owned profile to recreate these initial attachments.
 An existing profile retains its edits and campaign dates. An explicit development
 profile reset recreates the example.

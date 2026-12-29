@@ -526,6 +526,26 @@ published media and eligible links. Content grants no authority to change
 catalogue, pricing, inventory or promotion rules. Keep private previews scoped
 to authorized reviewers and record publication decisions.
 
+### Basket reminder ownership
+
+Notifications owns the one-shot Customer basket reminder consent and its
+in-app receipt. The Customer reviews the current fixed-sale basket across
+Stores before opting in. The initial delivery time is 24 hours after server
+consent, with delivery on a subsequent authenticated foreground check.
+Catalogue rechecks current orderability, prices and purchase limits. A
+reminder creates no order, stock reservation, financial entry or external
+message. The stored snapshot contains only Store and Offer references and
+quantities. Opening the receipt fetches current offers and requires explicit
+confirmation before adding missing quantities to the local cart.
+
+The originating device durably records consent and cancellation intent.
+Other devices can read the consented snapshot without changing their carts.
+Cancellation and delivery serialize on the server. An offline edit or
+cancellation cannot reach the server until connectivity returns, so another
+device may deliver an already due reminder first. Read back the terminal
+result and preserve the receipt in that case. Retain scoped recovery intent
+until the server confirms the outcome. Never infer marketing consent.
+
 ### Account and communication boundaries
 
 Identity owns the provider-bound account and session scope. Browser writes

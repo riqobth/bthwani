@@ -1,5 +1,5 @@
 import {useEffect,useState,type Dispatch,type SetStateAction} from 'react';
-import type { CustomerOrderFilter, CustomerOrderPage,Session } from '@bthwani/api-client';
+import type { BasketReminderItem,CustomerOrderFilter, CustomerOrderPage,Session } from '@bthwani/api-client';
 import { parseIntegerInput, ServiceError, validCustomerOrderSearch } from '@bthwani/api-client';
 import Feather from '@expo/vector-icons/Feather';
 import { Banner, Body, Button, Card, EmptyState, Field, Row, SkeletonCard, Stack } from '@bthwani/ui/components';
@@ -16,6 +16,8 @@ import { CustomerOrder } from './CustomerOrder';
 import {CustomerCaptainTip} from '../finance/CustomerCaptainTip';
 import {useOrderActions} from './useOrderActions';
 import {OrderActionRecovery} from './OrderActionRecovery';
+import {BasketReminderHistory} from '../notifications/BasketReminderHistory';
+import {BasketReminderManage} from '../checkout/BasketReminderReview';
 
 const filters = [
  ['all', 'كل الطلبات', 'لا توجد طلبات بعد.'],
@@ -25,9 +27,10 @@ const filters = [
 export type OrderFilter = CustomerOrderFilter;
 type PageRead={key:string;client:Client;session:Session;result:CustomerOrderPage|'unavailable'};
 
-export function CustomerOrders({client,session,filter,onFilter,cursors,setCursors,onReceipt,send,busy,book,scope}:{
+export function CustomerOrders({client,session,filter,onFilter,cursors,setCursors,onReceipt,send,busy,book,scope,onReminderOpen}:{
  client:Client;session:Session;filter:OrderFilter;onFilter:(next:OrderFilter)=>void;
  cursors:number[];setCursors:Dispatch<SetStateAction<number[]>>;onReceipt:(id:number)=>void;send:Send;busy:boolean;book:CartDraftBook;scope:string;
+ onReminderOpen:(items:BasketReminderItem[],id:number)=>void;
 }){
  const actions=useOrderActions(client,session,scope);
  const [lookup,setLookup]=useState('');
@@ -82,6 +85,8 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
   <OrderActionRecovery actions={actions} busy={busy||actions.busy} onReceipt={onReceipt}/>
   <InquiryNotifications client={client} session={session} busy={busy} onOpen={storeId=>router.replace({pathname:'/store/[id]',params:{id:String(storeId),inquiry:'1',from:'inquiry-history'}})}/>
   <OrderNotifications client={client} session={session} busy={busy} onOpen={id=>router.replace({pathname:'/',params:{conversation:String(id)}})}/>
+  <BasketReminderManage client={client} session={session} scope={scope} busy={busy}/>
+  <BasketReminderHistory client={client} session={session} busy={busy} onOpen={onReminderOpen}/>
   <Card padding="md" gap="xs" testID="customer-order-lookup">
    <Field label="رقم الطلب" aria-label="رقم الطلب" keyboardType="numeric"
     returnKeyType="search" onSubmitEditing={()=>{if(!busy&&orderNumber!==null)onReceipt(orderNumber)}}

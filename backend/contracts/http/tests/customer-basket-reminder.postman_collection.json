@@ -1,0 +1,540 @@
+{
+  "info": {
+    "name": "BTHWANI Customer basket reminder",
+    "description": "Local synthetic Customer only. Creates and cancels one reminder and acknowledges a seeded delivered reminder. Requires no existing pending reminder. Run with --report-events=false.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for(const key of ['apiUrl','identityUrl']){",
+          "  if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get(key)||'')){",
+          "    pm.execution.skipRequest();throw new Error('Loopback origins required');",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Reject anonymous reminder read",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/basket-reminder",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401',()=>{pm.response.to.have.status(401)});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Start local Customer login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>{pm.response.to.have.status(200)});",
+              "if(pm.response.code===200)pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic Customer",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{customerIdentifier}}\",\"password\":\"{{customerPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>{pm.response.to.have.status(200)});",
+              "if(pm.response.code===200)pm.collectionVariables.set('customerToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Discover an open synthetic Store",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/public/stores",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Open Store available',()=>{pm.response.to.have.status(200);const s=pm.response.json().find(s=>s.acceptingOrders&&s.orderingHoursOpen!==false);pm.expect(s).to.be.an('object');pm.collectionVariables.set('storeId',s.id);});",
+              "pm.collectionVariables.set('requestId',pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Select current fixed offer",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/public/stores/{{storeId}}/items",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Offer available',()=>{pm.response.to.have.status(200);const o=pm.response.json().find(o=>Number.isSafeInteger(o.priceMinor)&&(o.purchaseLimit==null||o.purchaseLimit>=1));pm.expect(o).to.be.an('object');pm.collectionVariables.set('itemId',o.id);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Require no pre-existing pending reminder",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/basket-reminder",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('No pending reminder before test',()=>{pm.response.to.have.status(200);pm.expect(pm.response.json()).to.eql(null);});",
+              "if(pm.response.code!==200||pm.response.json()!==null)pm.execution.setNextRequest(null);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject absent consent",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/me/basket-reminder",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\":\"{{requestId}}\",\"consent\":false,\"items\":[{\"storeId\":{{storeId}},\"itemId\":{{itemId}},\"quantity\":1}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400',()=>{pm.response.to.have.status(400)});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create explicitly consented reminder",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/me/basket-reminder",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\":\"{{requestId}}\",\"consent\":true,\"items\":[{\"storeId\":{{storeId}},\"itemId\":{{itemId}},\"quantity\":1}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Created pending with consent',()=>{pm.response.to.have.status(200);const r=pm.response.json();pm.expect(r.state).to.eql('pending');pm.expect(r.requestId).to.eql(pm.variables.get('requestId'));pm.expect(r.read).to.eql(false);pm.collectionVariables.set('reminderId',r.id);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay same consent after unknown response",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/me/basket-reminder",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\":\"{{requestId}}\",\"consent\":true,\"items\":[{\"storeId\":{{storeId}},\"itemId\":{{itemId}},\"quantity\":1}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Same reminder',()=>{pm.response.to.have.status(200);const r=pm.response.json();pm.expect(r.id).to.eql(Number(pm.variables.get('reminderId')));pm.expect(r.state).to.eql('pending');});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject same request ID with changed basket",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/me/basket-reminder",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\":\"{{requestId}}\",\"consent\":true,\"items\":[{\"storeId\":{{storeId}},\"itemId\":{{itemId}},\"quantity\":2}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409',()=>{pm.response.to.have.status(409)});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read pending reminder",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/basket-reminder",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Pending readback and no-store',()=>{pm.response.to.have.status(200);pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');const r=pm.response.json();pm.expect(r.id).to.eql(Number(pm.variables.get('reminderId')));pm.expect(r.state).to.eql('pending');});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject changed basket reconciliation",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/me/basket-reminder/{{reminderId}}/reconcile",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"items\":[{\"storeId\":{{storeId}},\"itemId\":{{itemId}},\"quantity\":2}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409',()=>{pm.response.to.have.status(409)});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reconcile before due time",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/me/basket-reminder/{{reminderId}}/reconcile",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"items\":[{\"storeId\":{{storeId}},\"itemId\":{{itemId}},\"quantity\":1}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Still pending',()=>{pm.response.to.have.status(200);pm.expect(pm.response.json().state).to.eql('pending');});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancel test reminder",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/me/basket-reminder/{{reminderId}}/cancel",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Cancelled',()=>{pm.response.to.have.status(200);pm.expect(pm.response.json().state).to.eql('cancelled');});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay cancellation",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/me/basket-reminder/{{reminderId}}/cancel",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Still cancelled',()=>{pm.response.to.have.status(200);pm.expect(pm.response.json().state).to.eql('cancelled');});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify no pending reminder",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/basket-reminder",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('No pending reminder',()=>{pm.response.to.have.status(200);pm.expect(pm.response.json()).to.eql(null);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read delivered history",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/basket-reminder/history",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Delivered history scoped and bounded',()=>{pm.response.to.have.status(200);const p=pm.response.json();pm.expect(p.items.length).to.be.at.most(20);pm.expect(p.more).to.be.a('boolean');const r=p.items.find(x=>x.state==='delivered');pm.expect(r).to.be.an('object');pm.collectionVariables.set('deliveredId',r.id);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acknowledge delivered reminder",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/me/basket-reminder/{{deliveredId}}/read",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Delivered and read',()=>{pm.response.to.have.status(200);const r=pm.response.json();pm.expect(r.id).to.eql(Number(pm.variables.get('deliveredId')));pm.expect(r.state).to.eql('delivered');pm.expect(r.read).to.eql(true);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay acknowledgement",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/me/basket-reminder/{{deliveredId}}/read",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Still read',()=>{pm.response.to.have.status(200);pm.expect(pm.response.json().read).to.eql(true);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read history before delivered reminder",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/basket-reminder/history?before={{deliveredId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Exclusive cursor',()=>{pm.response.to.have.status(200);pm.expect(pm.response.json().items.every(r=>r.id<Number(pm.variables.get('deliveredId')))).to.eql(true);});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

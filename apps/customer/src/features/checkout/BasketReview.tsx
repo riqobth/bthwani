@@ -1,7 +1,7 @@
 import { formatMoney,ServiceError,type PublishedStore } from '@bthwani/api-client';
 import { Body,Button,Card,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui/components';
 import type { ProductClient as Client } from '@bthwani/api-client';
-import { useEffect,useState } from 'react';
+import { useEffect,useState,type ReactNode } from 'react';
 import {draftQuantity,type Cart,type StoreCarts} from '../cart/cart';
 import { basketPage,inspectBasket } from './basket-review';
 import type { ReviewOutcome } from './basket-review-flow';
@@ -59,8 +59,8 @@ function BasketStatus({id,cart,shop,busy,onOpen}:{id:number;cart:Cart;shop:Shop;
  </Card>;
 }
 
-export function BasketReview({carts,shop,busy,onOpen,onClose,closeLabel="العودة إلى المتاجر",outcomes,stores}:{
- carts:StoreCarts;shop:Shop;busy:boolean;onOpen:(id:number)=>void;onClose:()=>void;closeLabel?:string;outcomes:ReviewOutcome[];stores:PublishedStore[];
+export function BasketReview({carts,shop,busy,onOpen,onClose,closeLabel="العودة إلى المتاجر",outcomes,stores,reminder}:{
+ carts:StoreCarts;shop:Shop;busy:boolean;onOpen:(id:number)=>void;onClose:()=>void;closeLabel?:string;outcomes:ReviewOutcome[];stores:PublishedStore[];reminder?:ReactNode;
 }){
  const [requested,setRequested]=useState(0);
  const {page,pages,count,entries}=basketPage(carts,requested);
@@ -83,6 +83,7 @@ export function BasketReview({carts,shop,busy,onOpen,onClose,closeLabel="الع�
    <Body>صفحة {page+1} من {pages}</Body>
    <Button variant="ghost" disabled={page+1>=pages||busy} onPress={()=>setRequested(page+1)}>السلال التالية</Button>
   </Row>:null}
+  {reminder}
   <Button variant="ghost" disabled={busy} onPress={onClose}>{closeLabel}</Button>
  </Stack>;
 }

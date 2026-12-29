@@ -543,6 +543,50 @@ def main():
                 """, "inquiry_race") != "2|2":
                     raise RuntimeError(f"Concurrent {scope} visuals duplicated messages or lost content")
 
+            basket_fixture = (ROOT / "backend/internal/modules/notifications/testdata/basket_reminders_verify.sql").read_text()
+            sql(basket_fixture, "refund_check")
+            # Isolate committed fixture setup and race independent transactions.
+            sql("CREATE DATABASE basket_reminder_race TEMPLATE refund_check;")
+            sql(basket_fixture.split("DO $test$", 1)[0] + "COMMIT;", "basket_reminder_race")
+            basket_subject = "'00000000-0000-4000-8000-000000998501'"
+            basket_key = "'00000000-0000-4000-8000-000000998511'"
+            basket_items = """'[{"storeId":998502,"itemId":998508,"quantity":2}]'::jsonb"""
+
+            def compete_basket(statements):
+                gate = Barrier(len(statements))
+
+                def execute(statement):
+                    gate.wait(timeout=15)
+                    return sql("SET ROLE scope_runtime; SELECT " + statement + "::text;", "basket_reminder_race")
+
+                with ThreadPoolExecutor(max_workers=len(statements)) as pool:
+                    return list(pool.map(execute, statements))
+
+            create = f"notifications.set_basket_reminder({basket_subject},{basket_key},true,{basket_items})"
+            replays = [json.loads(r) for r in compete_basket([create] * 8)]
+            reminder = replays[0]["id"]
+            if any(r != replays[0] for r in replays) or sql(
+                "SELECT count(*) FROM notifications.basket_reminders WHERE customer_id=998501 AND state='pending';",
+                "basket_reminder_race"
+            ) != "1":
+                raise RuntimeError("Concurrent basket reminder creation did not replay")
+            other = f"notifications.set_basket_reminder({basket_subject},gen_random_uuid(),true,{basket_items})"
+            if any(r != "409" for r in compete_basket([other] * 8)):
+                raise RuntimeError("Concurrent basket reminder accepted a second pending consent")
+            sql(f"UPDATE notifications.basket_reminders SET created_at=created_at-interval '2 days',"
+                f"due_at=due_at-interval '2 days' WHERE id={reminder};", "basket_reminder_race")
+            cancel = f"notifications.cancel_basket_reminder({basket_subject},{reminder})"
+            reconcile = f"notifications.reconcile_basket_reminder({basket_subject},{reminder},{basket_items})"
+            terminal = [json.loads(r) for r in compete_basket([cancel, reconcile] * 4)]
+            if (len({r["state"] for r in terminal}) != 1 or terminal[0]["state"] not in ("cancelled", "delivered")
+                    or sql(f"SELECT count(*) FROM notifications.basket_reminders WHERE id={reminder} "
+                           "AND state IN ('cancelled','delivered');", "basket_reminder_race") != "1"):
+                raise RuntimeError("Concurrent basket reminder cancellation and delivery diverged")
+            new_keys = compete_basket([other] * 8)
+            if new_keys.count("409") != 7 or sum(r.startswith("{") for r in new_keys) != 1:
+                raise RuntimeError("Concurrent distinct basket reminder consents did not enforce one pending")
+            sql("DROP DATABASE basket_reminder_race;")
+
             sql("CREATE DATABASE business_links_race TEMPLATE refund_check;")
             try:
                 fixture = (ROOT / "backend/internal/modules/merchants/testdata/store_business_links_verify.sql").read_text()

@@ -93,6 +93,9 @@ export type { AccountSession, AccountSessionPage } from "./domains/identity/iden
 import {storeOfferMarketingOperations} from "./domains/notifications/store-offer-marketing";
 export type {StoreOfferFollow,FollowedOfferStore,StoreOfferMessage,StoreOfferInboxPage} from "./domains/notifications/store-offer-marketing";
 import {reorderNotificationOperations} from './domains/inventory/reorder-alerts';
+import {basketReminderOperations} from './domains/notifications/basket-reminders';
+export {canonicalBasketItems} from './domains/notifications/basket-reminders';
+export type {BasketReminder,BasketReminderItem} from './domains/notifications/basket-reminders';
 import {offerAlertOperations} from "./domains/notifications/offer-alerts";
 export type {OfferAlert,OfferPriceAlert,CustomerNotificationPreferences} from "./domains/notifications/offer-alerts";
 import { pushDeviceOperations } from "./domains/notifications/push-devices";
@@ -184,6 +187,7 @@ export function productClient(
     ...mobilityOperations(context),
     ...pushDeviceOperations(context),
     ...offerAlertOperations(context),
+    ...basketReminderOperations(context),
     ...reorderNotificationOperations(context),
     ...storeOfferMarketingOperations(context),
     ...liveLocationOperations(context),

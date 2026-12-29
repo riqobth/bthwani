@@ -21,6 +21,7 @@ import {addSharedList} from '../cart/shared-list-cart';
 import type { CustomerPage } from '../home/CustomerNavigation';
 import {serviceCities,type BrowsingLocation} from '../home/browsing-location';
 import { BasketReview } from '../checkout/BasketReview';
+import { BasketReminderReview } from '../checkout/BasketReminderReview';
 import { closeAndReadCheckout } from '../checkout/close-checkout';
 import type { BasketReviewFlow } from '../checkout/basket-review-flow';
 import { openOrderReceipt } from '../orders/CustomerOrderReceipt';
@@ -122,7 +123,7 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
  const detail=displayed&&typeof displayed==='object'&&!Array.isArray(displayed)?displayed:undefined;
  const unavailable=data==='not-found';
  const error=data===null||unavailable;
- const {drafts,memoryOnly,sync,edit,editMany}=draftBook;
+ const {drafts,memoryOnly,reminderStorageBlocked,sync,edit,editMany}=draftBook;
  const draftReady=canEditDraft&&drafts.owner===owner;
  const storesForScope=visibleDrafts(drafts,owner,draftReady);
  const storeId=detail?.store.id;
@@ -392,7 +393,7 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
    <BasketReview carts={storesForScope} shop={api.shop} busy={busy} onOpen={id=>{
      setReviewFlow(undefined);router.push({pathname:'/store/[id]',params:{id:String(id),from:'saved-carts'}});
     }}
-    onClose={()=>router.replace(from==='orders'?{pathname:'/',params:{orders:'1'}}:'/')} closeLabel={from==='orders'?'العودة إلى طلباتي':undefined} outcomes={[]} stores={stores??[]}/>:
+    onClose={()=>router.replace(from==='orders'?{pathname:'/',params:{orders:'1'}}:'/')} closeLabel={from==='orders'?'العودة إلى طلباتي':undefined} outcomes={[]} stores={stores??[]} reminder={scope&&session&&draftReady?<BasketReminderReview key={scope} client={api} session={session} scope={scope} carts={storesForScope} busy={busy}/>:undefined}/>:
    <Stack background="surface" radius="card" padding="lg" gap="sm">
     <Body color="muted">سلتك فارغة حالياً.</Body>
     <Button variant="primary" onPress={()=>router.replace('/')}>تصفح المتاجر</Button>
@@ -452,7 +453,7 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
   </Stack>:null}
   <BasketReview key={currentReview.owner} carts={storesForScope}
    shop={api.shop} busy={busy} onOpen={continueReview} onClose={()=>setReviewFlow(undefined)}
-   outcomes={currentReview.outcomes} stores={stores??[]}/>
+   outcomes={currentReview.outcomes} stores={stores??[]} reminder={scope&&session&&draftReady?<BasketReminderReview key={scope} client={api} session={session} scope={scope} carts={storesForScope} busy={busy}/>:undefined}/>
  </Stack>;
 
 
@@ -460,6 +461,7 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
   {shop!==undefined?<StoreMetadata store={data&&typeof data==='object'&&!Array.isArray(data)?data.store:undefined}/>:null}
   {shop===undefined?receiptLink:null}
   {memoryOnly&&owner?<Body role="status" color="warning">حفظ السلة غير متاح. تبقى التعديلات الحالية في هذه الجلسة فقط.</Body>:null}
+  {reminderStorageBlocked&&owner?<Body role="alert" color="warning">تعذّر حفظ حالة تذكير السلة بأمان. أعد المحاولة بعد إتاحة التخزين المحلي.</Body>:null}
   {shop!==undefined&&(!detail||String(detail.store.id)!==shop)?<Row gap="sm" flexWrap="wrap">
    <Button variant="ghost" disabled={busy} onPress={returnToDiscovery}>{storeBackLabel}</Button>
    <Button variant="ghost" disabled={busy||loading} onPress={()=>setRefresh(n=>n+1)}>
