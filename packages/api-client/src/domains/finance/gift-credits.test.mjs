@@ -1,0 +1,227 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if ((specifier.startsWith('./') || specifier.startsWith('../')) && !/\.(ts|mjs|js)$/.test(specifier)) {
+      return nextResolve(specifier + '.ts', context);
+    }
+    return nextResolve(specifier, context);
+  },
+});
+
+const { giftCreditOperations } = await import('./gift-credits.ts');
+
+const reqKey = '11111111-1111-4111-8111-111111111111';
+const verifyKey = '22222222-2222-4222-8222-222222222222';
+const redeemKey = '33333333-3333-4333-8333-333333333333';
+const cancelKey = '44444444-4444-4444-8444-444444444444';
+
+const baseCredit = {
+  id: 12,
+  requestId: reqKey,
+  payerPersonId: 7101,
+  recipientPersonId: null,
+  recipientVerified: false,
+  amountMinor: 50000,
+  remainingMinor: 50000,
+  discountMinor: 0,
+  currency: 'YER',
+  noAutoExpiry: true,
+  eligibleStoreIds: [1],
+  payerDebited: false,
+  state: 'pending_recipient_verification',
+  revision: 1,
+  createdAt: '2026-12-30T10:00:00Z',
+  updatedAt: '2026-12-30T10:00:00Z',
+};
+
+const activeCredit = {
+  ...baseCredit,
+  recipientPersonId: 7103,
+  recipientVerified: true,
+  payerDebited: true,
+  state: 'active',
+  revision: 2,
+};
+
+function fixture(data, status = 200) {
+  const calls = [];
+  const request = async (...args) => {
+    calls.push(args);
+    return { data, response: { ok: status >= 200 && status < 300, status } };
+  };
+  return {
+    calls,
+    ops: giftCreditOperations({
+      api: { GET: request, POST: request },
+      writeHeaders: () => ({}),
+      bounded: (fn) => fn(undefined),
+    }),
+  };
+}
+
+test('issues pending and active gift credits and supports idempotent requestId', async () => {
+  const f = fixture(baseCredit, 201);
+  const input = {
+    requestId: reqKey,
+    amountMinor: 50000,
+    discountMinor: 0,
+    currency: 'YER',
+    eligibleStoreIds: [1],
+  };
+  const first = await f.ops.issueGiftCredit({}, input);
+  const replay = await f.ops.issueGiftCredit({}, input);
+  assert.deepEqual(first, baseCredit);
+  assert.deepEqual(replay, baseCredit);
+  assert.equal(f.calls[0][0], '/finance/gift-credits');
+  assert.equal(f.calls[0][1].body.requestId, reqKey);
+  assert.equal(f.calls[1][1].body.requestId, reqKey);
+
+  const activeFixture = fixture(activeCredit, 201);
+  assert.deepEqual(
+    await activeFixture.ops.issueGiftCredit({}, {
+      ...input,
+      recipientPersonId: 7103,
+      recipientVerified: true,
+    }),
+    activeCredit,
+  );
+});
+
+test('rejects discountMinor > 0 and invalid issue inputs', async () => {
+  const valid = { requestId: reqKey, amountMinor: 1000, currency: 'YER' };
+  for (const patch of [
+    { discountMinor: 1 },
+    { discountMinor: 500 },
+    { discountMinor: -1 },
+    { amountMinor: 0 },
+    { amountMinor: -10 },
+    { amountMinor: 1.5 },
+    { requestId: '00000000-0000-0000-0000-000000000000' },
+    { requestId: '11111111-1111-4111-8111-ABCDEFABCDEF' },
+    { currency: 'yer' },
+    { eligibleStoreIds: [] },
+    { eligibleStoreIds: [0] },
+    { recipientPersonId: 0 },
+  ]) {
+    await assert.rejects(fixture(baseCredit, 201).ops.issueGiftCredit({}, { ...valid, ...patch }), {
+      status: 400,
+    });
+  }
+});
+
+test('reads gift credit with events and rejects invalid IDs', async () => {
+  const withEvents = {
+    ...baseCredit,
+    events: [
+      {
+        id: 1,
+        requestId: reqKey,
+        eventKind: 'issued_pending',
+        actorPersonId: 7101,
+        amountMinor: 50000,
+        remainingAfterMinor: 50000,
+        storeId: null,
+        orderId: null,
+        reason: null,
+        createdAt: '2026-12-30T10:00:00Z',
+      },
+    ],
+  };
+  const f = fixture(withEvents);
+  assert.deepEqual(await f.ops.readGiftCredit({}, 12), withEvents);
+  assert.equal(f.calls[0][0], '/finance/gift-credits/{id}');
+
+  for (const badId of [0, -5, 1.2, Number.NaN]) {
+    await assert.rejects(fixture(withEvents).ops.readGiftCredit({}, badId), { status: 400 });
+  }
+});
+
+test('verifies recipient, redeems partially, and cancels unused or partially-used', async () => {
+  const vf = fixture(activeCredit);
+  assert.deepEqual(
+    await vf.ops.verifyGiftCreditRecipient({}, 12, {
+      requestId: verifyKey,
+      recipientPersonId: 7103,
+    }),
+    activeCredit,
+  );
+  await assert.rejects(
+    fixture(baseCredit).ops.verifyGiftCreditRecipient({}, 12, {
+      requestId: verifyKey,
+      recipientPersonId: 7103,
+    }),
+    { status: 503 },
+  );
+
+  const partial = { ...activeCredit, remainingMinor: 20000, state: 'partially_redeemed', revision: 3 };
+  const rf = fixture(partial);
+  assert.deepEqual(
+    await rf.ops.redeemGiftCredit({}, 12, {
+      requestId: redeemKey,
+      amountMinor: 30000,
+      storeId: 1,
+      orderId: 55,
+    }),
+    partial,
+  );
+  await assert.rejects(
+    rf.ops.redeemGiftCredit({}, 12, { requestId: redeemKey, amountMinor: 0 }),
+    { status: 400 },
+  );
+  await assert.rejects(
+    rf.ops.redeemGiftCredit({}, 12, { requestId: redeemKey, amountMinor: 100, storeId: 0 }),
+    { status: 400 },
+  );
+
+  const cancelled = { ...activeCredit, remainingMinor: 0, payerDebited: false, state: 'cancelled', revision: 3 };
+  assert.deepEqual(
+    await fixture(cancelled).ops.cancelGiftCredit({}, 12, {
+      requestId: cancelKey,
+      reason: 'إلغاء قبل الاستخدام',
+    }),
+    cancelled,
+  );
+
+  const review = { ...partial, state: 'exceptional_review', revision: 4 };
+  assert.deepEqual(
+    await fixture(review).ops.cancelGiftCredit({}, 12, {
+      requestId: cancelKey,
+      reason: 'مراجعة المتبقي',
+    }),
+    review,
+  );
+
+  await assert.rejects(
+    fixture(activeCredit).ops.cancelGiftCredit({}, 12, { requestId: cancelKey }),
+    { status: 503 },
+  );
+  await assert.rejects(
+    fixture(cancelled).ops.cancelGiftCredit({}, 12, { requestId: cancelKey, reason: 'bad\u0000text' }),
+    { status: 400 },
+  );
+  await assert.rejects(
+    fixture({}, 403).ops.cancelGiftCredit({}, 12, { requestId: cancelKey }),
+    { status: 403 },
+  );
+});
+
+test('rejects malformed gift credit responses', async () => {
+  for (const patch of [
+    { id: 99 },
+    { discountMinor: 100 },
+    { noAutoExpiry: false },
+    { remainingMinor: 60000 },
+    { currency: 'yer' },
+    { state: 'expired' },
+    { revision: 0 },
+    { eligibleStoreIds: [] },
+    { events: [{ id: 0 }] },
+  ]) {
+    await assert.rejects(fixture({ ...baseCredit, ...patch }).ops.readGiftCredit({}, 12), {
+      status: 503,
+    });
+  }
+});

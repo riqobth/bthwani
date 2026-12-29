@@ -101,10 +101,6 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 		return err
 	}
 	a.Developer.RegisterRoutes(mux)
-	a.Identity.RegisterSupportTempAccessRoutes(mux)
-	a.Finance.RegisterGiftCreditRoutes(mux, nil)
-	a.Promotions.RegisterLoyaltyRoutes(mux)
-	a.Fulfillment.RegisterExternalDeliveryRoutes(mux)
 	// OpenAPI owns product routing. More specific browser and web routes take
 	// precedence, and unknown product paths are rejected by the generated mux.
 	mux.Handle("/", product)

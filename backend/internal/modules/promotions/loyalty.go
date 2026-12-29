@@ -325,6 +325,15 @@ func (p *Promotions) RegisterLoyaltyRoutes(mux *http.ServeMux) {
 	NewLoyaltyHandler(store, p.requireLinkedSubject, p.requireOperator).RegisterRoutes(mux)
 }
 
+// LoyaltyHandler returns the wired handler for OpenAPI ServerInterface delegation.
+func (p *Promotions) LoyaltyHandler() *LoyaltyHandler {
+	var store LoyaltyStore
+	if p.queries != nil {
+		store = sqlLoyaltyStore{queries: p.queries}
+	}
+	return NewLoyaltyHandler(store, p.requireLinkedSubject, p.requireOperator)
+}
+
 func (h *LoyaltyHandler) RegisterRoutes(mux *http.ServeMux) {
 	if h == nil || mux == nil {
 		return

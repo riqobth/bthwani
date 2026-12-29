@@ -156,6 +156,15 @@ func (s sqlGiftCreditStore) ReadGiftCredit(ctx context.Context, p ReadGiftCredit
 	})
 }
 
+// GiftCreditHandler returns the wired handler for OpenAPI ServerInterface delegation.
+func (f *Finance) GiftCreditHandler() *GiftCreditHandler {
+	var store GiftCreditStore
+	if f.queries != nil {
+		store = sqlGiftCreditStore{queries: f.queries}
+	}
+	return NewGiftCreditHandler(store, f.requireLinkedSubject)
+}
+
 // RegisterGiftCreditRoutes mounts the five gift-credit HTTP routes on mux.
 func (f *Finance) RegisterGiftCreditRoutes(mux *http.ServeMux, store GiftCreditStore) {
 	if store == nil && f.queries != nil {

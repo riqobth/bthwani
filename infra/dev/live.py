@@ -538,6 +538,14 @@ def ensure_shared(selected_roles):
         execute_seed_sql(Path("infra/dev/demo/order-safety.sql").read_text())
     if args.reschedule_demo:
         execute_seed_sql(Path("infra/dev/demo/delivery-reschedule.sql").read_text())
+    if args.gift_credits_demo:
+        execute_seed_sql(Path("infra/dev/demo/gift-credits.sql").read_text())
+    if args.loyalty_budget_demo:
+        execute_seed_sql(Path("infra/dev/demo/loyalty-budget.sql").read_text())
+    if args.external_delivery_demo:
+        execute_seed_sql(Path("infra/dev/demo/external-delivery.sql").read_text())
+    if args.support_temp_access_demo:
+        execute_seed_sql(Path("infra/dev/demo/support-temp-access.sql").read_text())
     if args.developer_demo:
         key_path = state / "developer-webhook-key"
         if not key_path.exists():
@@ -738,6 +746,10 @@ parser.add_argument("--store-ownership-demo", action="store_true", help="Prepare
 parser.add_argument("--cod-discrepancy-demo", action="store_true", help="Prepare two delivered synthetic cash orders for Captain collection")
 parser.add_argument("--merchant-agreement-demo", action="store_true", help="Prepare a synthetic Store agreement awaiting owner consent")
 parser.add_argument("--reschedule-demo", action="store_true", help="Prepare an assigned synthetic delivery for rescheduling")
+parser.add_argument("--gift-credits-demo", action="store_true", help="Prepare a synthetic gift credit scenario")
+parser.add_argument("--loyalty-budget-demo", action="store_true", help="Prepare synthetic loyalty points and campaign budget pool")
+parser.add_argument("--external-delivery-demo", action="store_true", help="Prepare a synthetic external delivery quote for the demo store")
+parser.add_argument("--support-temp-access-demo", action="store_true", help="Prepare a synthetic temporary read-only support access grant")
 parser.add_argument("--developer-demo", action="store_true", help="Prepare scoped synthetic Store integration administration")
 parser.add_argument("--custody-return-demo", action="store_true", help="Prepare a held synthetic delivery in Captain custody")
 parser.add_argument("--order-safety-demo", action="store_true", help="Prepare a held synthetic market order for Support review")
@@ -795,6 +807,8 @@ if args.developer_demo and (args.action != "up" or args.no_market):
     parser.error("--developer-demo requires up with the synthetic market")
 if args.reschedule_demo and (args.action != "up" or args.no_market):
     parser.error("--reschedule-demo requires up with the synthetic market")
+if (args.gift_credits_demo or args.loyalty_budget_demo or args.external_delivery_demo or args.support_temp_access_demo) and (args.action != "up" or args.no_market):
+    parser.error("synthetic domain demo flags require up with the synthetic market")
 if args.custody_return_demo and args.action != "up":
     parser.error("--custody-return-demo requires up")
 if args.custody_return_demo and args.no_market:
@@ -822,7 +836,7 @@ if args.action == "up":
                 parser.error("select merchant, customer, captain, operator or all")
 os.umask(0o077)
 profile = args.profile if args.profile is not None else "development"
-market_enabled = args.market or args.developer_demo or args.store_ownership_demo or args.merchant_agreement_demo or args.custody_return_demo or args.reschedule_demo or args.cod_discrepancy_demo or args.delivery_tracking_demo or args.lot_expiry_demo or args.unsafe_lot_demo or args.stock_advice_demo or args.private_image_demo or args.offer_alert_demo or args.comparison_demo or args.bilingual_demo or args.import_demo or args.readiness_demo or args.location_review_demo or args.store_search_demo or args.staff_policy_demo or (profile == "development" and not args.no_market)
+market_enabled = args.market or args.developer_demo or args.store_ownership_demo or args.merchant_agreement_demo or args.custody_return_demo or args.reschedule_demo or args.gift_credits_demo or args.loyalty_budget_demo or args.external_delivery_demo or args.support_temp_access_demo or args.cod_discrepancy_demo or args.delivery_tracking_demo or args.lot_expiry_demo or args.unsafe_lot_demo or args.stock_advice_demo or args.private_image_demo or args.offer_alert_demo or args.comparison_demo or args.bilingual_demo or args.import_demo or args.readiness_demo or args.location_review_demo or args.store_search_demo or args.staff_policy_demo or (profile == "development" and not args.no_market)
 if not re.fullmatch(r"[a-z][a-z0-9-]{0,23}", profile):
     parser.error("invalid local profile name")
 state = base_state if profile == "default" else base_state.with_name(base_state.name + "-" + profile)

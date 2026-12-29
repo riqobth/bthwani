@@ -10,6 +10,7 @@ import {
 } from "@bthwani/api-client";
 import { OperatorIcon } from "../../ui/OperatorIcon";
 import { useOperatorScopedAccess } from "../session/useOperatorScopedAccess";
+import { LoyaltyBudgetPanel } from "./LoyaltyBudgetPanel";
 
 type Props = {
   client: ReturnType<typeof productClient>;
@@ -118,6 +119,7 @@ export function PromotionsPanel({
   ];
 
   return (
+    <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
     <Card
       title="كوبونات المتاجر المفعّلة بتمويل التاجر"
       extra={
@@ -159,5 +161,12 @@ export function PromotionsPanel({
         />:null}
       </Space>
     </Card>
+    <LoyaltyBudgetPanel
+      client={client}
+      session={session}
+      onUnauthorized={onUnauthorized}
+      onForbidden={onForbidden}
+    />
+    </Space>
   );
 }

@@ -106,6 +106,15 @@ physical deletion of historical media. Do not assume that inquiry or order
 photos, videos or audio support individual deletion. Apply the relevant
 access and retention rules to those records.
 
+## Additional domain scenarios
+
+The following explicit synthetic scenario files extend the daily market without overwriting edits on replay:
+
+- `infra/dev/demo/gift-credits.sql` (`--gift-credits-demo`): seeds a synthetic gift credit (`250000 YER`, `pending_recipient_verification`) for `person_id=7101` referencing `مخبز التجربة`.
+- `infra/dev/demo/loyalty-budget.sql` (`--loyalty-budget-demo`): seeds a platform loyalty balance (`250` integer points) for `person_id=7101` and a funded campaign budget pool (`demo-seasonal-2026`, `100000 YER`).
+- `infra/dev/demo/external-delivery.sql` (`--external-delivery-demo`): seeds an external delivery fee quote for `مخبز التجربة` owned by `person_id=1` with zero external goods value stored.
+- `infra/dev/demo/support-temp-access.sql` (`--support-temp-access-demo`): seeds an active temporary read-only support access grant issued by `person_id=5` targeting `person_id=7101` (`account` scope, 7200s TTL).
+
 ## Schema changes and reset
 
 Synthetic data may be deleted and recreated without owner approval in the confirmed disposable local profile. Update affected scenarios alongside domain or schema changes. A compatible migration may retain local data. An incompatible applied history requires a scoped reset and recreation under the [migration policy](DEVELOPMENT.md#development-and-test-data). Do not retain obsolete schemas or compatibility paths solely for synthetic records.

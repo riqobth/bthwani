@@ -26,6 +26,14 @@ import {orderItemRemovalOperations} from "./domains/commerce/order-item-removal"
 export type {OrderItemRemoval,ProposeOrderItemRemovalInput,DecideOrderItemRemovalInput} from "./domains/commerce/order-item-removal";
 import {orderDeliveryRescheduleOperations} from "./domains/commerce/order-delivery-reschedule";
 export type {OrderDeliveryReschedule,ProposeOrderDeliveryRescheduleInput,CoordinateOrderDeliveryRescheduleInput,DecideOrderDeliveryRescheduleInput} from "./domains/commerce/order-delivery-reschedule";
+import {giftCreditOperations} from "./domains/finance/gift-credits";
+export type {GiftCredit,GiftCreditEvent,GiftCreditState,IssueGiftCreditInput,VerifyGiftCreditRecipientInput,RedeemGiftCreditInput,CancelGiftCreditInput} from "./domains/finance/gift-credits";
+import {loyaltyOperations} from "./domains/promotions/loyalty";
+export type {LoyaltyProgramScope,FundingParty,LoyaltyAccount,LoyaltyEntry,LoyaltyMutationResult,CampaignBudgetPool,CampaignBudgetReservation,CampaignBudgetResult,EarnLoyaltyPointsInput,RedeemLoyaltyPointsInput,ReverseLoyaltyPointsInput,ReserveCampaignBudgetInput,ReleaseCampaignBudgetInput} from "./domains/promotions/loyalty";
+import {externalDeliveryOperations} from "./domains/fulfillment/external-delivery";
+export type {ExternalDelivery,QuoteExternalDeliveryInput,ConfirmExternalDeliveryInput,CancelExternalDeliveryInput} from "./domains/fulfillment/external-delivery";
+import {supportTempAccessOperations} from "./domains/identity/support-temp-access";
+export type {SupportTempAccessScopeKind,SupportTempAccessGrant,GrantSupportTempAccessInput,RevokeSupportTempAccessInput} from "./domains/identity/support-temp-access";
 import {orderCancellationOperations} from "./domains/commerce/order-cancellation";
 export type {CancellationPolicy,PublishCancellationPolicyInput,OrderCancellationPreview} from "./domains/commerce/order-cancellation";
 import {orderAttentionOperations} from "./domains/commerce/order-attention";
@@ -243,6 +251,10 @@ export function productClient(
     ...orderCancellationOperations(context),
     ...orderItemRemovalOperations(context),
     ...orderDeliveryRescheduleOperations(context),
+    ...giftCreditOperations(context),
+    ...loyaltyOperations(context),
+    ...externalDeliveryOperations(context),
+    ...supportTempAccessOperations(context),
     ...shoppingOperations(context),
     ...shoppingGroupOperations(context),
     ...gtinOperations(context),

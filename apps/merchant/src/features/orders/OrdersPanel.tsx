@@ -11,6 +11,7 @@ import type {CaptainDispatchIntent} from './dispatch-recovery';
 import {BthwaniCaptainPicker} from './BthwaniCaptainPicker';
 import {OrderExportPanel} from './OrderExportPanel';
 import {DraftOrdersPanel} from './DraftOrdersPanel';
+import {ExternalDeliveryPanel} from './ExternalDeliveryPanel';
 import {OrderStockReview} from './OrderStockReview';
 import {merchantOrderGuidance} from './order-priority';
 import {StoreOrderAttentionPanel} from './StoreOrderAttentionPanel';
@@ -27,6 +28,9 @@ type Props = {
  client:Client;
  session:Session;
  storeId:number;
+ storeName?:string;
+ storeCity?:string;
+ storeAddress?:string;
  orders: Order[] | null;
  filter:OrderPageFilter;
  lookup:number|null;
@@ -66,7 +70,7 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
  delivered: 'أكّد العميل استلام الطلب'
 };
 
-export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onLookup, onCloseLookup, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, attentionRevision, attentionActive, onDispatchCaptain, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
+export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAddress,orders, filter, lookup, onLookup, onCloseLookup, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, attentionRevision, attentionActive, onDispatchCaptain, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
  const theme=useDesignTheme();
  const filters=[['all','كل طلبات المتجر'],['active','طلبات قيد التنفيذ'],['pending','بانتظار القبول'],['past','طلبات المتجر السابقة'],['follow_up','تحتاج متابعة']] as const;
  const [lookupText,setLookupText]=useState('');
@@ -263,6 +267,7 @@ export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onL
    </Row>:null}
    <OrderExportPanel client={client} session={session} storeId={storeId} busy={busy}/>
    <DraftOrdersPanel client={client} session={session} storeId={storeId} disabled={busy}/>
+   <ExternalDeliveryPanel client={client} session={session} storeId={storeId} storeName={storeName ?? ''} storeCity={storeCity} storeAddress={storeAddress}/>
   </Stack>
  );
 }

@@ -78,6 +78,11 @@ func NewSupportTempAccessHandler(store SupportTempAccessStore, requireSubject fu
 	return &SupportTempAccessHandler{store: store, requireSubject: requireSubject}
 }
 
+// SupportTempAccessHandler returns the wired handler for OpenAPI ServerInterface delegation.
+func (i *Identity) SupportTempAccessHandler() *SupportTempAccessHandler {
+	return NewSupportTempAccessHandler(sqlSupportTempAccessStore{queries: i.queries}, i.RequireLinkedSubject)
+}
+
 func (i *Identity) RegisterSupportTempAccessRoutes(mux *http.ServeMux) {
 	h := NewSupportTempAccessHandler(sqlSupportTempAccessStore{queries: i.queries}, i.RequireLinkedSubject)
 	h.RegisterRoutes(mux)

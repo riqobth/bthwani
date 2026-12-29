@@ -163,6 +163,15 @@ func (s sqlExternalDeliveryStore) CancelExternalDelivery(ctx context.Context, su
 	})
 }
 
+// ExternalDeliveryHandler returns the wired handler for OpenAPI ServerInterface delegation.
+func (f *Fulfillment) ExternalDeliveryHandler() *ExternalDeliveryHandler {
+	var store ExternalDeliveryStore
+	if f.queries != nil {
+		store = sqlExternalDeliveryStore{queries: f.queries}
+	}
+	return NewExternalDeliveryHandler(store, f.linkedSubject, f.ownsStore)
+}
+
 // RegisterExternalDeliveryRoutes mounts the Store external delivery routes on mux.
 func (f *Fulfillment) RegisterExternalDeliveryRoutes(mux *http.ServeMux) {
 	var store ExternalDeliveryStore

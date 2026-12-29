@@ -11,6 +11,7 @@ import {ResponsibilityPanel} from './ResponsibilityPanel';
 import {ResponsibilityQueue} from './ResponsibilityQueue';
 import {OrderAttentionQueue} from './OrderAttentionQueue';
 import {CaptainAppealsPanel} from './CaptainAppealsPanel';
+import {SupportTempAccessPanel} from './SupportTempAccessPanel';
 import {matchesSearch} from '@bthwani/ui/shared/search-text';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
@@ -180,6 +181,6 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
     <Button disabled={busy} onClick={()=>select(c.id)}>عرض التفاصيل</Button>
    </div>)}
   </div>:<Typography.Text type="secondary">{query.trim()?'لا توجد حالات مطابقة في هذه الصفحة.':'لا توجد حالات دعم ضمن هذا التصنيف.'}</Typography.Text>:!error?'جارٍ التحميل…':null}</>}
- </Space></Card></Space>;
+ </Space></Card><SupportTempAccessPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/></Space>;
 }
 import {CodDiscrepanciesPanel} from '../finance/CodDiscrepanciesPanel';
