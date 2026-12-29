@@ -1,5 +1,6 @@
 import {formatMoney, type Offer, type productClient, type RelatedPublicStore, type Session} from '@bthwani/api-client';
 import {Banner, Body, Button, Card, SectionTitle, Stack} from '@bthwani/ui/components';
+import {offerDisplayTitle} from '@bthwani/ui/offer-card';
 import {useEffect, useState} from 'react';
 import {AppState, Platform} from 'react-native';
 import {NearbyLocationPicker} from '../locations/NearbyLocationPicker';
@@ -104,7 +105,7 @@ export function RelatedStoresPanel({api,session,scope,storeId,origin,onOrigin,on
       <Body role="alert" color="warning">تعذر تحميل أسعار المتجر.</Body>
       <Button variant="secondary" onPress={()=>setPreviewAttempt(n=>n+1)}>إعادة تحميل الأسعار</Button>
      </Stack>:currentPreview.offers.length===0?<Body color="muted">لا توجد عروض منشورة حاليًا.</Body>:
-      currentPreview.offers.map(offer=><Body key={offer.id}>{offer.title} · {offer.unit} · {formatMoney(offer.priceMinor,offer.currency)}</Body>)}
+      currentPreview.offers.map(offer=><Body key={offer.id}>{offerDisplayTitle(offer)} · {offer.unit} · {formatMoney(offer.priceMinor,offer.currency)}</Body>)}
     {nearestId!==storeId?<Button variant="secondary" onPress={()=>onOpen(nearestId)}>عرض جميع عروض المتجر المقترح</Button>:null}
    </Stack>:null}
    {point&&!nearest?<Body color="muted">تعذر تأكيد أهلية متجر لهذا الموقع. اختر عنوانًا محفوظًا للتحقق من منطقة التوصيل.</Body>:null}
