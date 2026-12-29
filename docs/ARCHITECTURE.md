@@ -1089,3 +1089,16 @@ Offers retain their measurement basis. Stock quantities and private inventory
 fields are excluded. Marketplace selection holds up to three Offer identities
 and refreshes the projection before displaying their comparison. Comparison
 does not reserve stock or change a basket.
+
+### Bilingual product content
+
+The catalogue product owns its primary title, optional English name and Arabic
+and English descriptions. Store pages retain their own content and publishing
+history. Product proposals retain submitted text for review. Linking preserves
+the selected canonical product. Private product edits require access to the
+owning Store and shared edits require an active Operator. Edits check the
+product revision, advance dependent Offer revisions and record the new text.
+Publication snapshots include product identity, revision, text, variants and
+images. A changed snapshot requires fresh consent. Public Offer projections
+expose text only through current eligible Offers. Search includes the English
+name alongside the primary title and retains the original title ranking.

@@ -9100,6 +9100,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/catalogue/products/{id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateProductContent"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -9687,6 +9703,7 @@ export interface components {
             scopeStoreId: number | null;
             /** Format: int64 */
             categoryId?: number | null;
+            content?: components["schemas"]["ProductContent"];
         };
         CataloguePage: components["schemas"]["CatalogueVariant"][];
         CatalogueProductInput: {
@@ -10139,6 +10156,7 @@ export interface components {
             /** @enum {boolean} */
             preparationNoteAllowed?: true;
             preparationNoteIdentityVersion?: string;
+            content?: components["schemas"]["ProductContent"];
         };
         OrderItemInput: {
             /** Format: int64 */
@@ -12354,6 +12372,7 @@ export interface components {
             gtin: string;
             /** Format: int64 */
             categoryId: number;
+            content?: components["schemas"]["ProductContent"];
         };
         CatalogueProposal: {
             /** Format: int64 */
@@ -12382,6 +12401,7 @@ export interface components {
             }[] | null;
             /** Format: int64 */
             categoryId: number | null;
+            content?: components["schemas"]["ProductContent"];
         };
         CatalogueProposalPage: components["schemas"]["CatalogueProposal"][];
         CatalogueProposalDecision: {
@@ -12397,6 +12417,7 @@ export interface components {
             /** Format: int64 */
             variantId: number;
             consent: boolean;
+            revision: string;
         };
         PurchaseOrderInput: {
             /** Format: uuid */
@@ -14295,6 +14316,7 @@ export interface components {
             /** @enum {boolean} */
             preparationNoteAllowed?: true;
             preparationNoteIdentityVersion?: string;
+            content?: components["schemas"]["ProductContent"];
         };
         OwnerVariableOffer: {
             /** Format: int64 */
@@ -17001,6 +17023,17 @@ export interface components {
             items: components["schemas"]["LotExpiryAlert"][];
             /** Format: uuid */
             next: string | null;
+        };
+        ProductContent: {
+            nameEn: string;
+            descriptionAr: string;
+            descriptionEn: string;
+        };
+        ProductContentUpdate: {
+            /** Format: int64 */
+            storeId: number | null;
+            revision: string;
+            content: components["schemas"]["ProductContent"];
         };
     };
     responses: never;
@@ -65146,6 +65179,87 @@ export interface operations {
             503: {
                 headers: {
                     "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    UpdateProductContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductContentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Catalogue result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogueRevision"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting intent */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {

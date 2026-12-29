@@ -1129,8 +1129,8 @@ func (q *Queries) ReadBasketComparison(ctx context.Context, arg ReadBasketCompar
 }
 
 const requestCataloguePromotion = `-- name: RequestCataloguePromotion :one
-SELECT catalog.request_promotion($1::uuid,$2::bigint,$3::uuid,
- $4::bigint,$5::boolean)::jsonb AS result
+SELECT catalog.request_promotion_checked($1::uuid,$2::bigint,$3::uuid,
+ $4::bigint,$5::boolean,$6::bigint)::jsonb AS result
 `
 
 type RequestCataloguePromotionParams struct {
@@ -1139,6 +1139,7 @@ type RequestCataloguePromotionParams struct {
 	RequestID pgtype.UUID
 	VariantID int64
 	Consent   bool
+	Expected  int64
 }
 
 func (q *Queries) RequestCataloguePromotion(ctx context.Context, arg RequestCataloguePromotionParams) ([]byte, error) {
@@ -1148,6 +1149,7 @@ func (q *Queries) RequestCataloguePromotion(ctx context.Context, arg RequestCata
 		arg.RequestID,
 		arg.VariantID,
 		arg.Consent,
+		arg.Expected,
 	)
 	var result []byte
 	err := row.Scan(&result)
@@ -1581,13 +1583,13 @@ func (q *Queries) StoreCatalogue(ctx context.Context, arg StoreCatalogueParams) 
 	return page, err
 }
 
-const submitCatalogueProposal = `-- name: SubmitCatalogueProposal :one
-SELECT catalog.submit_categorized_proposal($1::uuid,$2::bigint,$3::uuid,
+const submitCatalogueProposalContent = `-- name: SubmitCatalogueProposalContent :one
+SELECT catalog.submit_proposal_content($1::uuid,$2::bigint,$3::uuid,
  $4::text,$5::text,$6::text,$7::text,
- $8::jsonb,$9::text,$10::bigint)::jsonb AS result
+ $8::jsonb,$9::text,$10::bigint,$11::jsonb)::jsonb AS result
 `
 
-type SubmitCatalogueProposalParams struct {
+type SubmitCatalogueProposalContentParams struct {
 	Subject    pgtype.UUID
 	StoreID    int64
 	RequestID  pgtype.UUID
@@ -1598,10 +1600,11 @@ type SubmitCatalogueProposalParams struct {
 	Attributes []byte
 	Gtin       string
 	CategoryID int64
+	Content    []byte
 }
 
-func (q *Queries) SubmitCatalogueProposal(ctx context.Context, arg SubmitCatalogueProposalParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, submitCatalogueProposal,
+func (q *Queries) SubmitCatalogueProposalContent(ctx context.Context, arg SubmitCatalogueProposalContentParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, submitCatalogueProposalContent,
 		arg.Subject,
 		arg.StoreID,
 		arg.RequestID,
@@ -1612,6 +1615,7 @@ func (q *Queries) SubmitCatalogueProposal(ctx context.Context, arg SubmitCatalog
 		arg.Attributes,
 		arg.Gtin,
 		arg.CategoryID,
+		arg.Content,
 	)
 	var result []byte
 	err := row.Scan(&result)
@@ -1691,6 +1695,32 @@ func (q *Queries) UpdateCatalogItem(ctx context.Context, arg UpdateCatalogItemPa
 	var revision int64
 	err := row.Scan(&revision)
 	return revision, err
+}
+
+const updateProductContent = `-- name: UpdateProductContent :one
+SELECT catalog.update_product_content($1::uuid,$2::bigint,$3::bigint,
+ $4::bigint,$5::jsonb)::jsonb AS result
+`
+
+type UpdateProductContentParams struct {
+	Subject  pgtype.UUID
+	StoreID  pgtype.Int8
+	Product  int64
+	Expected int64
+	Content  []byte
+}
+
+func (q *Queries) UpdateProductContent(ctx context.Context, arg UpdateProductContentParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, updateProductContent,
+		arg.Subject,
+		arg.StoreID,
+		arg.Product,
+		arg.Expected,
+		arg.Content,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const updatePublicProduct = `-- name: UpdatePublicProduct :one

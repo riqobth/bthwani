@@ -467,3 +467,5 @@ export type {InquiryMessage,InquiryPage,InquiryCommand,StoreConversations} from 
 export type {InquiryNotificationItem,InquiryNotificationHistory} from "./domains/commerce/inquiry-notifications";
 
 export type {OfferComparison} from './domains/discovery/offer-comparison';
+
+export {emptyProductContent,validProductContent,type ProductContent} from './domains/catalog/product-content';

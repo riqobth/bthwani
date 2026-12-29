@@ -1965,6 +1965,7 @@ def main():
             sql((ROOT / "backend/internal/modules/finance/testdata/delivery_funding_agreement_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/offer_creation_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/offer_comparison_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/catalog/testdata/product_content_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/inventory/testdata/stock_count_approvals_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/import_receipts_verify.sql").read_text(), "refund_check")
             sql((FINANCE_TESTS / "mixed_return_evidence_verify.sql").read_text(), "refund_check")

@@ -1,0 +1,232 @@
+{
+  "info": {
+    "name": "BTHWANI bilingual catalogue content",
+    "description": "Loopback-only synthetic Merchant or Operator session. Confirms scoped read, unchanged write and denial. Run without report events.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for(const key of ['apiUrl','identityUrl']){",
+          "  if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get(key)||'')){",
+          "    pm.execution.skipRequest();throw new Error('Loopback origins required');",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Start local login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic customer",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{loginIdentifier}}\",\"password\":\"{{loginPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('sessionToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject anonymous content write",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/catalogue/products/1/content",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"storeId\":null,\"revision\":\"1\",\"content\":{\"nameEn\":\"\",\"descriptionAr\":\"\",\"descriptionEn\":\"\"}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401',()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read authorized product",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}{{cataloguePath}}?q={{term}}&after=0",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Scoped product and text',()=>{const rows=pm.response.json();const row=rows.find(x=>x.content&&x.content.nameEn.startsWith(pm.variables.get('term')));pm.expect(row).to.be.an('object');pm.collectionVariables.set('productId',row.productId);pm.collectionVariables.set('updateBody',JSON.stringify({storeId:pm.variables.get('role')==='merchant'?Number(pm.variables.get('storeId')):null,revision:row.revision,content:row.content}));});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject invalid text",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/catalogue/products/{{productId}}/content",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"storeId\":null,\"revision\":\"1\",\"content\":{\"nameEn\":\" bad\",\"descriptionAr\":\"\",\"descriptionEn\":\"\"}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400',()=>pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Confirm unchanged authorized content",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/catalogue/products/{{productId}}/content",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{updateBody}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Revision returned',()=>pm.expect(pm.response.json().revision).to.match(/^[1-9][0-9]*$/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject wrong scope",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/catalogue/products/{{productId}}/content",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{wrongBody}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body=JSON.parse(pm.collectionVariables.get('updateBody'));body.storeId=pm.variables.get('role')==='merchant'?null:Number(pm.variables.get('storeId'));pm.variables.set('wrongBody',JSON.stringify(body));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403',()=>pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

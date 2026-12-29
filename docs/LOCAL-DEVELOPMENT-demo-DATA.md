@@ -193,3 +193,9 @@ Start with `./dev live up customer merchant operator --comparison-demo` to
 prepare two fixed and one measured synthetic Offers with distinct Catalogue
 attributes. Replay preserves later edits. The comparison browser check uses
 marketplace product search and does not change prices or stock.
+
+Start with `./dev live up customer merchant operator --bilingual-demo` for
+synthetic bilingual fixed and measured Offers and a private product. The
+scenario reuses comparison Offers and restores its designated text on replay.
+The browser check verifies English search, customer details, Merchant and
+Operator editing, lost-response recovery, Arabic layout and accessibility.

@@ -56,12 +56,13 @@ test("catalogue slots retain existing web and native keys and reject corrupt dat
         attributes: {},
         gtin: "",
         categoryId: 3,
+        content: {nameEn:"Coffee",descriptionAr:"قهوة",descriptionEn:"Local coffee"},
       },
       "catalogue-proposal",
     ],
     [
       "promotion",
-      { requestId, variantId: 2, consent: true },
+      { requestId, variantId: 2, consent: true, revision: "1" },
       "catalogue-promotion",
     ],
     [
@@ -89,6 +90,7 @@ test("catalogue slots retain existing web and native keys and reject corrupt dat
 test("catalogue slots reject invalid recovered intent", () => {
   const { slot } = fixture("promotion");
   assert.equal(slot.write({ requestId, variantId: 2, consent: false }), false);
+  assert.equal(slot.write({ requestId, variantId: 2, consent: true }), false);
   assert.equal(
     slot.write({
       requestId: "00000000-0000-0000-0000-000000000000",

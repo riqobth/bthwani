@@ -1,3 +1,4 @@
+import {PrivateProductContentEditor} from './PrivateProductContentEditor';
 import { CatalogueProposals } from "./CatalogueProposals";
 import { PrivateVariantImageEditor } from "./PrivateVariantImageEditor";
 import { FixedPackForm, type PackMeasurement } from "../offers/FixedPackForm";
@@ -222,7 +223,7 @@ export function CataloguePicker({
             >
               {row.scopeStoreId === null ? "متاح للمتاجر" : "خاص بمتجرك"} · {row.title}{" "}
               · {row.brand} · {row.label}
-              {row.gtin ? " · " + row.gtin : ""}
+              {row.gtin ? ` · ${row.gtin}` : ""}
             </Button>
           ))}
           {rows.length > 0 && rows.length % 50 === 0 ? (
@@ -246,6 +247,12 @@ export function CataloguePicker({
                 {selected.title} · {selected.label}
               </Body>
               {selected.scopeStoreId === access.storeId ? (
+                <>
+                <PrivateProductContentEditor key={selected.productId} access={access} row={selected}
+                  blocked={busy||blocked||!!pending} onSaved={(revision,content)=>{
+                   setSelected(old=>old?{...old,revision,content}:old);
+                   setRows(old=>old.map(row=>row.productId===selected.productId?{...row,revision,content}:row));
+                  }}/>
                 <PrivateVariantImageEditor
                   key={selected.variantId}
                   access={access}
@@ -253,6 +260,7 @@ export function CataloguePicker({
                   blocked={busy || blocked || !!pending}
                   onPendingChange={imagePendingChange}
                 />
+                </>
               ) : (
                 <Body color="muted">يدير المشغّل صور المنتجات المتاحة للمتاجر.</Body>
               )}

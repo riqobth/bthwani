@@ -537,6 +537,9 @@ function StoreExperienceContent({contact,retryContact,policies,sharedId,sharedCa
         </View>}
         <Stack flex={1} gap="xs">
          <SectionTitle>{offerDisplayTitle(inspectedOffer)}</SectionTitle>
+         {inspectedOffer.content?.nameEn?<Body color="muted">{inspectedOffer.content.nameEn}</Body>:null}
+         {inspectedOffer.content?.descriptionAr?<Body>{inspectedOffer.content.descriptionAr}</Body>:null}
+         {inspectedOffer.content?.descriptionEn?<Body>{inspectedOffer.content.descriptionEn}</Body>:null}
          <Body color="muted">{inspectedOffer.unit}</Body>
          <Body emphasis="strong" color="accent">{formatMoney(inspectedOffer.priceMinor,inspectedOffer.currency)}</Body>
          {inspectedOffer.comparisonPrice?<Body color="muted">{formatComparisonPrice(inspectedOffer.comparisonPrice,inspectedOffer.currency)}</Body>:null}

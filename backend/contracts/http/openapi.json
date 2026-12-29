@@ -77744,8 +77744,118 @@
           }
         }
       }
+    },
+    "/catalogue/products/{id}/content": {
+      "put": {
+        "operationId": "UpdateProductContent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Catalogue result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueRevision"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting intent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductContentUpdate"
+              }
+            }
+          }
+        }
+      }
     }
-},
+  },
   "components": {
     "schemas": {
         "DeliveryTrackingState": {
@@ -80092,6 +80202,9 @@
             "minimum": 1,
             "maximum": 9007199254740991,
             "nullable": true
+          },
+          "content": {
+            "$ref": "#/components/schemas/ProductContent"
           }
         }
       },
@@ -81824,6 +81937,9 @@
           "preparationNoteIdentityVersion": {
             "type": "string",
             "pattern": "^[a-f0-9]{64}$"
+          },
+          "content": {
+            "$ref": "#/components/schemas/ProductContent"
           }
         }
       },
@@ -90299,6 +90415,9 @@
             "format": "int64",
             "minimum": 1,
             "maximum": 9007199254740991
+          },
+          "content": {
+            "$ref": "#/components/schemas/ProductContent"
           }
         }
       },
@@ -90437,6 +90556,9 @@
             "minimum": 1,
             "maximum": 9007199254740991,
             "nullable": true
+          },
+          "content": {
+            "$ref": "#/components/schemas/ProductContent"
           }
         }
       },
@@ -90482,7 +90604,8 @@
         "required": [
           "requestId",
           "variantId",
-          "consent"
+          "consent",
+          "revision"
         ],
         "properties": {
           "requestId": {
@@ -90497,6 +90620,10 @@
           },
           "consent": {
             "type": "boolean"
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,17}$"
           }
         }
       },
@@ -97828,6 +97955,9 @@
           "preparationNoteIdentityVersion": {
             "type": "string",
             "pattern": "^[a-f0-9]{64}$"
+          },
+          "content": {
+            "$ref": "#/components/schemas/ProductContent"
           }
         }
       },
@@ -108640,8 +108770,56 @@
           "nullable": true
         }
       }
-    }
-},
+    },
+      "ProductContent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "nameEn",
+          "descriptionAr",
+          "descriptionEn"
+        ],
+        "properties": {
+          "nameEn": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "descriptionAr": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "descriptionEn": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        }
+      },
+      "ProductContentUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "storeId",
+          "revision",
+          "content"
+        ],
+        "properties": {
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,17}$"
+          },
+          "content": {
+            "$ref": "#/components/schemas/ProductContent"
+          }
+        }
+      }
+    },
     "securitySchemes": {
       "NativeSession": {
         "type": "apiKey",
