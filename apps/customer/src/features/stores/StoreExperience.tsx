@@ -4,6 +4,7 @@ import type {useStorePolicyReview} from '../checkout/StorePolicyReview';
 import {OfferAlertControl} from '../discovery/OfferAlertControl';
 import {InvoiceFooter,InvoiceFooterContext,type InvoiceAction} from '../checkout/InvoiceFooter';
 import {StoreShare} from '@bthwani/ui/store-share';
+import {StoreInquiry} from '@bthwani/ui/store-inquiry';
 import type {PublicComplement} from '@bthwani/api-client';
 import {MeasuredOffers} from './MeasuredOffers';
 import type {MeasuredPickup} from './measured-pickup';
@@ -51,8 +52,8 @@ import {router} from 'expo-router';
 // Enatega CartItem uses a quantity-change scale response. Adapt the same
 // interaction to the authoritative reviewed total with no timeout, no change
 // to its text/amount, and system reduced-motion support.
-export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery,initialQuantity,initialMeasuredItem,initialInvoiceOpen=false,api,session,scope,store,offers,complete,onNextPage,onRequestAll,cart,review,busy,locked,canCheckout,signedIn,savedAddresses,onRefreshSavedAddresses,onChange,onEdit,onReview,onRemove,onClear,onApplyBudget,onCheckout,onMeasuredCheckout,onMeasuredRecovery,onAddBundle,favoriteControl,ratingControl,onBack,backLabel,onRefresh,refreshDisabled}:{
- policies:ReturnType<typeof useStorePolicyReview>;sharedId?:number;sharedCampaignId?:number;initialQuery?:string;initialQuantity?:number;initialMeasuredItem?:number;initialInvoiceOpen?:boolean;api:ReturnType<typeof productClient>;session?:Session;scope?:string;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
+export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery,initialQuantity,initialMeasuredItem,initialInquiryOpen=false,initialInvoiceOpen=false,api,session,scope,store,offers,complete,onNextPage,onRequestAll,cart,review,busy,locked,canCheckout,signedIn,savedAddresses,onRefreshSavedAddresses,onChange,onEdit,onReview,onRemove,onClear,onApplyBudget,onCheckout,onMeasuredCheckout,onMeasuredRecovery,onAddBundle,favoriteControl,ratingControl,onBack,backLabel,onRefresh,refreshDisabled}:{
+ policies:ReturnType<typeof useStorePolicyReview>;sharedId?:number;sharedCampaignId?:number;initialQuery?:string;initialQuantity?:number;initialMeasuredItem?:number;initialInquiryOpen?:boolean;initialInvoiceOpen?:boolean;api:ReturnType<typeof productClient>;session?:Session;scope?:string;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
  onAddBundle:(bundle:PublicBundle)=>boolean;
  onRefreshSavedAddresses:()=>void;
  onMeasuredCheckout:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions)=>boolean;
@@ -204,7 +205,9 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
    setInspectedId(null);setSearchOpen(false);setMeasuredComplement(value.offer.itemId);
   }
  }
- const measuredOffers=<MeasuredOffers onComplement={selectComplement} policies={policies} api={api} store={store} initialCode={initialQuery} initialItem={initialMeasuredItem} renderOfferAlert={itemId=><OfferAlertControl key={`${String(scope)}:${itemId}`} client={api} session={session} scope={scope} storeId={store.id} itemId={itemId}/>} busy={busy||locked} canCheckout={canCheckout} signedIn={signedIn} onSubmit={onMeasuredCheckout} onRecover={onMeasuredRecovery}/>;
+ const renderInquiry=(id:number,title:string)=><StoreInquiry key={id} client={api} session={session} storeId={store.id}
+  itemId={id} itemTitle={title} onSignIn={()=>router.push({pathname:'/',params:{account:'1'}})}/>;
+ const measuredOffers=<MeasuredOffers renderInquiry={renderInquiry} onComplement={selectComplement} policies={policies} api={api} store={store} initialCode={initialQuery} initialItem={initialMeasuredItem} renderOfferAlert={itemId=><OfferAlertControl key={`${String(scope)}:${itemId}`} client={api} session={session} scope={scope} storeId={store.id} itemId={itemId}/>} busy={busy||locked} canCheckout={canCheckout} signedIn={signedIn} onSubmit={onMeasuredCheckout} onRecover={onMeasuredRecovery}/>;
  const visibleImageIds=results.items.map(item=>item.id).join(',');
  useEffect(()=>{
   let live=true;
@@ -281,6 +284,7 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
    {ratingControl}{favoriteControl}
   </StoreOverview>
   </StorefrontSurface>
+  <StoreInquiry client={api} session={session} storeId={store.id} initialOpen={initialInquiryOpen} onSignIn={()=>router.push({pathname:'/',params:{account:'1'}})}/>
   <StoreInformationPages key={store.id} api={api} storeId={store.id}/>
   {needsLookup&&!inspectedOffer?<Stack gap="xs">
    <Body role="status">{shared==='missing'?'المنتج غير متاح حاليًا.':shared==='failed'?'تعذر تحميل المنتج.':'جارٍ تحميل المنتج…'}</Body>
@@ -443,7 +447,7 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
     <SafeAreaView edges={[]} style={{width:'100%',maxWidth:520,maxHeight:'90%',backgroundColor:theme.surface,borderRadius:radii.card,overflow:'hidden'}}>
      <ScrollView contentContainerStyle={{padding:spacing.lg}}>
       <Button variant="ghost" onPress={()=>setMeasuredComplement(null)}>إغلاق التفاصيل</Button>
-      <MeasuredOffers key={measuredComplement} policies={policies} api={api} store={store} initialItem={measuredComplement}
+      <MeasuredOffers key={measuredComplement} renderInquiry={renderInquiry} policies={policies} api={api} store={store} initialItem={measuredComplement}
        busy={busy||locked} canCheckout={canCheckout} signedIn={signedIn} onSubmit={onMeasuredCheckout}
        onRecover={onMeasuredRecovery} onComplement={selectComplement}/>
      </ScrollView>
@@ -493,6 +497,8 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
         <Button compact variant="secondary" disabled={!!session&&!!scope&&(!offerFavorites.saved||offerFavorites.isPending(inspectedOffer.id))}
          onPress={()=>void toggleFavorite(inspectedOffer.id)}>{offerFavorites.saved?.has(inspectedOffer.id)?'إزالة من المفضلة':'حفظ في المفضلة'}</Button>
        </Row>
+       <StoreInquiry client={api} session={session} storeId={store.id} itemId={inspectedOffer.id} itemTitle={inspectedOffer.title}
+        onSignIn={()=>router.push({pathname:'/',params:{account:'1'}})}/>
        <ProductReportButton storeId={store.id} offerId={inspectedOffer.id}/>
        <OfferComplements key={inspectedOffer.id} api={api} storeId={store.id} itemId={inspectedOffer.id} onSelect={selectComplement}/>
        <OfferAlertControl key={`${String(scope)}:${inspectedOffer.id}`} client={api} session={session} scope={scope} storeId={store.id} itemId={inspectedOffer.id}/>

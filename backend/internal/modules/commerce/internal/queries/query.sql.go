@@ -357,23 +357,6 @@ func (q *Queries) GuardCheckoutAttempt(ctx context.Context, arg GuardCheckoutAtt
 	return result, err
 }
 
-const inquiryInbox = `-- name: InquiryInbox :one
-SELECT commerce.inquiry_inbox($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
-`
-
-type InquiryInboxParams struct {
-	Subject     pgtype.UUID
-	TargetStore int64
-	BeforeID    pgtype.Int8
-}
-
-func (q *Queries) InquiryInbox(ctx context.Context, arg InquiryInboxParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, inquiryInbox, arg.Subject, arg.TargetStore, arg.BeforeID)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
 const inquiryPage = `-- name: InquiryPage :one
 SELECT commerce.inquiry_page($1::uuid,$2::bigint,
  $3::bigint,$4::boolean,$5::bigint)::jsonb AS result
@@ -792,6 +775,35 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 	return items, nil
 }
 
+const readInquiryAttachment = `-- name: ReadInquiryAttachment :one
+SELECT commerce.read_inquiry_attachment($1::uuid,$2::bigint,
+ $3::bigint,$4::boolean,$5::bigint,
+ $6::text)::jsonb AS result
+`
+
+type ReadInquiryAttachmentParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	TargetInquiry pgtype.Int8
+	Merchant      bool
+	TargetMessage int64
+	Media         string
+}
+
+func (q *Queries) ReadInquiryAttachment(ctx context.Context, arg ReadInquiryAttachmentParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readInquiryAttachment,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetInquiry,
+		arg.Merchant,
+		arg.TargetMessage,
+		arg.Media,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readOrderAudio = `-- name: ReadOrderAudio :one
 SELECT commerce.read_order_audio($1::uuid,$2::bigint,
  $3::bigint,$4::bigint)::jsonb AS result
@@ -1133,6 +1145,39 @@ func (q *Queries) SendInquiry(ctx context.Context, arg SendInquiryParams) ([]byt
 	return result, err
 }
 
+const sendInquiryAttachment = `-- name: SendInquiryAttachment :one
+SELECT commerce.send_inquiry_attachment($1::uuid,$2::bigint,
+ $3::bigint,$4::boolean,$5::uuid,
+ $6::text,$7::bytea,$8::bigint)::jsonb AS result
+`
+
+type SendInquiryAttachmentParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	TargetInquiry pgtype.Int8
+	Merchant      bool
+	RequestKey    pgtype.UUID
+	Media         string
+	Content       []byte
+	Item          pgtype.Int8
+}
+
+func (q *Queries) SendInquiryAttachment(ctx context.Context, arg SendInquiryAttachmentParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, sendInquiryAttachment,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetInquiry,
+		arg.Merchant,
+		arg.RequestKey,
+		arg.Media,
+		arg.Content,
+		arg.Item,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const sendOrderAudio = `-- name: SendOrderAudio :one
 SELECT commerce.send_order_audio($1::uuid,$2::bigint,
  $3::bigint,$4::uuid,$5::text,$6::bytea)::jsonb AS result
@@ -1208,6 +1253,24 @@ func (q *Queries) SendOrderMessage(ctx context.Context, arg SendOrderMessagePara
 		arg.RequestKey,
 		arg.Message,
 	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const storeConversations = `-- name: StoreConversations :one
+SELECT commerce.store_conversations($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type StoreConversationsParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	BeforeID    pgtype.Int8
+}
+
+func (q *Queries) StoreConversations(ctx context.Context, arg StoreConversationsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeConversations, arg.Subject, arg.TargetStore, arg.BeforeID)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

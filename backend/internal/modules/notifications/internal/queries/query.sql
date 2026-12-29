@@ -92,3 +92,7 @@ SELECT notifications.owner_reorder_alerts(sqlc.arg(subject)::uuid,sqlc.arg(store
 -- name: ReadReorderAlert :one
 SELECT notifications.read_reorder_alert(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
  sqlc.arg(alert_id)::bigint)::jsonb AS result;
+
+-- name: InquiryHistory :one
+SELECT notifications.inquiry_history(sqlc.arg(subject)::uuid,sqlc.narg(store_id)::bigint,
+ sqlc.narg(before_id)::bigint)::jsonb AS result;

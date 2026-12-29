@@ -92,6 +92,9 @@ def main():
               CROSS JOIN LATERAL jsonb_array_elements(catalog.public_smart_collection(d.store_id,k.key,24)->'items') e
               WHERE d.original_name='مخبز التجربة' AND e->'entry'->>'kind'='measured';""") != "t":
                 raise AssertionError("Synthetic measured smart collections missing")
+            if sql("""SELECT EXISTS(SELECT FROM commerce.store_inquiries i JOIN commerce.order_messages m ON m.inquiry_id=i.id
+              WHERE i.customer_id=7101 AND m.inquiry_item_id IN (SELECT item_id FROM catalog.variable_offer_terms));""") != "t":
+                raise AssertionError("Synthetic measured Store inquiry missing")
             before = snapshot()
             balance = sql("""SELECT coalesce(sum(balance_minor),0) FROM finance.accounts
               WHERE owner_type='customer' AND owner_id=7101 AND account_kind='available';""")

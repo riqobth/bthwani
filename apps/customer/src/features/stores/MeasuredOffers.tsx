@@ -18,8 +18,8 @@ type Reader=ReturnType<typeof productClient>;
 
 // Measured requests use their own reviewed pickup. They never enter a cart
 // whose quantities describe discrete items.
-export function MeasuredOffers({policies,api,store,initialCode,initialItem,busy,canCheckout,signedIn,onSubmit,onRecover,renderOfferAlert,onComplement}:{
- onComplement?:(value:PublicComplement)=>void;policies:ReturnType<typeof useStorePolicyReview>;api:Reader;store:PublishedStore;initialCode?:string;initialItem?:number;renderOfferAlert?:(itemId:number)=>ReactNode;busy:boolean;canCheckout:boolean;signedIn:boolean;
+export function MeasuredOffers({policies,api,store,initialCode,initialItem,busy,canCheckout,signedIn,onSubmit,onRecover,renderOfferAlert,renderInquiry,onComplement}:{
+ renderInquiry?:(id:number,title:string)=>ReactNode;onComplement?:(value:PublicComplement)=>void;policies:ReturnType<typeof useStorePolicyReview>;api:Reader;store:PublishedStore;initialCode?:string;initialItem?:number;renderOfferAlert?:(itemId:number)=>ReactNode;busy:boolean;canCheckout:boolean;signedIn:boolean;
  onSubmit:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions)=>boolean;
  onRecover:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions)=>void;
 }){
@@ -128,6 +128,7 @@ export function MeasuredOffers({policies,api,store,initialCode,initialItem,busy,
     {allergenRead.detail?.kind==='measured'?<AllergenDisclosure declaration={allergenRead.detail.declaration}/>:
      allergenRead.detail?<Body role="alert" color="warning">تغيّر نوع العرض. أعد تحميل العروض.</Body>:
      <AllergenReadStatus failed={allergenRead.failed} retry={allergenRead.retry}/>}
+    {renderInquiry?.(offer.itemId,offer.title)}
     {renderOfferAlert?.(offer.itemId)}
     <ProductReportButton storeId={store.id} offerId={offer.itemId}/>
     {onComplement?<OfferComplements api={api} storeId={store.id} itemId={offer.itemId} onSelect={onComplement}/>:null}

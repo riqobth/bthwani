@@ -42,6 +42,8 @@ BEGIN
  reply:=commerce.send_inquiry(merchant,998002,thread,true,'00000000-0000-4000-8000-000000998012','Reply',NULL);
  IF jsonb_typeof(reply)<>'object' THEN RAISE EXCEPTION 'Reply failed: %',reply; END IF;
  reply_id:=(reply->>'id')::bigint;
+ IF commerce.inquiry_inbox(merchant,998002,NULL)->'items'->0->>'unread' IS DISTINCT FROM 'true' THEN
+  RAISE EXCEPTION 'Merchant reply incorrectly cleared unread customer message'; END IF;
  IF commerce.mark_inquiry_read(customer,998002,NULL,false,first_id)<>200 THEN
   RAISE EXCEPTION 'First read position failed'; END IF;
  IF commerce.mark_inquiry_read(customer,998002,NULL,false,reply_id)<>200 THEN
@@ -49,6 +51,14 @@ BEGIN
  IF commerce.mark_inquiry_read(customer,998002,NULL,false,first_id)<>200 OR
   NOT EXISTS(SELECT FROM commerce.inquiry_reads WHERE inquiry_id=thread AND reader_id=998001 AND through_id=reply_id) THEN
   RAISE EXCEPTION 'Read position failed'; END IF;
+ -- Inbox order follows the most recent message, including a renewed older thread.
+ PERFORM commerce.send_inquiry(other_id,998002,NULL,false,'00000000-0000-4000-8000-000000998013','Other',NULL);
+ reply:=commerce.send_inquiry(customer,998002,NULL,false,'00000000-0000-4000-8000-000000998014','Follow up',NULL);
+ page:=commerce.inquiry_inbox(merchant,998002,NULL);
+ IF (page->'items'->0->>'id')::bigint<>thread OR
+  (page->'items'->0->>'latestId')::bigint<>(reply->>'id')::bigint OR
+  jsonb_array_length(commerce.inquiry_inbox(merchant,998002,(reply->>'id')::bigint)->'items')<>1 THEN
+  RAISE EXCEPTION 'Inbox activity ordering or cursor failed: %',page; END IF;
  UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=998002 AND store_id=998002;
  IF commerce.inquiry_inbox(merchant,998002,NULL)<>'404'::jsonb OR
   commerce.inquiry_page(merchant,998002,thread,true,NULL)<>'404'::jsonb OR

@@ -26,7 +26,8 @@ func inquiryResult(w http.ResponseWriter, raw []byte, err error, kind string) {
 		return
 	}
 	validMessage := func(m httpapi.InquiryMessage) bool {
-		return httpapi.ValidSafeID(m.Id) && m.Role.Valid() && validMessageBody(m.Body) && !m.SentAt.IsZero() &&
+		return (m.Audio == nil || bool(*m.Audio)) && (m.Document == nil || bool(*m.Document)) &&
+			(m.Audio == nil || m.Document == nil) && httpapi.ValidSafeID(m.Id) && m.Role.Valid() && validMessageBody(m.Body) && !m.SentAt.IsZero() &&
 			((m.ItemId == nil && m.ItemTitle == nil) || (m.ItemId != nil && m.ItemTitle != nil && httpapi.ValidSafeID(*m.ItemId) && httpapi.ValidTextField(*m.ItemTitle, 200)))
 	}
 	valid := false
@@ -46,17 +47,7 @@ func inquiryResult(w http.ResponseWriter, raw []byte, err error, kind string) {
 				}
 			}
 		}
-	case "inbox":
-		var p httpapi.InquiryInbox
-		if json.Unmarshal(raw, &p) == nil && p.Items != nil && len(p.Items) <= 50 && (!p.More || len(p.Items) == 50) {
-			valid = true
-			for i, m := range p.Items {
-				if !httpapi.ValidSafeID(m.Id) || !httpapi.ValidSafeID(m.LatestId) || !validMessageBody(m.Body) || m.SentAt.IsZero() || (i > 0 && p.Items[i-1].Id <= m.Id) {
-					valid = false
-					break
-				}
-			}
-		}
+
 	}
 	if !valid {
 		httpapi.WriteError(w, 503)
@@ -104,7 +95,7 @@ func (a Commerce) sendInquiry(w http.ResponseWriter, r *http.Request, store, thr
 		httpapi.WriteError(w, 400)
 		return
 	}
-	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 8192, []string{"requestId", "body"}, []string{"itemId"})
+	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 1400000, []string{"requestId", "body"}, []string{"itemId", "audioType", "audioBase64", "documentBase64"})
 	key, keyOK := fields["requestId"].(string)
 	body, bodyOK := fields["body"].(string)
 	request, valid := httpapi.ParseCanonicalUUID(key)
@@ -119,6 +110,9 @@ func (a Commerce) sendInquiry(w http.ResponseWriter, r *http.Request, store, thr
 	}
 	if !ok || !keyOK || !bodyOK || !valid || !validMessageBody(body) {
 		httpapi.WriteError(w, 400)
+		return
+	}
+	if a.sendInquiryAttachment(w, r, subject, store, thread, merchant, request, body, item, fields) {
 		return
 	}
 	raw, err := a.queries.SendInquiry(r.Context(), queries.SendInquiryParams{Subject: pgtype.UUID{Bytes: subject, Valid: true},
@@ -169,16 +163,4 @@ func (a Commerce) SendStoreInquiry(w http.ResponseWriter, r *http.Request, id, t
 }
 func (a Commerce) MarkStoreInquiryRead(w http.ResponseWriter, r *http.Request, id, thread int64) {
 	a.markInquiry(w, r, id, thread, true)
-}
-func (a Commerce) ListStoreInquiries(w http.ResponseWriter, r *http.Request, id int64, p httpapi.ListStoreInquiriesParams) {
-	subject, ok := a.requireLinkedSubject(w, r)
-	if !ok {
-		return
-	}
-	if !httpapi.ValidSafeID(id) || len(r.URL.Query()["before"]) > 1 || (p.Before != nil && !httpapi.ValidSafeID(*p.Before)) {
-		httpapi.WriteError(w, 400)
-		return
-	}
-	raw, err := a.queries.InquiryInbox(r.Context(), queries.InquiryInboxParams{Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: id, BeforeID: inquiryNumber(p.Before)})
-	inquiryResult(w, raw, err, "inbox")
 }

@@ -96,6 +96,7 @@ import {reorderNotificationOperations} from './domains/inventory/reorder-alerts'
 import {offerAlertOperations} from "./domains/notifications/offer-alerts";
 export type {OfferAlert,OfferPriceAlert,CustomerNotificationPreferences} from "./domains/notifications/offer-alerts";
 import { pushDeviceOperations } from "./domains/notifications/push-devices";
+import { inquiryNotificationOperations } from "./domains/commerce/inquiry-notifications";
 import { inquiryOperations } from "./domains/commerce/inquiries";
 import { messageOperations } from "./domains/commerce/messages";
 import { mobilityOperations } from "./domains/mobility/mobility";
@@ -179,6 +180,7 @@ export function productClient(
     ...marketingOperations(context),
     ...messageOperations(context),
     ...inquiryOperations(context),
+    ...inquiryNotificationOperations(context),
     ...mobilityOperations(context),
     ...pushDeviceOperations(context),
     ...offerAlertOperations(context),
@@ -414,4 +416,6 @@ export type {OfferHours,OfferHoursInput} from './domains/catalog/contracts';
 
 export type {ComplementCandidate,OfferComplements,OfferComplementsInput,PublicComplement} from './domains/catalog/offer-complements';
 
-export type {InquiryMessage,InquiryPage,InquiryInbox,InquiryCommand} from "./domains/commerce/inquiries";
+export type {InquiryMessage,InquiryPage,InquiryCommand,StoreConversations} from "./domains/commerce/inquiries";
+
+export type {InquiryNotificationItem,InquiryNotificationHistory} from "./domains/commerce/inquiry-notifications";

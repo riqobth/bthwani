@@ -424,6 +424,78 @@ def main():
             sql((ROOT / "backend/internal/modules/commerce/testdata/manual_acceptance_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/order_store_identity_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/store_inquiries_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/store_conversations_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/store_inquiry_attachments_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/notifications/testdata/inquiry_history_verify.sql").read_text(), "refund_check")
+            # Race independent transactions on the same inquiry request key.
+            sql("CREATE DATABASE inquiry_race TEMPLATE refund_check;")
+            sql("""
+              BEGIN;
+              SET LOCAL session_replication_role=replica;
+              INSERT INTO identity.people(id) VALUES (998101),(998102);
+              INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
+               ('00000000-0000-4000-8000-000000998101',998101),
+               ('00000000-0000-4000-8000-000000998102',998102);
+              INSERT INTO merchants.merchants(id,person_id,state) VALUES (998102,998102,'active');
+              INSERT INTO merchants.stores(id,name) VALUES (998102,'Synthetic inquiry race Store');
+              INSERT INTO merchants.store_owners(store_id,merchant_id) VALUES (998102,998102);
+              INSERT INTO merchants.store_drafts(store_id,request_id,original_name,city,address,stage,published_at)
+               VALUES (998102,'00000000-0000-4000-8000-000000998110','Synthetic inquiry race Store','City','Address','published',now());
+              INSERT INTO merchants.store_availability(store_id) VALUES (998102);
+              INSERT INTO identity.store_access_grants(person_id,store_id) VALUES (998102,998102);
+              COMMIT;
+            """, "inquiry_race")
+            inquiry_barrier = Barrier(2)
+
+            def compete_inquiry(command):
+                inquiry_barrier.wait(timeout=15)
+                return sql("SET ROLE scope_runtime; SELECT " + command + "::text;", "inquiry_race")
+
+            inquiry_actor = "'00000000-0000-4000-8000-000000998101',998102,NULL,false"
+            inquiry_audio = "'audio/webm',decode('1a45dfa30000000000000000','hex'),NULL"
+            inquiry_audio_changed = "'audio/webm',decode('1a45dfa3000000000000000001','hex'),NULL"
+
+            def inquiry_attachment(key, attachment):
+                return (f"commerce.send_inquiry_attachment({inquiry_actor},"
+                        f"'00000000-0000-4000-8000-000000{key}',{attachment})")
+
+            first_attachment = inquiry_attachment("998121", inquiry_audio)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                replayed = list(pool.map(compete_inquiry, (first_attachment, first_attachment)))
+            if (replayed[0] != replayed[1] or not replayed[0].startswith("{") or
+                    json.loads(replayed[0]).get("audio") is not True or sql(
+                    "SELECT count(*) FROM commerce.order_messages WHERE request_id="
+                    "'00000000-0000-4000-8000-000000998121';", "inquiry_race") != "1"):
+                raise RuntimeError(f"Concurrent inquiry attachment replay failed: {replayed}")
+
+            inquiry_barrier = Barrier(2)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                changed = list(pool.map(compete_inquiry, (
+                    inquiry_attachment("998122", inquiry_audio),
+                    inquiry_attachment("998122", inquiry_audio_changed))))
+            if changed.count("409") != 1 or sum(r.startswith("{") for r in changed) != 1:
+                raise RuntimeError(f"Concurrent inquiry attachment changes did not conflict: {changed}")
+
+            inquiry_barrier = Barrier(2)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                collision = list(pool.map(compete_inquiry, (
+                    inquiry_attachment("998123", inquiry_audio),
+                    f"commerce.send_inquiry({inquiry_actor},"
+                    "'00000000-0000-4000-8000-000000998123','رسالة صوتية',NULL)")))
+            if collision.count("409") != 1 or sum(r.startswith("{") for r in collision) != 1:
+                raise RuntimeError(f"Concurrent inquiry text and attachment did not conflict: {collision}")
+            if sql("""
+              SELECT count(*) FROM commerce.order_messages m
+              WHERE m.request_id IN ('00000000-0000-4000-8000-000000998121',
+                '00000000-0000-4000-8000-000000998122','00000000-0000-4000-8000-000000998123');
+            """, "inquiry_race") != "3":
+                raise RuntimeError("Concurrent inquiry sends duplicated messages")
+            if sql("""
+              SELECT count(*) FROM commerce.order_message_audio a
+              JOIN commerce.order_messages m ON m.id=a.message_id
+              WHERE m.request_id='00000000-0000-4000-8000-000000998123';
+            """, "inquiry_race") != ("1" if json.loads(next(r for r in collision if r != "409")).get("audio") is True else "0"):
+                raise RuntimeError("Concurrent inquiry collision produced an orphan attachment")
             sql((ROOT / "backend/internal/modules/merchants/testdata/store_business_links_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/merchants/testdata/operator_store_discovery_location_verify.sql").read_text(), "refund_check")
             sql("CREATE DATABASE business_links_race TEMPLATE refund_check;")

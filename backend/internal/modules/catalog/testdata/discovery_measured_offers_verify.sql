@@ -26,6 +26,11 @@ BEGIN
     snapshot->>'availableBase' IS DISTINCT FROM '10000' THEN
   RAISE EXCEPTION 'Direct measured offer missing or incorrect: %',snapshot;
  END IF;
+ -- A product inquiry preserves the measured offer's title without a price.
+ alert:=commerce.send_inquiry('00000000-0000-4000-8000-000000902001',902002,NULL,false,
+  '00000000-0000-4000-8000-000000907005','Measured question',item);
+ IF alert->>'itemId' IS DISTINCT FROM item::text OR alert->>'itemTitle' IS DISTINCT FROM snapshot->>'title'
+  OR alert ? 'priceMinor' THEN RAISE EXCEPTION 'Measured inquiry context failed: %',alert; END IF;
  -- Smart collections use the same eligible measured projection and price basis.
  snapshot:=catalog.public_smart_collection(902002,'newest',24);
  IF NOT EXISTS(SELECT FROM jsonb_array_elements(snapshot->'items') e

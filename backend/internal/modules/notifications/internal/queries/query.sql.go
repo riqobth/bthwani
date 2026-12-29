@@ -160,6 +160,24 @@ func (q *Queries) FollowedOfferStores(ctx context.Context, subject pgtype.UUID) 
 	return result, err
 }
 
+const inquiryHistory = `-- name: InquiryHistory :one
+SELECT notifications.inquiry_history($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type InquiryHistoryParams struct {
+	Subject  pgtype.UUID
+	StoreID  pgtype.Int8
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) InquiryHistory(ctx context.Context, arg InquiryHistoryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, inquiryHistory, arg.Subject, arg.StoreID, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const nextOfferAlertEvents = `-- name: NextOfferAlertEvents :many
 SELECT notifications.next_offer_alert_events()::bigint AS event_id
 `

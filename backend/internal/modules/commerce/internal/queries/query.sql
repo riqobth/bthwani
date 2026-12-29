@@ -302,5 +302,16 @@ SELECT commerce.send_inquiry(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::big
 SELECT commerce.mark_inquiry_read(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.narg(target_inquiry)::bigint,sqlc.arg(merchant)::boolean,sqlc.arg(through_message)::bigint)::integer AS result;
 
--- name: InquiryInbox :one
-SELECT commerce.inquiry_inbox(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.narg(before_id)::bigint)::jsonb AS result;
+-- name: StoreConversations :one
+SELECT commerce.store_conversations(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: SendInquiryAttachment :one
+SELECT commerce.send_inquiry_attachment(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.narg(target_inquiry)::bigint,sqlc.arg(merchant)::boolean,sqlc.arg(request_key)::uuid,
+ sqlc.arg(media)::text,sqlc.arg(content)::bytea,sqlc.narg(item)::bigint)::jsonb AS result;
+
+-- name: ReadInquiryAttachment :one
+SELECT commerce.read_inquiry_attachment(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.narg(target_inquiry)::bigint,sqlc.arg(merchant)::boolean,sqlc.arg(target_message)::bigint,
+ sqlc.arg(media)::text)::jsonb AS result;

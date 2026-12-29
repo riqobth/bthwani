@@ -5,6 +5,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { Banner, Body, Button, Card, EmptyState, Field, Row, SkeletonCard, Stack } from '@bthwani/ui/components';
 import { useDesignTheme } from '@bthwani/ui/theme';
 import type { Client,Send } from '@bthwani/ui/delivery-board';
+import {InquiryNotifications} from '@bthwani/ui/store-inquiry';
 import { OrderConversation,OrderNotifications } from '@bthwani/ui/order-conversation';
 import {router} from 'expo-router';
 import {CustomerOrderTabs} from './CustomerOrderTabs';
@@ -79,6 +80,7 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
  return <Stack gap="md" testID="customer-order-history">
   <CustomerOrderTabs active="orders" savedCount={savedCartCount} disabled={busy}/>
   <OrderActionRecovery actions={actions} busy={busy||actions.busy} onReceipt={onReceipt}/>
+  <InquiryNotifications client={client} session={session} busy={busy} onOpen={storeId=>router.replace({pathname:'/store/[id]',params:{id:String(storeId),inquiry:'1',from:'inquiry-history'}})}/>
   <OrderNotifications client={client} session={session} busy={busy} onOpen={id=>router.replace({pathname:'/',params:{conversation:String(id)}})}/>
   <Card padding="md" gap="xs" testID="customer-order-lookup">
    <Field label="رقم الطلب" aria-label="رقم الطلب" keyboardType="numeric"
