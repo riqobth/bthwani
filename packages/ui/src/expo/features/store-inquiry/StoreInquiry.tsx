@@ -1,11 +1,13 @@
 import {useEffect,useRef,useState} from 'react';
 import {AppState} from 'react-native';
 import {uuid} from 'expo';
-import {isDefiniteWriteRejection,ServiceError,validOrderMessageBody,type InquiryCommand,type OrderAudio,type OrderDocument,type InquiryPage,type ProductClient,type Session} from '@bthwani/api-client';
+import {isDefiniteWriteRejection,ServiceError,validOrderMessageBody,type InquiryCommand,type OrderAudio,type OrderDocument,type ConversationVisual,type InquiryPage,type ProductClient,type Session} from '@bthwani/api-client';
 import {Body,Button,Field,Row,Stack} from '../../components/primitives';
 import {useProductDateTime} from '../../date-time/provider';
 import {inquiryCommands,inquiryDrafts} from './memory';
 import {VoicePlayback,VoiceRecorder} from '../order-conversation/VoiceMessage';
+import {VisualPicker,VisualPlayback} from '../order-conversation/VisualMessage';
+import {ConversationVisualAttachment} from '../order-conversation/ConversationVisualAttachment';
 import {pickOrderDocument} from '../order-conversation/document-file';
 import {shareOrderDocument} from '../order-conversation/share-document';
 
@@ -27,6 +29,7 @@ function InquiryPanel({client,session,storeId,thread,itemId,itemTitle,initialOpe
  const [pending,setPending]=useState<InquiryCommand|null>(()=>inquiryCommands.get(scope)??null);
  const [audio,setAudio]=useState<OrderAudio|null>(()=>pending?.audio??null);
  const [document,setDocument]=useState<OrderDocument|null>(()=>pending?.document??null);
+ const [visual,setVisual]=useState<ConversationVisual|null>(()=>pending?.visual??null);
  const [recording,setRecording]=useState(false);
  const [picking,setPicking]=useState(false);
  const [page,setPage]=useState<InquiryPage>();
@@ -37,17 +40,24 @@ function InquiryPanel({client,session,storeId,thread,itemId,itemTitle,initialOpe
  const [before,setBefore]=useState<number>();
  const [back,setBack]=useState<(number|undefined)[]>([]);
  const [version,setVersion]=useState(0);
+ const [active,setActive]=useState(()=>AppState.currentState!=='background'&&AppState.currentState!=='inactive');
  const epoch=useRef(0);
  const writing=useRef(false);
  function clear(){
-  inquiryCommands.delete(scope);inquiryDrafts.delete(scope);setPending(null);setDraft('');setAudio(null);setDocument(null);setPage(undefined);
+  inquiryCommands.delete(scope);inquiryDrafts.delete(scope);setPending(null);setDraft('');setAudio(null);setDocument(null);setVisual(null);setPage(undefined);
  }
  function update(value:string){setDraft(value);inquiryDrafts.set(scope,value)}
  function denied(error:unknown){return error instanceof ServiceError&&[401,403,404].includes(error.status)}
+ useEffect(()=>{
+  const sub=AppState.addEventListener('change',state=>{
+   const foreground=state==='active';epoch.current++;setActive(foreground);setPage(undefined);setFailed(false);
+  });
+  return ()=>sub.remove();
+ },[]);
  // biome-ignore lint/correctness/useExhaustiveDependencies: version requests a fresh authorized read.
  useEffect(()=>{
-  if(!open||sending)return;
-  let live=true,active=AppState.currentState!=='background'&&AppState.currentState!=='inactive',generation=0;
+  if(!open||sending||!active)return;
+  let live=true,generation=0;
   let timer:ReturnType<typeof setTimeout>|undefined;
   async function read(){
    const attempt=++generation,access=epoch.current;
@@ -62,21 +72,16 @@ function InquiryPanel({client,session,storeId,thread,itemId,itemTitle,initialOpe
    }
    if(live&&active&&before===undefined)timer=setTimeout(()=>void read(),8000);
   }
-  const sub=AppState.addEventListener('change',state=>{
-   active=state==='active';generation++;epoch.current++;
-   if(timer)clearTimeout(timer);
-   setPage(undefined);if(active)void read();
-  });
   if(active)void read();
-  return ()=>{live=false;generation++;sub.remove();if(timer)clearTimeout(timer)};
- },[open,sending,client,session,storeId,thread,before,version,scope]);
+  return ()=>{live=false;generation++;if(timer)clearTimeout(timer)};
+ },[open,sending,active,client,session,storeId,thread,before,version,scope]);
  useEffect(()=>()=>{epoch.current++},[]);
  async function send(){
   if(writing.current||recording||picking)return;
   const body=draft.trim();
-  if(!pending&&!audio&&!document&&!validOrderMessageBody(body))return;
+  if(!pending&&!audio&&!document&&!visual&&!validOrderMessageBody(body))return;
   const context=itemId===undefined?{}:{itemId};
-  const command:InquiryCommand=pending??(audio?{requestId:uuid.v4(),body:'رسالة صوتية',audio,...context}:
+  const command:InquiryCommand=pending??(visual?{requestId:uuid.v4(),body:visual.mediaType==='video/mp4'?'فيديو مسجل':'صورة',visual,...context}:audio?{requestId:uuid.v4(),body:'رسالة صوتية',audio,...context}:
    document?{requestId:uuid.v4(),body:'مستند PDF',document,...context}:{requestId:uuid.v4(),body,...context});
   writing.current=true;inquiryCommands.set(scope,command);setPending(command);setSending(true);setNotice('');
   const access=epoch.current;
@@ -84,7 +89,7 @@ function InquiryPanel({client,session,storeId,thread,itemId,itemTitle,initialOpe
    await client.sendInquiry(session,storeId,thread,command);
    if(epoch.current!==access)return;
    inquiryCommands.delete(scope);setPending(null);
-   if(command.audio)setAudio(null);else if(command.document)setDocument(null);
+   if(command.visual)setVisual(null);else if(command.audio)setAudio(null);else if(command.document)setDocument(null);
    else{inquiryDrafts.delete(scope);setDraft('')}
    setNotice('تم تسجيل الرسالة.');setBefore(undefined);setBack([]);setVersion(n=>n+1);
   }catch(error){
@@ -116,7 +121,7 @@ function InquiryPanel({client,session,storeId,thread,itemId,itemTitle,initialOpe
  }
  return <Stack gap="sm">
   {thread===undefined?<Button variant="secondary" expanded={open} onPress={toggle}>{open?'إغلاق محادثة المتجر':'مراسلة المتجر'}</Button>:null}
-  {open?<Stack testID="store-inquiry-panel" gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
+  {open&&active?<Stack testID="store-inquiry-panel" gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
    {notice?<Body role="status">{notice}</Body>:null}
    {failed?<Stack gap="xs"><Body role="alert">تعذّر تحميل المحادثة.</Body>
     <Button variant="secondary" onPress={()=>setVersion(n=>n+1)}>إعادة القراءة</Button></Stack>:
@@ -127,6 +132,12 @@ function InquiryPanel({client,session,storeId,thread,itemId,itemTitle,initialOpe
       {m.itemTitle?<Body color="muted">بخصوص المنتج · {m.itemTitle}</Body>:null}
       <Body>{m.body}</Body>
       {m.audio?<InquiryAttachment client={client} session={session} store={storeId} thread={thread} id={m.id} kind="audio"/>:null}
+      {m.image||m.video?<ConversationVisualAttachment kind={m.video?'video':'image'}
+       load={async()=>{
+        const result=await client.inquiryAttachment(session,storeId,thread,m.id,m.video?'video':'image');
+        if(result.kind!=='visual')throw new Error('attachment');
+        return result.value;
+       }}/>:null}
       {m.document?<InquiryAttachment client={client} session={session} store={storeId} thread={thread} id={m.id} kind="document"/>:null}
       <Body color="muted">{date(m.sentAt)}</Body>
      </Stack>)}
@@ -137,11 +148,16 @@ function InquiryPanel({client,session,storeId,thread,itemId,itemTitle,initialOpe
       {page.more?<Button onPress={()=>{const last=page.items.at(-1)?.id;if(last){setPage(undefined);setBack(v=>[...v,before]);setBefore(last)}}}>الأقدم</Button>:null}
      </Row>
     </>}
-   {page||pending?<>
+   {page?<>
     {(pending?.itemId??itemId)!==undefined?<Body color="muted">بخصوص المنتج · {pending?.itemId!==undefined?pending.itemId:itemTitle??itemId}</Body>:null}
-    {!pending&&!audio&&!document?<VoiceRecorder disabled={sending||picking} onReady={setAudio} onBusy={setRecording}/>:null}
-    {!pending&&!audio&&!document?<Button variant="secondary" disabled={sending||recording||picking}
+    {!pending&&!audio&&!document&&!visual?<VoiceRecorder disabled={sending||picking} onReady={setAudio} onBusy={setRecording}/>:null}
+    {!pending&&!audio&&!document&&!visual?<Button variant="secondary" disabled={sending||recording||picking}
      onPress={()=>void selectDocument()}>اختيار مستند PDF</Button>:null}
+    {!pending&&!audio&&!document&&!visual?<VisualPicker disabled={sending||recording||picking} onReady={setVisual} onBusy={setPicking}/>:null}
+    {visual?<Stack gap="xs"><VisualPlayback visual={visual}/>
+     <Button disabled={sending||!!pending} onPress={()=>void send()}>إرسال الوسائط</Button>
+     <Button variant="ghost" disabled={sending||!!pending} onPress={()=>setVisual(null)}>حذف الوسائط المختارة</Button>
+    </Stack>:null}
     {document?<Stack gap="xs"><Body>تم اختيار مستند PDF.</Body>
      <Button disabled={sending||!!pending} onPress={()=>void send()}>إرسال المستند</Button>
      <Button variant="ghost" disabled={sending||!!pending} onPress={()=>setDocument(null)}>حذف المستند المختار</Button>
@@ -151,7 +167,7 @@ function InquiryPanel({client,session,storeId,thread,itemId,itemTitle,initialOpe
      <Button variant="ghost" disabled={sending||!!pending} onPress={()=>setAudio(null)}>حذف التسجيل</Button>
     </Stack>:null}
     <Field label="نص الرسالة" value={draft} onChangeText={update} maxLength={1000} disabled={sending||!!pending}/>
-    {(!audio&&!document)||pending?<Button disabled={sending||recording||picking||(!pending&&!validOrderMessageBody(draft.trim()))} onPress={()=>void send()}>
+    {(!audio&&!document&&!visual)||pending?<Button disabled={sending||recording||picking||(!pending&&!validOrderMessageBody(draft.trim()))} onPress={()=>void send()}>
      {pending?'إعادة محاولة الرسالة نفسها':'إرسال الرسالة'}
     </Button>:null}
    </>:null}

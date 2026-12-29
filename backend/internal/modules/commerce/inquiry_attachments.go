@@ -62,6 +62,14 @@ func (a Commerce) readInquiryAttachment(w http.ResponseWriter, r *http.Request, 
 		httpapi.WriteError(w, 400)
 		return
 	}
+	if media == httpapi.InquiryAttachmentKindImage || media == httpapi.InquiryAttachmentKindVideo {
+		raw, err := a.queries.ReadInquiryVisual(r.Context(), queries.ReadInquiryVisualParams{
+			Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: store, TargetInquiry: inquiryThread(thread, merchant),
+			Merchant: merchant, TargetMessage: message, Kind: string(media),
+		})
+		writeConversationVisual(w, raw, err, string(media))
+		return
+	}
 	raw, err := a.queries.ReadInquiryAttachment(r.Context(), queries.ReadInquiryAttachmentParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: store, TargetInquiry: inquiryThread(thread, merchant),
 		Merchant: merchant, TargetMessage: message, Media: string(media),
@@ -80,8 +88,8 @@ func (a Commerce) readInquiryAttachment(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	content, err := base64.StdEncoding.Strict().DecodeString(attachment.Base64)
-	valid := media == httpapi.Audio && validOrderAudio(string(attachment.MediaType), content)
-	if media == httpapi.Document {
+	valid := media == httpapi.InquiryAttachmentKindAudio && validOrderAudio(string(attachment.MediaType), content)
+	if media == httpapi.InquiryAttachmentKindDocument {
 		valid = string(attachment.MediaType) == "application/pdf" && validOrderDocument(content)
 	}
 	if err != nil || !valid {

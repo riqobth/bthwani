@@ -27,7 +27,8 @@ func inquiryResult(w http.ResponseWriter, raw []byte, err error, kind string) {
 	}
 	validMessage := func(m httpapi.InquiryMessage) bool {
 		return (m.Audio == nil || bool(*m.Audio)) && (m.Document == nil || bool(*m.Document)) &&
-			(m.Audio == nil || m.Document == nil) && httpapi.ValidSafeID(m.Id) && m.Role.Valid() && validMessageBody(m.Body) && !m.SentAt.IsZero() &&
+			(m.Image == nil || bool(*m.Image)) && (m.Video == nil || bool(*m.Video)) &&
+			inquiryMediaCount(m.Audio != nil, m.Document != nil, m.Image != nil, m.Video != nil) <= 1 && httpapi.ValidSafeID(m.Id) && m.Role.Valid() && validMessageBody(m.Body) && !m.SentAt.IsZero() &&
 			((m.ItemId == nil && m.ItemTitle == nil) || (m.ItemId != nil && m.ItemTitle != nil && httpapi.ValidSafeID(*m.ItemId) && httpapi.ValidTextField(*m.ItemTitle, 200)))
 	}
 	valid := false
@@ -95,7 +96,7 @@ func (a Commerce) sendInquiry(w http.ResponseWriter, r *http.Request, store, thr
 		httpapi.WriteError(w, 400)
 		return
 	}
-	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 1400000, []string{"requestId", "body"}, []string{"itemId", "audioType", "audioBase64", "documentBase64"})
+	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 1400000, []string{"requestId", "body"}, []string{"itemId", "audioType", "audioBase64", "documentBase64", "visualType", "visualBase64"})
 	key, keyOK := fields["requestId"].(string)
 	body, bodyOK := fields["body"].(string)
 	request, valid := httpapi.ParseCanonicalUUID(key)
@@ -110,6 +111,9 @@ func (a Commerce) sendInquiry(w http.ResponseWriter, r *http.Request, store, thr
 	}
 	if !ok || !keyOK || !bodyOK || !valid || !validMessageBody(body) {
 		httpapi.WriteError(w, 400)
+		return
+	}
+	if a.sendInquiryVisual(w, r, subject, store, thread, merchant, request, body, item, fields) {
 		return
 	}
 	if a.sendInquiryAttachment(w, r, subject, store, thread, merchant, request, body, item, fields) {

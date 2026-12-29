@@ -827,6 +827,13 @@ Keep the assistant session scoped to the authenticated actor, role and Store acr
 
 Reuse qualified media capture, upload and playback components across conversations and assistance where appropriate. Conversation attachments retain owner-scoped authorization on access. Assistant microphone input and spoken replies use purpose-specific permission and explicit stop controls. Continuous duplex voice, background listening and live video are outside the initial scope. Qualify voice quality, latency and cost before enablement.
 
+Commerce decodes and re-encodes conversation images and recorded MP4 before
+storage. The video boundary uses a locally provisioned FFmpeg/ffprobe pair
+with bounded input, duration, dimensions, processing time and concurrency.
+Only sanitized output is stored. Missing processing capacity fails the upload
+without changing the conversation. Deployment must provision and security-review
+the executable and its system libraries. The product does not bundle the binary.
+
 For an admitted external communication channel, Identity owns verified account linking and consent, and Notifications owns recipient eligibility, delivery attempts and opt-out enforcement for its messages. Domain owners retain authority over the underlying order or other action. Optional persistent assistant context requires an explicit owner, actor and role scope, retention and deletion contract before storage is admitted. Do not reuse another role's session or infer consent from channel availability.
 
 Where paid calls are admitted, use the authorized financial and operational owners to enforce a bounded cost before dispatch. Account for concurrent reservations, outstanding unknown outcomes, price version, currency, period and provider usage. Reject calls with unknown maximum cost or insufficient allowance. Reconcile actual usage and preserve uncertain reservations until resolved. Stopping a capability blocks new calls including retries and background work, while tracking already dispatched calls and committed domain effects. Do not introduce a separate ledger or paid fallback. An unavailable control must fail closed for paid calls while ordinary product functions continue.

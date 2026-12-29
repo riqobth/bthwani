@@ -707,6 +707,18 @@ Its lint does not establish rendered contrast, accessibility or journey quality.
 The package's `check:unit` tests the projection against the canonical tokens
 without invoking the CLI.
 
+### Conversation video tool
+
+On Ubuntu 24.04 amd64, run `python3 -B tools/install-conversation-video-tool.py`
+to provision the checksum-pinned FFmpeg and ffprobe executables in the local
+BTHWANI toolchain. The installer requires the Ubuntu package index and the
+corresponding system libraries. An existing verified package can be supplied
+with `--deb`. The live launcher and affected checks discover this location.
+Other Linux deployments must provision a reviewed matching pair and set
+`BTHWANI_FFMPEG` to the executable path. CI requires the tools for video tests.
+The video tests report a skip on local machines without the tools unless
+`BTHWANI_REQUIRE_FFMPEG=1` is set.
+
 ## Engineering toolchain and skills
 
 React Compiler is enabled for Customer, Merchant, Captain and Operator and is the default for new and changed React components and hooks. Keep it enabled in the Expo and Vite build configurations. New code should rely on automatic memoization by default. Use `useMemo`, `useCallback` or `React.memo` when precise control is needed, and document the reason when it is not evident from the code. Continue using `useState`, `useEffect`, `useRef` and other hooks according to their functional roles.

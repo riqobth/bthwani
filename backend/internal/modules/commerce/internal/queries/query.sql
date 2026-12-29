@@ -315,3 +315,22 @@ SELECT commerce.send_inquiry_attachment(sqlc.arg(subject)::uuid,sqlc.arg(target_
 SELECT commerce.read_inquiry_attachment(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.narg(target_inquiry)::bigint,sqlc.arg(merchant)::boolean,sqlc.arg(target_message)::bigint,
  sqlc.arg(media)::text)::jsonb AS result;
+
+-- name: SendOrderVisual :one
+SELECT commerce.send_order_visual(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.narg(target_store)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(media)::text,sqlc.arg(content)::bytea,
+ sqlc.arg(input_digest)::bytea)::jsonb AS result;
+
+-- name: SendInquiryVisual :one
+SELECT commerce.send_inquiry_visual(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.narg(target_inquiry)::bigint,sqlc.arg(merchant)::boolean,sqlc.arg(request_key)::uuid,
+ sqlc.arg(media)::text,sqlc.arg(content)::bytea,sqlc.arg(input_digest)::bytea,sqlc.narg(item)::bigint)::jsonb AS result;
+
+-- name: ReadOrderVisual :one
+SELECT commerce.read_order_visual(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.narg(target_store)::bigint,sqlc.arg(target_message)::bigint,sqlc.arg(kind)::text)::jsonb AS result;
+
+-- name: ReadInquiryVisual :one
+SELECT commerce.read_inquiry_visual(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.narg(target_inquiry)::bigint,sqlc.arg(merchant)::boolean,sqlc.arg(target_message)::bigint,
+ sqlc.arg(kind)::text)::jsonb AS result;

@@ -2,15 +2,16 @@ import type {ClientContext} from '../../client-context';
 import type {Session} from '../identity/contracts';
 import {ServiceError} from '../../service-error';
 import {record,storeId} from '../../validation/primitives';
-import {validOrderMessageBody,validOrderAudio,validOrderDocument,type OrderAudio,type OrderDocument} from './messages';
+import {validOrderMessageBody,validOrderAudio,validOrderDocument,validConversationVisual,type ConversationVisual,type OrderAudio,type OrderDocument} from './messages';
 
-export type InquiryMessage={id:number;role:'customer'|'merchant';body:string;sentAt:string;itemId?:number;itemTitle?:string;audio?:true;document?:true};
+export type InquiryMessage={id:number;role:'customer'|'merchant';body:string;sentAt:string;itemId?:number;itemTitle?:string;audio?:true;document?:true;image?:true;video?:true};
 export type InquiryPage={inquiryId:number|null;items:InquiryMessage[];more:boolean};
 export type StoreConversations={items:{id:number;latestId:number;body:string;sentAt:string;unread:boolean;kind:'inquiry'|'order'}[];more:boolean};
-export type InquiryCommand={requestId:string;body:string;itemId?:number;audio?:OrderAudio;document?:OrderDocument};
+export type InquiryCommand={requestId:string;body:string;itemId?:number;audio?:OrderAudio;document?:OrderDocument;visual?:ConversationVisual};
 function message(v:unknown):InquiryMessage{
  if(!record(v)||!storeId(v.id)||(v.role!=='customer'&&v.role!=='merchant')||typeof v.body!=='string'||
-  (v.audio!==undefined&&v.audio!==true)||(v.document!==undefined&&v.document!==true)||(v.audio===true&&v.document===true)||
+  (v.audio!==undefined&&v.audio!==true)||(v.document!==undefined&&v.document!==true)||(v.image!==undefined&&v.image!==true)||(v.video!==undefined&&v.video!==true)||
+  [v.audio,v.document,v.image,v.video].filter(x=>x===true).length>1||
   !validOrderMessageBody(v.body)||typeof v.sentAt!=='string'||!Number.isFinite(Date.parse(v.sentAt))||
   !((v.itemId===undefined&&v.itemTitle===undefined)||(storeId(v.itemId)&&typeof v.itemTitle==='string'&&v.itemTitle.length>0&&v.itemTitle.length<=200)))throw new ServiceError(503);
  return v as InquiryMessage;
@@ -34,22 +35,25 @@ export function inquiryOperations({api,writeHeaders,bounded}:ClientContext){
   }),
   sendInquiry:(session:Session,store:number,thread:number|undefined,body:InquiryCommand)=>bounded(async(signal)=>{
    scope(store,thread,body.itemId);
-   if(!validOrderMessageBody(body.body)||(body.audio&&body.document)||
+   if(!validOrderMessageBody(body.body)||[body.audio,body.document,body.visual].filter(Boolean).length>1||
+    (body.visual&&(!validConversationVisual(body.visual)||body.body!==(body.visual.mediaType==='video/mp4'?'فيديو مسجل':'صورة')))||
     (body.audio&&(!validOrderAudio(body.audio)||body.body!=='رسالة صوتية'))||
     (body.document&&(!validOrderDocument(body.document)||body.body!=='مستند PDF')))throw new ServiceError(400);
-   const {audio,document,...text}=body;
+   const {audio,document,visual,...text}=body;
    const input={...text,...(audio?{audioType:audio.mediaType,audioBase64:audio.base64}:{}),
-    ...(document?{documentBase64:document.base64}:{})};
+    ...(document?{documentBase64:document.base64}:{}),
+    ...(visual?{visualType:visual.mediaType,visualBase64:visual.base64}:{})};
    const headers=writeHeaders(session);
    const r=thread===undefined?await api.POST('/stores/{id}/my-inquiry',{signal,headers,params:{path:{id:store}},body:input}):
     await api.POST('/stores/{id}/inquiries/{inquiryId}',{signal,headers,params:{path:{id:store,inquiryId:thread}},body:input});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const result=message(r.data);
    if(result.role!==(thread===undefined?'customer':'merchant')||result.body!==body.body||
-    !!result.audio!==!!audio||!!result.document!==!!document||result.itemId!==body.itemId)throw new ServiceError(503);
+    !!result.audio!==!!audio||!!result.document!==!!document||
+    !!result.image!==!!(visual&&visual.mediaType!=='video/mp4')||!!result.video!==!!(visual&&visual.mediaType==='video/mp4')||result.itemId!==body.itemId)throw new ServiceError(503);
    return result;
-  }),
-  inquiryAttachment:(session:Session,store:number,thread:number|undefined,messageId:number,kind:'audio'|'document')=>bounded(async(signal)=>{
+  },body.visual?.mediaType==='video/mp4'?22000:10000),
+  inquiryAttachment:(session:Session,store:number,thread:number|undefined,messageId:number,kind:'audio'|'document'|'image'|'video')=>bounded(async(signal)=>{
    scope(store,thread,messageId);const headers=writeHeaders(session);
    const r=thread===undefined?
     await api.GET('/stores/{id}/my-inquiry/messages/{messageId}/{media}',{signal,headers,params:{path:{id:store,messageId,media:kind}}}):
@@ -57,6 +61,10 @@ export function inquiryOperations({api,writeHeaders,bounded}:ClientContext){
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const v:unknown=r.data;
    if(!record(v)||Object.keys(v).length!==2)throw new ServiceError(503);
+   if(kind==='image'||kind==='video'){
+    if(!validConversationVisual(v)||(kind==='video')!==(v.mediaType==='video/mp4'))throw new ServiceError(503);
+    return {kind:"visual" as const,value:v};
+   }
    if(kind==='document'){
     const document={base64:v.base64};
     if(v.mediaType!=='application/pdf'||!validOrderDocument(document))throw new ServiceError(503);

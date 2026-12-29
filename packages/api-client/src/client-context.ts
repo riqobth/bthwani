@@ -62,9 +62,10 @@ export function createClientContext(
   }
   async function bounded<T>(
     run: (signal: AbortSignal) => Promise<T>,
+    timeoutMs = 10000,
   ): Promise<T> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 10000);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       return await run(controller.signal);
     } catch (error) {

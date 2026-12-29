@@ -8212,6 +8212,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orders/{id}/conversation/messages/{messageId}/visual/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCustomerOrderVisual"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/orders/{orderId}/messages/{messageId}/visual/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStoreOrderVisual"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -9742,6 +9774,10 @@ export interface components {
             audio?: true;
             /** @enum {boolean} */
             document?: true;
+            /** @enum {boolean} */
+            image?: true;
+            /** @enum {boolean} */
+            video?: true;
         };
         OrderMessagePage: {
             items: components["schemas"]["OrderMessage"][];
@@ -9755,6 +9791,8 @@ export interface components {
             audioType?: "audio/mp4" | "audio/webm" | "audio/ogg";
             audioBase64?: string;
             documentBase64?: string;
+            visualType?: components["schemas"]["ConversationVisualMediaType"];
+            visualBase64?: string;
         };
         OrderMessageNotification: {
             /** Format: int64 */
@@ -15388,6 +15426,10 @@ export interface components {
             audio?: true;
             /** @enum {boolean} */
             document?: true;
+            /** @enum {boolean} */
+            image?: true;
+            /** @enum {boolean} */
+            video?: true;
         };
         InquiryPage: {
             /** Format: int64 */
@@ -15405,6 +15447,8 @@ export interface components {
             audioType?: "audio/mp4" | "audio/webm" | "audio/ogg";
             audioBase64?: string;
             documentBase64?: string;
+            visualType?: components["schemas"]["ConversationVisualMediaType"];
+            visualBase64?: string;
         };
         InquiryReadInput: {
             /** Format: int64 */
@@ -15427,10 +15471,10 @@ export interface components {
             more: boolean;
         };
         /** @enum {string} */
-        InquiryAttachmentKind: "audio" | "document";
+        InquiryAttachmentKind: "audio" | "document" | "image" | "video";
         InquiryAttachment: {
             /** @enum {string} */
-            mediaType: "audio/mp4" | "audio/webm" | "audio/ogg" | "application/pdf";
+            mediaType: "audio/mp4" | "audio/webm" | "audio/ogg" | "application/pdf" | "image/jpeg" | "image/png" | "video/mp4";
             base64: string;
         };
         InquiryNotificationHistoryItem: {
@@ -15448,6 +15492,14 @@ export interface components {
             items: components["schemas"]["InquiryNotificationHistoryItem"][];
             more: boolean;
         };
+        /** @enum {string} */
+        ConversationVisualMediaType: "image/jpeg" | "image/png" | "video/mp4";
+        ConversationVisual: {
+            mediaType: components["schemas"]["ConversationVisualMediaType"];
+            base64: string;
+        };
+        /** @enum {string} */
+        ConversationVisualKind: "image" | "video";
     };
     responses: never;
     parameters: never;
@@ -58582,6 +58634,125 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+        };
+    };
+    GetCustomerOrderVisual: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                messageId: number;
+                kind: components["schemas"]["ConversationVisualKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized private conversation visual */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationVisual"];
+                };
+            };
+            /** @description Request unavailable */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request unavailable */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request unavailable */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetStoreOrderVisual: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                orderId: number;
+                messageId: number;
+                kind: components["schemas"]["ConversationVisualKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized private conversation visual */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationVisual"];
+                };
+            };
+            /** @description Request unavailable */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request unavailable */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request unavailable */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

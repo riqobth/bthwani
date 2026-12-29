@@ -804,6 +804,35 @@ func (q *Queries) ReadInquiryAttachment(ctx context.Context, arg ReadInquiryAtta
 	return result, err
 }
 
+const readInquiryVisual = `-- name: ReadInquiryVisual :one
+SELECT commerce.read_inquiry_visual($1::uuid,$2::bigint,
+ $3::bigint,$4::boolean,$5::bigint,
+ $6::text)::jsonb AS result
+`
+
+type ReadInquiryVisualParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	TargetInquiry pgtype.Int8
+	Merchant      bool
+	TargetMessage int64
+	Kind          string
+}
+
+func (q *Queries) ReadInquiryVisual(ctx context.Context, arg ReadInquiryVisualParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readInquiryVisual,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetInquiry,
+		arg.Merchant,
+		arg.TargetMessage,
+		arg.Kind,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readOrderAudio = `-- name: ReadOrderAudio :one
 SELECT commerce.read_order_audio($1::uuid,$2::bigint,
  $3::bigint,$4::bigint)::jsonb AS result
@@ -870,6 +899,32 @@ func (q *Queries) ReadOrderMessages(ctx context.Context, arg ReadOrderMessagesPa
 		arg.TargetOrder,
 		arg.TargetStore,
 		arg.BeforeID,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const readOrderVisual = `-- name: ReadOrderVisual :one
+SELECT commerce.read_order_visual($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint,$5::text)::jsonb AS result
+`
+
+type ReadOrderVisualParams struct {
+	Subject       pgtype.UUID
+	TargetOrder   int64
+	TargetStore   pgtype.Int8
+	TargetMessage int64
+	Kind          string
+}
+
+func (q *Queries) ReadOrderVisual(ctx context.Context, arg ReadOrderVisualParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readOrderVisual,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.TargetStore,
+		arg.TargetMessage,
+		arg.Kind,
 	)
 	var result []byte
 	err := row.Scan(&result)
@@ -1178,6 +1233,41 @@ func (q *Queries) SendInquiryAttachment(ctx context.Context, arg SendInquiryAtta
 	return result, err
 }
 
+const sendInquiryVisual = `-- name: SendInquiryVisual :one
+SELECT commerce.send_inquiry_visual($1::uuid,$2::bigint,
+ $3::bigint,$4::boolean,$5::uuid,
+ $6::text,$7::bytea,$8::bytea,$9::bigint)::jsonb AS result
+`
+
+type SendInquiryVisualParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	TargetInquiry pgtype.Int8
+	Merchant      bool
+	RequestKey    pgtype.UUID
+	Media         string
+	Content       []byte
+	InputDigest   []byte
+	Item          pgtype.Int8
+}
+
+func (q *Queries) SendInquiryVisual(ctx context.Context, arg SendInquiryVisualParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, sendInquiryVisual,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetInquiry,
+		arg.Merchant,
+		arg.RequestKey,
+		arg.Media,
+		arg.Content,
+		arg.InputDigest,
+		arg.Item,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const sendOrderAudio = `-- name: SendOrderAudio :one
 SELECT commerce.send_order_audio($1::uuid,$2::bigint,
  $3::bigint,$4::uuid,$5::text,$6::bytea)::jsonb AS result
@@ -1252,6 +1342,37 @@ func (q *Queries) SendOrderMessage(ctx context.Context, arg SendOrderMessagePara
 		arg.TargetStore,
 		arg.RequestKey,
 		arg.Message,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const sendOrderVisual = `-- name: SendOrderVisual :one
+SELECT commerce.send_order_visual($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::text,$6::bytea,
+ $7::bytea)::jsonb AS result
+`
+
+type SendOrderVisualParams struct {
+	Subject     pgtype.UUID
+	TargetOrder int64
+	TargetStore pgtype.Int8
+	RequestKey  pgtype.UUID
+	Media       string
+	Content     []byte
+	InputDigest []byte
+}
+
+func (q *Queries) SendOrderVisual(ctx context.Context, arg SendOrderVisualParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, sendOrderVisual,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.TargetStore,
+		arg.RequestKey,
+		arg.Media,
+		arg.Content,
+		arg.InputDigest,
 	)
 	var result []byte
 	err := row.Scan(&result)

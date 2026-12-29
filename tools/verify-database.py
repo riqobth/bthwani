@@ -426,6 +426,7 @@ def main():
             sql((ROOT / "backend/internal/modules/commerce/testdata/store_inquiries_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/store_conversations_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/store_inquiry_attachments_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/conversation_visuals_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/notifications/testdata/inquiry_history_verify.sql").read_text(), "refund_check")
             # Race independent transactions on the same inquiry request key.
             sql("CREATE DATABASE inquiry_race TEMPLATE refund_check;")
@@ -498,6 +499,50 @@ def main():
                 raise RuntimeError("Concurrent inquiry collision produced an orphan attachment")
             sql((ROOT / "backend/internal/modules/merchants/testdata/store_business_links_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/merchants/testdata/operator_store_discovery_location_verify.sql").read_text(), "refund_check")
+            # The visual journal shares idempotency keys with all other message kinds.
+            # Exercise independent transactions for both order and inquiry scopes.
+            sql("""
+              BEGIN;
+              SET LOCAL session_replication_role=replica;
+              INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor)
+               OVERRIDING SYSTEM VALUE VALUES
+               (998420,'00000000-0000-4000-8000-000000998420',998101,998102,'pending','USD',100);
+              COMMIT;
+            """, "inquiry_race")
+            visual_jpeg = "'image/jpeg',decode('ffd8ff00000000000000ffd9','hex')"
+            visual_png = "'image/png',decode('89504e470d0a1a0a0000000049454e44ae426082','hex')"
+
+            def visual_command(scope, key, media):
+                request = f"'00000000-0000-4000-8000-000000{key}'"
+                digest = f"sha256({media.split(',', 1)[1]})"
+                if scope == "order":
+                    return (f"commerce.send_order_visual('00000000-0000-4000-8000-000000998101',"
+                            f"998420,NULL,{request},{media},{digest})")
+                return f"commerce.send_inquiry_visual({inquiry_actor},{request},{media},{digest},NULL)"
+
+            for scope, replay_key, conflict_key in (("order", "998431", "998432"),
+                                                     ("inquiry", "998433", "998434")):
+                inquiry_barrier = Barrier(2)
+                command = visual_command(scope, replay_key, visual_jpeg)
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    replay = list(pool.map(compete_inquiry, (command, command)))
+                if replay[0] != replay[1] or not replay[0].startswith("{") or json.loads(replay[0]).get("image") is not True:
+                    raise RuntimeError(f"Concurrent {scope} visual replay failed: {replay}")
+                inquiry_barrier = Barrier(2)
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    conflict = list(pool.map(compete_inquiry, (
+                        visual_command(scope, conflict_key, visual_jpeg),
+                        visual_command(scope, conflict_key, visual_png))))
+                if conflict.count("409") != 1 or sum(r.startswith("{") for r in conflict) != 1:
+                    raise RuntimeError(f"Concurrent {scope} visual media conflict failed: {conflict}")
+                if sql(f"""
+                  SELECT count(*),count(v.message_id) FROM commerce.order_messages m
+                  LEFT JOIN commerce.order_message_visuals v ON v.message_id=m.id
+                  WHERE m.request_id IN ('00000000-0000-4000-8000-000000{replay_key}',
+                    '00000000-0000-4000-8000-000000{conflict_key}');
+                """, "inquiry_race") != "2|2":
+                    raise RuntimeError(f"Concurrent {scope} visuals duplicated messages or lost content")
+
             sql("CREATE DATABASE business_links_race TEMPLATE refund_check;")
             try:
                 fixture = (ROOT / "backend/internal/modules/merchants/testdata/store_business_links_verify.sql").read_text()

@@ -1,6 +1,7 @@
 const { execFileSync, spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 
 const ROOT = path.resolve(__dirname, '../..');
 const ROOT_BUILD_FILES = new Set([
@@ -400,6 +401,7 @@ function planChecks(files, options = {}) {
   const backendGoFiles = files.filter(backendGoFile);
   if (backendGoFiles.length) {
     const pkgs = resolveGoPackages(backendGoFiles, options.goPackageDeps);
+    const videoTool = path.join(os.homedir(), '.local/share/bthwani/toolchain/ffmpeg-6.1.1/bin/ffmpeg');
     steps.push({
       id: 'go-test',
       label:
@@ -409,6 +411,7 @@ function planChecks(files, options = {}) {
       cmd: 'go',
       args: ['test', ...pkgs],
       cwd: 'backend',
+      env: process.env.BTHWANI_FFMPEG || !fs.existsSync(videoTool) ? {} : { BTHWANI_FFMPEG: videoTool },
     });
   }
   return steps;

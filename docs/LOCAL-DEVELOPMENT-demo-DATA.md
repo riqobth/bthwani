@@ -18,6 +18,8 @@ Ordinary restarts preserve data, user edits, revoked consent and completed opera
 
 The fresh daily market includes a measured offer and an active seven-day
 synthetic campaign in the bakery Store for the newest and discounted collections.
+The bakery Store inquiry includes a synthetic product photo and a recorded video reply.
+Reset the owned profile to recreate these initial attachments.
 An existing profile retains its edits and campaign dates. An explicit development
 profile reset recreates the example.
 

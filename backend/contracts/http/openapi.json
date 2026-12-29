@@ -69552,6 +69552,145 @@
           }
         }
       }
+    },
+    "/orders/{id}/conversation/messages/{messageId}/visual/{kind}": {
+      "get": {
+        "operationId": "GetCustomerOrderVisual",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ConversationVisualKind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized private conversation visual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationVisual"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "403": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        }
+      }
+    },
+    "/stores/{id}/orders/{orderId}/messages/{messageId}/visual/{kind}": {
+      "get": {
+        "operationId": "GetStoreOrderVisual",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ConversationVisualKind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized private conversation visual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationVisual"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "403": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -75402,6 +75541,18 @@
             "enum": [
               true
             ]
+          },
+          "image": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "video": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
           }
         }
       },
@@ -75456,6 +75607,14 @@
             "maxLength": 1398104
           },
           "documentBase64": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 1398104
+          },
+          "visualType": {
+            "$ref": "#/components/schemas/ConversationVisualMediaType"
+          },
+          "visualBase64": {
             "type": "string",
             "minLength": 16,
             "maxLength": 1398104
@@ -97605,6 +97764,18 @@
             "enum": [
               true
             ]
+          },
+          "image": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "video": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
           }
         }
       },
@@ -97673,6 +97844,14 @@
             "maxLength": 1398104
           },
           "documentBase64": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 1398104
+          },
+          "visualType": {
+            "$ref": "#/components/schemas/ConversationVisualMediaType"
+          },
+          "visualBase64": {
             "type": "string",
             "minLength": 16,
             "maxLength": 1398104
@@ -97763,7 +97942,9 @@
         "type": "string",
         "enum": [
           "audio",
-          "document"
+          "document",
+          "image",
+          "video"
         ]
       },
       "InquiryAttachment": {
@@ -97780,7 +97961,10 @@
               "audio/mp4",
               "audio/webm",
               "audio/ogg",
-              "application/pdf"
+              "application/pdf",
+              "image/jpeg",
+              "image/png",
+              "video/mp4"
             ]
           },
           "base64": {
@@ -97847,6 +98031,39 @@
             "type": "boolean"
           }
         }
+      },
+      "ConversationVisualMediaType": {
+        "type": "string",
+        "enum": [
+          "image/jpeg",
+          "image/png",
+          "video/mp4"
+        ]
+      },
+      "ConversationVisual": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mediaType",
+          "base64"
+        ],
+        "properties": {
+          "mediaType": {
+            "$ref": "#/components/schemas/ConversationVisualMediaType"
+          },
+          "base64": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 1398104
+          }
+        }
+      },
+      "ConversationVisualKind": {
+        "type": "string",
+        "enum": [
+          "image",
+          "video"
+        ]
       }
     },
     "securitySchemes": {

@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -113,8 +114,33 @@ func newRequestHandler(next http.Handler, host string, origins browser.Origins) 
 			httpapi.WriteError(w, 403)
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
+		timeout := 6 * time.Second
+		if conversationSend(r) {
+			// Video processing has its own bounded 15-second deadline.
+			timeout = 20 * time.Second
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(22 * time.Second))
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+func conversationSend(r *http.Request) bool {
+	if r.Method != http.MethodPost {
+		return false
+	}
+	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
+	switch {
+	case len(parts) == 3 && parts[0] == "stores" && parts[2] == "my-inquiry":
+		return true
+	case len(parts) == 4 && parts[0] == "stores" && parts[2] == "inquiries":
+		return true
+	case len(parts) == 4 && parts[0] == "orders" && parts[2] == "conversation" && parts[3] == "messages":
+		return true
+	case len(parts) == 5 && parts[0] == "stores" && parts[2] == "orders" && parts[4] == "messages":
+		return true
+	default:
+		return false
+	}
 }

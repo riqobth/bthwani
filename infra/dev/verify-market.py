@@ -95,6 +95,10 @@ def main():
             if sql("""SELECT EXISTS(SELECT FROM commerce.store_inquiries i JOIN commerce.order_messages m ON m.inquiry_id=i.id
               WHERE i.customer_id=7101 AND m.inquiry_item_id IN (SELECT item_id FROM catalog.variable_offer_terms));""") != "t":
                 raise AssertionError("Synthetic measured Store inquiry missing")
+            if sql("""SELECT count(*) FROM commerce.order_message_visuals v
+              JOIN commerce.order_messages m ON m.id=v.message_id
+              WHERE m.request_id IN ('00000000-0000-4000-8000-00000000d006','00000000-0000-4000-8000-00000000d007');""") != "2":
+                raise AssertionError("Synthetic inquiry visuals missing")
             before = snapshot()
             balance = sql("""SELECT coalesce(sum(balance_minor),0) FROM finance.accounts
               WHERE owner_type='customer' AND owner_id=7101 AND account_kind='available';""")

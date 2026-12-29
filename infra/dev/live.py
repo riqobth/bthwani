@@ -554,13 +554,19 @@ def ensure_shared(selected_roles):
     tools = {k: env["BTHWANI_" + k] for k in ("SQLC", "OAPI", "TS_OPENAPI")}
     browser_origins = all_browser_origins()
     api_config = state / "api.browser-origins"
-    api_version = hashlib.sha256(browser_origins.encode() + payment_tokens["read"].encode() + payment_tokens["payout"].encode()).digest()
+    video_tool = env.get("BTHWANI_FFMPEG")
+    local_video_tool = Path.home() / ".local/share/bthwani/toolchain/ffmpeg-6.1.1/bin/ffmpeg"
+    if not video_tool and local_video_tool.is_file():
+        video_tool = str(local_video_tool)
+    api_version = hashlib.sha256(browser_origins.encode() + payment_tokens["read"].encode() +
+                                 payment_tokens["payout"].encode() + (video_tool or "").encode()).digest()
     if active("api") and (not api_config.exists() or api_config.read_bytes() != api_version):
         run("systemctl", "--user", "stop", unit("api"))
     api_paths = APIPaths(state)
     api_paths.root.mkdir(mode=0o700, parents=True, exist_ok=True)
     start("api", root / "backend", [env["BTHWANI_AIR"], "-c", ".air.toml", "-tmp_dir", str(api_paths.air)],
           {**common, **{"BTHWANI_" + k: v for k, v in tools.items()},
+           **({"BTHWANI_FFMPEG": video_tool} if video_tool else {}),
            "BTHWANI_API_SYNTHETIC_LOCAL": "1", "BTHWANI_API_RUNTIME_DSN": dsn.format("scope_runtime", keys["runtime"]),
            "BTHWANI_API_IDENTITY_URL": identity, "BTHWANI_API_LISTEN": "127.0.0.1:60282",
            "BTHWANI_API_BROWSER_ORIGINS": browser_origins,

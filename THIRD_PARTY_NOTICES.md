@@ -58,3 +58,13 @@ licenses cover the runtime dependencies added for XLSX preview.
 | [go-deepcopy v1.7.2](https://github.com/tiendc/go-deepcopy/tree/v1.7.2) | [MIT](docs/third-party/go-deepcopy-1.7.2-license.txt) |
 | [mscfb v1.0.9](https://github.com/richardlehane/mscfb/tree/v1.0.9) | [Apache-2.0](docs/third-party/apache-2.0.txt) |
 | [msoleps v1.0.6](https://github.com/richardlehane/msoleps/tree/v1.0.6) | [Apache-2.0](docs/third-party/apache-2.0.txt) |
+
+## Conversation video processing
+
+The optional locally provisioned Ubuntu 24.04 amd64 FFmpeg package
+`7:6.1.1-3ubuntu5` is checksum-pinned by
+`tools/install-conversation-video-tool.py`. The Ubuntu build enables GPL
+components including libx264. BTHWANI invokes the installed executables as
+separate processes and does not bundle or redistribute them. Review the
+[FFmpeg licensing guidance](https://ffmpeg.org/legal.html) and the installed
+Ubuntu package copyright and security updates before distributing a deployment.
