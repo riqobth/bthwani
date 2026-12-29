@@ -649,6 +649,25 @@ actor, revision, policy and financial effect as immutable decision evidence.
 Readers expose the expected effect and deny reasons before confirmation.
 Replays return the recorded result only for the original authorized actor.
 
+### Unavailable Store order items
+
+Commerce records a Merchant's proposed whole-line removal against the order
+revision. The authorized payer accepts or rejects the exact revised total and
+payment allocation. Keep checkout facts immutable and project the effective
+lines and economics from accepted decisions. A repeated request returns its
+recorded outcome. Changed payloads, stale revisions and unauthorized actors
+cannot change the order.
+
+Fulfillment serializes the change with delivery transitions. An assigned or
+authorized delivery can retain its assignment before pickup. A live unclaimed
+offer or transferred custody blocks direct removal. Inventory validates the
+remaining reservation and lot evidence before proposing and accepting a change.
+Removed unavailable units do not return to saleable stock. Promotions evaluates
+the captured coupon terms against the remaining lines. Finance records eligible
+wallet releases and cash reservation changes with the original references.
+Unproven allocations and unsupported measured or zero-total changes require
+authorized review. Preserve the effective order in settlement and return evidence.
+
 ### Variable-measure order adjustments
 
 Commerce owns immutable requested quantities and price snapshots. A Merchant

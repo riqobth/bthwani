@@ -42,6 +42,7 @@ SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, coales
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.delivery_latitude, o.delivery_longitude, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN sqlc.arg(include_review)::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN sqlc.arg(include_returns)::boolean THEN o.returned_items END::jsonb AS returned_items,
+       o.item_removal_pending::boolean AS item_removal_pending,
        promotions.order_redemption_for_customer(o.provider_subject, o.id)::jsonb AS applied_coupon,
        finance.order_tender_for_party(o.provider_subject,o.id,NULL)::jsonb AS payment_split,
        CASE WHEN sqlc.narg(order_id)::bigint IS NOT NULL THEN commerce.customer_order_store_policies(o.provider_subject,o.id) END::jsonb AS store_policies, lines.items
@@ -76,6 +77,7 @@ SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, coales
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN sqlc.arg(include_review)::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN sqlc.arg(include_returns)::boolean THEN o.returned_items END::jsonb AS returned_items,
+       o.item_removal_pending::boolean AS item_removal_pending,
        promotions.order_redemption_for_store(o.provider_subject, o.store_id, o.id)::jsonb AS applied_coupon,
        finance.order_tender_for_party(o.provider_subject,o.id,o.store_id)::jsonb AS payment_split,
        commerce.store_order_acceptance_ready(o.provider_subject,o.store_id,o.id)::boolean AS acceptance_ready, lines.items
@@ -357,3 +359,17 @@ SELECT commerce.publish_cancellation_policy(sqlc.arg(subject)::uuid,sqlc.arg(req
 -- name: OrderCancellationPreview :one
 SELECT commerce.order_cancellation_preview(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
  sqlc.narg(target_store)::bigint)::jsonb AS result;
+
+-- name: ReadOrderItemRemoval :one
+SELECT commerce.read_order_item_removal(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.narg(target_store)::bigint)::jsonb AS result;
+
+-- name: ProposeOrderItemRemoval :one
+SELECT commerce.propose_order_item_removal(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target)::bigint,sqlc.arg(expected)::bigint,sqlc.arg(request_key)::uuid,
+ sqlc.arg(items)::bigint[],sqlc.arg(reason)::text)::jsonb AS result;
+
+-- name: DecideOrderItemRemoval :one
+SELECT commerce.decide_order_item_removal(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(proposal)::uuid,sqlc.arg(expected)::bigint,sqlc.arg(request_key)::uuid,
+ sqlc.arg(accept)::boolean)::jsonb AS result;

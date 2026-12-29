@@ -36,6 +36,10 @@ func (a Commerce) readCustomerOrderRows(ctx context.Context, params commercequer
 			address: row.DeliveryAddress, recipientName: row.RecipientName,
 			latitude: row.DeliveryLatitude, longitude: row.DeliveryLongitude,
 		})
+		if row.ItemRemovalPending {
+			pending := true
+			order.ItemRemovalPending = &pending
+		}
 		order.AssignedVehicle, err = httpapi.DecodeAssignedVehicle(row.AssignedVehicle)
 		if err != nil {
 			return nil, err
@@ -103,6 +107,10 @@ func (a Commerce) readStoreOrderRows(ctx context.Context, params commercequeries
 		})
 		if row.Status == "pending" {
 			order.AcceptanceReady = &row.AcceptanceReady
+		}
+		if row.ItemRemovalPending {
+			pending := true
+			order.ItemRemovalPending = &pending
 		}
 		order.AssignedVehicle, err = httpapi.DecodeAssignedVehicle(row.AssignedVehicle)
 		if err != nil {

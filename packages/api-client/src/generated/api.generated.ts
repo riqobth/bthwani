@@ -4,6 +4,54 @@
  */
 
 export interface paths {
+    "/orders/{id}/item-removal/proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReadCustomerOrderItemRemoval"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/{id}/item-removal/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DecideCustomerOrderItemRemoval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/orders/{orderId}/item-removal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReadMerchantOrderItemRemoval"];
+        put?: never;
+        post: operations["ProposeMerchantOrderItemRemoval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/operator/support/cases/{id}/responsibility": {
         parameters: {
             query?: never;
@@ -8527,6 +8575,55 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        OrderItemRemovalQuote: {
+            /** Format: int64 */
+            currentTotalMinor: number;
+            /** Format: int64 */
+            newTotalMinor: number;
+            /** Format: int64 */
+            subtotalMinor: number;
+            /** Format: int64 */
+            discountMinor: number;
+            currency: string;
+            /** Format: int64 */
+            currentWalletMinor: number;
+            /** Format: int64 */
+            newWalletMinor: number;
+            /** Format: int64 */
+            currentCashMinor: number;
+            /** Format: int64 */
+            newCashMinor: number;
+            /** Format: int64 */
+            walletReleaseMinor: number;
+        };
+        OrderItemRemoval: {
+            /** Format: uuid */
+            proposalId: string;
+            /** Format: int64 */
+            orderId: number;
+            expectedRevision: string;
+            itemIds: number[];
+            reason: string;
+            /** @enum {string} */
+            state: "pending" | "stale" | "accepted" | "rejected";
+            resultRevision: string | null;
+            quote: components["schemas"]["OrderItemRemovalQuote"];
+        } | null;
+        ProposeOrderItemRemovalInput: {
+            /** Format: uuid */
+            requestId: string;
+            expectedRevision: string;
+            itemIds: number[];
+            reason: string;
+        };
+        DecideOrderItemRemovalInput: {
+            /** Format: uuid */
+            requestId: string;
+            expectedRevision: string;
+            /** Format: uuid */
+            proposalId: string;
+            accept: boolean;
+        };
         SupportResponsibilityOrder: {
             /** Format: int64 */
             id: number;
@@ -9274,6 +9371,8 @@ export interface components {
             measuredQuantity?: components["schemas"]["MeasuredQuantity"];
         };
         Order: {
+            /** @description An authorized item removal proposal awaits the payer's decision at the current order revision. */
+            itemRemovalPending?: boolean;
             /** @description For pending Store orders, whether payment and reserved stock permit manual acceptance. */
             acceptanceReady?: boolean;
             /** Format: int64 */
@@ -9589,7 +9688,7 @@ export interface components {
             quantity: number;
             unit: string;
             /** @enum {string} */
-            state: "held" | "released" | "consumed";
+            state: "held" | "released" | "consumed" | "removed";
             /** @enum {string} */
             origin: "native";
             /** Format: date-time */
@@ -15945,6 +16044,248 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    ReadCustomerOrderItemRemoval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized item removal proposal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderItemRemoval"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    DecideCustomerOrderItemRemoval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideOrderItemRemovalInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized item removal proposal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderItemRemoval"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ReadMerchantOrderItemRemoval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                orderId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized item removal proposal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderItemRemoval"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ProposeMerchantOrderItemRemoval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                orderId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposeOrderItemRemovalInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized item removal proposal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderItemRemoval"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     ReadOperatorSupportResponsibility: {
         parameters: {
             query?: {

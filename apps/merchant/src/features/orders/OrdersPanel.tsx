@@ -1,4 +1,5 @@
 import {CancellationReview} from './CancellationReview';
+import {StoreOrderItemRemoval} from './StoreOrderItemRemoval';
 import {orderPackLabel} from '@bthwani/ui/shared/order-measurement';
 import {ReturnInspectionPanel} from './ReturnInspectionPanel';
 import {InspectedRefundReadback} from '@bthwani/ui/inspected-refund';
@@ -147,6 +148,7 @@ export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onL
       ))}
       {['pending','accepted','ready'].includes(order.status)?
        <OrderStockReview client={client} session={session} order={order} busy={busy} snapshot={orders} onTransition={onTransition}/>:null}
+      <StoreOrderItemRemoval key={storeId+':'+order.id+':'+client.context(session)} client={client} session={session} order={order} busy={busy} onChanged={onRefresh}/>
       <OrderConversation client={client} session={session} orderId={order.id} storeId={order.storeId}
        canSend={['pending','accepted','ready'].includes(order.status)}/>
       {decision?.action==='reject' ? <CancellationReview key={storeId+':'+order.id+':'+order.revision} client={client} session={session} storeId={storeId} order={order} busy={busy}

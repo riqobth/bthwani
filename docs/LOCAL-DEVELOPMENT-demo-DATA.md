@@ -28,7 +28,10 @@ creates one pending unpaid Store Order for Customer cancellation and Merchant
 rejection. The order captures that policy. Replay preserves later decisions
 and Operator policy edits. The second Store has two published pickup branches
 with different stock balances for reviewing a new pickup order. Branch edits
-remain intact on replay.
+remain intact on replay. The bakery also has a paid, accepted Store Order
+with a pending whole-line removal proposal. The Customer can review the
+revised total and approve or reject it. Replay preserves that decision and
+the corresponding financial and stock records.
 Reset the owned profile to recreate these initial attachments.
 An existing profile retains its edits and campaign dates. An explicit development
 profile reset recreates the example.

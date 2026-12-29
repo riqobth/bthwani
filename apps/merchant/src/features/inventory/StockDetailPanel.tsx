@@ -18,7 +18,7 @@ import { PurchaseOrdersPanel } from './purchases/PurchaseOrdersPanel';
 import { StockReceivingPanel } from './receiving/StockReceivingPanel';
 
 const kinds={opening:'رصيد افتتاحي',recount:'جرد الكمية',unit_recount:'جرد بوحدة جديدة',reserve:'حجز',release:'تحرير',consume:'استهلاك',transfer_in:'وارد من نقل',transfer_out:'صادر في نقل',receive:'استلام مخزون'};
-const states={held:'محجوز',released:'محرر',consumed:'مستهلك'};
+const states={held:'محجوز',released:'محرر',consumed:'مستهلك',removed:'غير متاح بعد تعديل الطلب'};
 
 export function StockDetailPanel({result,busy,onReload,onClose,history,locations,counts,receiving,purchases,shipments,access,focusStock}:{result:StockInspection['result'];busy:boolean;onReload:()=>void;onClose:()=>void;history:ReadStockHistory;locations:StockLocationActions;counts:StockCountActions;receiving:StockReceivingActions;purchases:PurchaseActions;shipments:ShipmentActions;access:GTINAccess;focusStock?:string}){
  const detail=typeof result==='object'?result:null;

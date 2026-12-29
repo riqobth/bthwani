@@ -1,4 +1,4 @@
-import {useEffect,useState,type Dispatch,type SetStateAction} from 'react';
+import {useCallback,useEffect,useState,type Dispatch,type SetStateAction} from 'react';
 import type { BasketReminderItem,CustomerOrderFilter, CustomerOrderPage,Session } from '@bthwani/api-client';
 import { parseIntegerInput, ServiceError, validCustomerOrderSearch } from '@bthwani/api-client';
 import Feather from '@expo/vector-icons/Feather';
@@ -13,6 +13,7 @@ import {LiveDeliveryLocation} from './LiveDeliveryLocation';
 import {ReorderButton} from './ReorderReview';
 import type {CartDraftBook} from '../cart/useCartDraftBook';
 import { CustomerOrder } from './CustomerOrder';
+import {ItemRemovalNotice,type ItemRemovalOutcome} from './ItemRemovalNotice';
 import {CustomerCaptainTip} from '../finance/CustomerCaptainTip';
 import {useOrderActions} from './useOrderActions';
 import {OrderActionRecovery} from './OrderActionRecovery';
@@ -41,6 +42,11 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
  const invalid=!!draft&&!validCustomerOrderSearch(draft);
  const orderNumber=parseIntegerInput(lookup,1,Number.MAX_SAFE_INTEGER);
  const [retry,setRetry]=useState(0);
+ const refreshOrder=useCallback(()=>setRetry(n=>n+1),[]);
+ const [itemRemovalNotice,setItemRemovalNotice]=useState<ItemRemovalOutcome>();
+ const refreshItemRemoval=useCallback((outcome:ItemRemovalOutcome)=>{
+  setItemRemovalNotice(outcome);setRetry(n=>n+1);
+ },[]);
  const [read,setRead]=useState<PageRead>();
  const before=cursors.at(-1);
  const key=`${filter}:${handover??'all'}:${before??'newest'}:${search}:${retry}:${actions.version}`;
@@ -82,6 +88,7 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
  const next=page?.more?page.items.at(-1)?.id:undefined;
  return <Stack gap="md" testID="customer-order-history">
   <PageTitle>طلباتي</PageTitle>
+  {itemRemovalNotice?<ItemRemovalNotice outcome={itemRemovalNotice}/>:null}
   <CustomerOrderTabs active="orders" savedCount={savedCartCount} disabled={busy}/>
   <OrderActionRecovery client={client} session={session} actions={actions} busy={busy||actions.busy} onReceipt={onReceipt}/>
   <InquiryNotifications client={client} session={session} busy={busy} onOpen={storeId=>router.replace({pathname:'/store/[id]',params:{id:String(storeId),inquiry:'1',from:'inquiry-history'}})}/>
@@ -124,7 +131,7 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
   </Stack>
   {page?.items.map(order=><Stack key={order.id} gap="xs" testID={`customer-history-order-${order.id}`}>
    <CustomerOrder key={`${order.revision}:${order.paymentStatus}`} client={client} session={session} order={order} send={send} busy={busy||actions.busy}
-    actionPending={!actions.ready||actions.commands.some(a=>a.orderId===order.id)} onAction={actions.start}/>
+    actionPending={!actions.ready||actions.commands.some(a=>a.orderId===order.id)} onAction={actions.start} onChanged={refreshItemRemoval} onRefresh={refreshOrder}/>
    {scope&&order.status==='completed'&&order.deliveryStatus==='delivered'?
     <CustomerCaptainTip key={`${scope}:delivery:${order.id}`} client={client} session={session} scope={scope} kind="delivery" id={order.id}/>:null}
    {order.status==='ready'&&['authorized','picked_up'].includes(order.deliveryStatus??'')?

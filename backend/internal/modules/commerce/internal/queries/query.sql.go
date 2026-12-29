@@ -313,6 +313,35 @@ func (q *Queries) CustomerOrderQualification(ctx context.Context, subject pgtype
 	return result, err
 }
 
+const decideOrderItemRemoval = `-- name: DecideOrderItemRemoval :one
+SELECT commerce.decide_order_item_removal($1::uuid,$2::bigint,
+ $3::uuid,$4::bigint,$5::uuid,
+ $6::boolean)::jsonb AS result
+`
+
+type DecideOrderItemRemovalParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	Proposal   pgtype.UUID
+	Expected   int64
+	RequestKey pgtype.UUID
+	Accept     bool
+}
+
+func (q *Queries) DecideOrderItemRemoval(ctx context.Context, arg DecideOrderItemRemovalParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, decideOrderItemRemoval,
+		arg.Subject,
+		arg.Target,
+		arg.Proposal,
+		arg.Expected,
+		arg.RequestKey,
+		arg.Accept,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const getCustomerOrderRequestID = `-- name: GetCustomerOrderRequestID :one
 SELECT commerce.customer_order_request($1::uuid, $2::uuid)::bigint AS order_id
 `
@@ -667,6 +696,37 @@ func (q *Queries) OrderMessageNotificationHistory(ctx context.Context, arg Order
 	return result, err
 }
 
+const proposeOrderItemRemoval = `-- name: ProposeOrderItemRemoval :one
+SELECT commerce.propose_order_item_removal($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint,$5::uuid,
+ $6::bigint[],$7::text)::jsonb AS result
+`
+
+type ProposeOrderItemRemovalParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Target      int64
+	Expected    int64
+	RequestKey  pgtype.UUID
+	Items       []int64
+	Reason      string
+}
+
+func (q *Queries) ProposeOrderItemRemoval(ctx context.Context, arg ProposeOrderItemRemovalParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, proposeOrderItemRemoval,
+		arg.Subject,
+		arg.TargetStore,
+		arg.Target,
+		arg.Expected,
+		arg.RequestKey,
+		arg.Items,
+		arg.Reason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const publishOperatorCancellationPolicy = `-- name: PublishOperatorCancellationPolicy :one
 SELECT commerce.publish_cancellation_policy($1::uuid,$2::uuid,
  $3::bigint,$4::boolean,$5::boolean,
@@ -779,6 +839,7 @@ SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, coales
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.delivery_latitude, o.delivery_longitude, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items,
+       o.item_removal_pending::boolean AS item_removal_pending,
        promotions.order_redemption_for_customer(o.provider_subject, o.id)::jsonb AS applied_coupon,
        finance.order_tender_for_party(o.provider_subject,o.id,NULL)::jsonb AS payment_split,
        CASE WHEN $3::bigint IS NOT NULL THEN commerce.customer_order_store_policies(o.provider_subject,o.id) END::jsonb AS store_policies, lines.items
@@ -830,6 +891,7 @@ type ReadCustomerOrdersRow struct {
 	AssignedVehicle         []byte
 	AfterDeliveryReview     []byte
 	ReturnedItems           []byte
+	ItemRemovalPending      bool
 	AppliedCoupon           []byte
 	PaymentSplit            []byte
 	StorePolicies           []byte
@@ -876,6 +938,7 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 			&i.AssignedVehicle,
 			&i.AfterDeliveryReview,
 			&i.ReturnedItems,
+			&i.ItemRemovalPending,
 			&i.AppliedCoupon,
 			&i.PaymentSplit,
 			&i.StorePolicies,
@@ -997,6 +1060,24 @@ func (q *Queries) ReadOrderDocument(ctx context.Context, arg ReadOrderDocumentPa
 	return result, err
 }
 
+const readOrderItemRemoval = `-- name: ReadOrderItemRemoval :one
+SELECT commerce.read_order_item_removal($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type ReadOrderItemRemovalParams struct {
+	Subject     pgtype.UUID
+	Target      int64
+	TargetStore pgtype.Int8
+}
+
+func (q *Queries) ReadOrderItemRemoval(ctx context.Context, arg ReadOrderItemRemovalParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readOrderItemRemoval, arg.Subject, arg.Target, arg.TargetStore)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readOrderMessages = `-- name: ReadOrderMessages :one
 SELECT commerce.read_order_messages($1::uuid,$2::bigint,
  $3::bigint,$4::bigint)::jsonb AS result
@@ -1057,6 +1138,7 @@ SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, coales
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items,
+       o.item_removal_pending::boolean AS item_removal_pending,
        promotions.order_redemption_for_store(o.provider_subject, o.store_id, o.id)::jsonb AS applied_coupon,
        finance.order_tender_for_party(o.provider_subject,o.id,o.store_id)::jsonb AS payment_split,
        commerce.store_order_acceptance_ready(o.provider_subject,o.store_id,o.id)::boolean AS acceptance_ready, lines.items
@@ -1105,6 +1187,7 @@ type ReadStoreOrdersRow struct {
 	AssignedVehicle         []byte
 	AfterDeliveryReview     []byte
 	ReturnedItems           []byte
+	ItemRemovalPending      bool
 	AppliedCoupon           []byte
 	PaymentSplit            []byte
 	AcceptanceReady         bool
@@ -1147,6 +1230,7 @@ func (q *Queries) ReadStoreOrders(ctx context.Context, arg ReadStoreOrdersParams
 			&i.AssignedVehicle,
 			&i.AfterDeliveryReview,
 			&i.ReturnedItems,
+			&i.ItemRemovalPending,
 			&i.AppliedCoupon,
 			&i.PaymentSplit,
 			&i.AcceptanceReady,

@@ -159,11 +159,31 @@ def main():
             before = snapshot()
             balance = sql("""SELECT coalesce(sum(balance_minor),0) FROM finance.accounts
               WHERE owner_type='customer' AND owner_id=7101 AND account_kind='available';""")
-            if balance != "10000":
+            if balance != "8900":
                 raise AssertionError(f"Unexpected available customer balance: {balance}")
-            if before["published"] != 2 or before["products"] != 5 or before["orders"] != 2:
+            if before["published"] != 2 or before["products"] != 5 or before["orders"] != 3:
                 raise AssertionError(f"Unexpected initial market: {before}")
             merchant = subjects["merchant"]
+            # Consent is exercised in a rolled-back transaction. Replay must
+            # preserve the original pending proposal and its financial facts.
+            sql(f"""BEGIN; DO $$ DECLARE o bigint; p uuid; r jsonb; BEGIN
+              SELECT order_id,id INTO STRICT o,p FROM commerce.order_item_removal_proposals
+                WHERE id='00000000-0000-4000-8000-00000000d011';
+              IF commerce.read_order_item_removal('{customer}',o,NULL)->>'state' IS DISTINCT FROM 'pending'
+                OR commerce.read_order_item_removal('{merchant}',o,NULL) IS DISTINCT FROM '404'::jsonb
+                OR commerce.decide_order_item_removal('{merchant}',o,p,2,
+                  '00000000-0000-4000-8000-00000000d012',true) IS DISTINCT FROM '404'::jsonb
+              THEN RAISE EXCEPTION 'Market item removal authorization failed'; END IF;
+              r:=commerce.decide_order_item_removal('{customer}',o,p,2,
+                '00000000-0000-4000-8000-00000000d012',true);
+              IF r->>'state' IS DISTINCT FROM 'accepted'
+                OR commerce.decide_order_item_removal('{customer}',o,p,2,
+                  '00000000-0000-4000-8000-00000000d012',true) IS DISTINCT FROM r
+                OR (SELECT count(*) FROM commerce.effective_order_items WHERE order_id=o)<>1
+                OR (SELECT total_minor FROM commerce.effective_order_economics WHERE order_id=o)>=
+                   (SELECT total_minor FROM commerce.orders WHERE id=o)
+              THEN RAISE EXCEPTION 'Market item removal consent or replay failed'; END IF;
+              END $$; ROLLBACK;""")
             sql(f"""DO $$ DECLARE s bigint; a bigint; r bigint; receipt jsonb; BEGIN
               SELECT store_id INTO STRICT s FROM merchants.store_drafts
                 WHERE request_id='00000000-0000-4000-8000-00000000d002';
@@ -241,6 +261,11 @@ def main():
             END $$;""")
             sql(delivery)
             sql(market)
+            if sql("""SELECT NOT EXISTS(SELECT FROM commerce.order_item_removal_decisions d
+              WHERE d.proposal_id='00000000-0000-4000-8000-00000000d011')
+              AND EXISTS(SELECT FROM commerce.order_item_removal_proposals p
+                WHERE p.id='00000000-0000-4000-8000-00000000d011');""") != "t":
+                raise AssertionError("Market replay changed item removal consent")
             if sql("""SELECT NOT enabled AND pickup_public FROM merchants.store_branches
               WHERE id='00000000-0000-4000-8000-00000000d201';""") != "t":
                 raise AssertionError("Market replay restored the disabled pickup branch")

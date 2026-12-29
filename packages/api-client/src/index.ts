@@ -1,3 +1,5 @@
+import {orderItemRemovalOperations} from "./domains/commerce/order-item-removal";
+export type {OrderItemRemoval,ProposeOrderItemRemovalInput,DecideOrderItemRemovalInput} from "./domains/commerce/order-item-removal";
 import {orderCancellationOperations} from "./domains/commerce/order-cancellation";
 export type {CancellationPolicy,PublishCancellationPolicyInput,OrderCancellationPreview} from "./domains/commerce/order-cancellation";
 import {orderAttentionOperations} from "./domains/commerce/order-attention";
@@ -200,6 +202,7 @@ export function productClient(
     ...parcelPolicyOperations(context),
     ...orderAttentionOperations(context),
     ...orderCancellationOperations(context),
+    ...orderItemRemovalOperations(context),
     ...shoppingOperations(context),
     ...shoppingGroupOperations(context),
     ...gtinOperations(context),
