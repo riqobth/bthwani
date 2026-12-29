@@ -108,13 +108,13 @@ BEGIN
             RAISE EXCEPTION 'Market discovery reel failed';
         END IF;
     END IF;
-    -- Explicit synthetic business association and published browsing locations.
+    -- The second Store is at the simulated device position in local-simulation.ts.
     SELECT store_id INTO STRICT first_shop FROM merchants.store_drafts WHERE original_name='مخبز التجربة';
     SELECT revision INTO STRICT profile_revision FROM merchants.store_drafts WHERE store_id=first_shop;
-    IF merchants.set_store_discovery_location(merchant,first_shop,0,profile_revision,12.80,45.00)<>1 THEN
+    IF merchants.set_store_discovery_location(merchant,first_shop,0,profile_revision,15.3794,44.201)<>1 THEN
       RAISE EXCEPTION 'Market first Store location failed'; END IF;
     SELECT revision INTO STRICT profile_revision FROM merchants.store_drafts WHERE store_id=shop;
-    IF merchants.set_store_discovery_location(merchant,shop,0,profile_revision,12.82,45.04)<>1 THEN
+    IF merchants.set_store_discovery_location(merchant,shop,0,profile_revision,15.3694,44.191)<>1 THEN
       RAISE EXCEPTION 'Market second Store location failed'; END IF;
     SELECT coalesce((SELECT v.revision FROM merchants.store_business_versions v
       JOIN merchants.store_owners o ON o.merchant_id=v.merchant_id WHERE o.store_id=shop),0)

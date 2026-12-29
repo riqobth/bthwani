@@ -77,8 +77,11 @@ def main():
               (SELECT store_id FROM merchants.store_drafts WHERE original_name='مخبز التجربة')))=2;""")
             if related != "t":
                 raise AssertionError("Synthetic Store association missing")
-            points = sql("""SELECT count(*)=2 FROM merchants.public_store_discovery_locations
-              WHERE latitude IS NOT NULL AND longitude IS NOT NULL;""")
+            points = sql("""SELECT count(*)=2 FROM merchants.public_store_discovery_locations p
+              JOIN merchants.store_drafts d ON d.store_id=p.id
+              WHERE (d.original_name='مخبز التجربة' AND p.latitude=15.3794 AND p.longitude=44.201)
+                 OR (d.request_id='00000000-0000-4000-8000-00000000d002'
+                   AND p.latitude=15.3694 AND p.longitude=44.191);""")
             if points != "t":
                 raise AssertionError("Synthetic Store locations missing")
             before = snapshot()

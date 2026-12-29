@@ -41,7 +41,7 @@ export function discoveryOperations(context: ClientContext) {
   }
   async function readPublishedStore(id:number,signal:AbortSignal){
     if(!storeId(id))throw new ServiceError(400);
-    const r=await api.GET('/public/stores/{id}',{signal,params:{path:{id}}});
+    const r=await api.GET('/public/stores/{id}',{signal,cache:'no-store',params:{path:{id}}});
     if(!r.response.ok)throw new ServiceError(r.response.status);
     const store=parsePublished(r.data);
     if(store.id!==id)throw new ServiceError(503);
@@ -191,7 +191,7 @@ export function discoveryOperations(context: ClientContext) {
         const [store, items] = await Promise.all([
           readPublishedStore(id,signal),
           ids!==undefined?readLookup(id,ids,signal):api.GET("/public/stores/{id}/items", {
-            signal,
+            signal,cache:'no-store',
             params: { ...params, query: { ...(paged?{afterId:0}:{}) } },
           }),
         ]);
