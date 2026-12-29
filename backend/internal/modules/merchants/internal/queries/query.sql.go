@@ -65,6 +65,34 @@ func (q *Queries) ChangeStoreAppearance(ctx context.Context, arg ChangeStoreAppe
 	return result, err
 }
 
+const changeStoreBusinessLink = `-- name: ChangeStoreBusinessLink :one
+SELECT merchants.change_store_business_link($1::uuid,$2::bigint,$3::bigint,
+ $4::text,$5::bigint,$6::uuid)::bigint AS revision
+`
+
+type ChangeStoreBusinessLinkParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	Other      pgtype.Int8
+	Action     string
+	Expected   int64
+	RequestKey pgtype.UUID
+}
+
+func (q *Queries) ChangeStoreBusinessLink(ctx context.Context, arg ChangeStoreBusinessLinkParams) (int64, error) {
+	row := q.db.QueryRow(ctx, changeStoreBusinessLink,
+		arg.Subject,
+		arg.Target,
+		arg.Other,
+		arg.Action,
+		arg.Expected,
+		arg.RequestKey,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
+}
+
 const changeStoreMedia = `-- name: ChangeStoreMedia :one
 SELECT merchants.change_store_media($1::uuid,$2::bigint,$3::boolean,
  $4::bigint,$5::text,$6::jsonb,$7::bytea,$8::bigint)::jsonb AS result
@@ -901,6 +929,17 @@ func (q *Queries) ReadStoreMedia(ctx context.Context, arg ReadStoreMediaParams) 
 	return result, err
 }
 
+const relatedPublicStores = `-- name: RelatedPublicStores :one
+SELECT merchants.related_public_stores($1::bigint)::jsonb AS stores
+`
+
+func (q *Queries) RelatedPublicStores(ctx context.Context, target int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, relatedPublicStores, target)
+	var stores []byte
+	err := row.Scan(&stores)
+	return stores, err
+}
+
 const reviewStoreDiscoveryLocation = `-- name: ReviewStoreDiscoveryLocation :one
 SELECT merchants.review_store_discovery_location($1::uuid,$2::bigint,
  $3::bigint,$4::boolean)::bigint AS revision
@@ -1145,6 +1184,23 @@ func (q *Queries) SetStoreSearchIndexing(ctx context.Context, arg SetStoreSearch
 	var revision int64
 	err := row.Scan(&revision)
 	return revision, err
+}
+
+const storeBusinessLinks = `-- name: StoreBusinessLinks :one
+SELECT merchants.store_business_links($1::uuid,$2::bigint,$3::bigint)::jsonb AS links
+`
+
+type StoreBusinessLinksParams struct {
+	Subject pgtype.UUID
+	Target  int64
+	AfterID int64
+}
+
+func (q *Queries) StoreBusinessLinks(ctx context.Context, arg StoreBusinessLinksParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeBusinessLinks, arg.Subject, arg.Target, arg.AfterID)
+	var links []byte
+	err := row.Scan(&links)
+	return links, err
 }
 
 const storeCategoryAssignments = `-- name: StoreCategoryAssignments :one

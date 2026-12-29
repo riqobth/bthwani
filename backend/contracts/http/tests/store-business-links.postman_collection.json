@@ -1,0 +1,249 @@
+{
+  "info": {
+    "name": "BTHWANI related Stores local contract",
+    "description": "Local synthetic environment only. Links the configured two published Stores owned by the Merchant. Supply local tokens and baseUrl.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "storeId",
+      "value": "1"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const base=pm.variables.get('baseUrl')||'';",
+          "if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(base)){pm.execution.skipRequest();throw new Error('Use a local HTTP baseUrl.');}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Reject anonymous owner read",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/stores/{{storeId}}/business-links"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401',()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject Operator owner read",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{operatorToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/business-links"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403',()=>pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read owner links and revision",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/business-links"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "const v=pm.response.json();",
+              "pm.test('Owner contract',()=>{pm.expect(v.revision).to.match(/^(0|[1-9][0-9]*)$/);pm.expect(v.published).to.equal(true);pm.expect(v.members).to.be.an('array');});",
+              "pm.collectionVariables.set('revision',v.revision);",
+              "pm.collectionVariables.set('requestKey',pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject malformed link command",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/business-links",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"action\":\"link\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400',()=>pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Link synthetic stores",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/business-links",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\":\"{{requestKey}}\",\"action\":\"link\",\"expectedRevision\":\"{{revision}}\",\"otherStoreId\":2}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('receipt',pm.response.json().revision);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay the identical command",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/business-links",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\":\"{{requestKey}}\",\"action\":\"link\",\"expectedRevision\":\"{{revision}}\",\"otherStoreId\":2}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Same receipt',()=>pm.expect(pm.response.json().revision).to.equal(pm.collectionVariables.get('receipt')));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject request key reuse for a different command",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{merchantToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/stores/{{storeId}}/business-links",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\":\"{{requestKey}}\",\"action\":\"unlink\",\"expectedRevision\":\"{{revision}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409',()=>pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read public related stores",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/public/stores/{{storeId}}/related-stores"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Public contract',()=>{const rows=pm.response.json();pm.expect(rows).to.be.an('array');pm.expect(rows.some(r=>r.id===Number(pm.collectionVariables.get('storeId')))).to.equal(true);});",
+              "pm.test('Public service areas',()=>pm.response.json().forEach(row=>{pm.expect(row.serviceAreaIds).to.be.an('array');row.serviceAreaIds.forEach(id=>pm.expect(Number.isSafeInteger(id)&&id>0).to.equal(true));}));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -73,6 +73,14 @@ def main():
                   'orders',(SELECT count(*) FROM commerce.orders),
                   'entries',(SELECT count(*) FROM finance.journal_entries));"""))
 
+            related = sql("""SELECT jsonb_array_length(merchants.related_public_stores(
+              (SELECT store_id FROM merchants.store_drafts WHERE original_name='مخبز التجربة')))=2;""")
+            if related != "t":
+                raise AssertionError("Synthetic Store association missing")
+            points = sql("""SELECT count(*)=2 FROM merchants.public_store_discovery_locations
+              WHERE latitude IS NOT NULL AND longitude IS NOT NULL;""")
+            if points != "t":
+                raise AssertionError("Synthetic Store locations missing")
             before = snapshot()
             balance = sql("""SELECT coalesce(sum(balance_minor),0) FROM finance.accounts
               WHERE owner_type='customer' AND owner_id=7101 AND account_kind='available';""")
@@ -100,6 +108,17 @@ def main():
               WHERE d.request_id='00000000-0000-4000-8000-00000000d002';""")
             if result != "t":
                 raise AssertionError("Replay overwrote market edits")
+            sql(f"""DO $$ DECLARE s bigint; r bigint; BEGIN
+              SELECT store_id INTO STRICT s FROM merchants.store_drafts WHERE original_name='مخبز التجربة';
+              SELECT revision INTO STRICT r FROM merchants.store_business_versions WHERE merchant_id=
+                (SELECT merchant_id FROM merchants.store_owners WHERE store_id=s);
+              IF merchants.change_store_business_link('{merchant}',s,NULL,'unlink',r,gen_random_uuid())<=r THEN
+                RAISE EXCEPTION 'Business unlink failed'; END IF;
+            END $$;""")
+            sql(market)
+            if sql("""SELECT count(*) FROM merchants.store_business_members WHERE store_id=
+              (SELECT store_id FROM merchants.store_drafts WHERE original_name='مخبز التجربة');""") != "0":
+                raise AssertionError("Replay restored an explicitly removed Store association")
             # The original delivery scenario must also preserve revoked consent.
             sql(f"""DO $$ DECLARE s bigint; r bigint; BEGIN
               SELECT store_id,consent_revision INTO STRICT s,r FROM merchants.store_drafts

@@ -2,7 +2,7 @@ import type { ClientContext } from "../../client-context";
 import type {DraftProfile,SetStoreAvailabilityInput,StoreAvailability,StoreBranchInput,StoreDraft,StoreReviewDecision,BranchPickupPreviewInput,BranchPickupPreview,StoreAreaPreviewInput,StoreAreaPreview,StoreSchedulePreviewInput,StoreSchedulePreview} from './contracts';
 import type {Session} from '../identity/contracts';
 import type { components } from "../../generated/api.generated.ts";
-import type {StoreDiscoveryLocationInput} from './contracts';
+import type {StoreDiscoveryLocationInput,StoreBusinessLinks,StoreBusinessLinkInput,RelatedPublicStore} from './contracts';
 import {parseStoreDiscoveryLocation,validStoreDiscoveryLocationInput} from "./store-discovery-location-validation";
 import { ServiceError } from "../../service-error";
 import {
@@ -38,6 +38,39 @@ function parsePublicationConsent(value: unknown): {allowed:boolean|null;revision
 export function storesOperations(context: ClientContext) {
   const { api, headers, contexts, writeHeaders, bounded } = context;
   return {
+    storeBusinessLinks:(s:Session,id:number,after=0)=>bounded(async signal=>{
+      if(!storeId(id)||!Number.isSafeInteger(after)||after<0)throw new ServiceError(400);
+      const r=await api.GET('/stores/{id}/business-links',{signal,headers:headers(s),params:{path:{id},query:{after}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const v=r.data;
+      if(!v||! /^(0|[1-9][0-9]*)$/.test(v.revision)||typeof v.linked!=='boolean'||typeof v.published!=='boolean'||
+       !Array.isArray(v.members)||v.members.length>19||!Array.isArray(v.candidates)||v.candidates.length>30||
+       [...v.members,...v.candidates].some(x=>!storeId(x.id)||x.id===id||typeof x.name!=='string')||
+       (v.next!==null&&(!storeId(v.next)||v.next<=after)))throw new ServiceError(503);
+      return v as StoreBusinessLinks;
+    }),
+    changeStoreBusinessLink:(s:Session,id:number,body:StoreBusinessLinkInput)=>bounded(async signal=>{
+      if(!storeId(id)||!isNonNilUuid(body.requestId)||!/^(0|[1-9][0-9]*)$/.test(body.expectedRevision)||
+       (body.action!=='link'&&body.action!=='unlink')||
+       (body.action==='link'&&(!storeId(body.otherStoreId)||body.otherStoreId===id))||
+       (body.action==='unlink'&&body.otherStoreId!==undefined))throw new ServiceError(400);
+      const r=await api.POST('/stores/{id}/business-links',{signal,headers:writeHeaders(s),params:{path:{id}},body});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      if(!r.data||!/^(0|[1-9][0-9]*)$/.test(r.data.revision))throw new ServiceError(503);
+      return r.data;
+    }),
+    relatedPublicStores:(id:number)=>bounded(async signal=>{
+      if(!storeId(id))throw new ServiceError(400);
+      const r=await api.GET('/public/stores/{id}/related-stores',{signal,params:{path:{id}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      if(!Array.isArray(r.data)||r.data.length>20||new Set(r.data.map(x=>x.id)).size!==r.data.length||
+       r.data.some(x=>!storeId(x.id)||typeof x.name!=='string'||typeof x.city!=='string'||
+        [x.acceptingOrders,x.pickupEnabled,x.deliveryEnabled,x.hasDeliveryAreas,x.scheduleEnabled,x.openNow].some(v=>typeof v!=='boolean')||
+        !Array.isArray(x.serviceAreaIds)||x.serviceAreaIds.some(id=>!storeId(id))||
+        (x.location!==null&&(!x.location||!Number.isFinite(x.location.latitude)||!Number.isFinite(x.location.longitude)||
+         Math.abs(x.location.latitude)>90||Math.abs(x.location.longitude)>180))))throw new ServiceError(503);
+      return r.data as RelatedPublicStore[];
+    }),
     storeDiscoveryLocation:(s:Session,id:number)=>bounded(async signal=>{
       if(!storeId(id))throw new ServiceError(400);
       const r=await api.GET('/stores/{id}/discovery-location',{signal,headers:writeHeaders(s),params:{path:{id}}});

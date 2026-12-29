@@ -37,6 +37,7 @@ import {usePublishedStoreRefresh} from './stores/usePublishedStoreRefresh';
 import {useDiscoveryFavoriteIds} from './favorites/useDiscoveryFavoriteIds';
 import {measuredCheckoutBody,useStoreCheckout} from '../checkout/useStoreCheckout';
 import type {NearbyOrigin} from './locations/nearby-stores';
+import {RelatedStoresPanel} from './stores/RelatedStoresPanel';
 
 type Props={searchMode?:boolean;browsingLocation:BrowsingLocation|null;onBrowsingLocation:(location:BrowsingLocation|null)=>void;page:CustomerPage;session:Session|undefined;api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;journeyHistory:Awaited<ReturnType<Client['checkoutJourneyHistory']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;onRetryCheckoutRead:()=>void;draftBook:CartDraftBook;savedAddresses:CustomerAddress[]};
 type StoreDetail={store:PublishedStore;offers:Offer[];complete:boolean};
@@ -489,6 +490,8 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
     {loading?<Body role="status" color="muted">جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.</Body>:
      checkingStore?<Body role="status" color="muted">جارٍ التحقق من حالة المتجر. انتظر قبل تأكيد الطلب.</Body>:null}
     {missingCart&&failedLookup?<Stack gap="sm"><Body role="alert">تعذر تحديث منتجات السلة.</Body><Button onPress={()=>{setLookup(undefined);setLookupAttempt(n=>n+1)}}>إعادة تحديث السلة</Button></Stack>:null}
+    <RelatedStoresPanel key={`related-${detail.store.id}-${scope??'guest'}`} api={api} session={session} scope={scope}
+     storeId={detail.store.id} origin={visibleNearby} onOrigin={selectNearby} onOpen={openStore}/>
     <StoreExperience onBack={returnToDiscovery} backLabel={storeBackLabel} onRefresh={()=>setRefresh(n=>n+1)} refreshDisabled={busy||loading} onRefreshSavedAddresses={onRetryCheckoutRead} sharedId={sharedId} sharedCampaignId={sharedCampaignId} initialMeasuredItem={measuredId} initialInvoiceOpen={cartPage==='1'} initialQuantity={gtin&&/^[0-9]{14}$/.test(gtin)&&requestedQuantity&&/^[1-9][0-9]{0,4}$/.test(requestedQuantity)&&Number(requestedQuantity)<=10000?Number(requestedQuantity):undefined} initialQuery={gtin&&/^[0-9]{14}$/.test(gtin)?gtin:undefined} api={api} session={session} scope={scope} key={`${String(owner??'guest')}:${detail.store.id}:${sharedId??''}:${sharedCampaignId??''}:${gtin??''}:${requestedQuantity??''}:${measuredItem??''}`} ratingControl={<StoreRatingSummary compact client={api} id={detail.store.id}/>} favoriteControl={<Stack gap="sm"><FavoriteButton compact key={`${scope??'guest'}:${detail.store.id}`} client={api} session={session} id={detail.store.id} onSignIn={()=>router.push({pathname:'/',params:{account:'1'}})}/>
      <StoreOfferFollowControl key={`${scope??'guest'}:${detail.store.id}:follow`} client={api} session={session} storeId={detail.store.id}/></Stack>} store={detail.store} offers={detail.offers} complete={detail.complete} onNextPage={nextCataloguePage} onRequestAll={requestAll} cart={cart} review={review}
     policies={policies} busy={busy||loading||missingCart||checkingStore} locked={!draftReady||missingCart} canCheckout={canCheckout} signedIn={!!scope} savedAddresses={savedAddresses} onChange={change}

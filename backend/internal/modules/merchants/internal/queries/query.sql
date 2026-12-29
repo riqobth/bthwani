@@ -177,3 +177,13 @@ SELECT d.city,d.address,d.revision AS profile_revision,
 FROM merchants.store_drafts d
 LEFT JOIN merchants.store_discovery_locations p ON p.store_id=d.store_id AND p.profile_revision=d.revision
 WHERE d.store_id=sqlc.arg(target)::bigint AND d.stage='published';
+
+-- name: StoreBusinessLinks :one
+SELECT merchants.store_business_links(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(after_id)::bigint)::jsonb AS links;
+
+-- name: ChangeStoreBusinessLink :one
+SELECT merchants.change_store_business_link(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.narg(other)::bigint,
+ sqlc.arg(action)::text,sqlc.arg(expected)::bigint,sqlc.arg(request_key)::uuid)::bigint AS revision;
+
+-- name: RelatedPublicStores :one
+SELECT merchants.related_public_stores(sqlc.arg(target)::bigint)::jsonb AS stores;

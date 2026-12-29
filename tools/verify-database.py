@@ -420,6 +420,48 @@ def main():
             sql((ROOT / "backend/internal/modules/commerce/testdata/store_policy_snapshot_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/manual_acceptance_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/order_store_identity_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/merchants/testdata/store_business_links_verify.sql").read_text(), "refund_check")
+            sql("CREATE DATABASE business_links_race TEMPLATE refund_check;")
+            try:
+                fixture = (ROOT / "backend/internal/modules/merchants/testdata/store_business_links_verify.sql").read_text()
+                sql(fixture.split("DO $$", 1)[0] + "COMMIT;", "business_links_race")
+                link_barrier = Barrier(2)
+                link_keys = [str(uuid.uuid4()), str(uuid.uuid4())]
+
+                def race_link(index):
+                    link_barrier.wait()
+                    return sql(f"""SELECT merchants.change_store_business_link(
+                      '00000000-0000-4000-8000-000000902002',902002,{902004 + index},
+                      'link',0,'{link_keys[index]}');""", "business_links_race")
+
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    results = list(pool.map(race_link, range(2)))
+                if sorted(results) != ["-1", "1"]:
+                    raise RuntimeError(f"Concurrent Store links were not fenced: {results}")
+                winner = results.index("1")
+                if sql(f"""SELECT merchants.change_store_business_link(
+                  '00000000-0000-4000-8000-000000902002',902002,{902004 + winner},
+                  'link',0,'{link_keys[winner]}');""", "business_links_race") != "1":
+                    raise RuntimeError("Concurrent Store link replay did not recover its receipt")
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    revoke = pool.submit(sql, """BEGIN;
+                      UPDATE identity.store_access_grants SET revoked_at=clock_timestamp()
+                        WHERE person_id=902002 AND store_id=902002;
+                      SELECT pg_advisory_xact_lock(981021); SELECT pg_sleep(1); COMMIT;
+                    """, "business_links_race")
+                    deadline = time.monotonic() + 10
+                    while sql("SELECT pg_try_advisory_xact_lock(981021);", "business_links_race") != "f":
+                        if revoke.done() or time.monotonic() > deadline:
+                            raise RuntimeError("Could not coordinate Store link grant revocation")
+                        time.sleep(0.02)
+                    replay = pool.submit(sql, f"""SELECT merchants.change_store_business_link(
+                      '00000000-0000-4000-8000-000000902002',902002,{902004 + winner},
+                      'link',0,'{link_keys[winner]}');""", "business_links_race")
+                    revoke.result()
+                    if replay.result() != "-4":
+                        raise RuntimeError("Revoked Store grant could read a link receipt")
+            finally:
+                sql("DROP DATABASE business_links_race;")
             sql("CREATE DATABASE manual_acceptance_check TEMPLATE refund_check;")
             try:
                 sql("""

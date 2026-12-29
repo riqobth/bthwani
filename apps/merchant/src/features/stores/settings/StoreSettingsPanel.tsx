@@ -17,6 +17,7 @@ import { Body, Stack, Title } from '@bthwani/ui/components';
 import { StoreSettingsNavigation, type StoreSettingsSection } from '../../dashboard/StoreSettingsNavigation';
 import { AvailabilityPanel } from '../availability/AvailabilityPanel';
 import { BranchesPanel, type BranchSave } from '../locations/BranchesPanel';
+import { StoreBusinessLinksPanel } from '../locations/StoreBusinessLinksPanel';
 import { DraftEditor } from './DraftEditor';
 import { StoreAppearanceEditor } from '../appearance/StoreAppearanceEditor';
 import { StoreMediaEditor } from '../appearance/StoreMediaEditor';
@@ -134,6 +135,7 @@ export function StoreSettingsPanel({
         ) : null}
       </SectionContent>
       <SectionContent active={settingsSection === 'branches'}>
+        {settingsSection==='branches' && client && session ? <StoreBusinessLinksPanel key={`business-${store.id}`} client={client} session={session} storeId={store.id}/> : null}
         {availability&&availabilityVerified ? (
           <BranchesPanel
             key={store.id}

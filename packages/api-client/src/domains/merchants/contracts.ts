@@ -35,3 +35,7 @@ export type DiscoveryDestination=components['schemas']['DiscoveryDestination'];
 export type StoreDiscoveryPoint=components['schemas']['StoreDiscoveryPoint'];
 export type StoreDiscoveryLocation=components['schemas']['StoreDiscoveryLocation'];
 export type StoreDiscoveryLocationInput=components['schemas']['StoreDiscoveryLocationInput'];
+
+export type StoreBusinessLinks=components['schemas']['StoreBusinessLinks'];
+export type StoreBusinessLinkInput=components['schemas']['StoreBusinessLinkInput'];
+export type RelatedPublicStore=components['schemas']['RelatedPublicStore'];

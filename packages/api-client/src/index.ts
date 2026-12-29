@@ -401,3 +401,5 @@ export type {
   ReviewOperatorReelInput,
   SubmitStoreReelInput,
 } from './domains/content/reels';
+
+export type {StoreBusinessLinks,StoreBusinessLinkInput,RelatedPublicStore} from './domains/merchants/contracts';
