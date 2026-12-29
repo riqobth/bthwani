@@ -139,6 +139,65 @@ func (q *Queries) CloseCheckoutAttempt(ctx context.Context, arg CloseCheckoutAtt
 	return result, err
 }
 
+const commandOrderSafety = `-- name: CommandOrderSafety :one
+SELECT commerce.command_order_safety($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::text,$6::text)::jsonb AS result
+`
+
+type CommandOrderSafetyParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	Expected   int64
+	RequestKey pgtype.UUID
+	Action     string
+	Reason     string
+}
+
+func (q *Queries) CommandOrderSafety(ctx context.Context, arg CommandOrderSafetyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, commandOrderSafety,
+		arg.Subject,
+		arg.Target,
+		arg.Expected,
+		arg.RequestKey,
+		arg.Action,
+		arg.Reason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const commandStoreCustodyReturn = `-- name: CommandStoreCustodyReturn :one
+SELECT fulfillment.command_store_custody_return($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint,$5::uuid,
+ $6::text,$7::text)::jsonb AS result
+`
+
+type CommandStoreCustodyReturnParams struct {
+	Subject     pgtype.UUID
+	Target      int64
+	TargetStore pgtype.Int8
+	Expected    int64
+	RequestKey  pgtype.UUID
+	Action      string
+	Reason      string
+}
+
+func (q *Queries) CommandStoreCustodyReturn(ctx context.Context, arg CommandStoreCustodyReturnParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, commandStoreCustodyReturn,
+		arg.Subject,
+		arg.Target,
+		arg.TargetStore,
+		arg.Expected,
+		arg.RequestKey,
+		arg.Action,
+		arg.Reason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const createMeasuredPickupOrder = `-- name: CreateMeasuredPickupOrder :one
 SELECT commerce.create_measured_pickup_order($1::uuid,$2::bigint,
  $3::uuid,$4::bigint,$5::text,
@@ -673,6 +732,22 @@ func (q *Queries) OperatorOrderMonitor(ctx context.Context, arg OperatorOrderMon
 	return items, nil
 }
 
+const operatorOrderSafety = `-- name: OperatorOrderSafety :one
+SELECT commerce.operator_order_safety($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type OperatorOrderSafetyParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) OperatorOrderSafety(ctx context.Context, arg OperatorOrderSafetyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorOrderSafety, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const operatorPlatformAnalytics = `-- name: OperatorPlatformAnalytics :one
 SELECT commerce.operator_platform_analytics($1::integer)::jsonb AS analytics
 `
@@ -731,6 +806,38 @@ type OrderStorePreparationEstimateParams struct {
 
 func (q *Queries) OrderStorePreparationEstimate(ctx context.Context, arg OrderStorePreparationEstimateParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, orderStorePreparationEstimate, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const participantOrderSafety = `-- name: ParticipantOrderSafety :one
+SELECT commerce.participant_order_safety($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ParticipantOrderSafetyParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) ParticipantOrderSafety(ctx context.Context, arg ParticipantOrderSafetyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, participantOrderSafety, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const participantOrderSafetyBatch = `-- name: ParticipantOrderSafetyBatch :one
+SELECT commerce.participant_order_safety_batch($1::uuid,$2::bigint[])::jsonb AS result
+`
+
+type ParticipantOrderSafetyBatchParams struct {
+	Subject pgtype.UUID
+	Targets []int64
+}
+
+func (q *Queries) ParticipantOrderSafetyBatch(ctx context.Context, arg ParticipantOrderSafetyBatchParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, participantOrderSafetyBatch, arg.Subject, arg.Targets)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -1163,6 +1270,24 @@ func (q *Queries) ReadOrderVisual(ctx context.Context, arg ReadOrderVisualParams
 		arg.TargetMessage,
 		arg.Kind,
 	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const readStoreCustodyReturn = `-- name: ReadStoreCustodyReturn :one
+SELECT fulfillment.read_store_custody_return($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type ReadStoreCustodyReturnParams struct {
+	Subject     pgtype.UUID
+	Target      int64
+	TargetStore pgtype.Int8
+}
+
+func (q *Queries) ReadStoreCustodyReturn(ctx context.Context, arg ReadStoreCustodyReturnParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readStoreCustodyReturn, arg.Subject, arg.Target, arg.TargetStore)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

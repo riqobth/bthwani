@@ -120,3 +120,32 @@ the synthetic Operator subject in place of `@operator` and suspends the bakery
 once through the owning operation. Replay preserves later Operator decisions.
 The isolated market verification exercises suspension, public availability,
 restoration and replay. Existing orders remain available for authorized work.
+
+Use `./dev live up all --order-safety-demo` with the synthetic market to prepare
+a paid order held for safety review. The [scenario](../infra/dev/demo/order-safety.sql)
+creates the order through Checkout and Finance, then records the Operator hold
+and Support escalation. Replaying preserves later reviews, releases and order
+changes. Reset the local profile to recreate the initial scenario.
+
+The [browser verification](../tools/verify-order-safety-browser.cjs) resolves and
+releases the selected synthetic order. Run it against a fresh scenario with
+`ORDER_ID`, `BTHWANI_SYNTHETIC_STATE` and `BTHWANI_AXE_PATH` set to the order
+number, local profile state directory and local axe script respectively.
+Set `BTHWANI_PLAYWRIGHT_MODULE` when Playwright is installed outside the
+default local tool directory. The optional `BTHWANI_PORT` selects the local
+gateway port. The [local load test](../infra/performance/synthetic-order-safety.js)
+accepts a synthetic session cookie and authorized order IDs. Keep the cookie
+in the local environment and remove it after the run.
+
+Use `./dev live up all --profile custody-test --custody-return-demo` in a
+fresh isolated profile to prepare a synthetic delivery held for safety after
+Captain pickup. The Captain can request return and the Store owner can confirm
+receipt. The hold remains for Support and financial review. The
+[scenario](../infra/dev/demo/custody-return.sql) preserves subsequent decisions
+on replay. A conflicting active assignment or changed shift can require a
+fresh isolated profile.
+
+The [custody browser verification](../tools/verify-custody-return-browser.cjs)
+uses the same environment variables as the safety browser verification above.
+It requests and confirms the return, including lost-response recovery. Start
+with a fresh isolated profile to repeat the complete journey.

@@ -43,7 +43,7 @@ func buildCaptainTask(row fulfillmentqueries.CaptainTasksRow, includeSource, inc
 	task := httpapi.CaptainTask{
 		OrderId:  row.OrderID,
 		StoreId:  row.StoreID,
-		Stage:    httpapi.DeliveryStatus(row.Stage),
+		Stage:    httpapi.CaptainTaskStage(row.Stage),
 		Revision: strconv.FormatInt(row.Revision, 10),
 	}
 	if row.Stage == "offered" {
@@ -77,7 +77,11 @@ func buildCaptainTask(row fulfillmentqueries.CaptainTasksRow, includeSource, inc
 	if row.Stage == "picked_up" && row.HandoffCode != "" {
 		task.HandoffCode = &row.HandoffCode
 	}
-	if includePickup && (row.Stage == "assigned" || row.Stage == "authorized") &&
+	if row.CustodyReturnAvailable {
+		available := httpapi.CaptainTaskCustodyReturnAvailable(true)
+		task.CustodyReturnAvailable = &available
+	}
+	if (includePickup || row.CustodyReturnAvailable) && (row.Stage == "assigned" || row.Stage == "authorized" || row.CustodyReturnAvailable) &&
 		row.PickupStoreName != "" && row.PickupCity != "" && row.PickupAddress != "" {
 		task.PickupLocation = &httpapi.CaptainPickupLocation{
 			Name: row.PickupStoreName, City: row.PickupCity, Address: row.PickupAddress,
@@ -89,7 +93,7 @@ func buildCaptainTask(row fulfillmentqueries.CaptainTasksRow, includeSource, inc
 // Order active custody work before new offers. Offer expiry is still checked
 // at acceptance and the client hides expired offers while the board is open.
 func prioritizeCaptainTasks(tasks []httpapi.CaptainTask) {
-	rank := map[httpapi.DeliveryStatus]int{"picked_up": 0, "authorized": 1, "assigned": 2, "delivered": 3, "expired": 4, "offered": 5}
+	rank := map[httpapi.CaptainTaskStage]int{"picked_up": 0, "authorized": 1, "assigned": 2, "delivered": 3, "expired": 4, "offered": 5}
 	sort.SliceStable(tasks, func(i, j int) bool {
 		a, b := tasks[i], tasks[j]
 		if rank[a.Stage] != rank[b.Stage] {
@@ -116,6 +120,13 @@ func (a Fulfillment) ListCaptainTasks(w http.ResponseWriter, r *http.Request, pa
 	includeSource := params.IncludeDeliverySource != nil && *params.IncludeDeliverySource
 	includePickup := params.IncludePickupLocation != nil && *params.IncludePickupLocation
 	for _, row := range rows {
+		// Held custody must never expose the customer's handoff or destination.
+		if row.CustodyReturnAvailable && (row.Stage != "picked_up" || row.HandoffCode != "" ||
+			row.DeliveryAddress != "" || row.RecipientName != "" ||
+			(len(row.DeliveryPin) != 0 && string(row.DeliveryPin) != "null")) {
+			httpapi.WriteError(w, 503)
+			return
+		}
 		task := buildCaptainTask(row, includeSource, includePickup)
 		if len(row.CashDue) > 0 && string(row.CashDue) != "null" {
 			var due httpapi.OrderCashDue
@@ -216,7 +227,7 @@ func (a Fulfillment) TransitionDelivery(w http.ResponseWriter, r *http.Request, 
 			Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetOrder: id, Expected: rev, Action: string(action), Proof: code,
 		})
 	}
-	if code, ok := httpapi.PGErrorCode(err); ok && (code == "P0421" || code == "40001") {
+	if code, ok := httpapi.PGErrorCode(err); ok && (code == "P0421" || code == "40001" || code == "BS002") {
 		httpapi.WriteError(w, 409)
 		return
 	}

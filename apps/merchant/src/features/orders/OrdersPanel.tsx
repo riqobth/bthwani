@@ -1,8 +1,10 @@
+import {OrderSafetyGate} from '@bthwani/ui/order-safety';
 import {OrderPreparationEstimate} from '@bthwani/ui/preparation-estimate';
 import {CancellationReview} from './CancellationReview';
 import {StoreOrderItemRemoval} from './StoreOrderItemRemoval';
 import {orderPackLabel} from '@bthwani/ui/shared/order-measurement';
 import {ReturnInspectionPanel} from './ReturnInspectionPanel';
+import {StoreCustodyReturn} from './StoreCustodyReturn';
 import {InspectedRefundReadback} from '@bthwani/ui/inspected-refund';
 import type {CaptainDispatchIntent} from './dispatch-recovery';
 import {BthwaniCaptainPicker} from './BthwaniCaptainPicker';
@@ -59,6 +61,7 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
  assigned: 'قبل الكابتن المهمة. تحقّق من حضوره قبل الإذن بالاستلام.',
  authorized: 'بانتظار تأكيد الكابتن استلام الطلب',
  picked_up: 'الطلب مع الكابتن بانتظار تأكيد العميل',
+ returned: 'أكّد المتجر استلام الشحنة المرتجعة',
  delivered: 'أكّد العميل استلام الطلب'
 };
 
@@ -142,6 +145,8 @@ export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onL
        </>}
       </Stack>:null}
       <ReturnInspectionPanel order={order} busy={busy} onRecord={(itemId,input)=>onRecordReturn(order.id,itemId,input)}/>
+      <StoreCustodyReturn key={`${storeId}:${order.id}:${client.context(session)}`} client={client} session={session}
+       storeId={storeId} order={order} busy={busy} onChanged={onRefresh}/>
       <InspectedRefundReadback readFull={client.merchantInspectedWalletRefund} readPartial={client.merchantPartialInspectedWalletRefund} session={session} order={order}/>
       {order.items.map(line => (
        <Stack key={line.itemId} gap="xs"><Body>
@@ -149,11 +154,17 @@ export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onL
        </Body>
        {line.preparationNote?<Body color="muted">ملاحظة تحضير الصنف · {line.preparationNote}</Body>:null}</Stack>
       ))}
+      <OrderConversation client={client} session={session} orderId={order.id} storeId={order.storeId}
+       canSend={['pending','accepted','ready'].includes(order.status)}/>
+      <OrderSafetyGate client={client} session={session} id={order.id} revision={order.revision}
+       enabled={['pending','accepted','ready'].includes(order.status)}
+       whenHeld={order.status==='pending'?(decision?.action==='reject'?<CancellationReview key={storeId+':'+order.id+':'+order.revision}
+        client={client} session={session} storeId={storeId} order={order} busy={busy}
+        onBack={()=>setConfirmation(undefined)} onConfirm={()=>{setConfirmation(undefined);onTransition(order.id,{action:'reject',revision:decision.revision})}}/>:
+        <Button disabled={busy} onPress={()=>ask(order,'reject')}>مراجعة رفض الطلب</Button>):null}>
       {['pending','accepted','ready'].includes(order.status)?
        <OrderStockReview client={client} session={session} order={order} busy={busy} snapshot={orders} onTransition={onTransition}/>:null}
       <StoreOrderItemRemoval key={storeId+':'+order.id+':'+client.context(session)} client={client} session={session} order={order} busy={busy} onChanged={onRefresh}/>
-      <OrderConversation client={client} session={session} orderId={order.id} storeId={order.storeId}
-       canSend={['pending','accepted','ready'].includes(order.status)}/>
       {decision?.action==='reject' ? <CancellationReview key={storeId+':'+order.id+':'+order.revision} client={client} session={session} storeId={storeId} order={order} busy={busy}
        onBack={()=>setConfirmation(undefined)} onConfirm={()=>{setConfirmation(undefined);onTransition(order.id,{action:'reject',revision:decision.revision})}}/> : decision ? (
        <Stack gap="sm">
@@ -239,6 +250,7 @@ export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onL
       </Stack>
       </>
       )}
+      </OrderSafetyGate>
      </Card>
      );
     })

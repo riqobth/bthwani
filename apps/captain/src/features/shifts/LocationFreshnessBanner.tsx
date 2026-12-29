@@ -4,7 +4,7 @@ import {
   type ProductClient,
   type Session,
 } from "@bthwani/api-client";
-import { Banner, Button, Row, Stack } from "@bthwani/ui/components";
+import { Banner, Body, Button, Row, Stack } from "@bthwani/ui/components";
 
 /**
  * Decision #277: Alert the Captain when their location heartbeat is stale or
@@ -43,9 +43,9 @@ export function LocationFreshnessBanner({
   return (
     <Banner tone="warning" role="alert">
       <Stack gap="xs">
-        {status.staleLocationExcluded
+        <Body>{status.staleLocationExcluded
           ? "تم استبعادك مؤقتًا من الإسناد التلقائي بسبب تقادم تحديث موقعك. أرسل نبضة موقع حديثة للعودة تلقائيًا (القرار #277)."
-          : `آخر تحديث لموقعك قديم${status.ageMinutes !== null ? ` (${status.ageMinutes} دقيقة)` : ""}. حدّث موقعك لتفادي الاستبعاد المؤقت من الإسناد التلقائي.`}
+          : `آخر تحديث لموقعك قديم${status.ageMinutes !== null ? ` (${status.ageMinutes} دقيقة)` : ""}. حدّث موقعك لتفادي الاستبعاد المؤقت من الإسناد التلقائي.`}</Body>
         <Row gap="sm">
           <Button
             compact

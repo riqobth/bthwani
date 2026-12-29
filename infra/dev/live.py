@@ -505,14 +505,16 @@ def ensure_shared(selected_roles):
     market_marker = state / "market.initialized"
     initialize_market = market_enabled and not market_marker.exists()
     account_roles = set(selected_roles)
-    if args.delivery_demo or args.shift_demo or args.tip_demo or args.fare_demo or initialize_market:
+    if args.delivery_demo or args.shift_demo or args.tip_demo or args.fare_demo or args.custody_return_demo or initialize_market:
         account_roles.update(("merchant", "customer", "captain"))
-    if initialize_market or args.shift_demo or args.tip_demo or args.fare_demo:
+    if initialize_market or args.shift_demo or args.tip_demo or args.fare_demo or args.custody_return_demo:
         account_roles.add("operator")
-    if args.wallet_demo:
+    if args.wallet_demo or args.order_safety_demo:
         account_roles.add("operator")
+    if args.order_safety_demo:
+        account_roles.update(("merchant", "customer"))
     subjects = provision_accounts(account_roles, state, keys["password"], register, execute_seed_sql)
-    if args.delivery_demo or args.shift_demo or args.tip_demo or args.fare_demo or initialize_market:
+    if args.delivery_demo or args.shift_demo or args.tip_demo or args.fare_demo or args.custody_return_demo or initialize_market:
         delivery_demo({role: subjects[role] for role in ("customer", "captain")})
     if args.shift_demo:
         execute_seed_sql(Path("infra/dev/demo/captain-shift.sql").read_text())
@@ -523,6 +525,10 @@ def ensure_shared(selected_roles):
         execute_seed_sql(Path("infra/dev/demo/ride-rating-appeal.sql").read_text())
     if initialize_market:
         execute_seed_sql(Path("infra/dev/demo/market.sql").read_text())
+    if args.order_safety_demo:
+        execute_seed_sql(Path("infra/dev/demo/order-safety.sql").read_text())
+    if args.custody_return_demo:
+        execute_seed_sql(Path("infra/dev/demo/custody-return.sql").read_text())
     payment_tokens = json.loads((state / "synthetic-payment-tokens.json").read_text())
     payment_version = hashlib.sha256(artifact_identity(state / "synthetic-payment-provider") +
                                      (state / "synthetic-payment-tokens.json").read_bytes()).digest()
@@ -663,6 +669,8 @@ parser.add_argument("--wallet-demo", action="store_true", help="Seed local synth
 parser.add_argument("--delivery-demo", action="store_true", help="Seed a synthetic paid order for the Customer and Captain previews")
 parser.add_argument("--shift-demo", action="store_true", help="Prepare a synthetic active Captain shift and its delivery scenario")
 parser.add_argument("--fare-demo", action="store_true", help="Prepare a synthetic requested ride for Captain fare offers")
+parser.add_argument("--custody-return-demo", action="store_true", help="Prepare a held synthetic delivery in Captain custody")
+parser.add_argument("--order-safety-demo", action="store_true", help="Prepare a held synthetic market order for Support review")
 parser.add_argument("--tip-demo", action="store_true", help="Prepare completed synthetic delivery and ride tip journeys")
 args = parser.parse_args()
 if args.action == "reset" and args.services:
@@ -679,6 +687,14 @@ if args.shift_demo and args.action != "up":
     parser.error("--shift-demo requires up")
 if args.fare_demo and args.action != "up":
     parser.error("--fare-demo requires up")
+if args.custody_return_demo and args.action != "up":
+    parser.error("--custody-return-demo requires up")
+if args.custody_return_demo and args.no_market:
+    parser.error("--custody-return-demo requires the synthetic market")
+if args.order_safety_demo and args.action != "up":
+    parser.error("--order-safety-demo requires up")
+if args.order_safety_demo and args.no_market:
+    parser.error("--order-safety-demo requires the synthetic market")
 if args.tip_demo and args.action != "up":
     parser.error("--tip-demo requires up")
 if args.action == "up":
@@ -698,7 +714,7 @@ if args.action == "up":
                 parser.error("select merchant, customer, captain, operator or all")
 os.umask(0o077)
 profile = args.profile if args.profile is not None else "development"
-market_enabled = args.market or (profile == "development" and not args.no_market)
+market_enabled = args.market or args.custody_return_demo or (profile == "development" and not args.no_market)
 if not re.fullmatch(r"[a-z][a-z0-9-]{0,23}", profile):
     parser.error("invalid local profile name")
 state = base_state if profile == "default" else base_state.with_name(base_state.name + "-" + profile)

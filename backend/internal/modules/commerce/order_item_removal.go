@@ -43,6 +43,10 @@ func validItemRemovalReason(s string) bool {
 func writeItemRemoval(w http.ResponseWriter, raw []byte, err error, order int64, allowNull bool) {
 	w.Header().Set("Cache-Control", "no-store")
 	if err != nil {
+		if httpapi.PGCode(err) == "BS002" {
+			httpapi.WriteError(w, 409)
+			return
+		}
 		httpapi.WriteError(w, 503)
 		return
 	}

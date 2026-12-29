@@ -54,6 +54,8 @@ export function parseTasks(value:unknown):CaptainTask[]{
   if(!record(v)||Array.isArray(v)||!storeId(v.orderId)||!storeId(v.storeId)||seen.has(v.orderId)||
      typeof v.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(v.revision)||
      typeof v.stage!=='string'||!['offered','assigned','authorized','picked_up'].includes(v.stage))throw new ServiceError(503);
+  const custodyReturn=v.custodyReturnAvailable===true;
+  if(v.custodyReturnAvailable!==undefined&&(!custodyReturn||v.stage!=='picked_up'))throw new ServiceError(503);
   const source=v.deliverySource;
   if(source!==undefined&&source!=='bthwani'&&source!=='store')throw new ServiceError(503);
   const hasDeliveryArea=v.deliveryArea!==undefined;
@@ -70,13 +72,14 @@ export function parseTasks(value:unknown):CaptainTask[]{
   const hasBinding=bindingFields.some(field=>field!==undefined);
   if(hasBinding&&(!bindingFields.every(storeId)||(v.stage==='offered'&&!hasTargeted)))throw new ServiceError(503);
   if(hasTargeted&&(v.stage!=='offered'||v.targeted!==true))throw new ServiceError(503);
-  if(hasPickup&&v.stage!=='assigned'&&v.stage!=='authorized')throw new ServiceError(503);
+  if(hasPickup&&v.stage!=='assigned'&&v.stage!=='authorized'&&!custodyReturn)throw new ServiceError(503);
   if(hasDeliveryArea&&v.stage!=='offered')throw new ServiceError(503);
-  if(hasDeliveryDestination&&v.stage==='offered')throw new ServiceError(503);
-  const expectedKeys=4+Number(source!==undefined)+Number(v.stage==='offered')+Number(v.stage==='picked_up')+Number(hasDeliveryArea)+Number(hasDeliveryDestination)+Number(hasPickup)+Number(hasTargeted)+3*Number(hasBinding)+Number(assignedVehicle!==undefined)+Number(hasCashDue);
+  if(hasDeliveryDestination&&(v.stage==='offered'||custodyReturn))throw new ServiceError(503);
+  const expectedKeys=4+Number(source!==undefined)+Number(v.stage==='offered')+Number(v.stage==='picked_up'&&!custodyReturn)+Number(custodyReturn)+Number(hasDeliveryArea)+Number(hasDeliveryDestination)+Number(hasPickup)+Number(hasTargeted)+3*Number(hasBinding)+Number(assignedVehicle!==undefined)+Number(hasCashDue);
   if(Object.keys(v).length!==expectedKeys)throw new ServiceError(503);
   seen.add(v.orderId);
   const task:CaptainTask={orderId:v.orderId,storeId:v.storeId,revision:v.revision,stage:v.stage as CaptainTask['stage']};
+  if(custodyReturn)task.custodyReturnAvailable=true;
   if(assignedVehicle)task.assignedVehicle=assignedVehicle;
   if(hasCashDue&&record(due))task.cashDue={amountMinor:due.amountMinor as number,currency:due.currency as string};
   if(source!==undefined)task.deliverySource=source;
@@ -95,7 +98,7 @@ export function parseTasks(value:unknown):CaptainTask[]{
    task.offerSeconds=v.offerSeconds;
    if(hasDeliveryArea)task.deliveryArea=parseDeliveryAreaSnapshot(v.deliveryArea);
   }
-  if(task.stage==='picked_up'){
+  if(task.stage==='picked_up'&&!custodyReturn){
    if(typeof v.handoffCode!=='string'||!proofPattern.test(v.handoffCode))throw new ServiceError(503);
    task.handoffCode=v.handoffCode;
   }

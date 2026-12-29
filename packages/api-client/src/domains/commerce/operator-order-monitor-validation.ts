@@ -5,7 +5,7 @@ import type {components,operations} from "../../generated/api.generated.ts";
 export type OperatorOrderMonitorRow=components["schemas"]["OperatorOrderMonitorRow"];
 export type OperatorOrderMonitorPage=components["schemas"]["OperatorOrderMonitorPage"];
 export type OperatorOrderMonitorFilters=NonNullable<operations["ListOperatorOrderMonitor"]["parameters"]["query"]>;
-const monitorStages=new Set(["unassigned","offered","expired","assigned","authorized","picked_up","delivered"]);
+const monitorStages=new Set(["unassigned","offered","expired","assigned","authorized","picked_up","delivered","returned"]);
 function validMonitorRow(v:unknown):v is OperatorOrderMonitorRow {
  if(!record(v))return false;
  if(v.paymentSplit!==undefined){

@@ -5,6 +5,7 @@ import {CancellationReview} from './CancellationReview';
 import {CustomerItemRemoval} from './CustomerItemRemoval';
 import type {ItemRemovalOutcome} from './ItemRemovalNotice';
 import {AssignedVehicleLabel} from '@bthwani/ui/assigned-vehicle';
+import {OrderSafetyGate} from '@bthwani/ui/order-safety';
 import {OrderPreparationEstimate} from '@bthwani/ui/preparation-estimate';
 import { Badge, Button, Card, ItemTitle, Field, Body, Row, Stack } from '@bthwani/ui/components';
 import { formatMoney,parseHandoffProofInput, type Order } from '@bthwani/api-client';
@@ -16,8 +17,8 @@ import {canRequestPickupReplacement} from './pickup-journey';
 import {canCancelOrder,type OrderActionKind} from './order-action';
 
 const statusTone={pending:'warning',accepted:'accent',ready:'accent',completed:'success',rejected:'danger',cancelled:'neutral'} as const;
-const progress={withdrawn:'تم سحب عرض التوصيل.',expired:'انتهت مهلة عرض التوصيل دون قبول.',offered:'بانتظار كابتن',assigned:'قَبِل الكابتن المهمة',authorized:'بانتظار الاستلام من المتجر',picked_up:'مع الكابتن',delivered:'تم التسليم'};
-const progressTone={withdrawn:'neutral',expired:'warning',offered:'warning',assigned:'accent',authorized:'accent',picked_up:'accent',delivered:'success'} as const;
+const progress={withdrawn:'تم سحب عرض التوصيل.',expired:'انتهت مهلة عرض التوصيل دون قبول.',offered:'بانتظار كابتن',assigned:'قَبِل الكابتن المهمة',authorized:'بانتظار الاستلام من المتجر',picked_up:'مع الكابتن',delivered:'تم التسليم',returned:'أُعيد الطلب إلى المتجر للمراجعة'};
+const progressTone={withdrawn:'neutral',expired:'warning',offered:'warning',assigned:'accent',authorized:'accent',picked_up:'accent',delivered:'success',returned:'warning'} as const;
 
 export function CustomerOrderSummary({order,showPrices=false,compact=false}:{order:Order;showPrices?:boolean;compact?:boolean}){
  const {id,deliveryStatus:stage}=order;
@@ -65,14 +66,16 @@ export function CustomerOrder({client,session,order,send,busy,actionPending,onAc
    {details?'إخفاء تفاصيل الطلب':'عرض تفاصيل الطلب'}
   </Button>
   {guidance?<Body color="muted">{guidance}</Body>:null}
-  {!confirm&&order.paymentStatus==='unpaid'&&(!order.paymentSplit||order.paymentSplit.state==='unpaid')&&order.totalMinor>0&&['pending','accepted','ready'].includes(order.status)?
-   <Button disabled={busy||actionPending} onPress={()=>setConfirm('pay')}>الدفع بالمحفظة</Button>:null}
   {!confirm&&canRequestPickupReplacement(order)?<Button variant="secondary" disabled={busy||actionPending} onPress={()=>setConfirm('pickup')}>تغيير التوصيل إلى استلام</Button>:null}
-  {!confirm?<CustomerItemRemoval key={client.context(session)+':'+order.id} client={client} session={session} order={order} busy={busy||actionPending} onChanged={onChanged} onRefresh={onRefresh}/>:null}
   {!confirm&&canCancel?<Button disabled={busy||actionPending} onPress={()=>setConfirm('cancel')}>إلغاء الطلب</Button>:null}
   {confirm==='pickup'&&!actionPending?<Body color="muted">يتطلب الاستلام طلبًا جديدًا. راجع أثر إلغاء الطلب الحالي أولًا، ثم اختر الأصناف والاستلام في الطلب الجديد. لن تُنقل المدفوعات أو الأصناف تلقائيًا.</Body>:null}
   {(confirm==='cancel'||confirm==='pickup')&&!actionPending?<CancellationReview client={client} session={session} order={order} busy={busy}
    onBack={()=>setConfirm(undefined)} onConfirm={preview=>{setConfirm(undefined);onAction(order,'cancel',preview)}}/>:null}
+  {stage==='offered'||stage==='expired'?<Button disabled={busy} onPress={()=>send(id,{action:'withdraw',revision})}>سحب طلب التوصيل</Button>:null}
+  <OrderSafetyGate client={client} session={session} id={id} revision={revision} enabled={['pending','accepted','ready'].includes(order.status)}>
+  {!confirm?<CustomerItemRemoval key={client.context(session)+':'+order.id} client={client} session={session} order={order} busy={busy||actionPending} onChanged={onChanged} onRefresh={onRefresh}/>:null}
+  {!confirm&&order.paymentStatus==='unpaid'&&(!order.paymentSplit||order.paymentSplit.state==='unpaid')&&order.totalMinor>0&&['pending','accepted','ready'].includes(order.status)?
+   <Button disabled={busy||actionPending} onPress={()=>setConfirm('pay')}>الدفع بالمحفظة</Button>:null}
   {confirm==='pay'&&!actionPending?<Stack gap="sm">
    <Button disabled={busy} variant="primary" onPress={()=>{
     setConfirm(undefined);onAction(order,'pay');
@@ -81,7 +84,6 @@ export function CustomerOrder({client,session,order,send,busy,actionPending,onAc
   </Stack>:null}
   {order.status==='ready'&&!stage&&(order.paymentStatus==='held'||order.paymentStatus==='cash_due')&&order.handoverMethod!=='pickup'?(canRequestDelivery?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>{order.paymentSplit?'طلب التوصيل وتحصيل حصة النقد':order.paymentStatus==='cash_due'?'طلب التوصيل للدفع نقدًا':'طلب توصيل بعد الدفع'}</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك مراجعة إمكانية الإلغاء أو التنسيق للاستلام من المتجر.</Body>):null}
   {stage==='expired'?(canRequestDelivery?<Button disabled={busy} variant="primary" onPress={()=>send(id,{action:'request',revision})}>إعادة طلب التوصيل</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك مراجعة إمكانية الإلغاء أو التنسيق للاستلام من المتجر.</Body>):null}
-  {stage==='offered'||stage==='expired'?<Button disabled={busy} onPress={()=>send(id,{action:'withdraw',revision})}>سحب طلب التوصيل</Button>:null}
   {stage==='picked_up'?<>
    <Body>بعد استلام طلبك، أدخل الرمز المعروض لدى الكابتن لتأكيد التسليم.</Body>
    <Field aria-label="رمز التسليم" placeholder="رمز التسليم" align="center" autoCapitalize="none"
@@ -92,5 +94,6 @@ export function CustomerOrder({client,session,order,send,busy,actionPending,onAc
    <Button disabled={busy||provedCode===null} variant="primary"
     onPress={()=>{if(provedCode!==null){send(id,{action:'receive',revision,handoffCode:provedCode});setCode('')}}}>تأكيد استلام الطلب</Button>
   </>:null}
+  </OrderSafetyGate>
  </Card>;
 }

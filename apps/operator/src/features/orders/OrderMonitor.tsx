@@ -5,6 +5,7 @@ import {ServiceError,formatMoney,parseIntegerInput,type OperatorOrderMonitorFilt
  type OperatorOrderMonitorRow,type OperatorOrderMonitorPage,type productClient,type Session} from '@bthwani/api-client';
 import {ArrivalEscalations} from './ArrivalEscalations';
 import {OrderItemsContext} from './OrderItemsContext';
+import {OrderSafetyControls} from './OrderSafetyControls';
 import {OrderAttentionStatus} from './OrderAttentionStatus';
 import {OrderSupportContext} from './OrderSupportContext';
 import {PeakDispatchAssignment} from './PeakDispatchAssignment';
@@ -14,10 +15,10 @@ import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 type Props={client:ReturnType<typeof productClient>;session:Session;mode:'orders'|'dispatch';active:boolean;
  onNavigate:(key:string,id?:number)=>void;onUnauthorized:()=>void;onForbidden:()=>void};
 const statuses=['pending','accepted','ready','completed','cancelled','rejected'] as const;
-const stages=['all','unassigned','offered','expired','assigned','authorized','picked_up','delivered'] as const;
+const stages=['all','unassigned','offered','expired','assigned','authorized','picked_up','delivered','returned'] as const;
 const labels:Record<string,string>={pending:'بانتظار القبول',accepted:'قيد التحضير',ready:'جاهز',completed:'مكتمل',
  cancelled:'ملغي',rejected:'مرفوض',all:'كل مراحل التوصيل',unassigned:'دون كابتن',offered:'عرض متاح',
- expired:'انتهى العرض',assigned:'مسند',authorized:'مصرح بالاستلام',picked_up:'في الحيازة',delivered:'تم التسليم'};
+ expired:'انتهى العرض',assigned:'مسند',authorized:'مصرح بالاستلام',picked_up:'في الحيازة',delivered:'تم التسليم',returned:'أُعيد إلى المتجر'};
 const paymentLabels:Record<string,string>={unpaid:'غير مدفوع',not_required:'لا يتطلب دفعًا',held:'محجوز',
  released:'أُفرج عنه',settled:'تمت التسوية',cash_collected:'تم تحصيل النقد',cash_handed_over:'تم تسليم النقد',cash_due:'نقد مستحق'};
 type Fields={orderId?:string;storeId?:string;status?:string;stage?:string};
@@ -220,6 +221,10 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
      ...(selected.handoverMethod==='delivery'?[{key:'stage',label:'مرحلة التوصيل',children:labels[selected.deliveryStage??'unassigned']},
       {key:'captain',label:'الكابتن',children:selected.captainId?'#'+selected.captainId:'غير مسند'}]:[]),
     ]}/>
+    {!detailError&&!detailRefreshing?
+     <OrderSafetyControls key={selected.id+':safety'} client={client} session={session} orderId={selected.id}
+      returned={selected.deliveryStage==='returned'} canHold={['pending','accepted','ready'].includes(selected.status)}
+      onUnauthorized={onUnauthorized} onForbidden={onForbidden} onChanged={()=>{void refreshDetails()}}/>:null}
     {!detailError&&!detailRefreshing?<OrderAttentionStatus key={selected.id+':'+detailRevision} client={client}
      session={session} orderId={selected.id} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:null}
     <OrderItemsContext key={selected.id+':'+detailRevision} client={client} session={session} orderId={selected.id}

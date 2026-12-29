@@ -1,3 +1,7 @@
+import {storeCustodyReturnOperations} from './domains/commerce/store-custody-return';
+export type {StoreCustodyReturn,StoreCustodyReturnReceipt,StoreCustodyReturnCommand} from './domains/commerce/store-custody-return';
+import {orderSafetyOperations} from './domains/commerce/order-safety';
+export type {ParticipantOrderSafety,OperatorOrderSafety,OrderSafetyReceipt,OrderSafetyCommandInput,OrderSafetyEscalation,OrderSafetyQueue,OrderSafetyResolutionInput} from './domains/commerce/order-safety';
 import {storeSuspensionOperations} from './domains/merchants/store-suspension';
 export {validSetStoreSuspensionInput,type StoreSuspension,type SetStoreSuspensionInput} from './domains/merchants/store-suspension';
 import {preparationEstimateOperations} from './domains/merchants/preparation-estimate';
@@ -220,6 +224,8 @@ export function productClient(
     ...logisticsOperations(context),
     ...parcelPolicyOperations(context),
     ...orderAttentionOperations(context),
+    ...orderSafetyOperations(context),
+    ...storeCustodyReturnOperations(context),
     ...orderCancellationOperations(context),
     ...orderItemRemovalOperations(context),
     ...shoppingOperations(context),

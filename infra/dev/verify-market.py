@@ -64,7 +64,6 @@ def main():
             market = (ROOT / "infra/dev/demo/market.sql").read_text()
             sql(delivery)
             sql(market)
-
             def snapshot():
                 return json.loads(sql("""SELECT json_build_object(
                   'stores',(SELECT count(*) FROM merchants.stores),
@@ -184,6 +183,56 @@ def main():
                 raise AssertionError(f"Unexpected available customer balance: {balance}")
             if before["stores"] != 4 or before["published"] != 3 or before["products"] != 5 or before["orders"] != 3:
                 raise AssertionError(f"Unexpected initial market: {before}")
+            safety = (ROOT / "infra/dev/demo/order-safety.sql").read_text()
+            safety_review = """DO $$ DECLARE target bigint; hold bigint; op uuid; r jsonb; BEGIN
+              SELECT id INTO STRICT target FROM commerce.orders
+               WHERE customer_person_id=7101 AND request_id='00000000-0000-4000-8000-00000000d043';
+              SELECT l.provider_subject INTO STRICT op FROM identity.identity_links l WHERE l.person_id=5;
+              SELECT id INTO STRICT hold FROM commerce.order_safety_commands WHERE order_id=target AND version=1;
+              IF NOT commerce.order_safety_active(target) THEN RAISE EXCEPTION 'Safety scenario missing'; END IF;
+              r:=support.resolve_order_safety(op,hold,gen_random_uuid(),'مراجعة مكتملة');
+              IF r->>'state' IS DISTINCT FROM 'resolved' THEN RAISE EXCEPTION 'Safety review failed'; END IF;
+              r:=commerce.command_order_safety(op,target,1,gen_random_uuid(),'release','استئناف تجريبي');
+              IF r->>'version' IS DISTINCT FROM '2' THEN RAISE EXCEPTION 'Safety release failed'; END IF;
+            END $$;"""
+            safety_replay = """DO $$ BEGIN
+              IF (SELECT count(*) FROM commerce.order_safety_commands c JOIN commerce.orders o ON o.id=c.order_id
+               WHERE o.customer_person_id=7101 AND o.request_id='00000000-0000-4000-8000-00000000d043')<>2
+              THEN RAISE EXCEPTION 'Safety replay changed the reviewed order'; END IF;
+            END $$;"""
+            sql("BEGIN;" + safety + safety + safety_review + safety + safety_replay + "ROLLBACK;")
+            custody = (ROOT / "infra/dev/demo/custody-return.sql").read_text()
+            custody_request = """DO $$ DECLARE target bigint; rev bigint; captain uuid; r jsonb; BEGIN
+              SELECT id,revision INTO STRICT target,rev FROM commerce.orders WHERE customer_person_id=7101
+                AND request_id='00000000-0000-4000-8000-00000000d070';
+              SELECT provider_subject INTO STRICT captain FROM identity.identity_links WHERE person_id=7102;
+              IF NOT commerce.order_safety_active(target) OR
+                (SELECT stage FROM fulfillment.deliveries WHERE order_id=target)<>'picked_up'
+              THEN RAISE EXCEPTION 'Custody scenario missing'; END IF;
+              r:=fulfillment.command_store_custody_return(captain,target,NULL,rev,gen_random_uuid(),
+                'request','طلب إرجاع تجريبي');
+              IF r->>'action' IS DISTINCT FROM 'request' THEN RAISE EXCEPTION 'Custody request failed %',r; END IF;
+            END $$;"""
+            custody_confirm = """DO $$ DECLARE target bigint; rev bigint; merchant uuid; r jsonb; BEGIN
+              SELECT id,revision INTO STRICT target,rev FROM commerce.orders WHERE customer_person_id=7101
+                AND request_id='00000000-0000-4000-8000-00000000d070';
+              SELECT provider_subject INTO STRICT merchant FROM identity.identity_links WHERE person_id=1;
+              SELECT store_id INTO STRICT rev FROM commerce.orders WHERE id=target;
+              r:=fulfillment.command_store_custody_return(merchant,target,rev,
+                (SELECT revision FROM commerce.orders WHERE id=target),gen_random_uuid(),'confirm','استلام تجريبي');
+              IF r->>'action' IS DISTINCT FROM 'confirm' OR NOT commerce.order_safety_active(target)
+                OR (SELECT stage FROM fulfillment.deliveries WHERE order_id=target)<>'returned'
+              THEN RAISE EXCEPTION 'Custody confirmation failed %',r; END IF;
+            END $$;"""
+            custody_replay = """DO $$ DECLARE target bigint; BEGIN
+              SELECT id INTO STRICT target FROM commerce.orders WHERE customer_person_id=7101
+                AND request_id='00000000-0000-4000-8000-00000000d070';
+              IF (SELECT count(*) FROM fulfillment.store_custody_return_events WHERE order_id=target)<>2
+                OR NOT commerce.order_safety_active(target)
+                OR (SELECT stage FROM fulfillment.deliveries WHERE order_id=target)<>'returned'
+              THEN RAISE EXCEPTION 'Custody replay changed the returned order'; END IF;
+            END $$;"""
+            sql("BEGIN;" + custody + custody + custody_request + custody + custody_confirm + custody + custody_replay + "ROLLBACK;")
             merchant = subjects["merchant"]
             # Consent is exercised in a rolled-back transaction. Replay must
             # preserve the original pending proposal and its financial facts.

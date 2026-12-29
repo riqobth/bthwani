@@ -84,7 +84,7 @@ export function parseOrder(value:unknown):Order{
  const storePolicies=value.storePolicies===undefined?undefined:parseStorePolicies(value.storePolicies,value.storeId);
  const delivery=value.deliveryStatus;
  if(delivery!==undefined&&(
-  typeof delivery!=='string'||!['offered','assigned','authorized','picked_up','delivered','expired','withdrawn'].includes(delivery)||
+  typeof delivery!=='string'||!['offered','assigned','authorized','picked_up','delivered','expired','withdrawn','returned'].includes(delivery)||
   value.status!==(delivery==='delivered'?'completed':'ready')
  ))throw new ServiceError(503);
  const assignedVehicle=parseAssignedVehicle(value.assignedVehicle);

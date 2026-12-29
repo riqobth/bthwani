@@ -1,3 +1,4 @@
+import {OrderSafetyGate} from '@bthwani/ui/order-safety';
 import {OrderPreparationEstimate} from '@bthwani/ui/preparation-estimate';
 import { router } from 'expo-router';
 import { useCallback,useState } from 'react';
@@ -84,8 +85,11 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,book}:{raw
     <>
      {itemRemovalNotice?<ItemRemovalNotice outcome={itemRemovalNotice}/>:null}
      <CustomerOrderSummary order={entry} showPrices/>
+     <OrderSafetyGate client={reader.client} session={reader.session} id={entry.id} revision={entry.revision}
+      enabled={['pending','accepted','ready'].includes(entry.status)}>
+      <CustomerItemRemoval key={reader.scope+':'+entry.id} client={reader.client} session={reader.session} order={entry} busy={busy} onChanged={refreshItemRemoval} onRefresh={refreshOrder}/>
+     </OrderSafetyGate>
      <OrderPreparationEstimate client={reader.client} session={reader.session} orderId={entry.id}/>
-     {<CustomerItemRemoval key={reader.scope+':'+entry.id} client={reader.client} session={reader.session} order={entry} busy={busy} onChanged={refreshItemRemoval} onRefresh={refreshOrder}/>}
      {reader.scope&&entry.status==='completed'&&entry.deliveryStatus==='delivered'?
       <CustomerCaptainTip key={reader.scope+':delivery:'+entry.id} client={reader.client} session={reader.session} scope={reader.scope} kind="delivery" id={entry.id}/>:null}
      {entry.status==='ready'&&entry.deliveryStatus==='picked_up'?

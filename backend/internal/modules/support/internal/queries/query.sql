@@ -99,3 +99,13 @@ SELECT support.read_order_attention(sqlc.arg(subject)::uuid,sqlc.arg(target)::bi
 -- name: ResolveOrderAttentionEscalation :one
 SELECT support.resolve_order_attention(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
  sqlc.arg(request_key)::uuid,sqlc.arg(reason)::text)::jsonb AS result;
+
+-- name: ListOrderSafety :one
+SELECT support.order_safety_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint,sqlc.arg(filter_state)::text)::jsonb AS result;
+
+-- name: ResolveOrderSafety :one
+SELECT support.resolve_order_safety(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(reason)::text)::jsonb AS result;
+
+-- name: ReadOrderSafety :one
+SELECT support.read_order_safety(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;

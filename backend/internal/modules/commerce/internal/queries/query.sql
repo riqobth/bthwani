@@ -380,3 +380,25 @@ SELECT commerce.bind_order_preparation_notes(sqlc.arg(subject)::uuid,sqlc.arg(ta
 
 -- name: OrderStorePreparationEstimate :one
 SELECT commerce.read_order_store_preparation_estimate(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: ParticipantOrderSafety :one
+SELECT commerce.participant_order_safety(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: OperatorOrderSafety :one
+SELECT commerce.operator_order_safety(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: CommandOrderSafety :one
+SELECT commerce.command_order_safety(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(expected)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(action)::text,sqlc.arg(reason)::text)::jsonb AS result;
+
+-- name: ParticipantOrderSafetyBatch :one
+SELECT commerce.participant_order_safety_batch(sqlc.arg(subject)::uuid,sqlc.arg(targets)::bigint[])::jsonb AS result;
+
+-- name: ReadStoreCustodyReturn :one
+SELECT fulfillment.read_store_custody_return(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.narg(target_store)::bigint)::jsonb AS result;
+
+-- name: CommandStoreCustodyReturn :one
+SELECT fulfillment.command_store_custody_return(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.narg(target_store)::bigint,sqlc.arg(expected)::bigint,sqlc.arg(request_key)::uuid,
+ sqlc.arg(action)::text,sqlc.arg(reason)::text)::jsonb AS result;
