@@ -1,6 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Platform, Share, Text } from "react-native";
-import { useDesignTheme } from "@bthwani/ui/theme";
+import { useEffect, useRef, useState } from "react";
 import type { productClient, Session, StaffRole } from "@bthwani/api-client";
 import {
   Badge,
@@ -8,14 +6,16 @@ import {
   Body,
   Button,
   Card,
+  Field,
   Row,
   SectionTitle,
   Stack,
 } from "@bthwani/ui/components";
 import { useStaffCommand, type StaffCommand } from "./staff-command";
+import { validStaffInvitationToken } from "./staff-invitation-token";
 
 type Client = ReturnType<typeof productClient>;
-type Invitation = Awaited<ReturnType<Client["myStoreInvitations"]>>[number];
+type Preview = Awaited<ReturnType<Client["previewStoreInvitation"]>>;
 const labels: Record<StaffRole, string> = {
   manager: "مدير متجر",
   orders: "إدارة الطلبات",
@@ -33,125 +33,104 @@ export function StoreInvitationInbox({
   disabled: boolean;
   onChanged: () => void;
 }) {
-  const theme = useDesignTheme();
-  const [copyStatus, setCopyStatus] = useState("");
-  const [code, setCode] = useState("");
-  const [codeError, setCodeError] = useState(false);
-  const codeGeneration = useRef(0);
-  const loadCode = useCallback(async () => {
-    const n = ++codeGeneration.current;
-    setCode("");
-    setCodeError(false);
+  const [open, setOpen] = useState(false);
+  const [token, setToken] = useState("");
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const generation = useRef(0);
+  useEffect(
+    () => () => {
+      generation.current++;
+    },
+    [],
+  );
+  const normalized = token.trim();
+  async function inspect() {
+    if (!validStaffInvitationToken(normalized)) return;
+    const n = ++generation.current;
+    setLoading(true);
+    setError("");
+    setPreview(null);
     try {
-      const result = await client.myStaffInvitationCode(session);
-      if (n === codeGeneration.current) setCode(result.code);
+      const result = await client.previewStoreInvitation(session, normalized);
+      if (n === generation.current) setPreview(result);
     } catch {
-      if (n === codeGeneration.current) setCodeError(true);
-    }
-  }, [client, session]);
-  async function shareCode() {
-    if (!code) return;
-    try {
-      if (Platform.OS === "web") {
-        await navigator.clipboard.writeText(code);
-        setCopyStatus("تم نسخ رمز الدعوة.");
-      } else {
-        await Share.share({ message: code });
-        setCopyStatus("");
-      }
-    } catch {
-      setCopyStatus("يمكنك تحديد رمز الدعوة ونسخه يدويًا.");
+      if (n === generation.current)
+        setError("تعذّرت مراجعة الدعوة. تحقق من الرمز أو اطلب دعوة جديدة.");
+    } finally {
+      if (n === generation.current) setLoading(false);
     }
   }
-  const [rows, setRows] = useState<Invitation[] | null>(null);
-  const [error, setError] = useState("");
-  const [review, setReview] = useState<{ id: string; accept: boolean } | null>(
-    null,
-  );
-  const [open, setOpen] = useState(false);
-  const generation = useRef(0);
-  const load = useCallback(async () => {
-    const n = ++generation.current;
-    setError("");
-    setReview(null);
-    try {
-      const result = await client.myStoreInvitations(session);
-      if (n === generation.current) setRows(result);
-    } catch {
-      if (n === generation.current) {
-        setRows(null);
-        setError("تعذّر تحميل دعوات المتاجر.");
-      }
-    }
-  }, [client, session]);
-  useEffect(() => {
-    void load();
-    return () => {
-      generation.current++;
-    };
-  }, [load]);
   async function send(command: StaffCommand) {
-    if (command.kind !== "decide") throw Error("Invalid command");
-    await client.decideStoreInvitation(session, command.invitationId, {
+    if (command.kind !== "claim" || !validStaffInvitationToken(normalized))
+      throw Error("Invalid command");
+    await client.claimStoreInvitation(session, {
       requestId: command.requestId,
+      token: normalized,
       expectedRevision: command.expectedRevision,
       accept: command.accept,
     });
+    setToken("");
+    setPreview(null);
+    setError("");
   }
   const command = useStaffCommand(
     client.context(session),
     "inbox",
     send,
     async () => {
-      await load();
       onChanged();
     },
   );
-  const pending = rows?.filter((row) => row.status === "pending") ?? [];
-  const showCode = open || pending.length > 0 || !!command.pending || !!error;
-  useEffect(() => {
-    if (showCode) void loadCode();
-    else {
-      codeGeneration.current++;
-      setCode("");
-    }
-    return () => {
-      codeGeneration.current++;
-    };
-  }, [showCode, loadCode]);
+  const pending = command.pending;
+  function changeToken(value: string) {
+    generation.current++;
+    setLoading(false);
+    setToken(value);
+    setPreview(null);
+    setError("");
+  }
+  function decide(accept: boolean) {
+    if (!preview || !validStaffInvitationToken(normalized)) return;
+    void command.execute({
+      kind: "claim",
+      requestId: command.createId(),
+      expectedRevision: preview.revision,
+      accept,
+    });
+  }
   return (
     <Stack gap="sm" testID="merchant-invitation-inbox">
       <Button
         variant="secondary"
-        expanded={open || pending.length > 0 || !!command.pending}
+        expanded={open || !!pending}
         disabled={disabled}
-        onPress={() => setOpen((v) => !v)}
+        onPress={() => {
+          if (open && !pending) {
+            changeToken("");
+          }
+          setOpen((v) => !v);
+        }}
       >
-        {"دعوات المتاجر" + (pending.length ? " · " + pending.length : "")}
+        دعوات المتاجر
       </Button>
-      {open || pending.length > 0 || !!command.pending || !!error ? (
+      {open || !!pending ? (
         <Card padding="md" gap="sm">
-          <SectionTitle>دعوات المتاجر</SectionTitle>
+          <SectionTitle>مراجعة دعوة متجر</SectionTitle>
           <Body color="muted">
-            شارك رمز الدعوة الخاص بك مع مالك المتجر الذي تريد العمل معه.
+            أدخل الرمز الخاص الذي أرسله مالك المتجر. راجع المتجر والدور قبل
+            اتخاذ القرار.
           </Body>
-          {code ? (
-            <>
-              <Text selectable style={{ color: theme.text }}>
-                {code}
-              </Text>
-              <Button variant="secondary" onPress={() => void shareCode()}>
-                {Platform.OS === "web" ? "نسخ رمز الدعوة" : "مشاركة رمز الدعوة"}
-              </Button>
-            </>
-          ) : codeError ? (
-            <Button variant="secondary" onPress={() => void loadCode()}>
-              إعادة تحميل رمز الدعوة
-            </Button>
-          ) : (
-            <Body role="status">جارٍ تحميل رمز الدعوة…</Body>
-          )}
-          {copyStatus ? <Body role="status">{copyStatus}</Body> : null}
+          <Field
+            label="رمز الدعوة"
+            value={token}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            disabled={disabled || command.busy}
+            onChangeText={changeToken}
+          />
           {error ? (
             <Banner tone="warning" role="alert">
               {error}
@@ -162,97 +141,76 @@ export function StoreInvitationInbox({
               {command.message}
             </Banner>
           ) : null}
-          {command.pending === "unavailable" ? (
+          {pending === "unavailable" ? (
             <Banner tone="warning" role="alert">
-              تعذّر فتح سجل المحاولات.
+              تعذّر فتح سجل المحاولات لهذا الحساب.
             </Banner>
-          ) : command.pending ? (
+          ) : pending ? (
             <Stack gap="xs">
-              <Body role="alert">توجد محاولة لم تتأكد نتيجتها.</Body>
+              <Body role="alert">
+                لم تتأكد نتيجة القرار. أدخل الرمز نفسه لإعادة تأكيد المحاولة.
+              </Body>
               <Button
-                disabled={disabled || command.busy}
-                onPress={() =>
-                  void command.execute(command.pending as StaffCommand)
+                disabled={
+                  disabled ||
+                  command.busy ||
+                  !validStaffInvitationToken(normalized)
                 }
+                onPress={() => void command.execute(pending)}
               >
                 إعادة تأكيد المحاولة نفسها
               </Button>
             </Stack>
-          ) : null}
-          {!rows ? (
-            <Body role="status" color="muted">
-              الدعوات غير متاحة حاليًا.
-            </Body>
-          ) : !pending.length ? (
-            <Body color="muted">لا توجد دعوات بانتظار القبول.</Body>
           ) : (
-            pending.map((row) => (
-              <Card key={row.id} padding="md" gap="sm">
-                <Row gap="sm" flexWrap="wrap">
-                  <Body emphasis="strong">{"متجر #" + row.storeId}</Body>
-                  <Badge tone="accent">{labels[row.role]}</Badge>
-                </Row>
-                <Body>
-                  {"تنتهي الدعوة · " +
-                    new Date(row.invitationExpiresAt).toLocaleString("ar")}
-                </Body>
-                <Body color="muted">
-                  {"مدة الصلاحية بعد القبول · " +
-                    (row.accessSeconds / 60).toLocaleString("ar") +
-                    " دقيقة"}
-                </Body>
-                {review && review.id === row.id ? (
-                  <Stack gap="xs">
-                    <Body role="alert">
-                      {review.accept
-                        ? "تأكيد قبول الصلاحية المحددة لهذا المتجر؟"
-                        : "تأكيد رفض الدعوة؟"}
-                    </Body>
-                    <Button
-                      disabled={disabled || command.busy || !command.available}
-                      onPress={() =>
-                        void command.execute({
-                          kind: "decide",
-                          requestId: command.createId(),
-                          invitationId: row.id,
-                          expectedRevision: row.revision,
-                          accept: review.accept,
-                        })
-                      }
-                    >
-                      تأكيد القرار
-                    </Button>
-                    <Button variant="ghost" onPress={() => setReview(null)}>
-                      إلغاء
-                    </Button>
-                  </Stack>
-                ) : (
+            <>
+              <Button
+                variant="secondary"
+                disabled={
+                  disabled ||
+                  command.busy ||
+                  loading ||
+                  !validStaffInvitationToken(normalized)
+                }
+                onPress={() => void inspect()}
+              >
+                {loading ? "جارٍ مراجعة الدعوة" : "مراجعة الدعوة"}
+              </Button>
+              {preview ? (
+                <Card padding="md" gap="sm">
+                  <Row gap="sm" flexWrap="wrap">
+                    <Body emphasis="strong">{preview.storeName}</Body>
+                    <Badge tone="accent">{labels[preview.role]}</Badge>
+                  </Row>
+                  <Body>
+                    {"تنتهي الدعوة · " +
+                      new Date(preview.invitationExpiresAt).toLocaleString(
+                        "ar",
+                      )}
+                  </Body>
+                  <Body color="muted">
+                    {"مدة الصلاحية بعد القبول · " +
+                      (preview.accessSeconds / 60).toLocaleString("ar") +
+                      " دقيقة"}
+                  </Body>
                   <Row gap="sm" flexWrap="wrap">
                     <Button
-                      disabled={disabled || !command.available}
-                      onPress={() => setReview({ id: row.id, accept: true })}
+                      disabled={disabled || command.busy || !command.available}
+                      onPress={() => decide(true)}
                     >
                       قبول الدعوة
                     </Button>
                     <Button
                       variant="secondary"
-                      disabled={disabled || !command.available}
-                      onPress={() => setReview({ id: row.id, accept: false })}
+                      disabled={disabled || command.busy || !command.available}
+                      onPress={() => decide(false)}
                     >
                       رفض الدعوة
                     </Button>
                   </Row>
-                )}
-              </Card>
-            ))
+                </Card>
+              ) : null}
+            </>
           )}
-          <Button
-            variant="ghost"
-            disabled={disabled || command.busy}
-            onPress={() => void load()}
-          >
-            تحديث الدعوات
-          </Button>
         </Card>
       ) : null}
     </Stack>

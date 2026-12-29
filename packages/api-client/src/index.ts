@@ -1,5 +1,5 @@
 import {staffInvitationOperations} from './domains/identity/staff-invitations';
-export type {StaffRole,StaffInvitation,StaffPolicy,StaffWorkspace,StaffInviteInput,StaffRevokeInput,StaffDecisionInput,StaffPolicyInput} from './domains/identity/staff-invitations';
+export type {StaffRole,StaffInvitation,StaffPolicy,StaffWorkspace,StaffInviteInput,StaffRevokeInput,StaffClaimInput,StaffClaimPreview,StaffInviteResult,StaffPolicyInput} from './domains/identity/staff-invitations';
 import {lotExpiryOperations} from './domains/inventory/lot-expiry';
 export type {LotExpiryPreference,LotExpiryAlert,LotExpiryAlertPage} from './domains/inventory/lot-expiry';
 import {deliveryTrackingOperations} from './domains/commerce/delivery-tracking';

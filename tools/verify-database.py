@@ -229,12 +229,13 @@ def main():
             def compete_for_staff_invitation(revoke):
                 grant_barrier.wait(timeout=15)
                 owner = "00000000-0000-4000-8000-000000908001"
-                recipient = "00000000-0000-4000-8000-000000908005"
+                recipient = "00000000-0000-4000-8000-000000908003"
                 invitation = "00000000-0000-4000-8000-000000908013"
                 command = (f"identity.staff_request('{owner}','revoke',908001,'{invitation}',"
                            "jsonb_build_object('requestId',gen_random_uuid(),'expectedRevision',1))" if revoke else
-                           f"identity.staff_request('{recipient}','decide',NULL,'{invitation}',"
-                           "jsonb_build_object('requestId',gen_random_uuid(),'expectedRevision',1,'accept',true))")
+                           f"identity.staff_request('{recipient}','claim',NULL,NULL,"
+                           "jsonb_build_object('requestId',gen_random_uuid(),'tokenHash',repeat('aa',32),"
+                           "'expectedRevision',1,'accept',true))")
                 return sql("SET ROLE scope_runtime; SELECT CASE WHEN jsonb_typeof(result)='object' "
                            "THEN result->>'status' ELSE result::text END FROM "
                            f"(SELECT {command} AS result) q;")

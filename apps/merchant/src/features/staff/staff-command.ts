@@ -32,7 +32,7 @@ export function useStaffCommand(
     try {
       const native = Platform.OS !== "web";
       return createCommandSlot<StaffCommand>({
-        prefix: "bthwani.merchant.staff.v1.",
+        prefix: "bthwani.merchant.staff.v2.",
         scope,
         entityKey: entity,
         storage: native ? nativeCommandStorage : webCommandStorage,

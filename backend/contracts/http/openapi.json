@@ -5,16 +5,36 @@
     "version": "0.2.0"
   },
   "paths": {
-      "/me/staff-invitation-code": {
+      "/identity/staff-invitations/preview": {
         "post": {
-          "operationId": "CreateMyStaffInvitationCode",
+          "operationId": "PreviewStaffInvitation",
           "responses": {
             "200": {
-              "description": "Recipient invitation code",
+              "description": "Staff result",
               "content": {
                 "application/json": {
                   "schema": {
-                    "$ref": "#/components/schemas/StaffCode"
+                    "$ref": "#/components/schemas/StaffClaimPreview"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid input",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Authentication required",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
                   }
                 }
               }
@@ -26,6 +46,46 @@
                   "schema": {
                     "$ref": "#/components/schemas/Error"
                   }
+                }
+              }
+            },
+            "409": {
+              "description": "Conflict",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Unavailable",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "429": {
+              "description": "Rate limited",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffPreviewInput"
                 }
               }
             }
@@ -122,7 +182,7 @@
               "content": {
                 "application/json": {
                   "schema": {
-                    "$ref": "#/components/schemas/StaffInvitation"
+                    "$ref": "#/components/schemas/StaffInviteResult"
                   }
                 }
               }
@@ -382,79 +442,10 @@
           ]
         }
       },
-      "/me/store-invitations": {
-        "get": {
-          "operationId": "ListMyStaffInvitations",
-          "responses": {
-            "200": {
-              "description": "Staff result",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/components/schemas/StaffInvitation"
-                    }
-                  }
-                }
-              }
-            },
-            "400": {
-              "description": "Invalid input",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "401": {
-              "description": "Authentication required",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "404": {
-              "description": "Unavailable",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "409": {
-              "description": "Conflict",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "503": {
-              "description": "Unavailable",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "/me/store-invitations/{invitationId}/decision": {
+
+      "/identity/staff-invitations/claim": {
         "post": {
-          "operationId": "DecideStaffInvitation",
+          "operationId": "ClaimStaffInvitation",
           "responses": {
             "200": {
               "description": "Staff result",
@@ -515,25 +506,24 @@
                   }
                 }
               }
-            }
-          },
-          "parameters": [
-            {
-              "name": "invitationId",
-              "in": "path",
-              "required": true,
-              "schema": {
-                "type": "string",
-                "format": "uuid"
+            },
+            "429": {
+              "description": "Rate limited",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
               }
             }
-          ],
+          },
           "requestBody": {
             "required": true,
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/StaffDecisionInput"
+                  "$ref": "#/components/schemas/StaffClaimInput"
                 }
               }
             }
@@ -78190,16 +78180,85 @@
   },
   "components": {
     "schemas": {
-        "StaffCode": {
+        "StaffClaimPreview": {
           "type": "object",
           "additionalProperties": false,
           "required": [
-            "code"
+            "id",
+            "storeId",
+            "storeName",
+            "role",
+            "invitationExpiresAt",
+            "accessSeconds",
+            "revision"
           ],
           "properties": {
-            "code": {
+            "id": {
               "type": "string",
               "format": "uuid"
+            },
+            "storeId": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "storeName": {
+              "type": "string"
+            },
+            "role": {
+              "$ref": "#/components/schemas/StaffRole"
+            },
+            "invitationExpiresAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "accessSeconds": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "revision": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        "StaffPreviewInput": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "token"
+          ],
+          "properties": {
+            "token": {
+              "type": "string",
+              "minLength": 43,
+              "maxLength": 43,
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          }
+        },
+        "StaffInviteResult": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "invitation",
+            "token"
+          ],
+          "properties": {
+            "invitation": {
+              "$ref": "#/components/schemas/StaffInvitation"
+            },
+            "token": {
+              "type": "string",
+              "minLength": 43,
+              "maxLength": 43,
+              "pattern": "^[A-Za-z0-9_-]{43}$",
+              "nullable": true
             }
           }
         },
@@ -78242,7 +78301,8 @@
               "type": "integer",
               "format": "int64",
               "minimum": 1,
-              "maximum": 9007199254740991
+              "maximum": 9007199254740991,
+              "nullable": true
             },
             "role": {
               "$ref": "#/components/schemas/StaffRole"
@@ -78360,17 +78420,12 @@
           "additionalProperties": false,
           "required": [
             "requestId",
-            "recipientCode",
             "role",
             "invitationSeconds",
             "accessSeconds"
           ],
           "properties": {
             "requestId": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "recipientCode": {
               "type": "string",
               "format": "uuid"
             },
@@ -78411,11 +78466,12 @@
             }
           }
         },
-        "StaffDecisionInput": {
+        "StaffClaimInput": {
           "type": "object",
           "additionalProperties": false,
           "required": [
             "requestId",
+            "token",
             "expectedRevision",
             "accept"
           ],
@@ -78423,6 +78479,12 @@
             "requestId": {
               "type": "string",
               "format": "uuid"
+            },
+            "token": {
+              "type": "string",
+              "minLength": 43,
+              "maxLength": 43,
+              "pattern": "^[A-Za-z0-9_-]{43}$"
             },
             "expectedRevision": {
               "type": "integer",

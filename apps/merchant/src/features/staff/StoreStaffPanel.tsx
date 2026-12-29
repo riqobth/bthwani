@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Platform, Share, Text } from "react-native";
+import { useDesignTheme } from "@bthwani/ui/theme";
 import {
   parseIntegerInput,
   type productClient,
@@ -27,7 +29,7 @@ const labels: Record<StaffRole, string> = {
   catalog: "إدارة المنتجات",
 };
 const statuses: Record<Invitation["status"], string> = {
-  pending: "بانتظار القبول",
+  pending: "بانتظار أول دخول وقبول الدعوة",
   accepted: "مقبولة",
   declined: "مرفوضة",
   revoked: "مسحوبة",
@@ -73,7 +75,25 @@ function StaffEditor({
     ReturnType<Client["storeStaffInvitationPolicy"]>
   > | null>(null);
   const [error, setError] = useState("");
-  const [person, setPerson] = useState("");
+  const theme = useDesignTheme();
+  const [secret, setSecret] = useState<{
+    id: string;
+    token: string | null;
+  } | null>(null);
+  const [shareStatus, setShareStatus] = useState("");
+  async function shareInvitation() {
+    if (!secret?.token) return;
+    try {
+      if (Platform.OS === "web") {
+        await navigator.clipboard.writeText(secret.token);
+        setShareStatus("تم نسخ رمز الدعوة.");
+      } else {
+        await Share.share({ message: secret.token });
+      }
+    } catch {
+      setShareStatus("يمكنك تحديد الرمز ونسخه يدويًا.");
+    }
+  }
   const [role, setRole] = useState<StaffRole>("manager");
   const [inviteMinutes, setInviteMinutes] = useState("60");
   const [accessMinutes, setAccessMinutes] = useState("1440");
@@ -117,6 +137,12 @@ function StaffEditor({
     }
   }, [client, session, storeId]);
   useEffect(() => {
+    if (!active) {
+      setSecret(null);
+      setShareStatus("");
+    }
+  }, [active]);
+  useEffect(() => {
     if (active) void load();
     return () => {
       generation.current++;
@@ -124,14 +150,14 @@ function StaffEditor({
   }, [active, load]);
   async function send(command: StaffCommand) {
     if (command.kind === "invite") {
-      await client.inviteStoreStaff(session, storeId, {
+      const result = await client.inviteStoreStaff(session, storeId, {
         requestId: command.requestId,
-        recipientCode: command.recipientCode,
         role: command.role,
         invitationSeconds: command.invitationSeconds,
         accessSeconds: command.accessSeconds,
       });
-      setPerson("");
+      setSecret({ id: result.invitation.id, token: result.token });
+      setShareStatus("");
     } else if (command.kind === "revoke") {
       await client.revokeStoreInvitation(
         session,
@@ -142,14 +168,11 @@ function StaffEditor({
           expectedRevision: command.expectedRevision,
         },
       );
+      setSecret(null);
+      setShareStatus("");
     } else throw Error("Invalid command");
   }
   const command = useStaffCommand(client.context(session), storeId, send, load);
-  const recipientCode = person.trim().toLowerCase();
-  const validRecipient =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
-      recipientCode,
-    );
   const inviteMins = parseIntegerInput(inviteMinutes, 1, 43200);
   const accessMins = parseIntegerInput(accessMinutes, 1, 525600);
   const locked =
@@ -199,14 +222,10 @@ function StaffEditor({
               الحد الأقصى للصلاحية ·{" "}
               {Math.floor(policy.maximumAccessSeconds / 60)} دقيقة
             </Body>
-            <Field
-              label="رمز دعوة الموظف"
-              value={person}
-              autoCapitalize="none"
-              autoCorrect={false}
-              disabled={locked}
-              onChangeText={setPerson}
-            />
+            <Body color="muted">
+              أنشئ رمزًا لمرة واحدة وأرسله للموظف عبر قناة خاصة موثوقة. يستطيع
+              الموظف التسجيل ثم مراجعة الدعوة وقبولها.
+            </Body>
             <Row gap="xs" flexWrap="wrap">
               {policy.roles.map((option) => (
                 <Button
@@ -239,7 +258,6 @@ function StaffEditor({
               variant="primary"
               disabled={
                 locked ||
-                !validRecipient ||
                 inviteMins === null ||
                 accessMins === null ||
                 !policy.roles.includes(role) ||
@@ -247,22 +265,17 @@ function StaffEditor({
                 accessMins * 60 > policy.maximumAccessSeconds
               }
               onPress={() => {
-                if (
-                  validRecipient &&
-                  inviteMins !== null &&
-                  accessMins !== null
-                )
+                if (inviteMins !== null && accessMins !== null)
                   void command.execute({
                     kind: "invite",
                     requestId: command.createId(),
-                    recipientCode,
                     role,
                     invitationSeconds: inviteMins * 60,
                     accessSeconds: accessMins * 60,
                   });
               }}
             >
-              إرسال الدعوة
+              إنشاء رمز الدعوة
             </Button>
           </>
         ) : (
@@ -271,6 +284,46 @@ function StaffEditor({
           </Body>
         )}
       </Card>
+      {secret ? (
+        <Card padding="lg" gap="md">
+          <SectionTitle>رمز الدعوة</SectionTitle>
+          {secret.token ? (
+            <>
+              <Body color="muted">
+                شارك الرمز بشكل خاص مع الموظف المقصود. يستطيع حامل الرمز طلب
+                قبول الدعوة.
+              </Body>
+              <Text
+                selectable
+                style={{ color: theme.text }}
+              >
+                {secret.token}
+              </Text>
+              <Button
+                variant="secondary"
+                onPress={() => void shareInvitation()}
+              >
+                {Platform.OS === "web" ? "نسخ الرمز" : "مشاركة الرمز"}
+              </Button>
+              {shareStatus ? <Body role="status">{shareStatus}</Body> : null}
+            </>
+          ) : (
+            <Banner tone="warning" role="alert">
+              أُنشئت الدعوة، لكن الرمز لم يعد متاحًا. اسحب الدعوة وأنشئ دعوة جديدة
+              لمشاركة رمزها.
+            </Banner>
+          )}
+          <Button
+            variant="ghost"
+            onPress={() => {
+              setSecret(null);
+              setShareStatus("");
+            }}
+          >
+            إخفاء الرمز
+          </Button>
+        </Card>
+      ) : null}
       <Card padding="lg" gap="md">
         <Row alignItems="center" justifyContent="space-between" flexWrap="wrap">
           <SectionTitle>الدعوات والصلاحيات</SectionTitle>
@@ -290,9 +343,13 @@ function StaffEditor({
           <Body color="muted">لا توجد دعوات لهذا المتجر.</Body>
         ) : (
           rows.map((row) => (
-            <Card key={row.id} padding="md" gap="sm">
+            <Card key={row.id} testID={"staff-invitation-" + row.id} padding="md" gap="sm">
               <Row gap="sm" flexWrap="wrap">
-                <Body emphasis="strong">{"موظف #" + row.personId}</Body>
+                <Body emphasis="strong">
+                  {row.personId
+                    ? "موظف #" + row.personId
+                    : "دعوة لم تُربط بحساب بعد"}
+                </Body>
                 <Badge tone="accent">{labels[row.role]}</Badge>
                 <Badge tone={row.status === "accepted" ? "success" : "neutral"}>
                   {statuses[row.status]}

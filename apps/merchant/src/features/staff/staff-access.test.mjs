@@ -31,7 +31,6 @@ test("persisted staff commands reject malformed scope and out-of-range durations
   const invite = {
     kind: "invite",
     requestId: id,
-    recipientCode: id,
     role: "manager",
     invitationSeconds: 60,
     accessSeconds: 3600,
@@ -47,9 +46,8 @@ test("persisted staff commands reject malformed scope and out-of-range durations
   }
   assert.equal(
     validStaffCommand({
-      kind: "decide",
+      kind: "claim",
       requestId: id,
-      invitationId: id,
       expectedRevision: 1,
       accept: true,
     }),
@@ -57,9 +55,8 @@ test("persisted staff commands reject malformed scope and out-of-range durations
   );
   assert.equal(
     validStaffCommand({
-      kind: "decide",
+      kind: "claim",
       requestId: id,
-      invitationId: id,
       expectedRevision: 0,
       accept: true,
     }),
@@ -137,4 +134,20 @@ test("order recovery validates intent and only recognizes the requested transiti
     assert.equal(observedOrderOutcome(status, action), true);
     assert.equal(observedOrderOutcome("pending", action), false);
   }
+});
+
+import { validStaffInvitationToken } from "./staff-invitation-token.ts";
+test("invitation secrets are validated and never persisted in command slots", () => {
+  const token = "A".repeat(43);
+  assert.equal(validStaffInvitationToken(token), true);
+  for (const invalid of ["", token + "=", "A".repeat(42), " ".repeat(43), null])
+    assert.equal(validStaffInvitationToken(invalid), false);
+  const command = {
+    kind: "claim",
+    requestId: "00000000-0000-4000-8000-000000000001",
+    expectedRevision: 1,
+    accept: true,
+  };
+  assert.equal(validStaffCommand(command), true);
+  assert.equal(validStaffCommand({ ...command, token }), false);
 });

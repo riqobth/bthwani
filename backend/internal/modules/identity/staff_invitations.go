@@ -1,6 +1,10 @@
 package identity
 
 import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 
@@ -31,6 +35,9 @@ func staffResult(w http.ResponseWriter, raw []byte, err error) {
 	case "400":
 		httpapi.WriteError(w, 400)
 		return
+	case "429":
+		httpapi.WriteError(w, 429)
+		return
 	case "409":
 		httpapi.WriteError(w, 409)
 		return
@@ -60,9 +67,6 @@ func (a Identity) ListStaffInvitations(w http.ResponseWriter, r *http.Request, i
 func (a Identity) GetStoreStaffInvitationPolicy(w http.ResponseWriter, r *http.Request, id int64) {
 	a.staffRead(w, r, "owner-policy", id)
 }
-func (a Identity) ListMyStaffInvitations(w http.ResponseWriter, r *http.Request) {
-	a.staffRead(w, r, "my-list", 0)
-}
 func (a Identity) ListStaffWorkspaces(w http.ResponseWriter, r *http.Request) {
 	a.staffRead(w, r, "workspaces", 0)
 }
@@ -75,9 +79,10 @@ func staffBody(r *http.Request, operation string) ([]byte, bool) {
 		return nil, false
 	}
 	names := map[string][]string{
-		"issue":   {"requestId", "recipientCode", "role", "invitationSeconds", "accessSeconds"},
+		"issue":   {"requestId", "role", "invitationSeconds", "accessSeconds"},
 		"revoke":  {"requestId", "expectedRevision"},
-		"decide":  {"requestId", "expectedRevision", "accept"},
+		"preview": {"token"},
+		"claim":   {"requestId", "token", "expectedRevision", "accept"},
 		"publish": {"requestId", "expectedVersion", "roles", "maximumInvitationSeconds", "maximumAccessSeconds"},
 	}[operation]
 	if names == nil {
@@ -87,16 +92,26 @@ func staffBody(r *http.Request, operation string) ([]byte, bool) {
 	if !ok {
 		return nil, false
 	}
-	if _, ok = httpapi.ParseCanonicalUUID(fields["requestId"]); !ok {
-		return nil, false
+	if operation != "preview" {
+		if _, ok = httpapi.ParseCanonicalUUID(fields["requestId"]); !ok {
+			return nil, false
+		}
 	}
 	for _, name := range names {
 		switch name {
 		case "requestId":
-		case "recipientCode":
-			if _, ok := httpapi.ParseCanonicalUUID(fields[name]); !ok {
+		case "token":
+			token, ok := fields[name].(string)
+			if !ok {
 				return nil, false
 			}
+			bytes, err := base64.RawURLEncoding.Strict().DecodeString(token)
+			if err != nil || len(bytes) != 32 || base64.RawURLEncoding.EncodeToString(bytes) != token {
+				return nil, false
+			}
+			digest := sha256.Sum256(bytes)
+			delete(fields, "token")
+			fields["tokenHash"] = hex.EncodeToString(digest[:])
 		case "role":
 			role, ok := fields[name].(string)
 			if !ok || (role != "manager" && role != "orders" && role != "catalog") {
@@ -146,9 +161,41 @@ func (a Identity) staffRequest(w http.ResponseWriter, r *http.Request, operation
 		httpapi.WriteError(w, 400)
 		return
 	}
+	var token string
+	if operation == "issue" {
+		bytes := make([]byte, 32)
+		if _, err := rand.Read(bytes); err != nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		token = base64.RawURLEncoding.EncodeToString(bytes)
+		digest := sha256.Sum256(bytes)
+		var fields map[string]any
+		if json.Unmarshal(body, &fields) != nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		fields["tokenHash"] = hex.EncodeToString(digest[:])
+		body, _ = json.Marshal(fields)
+	}
 	raw, err := a.queries.StaffRequest(r.Context(), queries.StaffRequestParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Operation: operation, TargetStore: pgtype.Int8{Int64: id, Valid: id != 0},
 		Invitation: pgtype.UUID{Bytes: invitation, Valid: hasInvitation}, Body: body})
+	if operation == "issue" && err == nil {
+		var result struct {
+			Invitation json.RawMessage `json:"invitation"`
+			Issued     bool            `json:"issued"`
+		}
+		if json.Unmarshal(raw, &result) == nil && result.Invitation != nil {
+			var secret any
+			if result.Issued {
+				secret = token
+			}
+			encoded, e := json.Marshal(map[string]any{"invitation": result.Invitation, "token": secret})
+			staffResult(w, encoded, e)
+			return
+		}
+	}
 	staffResult(w, raw, err)
 }
 func (a Identity) IssueStaffInvitation(w http.ResponseWriter, r *http.Request, id int64) {
@@ -157,13 +204,12 @@ func (a Identity) IssueStaffInvitation(w http.ResponseWriter, r *http.Request, i
 func (a Identity) RevokeStaffInvitation(w http.ResponseWriter, r *http.Request, id int64, invitationId openapi_types.UUID) {
 	a.staffRequest(w, r, "revoke", id, invitationId, true)
 }
-func (a Identity) DecideStaffInvitation(w http.ResponseWriter, r *http.Request, invitationId openapi_types.UUID) {
-	a.staffRequest(w, r, "decide", 0, invitationId, true)
+func (a Identity) PreviewStaffInvitation(w http.ResponseWriter, r *http.Request) {
+	a.staffRequest(w, r, "preview", 0, openapi_types.UUID{}, false)
+}
+func (a Identity) ClaimStaffInvitation(w http.ResponseWriter, r *http.Request) {
+	a.staffRequest(w, r, "claim", 0, openapi_types.UUID{}, false)
 }
 func (a Identity) PublishOperatorStaffPolicy(w http.ResponseWriter, r *http.Request) {
 	a.staffRequest(w, r, "publish", 0, openapi_types.UUID{}, false)
-}
-
-func (a Identity) CreateMyStaffInvitationCode(w http.ResponseWriter, r *http.Request) {
-	a.staffRead(w, r, "code", 0)
 }

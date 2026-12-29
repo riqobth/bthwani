@@ -27,19 +27,19 @@ DECLARE
  staff uuid:='00000000-0000-4000-8000-000000987001';
  outsider uuid:='00000000-0000-4000-8000-000000987003';
  op uuid:='00000000-0000-4000-8000-000000000101';
- code uuid; invitation uuid; r jsonb; rev bigint; version bigint;
+ code text; invitation uuid; r jsonb; rev bigint; version bigint;
 BEGIN
  SELECT (identity.staff_policy_json()->>'version')::bigint INTO version;
  r:=identity.staff_request(op,'publish',NULL,NULL,jsonb_build_object('requestId',gen_random_uuid(),
   'expectedVersion',version,'roles',jsonb_build_array('catalog'),'maximumInvitationSeconds',3600,'maximumAccessSeconds',3600));
  IF (r->>'version')::bigint IS DISTINCT FROM version+1 THEN RAISE EXCEPTION 'Staff policy failed'; END IF;
- code:=(identity.staff_read(staff,'code',NULL)->>'code')::uuid;
+ code:=encode(sha256(convert_to(gen_random_uuid()::text,'UTF8')),'hex');
  r:=identity.staff_request(owner_id,'issue',987002,NULL,jsonb_build_object('requestId',gen_random_uuid(),
-  'recipientCode',code,'role','catalog','invitationSeconds',3600,'accessSeconds',3600));
- invitation:=(r->>'id')::uuid;
+  'tokenHash',code,'role','catalog','invitationSeconds',3600,'accessSeconds',3600));
+ invitation:=(r->'invitation'->>'id')::uuid;
  IF invitation IS NULL OR catalog.operational_store_actor(staff,987002) IS NOT NULL THEN
   RAISE EXCEPTION 'Pending invitation granted access'; END IF;
- r:=identity.staff_request(staff,'decide',NULL,invitation,jsonb_build_object(
+ r:=identity.staff_request(staff,'claim',NULL,NULL,jsonb_build_object('tokenHash',code,
   'requestId',gen_random_uuid(),'expectedRevision',1,'accept',true));
  IF r->>'status' IS DISTINCT FROM 'accepted' THEN RAISE EXCEPTION 'Acceptance failed: %',r; END IF;
  IF catalog.store_access(staff,987002) OR catalog.operational_store_actor(outsider,987002) IS NOT NULL OR

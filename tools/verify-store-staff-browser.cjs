@@ -8,6 +8,7 @@ const { spawnSync } = require('node:child_process');
 const net = require('node:net');
 const { chromium } = require(process.env.BTHWANI_PLAYWRIGHT_MODULE ||
   path.join(process.cwd(), '.git/bthwani-browser-tools/node_modules/playwright-core'));
+let invitationSecret = '';
 const state = process.env.BTHWANI_SYNTHETIC_STATE;
 const axe = process.env.BTHWANI_AXE_PATH;
 const port = process.env.BTHWANI_PORT || '60279';
@@ -31,11 +32,40 @@ async function login(browser, credentials, host = credentials) {
   const headers = { Origin: origin, Referer: origin + '/', 'X-Merchant-Context': scope };
   return { context, origin, headers, profile: await me.json(), scope };
 }
+async function registerRecipient(browser) {
+  const context = await browser.newContext({ locale: 'ar', viewport: { width: 1440, height: 1000 } });
+  const origin = 'http://merchant.localhost:' + port;
+  const identifier = randomUUID() + '@example.invalid';
+  const password = randomUUID() + 'aA1!';
+  const flow = await (await context.request.get(origin + '/self-service/registration/browser',
+    { headers: { Accept: 'application/json' } })).json();
+  const csrf_token = flow.ui.nodes.find(n => n.attributes.name === 'csrf_token').attributes.value;
+  const response = await context.request.post(origin + '/self-service/registration?flow=' + encodeURIComponent(flow.id), {
+    headers: { Accept: 'application/json', Origin: origin, Referer: origin + '/' },
+    data: { method: 'password', password, traits: { email: identifier }, csrf_token }, maxRedirects: 0,
+  });
+  assert.ok(response.ok() || response.status() === 303, 'Synthetic registration failed');
+  const me = await context.request.get(origin + '/me');
+  assert.equal(me.status(), 404, 'New provider identity should not have a product account yet');
+  const scope = me.headers()['x-merchant-context'];
+  assert.match(scope || '', /^[a-f0-9]{64}$/);
+  return { context, origin, credentials: [identifier, password],
+    headers: { Origin: origin, Referer: origin + '/', 'X-Merchant-Context': scope }, scope };
+}
 async function json(response, status = 200) {
   assert.equal(response.status(), status, response.url());
   return response.json();
 }
 async function accessibility(page, selector, operator = false) {
+  await page.locator(selector).first().waitFor({ state: 'visible' });
+  await page.evaluate(async () => {
+    const animations = document.getAnimations().filter(animation =>
+      animation.effect?.getComputedTiming().iterations !== Infinity);
+    await Promise.race([
+      Promise.allSettled(animations.map(animation => animation.finished)),
+      new Promise(resolve => setTimeout(resolve, 2000)),
+    ]);
+  });
   if (operator) {
     assert.equal(await page.locator('.ant-config-provider, .ant-layout, .ant-card').first().evaluate(el =>
       !!el.closest('[dir="rtl"]') || getComputedStyle(el).direction === 'rtl'), true);
@@ -44,10 +74,27 @@ async function accessibility(page, selector, operator = false) {
   const violations = await page.evaluate(async selector =>
     (await window.axe.run(document.querySelector(selector), {
       runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-    })).violations.map(v => v.id), selector);
+    })).violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) })), selector);
   assert.deepEqual(violations, []);
 }
-async function staffPerformance(storeId) {
+async function effortMeter(context) {
+  const counts = { clicks: 0, entries: 0, navigations: 0 };
+  await context.exposeBinding('recordEffort', (_, kind) => {
+    if (kind === 'clicks' || kind === 'entries') counts[kind]++;
+  });
+  await context.addInitScript(() => {
+    document.addEventListener('click', () => void window.recordEffort('clicks'), true);
+    document.addEventListener('input', () => void window.recordEffort('entries'), true);
+  });
+  context.on('page', page => page.on('framenavigated', frame => {
+    if (frame === page.mainFrame()) counts.navigations++;
+  }));
+  return () => ({ ...counts });
+}
+function effortDifference(before, after) {
+  return Object.fromEntries(Object.keys(before).map(key => [key, after[key] - before[key]]));
+}
+async function staffPerformance(storeId, credentials) {
   if (process.env.BTHWANI_VERIFY_STAFF_K6 !== '1') return;
   const apiPort = Number(process.env.BTHWANI_STAFF_API_PORT || 60282);
   await new Promise((resolve, reject) => {
@@ -57,7 +104,8 @@ async function staffPerformance(storeId) {
     socket.once('timeout', () => { socket.destroy(); reject(Error('Local API port timed out')); });
     socket.once('error', reject);
   });
-  const [identifier, password] = fs.readFileSync(path.join(state, 'customer.txt'), 'utf8').trim().split('\n');
+  const [identifier, password] = credentials ||
+    fs.readFileSync(path.join(state, 'customer.txt'), 'utf8').trim().split('\n');
   const result = spawnSync(process.env.BTHWANI_K6_PATH ||
     path.join(process.env.HOME, '.local/share/bthwani/toolchain/k6-2.4.0/k6'),
     ['run', '--no-usage-report', 'infra/performance/synthetic-store-staff.js'], {
@@ -76,8 +124,7 @@ async function staffPerformance(storeId) {
   try {
     const operator = await login(browser, 'operator');
     const owner = await login(browser, 'merchant');
-    // The recipient uses their existing Customer identity on the Merchant origin.
-    const recipient = await login(browser, 'customer', 'merchant');
+    let recipient;
     const get = (who, url) => who.context.request.get(who.origin + url, { headers: who.headers });
     const post = (who, url, data) => who.context.request.post(who.origin + url, { headers: who.headers, data });
     const put = (who, url, data) => who.context.request.put(who.origin + url, { headers: who.headers, data });
@@ -91,14 +138,14 @@ async function staffPerformance(storeId) {
     const invitationsUrl = base + '/staff-invitations';
     const priorInvitations = new Set((await json(await get(owner, invitationsUrl))).map(i => i.id));
     const originalEstimate = await json(await get(owner, base + '/preparation-estimate'));
-    let publishedPolicy, changedEstimate;
+    let publishedPolicy, changedEstimate, issuedId;
     // Restore only changes made by this run. Never overwrite an unrelated newer revision.
     cleanup = async () => {
       const errors = [];
       try {
         const rows = await json(await get(owner, invitationsUrl));
         for (const row of rows.filter(i => !priorInvitations.has(i.id) &&
-          i.personId === recipient.profile.personId && ['pending', 'accepted'].includes(i.status))) {
+          i.id === issuedId && ['pending', 'accepted'].includes(i.status))) {
           await json(await post(owner, invitationsUrl + '/' + row.id + '/revoke',
             { requestId: randomUUID(), expectedRevision: row.revision }));
         }
@@ -144,32 +191,56 @@ async function staffPerformance(storeId) {
     await op.getByText(/اعتُمد إصدار السياسة/).waitFor({ timeout: 30000 });
     publishedPolicy = await json(await get(operator, policyUrl));
     assert.equal(publishedPolicy.maximumInvitationSeconds, nextSeconds);
-    const code = (await json(await post(recipient, '/me/staff-invitation-code', {}))).code;
-    const rp = await recipient.context.newPage();
-    await rp.goto(recipient.origin);
-    await rp.getByRole('button', { name: 'دعوات المتاجر', exact: true }).click({ timeout: 60000 });
-    await rp.getByText(code, { exact: true }).waitFor();
-    await accessibility(rp, '[data-testid="merchant-invitation-inbox"]');
+    const ownerEffort = await effortMeter(owner.context);
     const mp = await owner.context.newPage();
     await mp.goto(owner.origin);
     await mp.getByRole('button', { name: 'تغيير المتجر' }).click({ timeout: 60000 });
     await mp.getByRole('button', { name: store.name, exact: true }).click();
     await mp.getByRole('button', { name: 'الموظفون', exact: true }).click({ timeout: 60000 });
     const panel = mp.locator('[data-testid="merchant-staff-panel"]');
-    await panel.getByLabel('رمز دعوة الموظف').fill(code);
-    await panel.getByRole('button', { name: 'مدير متجر', exact: true }).click();
+    const ownerBefore = ownerEffort();
     await accessibility(mp, '[data-testid="merchant-staff-panel"]');
-    await panel.getByRole('button', { name: 'إرسال الدعوة', exact: true }).click();
+    await mp.screenshot({ path: '/tmp/bthwani-staff-owner-invite.png', fullPage: true });
+    const issuedResponse = mp.waitForResponse(r => r.request().method() === 'POST' &&
+      new URL(r.url()).pathname === invitationsUrl, { timeout: 30000 });
+    await panel.getByRole('button', { name: 'إنشاء رمز الدعوة', exact: true }).click();
+    const issued = await json(await issuedResponse);
+    issuedId = issued.invitation.id;
+    invitationSecret = issued.token;
+    assert.ok(typeof invitationSecret === 'string' && /^[A-Za-z0-9_-]{43}$/.test(invitationSecret), 'Missing invitation token');
     await panel.getByText('تم تأكيد العملية وتحديث البيانات.').waitFor({ timeout: 30000 });
+    await owner.context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: owner.origin });
+    await panel.getByRole('button', { name: 'نسخ الرمز', exact: true }).click();
+    assert.ok(await mp.evaluate(async () => navigator.clipboard.readText()) === invitationSecret, 'Invitation copy failed');
+    // The opt-in path creates a synthetic provider identity after issuance.
+    recipient = process.env.BTHWANI_VERIFY_FRESH_STAFF === '1'
+      ? await registerRecipient(browser) : await login(browser, 'customer', 'merchant');
+    const recipientEffort = await effortMeter(recipient.context);
+    const rp = await recipient.context.newPage();
+    await rp.goto(recipient.origin);
+    if (recipient.credentials) {
+      await rp.getByRole('button', { name: 'إكمال إنشاء الحساب', exact: true }).click({ timeout: 60000 });
+    }
+    await rp.getByRole('button', { name: 'دعوات المتاجر', exact: true }).click({ timeout: 60000 });
+    const recipientBefore = recipientEffort();
     const invitation = (await json(await get(owner, invitationsUrl))).find(i =>
-      !priorInvitations.has(i.id) && i.personId === recipient.profile.personId && i.status === 'pending');
-    assert.ok(invitation);
-    await rp.getByRole('button', { name: 'تحديث الدعوات' }).click();
-    await rp.getByRole('button', { name: 'قبول الدعوة', exact: true }).click({ timeout: 30000 });
-    await rp.getByRole('button', { name: 'تأكيد القرار', exact: true }).click();
+      i.id === issuedId && !priorInvitations.has(i.id) && i.personId === null && i.status === 'pending');
+    assert.ok(invitation, 'Pending first-login invitation missing');
+    const ownerRow = panel.getByTestId('staff-invitation-' + invitation.id);
+    await ownerRow.getByText('دعوة لم تُربط بحساب بعد', { exact: true }).waitFor();
+    const inbox = rp.locator('[data-testid="merchant-invitation-inbox"]');
+    await inbox.getByLabel('رمز الدعوة').fill(invitationSecret);
+    await inbox.getByRole('button', { name: 'مراجعة الدعوة', exact: true }).click();
+    await inbox.getByText(store.name, { exact: true }).waitFor({ timeout: 30000 });
+    await accessibility(rp, '[data-testid="merchant-invitation-inbox"]');
+    await inbox.getByRole('button', { name: 'قبول الدعوة', exact: true }).click();
     const workspace = rp.locator('[data-testid="merchant-staff-workspace"]');
     await workspace.waitFor({ timeout: 30000 });
-    await staffPerformance(store.storeId);
+    console.log('Invitation interaction counts', JSON.stringify({
+      owner: effortDifference(ownerBefore, ownerEffort()),
+      recipient: effortDifference(recipientBefore, recipientEffort()),
+    }));
+    await staffPerformance(store.storeId, recipient.credentials);
     await accessibility(rp, '[data-testid="merchant-staff-workspace"]');
     const estimate = rp.locator('[data-testid="store-preparation-estimate"]');
     await estimate.getByLabel('وقت التجهيز بالدقائق').waitFor();
@@ -191,8 +262,7 @@ async function staffPerformance(storeId) {
     await accessibility(rp, '[data-testid="staff-orders-workspace"]');
     const active = (await json(await get(owner, invitationsUrl))).find(i => i.id === invitation.id);
     assert.equal(active.status, 'accepted');
-    const staleRow = panel.getByText('موظف #' + recipient.profile.personId, { exact: true })
-      .locator('../..').filter({ hasText: 'بانتظار القبول' });
+    const staleRow = panel.getByTestId('staff-invitation-' + invitation.id).filter({ hasText: 'بانتظار أول دخول وقبول الدعوة' });
     if (await staleRow.count() === 1) {
       await staleRow.getByRole('button', { name: 'سحب الدعوة والصلاحية' }).click();
       const conflict = mp.waitForResponse(r => r.request().method() === 'POST' &&
@@ -202,8 +272,7 @@ async function staffPerformance(storeId) {
       await panel.getByText(/تغيّر إصدار الدعوة/).waitFor({ timeout: 30000 });
     }
     await panel.getByRole('button', { name: 'تحديث الدعوات' }).click();
-    const row = panel.getByText('موظف #' + recipient.profile.personId, { exact: true })
-      .locator('../..').filter({ hasText: 'مقبولة' });
+    const row = panel.getByTestId('staff-invitation-' + invitation.id).filter({ hasText: 'مقبولة' });
     await row.getByRole('button', { name: 'سحب الدعوة والصلاحية' }).click();
     const revokedResponse = mp.waitForResponse(r => r.request().method() === 'POST' &&
       new URL(r.url()).pathname === invitationsUrl + '/' + invitation.id + '/revoke', { timeout: 30000 });
@@ -221,4 +290,4 @@ async function staffPerformance(storeId) {
   } finally {
     try { if (cleanup) await cleanup(); } finally { await browser.close(); }
   }
-})().catch(e => { console.error(e.stack || e.message); process.exitCode = 1; });
+})().catch(e => { const message = String(e.stack || e.message); console.error(invitationSecret ? message.replaceAll(invitationSecret, '[redacted]') : message); process.exitCode = 1; });

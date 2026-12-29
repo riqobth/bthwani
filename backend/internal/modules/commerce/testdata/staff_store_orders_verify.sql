@@ -18,7 +18,7 @@ DECLARE
  operator_subject uuid:='00000000-0000-4000-8000-000000902003';
  orders_subject uuid:='00000000-0000-4000-8000-000000902004';
  catalog_subject uuid:='00000000-0000-4000-8000-000000902005';
- code uuid; invite uuid; catalog_invite uuid; result jsonb;
+ code text; invite uuid; catalog_invite uuid; result jsonb;
  first_order bigint; rejected_order bigint; privacy_order bigint; account_id bigint; held bigint; projection jsonb; policy_version bigint;
 BEGIN
  policy_version:=(identity.staff_read(operator_subject,'operator-policy',NULL)->>'version')::bigint;
@@ -26,24 +26,24 @@ BEGIN
   'requestId',gen_random_uuid(),'expectedVersion',policy_version,'roles',jsonb_build_array('orders','catalog'),
   'maximumInvitationSeconds',3600,'maximumAccessSeconds',3600));
  IF (result->>'version')::bigint IS DISTINCT FROM policy_version+1 THEN RAISE EXCEPTION 'Policy publication failed: %',result; END IF;
- code:=(identity.staff_read(orders_subject,'code',NULL)->>'code')::uuid;
+ code:=encode(sha256(convert_to(gen_random_uuid()::text,'UTF8')),'hex');
  result:=identity.staff_request(owner_subject,'issue',902002,NULL,jsonb_build_object(
-  'requestId',gen_random_uuid(),'recipientCode',code,'role','orders','invitationSeconds',3600,'accessSeconds',3600));
- invite:=(result->>'id')::uuid;
- IF invite IS NULL OR result->>'status' IS DISTINCT FROM 'pending'
+  'requestId',gen_random_uuid(),'tokenHash',code,'role','orders','invitationSeconds',3600,'accessSeconds',3600));
+ invite:=(result->'invitation'->>'id')::uuid;
+ IF invite IS NULL OR result->'invitation'->>'status' IS DISTINCT FROM 'pending'
   OR commerce.store_order_projection_subject(orders_subject,902002) IS NOT NULL
  THEN RAISE EXCEPTION 'Pending invitation granted access: %',result; END IF;
- result:=identity.staff_request(orders_subject,'decide',NULL,invite,jsonb_build_object(
+ result:=identity.staff_request(orders_subject,'claim',NULL,NULL,jsonb_build_object('tokenHash',code,
   'requestId',gen_random_uuid(),'expectedRevision',1,'accept',true));
  IF result->>'status' IS DISTINCT FROM 'accepted'
   OR commerce.store_order_projection_subject(orders_subject,902002) IS DISTINCT FROM owner_subject
   OR commerce.store_order_projection_subject(orders_subject,902003) IS NOT NULL
  THEN RAISE EXCEPTION 'Scoped order access failed: %',result; END IF;
- code:=(identity.staff_read(catalog_subject,'code',NULL)->>'code')::uuid;
+ code:=encode(sha256(convert_to(gen_random_uuid()::text,'UTF8')),'hex');
  result:=identity.staff_request(owner_subject,'issue',902002,NULL,jsonb_build_object(
-  'requestId',gen_random_uuid(),'recipientCode',code,'role','catalog','invitationSeconds',3600,'accessSeconds',3600));
- catalog_invite:=(result->>'id')::uuid;
- result:=identity.staff_request(catalog_subject,'decide',NULL,catalog_invite,jsonb_build_object(
+  'requestId',gen_random_uuid(),'tokenHash',code,'role','catalog','invitationSeconds',3600,'accessSeconds',3600));
+ catalog_invite:=(result->'invitation'->>'id')::uuid;
+ result:=identity.staff_request(catalog_subject,'claim',NULL,NULL,jsonb_build_object('tokenHash',code,
   'requestId',gen_random_uuid(),'expectedRevision',1,'accept',true));
  IF result->>'status' IS DISTINCT FROM 'accepted'
   OR commerce.store_order_projection_subject(catalog_subject,902002) IS NOT NULL

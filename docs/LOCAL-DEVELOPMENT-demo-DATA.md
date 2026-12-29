@@ -25,8 +25,8 @@ Use the owning domain operations for business changes, including publication, co
 Ordinary restarts preserve data, user edits, revoked consent and completed operations. Repeated initialization must not duplicate records or overwrite edits. Detect conflicts and expose partial failures with a safe retry path. The local profile records successful initialization. Later starts leave the market alone, even when the seed source changes. A scoped reset recreates it from the current source. Additional scenarios are explicit and bounded. Automated market activity is optional and must not alter the daily market unexpectedly.
 
 The fresh market publishes a synthetic manager invitation policy with a one-hour
-invitation limit and a one-day access limit. A recipient shares their own
-invitation code from Merchant, and the owner can invite and revoke access.
+invitation limit and a one-day access limit. An owner creates a private
+invitation code for the recipient and can revoke access.
 Use `./dev live up all --staff-policy-demo` to initialize the policy in an
 existing market without overwriting a later Operator decision. Market replay
 preserves subsequent policy versions and staff decisions.
@@ -250,6 +250,19 @@ overview shows the current search metadata, language coverage, published images
 and indexing preference, with links to their settings. Replaying setup preserves
 subsequent edits and withdrawals. Reset the development profile to repeat the
 initial scenario.
+
+### Store staff invitations
+
+Run `./dev live up all --staff-policy-demo` to initialize the synthetic
+staff policy if none exists. Ordinary restarts preserve subsequent policy
+changes and invitations. The owner issues a private, single-use code and the
+recipient signs in, reviews the Store and role, and accepts explicitly.
+
+The browser verification in `tools/verify-store-staff-browser.cjs` can use
+`BTHWANI_VERIFY_FRESH_STAFF=1` to register a new synthetic identity after
+issuance. It revokes the test grant and restores policy and preparation
+values. The new synthetic identity and audit history remain in the local
+profile. Reset the profile to remove them when needed.
 
 ### Checkout schedule boundaries
 

@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-    "/me/staff-invitation-code": {
+    "/identity/staff-invitations/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -13,7 +13,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["CreateMyStaffInvitationCode"];
+        post: operations["PreviewStaffInvitation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -68,23 +68,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/store-invitations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["ListMyStaffInvitations"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/me/store-invitations/{invitationId}/decision": {
+    "/identity/staff-invitations/claim": {
         parameters: {
             query?: never;
             header?: never;
@@ -93,7 +77,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["DecideStaffInvitation"];
+        post: operations["ClaimStaffInvitation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9229,9 +9213,26 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        StaffCode: {
+        StaffClaimPreview: {
             /** Format: uuid */
-            code: string;
+            id: string;
+            /** Format: int64 */
+            storeId: number;
+            storeName: string;
+            role: components["schemas"]["StaffRole"];
+            /** Format: date-time */
+            invitationExpiresAt: string;
+            /** Format: int64 */
+            accessSeconds: number;
+            /** Format: int64 */
+            revision: number;
+        };
+        StaffPreviewInput: {
+            token: string;
+        };
+        StaffInviteResult: {
+            invitation: components["schemas"]["StaffInvitation"];
+            token: string | null;
         };
         /** @enum {string} */
         StaffRole: "manager" | "orders" | "catalog";
@@ -9241,7 +9242,7 @@ export interface components {
             /** Format: int64 */
             storeId: number;
             /** Format: int64 */
-            personId: number;
+            personId: number | null;
             role: components["schemas"]["StaffRole"];
             /** @enum {string} */
             status: "pending" | "accepted" | "declined" | "revoked" | "expired";
@@ -9277,8 +9278,6 @@ export interface components {
         StaffInviteInput: {
             /** Format: uuid */
             requestId: string;
-            /** Format: uuid */
-            recipientCode: string;
             role: components["schemas"]["StaffRole"];
             /** Format: int64 */
             invitationSeconds: number;
@@ -9291,9 +9290,10 @@ export interface components {
             /** Format: int64 */
             expectedRevision: number;
         };
-        StaffDecisionInput: {
+        StaffClaimInput: {
             /** Format: uuid */
             requestId: string;
+            token: string;
             /** Format: int64 */
             expectedRevision: number;
             accept: boolean;
@@ -17215,26 +17215,75 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    CreateMyStaffInvitationCode: {
+    PreviewStaffInvitation: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffPreviewInput"];
+            };
+        };
         responses: {
-            /** @description Recipient invitation code */
+            /** @description Staff result */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StaffCode"];
+                    "application/json": components["schemas"]["StaffClaimPreview"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Unavailable */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17332,7 +17381,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StaffInvitation"];
+                    "application/json": components["schemas"]["StaffInviteResult"];
                 };
             };
             /** @description Invalid input */
@@ -17521,83 +17570,16 @@ export interface operations {
             };
         };
     };
-    ListMyStaffInvitations: {
+    ClaimStaffInvitation: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
-        responses: {
-            /** @description Staff result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StaffInvitation"][];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unavailable */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    DecideStaffInvitation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                invitationId: string;
-            };
-            cookie?: never;
-        };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["StaffDecisionInput"];
+                "application/json": components["schemas"]["StaffClaimInput"];
             };
         };
         responses: {
@@ -17639,6 +17621,15 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

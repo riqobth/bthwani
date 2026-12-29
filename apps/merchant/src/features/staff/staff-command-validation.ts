@@ -4,7 +4,6 @@ export type StaffCommand =
   | {
       kind: "invite";
       requestId: string;
-      recipientCode: string;
       role: StaffRole;
       invitationSeconds: number;
       accessSeconds: number;
@@ -16,9 +15,8 @@ export type StaffCommand =
       expectedRevision: number;
     }
   | {
-      kind: "decide";
+      kind: "claim";
       requestId: string;
-      invitationId: string;
       expectedRevision: number;
       accept: boolean;
     };
@@ -34,19 +32,23 @@ export function validStaffCommand(v: unknown): v is StaffCommand {
   if (!uuid(c.requestId)) return false;
   if (c.kind === "invite")
     return (
-      Object.keys(c).length === 6 &&
-      uuid(c.recipientCode) &&
+      Object.keys(c).length === 5 &&
       typeof c.role === "string" &&
       ["manager", "orders", "catalog"].includes(c.role) &&
       integer(c.invitationSeconds, 60, 2592000) &&
       integer(c.accessSeconds, 60, 31536000)
     );
-  if (c.kind === "revoke" || c.kind === "decide")
+  if (c.kind === "revoke")
     return (
-      Object.keys(c).length === (c.kind === "revoke" ? 4 : 5) &&
+      Object.keys(c).length === 4 &&
       uuid(c.invitationId) &&
+      integer(c.expectedRevision, 1)
+    );
+  if (c.kind === "claim")
+    return (
+      Object.keys(c).length === 4 &&
       integer(c.expectedRevision, 1) &&
-      (c.kind === "revoke" || typeof c.accept === "boolean")
+      typeof c.accept === "boolean"
     );
   return false;
 }

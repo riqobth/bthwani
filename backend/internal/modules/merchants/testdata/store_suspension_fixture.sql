@@ -57,7 +57,7 @@ SET session_replication_role=origin;
 DO $staff$
 DECLARE owner_subject uuid:='00000000-0000-4000-8000-000000929002';
  operator_subject uuid:='00000000-0000-4000-8000-000000929003';
- person bigint; recipient uuid; code uuid; invitation uuid; result jsonb; policy jsonb;
+ person bigint; recipient uuid; code text; invitation uuid; result jsonb; policy jsonb;
 BEGIN
  policy:=identity.staff_read(operator_subject,'operator-policy',NULL);
  IF (policy->>'version')::bigint=0 THEN
@@ -68,13 +68,13 @@ BEGIN
  END IF;
  FOR person IN 929004..929006 LOOP
   recipient:=('00000000-0000-4000-8000-000000'||person)::uuid;
-  code:=(identity.staff_read(recipient,'code',NULL)->>'code')::uuid;
   invitation:=('00000000-0000-4000-8000-000000'||(person+30))::uuid;
+  code:=encode(sha256(convert_to(invitation::text,'UTF8')),'hex');
   result:=identity.staff_request(owner_subject,'issue',929002,NULL,jsonb_build_object(
-   'requestId',invitation,'recipientCode',code,'role',CASE person WHEN 929004 THEN 'manager' WHEN 929005 THEN 'orders' ELSE 'catalog' END,
+   'requestId',invitation,'tokenHash',code,'role',CASE person WHEN 929004 THEN 'manager' WHEN 929005 THEN 'orders' ELSE 'catalog' END,
    'invitationSeconds',600,'accessSeconds',3600));
-  IF result->>'status'<>'pending' THEN RAISE EXCEPTION 'Staff issue fixture failed: %',result; END IF;
-  result:=identity.staff_request(recipient,'decide',NULL,invitation,jsonb_build_object(
+  IF result->'invitation'->>'status'<>'pending' THEN RAISE EXCEPTION 'Staff issue fixture failed: %',result; END IF;
+  result:=identity.staff_request(recipient,'claim',NULL,NULL,jsonb_build_object('tokenHash',code,
    'requestId',gen_random_uuid(),'expectedRevision',1,'accept',true));
   IF result->>'status'<>'accepted' THEN RAISE EXCEPTION 'Staff accept fixture failed: %',result; END IF;
  END LOOP;
