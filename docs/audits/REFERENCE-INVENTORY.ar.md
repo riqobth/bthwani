@@ -181,22 +181,22 @@
 
 ## Historical source access
 
-حُفظت التقارير الأصلية والجرد المضغوط في Git عند الالتزام `679767628ad08313a0ef29ff2d823364137b8f7d`. لاسترجاع تقرير مثلًا استخدم `git show 679767628ad08313a0ef29ff2d823364137b8f7d:docs/audits/AUDIT-2026-12-20.ar.md`. أسماء الملفات الأصلية ظاهرة في مسارات الالتزام تحت `docs/audits/`. الجرد الخام يسجل تغييرات المسارات والالتزامات آليًا ولا يحتوي محتوى الملفات أو يثبت تكافؤ السلوك. يمكن إعادة توليده بأداة `tools/reference-inventory.py` باستخدام المرايا المصرح بها والمراجعة المحددة.
+حُفظت التقارير الأصلية والجرد المضغوط في Git عند الالتزام `679767628ad08313a0ef29ff2d823364137b8f7d`. اقرأ التقارير المستعادة من الروابط المحلية أدناه. لاسترجاع نسخة تاريخية مثلًا استخدم `git show 679767628ad08313a0ef29ff2d823364137b8f7d:docs/audits/AUDIT-2026-12-20.ar.md`. أسماء الملفات الأصلية ظاهرة في مسارات الالتزام تحت `docs/audits/`. الجرد الخام يسجل تغييرات المسارات والالتزامات آليًا ولا يحتوي محتوى الملفات أو يثبت تكافؤ السلوك. يمكن إعادة توليده بأداة `tools/reference-inventory.py` باستخدام المرايا المصرح بها والمراجعة المحددة.
 
 ### Original report paths
 
-جميع المسارات التالية تحت `docs/audits/` في الالتزام المذكور في قسم الوصول التاريخي.
+التقارير المرتبطة أدناه متاحة محليًا في `docs/audits/`، وتبقى النسخ الأصلية في الالتزام المذكور. الجرد السابق للقراءة التاريخية فقط. راجع أيضًا [دراسة السوق التاريخية](MARKET-DIRECT-STRATEGY.ar.md) بجانب [الدراسة الحالية](STORE-DISCOVERY-STRATEGY.ar.md).
 
 | الموضوع | الملف الأصلي |
 | --- | --- |
-| تدقيق المنتج وFleetbase | `AUDIT-2026-12-20.ar.md` |
-| لوحة إيلين | `COMPETITOR-ELLEEN-MERCHANT-2026-12-21.ar.md` |
-| كيو | `COMPETITOR-Q-2026-12-21.ar.md` |
-| شوالك | `COMPETITOR-SHEWALAK-2026-12-21.ar.md` |
-| توصيل ون | `COMPETITOR-TAWSEELONE-2026-12-21.ar.md` |
-| وصلني | `COMPETITOR-WASLNY-2026-12-22.ar.md` |
-| Samrim وSambthwani | `REFERENCE-SAMRIM-SAMBTHWANI-2026-12-21.ar.md` |
-| التجربة والذكاء | `UX-INTELLIGENCE-REVIEW-2026-12-26.ar.md` |
+| تدقيق المنتج وFleetbase | [`AUDIT-2026-12-20.ar.md`](AUDIT-2026-12-20.ar.md) |
+| لوحة إيلين | [`COMPETITOR-ELLEEN-MERCHANT-2026-12-21.ar.md`](COMPETITOR-ELLEEN-MERCHANT-2026-12-21.ar.md) |
+| كيو | [`COMPETITOR-Q-2026-12-21.ar.md`](COMPETITOR-Q-2026-12-21.ar.md) |
+| شوالك | [`COMPETITOR-SHEWALAK-2026-12-21.ar.md`](COMPETITOR-SHEWALAK-2026-12-21.ar.md) |
+| توصيل ون | [`COMPETITOR-TAWSEELONE-2026-12-21.ar.md`](COMPETITOR-TAWSEELONE-2026-12-21.ar.md) |
+| وصلني | [`COMPETITOR-WASLNY-2026-12-22.ar.md`](COMPETITOR-WASLNY-2026-12-22.ar.md) |
+| Samrim وSambthwani | [`REFERENCE-SAMRIM-SAMBTHWANI-2026-12-21.ar.md`](REFERENCE-SAMRIM-SAMBTHWANI-2026-12-21.ar.md) |
+| التجربة والذكاء | [`UX-INTELLIGENCE-REVIEW-2026-12-26.ar.md`](UX-INTELLIGENCE-REVIEW-2026-12-26.ar.md) |
 | الجرد قبل الاختصار | `REFERENCE-INVENTORY-2026-12-26.ar.md` |
 
 تتضمن المقارنات المرجعية أمثلة فصل شحن المخزون عن استلامه في Sambthwani، وعزل ردود الطلب عند تبديل الحساب والمتجر في Samrim، ومراجعة المطابقة قبل اعتماد استيراد الكتالوج. تفحص هذه السلوكيات لدى مالكي المخزون والهوية والكتالوج في بثواني. تبقى حقوق الاستخدام والتكامل والتصرف الفعلي خاضعة للتأهيل عند كل استعمال.
