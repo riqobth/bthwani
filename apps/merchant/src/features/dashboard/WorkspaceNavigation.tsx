@@ -1,11 +1,12 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import Feather from '@expo/vector-icons/Feather';
-import {Pressable,View} from 'react-native';
+import {Platform,Pressable,View} from 'react-native';
 import {spacing} from '@bthwani/design-system';
 import {Body,Field,Stack} from '@bthwani/ui/components';
 import {useDesignTheme} from '@bthwani/ui/theme';
 import {NavigationDirectory} from '@bthwani/ui/navigation-directory';
 import {BrandSignature,FrostedNavigation} from '@bthwani/ui/brand-signature';
+import {navigationPreferenceKey,parseNavigationPreferences,togglePinnedSection,type NavigationPreferences} from './workspace-navigation-preferences';
 
 export const workspaceSections=[
  ['overview','نظرة عامة','home'],['orders','الطلبات','clipboard'],
@@ -14,10 +15,43 @@ export const workspaceSections=[
 ] as const;
 export type WorkspaceSection=typeof workspaceSections[number][0];
 
-export function WorkspaceNavigation({section,onChange,wide,disabled,pendingOrderCount=0}:{section:WorkspaceSection;onChange:(section:WorkspaceSection)=>void;wide:boolean;disabled:boolean;pendingOrderCount?:number}){
+const sectionIds=workspaceSections.map(([id])=>id);
+function readPreferences(personId:number|undefined):NavigationPreferences {
+ if(Platform.OS!=='web'||personId===undefined)return {collapsed:false,pinned:[]};
+ try{return parseNavigationPreferences(window.localStorage.getItem(navigationPreferenceKey(personId)),sectionIds);}
+ catch{return {collapsed:false,pinned:[]};}
+}
+
+export function WorkspaceNavigation({section,onChange,wide,disabled,personId,pendingOrderCount=0}:{section:WorkspaceSection;onChange:(section:WorkspaceSection)=>void;wide:boolean;disabled:boolean;personId?:number;pendingOrderCount?:number}){
  const t=useDesignTheme();
  const [more,setMore]=useState(false);
  const [navQuery,setNavQuery]=useState('');
+ const [preferences,setPreferences]=useState(()=>readPreferences(personId));
+ const [storageFailed,setStorageFailed]=useState(false);
+ const [hovered,setHovered]=useState<WorkspaceSection|null>(null);
+ const [focused,setFocused]=useState<WorkspaceSection|null>(null);
+ const pendingPinFocus=useRef<WorkspaceSection|null>(null);
+ useLayoutEffect(()=>{
+  if(!pendingPinFocus.current||Platform.OS!=='web')return;
+  const pressed=preferences.pinned.includes(pendingPinFocus.current);
+  document.querySelector<HTMLElement>(`[data-testid="merchant-pin-${pendingPinFocus.current}"][aria-pressed="${pressed}"]`)?.focus();
+  pendingPinFocus.current=null;
+ },[preferences]);
+ const localPreferences=Platform.OS==='web'&&personId!==undefined;
+ useEffect(()=>{
+  if(!localPreferences||personId===undefined)return;
+  const sync=(event:StorageEvent)=>{
+   if(event.key===null||event.key===navigationPreferenceKey(personId))setPreferences(readPreferences(personId));
+  };
+  window.addEventListener('storage',sync);
+  return ()=>window.removeEventListener('storage',sync);
+ },[localPreferences,personId]);
+ function savePreferences(next:NavigationPreferences){
+  setPreferences(next);
+  if(!localPreferences||personId===undefined)return;
+  try{window.localStorage.setItem(navigationPreferenceKey(personId),JSON.stringify(next));setStorageFailed(false);}
+  catch{setStorageFailed(true);}
+ }
  useEffect(()=>{if(wide)setMore(false)},[wide]);
  const secondaryActive=workspaceSections.slice(3).some(([id])=>id===section);
  const groups=[
@@ -27,7 +61,7 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,pendingOrder
   {label:'الفريق والكباتن',items:[workspaceSections[6],workspaceSections[7]]},
  ] as const;
  const pendingLabel=pendingOrderCount>99?'99+':String(pendingOrderCount);
- const countPill=(id:WorkspaceSection,mobile:boolean)=>{
+ const countPill=(id:WorkspaceSection,mobile:boolean,collapsed=false)=>{
   if(id!=='orders'||pendingOrderCount<=0)return null;
   return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
    style={{
@@ -39,38 +73,75 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,pendingOrder
     alignItems:'center',
     justifyContent:'center',
     marginStart:mobile?0:'auto',
+    ...(collapsed?{position:'absolute' as const,top:0,end:0}:{}),
    }}>
    <Body size="caption" color="onAction" emphasis="strong">{pendingLabel}</Body>
   </View>;
  };
- const link=([id,label,icon]:typeof workspaceSections[number],mobile=false)=><Pressable key={id} accessibilityRole="button"
+ const link=([id,label,icon]:typeof workspaceSections[number],mobile=false,collapsed=false)=><Pressable key={id} accessibilityRole="button"
   accessibilityLabel={id==='orders'&&pendingOrderCount>0?`${label} ${pendingLabel}`:label}
   aria-pressed={section===id} accessibilityState={{selected:section===id,disabled}} disabled={disabled}
+  {...(collapsed&&Platform.OS==='web'?{title:label}: {})}
+  onHoverIn={()=>{if(collapsed)setHovered(id)}} onHoverOut={()=>{if(collapsed)setHovered(null)}}
+  onFocus={()=>{if(collapsed)setFocused(id)}} onBlur={()=>{if(collapsed)setFocused(null)}}
   onPress={()=>{onChange(id);setMore(false)}}
   style={({pressed})=>({
+   position:'relative',zIndex:collapsed&&(hovered===id||focused===id)?10:0,
    flexDirection:mobile?'column':'row',alignItems:'center',gap:mobile?spacing.xxs:spacing.md,
    flex:mobile?1:undefined,paddingHorizontal:mobile?spacing.xs:spacing.md,paddingVertical:mobile?spacing.sm:spacing.md,
-   minHeight:mobile?56:44,justifyContent:mobile?'center':'flex-start',borderRadius:mobile?0:10,
+   minHeight:mobile?56:44,justifyContent:mobile||collapsed?'center':'flex-start',borderRadius:mobile?0:10,
    backgroundColor:section===id?t.tint:pressed?t.control:undefined
   })}>
   <Feather name={icon} size={mobile?20:19} color={section===id?t.accent:t.muted}/>
   {mobile?<Body size="caption" align="center" color={section===id?'accent':'muted'}>{id==='catalog'?'المنتجات':label}</Body>:
-   <Body emphasis={section===id?'strong':undefined} color={section===id?'accent':'text'}>{label}</Body>}
-  {countPill(id,mobile)}
+   collapsed?null:<Body emphasis={section===id?'strong':undefined} color={section===id?'accent':'text'}>{label}</Body>}
+  {countPill(id,mobile,collapsed)}
+  {collapsed&&(hovered===id||focused===id)?<View pointerEvents="none" accessible={false}
+   style={{position:'absolute',end:'100%',backgroundColor:t.control,borderColor:t.border,borderWidth:1,
+    paddingHorizontal:spacing.md,paddingVertical:spacing.sm,borderRadius:8}}>
+   <Body color="text">{label}</Body>
+  </View>:null}
  </Pressable>;
  if(wide){
-  const q=navQuery.trim().toLowerCase();
+  const collapsed=localPreferences&&preferences.collapsed;
+  const q=collapsed?'':navQuery.trim().toLowerCase();
   const visibleSections=q?workspaceSections.filter(([,label])=>label.toLowerCase().includes(q)):workspaceSections;
-  return <Stack width={220} background="surface" borderWidth={1} borderColor="border" radius="control" padding="sm" gap="xs">
-   <Stack padding="md" flexDirection="row" alignItems="center" gap="sm">
-    <BrandSignature appRole="merchant"/>
-   </Stack>
+  const pinned=localPreferences&&!q&&!collapsed?visibleSections.filter(([id])=>preferences.pinned.includes(id))
+   .sort(([a],[b])=>preferences.pinned.indexOf(a)-preferences.pinned.indexOf(b)):[];
+  const others=visibleSections.filter(([id])=>!pinned.some(([p])=>p===id));
+  const row=(item:typeof workspaceSections[number])=>{
+   const [id,label]=item;
+   const isPinned=preferences.pinned.includes(id);
+   if(collapsed||!localPreferences)return <View key={id}>{link(item,false,collapsed)}</View>;
+   return <Stack key={id} flexDirection="row" alignItems="center" gap="xs">
+    <View style={{flex:1}}>{link(item)}</View>
+    <Pressable testID={`merchant-pin-${id}`} accessibilityRole="button" accessibilityLabel={`${isPinned?'إلغاء تثبيت':'تثبيت'} ${label}`}
+     accessibilityState={{selected:isPinned,disabled}} aria-pressed={isPinned} disabled={disabled}
+     onPress={()=>{pendingPinFocus.current=id;savePreferences(togglePinnedSection(preferences,id));}}
+     style={{minWidth:40,minHeight:44,alignItems:'center',justifyContent:'center'}}>
+     <Feather name="star" size={17} color={isPinned?t.accent:t.muted}/>
+    </Pressable>
+   </Stack>;
+  };
+  return <Stack width={collapsed?72:240} background="surface" borderWidth={1} borderColor="border" radius="control" padding="sm" gap="xs">
+   {collapsed?<View style={{alignItems:'center'}}><Feather name="grid" size={21} color={t.accent}/></View>:
+    <Stack padding="md" flexDirection="row" alignItems="center" gap="sm"><BrandSignature appRole="merchant"/></Stack>}
+   {localPreferences?<Pressable accessibilityRole="button" accessibilityLabel={collapsed?'توسيع الشريط الجانبي':'طي الشريط الجانبي'}
+    {...(Platform.OS==='web'?{title:collapsed?'توسيع الشريط الجانبي':'طي الشريط الجانبي'}:{})}
+    accessibilityState={{expanded:!collapsed}} aria-expanded={!collapsed}
+    onPress={()=>savePreferences({...preferences,collapsed:!collapsed})}
+    style={{minHeight:44,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:spacing.sm}}>
+    <Feather name={collapsed?'chevrons-left':'chevrons-right'} size={19} color={t.muted}/>
+    {!collapsed?<Body size="caption" color="muted">طي الشريط الجانبي</Body>:null}
+   </Pressable>:null}
    <View style={{height:1,backgroundColor:t.border,marginHorizontal:spacing.md,marginBottom:spacing.sm}}/>
-   <Stack padding="xs">
+   {!collapsed?<Stack padding="xs">
     <Field aria-label="البحث في أقسام التاجر" placeholder="ابحث في الأقسام…" value={navQuery} onChangeText={setNavQuery}/>
-   </Stack>
-   {visibleSections.length?visibleSections.map(item=>link(item)):
-    <Stack padding="md"><Body size="caption" color="muted">لا توجد أقسام مطابقة.</Body></Stack>}
+   </Stack>:null}
+   {storageFailed?<Body role="status" color="muted" size="caption">تعذر حفظ تفضيلات الشريط على هذا الجهاز.</Body>:null}
+   {pinned.length?<><Body size="caption" color="muted">المثبتة</Body>{pinned.map(row)}</>:null}
+   {others.length?others.map(row):!pinned.length?
+    <Stack padding="md"><Body size="caption" color="muted">لا توجد أقسام مطابقة.</Body></Stack>:null}
   </Stack>;
  }
  return <View style={{marginHorizontal:spacing.md,marginVertical:spacing.sm}}>

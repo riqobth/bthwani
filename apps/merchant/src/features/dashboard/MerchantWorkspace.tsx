@@ -450,7 +450,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
         ) : null}
         {!logoutPending && account ? <Stack gap="lg">
          <Stack flexDirection={wide ? 'row' : 'column'} minHeight={wide ? Math.max(480, height - 40) : undefined} gap="lg">
-          {wide ? (selected ? <WorkspaceNavigation section={section} onChange={next => {setWalletScope(undefined); setSection(next);}} wide disabled={busy} pendingOrderCount={pendingOrderCount} /> : <StoreChooserNavigation />) : null}
+          {wide ? (selected ? <WorkspaceNavigation key={account.personId} personId={account.personId} section={section} onChange={next => {setWalletScope(undefined); setSection(next);}} wide disabled={busy} pendingOrderCount={pendingOrderCount} /> : <StoreChooserNavigation />) : null}
           <Stack {...(wide ? {flex: 1} : {})} gap="lg">
            {header}
            {account.merchantState === 'active' && client && session && walletScope?.client === client && walletScope.session === session ? <Stack gap="md">
