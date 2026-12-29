@@ -276,7 +276,7 @@ func (f *fakeDeveloperStore) ListCredentials(_ context.Context, _ uuid.UUID, _ *
 func (f *fakeDeveloperStore) ListRedactedDeliveries(_ context.Context, _ uuid.UUID, _ *int64, _ *int64) ([]DeliveryRecord, error) {
 	return nil, nil
 }
-func (f *fakeDeveloperStore) CreateCredential(_ context.Context, _ uuid.UUID, ownerScope string, cred Credential, expiresAt *time.Time) (int64, error) {
+func (f *fakeDeveloperStore) CreateCredential(_ context.Context, _, _ uuid.UUID, ownerScope string, cred Credential, expiresAt *time.Time) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	id := f.nextID
@@ -289,6 +289,9 @@ func (f *fakeDeveloperStore) CreateCredential(_ context.Context, _ uuid.UUID, ow
 }
 func (f *fakeDeveloperStore) RevokeCredential(_ context.Context, _ uuid.UUID, _ int64, _ int64) (int64, error) {
 	return 2, nil
+}
+func (f *fakeDeveloperStore) ResolveManagementRequest(_ context.Context, _, _ uuid.UUID, _ string, _ bool) (json.RawMessage, error) {
+	return json.RawMessage(`{"state":"absent"}`), nil
 }
 func (f *fakeDeveloperStore) RotateCredential(_ context.Context, _ uuid.UUID, _ int64, _ int64, _ Credential) (RotatedCredential, error) {
 	if f.denyWrite {
@@ -305,7 +308,7 @@ func (f *fakeDeveloperStore) LookupAPICredential(_ context.Context, keyPrefix st
 	}
 	return rec, nil
 }
-func (f *fakeDeveloperStore) CreateWebhookEndpoint(_ context.Context, _ uuid.UUID, ownerScope, destinationURL string, events []string, signingSecretHash, signingSecretCiphertext string) (int64, error) {
+func (f *fakeDeveloperStore) CreateWebhookEndpoint(_ context.Context, _, _ uuid.UUID, ownerScope, destinationURL string, events []string, signingSecretHash, signingSecretCiphertext string) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.denyWrite {
@@ -458,7 +461,7 @@ func TestWebhookEndpointHTTPHandlers(t *testing.T) {
 	// Unconfigured cipher fails closed with 503.
 	unconfigured := NewHandler(store, requireOp).WithWriter(store)
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/operator/developer/webhooks", bytes.NewBufferString(`{"ownerScope":"tenant-a","destinationUrl":"https://hooks.example.com/e","events":["order.created"]}`))
+	req := httptest.NewRequest(http.MethodPost, "/operator/developer/webhooks", bytes.NewBufferString(`{"requestId":"00000000-0000-4000-8000-000000000001","ownerScope":"tenant-a","destinationUrl":"https://hooks.example.com/e","events":["order.created"]}`))
 	unconfigured.HandleCreateWebhookEndpoint(rec, req)
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("expected 503 when cipher unconfigured, got %d", rec.Code)
@@ -469,7 +472,7 @@ func TestWebhookEndpointHTTPHandlers(t *testing.T) {
 
 	// Invalid destination rejected with 400.
 	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPost, "/operator/developer/webhooks", bytes.NewBufferString(`{"ownerScope":"tenant-a","destinationUrl":"http://127.0.0.1:9999/hook","events":["order.created"]}`))
+	req = httptest.NewRequest(http.MethodPost, "/operator/developer/webhooks", bytes.NewBufferString(`{"requestId":"00000000-0000-4000-8000-000000000001","ownerScope":"tenant-a","destinationUrl":"http://127.0.0.1:9999/hook","events":["order.created"]}`))
 	h.HandleCreateWebhookEndpoint(rec, req)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for loopback http when disallowed, got %d", rec.Code)
@@ -477,7 +480,7 @@ func TestWebhookEndpointHTTPHandlers(t *testing.T) {
 
 	// Valid registration returns 201 with one-time signing secret and stores hash + ciphertext.
 	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPost, "/operator/developer/webhooks", bytes.NewBufferString(`{"ownerScope":"tenant-a","destinationUrl":"https://hooks.example.com/events","events":["order.created","order.created"]}`))
+	req = httptest.NewRequest(http.MethodPost, "/operator/developer/webhooks", bytes.NewBufferString(`{"requestId":"00000000-0000-4000-8000-000000000001","ownerScope":"tenant-a","destinationUrl":"https://hooks.example.com/events","events":["order.created","order.created"]}`))
 	h.HandleCreateWebhookEndpoint(rec, req)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("expected 201, got %d body=%s", rec.Code, rec.Body.String())
@@ -638,7 +641,7 @@ func TestDurableWebhookDeliveryRunner(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Encrypt: %v", err)
 	}
-	_, err = store.CreateWebhookEndpoint(context.Background(), uuid.New(), "tenant-a", srv.URL, []string{"order.created"}, hash, ct)
+	_, err = store.CreateWebhookEndpoint(context.Background(), uuid.New(), uuid.New(), "tenant-a", srv.URL, []string{"order.created"}, hash, ct)
 	if err != nil {
 		t.Fatalf("CreateWebhookEndpoint: %v", err)
 	}

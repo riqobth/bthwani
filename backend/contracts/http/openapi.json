@@ -81083,6 +81083,101 @@
           }
         }
       }
+    },
+    "/operator/developer/management-requests/{id}/resolve": {
+      "post": {
+        "operationId": "ResolveDeveloperManagementRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "abandon"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "credential",
+                      "webhook"
+                    ]
+                  },
+                  "abandon": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authorized creation outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "state"
+                  ],
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "absent",
+                        "abandoned",
+                        "created"
+                      ]
+                    },
+                    "resourceState": {
+                      "type": "string"
+                    },
+                    "resourceId": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "keyPrefix": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -102625,7 +102720,8 @@
         "type": "object",
         "required": [
           "ownerScope",
-          "scopes"
+          "scopes",
+          "requestId"
         ],
         "additionalProperties": false,
         "properties": {
@@ -102645,6 +102741,10 @@
           "expiresAt": {
             "type": "string",
             "nullable": true
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -102720,7 +102820,8 @@
         "required": [
           "ownerScope",
           "url",
-          "events"
+          "events",
+          "requestId"
         ],
         "additionalProperties": false,
         "properties": {
@@ -102741,6 +102842,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },

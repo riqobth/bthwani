@@ -193,14 +193,10 @@ func pgOptionalTime(t *time.Time) pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: *t, Valid: true}
 }
 
-func (s *Store) CreateCredential(ctx context.Context, subject uuid.UUID, ownerScope string, cred Credential, expiresAt *time.Time) (int64, error) {
-	id, err := s.queries.CreateCredential(ctx, queries.CreateCredentialParams{
-		Subject:          pgUUID(subject),
-		TargetOwnerScope: ownerScope,
-		TargetKeyPrefix:  cred.KeyPrefix,
-		TargetSecretHash: cred.SecretHash,
-		TargetScopes:     cred.Scopes,
-		TargetExpiresAt:  pgOptionalTime(expiresAt),
+func (s *Store) CreateCredential(ctx context.Context, subject, requestID uuid.UUID, ownerScope string, cred Credential, expiresAt *time.Time) (int64, error) {
+	id, err := s.queries.CreateCredentialRequest(ctx, queries.CreateCredentialRequestParams{
+		Subject: pgUUID(subject), RequestID: pgUUID(requestID), OwnerScope: ownerScope,
+		NewPrefix: cred.KeyPrefix, NewHash: cred.SecretHash, Scopes: cred.Scopes, ExpiresAt: pgOptionalTime(expiresAt),
 	})
 	return id, mapPGError(err)
 }
@@ -248,17 +244,13 @@ func (s *Store) LookupAPICredential(ctx context.Context, keyPrefix string) (APIC
 	}, nil
 }
 
-func (s *Store) CreateWebhookEndpoint(ctx context.Context, subject uuid.UUID, ownerScope, destinationURL string, events []string, signingSecretHash, signingSecretCiphertext string) (int64, error) {
+func (s *Store) CreateWebhookEndpoint(ctx context.Context, subject, requestID uuid.UUID, ownerScope, destinationURL string, events []string, signingSecretHash, signingSecretCiphertext string) (int64, error) {
 	if _, err := ValidateWebhookDestination(destinationURL, s.allowLoopbackHTTP); err != nil {
 		return 0, err
 	}
-	id, err := s.queries.CreateWebhookEndpoint(ctx, queries.CreateWebhookEndpointParams{
-		Subject:                       pgUUID(subject),
-		TargetOwnerScope:              ownerScope,
-		TargetUrl:                     destinationURL,
-		TargetEvents:                  events,
-		TargetSigningSecretHash:       signingSecretHash,
-		TargetSigningSecretCiphertext: signingSecretCiphertext,
+	id, err := s.queries.CreateWebhookRequest(ctx, queries.CreateWebhookRequestParams{
+		Subject: pgUUID(subject), RequestID: pgUUID(requestID), OwnerScope: ownerScope,
+		DestinationUrl: destinationURL, Events: events, SecretHash: signingSecretHash, SecretCiphertext: signingSecretCiphertext,
 	})
 	return id, mapPGError(err)
 }
@@ -428,4 +420,11 @@ func (s *Store) ListRedactedDeliveries(ctx context.Context, subject uuid.UUID, e
 		out = append(out, r)
 	}
 	return out, nil
+}
+
+func (s *Store) ResolveManagementRequest(ctx context.Context, subject, requestID uuid.UUID, kind string, abandon bool) (json.RawMessage, error) {
+	raw, err := s.queries.ResolveManagementRequest(ctx, queries.ResolveManagementRequestParams{
+		Subject: pgUUID(subject), RequestID: pgUUID(requestID), RequestKind: kind, Abandon: abandon,
+	})
+	return json.RawMessage(raw), mapPGError(err)
 }

@@ -48,6 +48,15 @@ type DeliveryItem = {
   nextRetryAt?: string | null;
 };
 
+type CreationRequest = { id: string; kind: "credential" | "webhook" };
+type CreationOutcome = {
+  state: "absent" | "abandoned" | "created";
+  resourceState?: string;
+  resourceId?: number;
+  revision?: number;
+  keyPrefix?: string | null;
+};
+
 function requestHeaders(session: Session): HeadersInit {
   if (session.mode === "native") {
     return { "Content-Type": "application/json", Authorization: `Bearer ${session.token}` };
@@ -72,6 +81,7 @@ export function DeveloperAdminPanel(props: Props) {
 function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scope }: Props & { scope: string }) {
   const checkpoint = `bthwani:developer-write:${scope}`;
   const rotationCheckpoint = checkpoint + ":rotation";
+  const creationCheckpoint = checkpoint + ":creation";
   const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [credentials, setCredentials] = useState<CredentialItem[]>([]);
   const [webhooks, setWebhooks] = useState<WebhookEndpointItem[]>([]);
@@ -93,6 +103,15 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
     } catch { return null; }
   });
   const rotationRef = useRef(rotationId);
+  const [creationRequest, setCreationRequest] = useState<CreationRequest | null>(() => {
+    try {
+      const value = JSON.parse(sessionStorage.getItem(creationCheckpoint) ?? "null") as CreationRequest | null;
+      return value && typeof value.id === "string" && ["credential", "webhook"].includes(value.kind) ? value : null;
+    } catch { return null; }
+  });
+  const creationRef = useRef(creationRequest);
+  const [creationRead, setCreationRead] = useState<CreationOutcome>();
+  const creationReadGeneration = useRef(0);
   const [rotationRead, setRotationRead] = useState<{ original: CredentialItem; replacement?: CredentialItem }>();
   const rotationReadGeneration = useRef(0);
   const [secretModal, setSecretModal] = useState<{ title: string; value: string } | null>(null);
@@ -105,9 +124,14 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
       else {
         sessionStorage.removeItem(checkpoint);
         sessionStorage.removeItem(rotationCheckpoint);
+        sessionStorage.removeItem(creationCheckpoint);
         rotationRef.current = null;
         setRotationId(null);
         setRotationRead(undefined);
+        setCreationRequest(null);
+        creationRef.current = null;
+        ++creationReadGeneration.current;
+        setCreationRead(undefined);
       }
     } catch { /* Recovery remains available in the current view. */ }
   }
@@ -116,6 +140,16 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
     rotationRef.current = id;
     setRotationId(id);
     try { sessionStorage.setItem(rotationCheckpoint, String(id)); } catch { /* Current view retains the ID. */ }
+  }
+
+  function markCreation(kind: CreationRequest["kind"]) {
+    const request = { id: crypto.randomUUID(), kind };
+    ++creationReadGeneration.current;
+    creationRef.current = request;
+    setCreationRead(undefined);
+    setCreationRequest(request);
+    try { sessionStorage.setItem(creationCheckpoint, JSON.stringify(request)); } catch { /* Retain in this view. */ }
+    return request.id;
   }
 
   function closeSecret() {
@@ -147,7 +181,7 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
         }
       }
       if (failures.length) setError("تعذر تحميل بعض بيانات المطورين. تحقق من الصلاحيات أو أعد التحديث.");
-      if (c.status === "fulfilled" && w.status === "fulfilled" && rotationRef.current === null) setRecoveryRead(true);
+      if (c.status === "fulfilled" && w.status === "fulfilled" && rotationRef.current === null && creationRef.current === null) setRecoveryRead(true);
       return c.status === "fulfilled" && w.status === "fulfilled";
     } finally {
       setLoading(false);
@@ -181,6 +215,49 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
     return () => { ++rotationReadGeneration.current; };
   }, [recovery, readRotation]);
 
+  const readCreation = useCallback(async (abandon = false) => {
+    if (!creationRequest || creationRef.current?.id !== creationRequest.id) return;
+    const generation = ++creationReadGeneration.current;
+    try {
+      const result = await apiJson<CreationOutcome>(
+        `/operator/developer/management-requests/${creationRequest.id}/resolve`, session, {
+          method: "POST", body: JSON.stringify({ kind: creationRequest.kind, abandon }),
+        });
+      if (generation !== creationReadGeneration.current || creationRef.current?.id !== creationRequest.id) return;
+      setCreationRead(result);
+      setRecoveryRead(true);
+    } catch {
+      if (generation !== creationReadGeneration.current || creationRef.current?.id !== creationRequest.id) return;
+      setRecoveryRead(false);
+      setError("تعذر التحقق من محاولة الإنشاء. أعد التحقق.");
+    }
+  }, [creationRequest, session]);
+
+  useEffect(() => {
+    if (recovery) void readCreation();
+  }, [recovery, readCreation]);
+
+  async function closeCreation() {
+    if (!creationRequest || !creationRead?.resourceId || !creationRead.revision || writeInFlight.current) return;
+    writeInFlight.current = true;
+    setWriting(true);
+    try {
+      const collection = creationRequest.kind === "credential" ? "credentials" : "webhooks";
+      await apiJson(`/operator/developer/${collection}/${creationRead.resourceId}/revoke`, session, {
+        method: "POST", body: JSON.stringify({ revision: creationRead.revision }),
+      });
+      markPending(false);
+      setRecovery(false);
+      await load();
+    } catch {
+      setError("تعذر تأكيد الإلغاء. تحقق من حالة العنصر المحدد.");
+      await readCreation();
+    } finally {
+      writeInFlight.current = false;
+      setWriting(false);
+    }
+  }
+
   async function loadOlder(kind: "credentials" | "webhooks") {
     if (loading || writing || recovery) return;
     setLoading(true);
@@ -211,11 +288,12 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
     markPending(true);
     setError("");
     try {
+      const requestId = markCreation("credential");
       const scopes = values.scopes.split(",").map((s) => s.trim()).filter(Boolean);
       const created = await apiJson<{ token: string; keyPrefix: string }>("/operator/developer/credentials", session, {
         method: "POST",
         body: JSON.stringify({
-          ownerScope: values.ownerScope.trim(), scopes,
+          requestId, ownerScope: values.ownerScope.trim(), scopes,
           expiresAt: values.expiresAt ? new Date(values.expiresAt).toISOString() : undefined,
         }),
       });
@@ -328,10 +406,12 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
     markPending(true);
     setError("");
     try {
+      const requestId = markCreation("webhook");
       const events = values.events.split(",").map((s) => s.trim()).filter(Boolean);
       const created = await apiJson<{ id: number; signingSecret: string }>("/operator/developer/webhooks", session, {
         method: "POST",
         body: JSON.stringify({
+          requestId,
           ownerScope: values.ownerScope.trim(),
           destinationUrl: values.destinationUrl.trim(),
           events,
@@ -453,12 +533,26 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
       {error ? <Alert type="warning" showIcon title={error} /> : null}
       {recovery && <Alert type="warning" showIcon
         title="تعذر تأكيد نتيجة الإجراء"
-        description={rotationId === null
+        description={creationRequest
+          ? creationRead?.state === "created"
+            ? `العنصر #${creationRead.resourceId}${creationRead.keyPrefix ? " (" + creationRead.keyPrefix + ")" : ""}، حالته ${creationRead.resourceState}. إذا فُقد سره، ألغِ هذا العنصر المحدد.`
+            : creationRead?.state === "abandoned"
+              ? "أُغلقت محاولة الإنشاء ولم تنشئ عنصرًا."
+              : "تحقق من محاولة الإنشاء المحددة. يمكنك إغلاق المحاولة المعلقة بأمان إذا لم تُنشئ عنصرًا."
+          : rotationId === null
           ? "راجع قوائم المفاتيح ونقاط Webhook وحالتها قبل أي إجراء جديد. إذا أُنشئ عنصر دون ظهور سره، ألغِه أو عطّله بعد تأكيد حالته ثم أنشئ بديلًا."
           : rotationRead?.replacement
             ? `المفتاح البديل للمفتاح #${rotationId} هو #${rotationRead.replacement.id} (${rotationRead.replacement.keyPrefix}). إذا فُقد سره، ألغِ هذا البديل بعد مراجعة حالته.`
             : "تحقق من حالة المفتاح الأصلي قبل إعادة محاولة التدوير."}
-        action={rotationId !== null && rotationRead?.original.state === "active" && !rotationRead.replacement
+        action={creationRequest
+          ? creationRead?.state === "absent"
+            ? <Button disabled={writing} onClick={() => void readCreation(true)}>إغلاق المحاولة المعلقة</Button>
+            : creationRead?.state === "created" && creationRead.resourceState === "active"
+              ? <Popconfirm title="إلغاء العنصر المحدد الذي فُقد سره؟" onConfirm={() => void closeCreation()}>
+                  <Button disabled={writing}>إلغاء العنصر المحدد</Button>
+                </Popconfirm>
+              : <Button disabled={!recoveryRead || writing || !creationRead} onClick={() => { markPending(false); setRecovery(false); }}>راجعت القائمة</Button>
+          : rotationId !== null && rotationRead?.original.state === "active" && !rotationRead.replacement
           ? <Button disabled={!recoveryRead || writing} onClick={() => void rotateCredential(rotationRead.original, true)}>إعادة محاولة التدوير</Button>
           : <Button disabled={!recoveryRead || loading || writing} onClick={() => {
             if (rotationRead?.replacement) {
@@ -468,7 +562,7 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
             markPending(false); setRecovery(false);
           }}>راجعت القائمة</Button>} />}
       <Button loading={loading} disabled={writing} onClick={() => {
-        setRecoveryRead(false); void readRotation(); void load();
+        setRecoveryRead(false); void readRotation(); void readCreation(); void load();
       }}>تحديث بيانات المطورين</Button>
       <Tabs
         items={[

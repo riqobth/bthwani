@@ -51,14 +51,14 @@ async function request(context,url,options,status){
   await page.getByText('نقاط Webhook',{exact:true}).click();
   await page.getByText('تسجيل نقطة Webhook جديدة').waitFor();
   const post=async(p,data,status=201)=>request(operator.context,operator.origin+p,{method:'POST',headers:operator.headers,data},status);
-  credential=await (await post('/operator/developer/credentials',{ownerScope:'store:'+store,scopes:['orders:read']})).json();
-  const denied=await (await post('/operator/developer/credentials',{ownerScope:'store:'+store,scopes:['webhooks:manage']})).json();
+  credential=await (await post('/operator/developer/credentials',{requestId:crypto.randomUUID(),ownerScope:'store:'+store,scopes:['orders:read']})).json();
+  const denied=await (await post('/operator/developer/credentials',{requestId:crypto.randomUUID(),ownerScope:'store:'+store,scopes:['webhooks:manage']})).json();
   try{
    await request(operator.context,`http://127.0.0.1:60282/developer/v1/orders`,{headers:{Authorization:'Bearer '+denied.token}},403);
   }finally{await post('/operator/developer/credentials/'+denied.id+'/revoke',{revision:1},200)}
   const orders=await (await request(operator.context,'http://127.0.0.1:60282/developer/v1/orders',{headers:{Authorization:'Bearer '+credential.token}},200)).json();
   assert.ok(orders.items.some(o=>o.orderId===order&&o.storeId===store));
-  endpoint=await (await post('/operator/developer/webhooks',{ownerScope:'store:'+store,
+  endpoint=await (await post('/operator/developer/webhooks',{requestId:crypto.randomUUID(),ownerScope:'store:'+store,
    destinationUrl:'http://127.0.0.1:'+receiver.address().port+'/hook',events:['order.status_changed']})).json();
   secret=endpoint.signingSecret;
   const merchant=await login(browser,'merchant');

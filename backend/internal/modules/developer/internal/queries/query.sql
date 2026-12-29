@@ -1,29 +1,9 @@
--- name: CreateCredential :one
-SELECT developer.create_credential(
-    sqlc.arg(subject)::uuid,
-    sqlc.arg(target_owner_scope)::text,
-    sqlc.arg(target_key_prefix)::text,
-    sqlc.arg(target_secret_hash)::text,
-    sqlc.arg(target_scopes)::text[],
-    sqlc.narg(target_expires_at)::timestamptz
-)::bigint AS id;
-
 -- name: RevokeCredential :one
 SELECT developer.revoke_credential(
     sqlc.arg(subject)::uuid,
     sqlc.arg(credential_id)::bigint,
     sqlc.arg(expected_revision)::bigint
 )::bigint AS next_revision;
-
--- name: CreateWebhookEndpoint :one
-SELECT developer.create_webhook_endpoint(
-    sqlc.arg(subject)::uuid,
-    sqlc.arg(target_owner_scope)::text,
-    sqlc.arg(target_url)::text,
-    sqlc.arg(target_events)::text[],
-    sqlc.arg(target_signing_secret_hash)::text,
-    sqlc.arg(target_signing_secret_ciphertext)::text
-)::bigint AS id;
 
 -- name: ListWebhookEndpoints :many
 SELECT to_jsonb(q)::jsonb AS row_json
@@ -102,3 +82,17 @@ SELECT developer.rotate_credential(
 SELECT developer.webhook_dispatch_allowed(
     sqlc.arg(delivery_id)::bigint, sqlc.arg(expected_claim)::uuid
 )::boolean AS allowed;
+
+-- name: CreateCredentialRequest :one
+SELECT developer.create_credential_request(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(owner_scope)::text,sqlc.arg(new_prefix)::text,sqlc.arg(new_hash)::text,
+ sqlc.arg(scopes)::text[],sqlc.narg(expires_at)::timestamptz)::bigint AS id;
+
+-- name: CreateWebhookRequest :one
+SELECT developer.create_webhook_request(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(owner_scope)::text,sqlc.arg(destination_url)::text,sqlc.arg(events)::text[],
+ sqlc.arg(secret_hash)::text,sqlc.arg(secret_ciphertext)::text)::bigint AS id;
+
+-- name: ResolveManagementRequest :one
+SELECT developer.resolve_management_request(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(request_kind)::text,sqlc.arg(abandon)::boolean)::jsonb AS result;

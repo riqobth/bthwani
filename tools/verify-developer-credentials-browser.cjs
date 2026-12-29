@@ -2,6 +2,7 @@
 // are revoked after the check, including replacements whose responses are lost.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const crypto = require('node:crypto');
 const path = require('node:path');
 const { chromium } = require(process.env.BTHWANI_PLAYWRIGHT_MODULE || path.join(process.cwd(), '.git/bthwani-browser-tools/node_modules/playwright-core'));
 const state = process.env.BTHWANI_SYNTHETIC_STATE;
@@ -33,7 +34,7 @@ if (!state || !Number.isSafeInteger(store) || store < 1 || !/^\d+$/.test(port)) 
     });
     assert.ok(login.ok() || login.status() === 303);
     const create = async expiresAt => {
-      const res = await post(base, { ownerScope: 'store:' + store, scopes: ['orders:read'], expiresAt });
+      const res = await post(base, { requestId: crypto.randomUUID(), ownerScope: 'store:' + store, scopes: ['orders:read'], expiresAt });
       assert.equal(res.status(), 201);
       const item = await res.json();
       createdIds.add(item.id);

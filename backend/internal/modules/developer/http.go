@@ -26,10 +26,11 @@ type OrderReader interface {
 
 // Writer abstracts authorized developer-administration writes for HTTP handlers.
 type Writer interface {
-	CreateCredential(ctx context.Context, subject uuid.UUID, ownerScope string, cred Credential, expiresAt *time.Time) (int64, error)
+	ResolveManagementRequest(ctx context.Context, subject, requestID uuid.UUID, kind string, abandon bool) (json.RawMessage, error)
+	CreateCredential(ctx context.Context, subject, requestID uuid.UUID, ownerScope string, cred Credential, expiresAt *time.Time) (int64, error)
 	RevokeCredential(ctx context.Context, subject uuid.UUID, credentialID, expectedRevision int64) (int64, error)
 	RotateCredential(ctx context.Context, subject uuid.UUID, credentialID, expectedRevision int64, cred Credential) (RotatedCredential, error)
-	CreateWebhookEndpoint(ctx context.Context, subject uuid.UUID, ownerScope, destinationURL string, events []string, signingSecretHash, signingSecretCiphertext string) (int64, error)
+	CreateWebhookEndpoint(ctx context.Context, subject, requestID uuid.UUID, ownerScope, destinationURL string, events []string, signingSecretHash, signingSecretCiphertext string) (int64, error)
 	RevokeWebhookEndpoint(ctx context.Context, subject uuid.UUID, endpointID, expectedRevision int64) (int64, error)
 }
 
@@ -187,12 +188,17 @@ func (h *Handler) HandleCreateCredential(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	var req struct {
+		RequestID  uuid.UUID  `json:"requestId"`
 		OwnerScope string     `json:"ownerScope"`
 		Scopes     []string   `json:"scopes"`
 		ExpiresAt  *time.Time `json:"expiresAt"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384)).Decode(&req); err != nil {
 		http.Error(w, "invalid body", http.StatusBadRequest)
+		return
+	}
+	if req.RequestID == uuid.Nil {
+		http.Error(w, "invalid requestId", http.StatusBadRequest)
 		return
 	}
 	req.OwnerScope = strings.TrimSpace(req.OwnerScope)
@@ -209,12 +215,16 @@ func (h *Handler) HandleCreateCredential(w http.ResponseWriter, r *http.Request)
 		return GenerateCredential(req.Scopes)
 	}, func(cred Credential) error {
 		var err error
-		id, err = h.writer.CreateCredential(r.Context(), subject, req.OwnerScope, cred, req.ExpiresAt)
+		id, err = h.writer.CreateCredential(r.Context(), subject, req.RequestID, req.OwnerScope, cred, req.ExpiresAt)
 		return err
 	})
 	if err != nil {
 		if errors.Is(err, ErrInvalidScope) {
 			http.Error(w, "invalid scopes", http.StatusBadRequest)
+			return
+		}
+		if errors.Is(err, ErrConflict) {
+			http.Error(w, "conflict", http.StatusConflict)
 			return
 		}
 		if errors.Is(err, ErrAccessDenied) {
@@ -341,12 +351,17 @@ func (h *Handler) HandleCreateWebhookEndpoint(w http.ResponseWriter, r *http.Req
 		return
 	}
 	var req struct {
-		OwnerScope     string   `json:"ownerScope"`
-		DestinationURL string   `json:"destinationUrl"`
-		Events         []string `json:"events"`
+		RequestID      uuid.UUID `json:"requestId"`
+		OwnerScope     string    `json:"ownerScope"`
+		DestinationURL string    `json:"destinationUrl"`
+		Events         []string  `json:"events"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384)).Decode(&req); err != nil {
 		http.Error(w, "invalid body", http.StatusBadRequest)
+		return
+	}
+	if req.RequestID == uuid.Nil {
+		http.Error(w, "invalid requestId", http.StatusBadRequest)
 		return
 	}
 	req.OwnerScope = strings.TrimSpace(req.OwnerScope)
@@ -374,8 +389,12 @@ func (h *Handler) HandleCreateWebhookEndpoint(w http.ResponseWriter, r *http.Req
 		http.Error(w, "webhook signing service unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	id, err := h.writer.CreateWebhookEndpoint(r.Context(), subject, req.OwnerScope, u.String(), events, signingHash, ciphertext)
+	id, err := h.writer.CreateWebhookEndpoint(r.Context(), subject, req.RequestID, req.OwnerScope, u.String(), events, signingHash, ciphertext)
 	if err != nil {
+		if errors.Is(err, ErrConflict) {
+			http.Error(w, "conflict", http.StatusConflict)
+			return
+		}
 		if errors.Is(err, ErrAccessDenied) {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
@@ -510,4 +529,31 @@ func integrationStoreScope(scope string) (int64, bool) {
 	}
 	id, err := strconv.ParseInt(raw, 10, 64)
 	return id, err == nil && id >= 1 && id <= 9007199254740991 && strconv.FormatInt(id, 10) == raw
+}
+
+func (h *Handler) HandleResolveManagementRequest(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	subject, ok := h.requireOperator(w, r)
+	if !ok {
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	var req struct {
+		Kind    string `json:"kind"`
+		Abandon bool   `json:"abandon"`
+	}
+	if h.writer == nil || id == uuid.Nil || json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req) != nil ||
+		(req.Kind != "credential" && req.Kind != "webhook") {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return
+	}
+	result, err := h.writer.ResolveManagementRequest(r.Context(), subject, id, req.Kind, req.Abandon)
+	if errors.Is(err, ErrAccessDenied) {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	if err != nil || !json.Valid(result) {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
 }

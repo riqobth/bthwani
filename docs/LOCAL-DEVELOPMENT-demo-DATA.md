@@ -349,3 +349,8 @@ The [credential lifecycle browser check](../tools/verify-developer-credentials-b
 uses `BTHWANI_SYNTHETIC_STATE` and `STORE_ID` with the same developer profile.
 It verifies concurrent rotation, expiry and recovery after a lost rotation
 response. It revokes only the credentials created by the check.
+
+The [creation recovery browser check](../tools/verify-developer-creation-recovery-browser.cjs)
+uses the same developer profile and `BTHWANI_SYNTHETIC_STATE` and `STORE_ID`.
+It loses credential and webhook creation responses, revokes the identified
+resources, and verifies that a closed request cannot create a late resource.

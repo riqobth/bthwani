@@ -9593,6 +9593,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operator/developer/management-requests/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ResolveDeveloperManagementRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -15178,6 +15194,8 @@ export interface components {
             ownerScope: string;
             scopes: string[];
             expiresAt?: string | null;
+            /** Format: uuid */
+            requestId: string;
         };
         CreatedDeveloperCredential: {
             /** Format: int64 */
@@ -15200,6 +15218,8 @@ export interface components {
             ownerScope: string;
             url: string;
             events: string[];
+            /** Format: uuid */
+            requestId: string;
         };
         CreatedDeveloperWebhook: {
             /** Format: int64 */
@@ -68811,6 +68831,73 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+        };
+    };
+    ResolveDeveloperManagementRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "credential" | "webhook";
+                    abandon: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Authorized creation outcome */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        state: "absent" | "abandoned" | "created";
+                        resourceState?: string;
+                        /** Format: int64 */
+                        resourceId?: number;
+                        /** Format: int64 */
+                        revision?: number;
+                        keyPrefix?: string | null;
+                    };
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

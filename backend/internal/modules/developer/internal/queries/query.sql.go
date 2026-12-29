@@ -46,68 +46,62 @@ func (q *Queries) ClaimPendingWebhookDeliveries(ctx context.Context, arg ClaimPe
 	return items, nil
 }
 
-const createCredential = `-- name: CreateCredential :one
-SELECT developer.create_credential(
-    $1::uuid,
-    $2::text,
-    $3::text,
-    $4::text,
-    $5::text[],
-    $6::timestamptz
-)::bigint AS id
+const createCredentialRequest = `-- name: CreateCredentialRequest :one
+SELECT developer.create_credential_request($1::uuid,$2::uuid,
+ $3::text,$4::text,$5::text,
+ $6::text[],$7::timestamptz)::bigint AS id
 `
 
-type CreateCredentialParams struct {
-	Subject          pgtype.UUID
-	TargetOwnerScope string
-	TargetKeyPrefix  string
-	TargetSecretHash string
-	TargetScopes     []string
-	TargetExpiresAt  pgtype.Timestamptz
+type CreateCredentialRequestParams struct {
+	Subject    pgtype.UUID
+	RequestID  pgtype.UUID
+	OwnerScope string
+	NewPrefix  string
+	NewHash    string
+	Scopes     []string
+	ExpiresAt  pgtype.Timestamptz
 }
 
-func (q *Queries) CreateCredential(ctx context.Context, arg CreateCredentialParams) (int64, error) {
-	row := q.db.QueryRow(ctx, createCredential,
+func (q *Queries) CreateCredentialRequest(ctx context.Context, arg CreateCredentialRequestParams) (int64, error) {
+	row := q.db.QueryRow(ctx, createCredentialRequest,
 		arg.Subject,
-		arg.TargetOwnerScope,
-		arg.TargetKeyPrefix,
-		arg.TargetSecretHash,
-		arg.TargetScopes,
-		arg.TargetExpiresAt,
+		arg.RequestID,
+		arg.OwnerScope,
+		arg.NewPrefix,
+		arg.NewHash,
+		arg.Scopes,
+		arg.ExpiresAt,
 	)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
 }
 
-const createWebhookEndpoint = `-- name: CreateWebhookEndpoint :one
-SELECT developer.create_webhook_endpoint(
-    $1::uuid,
-    $2::text,
-    $3::text,
-    $4::text[],
-    $5::text,
-    $6::text
-)::bigint AS id
+const createWebhookRequest = `-- name: CreateWebhookRequest :one
+SELECT developer.create_webhook_request($1::uuid,$2::uuid,
+ $3::text,$4::text,$5::text[],
+ $6::text,$7::text)::bigint AS id
 `
 
-type CreateWebhookEndpointParams struct {
-	Subject                       pgtype.UUID
-	TargetOwnerScope              string
-	TargetUrl                     string
-	TargetEvents                  []string
-	TargetSigningSecretHash       string
-	TargetSigningSecretCiphertext string
+type CreateWebhookRequestParams struct {
+	Subject          pgtype.UUID
+	RequestID        pgtype.UUID
+	OwnerScope       string
+	DestinationUrl   string
+	Events           []string
+	SecretHash       string
+	SecretCiphertext string
 }
 
-func (q *Queries) CreateWebhookEndpoint(ctx context.Context, arg CreateWebhookEndpointParams) (int64, error) {
-	row := q.db.QueryRow(ctx, createWebhookEndpoint,
+func (q *Queries) CreateWebhookRequest(ctx context.Context, arg CreateWebhookRequestParams) (int64, error) {
+	row := q.db.QueryRow(ctx, createWebhookRequest,
 		arg.Subject,
-		arg.TargetOwnerScope,
-		arg.TargetUrl,
-		arg.TargetEvents,
-		arg.TargetSigningSecretHash,
-		arg.TargetSigningSecretCiphertext,
+		arg.RequestID,
+		arg.OwnerScope,
+		arg.DestinationUrl,
+		arg.Events,
+		arg.SecretHash,
+		arg.SecretCiphertext,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -298,6 +292,30 @@ func (q *Queries) RecordWebhookDeliveryResult(ctx context.Context, arg RecordWeb
 		arg.NextAttemptAt,
 	)
 	return err
+}
+
+const resolveManagementRequest = `-- name: ResolveManagementRequest :one
+SELECT developer.resolve_management_request($1::uuid,$2::uuid,
+ $3::text,$4::boolean)::jsonb AS result
+`
+
+type ResolveManagementRequestParams struct {
+	Subject     pgtype.UUID
+	RequestID   pgtype.UUID
+	RequestKind string
+	Abandon     bool
+}
+
+func (q *Queries) ResolveManagementRequest(ctx context.Context, arg ResolveManagementRequestParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, resolveManagementRequest,
+		arg.Subject,
+		arg.RequestID,
+		arg.RequestKind,
+		arg.Abandon,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const revokeCredential = `-- name: RevokeCredential :one
