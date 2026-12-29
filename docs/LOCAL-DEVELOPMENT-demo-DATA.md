@@ -170,3 +170,7 @@ Start with `./dev live up merchant --stock-advice-demo` to prepare a confirmed
 internal transfer for the first fixed-unit bakery offer. Replaying preserves
 receipts, losses and branch edits. Open stock details to review the advice.
 The estimate remains unavailable until a complete observation day exists.
+
+Start with `./dev live up merchant operator --private-image-demo` to prepare
+private and public products for direct image upload. Replaying preserves their
+image and offer edits.

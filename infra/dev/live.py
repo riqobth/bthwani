@@ -505,13 +505,13 @@ def ensure_shared(selected_roles):
     market_marker = state / "market.initialized"
     initialize_market = market_enabled and not market_marker.exists()
     account_roles = set(selected_roles)
-    if args.lot_expiry_demo or args.unsafe_lot_demo or args.stock_advice_demo:
+    if args.lot_expiry_demo or args.unsafe_lot_demo or args.stock_advice_demo or args.private_image_demo:
         account_roles.add("merchant")
     if args.delivery_demo or args.shift_demo or args.tip_demo or args.fare_demo or args.custody_return_demo or args.delivery_tracking_demo or initialize_market:
         account_roles.update(("merchant", "customer", "captain"))
     if initialize_market or args.shift_demo or args.tip_demo or args.fare_demo or args.custody_return_demo or args.delivery_tracking_demo:
         account_roles.add("operator")
-    if args.wallet_demo or args.order_safety_demo:
+    if args.wallet_demo or args.order_safety_demo or args.private_image_demo:
         account_roles.add("operator")
     if args.order_safety_demo:
         account_roles.update(("merchant", "customer"))
@@ -535,6 +535,8 @@ def ensure_shared(selected_roles):
         execute_seed_sql(Path("infra/dev/demo/lot-expiry.sql").read_text())
     if args.unsafe_lot_demo:
         execute_seed_sql(Path("infra/dev/demo/unsafe-lot.sql").read_text())
+    if args.private_image_demo:
+        execute_seed_sql(Path("infra/dev/demo/private-product-image.sql").read_text())
     if args.stock_advice_demo:
         execute_seed_sql(Path("infra/dev/demo/stock-advice.sql").read_text())
     if args.delivery_tracking_demo:
@@ -680,6 +682,7 @@ parser.add_argument("--delivery-demo", action="store_true", help="Seed a synthet
 parser.add_argument("--shift-demo", action="store_true", help="Prepare a synthetic active Captain shift and its delivery scenario")
 parser.add_argument("--fare-demo", action="store_true", help="Prepare a synthetic requested ride for Captain fare offers")
 parser.add_argument("--lot-expiry-demo", action="store_true", help="Prepare a synthetic lot nearing expiry")
+parser.add_argument("--private-image-demo", action="store_true", help="Prepare a private synthetic product for image upload")
 parser.add_argument("--stock-advice-demo", action="store_true", help="Prepare a confirmed synthetic internal transfer for stock advice")
 parser.add_argument("--unsafe-lot-demo", action="store_true", help="Prepare a synthetic lot for a Merchant sale stop")
 parser.add_argument("--delivery-tracking-demo", action="store_true", help="Prepare an authorized synthetic delivery for tracking sharing")
@@ -703,6 +706,8 @@ if args.fare_demo and args.action != "up":
     parser.error("--fare-demo requires up")
 if args.lot_expiry_demo and (args.action != "up" or args.no_market):
     parser.error("--lot-expiry-demo requires up with the synthetic market")
+if args.private_image_demo and (args.action != "up" or args.no_market):
+    parser.error("--private-image-demo requires up with the synthetic market")
 if args.stock_advice_demo and (args.action != "up" or args.no_market):
     parser.error("--stock-advice-demo requires up with the synthetic market")
 if args.unsafe_lot_demo and (args.action != "up" or args.no_market):
@@ -736,7 +741,7 @@ if args.action == "up":
                 parser.error("select merchant, customer, captain, operator or all")
 os.umask(0o077)
 profile = args.profile if args.profile is not None else "development"
-market_enabled = args.market or args.custody_return_demo or args.delivery_tracking_demo or args.lot_expiry_demo or args.unsafe_lot_demo or args.stock_advice_demo or (profile == "development" and not args.no_market)
+market_enabled = args.market or args.custody_return_demo or args.delivery_tracking_demo or args.lot_expiry_demo or args.unsafe_lot_demo or args.stock_advice_demo or args.private_image_demo or (profile == "development" and not args.no_market)
 if not re.fullmatch(r"[a-z][a-z0-9-]{0,23}", profile):
     parser.error("invalid local profile name")
 state = base_state if profile == "default" else base_state.with_name(base_state.name + "-" + profile)
