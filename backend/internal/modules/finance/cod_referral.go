@@ -67,7 +67,7 @@ func (a Finance) ReviewCodDiscrepancy(w http.ResponseWriter, r *http.Request, id
 	}
 	f, ok := httpapi.DecodeObjectFields(r.Body, 8192, "requestId", "expectedRevision", "action", "reason")
 	key, keyOK := httpapi.ParseCanonicalUUID(f["requestId"])
-	expected, expectedOK := httpapi.ParseStrictInt64(f["expectedRevision"], 0, 1)
+	expected, expectedOK := httpapi.ParseStrictInt32(f["expectedRevision"], 0, 1)
 	action, actionOK := f["action"].(string)
 	reason, reasonOK := f["reason"].(string)
 	if !ok || !keyOK || !expectedOK || !actionOK || !reasonOK || !httpapi.ValidTextField(reason, 1000) ||
@@ -77,7 +77,7 @@ func (a Finance) ReviewCodDiscrepancy(w http.ResponseWriter, r *http.Request, id
 	}
 	raw, err := a.queries.ReviewCodDiscrepancy(r.Context(), queries.ReviewCodDiscrepancyParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Target: id, RequestKey: pgtype.UUID{Bytes: key, Valid: true},
-		Expected: int32(expected), Action: action, Reason: reason,
+		Expected: expected, Action: action, Reason: reason,
 	})
 	respondCodJSON(w, raw, err, func(b []byte) bool {
 		var v codReferral
