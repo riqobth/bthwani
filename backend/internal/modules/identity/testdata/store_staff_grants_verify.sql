@@ -17,7 +17,7 @@ DECLARE
  op uuid:='00000000-0000-4000-8000-000000908004';
  inv uuid:='00000000-0000-4000-8000-000000908011';
  h text:=repeat('ab',32); h2 text:=repeat('cd',32); h3 text:=repeat('ef',32); h4 text:=repeat('12',32);
- b jsonb; r jsonb; claim jsonb; n integer;
+ b jsonb; r jsonb; claim jsonb; n integer; agreement uuid:=gen_random_uuid();
 BEGIN
  b:=jsonb_build_object('requestId',gen_random_uuid(),'expectedVersion',0,'roles',jsonb_build_array('manager','orders','catalog'),
   'maximumInvitationSeconds',600,'maximumAccessSeconds',3600);
@@ -43,6 +43,19 @@ BEGIN
  IF r->>'status'<>'accepted' OR identity.staff_request(staff,'claim',NULL,NULL,claim)<>r
   OR identity.authorized_store_staff(staff,908001,'manager')<>908002
   OR identity.authorized_store_staff(staff,908001,'catalog') IS NOT NULL THEN RAISE EXCEPTION 'Claim: %',r; END IF;
+ IF finance.list_merchant_agreement_versions(owner_subject,908001) IS DISTINCT FROM '[]'::jsonb
+ THEN RAISE EXCEPTION 'Authorized empty agreement list failed'; END IF;
+ INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
+ VALUES(agreement,908001,'USD',500,'order_total','platform','wallet','truncate_minor',
+  tstzrange(now()-interval '1 hour',now()+interval '1 hour','[)'),'synthetic_preview');
+ IF finance.list_merchant_agreement_versions(owner_subject,908001)->0->>'versionId' IS DISTINCT FROM agreement::text
+  OR finance.list_merchant_agreement_versions(staff,908001) IS NOT NULL
+  OR finance.consent_merchant_agreement_version(staff,908001,agreement) IS NOT NULL
+ THEN RAISE EXCEPTION 'Delegated staff obtained owner agreement access'; END IF;
+ BEGIN
+  PERFORM finance.request_merchant_synthetic_wallet_change(staff,gen_random_uuid(),'synthetic-a',gen_random_uuid());
+  RAISE EXCEPTION 'Delegated staff changed the merchant wallet';
+ EXCEPTION WHEN unique_violation OR insufficient_privilege THEN NULL; END;
  IF identity.staff_request(other,'claim',NULL,NULL,jsonb_set(claim,'{requestId}',to_jsonb(gen_random_uuid())))
   <>'null'::jsonb THEN RAISE EXCEPTION 'Consumed token replay'; END IF;
  b:=jsonb_build_object('requestId',gen_random_uuid(),'tokenHash',h2,'role','orders','invitationSeconds',600,'accessSeconds',3600);

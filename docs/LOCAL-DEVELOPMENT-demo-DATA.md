@@ -297,3 +297,10 @@ synthetic Customer (person 7101); find its Merchant ID in Operator Merchant
 management. The same synthetic identity can sign in to Merchant. Replaying
 setup preserves admission decisions, ownership and transfer receipts. Reset
 the development profile to repeat the original transfer.
+
+### Merchant financial agreement
+
+Run `./dev live up merchant --merchant-agreement-demo` to add a synthetic
+agreement awaiting the bakery owner's consent. Open Finance in Merchant.
+Replaying setup preserves the recorded consent. Reset the profile to repeat
+the initial consent journey. The example cannot activate real financial terms.

@@ -200,7 +200,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
   setItems(null); setStockDetail(null); setCatalogStockRequest(null);
  }, []);
 
- const finance = useMerchantFinance({client, session, selected, busy, logoutPending, isCurrentScope: isCurrentStoreScope, setBusy, setError, setNotice, explain});
+ const finance = useMerchantFinance({client, session, selected, busy, logoutPending, active: section === 'finance' && !!selected && access.get(selected.id) === 'owner', isCurrentScope: isCurrentStoreScope, setBusy, setError, setNotice, explain});
  const availabilityOps = useStoreAvailability({
   client, session, selected, activeServiceAreas, busy, logoutPending, isCurrentScope: isCurrentStoreScope, setBusy, setError, setNotice,
   onSessionExpired: clearSession, onStoreDenied: clearData,
@@ -513,7 +513,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
              onOpenCatalog={openCatalog} onClearCatalogAccess={clearCatalogAccess} onRefreshOrderStock={refreshOrderStock}
              onRefreshIntake={storeOps.refreshIntake} rawSectionIsOverview={() => !rawSectionRef.current || rawSectionRef.current === 'overview'}
              wallets={finance.wallets} walletState={finance.walletState} onRefreshWallets={finance.refreshWallets}
-             agreements={finance.agreements} onLoadAgreements={finance.loadAgreements} onConsentAgreement={finance.consentAgreement}
+             agreements={finance.agreements} agreementFailure={finance.agreementFailure} onLoadAgreements={finance.loadAgreements} onConsentAgreement={finance.consentAgreement}
              onClearAgreementAccess={finance.clearAgreementAccess} captains={storeOps.captains} onSetStoreCaptain={storeOps.setStoreCaptain}
             />
            ) : <>

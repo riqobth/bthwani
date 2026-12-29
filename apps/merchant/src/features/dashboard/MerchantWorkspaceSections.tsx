@@ -15,6 +15,7 @@ import { Banner, Body, Button, Stack } from '@bthwani/ui/components';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { FinancePanel } from '../agreements/FinancePanel';
+import type { AgreementFailure } from '../agreements/useMerchantFinance';
 import { StoreAgreementReadiness } from '../agreements/StoreAgreementReadiness';
 import { StorePublicationStatus } from '../stores/publication/StorePublicationStatus';
 import { StoreSearchReadiness } from '../stores/publication/StoreSearchReadiness';
@@ -95,6 +96,7 @@ type Props = {
  walletState: 'ready' | 'unavailable';
  onRefreshWallets: () => void;
  agreements: {storeId: number; versions: MerchantAgreementVersion[]} | null;
+ agreementFailure: {storeId: number; reason: AgreementFailure} | null;
  onLoadAgreements: () => void;
  onConsentAgreement: (versionId: string) => void;
  onClearAgreementAccess: () => void;
@@ -140,6 +142,7 @@ export function MerchantWorkspaceSections({
  walletState,
  onRefreshWallets,
  agreements,
+ agreementFailure,
  onLoadAgreements,
  onConsentAgreement,
  onClearAgreementAccess,
@@ -176,7 +179,6 @@ export function MerchantWorkspaceSections({
      onFinanceDenied={onClearAgreementAccess}
      onOpenFinance={() => {
       onSetSection('finance');
-      void onLoadAgreements();
      }}
      onOpenSettings={()=>{
       void openOverviewSettings('details');
@@ -359,6 +361,7 @@ export function MerchantWorkspaceSections({
      busy={busy}
      onWallets={onRefreshWallets}
      versions={agreements?.storeId === selected.id ? agreements.versions : null}
+     failure={agreementFailure?.storeId === selected.id ? agreementFailure.reason : null}
      onLoad={onLoadAgreements}
      onConsent={onConsentAgreement}
     >

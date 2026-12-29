@@ -39,6 +39,12 @@ BEGIN
  VALUES(agreement,929002,929003,gen_random_uuid());
  INSERT INTO finance.agreement_activations(version_id,store_id,currency,effective,activated_by,evidence_ref)
  SELECT id,store_id,currency,effective,929003,gen_random_uuid() FROM finance.store_agreement_versions WHERE id=agreement;
+ SELECT value INTO result FROM jsonb_array_elements(finance.list_merchant_agreement_versions(a,929002))
+ WHERE value->>'versionId'=agreement::text;
+ IF result->>'consented' IS DISTINCT FROM 'true' OR result->>'reviewed' IS DISTINCT FROM 'true'
+  OR result->>'scheduled' IS DISTINCT FROM 'true'
+  OR finance.list_merchant_agreement_versions(b,929002) IS NOT NULL
+ THEN RAISE EXCEPTION 'Owner agreement read or authorization failed: %',result; END IF;
  PERFORM finance.propose_delivery_funding(op,929002,'USD',funding,NULL,'store');
  result:=finance.consent_delivery_funding(a,929002,funding);
  IF jsonb_typeof(result)<>'object' THEN RAISE EXCEPTION 'Initial funding consent failed: %',result; END IF;
@@ -81,8 +87,19 @@ BEGIN
  IF (SELECT payment_mode FROM finance.checkout_agreement_at(929002,'USD',now())) IS NOT NULL
   OR finance.checkout_delivery_funding(929002,'USD') IS NOT NULL
  THEN RAISE EXCEPTION 'Old owner consent survived transfer'; END IF;
+ SELECT value INTO result FROM jsonb_array_elements(finance.list_merchant_agreement_versions(b,929002))
+ WHERE value->>'versionId'=agreement::text;
+ IF finance.list_merchant_agreement_versions(a,929002) IS NOT NULL
+  OR result->>'consented' IS DISTINCT FROM 'false' OR result->>'reviewed' IS DISTINCT FROM 'false'
+  OR result->>'scheduled' IS DISTINCT FROM 'false'
+ THEN RAISE EXCEPTION 'Transferred agreement read reused prior consent: %',result; END IF;
  result:=to_jsonb(finance.consent_merchant_agreement_version(b,929002,agreement));
  IF result IS NULL THEN RAISE EXCEPTION 'New owner consent failed'; END IF;
+ SELECT value INTO result FROM jsonb_array_elements(finance.list_merchant_agreement_versions(b,929002))
+ WHERE value->>'versionId'=agreement::text;
+ IF result->>'consented' IS DISTINCT FROM 'true' OR result->>'reviewed' IS DISTINCT FROM 'true'
+  OR result->>'scheduled' IS DISTINCT FROM 'true'
+ THEN RAISE EXCEPTION 'New owner agreement read failed: %',result; END IF;
  IF (SELECT payment_mode FROM finance.checkout_agreement_at(929002,'USD',now())) IS DISTINCT FROM 'wallet'
   OR finance.consent_merchant_agreement_version(a,929002,agreement) IS NOT NULL
  THEN RAISE EXCEPTION 'New owner consent or old owner denial failed'; END IF;
