@@ -10,18 +10,22 @@ import (
 )
 
 type smartCollectionRawItem struct {
-	Offer    stockSnapshotOffer               `json:"offer"`
+	Entry struct {
+		Kind  string          `json:"kind"`
+		Offer json.RawMessage `json:"offer"`
+	} `json:"entry"`
 	Discount *httpapi.SmartCollectionDiscount `json:"discount"`
 }
 
 type smartCollectionRawResponse struct {
-	StoreID       int64                    `json:"storeId"`
+	StoreID       int64                      `json:"storeId"`
 	CollectionKey httpapi.SmartCollectionKey `json:"collectionKey"`
-	TitleAr       string                   `json:"titleAr"`
-	Items         []smartCollectionRawItem `json:"items"`
+	TitleAr       string                     `json:"titleAr"`
+	Items         []smartCollectionRawItem   `json:"items"`
 }
 
 func (a Catalog) GetStoreSmartCollection(w http.ResponseWriter, r *http.Request, id int64, collectionKey httpapi.SmartCollectionKey, params httpapi.GetStoreSmartCollectionParams) {
+	w.Header().Set("Cache-Control", "no-store")
 	if !httpapi.ValidSafeID(id) || !collectionKey.Valid() || len(r.URL.Query()["limit"]) > 1 {
 		httpapi.WriteError(w, 400)
 		return
@@ -62,10 +66,27 @@ func (a Catalog) GetStoreSmartCollection(w http.ResponseWriter, r *http.Request,
 	}
 	items := make([]httpapi.SmartCollectionItem, 0, len(decoded.Items))
 	for _, entry := range decoded.Items {
-		items = append(items, httpapi.SmartCollectionItem{
-			Offer:    entry.Offer.public(),
-			Discount: entry.Discount,
-		})
+		var public httpapi.PublicOfferComplement
+		switch entry.Entry.Kind {
+		case "fixed":
+			var offer stockSnapshotOffer
+			if json.Unmarshal(entry.Entry.Offer, &offer) != nil || offer.StoreId != id || !httpapi.ValidSafeID(offer.Id) ||
+				public.FromPublicOfferComplement0(httpapi.PublicOfferComplement0{Kind: "fixed", Offer: offer.public()}) != nil {
+				httpapi.WriteError(w, 503)
+				return
+			}
+		case "measured":
+			var offer measuredStockSnapshot
+			if json.Unmarshal(entry.Entry.Offer, &offer) != nil || offer.StoreId != id || !httpapi.ValidSafeID(offer.ItemId) ||
+				public.FromPublicOfferComplement1(httpapi.PublicOfferComplement1{Kind: "measured", Offer: offer.public()}) != nil {
+				httpapi.WriteError(w, 503)
+				return
+			}
+		default:
+			httpapi.WriteError(w, 503)
+			return
+		}
+		items = append(items, httpapi.SmartCollectionItem{Entry: public, Discount: entry.Discount})
 	}
 	httpapi.WriteJSON(w, 200, httpapi.SmartCollectionResponse{
 		StoreId:       decoded.StoreID,

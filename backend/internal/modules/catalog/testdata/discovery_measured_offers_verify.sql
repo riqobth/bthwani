@@ -26,6 +26,23 @@ BEGIN
     snapshot->>'availableBase' IS DISTINCT FROM '10000' THEN
   RAISE EXCEPTION 'Direct measured offer missing or incorrect: %',snapshot;
  END IF;
+ -- Smart collections use the same eligible measured projection and price basis.
+ snapshot:=catalog.public_smart_collection(902002,'newest',24);
+ IF NOT EXISTS(SELECT FROM jsonb_array_elements(snapshot->'items') e
+  WHERE e->'entry'->>'kind'='measured' AND (e->'entry'->'offer'->>'itemId')::bigint=item
+   AND e->'entry'->'offer'=catalog.public_variable_offer(902002,item) AND e->'discount'='null'::jsonb)
+ THEN RAISE EXCEPTION 'Measured offer missing from newest collection: %',snapshot; END IF;
+ INSERT INTO promotions.coupons(store_id,code,title,discount_type,discount_value,min_subtotal_minor,active)
+ VALUES (902002,'MEASURE10','خصم قياس','percent_bps',1000,0,true);
+ INSERT INTO promotions.campaigns(store_id,coupon_id,title,starts_at,ends_at,enabled)
+ SELECT 902002,id,'حملة قياس',statement_timestamp()-interval '1 hour',statement_timestamp()+interval '1 day',true
+ FROM promotions.coupons WHERE store_id=902002 AND code='MEASURE10';
+ snapshot:=catalog.public_smart_collection(902002,'discounted',24);
+ IF NOT EXISTS(SELECT FROM jsonb_array_elements(snapshot->'items') e
+  WHERE e->'entry'->>'kind'='measured' AND (e->'entry'->'offer'->>'itemId')::bigint=item
+   AND e->'discount'->>'estimatedDiscountMinor'='20' AND e->'discount'->>'estimatedPriceMinor'='180')
+ THEN RAISE EXCEPTION 'Measured discount basis incorrect: %',snapshot; END IF;
+ snapshot:=catalog.public_variable_offer(902002,item);
  SET CONSTRAINTS notifications.flush_offer_alert_signals IMMEDIATE;
  SELECT stock_id INTO stock_key FROM catalog.store_items WHERE id=item;
  -- A measured quantity must have an exact minor-unit price and wallet terms.

@@ -24,7 +24,7 @@ test("parseSmartCollection validates newest and discounted collections", () => {
     titleAr: "الأحدث",
     items: [
       {
-        offer: { id: 101, storeId: 10, title: "زيت زيتون" },
+        entry: { kind: "fixed", offer: { id: 101, storeId: 10, title: "زيت زيتون", unit: "عبوة", priceMinor: 2500, currency: "USD", centralPickup: true, pickupBranchIds: [] } },
         discount: null,
       },
     ],
@@ -38,7 +38,7 @@ test("parseSmartCollection validates newest and discounted collections", () => {
     titleAr: "المخفضة",
     items: [
       {
-        offer: { id: 101, storeId: 10, title: "زيت زيتون" },
+        entry: { kind: "fixed", offer: { id: 101, storeId: 10, title: "زيت زيتون", unit: "عبوة", priceMinor: 2500, currency: "USD", centralPickup: true, pickupBranchIds: [] } },
         discount: {
           campaignId: 7,
           campaignTitle: "عرض الأسبوع",
@@ -61,4 +61,15 @@ test("parseSmartCollection validates newest and discounted collections", () => {
       items: [],
     }),
   );
+});
+
+test("smart collections validate measured entries, store scope and uniqueness", () => {
+  const offer = { storeId: 10, itemId: 102, title: "أرز", kind: "mass", baseUnit: "غ",
+    basisBase: 1000, rateMinor: 200, currency: "USD", revision: "1", centralPickup: true, pickupBranchIds: [] };
+  const entry = { kind: "measured", offer };
+  const response = { storeId: 10, collectionKey: "newest", titleAr: "الأحدث", items: [{ entry, discount: null }] };
+  assert.deepEqual(parseSmartCollection(response).items[0].entry, entry);
+  assert.throws(() => parseSmartCollection({ ...response, storeId: 11 }));
+  assert.throws(() => parseSmartCollection({ ...response, items: [...response.items, ...response.items] }));
+  assert.throws(() => parseSmartCollection({ ...response, items: [{ entry: { ...entry, kind: "fixed" }, discount: null }] }));
 });

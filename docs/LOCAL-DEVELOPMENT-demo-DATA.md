@@ -16,6 +16,11 @@ Use the owning domain operations for business changes, including publication, co
 
 Ordinary restarts preserve data, user edits, revoked consent and completed operations. Repeated initialization must not duplicate records or overwrite edits. Detect conflicts and expose partial failures with a safe retry path. The local profile records successful initialization. Later starts leave the market alone, even when the seed source changes. A scoped reset recreates it from the current source. Additional scenarios are explicit and bounded. Automated market activity is optional and must not alter the daily market unexpectedly.
 
+The fresh daily market includes a measured offer and an active seven-day
+synthetic campaign in the bakery Store for the newest and discounted collections.
+An existing profile retains its edits and campaign dates. An explicit development
+profile reset recreates the example.
+
 ## Development alongside product changes
 
 When a feature needs data to exercise its behavior, the implementer owns the

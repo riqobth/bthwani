@@ -87,12 +87,17 @@ def main():
             if sql("""SELECT purchase_limit FROM catalog.store_items WHERE store_id=
               (SELECT store_id FROM merchants.store_drafts WHERE original_name='مخبز التجربة') ORDER BY id LIMIT 1;""") != "5":
                 raise AssertionError("Synthetic purchase limit missing")
+            if sql("""SELECT count(*)=2 FROM merchants.store_drafts d
+              CROSS JOIN (VALUES ('newest'),('discounted')) k(key)
+              CROSS JOIN LATERAL jsonb_array_elements(catalog.public_smart_collection(d.store_id,k.key,24)->'items') e
+              WHERE d.original_name='مخبز التجربة' AND e->'entry'->>'kind'='measured';""") != "t":
+                raise AssertionError("Synthetic measured smart collections missing")
             before = snapshot()
             balance = sql("""SELECT coalesce(sum(balance_minor),0) FROM finance.accounts
               WHERE owner_type='customer' AND owner_id=7101 AND account_kind='available';""")
             if balance != "10000":
                 raise AssertionError(f"Unexpected available customer balance: {balance}")
-            if before["published"] != 2 or before["products"] != 4 or before["orders"] != 1:
+            if before["published"] != 2 or before["products"] != 5 or before["orders"] != 1:
                 raise AssertionError(f"Unexpected initial market: {before}")
             merchant = subjects["merchant"]
             sql(f"""DO $$ DECLARE s bigint; i bigint; r bigint; BEGIN

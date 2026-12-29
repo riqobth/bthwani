@@ -14888,7 +14888,7 @@ export interface components {
             estimatedPriceMinor: number;
         };
         SmartCollectionItem: {
-            offer: components["schemas"]["PublicCatalogItem"];
+            entry: components["schemas"]["PublicOfferComplement"];
             discount: components["schemas"]["SmartCollectionDiscount"] | null;
         };
         SmartCollectionResponse: {

@@ -95516,12 +95516,12 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "offer",
+          "entry",
           "discount"
         ],
         "properties": {
-          "offer": {
-            "$ref": "#/components/schemas/PublicCatalogItem"
+          "entry": {
+            "$ref": "#/components/schemas/PublicOfferComplement"
           },
           "discount": {
             "nullable": true,

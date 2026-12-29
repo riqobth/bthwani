@@ -135,6 +135,18 @@ BEGIN
     SELECT revision INTO STRICT offer_revision FROM catalog.store_items WHERE id=offer_id;
     IF catalog.set_offer_complements(merchant,first_shop,offer_id,offer_revision,ARRAY[complementary_offer])<>offer_revision+1
       THEN RAISE EXCEPTION 'Market complementary selection failed'; END IF;
+    receipt := catalog.create_categorized_public_product(reviewer,gen_random_uuid(),
+      product_category,'تمر تجريبي بالوزن','','كغ','{}'::jsonb,'');
+    IF jsonb_typeof(receipt) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'Market measured product failed'; END IF;
+    receipt := catalog.create_variable_sale_offer(merchant,first_shop,(receipt->>'variantId')::bigint,
+      gen_random_uuid(),'mass',200,'YER',10000,true);
+    IF jsonb_typeof(receipt) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'Market measured Offer failed'; END IF;
+    receipt := promotions.create_store_coupon(merchant,first_shop,'SMARTDEMO','خصم تجريبي',
+      'percent_bps',1000,NULL,0,NULL,true,NULL,NULL);
+    IF jsonb_typeof(receipt) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'Market coupon failed'; END IF;
+    receipt := promotions.create_campaign_with_budget(merchant,first_shop,(receipt->>'id')::bigint,
+      'حملة المجموعة التجريبية',now()-interval '1 hour',now()+interval '7 days',false,NULL,NULL);
+    IF jsonb_typeof(receipt) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'Market campaign failed'; END IF;
     SELECT revision INTO STRICT offer_revision FROM catalog.store_items WHERE id=offer_id;
     IF catalog.set_offer_hours(merchant,first_shop,offer_id,offer_revision,
       (SELECT jsonb_agg('[{"opensAt":"00:00","closesAt":"24:00"}]'::jsonb ORDER BY n) FROM generate_series(1,7) n)

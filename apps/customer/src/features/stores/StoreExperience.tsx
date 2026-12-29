@@ -301,7 +301,7 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
      imageUri={api.categoryIconImageUri} onCollection={selectCollection} onCategory={id=>void selectCategory(id)}/>:null}
     <Row alignItems="center" gap="sm" background="surface" radius="card" padding="md">
      <Stack flex={1}><ItemTitle>{sectionTitle}</ItemTitle></Stack>
-     <Body color="muted">{results.count} منتج</Body>
+     <Body color="muted">{results.count+collectionRead.measured.length} منتج</Body>
      <Button compact touchTarget variant="ghost" expanded={displayOptionsOpen} onPress={()=>{
       setDisplayOptionsOpen(value=>!value);setCategoriesOpen(false);setOrderOpen(false);
      }}>خيارات العرض</Button>
@@ -345,8 +345,19 @@ export function StoreExperience({policies,sharedId,sharedCampaignId,initialQuery
      normalizedQuery&&failedSearch?<Stack background="surface" radius="card" padding="lg">
      <Body role="alert" color="warning">تعذر البحث حاليًا.</Body>
      <Button variant="secondary" onPress={retrySearch}>إعادة البحث</Button>
-    </Stack>:normalizedQuery&&!currentSearch?<Body role="status" color="muted">جارٍ البحث…</Body>:!results.count?<Stack background="surface" radius="card" padding="lg">
+    </Stack>:normalizedQuery&&!currentSearch?<Body role="status" color="muted">جارٍ البحث…</Body>:!results.count&&!collectionRead.measured.length?<Stack background="surface" radius="card" padding="lg">
      <Body role="status" color="muted">{collection==='favorites'?'لا توجد منتجات مفضلة متاحة في هذا المتجر.':collection==='popular'?'لا توجد منتجات متاحة لها طلبات مكتملة خلال آخر 30 يومًا.':collection==='newest'?'لا توجد منتجات جديدة متاحة حاليًا.':collection==='discounted'?'لا توجد منتجات مخفضة حاليًا في هذا المتجر.':offers.length?'لا توجد منتجات مطابقة للبحث.':'لا توجد منتجات متاحة حاليًا.'}</Body>
+    </Stack>:null}
+    {collectionRead.measured.length?<Stack testID="smart-measured-collection" gap="sm">
+     <Body emphasis="strong">عروض بالقياس</Body>
+     {collectionRead.measured.map(offer=><Stack key={offer.itemId} gap="xs">
+      <Button variant="secondary" onPress={()=>selectComplement({kind:'measured',offer})}>
+       {offer.title} · {formatMoney(offer.rateMinor,offer.currency)} لكل {offer.basisBase} {offer.baseUnit}
+      </Button>
+      {(()=>{const discount=collectionRead.discounts[offer.itemId];return discount?<Body size="caption" color="muted">
+       {`تخفيض تقديري لكل وحدة تسعير: ${formatMoney(discount.estimatedDiscountMinor,offer.currency)} · ${discount.campaignTitle}`}
+      </Body>:null})()}
+     </Stack>)}
     </Stack>:null}
     <StorefrontOfferGrid>
      {results.items.map(item=><View key={item.id} style={{gap:12}}>
