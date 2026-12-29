@@ -1178,6 +1178,104 @@ def main():
                 raise RuntimeError(f"Concurrent period lock race failed: {period_results}")
             sql("DROP DATABASE period_lock_check;")
 
+            # A writer and a close must observe one serial order even when the
+            # writer's outer statement started before the close committed.
+            sql("CREATE DATABASE period_fence_check TEMPLATE refund_check;")
+            try:
+                period_db = "period_fence_check"
+                def wait_for_period_lock(sentinel, holder, waiter=None):
+                    deadline = time.monotonic() + 10
+                    while sql(f"SELECT pg_try_advisory_xact_lock({sentinel});", period_db) != "f":
+                        if holder.done() or time.monotonic() > deadline:
+                            raise RuntimeError("Could not coordinate accounting fence")
+                        time.sleep(0.02)
+                    if waiter is not None:
+                        while sql("SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname = current_database() "
+                                  "AND application_name = 'period_fence_waiter' AND wait_event = 'advisory');", period_db) != "t":
+                            if holder.done() or waiter.done() or time.monotonic() > deadline:
+                                raise RuntimeError("Accounting fence did not block the competing statement")
+                            time.sleep(0.02)
+
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    writer = pool.submit(sql, """BEGIN;
+                        INSERT INTO finance.journal_entries(id, idempotency_key, reference_type, reference_id, currency, amount_minor, created_at)
+                        VALUES (nextval('finance.entry_ids'), 'period-fence-first', 'topup', 1, 'YER', 100, '2025-01-15T00:00:00Z');
+                        SELECT pg_advisory_xact_lock(995101); SELECT pg_sleep(3); COMMIT;""", period_db)
+                    wait_for_period_lock(995101, writer)
+                    closer = pool.submit(sql, """SET application_name = 'period_fence_waiter';
+                        SELECT finance.lock_accounting_period('00000000-0000-4000-8000-000000000101',
+                        '00000000-0000-4000-8000-000000995101', '2025-01',
+                        '2025-01-01T00:00:00Z', '2025-02-01T00:00:00Z', 'Writer first');""", period_db)
+                    wait_for_period_lock(995101, writer, closer)
+                    writer.result()
+                    if not closer.result().startswith("{"):
+                        raise RuntimeError("Close after writer failed")
+
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    closer = pool.submit(sql, """BEGIN;
+                        SELECT finance.lock_accounting_period('00000000-0000-4000-8000-000000000101',
+                        '00000000-0000-4000-8000-000000995102', '2025-02',
+                        '2025-02-01T00:00:00Z', '2025-03-01T00:00:00Z', 'Close first');
+                        SELECT pg_advisory_xact_lock(995102); SELECT pg_sleep(3); COMMIT;""", period_db)
+                    wait_for_period_lock(995102, closer)
+                    writer = pool.submit(sql, """SET application_name = 'period_fence_waiter';
+                        DO $$ BEGIN
+                          BEGIN
+                            INSERT INTO finance.journal_entries(id, idempotency_key, reference_type, reference_id, currency, amount_minor, created_at)
+                            VALUES (nextval('finance.entry_ids'), 'period-fence-late', 'topup', 2, 'YER', 100, '2025-02-15T00:00:00Z');
+                            RAISE EXCEPTION 'Write into concurrently closed period succeeded';
+                          EXCEPTION WHEN serialization_failure THEN NULL; END;
+                        END $$;""", period_db)
+                    wait_for_period_lock(995102, closer, writer)
+                    closer.result()
+                    writer.result()
+                if sql("SELECT count(*) FROM finance.journal_entries WHERE idempotency_key = 'period-fence-late';", period_db) != "0":
+                    raise RuntimeError("Concurrent closed-period write persisted")
+
+                sql("""INSERT INTO finance.accounts(id, owner_type, owner_id, account_kind, currency, balance_minor)
+                    VALUES (995101, 'platform', 995101, 'clearing', 'YER', 0),
+                           (995102, 'platform', 995101, 'revenue', 'YER', 1000);""", period_db)
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    closer = pool.submit(sql, """BEGIN;
+                        SELECT pg_advisory_xact_lock(hashtextextended('finance.accounting-periods', 0));
+                        SELECT pg_advisory_xact_lock(995103); SELECT pg_sleep(3);
+                        SELECT finance.lock_accounting_period('00000000-0000-4000-8000-000000000101',
+                        '00000000-0000-4000-8000-000000995103', '2025-03',
+                        clock_timestamp() - interval '1 hour', clock_timestamp(), 'Adjustment race');
+                        COMMIT;""", period_db)
+                    wait_for_period_lock(995103, closer)
+                    adjustment = pool.submit(sql, """SET application_name = 'period_fence_waiter';
+                        SELECT finance.post_period_adjustment('00000000-0000-4000-8000-000000000101',
+                        '00000000-0000-4000-8000-000000995104',
+                        (SELECT id FROM finance.journal_entries WHERE idempotency_key = 'period-fence-first'),
+                        995101, 995102, 100, 'Concurrent close');""", period_db)
+                    wait_for_period_lock(995103, closer, adjustment)
+                    closer.result()
+                    if adjustment.result() != "409":
+                        raise RuntimeError("Concurrent adjustment did not return conflict")
+                if sql("SELECT count(*) FROM finance.period_adjustments WHERE request_id = "
+                       "'00000000-0000-4000-8000-000000995104';", period_db) != "0":
+                    raise RuntimeError("Conflicting adjustment persisted")
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    writer = pool.submit(sql, """BEGIN;
+                        INSERT INTO finance.journal_entries(id, idempotency_key, reference_type, reference_id, currency, amount_minor, created_at)
+                        VALUES (nextval('finance.entry_ids'), 'period-fence-rollback', 'topup', 3, 'YER', 100, '2024-01-15T00:00:00Z');
+                        SELECT pg_advisory_xact_lock(995105); SELECT pg_sleep(3); ROLLBACK;""", period_db)
+                    wait_for_period_lock(995105, writer)
+                    closer = pool.submit(sql, """SET application_name = 'period_fence_waiter';
+                        SELECT finance.lock_accounting_period('00000000-0000-4000-8000-000000000101',
+                        '00000000-0000-4000-8000-000000995105', '2024-01',
+                        '2024-01-01T00:00:00Z', '2024-02-01T00:00:00Z', 'Writer rolled back');""", period_db)
+                    wait_for_period_lock(995105, writer, closer)
+                    writer.result()
+                    if not closer.result().startswith("{"):
+                        raise RuntimeError("Close after writer rollback failed")
+                if sql("SELECT count(*) FROM finance.journal_entries WHERE idempotency_key = 'period-fence-rollback';", period_db) != "0":
+                    raise RuntimeError("Rolled back journal entry persisted")
+                print("PASS concurrent accounting close and journal write fences")
+            finally:
+                sql("DROP DATABASE period_fence_check;")
+
             # Independent connections race for the final budget slot of a capped campaign.
             sql("CREATE DATABASE budget_check TEMPLATE refund_check;")
             sql(
