@@ -1,3 +1,4 @@
+export type {PublicDeliveryBaseFee} from "./domains/geography/geofences";
 export {validSaveStoreDeliveryThresholdsInput,validPublishDeliveryThresholdPolicyInput} from "./domains/merchants/delivery-thresholds";
 import {deliveryThresholdOperations} from "./domains/merchants/delivery-thresholds";
 export type {DeliveryThresholdReview,PublicStoreDeliveryThresholds,DeliveryThresholdPolicy,PublishDeliveryThresholdPolicyInput,StoreDeliveryThresholds,SaveStoreDeliveryThresholdsInput} from "./domains/merchants/delivery-thresholds";

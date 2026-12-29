@@ -4,6 +4,28 @@
  */
 
 export interface paths {
+    "/service-areas/{id}/delivery-base-fee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the configured service area base delivery fee
+         * @description The base fee is informational. A positive fee requires an authorized funding agreement before checkout.
+         */
+        get: operations["GetPublicDeliveryBaseFee"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stores/{id}/delivery-thresholds/public": {
         parameters: {
             query?: never;
@@ -8645,6 +8667,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        PublicDeliveryBaseFee: {
+            /** Format: int64 */
+            serviceAreaId: number;
+            /** Format: int64 */
+            baseFeeMinor: number | null;
+            currency: string | null;
+            revision: string | null;
+        };
         DeliveryThresholdReview: {
             /** Format: int64 */
             version: number;
@@ -16226,6 +16256,49 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    GetPublicDeliveryBaseFee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configured base fee or unconfigured area */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicDeliveryBaseFee"];
+                };
+            };
+            /** @description Request failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request failed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request failed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     GetPublicStoreDeliveryThresholds: {
         parameters: {
             query?: never;

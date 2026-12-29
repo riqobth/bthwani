@@ -263,6 +263,12 @@ BEGIN
     -- The Store request guard above preserves subsequent order decisions.
     SELECT a.id INTO STRICT area_id FROM geography.service_areas a
       WHERE a.name='منطقة تجربة التوصيل' AND a.active;
+    -- Explicit zero base fee for this synthetic area. Preserve later edits.
+    IF NOT EXISTS(SELECT FROM geography.service_area_geofences WHERE service_area_id=area_id) THEN
+      receipt:=geography.set_service_area_geofence(reviewer,area_id,'circle',15.3794,44.201,5000,
+        NULL,0,'YER',NULL);
+      IF jsonb_typeof(receipt) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'Market delivery base fee failed'; END IF;
+    END IF;
     offer_id := (SELECT id FROM catalog.store_items WHERE store_id=first_shop ORDER BY id LIMIT 1);
     IF commerce.create_order_with_tender(customer_subject,first_shop,
       '00000000-0000-4000-8000-00000000d00e',ARRAY[offer_id],ARRAY[1],

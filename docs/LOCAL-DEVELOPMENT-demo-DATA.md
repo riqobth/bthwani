@@ -35,7 +35,9 @@ the corresponding financial and stock records.
 The fresh market publishes permission for optional Store delivery thresholds
 and configures fictional YER minimum and free-delivery thresholds for the bakery.
 Customer checkout displays these thresholds and checks the minimum after discounts.
-The order retains the reviewed versions and eligibility. These settings do not
+The order retains the reviewed versions and eligibility. The synthetic delivery
+area has an explicit zero base fee. A positive fee blocks new delivery until
+funding is integrated. These settings do not
 activate delivery fees or identify a funding party.
 Market replay preserves later Store settings and platform publications.
 Reset the owned profile to recreate these initial attachments.

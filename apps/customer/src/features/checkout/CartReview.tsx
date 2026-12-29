@@ -23,7 +23,7 @@ import {savedDestinationAvailable} from './saved-destination';
 import {DestinationLocationCheck} from './DestinationLocationCheck';
 import {destinationReviewBlocks} from './destination-distance';
 import {LocationPinPicker} from '@bthwani/ui/location-pin-picker';
-import {useDeliveryThresholdReview} from './useDeliveryThresholdReview';
+import {useDeliveryBaseFee,useDeliveryThresholdReview} from './useDeliveryThresholdReview';
 import {reviewPreparationNotes,updatePreparationNote,type PreparationNoteDraft} from './preparation-notes';
 
 type Review=ReturnType<typeof reviewCart>;
@@ -139,6 +139,10 @@ export function CartReview({fixedItems=false,onRefreshOffers,policies,api,sessio
   ? `${scope}:${store.id}:${review.currency}` : null;
  const [attempt,setAttempt]=useState(0);
  const thresholdReview=useDeliveryThresholdReview(api,store.id,effectiveMethod==='delivery',attempt);
+ const baseFeeReview=useDeliveryBaseFee(api,effectiveAreaId,effectiveMethod==='delivery',attempt);
+ const baseFeeResult=baseFeeReview.result;
+ const baseFee=baseFeeResult&&'fee' in baseFeeResult?baseFeeResult.fee:undefined;
+ const baseFeeBlocked=effectiveMethod==='delivery'&&(!baseFee||((baseFee.baseFeeMinor??0)>0));
  const thresholdResult=thresholdReview.result;
  const thresholdPolicy=thresholdResult&&'policy' in thresholdResult?thresholdResult.policy:undefined;
  const thresholdCurrencyMismatch=!!thresholdPolicy?.currency&&thresholdPolicy.currency!==review.currency;
@@ -235,7 +239,7 @@ export function CartReview({fixedItems=false,onRefreshOffers,policies,api,sessio
   (needsCashConfirmation&&!cashConfirmed));
  const checkoutChoice:CheckoutChoice={...baseCheckout,...(notes.items.some(item=>'preparationNote' in item)?{items:notes.items}:{}),...(needsCashConfirmation&&cashConfirmed?{riskConfirmed:true}:{})};
  const setInvoiceFooter=useContext(InvoiceFooterContext);
- const checkoutDisabled=!policies.ready||busy||locked||!canCheckout||!review.valid||notes.blocked.length>0||!canOrder||pickupBlocked||stalePickup||thresholdBlocked||eligibilityBlocked||riskBlocked||destinationReviewBlocks(locationReview,locationKey)||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress));
+ const checkoutDisabled=!policies.ready||busy||locked||!canCheckout||!review.valid||notes.blocked.length>0||!canOrder||pickupBlocked||stalePickup||thresholdBlocked||baseFeeBlocked||eligibilityBlocked||riskBlocked||destinationReviewBlocks(locationReview,locationKey)||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress));
  const submitRef=useRef(()=>{});
  submitRef.current=()=>onCheckout(checkoutChoice);
  const submit=useMemo(()=>()=>submitRef.current(),[]);
@@ -324,9 +328,19 @@ export function CartReview({fixedItems=false,onRefreshOffers,policies,api,sessio
         {belowDeliveryMinimum?' · أضف أصنافًا أو اختر الاستلام':''}
        </Body>:null}
        {thresholdPolicy.freeThresholdMinor!==null&&thresholdPolicy.currency?<Body color="muted">
-        حد التوصيل المجاني {formatMoney(thresholdPolicy.freeThresholdMinor,thresholdPolicy.currency)} · {payableTotal!==null&&payableTotal>=thresholdPolicy.freeThresholdMinor?'بلغت الحد':'لم تبلغ الحد'}. تُحدّد رسوم التوصيل عند تفعيلها.
+        حد التوصيل المجاني {formatMoney(thresholdPolicy.freeThresholdMinor,thresholdPolicy.currency)} · {payableTotal!==null&&payableTotal>=thresholdPolicy.freeThresholdMinor?'بلغت الحد':'لم تبلغ الحد'}. يُفعّل الإعفاء عند اعتماد تمويل الأجرة.
        </Body>:null}
       </Stack>}
+     {effectiveAreaId===undefined?null:!baseFeeResult?<Body color="muted">جارٍ التحقق من أجرة منطقة التوصيل…</Body>:
+      'failed' in baseFeeResult?<Stack gap="xs">
+       <Body role="alert" color="warning">تعذّر التحقق من أجرة المنطقة. أعد المحاولة أو اختر الاستلام.</Body>
+       <Button compact variant="secondary" onPress={baseFeeReview.retry}>إعادة التحقق من الأجرة</Button>
+      </Stack>:baseFee&&baseFee.baseFeeMinor!==null&&baseFee.currency?
+       baseFee.baseFeeMinor>0?<Stack gap="xs">
+        <Body role="alert" color="warning">أجرة المنطقة الأساسية {formatMoney(baseFee.baseFeeMinor,baseFee.currency)} · التوصيل غير متاح حتى تتحدد جهة تحمل الأجرة. اختر الاستلام أو أعد التحقق.</Body>
+        <Button compact variant="secondary" onPress={baseFeeReview.retry}>إعادة التحقق من الأجرة</Button>
+       </Stack>:<Body color="muted">أجرة المنطقة الأساسية {formatMoney(0,baseFee.currency)} · لا تُحصّل أجرة أساسية لهذا الطلب.</Body>:
+       <Body color="muted">لم تُحدد أجرة أساسية لهذه المنطقة. لن تُحصّل أجرة أساسية لهذا الطلب.</Body>}
      {effectiveSource===undefined?<Body role="alert" color="warning">
       جهة التوصيل المختارة لم تعد متاحة. اختر طريقة تسليم متاحة.
      </Body>:null}

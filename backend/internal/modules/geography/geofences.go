@@ -181,3 +181,52 @@ func (a Geography) ResolveDeliveryZone(w http.ResponseWriter, r *http.Request, p
 	raw, err := a.queries.ResolveDeliveryZone(r.Context(), qParams)
 	writeGeofenceResult[httpapi.DeliveryZoneResolution](w, raw, err)
 }
+
+func (a Geography) GetPublicDeliveryBaseFee(w http.ResponseWriter, r *http.Request, id int64) {
+	w.Header().Set("Cache-Control", "no-store")
+	if !httpapi.ValidSafeID(id) || len(r.URL.Query()) != 0 {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.PublicDeliveryBaseFee(r.Context(), id)
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if string(raw) == "404" {
+		httpapi.WriteError(w, 404)
+		return
+	}
+	var fields map[string]json.RawMessage
+	var fee httpapi.PublicDeliveryBaseFee
+	if json.Unmarshal(raw, &fields) != nil || len(fields) != 4 ||
+		fields["serviceAreaId"] == nil || fields["baseFeeMinor"] == nil || fields["currency"] == nil || fields["revision"] == nil ||
+		json.Unmarshal(raw, &fee) != nil || fee.ServiceAreaId != id {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if fee.BaseFeeMinor == nil {
+		if fee.Currency != nil || fee.Revision != nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+	} else if *fee.BaseFeeMinor < 0 || *fee.BaseFeeMinor > 9007199254740991 ||
+		fee.Currency == nil || !geofenceCurrencyPattern.MatchString(*fee.Currency) || fee.Revision == nil ||
+		!validDeliveryFeeRevision(*fee.Revision) {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, fee)
+}
+
+func validDeliveryFeeRevision(s string) bool {
+	if len(s) == 0 || s[0] < '1' || s[0] > '9' {
+		return false
+	}
+	for _, c := range s[1:] {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
+}

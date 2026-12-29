@@ -977,6 +977,13 @@ discounts, before committing an order. It captures the qualifying amount and
 threshold eligibility as immutable order evidence. A failed check rolls back
 stock and promotion effects. Replays retain the original evidence.
 
+Geography owns the service-area base fee and its revision. Checkout discloses
+the configured amount and captures the observed base fee under an area lock.
+A positive fee blocks new delivery orders until an authorized funding and
+settlement path exists. Unconfigured areas retain their current zero-charge
+behavior with an explicit disclosure. Committed orders replay their original
+evidence. Pickup remains available.
+
 Threshold settings alone do not authorize a delivery charge or a sponsor.
 Commerce must obtain current Geography service-area fees, eligible Promotions
 discounts and an authorized Finance funding agreement before quoting and

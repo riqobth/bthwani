@@ -326,6 +326,17 @@ func (q *Queries) ListServiceAreaGeofences(ctx context.Context, subject pgtype.U
 	return result, err
 }
 
+const publicDeliveryBaseFee = `-- name: PublicDeliveryBaseFee :one
+SELECT geography.public_delivery_base_fee($1::bigint)::jsonb AS result
+`
+
+func (q *Queries) PublicDeliveryBaseFee(ctx context.Context, target int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicDeliveryBaseFee, target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readCityOperatingHours = `-- name: ReadCityOperatingHours :one
 SELECT city_id, country_code, city_name, schedule_enabled, open_now, weekly_hours, revision
 FROM geography.public_city_operating_hours
