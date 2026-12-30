@@ -190,6 +190,30 @@ async function login(browser,role){
   const operatorViolations=await operator.page.evaluate(async()=>(await window.axe.run(document,{
    runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>v.id));
   assert.deepEqual(operatorViolations,[]);
+  stage='Cancellation recovery';
+  const next=await customer.context.request.post(customer.origin+'/mobility/rides',{
+   headers:{Origin:customer.origin},data:{...request,requestId:randomUUID()}});
+  assert.equal(next.status(),201);
+  const nextId=String((await next.json()).id);
+  await customer.page.reload();
+  const nextRow=customer.page.getByTestId('customer-ride-'+nextId);
+  await nextRow.getByRole('button',{name:'إلغاء الرحلة',exact:true}).click({timeout:45000});
+  await nextRow.getByText('لن تُضاف رسوم إلغاء تلقائية.').waitFor();
+  let cancellations=0,cancelled;
+  await customer.page.route(`**/mobility/rides/${nextId}/cancel`,async route=>{
+   cancellations++;
+   const response=await route.fetch();
+   assert.equal(response.status(),200);
+   cancelled=await response.json();
+   await route.abort('failed');
+  });
+  await nextRow.getByRole('button',{name:'تأكيد إلغاء الرحلة'}).click();
+  await customer.page.getByText('تم إلغاء الرحلة #'+nextId+'.',{exact:true}).waitFor({timeout:30000});
+  assert.equal(cancellations,1);
+  assert.equal(cancelled.id,Number(nextId));
+  assert.equal(cancelled.status,'cancelled');
+  assert.equal(cancelled.fareMinor,null);
+  await customer.page.unrouteAll({behavior:'wait'});
   console.log('PASS passenger offer, arrival, start, completion, receipt, optional tip recovery and Operator readback, RTL/axe');
   if(stop)console.log('PASS intermediate stop replay, privacy, assigned route readback, tracking consent and revocation');
  }finally{await browser.close()}
