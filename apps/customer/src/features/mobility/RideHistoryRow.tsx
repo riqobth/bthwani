@@ -104,6 +104,7 @@ export function RideHistoryRow({
         cancelReview?.id === ride.id && cancelReview.revision === ride.revision ? (
           <Stack gap="xs">
             <Body>هل تريد تأكيد إلغاء هذه الرحلة؟</Body>
+            <Body color="muted">لن تُضاف رسوم إلغاء تلقائية.</Body>
             <Button disabled={busy} onPress={() => onCancelRide(ride)}>تأكيد إلغاء الرحلة</Button>
             <Button compact variant="ghost" disabled={busy} onPress={() => onReviewCancel(undefined)}>الاحتفاظ بالرحلة</Button>
           </Stack>

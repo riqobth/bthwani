@@ -1024,6 +1024,7 @@ def main():
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_shifts_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/dispatch_radius_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/mobility/testdata/ride_fare_estimate_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/mobility/testdata/ride_fees_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/mobility/testdata/ride_submission_verify.sql").read_text(), "refund_check")
 
             # A lost response can cause two independent submissions of the same ride.

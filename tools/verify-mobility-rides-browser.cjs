@@ -114,6 +114,7 @@ async function checkRole(browser, role, navigateAndWait) {
         assert.equal(body.intermediateLatitude, 15.3844, 'estimate includes stop latitude');
         assert.equal(body.intermediateLongitude, 44.205, 'estimate includes stop longitude');
         await panel.getByText(/المسافة/).waitFor({ timeout: 15000 });
+        await panel.getByText(/لا تُضاف رسوم انتظار تلقائية/).waitFor();
         await stopAddress.fill('Browser verification edited stop');
         await panel.getByText(/المسافة/).waitFor({ state: 'hidden', timeout: 5000 });
         await panel.getByRole('textbox', { name: 'خط عرض الوقفة (اختياري)' }).fill('15.3844');
@@ -140,6 +141,10 @@ async function checkRole(browser, role, navigateAndWait) {
         assert.equal(receipt.intermediateStop.address, 'Browser verification edited stop');
         const recovered = page.getByTestId(`customer-ride-${receipt.id}`);
         await recovered.getByRole('button', { name: 'إلغاء الرحلة', exact: true }).click();
+        await recovered.getByText('لن تُضاف رسوم إلغاء تلقائية.').waitFor();
+        const cancellationAudit = await audit(page, 'customer cancellation');
+        assert.equal(cancellationAudit.dir, 'rtl');
+        assert.deepEqual(cancellationAudit.violations, []);
         await recovered.getByRole('button', { name: 'تأكيد إلغاء الرحلة' }).click();
         await recovered.getByText('ملغاة', { exact: true }).waitFor({ timeout: 15000 });
         // Chromium reports the deliberately aborted POST as a console error.
