@@ -554,6 +554,33 @@ auto-assignment for Captains with stale location presence while notifying them.
 Show an aggregated Demand Heatmap by area and time inside the Operator console
 without exposing individual Customer locations.
 
+Order Management is the Operator's daily workspace for Store orders. Show
+actionable exceptions with their recorded reasons, applicable deadlines and
+permitted next actions, alongside the ordinary order list. Let the Operator
+open the affected order or area directly and return with the previous filters
+and selection intact. Show related dispatch, support and finance context only
+when relevant and authorized. Routine actions may be presented in the order
+workspace through the owning domain's existing operation. Specialized work
+opens its owner workspace with the order context carried forward.
+
+Provide an operational map of current waiting delivery demand and eligible
+available Captain coverage by area, with data freshness and a route to the
+matching work. Keep historical demand by area and time distinguishable from
+current operational pressure. Captain opportunity views show approximate,
+aggregated opportunities and may show aggregate coverage where privacy and
+reliable data permit. They never reveal individual Customers or other
+Captains' locations. Precise task information is released only to authorized
+participants for the applicable task phase. Opportunity estimates do not
+guarantee assignment or income.
+
+Prioritize interventions using recorded impact, deadlines and the applicable
+domain rules. Explain the reason and offer only actions available in the
+current context. If data is missing or stale, identify the limitation and
+retain a manual path. Show the confirmed result of an intervention or its
+pending/unknown status with recovery of the original operation. Automatic
+dispatch remains the default. No conversational assistant is required for
+these journeys.
+
 - Store delivery can be free, fixed, distance/zone based or conditionally free within allowed settings. Platform delivery cost, the customer-facing fee and Captain earnings are distinct. Agreements identify who funds any difference. Support platform tariffs and quoted tasks with explicit acceptance. Use the same published Store for all eligible channels, and keep channel attribution unknown when it cannot be established. Market enrollment does not automatically select a fee model.
 
 - If a destination change is requested after pickup, review it when safe and eligible. Recalculate the platform tariff by distance or review the special quote, as applicable. Show any change to customer fees, funding and Captain earnings to the authorized parties and obtain required acceptance before applying it. Preserve custody and the accepted terms. If the change is declined, keep the original destination when safe and feasible, or use the exception or return process.

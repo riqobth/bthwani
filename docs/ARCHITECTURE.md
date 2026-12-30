@@ -519,6 +519,24 @@ scoped Operator access and audit review actions at the owners. Operations
 summary links to the same authorized review queue. Order Management retains
 daily order actions, and the Policy Center links to applicable domain rules.
 Define privacy, retention and abuse controls before public intake activation.
+
+For order work, the Operator composes authorized Commerce, Fulfillment,
+Support and Finance reads with the selected order or area. Carry that context
+to the owning workspace and preserve the return selection. Reuse owner
+operations for permitted inline actions and revalidate authority and state
+at execution. Independent reads must identify their freshness and failures
+without presenting missing data as zero. Recover uncertain writes through
+the owning operation before retrying.
+
+Keep historical Commerce demand aggregates distinct from current Fulfillment
+availability and dispatch state. An operational area projection may combine
+authorized aggregates with their observation times. Count only eligible,
+available Captains with sufficiently fresh presence under the applicable
+policy. The Captain opportunity projection must use privacy-preserving
+aggregates and exclude individual locations. Task-phase access controls
+continue to govern precise locations. Analytics can define measures from
+owner facts without acquiring assignment or policy authority.
+
 Merchant Business Management consumes Store-scoped Captain membership
 operations. It cannot approve platform standing, grant Identity roles or
 access the platform joining queue. A Store invitation and acceptance retain

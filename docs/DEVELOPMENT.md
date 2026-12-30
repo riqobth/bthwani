@@ -838,6 +838,15 @@ actions, confirmation and recovery where applicable. Unmet applicable criteria
 or missing evidence block acceptance of the affected journey. A recommendation
 display or passing backend test alone does not establish end-to-end acceptance.
 
+For Order Management and Captain opportunity work, verify a waiting delivery
+ from the Operator's prioritized work through area selection, authorized
+ dispatch review, result readback and return to the original context. Compare
+ the same journey's navigation, re-entry and waiting before and after. Verify
+ Captain opportunity aggregates separately from assigned-task tracking.
+ Exercise stale presence, missing area data, denied access and uncertain
+ assignment results. Historical demand cards alone do not establish live
+ coverage. Record applicable evidence in the owning issues.
+
 Assess user effort for every development task before implementation and again
 at acceptance. Identify the intended user outcome and affected journeys. For
 tasks without a user-facing effect, record the reason and check shared
