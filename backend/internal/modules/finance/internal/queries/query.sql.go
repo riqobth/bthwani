@@ -1624,6 +1624,22 @@ func (q *Queries) ReadInspectedWalletRefund(ctx context.Context, arg ReadInspect
 	return receipt, err
 }
 
+const readMyGiftCredits = `-- name: ReadMyGiftCredits :one
+SELECT finance.read_my_gift_credits($1::uuid,$2::bigint)::jsonb AS page
+`
+
+type ReadMyGiftCreditsParams struct {
+	Subject      pgtype.UUID
+	BeforeCredit pgtype.Int8
+}
+
+func (q *Queries) ReadMyGiftCredits(ctx context.Context, arg ReadMyGiftCreditsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readMyGiftCredits, arg.Subject, arg.BeforeCredit)
+	var page []byte
+	err := row.Scan(&page)
+	return page, err
+}
+
 const readOrderPaymentAttempt = `-- name: ReadOrderPaymentAttempt :one
 SELECT finance.read_order_payment_attempt($1::uuid, $2::bigint,
  $3::uuid)::jsonb AS receipt

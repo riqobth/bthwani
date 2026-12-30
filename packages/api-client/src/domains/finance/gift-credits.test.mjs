@@ -5,7 +5,7 @@ import { registerHooks } from 'node:module';
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if ((specifier.startsWith('./') || specifier.startsWith('../')) && !/\.(ts|mjs|js)$/.test(specifier)) {
-      return nextResolve(specifier + '.ts', context);
+      return nextResolve(`${specifier}.ts`, context);
     }
     return nextResolve(specifier, context);
   },
@@ -246,4 +246,26 @@ test('only command responses carry the server-certified fence', async () => {
   );
   await assert.rejects(ops.readGiftCredit({}, 12),
     (error) => error.status === 409 && error.giftRequestFenced === false);
+});
+
+test('gift pages reject duplicate, out-of-order and mismatched cursors', async () => {
+  const page = { credits: [baseCredit], nextBeforeId: null };
+  const calls = [];
+  const ops = giftCreditOperations({
+    api: { GET: async (path, options) => {
+      calls.push({path, options});
+      return { response: {ok: true}, data: page };
+    }},
+    writeHeaders: () => ({}),
+    bounded: fn => fn(undefined),
+  });
+  assert.deepEqual(await ops.readMyGiftCredits({}), page);
+  assert.equal(calls[0].path, '/finance/gift-credits');
+  page.credits = [baseCredit, baseCredit];
+  await assert.rejects(ops.readMyGiftCredits({}), {status: 503});
+  page.credits = [baseCredit];
+  await assert.rejects(ops.readMyGiftCredits({}, baseCredit.id), {status: 503});
+  page.nextBeforeId = baseCredit.id;
+  await assert.rejects(ops.readMyGiftCredits({}), {status: 503});
+  await assert.rejects(ops.readMyGiftCredits({}, 0), {status: 400});
 });

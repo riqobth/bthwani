@@ -19,10 +19,12 @@ import {
 } from "@bthwani/ui/components";
 
 import { giftActionSlot, type GiftAction } from "./gift-action";
+import { CustomerGiftCreditList } from "./CustomerGiftCreditList";
 
 type GiftCreditsClient = Pick<
   ProductClient,
   | "context"
+  | "readMyGiftCredits"
   | "issueGiftCredit"
   | "readGiftCredit"
   | "verifyGiftCreditRecipient"
@@ -82,6 +84,7 @@ function errorMessage(cause: unknown, fallback: string): string {
 }
 
 export function CustomerGiftCreditsPanel({ client, session, scope }: Props) {
+  const [listRevision, setListRevision] = useState(0);
   const [credit, setCredit] = useState<GiftCredit>();
   const [lookupId, setLookupId] = useState("");
   const [amountInput, setAmountInput] = useState("10000");
@@ -232,6 +235,7 @@ export function CustomerGiftCreditsPanel({ client, session, scope }: Props) {
       if (!slot.clear(action.requestId))
         throw new Error("Checkpoint could not be cleared");
       setPending(null);
+      setListRevision(v => v + 1);
       setCredit(next);
       setLookupId(String(next.id));
       setStatusMessage("تم تأكيد نتيجة العملية وتحديث بيانات الهدية.");
@@ -372,6 +376,14 @@ export function CustomerGiftCreditsPanel({ client, session, scope }: Props) {
 
   return (
     <Stack gap="md">
+      {!credit ? <>
+      <CustomerGiftCreditList key={`${scope}:${listRevision}`} client={client} session={session} disabled={busy}
+        onSelect={id => {
+          setLookupId(String(id));
+          setVerifyRecipientInput("");
+          void runAction(() => client.readGiftCredit(session, id),
+            "تم تحديث بيانات رصيد الهدية.", "تعذّر تحميل رصيد الهدية. أعد المحاولة.");
+        }} />
       <Stack
         background="surface"
         borderWidth={1}
@@ -454,6 +466,7 @@ export function CustomerGiftCreditsPanel({ client, session, scope }: Props) {
         </Button>
       </Stack>
 
+      </> : null}
       {pending ? (
         <Stack
           background="surface"
@@ -493,6 +506,10 @@ export function CustomerGiftCreditsPanel({ client, session, scope }: Props) {
           padding="lg"
           gap="sm"
         >
+          <Button variant="ghost" disabled={busy} onPress={() => {
+            setCredit(undefined);
+            clearFeedback();
+          }}>العودة إلى أرصدة هداياي</Button>
           <SectionTitle>رصيد هدية #{credit.id}</SectionTitle>
           <Body role="status">{stateLabels[credit.state]}</Body>
           <Body>

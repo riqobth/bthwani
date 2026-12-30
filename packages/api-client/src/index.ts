@@ -27,7 +27,7 @@ export type {OrderItemRemoval,ProposeOrderItemRemovalInput,DecideOrderItemRemova
 import {orderDeliveryRescheduleOperations} from "./domains/commerce/order-delivery-reschedule";
 export type {OrderDeliveryReschedule,ProposeOrderDeliveryRescheduleInput,CoordinateOrderDeliveryRescheduleInput,DecideOrderDeliveryRescheduleInput} from "./domains/commerce/order-delivery-reschedule";
 import {giftCreditOperations} from "./domains/finance/gift-credits";
-export type {GiftCredit,GiftCreditEvent,GiftCreditState,IssueGiftCreditInput,VerifyGiftCreditRecipientInput,RedeemGiftCreditInput,CancelGiftCreditInput} from "./domains/finance/gift-credits";
+export type {GiftCredit,GiftCreditPage,GiftCreditEvent,GiftCreditState,IssueGiftCreditInput,VerifyGiftCreditRecipientInput,RedeemGiftCreditInput,CancelGiftCreditInput} from "./domains/finance/gift-credits";
 import {loyaltyReviewOperations} from "./domains/promotions/loyalty-reviews";
 import {loyaltyProgramOperations} from "./domains/promotions/loyalty-program";
 export type {LoyaltyProgram,LoyaltyProgramUpdate} from "./domains/promotions/loyalty-program";

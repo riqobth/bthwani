@@ -480,3 +480,6 @@ SELECT finance.read_gift_credit(
     sqlc.arg(subject)::uuid,
     sqlc.arg(gift_credit_id)::bigint
 )::jsonb AS result;
+
+-- name: ReadMyGiftCredits :one
+SELECT finance.read_my_gift_credits(sqlc.arg(subject)::uuid,sqlc.narg(before_credit)::bigint)::jsonb AS page;

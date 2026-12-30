@@ -5,7 +5,7 @@
     "version": "0.2.0"
   },
   "paths": {
-      "/promotions/loyalty/my-accounts": {
+    "/promotions/loyalty/my-accounts": {
         "get": {
           "operationId": "ReadMyLoyaltyAccounts",
           "parameters": [
@@ -82263,6 +82263,74 @@
       }
     },
     "/finance/gift-credits": {
+      "get": {
+        "operationId": "ReadMyGiftCredits",
+        "parameters": [
+          {
+            "name": "beforeId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current Customer gift credits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GiftCreditPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "operationId": "IssueGiftCredit",
         "description": "Create a pending, unfunded gift credit. Reusing a matching request ID returns the current record.",
@@ -83844,6 +83912,30 @@
   },
   "components": {
     "schemas": {
+        "GiftCreditPage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "credits",
+            "nextBeforeId"
+          ],
+          "properties": {
+            "credits": {
+              "type": "array",
+              "maxItems": 100,
+              "items": {
+                "$ref": "#/components/schemas/GiftCredit"
+              }
+            },
+            "nextBeforeId": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "nullable": true
+            }
+          }
+        },
         "LoyaltyAccountPage": {
           "type": "object",
           "additionalProperties": false,

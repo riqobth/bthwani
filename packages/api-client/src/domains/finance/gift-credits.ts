@@ -14,6 +14,7 @@ import {
 type Schemas = components['schemas'];
 export type GiftCredit = Schemas['GiftCredit'];
 export type GiftCreditEvent = Schemas['GiftCreditEvent'];
+export type GiftCreditPage = Schemas['GiftCreditPage'];
 export type GiftCreditState = GiftCredit['state'];
 export type IssueGiftCreditInput = Omit<Schemas['IssueGiftCreditInput'], 'recipientVerified'>;
 export type VerifyGiftCreditRecipientInput = Schemas['VerifyGiftCreditRecipientInput'];
@@ -153,8 +154,31 @@ function checkId(id: number) {
   if (!positiveId(id)) throw new ServiceError(400);
 }
 
+function parseGiftCreditPage(v: unknown, beforeId?: number): GiftCreditPage {
+  if (!record(v) || Object.keys(v).length !== 2 || !Array.isArray(v.credits) ||
+      v.credits.length > 100 || (v.nextBeforeId !== null && !positiveId(v.nextBeforeId))) return invalid();
+  const credits = v.credits.map(item => parseGiftCredit(item));
+  let previous = beforeId;
+  for (const credit of credits) {
+    if (credit.events !== undefined || (previous !== undefined && credit.id >= previous)) return invalid();
+    previous = credit.id;
+  }
+  if (v.nextBeforeId !== null && (credits.length !== 100 || v.nextBeforeId !== previous)) return invalid();
+  return { credits, nextBeforeId: v.nextBeforeId as number | null };
+}
+
 export function giftCreditOperations({ api, writeHeaders, bounded }: ClientContext) {
   return {
+    readMyGiftCredits: (s: Session, beforeId?: number) =>
+      bounded(async (signal) => {
+        if (beforeId !== undefined && !positiveId(beforeId)) throw new ServiceError(400);
+        const r = await api.GET('/finance/gift-credits', {
+          signal, headers: writeHeaders(s), params: { query: { beforeId } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseGiftCreditPage(r.data, beforeId);
+      }),
+
     issueGiftCredit: (s: Session, b: IssueGiftCreditInput) =>
       bounded(async (signal) => {
         if (

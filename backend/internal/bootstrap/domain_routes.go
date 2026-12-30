@@ -7,6 +7,10 @@ import (
 )
 
 // Gift Credits (Finance)
+func (a api) ReadMyGiftCredits(w http.ResponseWriter, r *http.Request, _ httpapi.ReadMyGiftCreditsParams) {
+	a.Finance.ReadMyGiftCredits(w, r)
+}
+
 func (a api) IssueGiftCredit(w http.ResponseWriter, r *http.Request) {
 	a.Finance.GiftCreditHandler().Issue(w, r)
 }
