@@ -11,7 +11,9 @@ import { formatMoney,ServiceError } from "@bthwani/api-client";
 import { Body,Button,SectionTitle,Stack } from "@bthwani/ui/components";
 import { DeliveryBoard,partialBoardRead,type Client } from "@bthwani/ui/delivery-board";
 import { router,useGlobalSearchParams,usePathname } from "expo-router";
-import { useState } from "react";
+import { useEffect,useRef,useState } from "react";
+import {Platform} from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 import {VerifiedBasketReminder} from "../checkout/VerifiedBasketReminder";
 import {BasketReminderRestore} from "../checkout/BasketReminderRestore";
 import {clearBasketReminderCommands} from "../checkout/BasketReminderControl";
@@ -38,6 +40,24 @@ import { RidesContent } from "../mobility/RidesPanel";
 import { CustomerShoppingPage } from "../shopping/CustomerShoppingPage";
 import {CustomerArrivalInbox} from "../orders/CustomerArrivalInbox";
 import { CustomerOrders,type OrderFilter } from "../orders/CustomerOrders";
+import {canRestoreCustomerServicePreference,customerServiceRoute,parseCustomerServiceKey,type CustomerServiceKey} from './customer-service-selection';
+
+const customerServicePreferenceKey='bthwani.customer.preferred-service.v1';
+const customerServiceStorageOptions={keychainAccessible:SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY};
+async function readCustomerServicePreference():Promise<CustomerServiceKey|null>{
+ try{
+  const value=Platform.OS==='web'?globalThis.localStorage.getItem(customerServicePreferenceKey):
+   await SecureStore.getItemAsync(customerServicePreferenceKey,customerServiceStorageOptions);
+  return parseCustomerServiceKey(value);
+ }catch{return null}
+}
+function writeCustomerServicePreference(service:CustomerServiceKey):Promise<void>{
+ if(Platform.OS==='web'){
+  try{globalThis.localStorage.setItem(customerServicePreferenceKey,service)}catch{/* Preference storage is optional. */}
+  return Promise.resolve();
+ }
+ return SecureStore.setItemAsync(customerServicePreferenceKey,service,customerServiceStorageOptions).then(()=>undefined,()=>undefined);
+}
 
 type Account = {
   wallet: WalletBalance[];
@@ -95,6 +115,9 @@ async function loadCustomer(
   return firstFailure?partialBoardRead(data,firstFailure.reason):data;
 }
 export default function Customer() {
+  const [preferredService,setPreferredService]=useState<CustomerServiceKey>('shopping');
+  const serviceSelectionRevision=useRef(0);
+  const preferenceWrites=useRef(Promise.resolve());
   const draftBook = useCartDraftBook();
   const [basketRestore,setBasketRestore]=useState<{scope:string;items:BasketReminderItem[];fromNotifications?:boolean}|null>(null);
   const [browsingLocation,setBrowsingLocation]=useState<BrowsingLocation|null>(null);
@@ -103,7 +126,28 @@ export default function Customer() {
   const pathname = usePathname();
   const routeParts = pathname.split('/').filter(Boolean);
   const routeSegment = routeParts[0];
-  const { order,fromBasket,fromNotifications,orders:qOrders,subscriptions:qSubscriptions,cart:qCart,browse,search:qSearch,favorites,account:qAccount,accountSection,conversation,supportOrder,supportRide,rideSafety,supportCase,warrantyItem,supportStore,supportOffer,support:qSupport,parcels:qParcels,rides:qRides,shopping,from,id,savedLists,basketReminderRestore,token:qToken } = useGlobalSearchParams<{order?:string;fromBasket?:string;fromNotifications?:string;orders?:string;subscriptions?:string;cart?:string;browse?:string;search?:string;favorites?:string;account?:string;accountSection?:string;conversation?:string;supportOrder?:string;supportRide?:string;rideSafety?:string;supportCase?:string;warrantyItem?:string;supportStore?:string;supportOffer?:string;support?:string;parcels?:string;rides?:string;shopping?:string;from?:string;id?:string;savedLists?:string;basketReminderRestore?:string;token?:string}>();
+  const searchParams = useGlobalSearchParams<{order?:string;fromBasket?:string;fromNotifications?:string;orders?:string;subscriptions?:string;cart?:string;browse?:string;search?:string;favorites?:string;account?:string;accountSection?:string;conversation?:string;supportOrder?:string;supportRide?:string;rideSafety?:string;supportCase?:string;warrantyItem?:string;supportStore?:string;supportOffer?:string;support?:string;parcels?:string;rides?:string;shopping?:string;from?:string;id?:string;savedLists?:string;basketReminderRestore?:string;token?:string}>();
+  const {order,fromBasket,fromNotifications,orders:qOrders,subscriptions:qSubscriptions,cart:qCart,browse,search:qSearch,favorites,account:qAccount,accountSection,conversation,supportOrder,supportRide,rideSafety,supportCase,warrantyItem,supportStore,supportOffer,support:qSupport,parcels:qParcels,rides:qRides,shopping,from,id,savedLists,basketReminderRestore,token:qToken}=searchParams;
+  const restorePreferenceOnOpen=useRef(canRestoreCustomerServicePreference(pathname,searchParams));
+  useEffect(()=>{
+    let live=true;
+    const revision=serviceSelectionRevision.current;
+    void readCustomerServicePreference().then(service=>{
+      if(!live||service===null||serviceSelectionRevision.current!==revision)return;
+      setPreferredService(service);
+      if(restorePreferenceOnOpen.current&&service==='rides')router.replace(customerServiceRoute(service));
+    });
+    return()=>{live=false};
+  },[]);
+  function selectCustomerService(service:CustomerServiceKey){
+    const revision=++serviceSelectionRevision.current;
+    setPreferredService(service);
+    if(Platform.OS==='web')void writeCustomerServicePreference(service);
+    else preferenceWrites.current=preferenceWrites.current.catch(()=>undefined).then(()=>{
+      if(serviceSelectionRevision.current===revision)return writeCustomerServicePreference(service);
+    });
+    router.replace(customerServiceRoute(service));
+  }
   const draftOrderToken = routeSegment === 'draft-orders' ? (qToken ?? routeParts[1]) : undefined;
   const orders = qOrders ?? (routeSegment === 'orders' ? '1' : undefined);
   const subscriptions = qSubscriptions ?? (routeSegment === 'subscriptions' ? '1' : undefined);
@@ -113,6 +157,7 @@ export default function Customer() {
   const support = qSupport ?? (routeSegment === 'support' ? '1' : undefined);
   const parcels = qParcels ?? (routeSegment === 'parcels' ? '1' : undefined);
   const rides = qRides ?? (routeSegment === 'rides' ? '1' : undefined);
+  const currentCustomerService:CustomerServiceKey=rides!==undefined?'rides':preferredService;
   const cartCount=Object.values(draftBook.drafts.stores).filter(items=>Object.keys(items).length>0).length;
   const page=id!==undefined?'browse':savedLists==='1'?(from==='cart'?'cart':'account'):account==='1'?'account':orders==='1'?'orders':subscriptions==='1'?'subscriptions':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'home';
   const showOrders=page==='orders';
@@ -169,6 +214,7 @@ export default function Customer() {
       showRefresh={!showSubscriptions&&(page!=='account'||accountPanel==='addresses'||accountPanel==='wallet')}
       workspaceNotices={(client,session)=><CustomerArrivalInbox key={client.context(session)} client={client} session={session} onOpen={openOrderReceipt}/>}
       workspaceHeader={(client,session,scope)=>storeRoute||searchMode?null:<CustomerBrowsingHeader client={client} session={session} scope={scope} page={page} cartCount={cartCount}
+       currentService={currentCustomerService} onSelectService={selectCustomerService}
        location={browsingLocation} onChange={setBrowsingLocation} accountSectionOpen={!!accountPanel}/>}
       floatingFooter={!storeRoute}
       workspaceFooter={<><CustomerCartDock/>{storeRoute?null:<CustomerMobileNavigation page={page} cartCount={cartCount}/>}</>}
