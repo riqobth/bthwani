@@ -2256,6 +2256,7 @@ def main():
             sql((ROOT / "backend/internal/modules/support/testdata/recorded_delivery_rating_appeal_verify.sql").read_text(), "refund_check")
             runpy.run_path(str(ROOT / "tools/verify-delivery-appeal-races.py"))["verify"](sql, "refund_check")
             sql((ROOT / "backend/internal/modules/mobility/testdata/ride_offers_verify.sql").read_text(), "refund_check")
+            runpy.run_path(str(ROOT / "tools/verify-ride-offer-races.py"))["verify"](sql, "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/smart_collections_verify.sql").read_text(), "refund_check")
 
             # Competing customer selections must commit one fare and one Captain.

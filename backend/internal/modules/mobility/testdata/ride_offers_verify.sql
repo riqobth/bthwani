@@ -100,3 +100,42 @@ BEGIN
  END;
 END $$;
 ROLLBACK;
+
+BEGIN;
+DO $test$
+DECLARE customer uuid:=gen_random_uuid(); captain uuid; captains uuid[]:=ARRAY[]::uuid[];
+ ride jsonb; offer jsonb; first_offer bigint; rid bigint; rev bigint; n integer;
+BEGIN
+ INSERT INTO identity.people(id) OVERRIDING SYSTEM VALUE SELECT x FROM generate_series(939001,939007) AS x;
+ INSERT INTO identity.identity_links(provider_subject,person_id) VALUES(customer,939001);
+ INSERT INTO fulfillment.captains(person_id,active,availability_revision,available_until)
+  SELECT x,true,1,clock_timestamp()+interval '10 minutes' FROM generate_series(939002,939007) AS x;
+ FOR n IN 939002..939007 LOOP
+  captain:=gen_random_uuid(); captains:=array_append(captains,captain);
+  INSERT INTO identity.identity_links(provider_subject,person_id) VALUES(captain,n);
+ END LOOP;
+ INSERT INTO geography.cities(id,country_code,name,active,revision,created_by) OVERRIDING SYSTEM VALUE
+  VALUES(939010,'YE','Offer limits',true,1,939001);
+ INSERT INTO geography.service_areas(id,city_id,name,active,revision,created_by) OVERRIDING SYSTEM VALUE
+  VALUES(939011,939010,'Area',true,1,939001);
+ UPDATE fulfillment.vehicle_assignment_activation SET active=false WHERE id=1;
+ ride:=mobility.request_ride(customer,939011,'A',939011,'B','economy',gen_random_uuid(),NULL,NULL,NULL,NULL,NULL,NULL);
+ rid:=(ride->>'id')::bigint; rev:=(ride->>'revision')::bigint;
+ FOR n IN 1..5 LOOP
+  offer:=mobility.submit_ride_offer(captains[n],rid,rev,90000,NULL,NULL,NULL);
+  IF offer->>'id' IS NULL OR (offer->>'ceilingMinor')::bigint<>160000 OR
+   (offer->>'expiresAt')::timestamptz>clock_timestamp()+interval '2 minutes' OR
+   (offer->>'expiresAt')::timestamptz<clock_timestamp()+interval '1 minute'
+  THEN RAISE EXCEPTION 'Invalid bounded offer: %',offer; END IF;
+  IF n=1 THEN first_offer:=(offer->>'id')::bigint; END IF;
+  IF mobility.submit_ride_offer(captains[n],rid,rev,90000,NULL,NULL,NULL)<>offer
+   THEN RAISE EXCEPTION 'Offer replay changed'; END IF;
+ END LOOP;
+ IF mobility.submit_ride_offer(captains[6],rid,rev,90000,NULL,NULL,NULL)<>'409'::jsonb OR
+  (SELECT count(*) FROM mobility.ride_fare_offers WHERE ride_id=rid)<>5
+ THEN RAISE EXCEPTION 'Offer count exceeded'; END IF;
+ UPDATE mobility.ride_fare_offers SET expires_at=clock_timestamp()-interval '1 second' WHERE id=first_offer;
+ IF mobility.select_ride_offer(customer,rid,rev,first_offer)<>'409'::jsonb
+ THEN RAISE EXCEPTION 'Expired offer accepted'; END IF;
+END $test$;
+ROLLBACK;
