@@ -88,7 +88,7 @@ type Props = {
  onCloseStock: () => void;
  catalog: CatalogApi;
  orderSummary: OrderSummaryApi;
- orderOps: Pick<OrdersApi, 'orders' | 'orderFilter' | 'orderLookup' | 'orderCutoffs' | 'moreOrders' | 'refreshOrders' | 'acknowledgeReview' | 'recordReturn' | 'transitionStoreOrder' | 'dispatchCaptain'>;
+ orderOps: Pick<OrdersApi, 'orders' | 'orderFilter' | 'orderLookup' | 'conversationLookup' | 'orderCutoffs' | 'moreOrders' | 'refreshOrders' | 'acknowledgeReview' | 'recordReturn' | 'transitionStoreOrder' | 'dispatchCaptain'>;
  onOpenCatalog: (itemId: CatalogStockRequest | null) => Promise<boolean>;
  onClearCatalogAccess: () => void;
  onRefreshOrderStock: () => void;
@@ -305,6 +305,7 @@ export function MerchantWorkspaceSections({
        filter={orderOps.orderFilter}
        onFilter={filter => orderOps.refreshOrders(filter, [], false, null)}
        lookup={orderOps.orderLookup}
+       conversationLookup={orderOps.conversationLookup}
        onLookup={id => orderOps.refreshOrders(orderOps.orderFilter, orderOps.orderCutoffs, false, id)}
        onCloseLookup={() => orderOps.refreshOrders(orderOps.orderFilter, orderOps.orderCutoffs, false, null)}
        onNewer={orderOps.orderLookup === null && orderOps.orderCutoffs.length ? () => orderOps.refreshOrders(orderOps.orderFilter, orderOps.orderCutoffs.slice(0, -1), false) : undefined}

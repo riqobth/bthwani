@@ -28,7 +28,7 @@ function summary(item:Entry){
  return item.alert.notified?(item.alert.read?'تمت قراءة التنبيه':'عاد العرض للتوفر'):'تنبيه التوفر مفعّل';
 }
 
-export function CustomerNotifications({client,session,scope,onOrder,onBasket}:{client:ProductClient;session:Session;scope:string;onOrder:(id:number)=>void;onBasket:(items:BasketReminderItem[],id:number)=>void}){
+export function CustomerNotifications({client,session,scope,onOrder,onMessage,onBasket}:{client:ProductClient;session:Session;scope:string;onOrder:(id:number)=>void;onMessage:(id:number)=>void;onBasket:(items:BasketReminderItem[],id:number)=>void}){
  const [snapshot,setSnapshot]=useState<{scope:string;items:Entry[]}|null>(null);
  const [attempt,setAttempt]=useState(0);
  const [failed,setFailed]=useState(false);
@@ -80,7 +80,7 @@ export function CustomerNotifications({client,session,scope,onOrder,onBasket}:{c
  return <Stack gap="md" width="100%" maxWidth={620} alignSelf="center" testID="customer-notification-center">
   <SectionTitle>الإشعارات والتنبيهات</SectionTitle>
   <SectionTitle>متابعة الطلبات</SectionTitle>
-  <OrderNotifications client={client} session={session} onOpen={onOrder} onAttentionOpen={onOrder}/>
+  <OrderNotifications client={client} session={session} onOpen={onOrder} onMessageOpen={onMessage} onAttentionOpen={onOrder}/>
   <InquiryNotifications client={client} session={session} onOpen={storeId=>router.push({
    pathname:'/store/[id]',params:{id:String(storeId),inquiry:'1',from:'notifications'}
   })}/>

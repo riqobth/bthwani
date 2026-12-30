@@ -68,12 +68,14 @@ export function useMerchantOrders({
   }
   const [orderFilter, setOrderFilter] = useState<OrderPageFilter>("all");
   const [orderLookup, setOrderLookup] = useState<number | null>(null);
+  const [conversationLookup,setConversationLookup]=useState<number|null>(null);
   const [orderCutoffs, setOrderCutoffs] = useState<number[]>([]);
   const [moreOrders, setMoreOrders] = useState(false);
   function resetOrders() {
     updateOrders(null);
     setOrderFilter("all");
     setOrderLookup(null);
+    setConversationLookup(null);
     setOrderCutoffs([]);
     setMoreOrders(false);
   }
@@ -137,6 +139,7 @@ export function useMerchantOrders({
     cutoffs = orderCutoffs,
     includeMethods = true,
     lookup = orderLookup,
+    openConversation = false,
   ) {
     if (!client || !session || !selected || busy || logoutPending || !isCurrentScope()) return;
     setBusy(true);
@@ -146,6 +149,7 @@ export function useMerchantOrders({
     setOrderFilter(filter);
     setOrderCutoffs(cutoffs);
     setOrderLookup(lookup);
+    setConversationLookup(openConversation?lookup:null);
     const samePage = filter === orderFilter && cutoffs === orderCutoffs && lookup === orderLookup;
     if (!samePage || !Array.isArray(orders)) setOrders("unavailable");
     setMoreOrders(false);
@@ -463,6 +467,7 @@ export function useMerchantOrders({
     applyOrderPage,
     orderFilter,
     orderLookup,
+    conversationLookup,
     orderCutoffs,
     moreOrders,
     resetOrders,

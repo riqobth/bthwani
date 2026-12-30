@@ -6,11 +6,12 @@ import {Badge,Banner,Body,Button,Card,EmptyState,Row,Skeleton,Stack} from '../..
 import {useNotificationRead} from '../notifications/useNotificationRead';
 
 type Props={
- client:Client;session:Session;storeId?:number;onOpen:(id:number)=>void;onAttentionOpen?:(id:number)=>void;busy?:boolean;
+ client:Client;session:Session;storeId?:number;onOpen:(id:number)=>void;onMessageOpen?:(id:number)=>void;onAttentionOpen?:(id:number)=>void;busy?:boolean;
 };
 export function OrderNotifications(props:Props){
  const formatDate=useProductDateTime();
- return <Stack gap="sm"><OrderAttentionNotifications {...props}/><UnreadOrderNotifications {...props}/><NotificationHistory {...props} formatDate={formatDate}/></Stack>;
+ const messageProps={...props,onOpen:props.onMessageOpen??props.onOpen};
+ return <Stack gap="sm"><OrderAttentionNotifications {...props}/><UnreadOrderNotifications {...messageProps}/><NotificationHistory {...messageProps} formatDate={formatDate}/></Stack>;
 }
 
 function OrderAttentionNotifications({client,session,storeId,onOpen,onAttentionOpen,busy=false}:Props){

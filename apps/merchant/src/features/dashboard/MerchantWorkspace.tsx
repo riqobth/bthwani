@@ -459,7 +459,9 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
    onPayout={account?.merchantState === 'active' && (!selected?[...access.values()].includes('owner'):access.get(selected.id)==='owner') && client ? () => void openWallet('payout') : undefined}
    onRefresh={refresh} onLogout={logout}
    notifications={selected && access.get(selected.id)==='owner' && client ? close => <>
-    <OrderNotifications client={client} session={session} storeId={selected.id} busy={busy} onOpen={id => {close(); setSection('orders'); void orderOps.refreshOrders(orderOps.orderFilter, [], false, id);}} />
+    <OrderNotifications client={client} session={session} storeId={selected.id} busy={busy}
+     onOpen={id=>{close();setSection('orders');void orderOps.refreshOrders('all',[],false,id)}}
+     onMessageOpen={id=>{close();setSection('orders');void orderOps.refreshOrders('all',[],false,id,true)}} />
     <InquiryNotifications client={client} session={session} storeId={selected.id} busy={busy} onOpen={(storeId,id)=>{
      if(storeId!==selected.id)return;
      setInquiryRequest(previous=>({storeId,id,revision:(previous?.revision??0)+1}));close();setSection('inquiries');

@@ -129,7 +129,7 @@ export default function Customer() {
   const onLogout=()=>{clearBasketReminderCommands();setBasketRestore(null);setBrowsingLocation(null);clearCustomerSupportDrafts();draftBook.forget();setOrderFilter("all");setOrderPages(null);};
   if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout} book={draftBook} fromBasket={fromBasket==='1'} fromNotifications={fromNotifications==='1'}/>;
   if(draftOrderToken!==undefined)return <DraftOrderReview key={String(draftOrderToken)} token={String(draftOrderToken)} onLogout={onLogout}/>;
-  if(conversation!==undefined)return <CustomerConversation key={String(conversation)} rawID={conversation} onLogout={onLogout}/>;
+  if(conversation!==undefined)return <CustomerConversation key={String(conversation)} rawID={conversation} onLogout={onLogout} fromNotifications={fromNotifications==='1'}/>;
   if(supportOffer!==undefined||supportStore!==undefined){
     const offer=supportOffer&&/^[1-9][0-9]*$/.test(supportOffer)?Number(supportOffer):NaN;
     const store=supportStore&&/^[1-9][0-9]*$/.test(supportStore)?Number(supportStore):NaN;
@@ -224,6 +224,7 @@ export default function Customer() {
           onReceipt={openOrderReceipt} send={send} busy={busy} book={draftBook} scope={reader.scope}
           onReminderOpen={items=>{setBasketRestore({scope:reader.scope??'',items});router.replace({pathname:'/',params:{basketReminderRestore:'1'}})}}/><OrderQualificationPanel key={'qualification:'+reader.scope} client={reader.client} session={reader.session}/></Stack>:null):
         accountPanel==='offerAlerts'?(reader.scope?<CustomerNotifications key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope} onOrder={id=>openOrderReceipt(id,false,true)}
+         onMessage={id=>router.replace({pathname:'/',params:{conversation:String(id),fromNotifications:'1'}})}
          onBasket={items=>{setBasketRestore({scope:reader.scope!,items,fromNotifications:true});router.replace({pathname:'/',params:{basketReminderRestore:'1'}})}}/>:null):
         account!=='1'?null:!accountPanel?(
           <CustomerAccountLinks onOpen={openAccountDestination} appearanceContent={<AccountAppearanceRow/>}/>

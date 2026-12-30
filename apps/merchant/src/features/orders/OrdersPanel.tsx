@@ -34,6 +34,7 @@ type Props = {
  orders: Order[] | null;
  filter:OrderPageFilter;
  lookup:number|null;
+ conversationLookup:number|null;
  onLookup:(id:number)=>void;
  onCloseLookup:()=>void;
  onFilter:(value:OrderPageFilter)=>void;
@@ -70,7 +71,7 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
  delivered: 'أكّد العميل استلام الطلب'
 };
 
-export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAddress,orders, filter, lookup, onLookup, onCloseLookup, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, attentionRevision, attentionActive, onDispatchCaptain, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
+export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAddress,orders, filter, lookup, conversationLookup, onLookup, onCloseLookup, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, attentionRevision, attentionActive, onDispatchCaptain, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
  const theme=useDesignTheme();
  const filters=[['all','كل طلبات المتجر'],['active','طلبات قيد التنفيذ'],['pending','بانتظار القبول'],['past','طلبات المتجر السابقة'],['follow_up','تحتاج متابعة']] as const;
  const [lookupText,setLookupText]=useState('');
@@ -159,8 +160,8 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
        </Body>
        {line.preparationNote?<Body color="muted">ملاحظة تحضير الصنف · {line.preparationNote}</Body>:null}</Stack>
       ))}
-      <OrderConversation client={client} session={session} orderId={order.id} storeId={order.storeId}
-       canSend={['pending','accepted','ready'].includes(order.status)}/>
+      <OrderConversation key={order.id+':'+String(conversationLookup===order.id)} client={client} session={session} orderId={order.id} storeId={order.storeId}
+       initialOpen={conversationLookup===order.id} canSend={['pending','accepted','ready'].includes(order.status)}/>
       <OrderSafetyGate client={client} session={session} id={order.id} revision={order.revision}
        enabled={['pending','accepted','ready'].includes(order.status)}
        whenHeld={order.status==='pending'?(decision?.action==='reject'?<CancellationReview key={storeId+':'+order.id+':'+order.revision}
