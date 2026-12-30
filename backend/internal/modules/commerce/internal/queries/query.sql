@@ -42,6 +42,8 @@ SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, coales
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.delivery_latitude, o.delivery_longitude, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN sqlc.arg(include_review)::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN sqlc.arg(include_returns)::boolean THEN o.returned_items END::jsonb AS returned_items,
+       (SELECT g.gift FROM commerce.customer_order_gifts g WHERE g.provider_subject=o.provider_subject AND g.order_id=o.id)::jsonb AS gift,
+       coalesce((SELECT g.receipt_available FROM commerce.customer_order_gifts g WHERE g.provider_subject=o.provider_subject AND g.order_id=o.id),false)::boolean AS gift_receipt_available,
        o.item_removal_pending::boolean AS item_removal_pending,
        promotions.order_redemption_for_customer(o.provider_subject, o.id)::jsonb AS applied_coupon,
        finance.order_tender_for_party(o.provider_subject,o.id,NULL)::jsonb AS payment_split,
@@ -454,3 +456,7 @@ SELECT (commerce.store_order_projection_subject(sqlc.arg(subject)::uuid,sqlc.arg
 
 -- name: ReadIntegrationStoreOrders :one
 SELECT commerce.read_integration_store_orders(sqlc.arg(target_store)::bigint)::jsonb AS result;
+
+-- name: BindOrderGift :one
+SELECT commerce.bind_order_gift(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(reviewed)::jsonb)::bigint AS result;

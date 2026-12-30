@@ -1,6 +1,7 @@
 package commerce
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -162,5 +163,35 @@ func TestDecodeStorePolicyRevisions(t *testing.T) {
 		if _, _, _, ok := decodeCreateOrder(strings.NewReader(base + `,"storePolicyRevisions":` + value + `}`)); ok {
 			t.Fatalf("invalid revisions accepted: %s", value)
 		}
+	}
+}
+
+func TestGiftCheckoutAndReplay(t *testing.T) {
+	base := `{"requestId":"00000000-0000-4000-8000-000000000001","storeId":1,"expectedTotalMinor":100,"items":[{"itemId":2,"quantity":1,"expected":{"title":"Item","unit":"unit","currency":"USD","priceMinor":100}}],"gift":%s}`
+	for _, gift := range []string{`{}`, `{"message":"كل عام وأنت بخير"}`} {
+		if parsed, _, _, ok := decodeCreateOrder(strings.NewReader(fmt.Sprintf(base, gift))); !ok || parsed.Gift == nil {
+			t.Fatalf("valid gift rejected or discarded: %s", gift)
+		}
+	}
+	for _, gift := range []string{`null`, `{"message":""}`, `{"message":" leading"}`, `{"message":"a\nb"}`, `{"other":true}`, `{"message":"a","other":true}`} {
+		if _, _, _, ok := decodeCreateOrder(strings.NewReader(fmt.Sprintf(base, gift))); ok {
+			t.Fatalf("invalid gift accepted: %s", gift)
+		}
+	}
+	message := "Happy birthday"
+	input := httpapi.CreateOrderInput{StoreId: 1, ExpectedTotalMinor: 100, Gift: &httpapi.OrderGift{Message: &message},
+		Items: []httpapi.OrderItemInput{{ItemId: 2, Quantity: 1, Expected: httpapi.ExpectedOffer{Title: "Item", Unit: "unit", Currency: "USD", PriceMinor: 100}}}}
+	order := httpapi.Order{StoreId: 1, Currency: "USD", TotalMinor: 100, Gift: &httpapi.OrderGift{Message: &message},
+		Items: []httpapi.OrderLineItem{{ItemId: 2, Quantity: 1, Title: "Item", Unit: "unit", UnitPriceMinor: 100, LineTotalMinor: 100}}}
+	if !matchesOffers(input, order) {
+		t.Fatal("matching gift rejected")
+	}
+	order.Gift = nil
+	if matchesOffers(input, order) {
+		t.Fatal("missing gift accepted")
+	}
+	order.Gift = &httpapi.OrderGift{}
+	if matchesOffers(input, order) {
+		t.Fatal("removed message accepted")
 	}
 }

@@ -68,7 +68,7 @@ function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}
  return <Animated.View style={{alignSelf:'flex-end',transform:[{scale}]}}><SectionTitle>الإجمالي {currency?formatMoney(total,currency):'—'}</SectionTitle></Animated.View>;
 }
 
-export type CheckoutChoice={deliveryThresholdReview?:ReviewedCheckout['deliveryThresholdReview'];items?:ReviewedCheckout['items'];storePolicyRevisions?:StorePolicyRevisions;campaignId?:number;expectedTotalMinor?:number;savedAddressId?:number;handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection;couponCode?:string;paymentMode?:'cash'|'wallet'|'mixed';walletMinor?:number;riskConfirmed?:boolean};
+export type CheckoutChoice={gift?:ReviewedCheckout['gift'];deliveryThresholdReview?:ReviewedCheckout['deliveryThresholdReview'];items?:ReviewedCheckout['items'];storePolicyRevisions?:StorePolicyRevisions;campaignId?:number;expectedTotalMinor?:number;savedAddressId?:number;handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection;couponCode?:string;paymentMode?:'cash'|'wallet'|'mixed';walletMinor?:number;riskConfirmed?:boolean};
 
 function cartItemsCountLabel(count:number){
  if(count===1)return 'صنف واحد';
@@ -79,6 +79,11 @@ function cartItemsCountLabel(count:number){
 
 // Keep checkout inputs when the Store invoice is dismissed and reopened.
 export function useCartReviewDraft(store?:PublishedStore,noteOwner?:string,lineKeys?:string){
+ const [giftDraft,setGiftDraft]=useState<{owner:string;message:string}>();
+ useEffect(()=>setGiftDraft(current=>current?.owner===noteOwner?current:undefined),[noteOwner]);
+ const gift=giftDraft?.owner===noteOwner?giftDraft:undefined;
+ function setGiftMessage(message:string){if(noteOwner)setGiftDraft({owner:noteOwner,message})}
+ function toggleGift(){if(noteOwner)setGiftDraft(current=>current?.owner===noteOwner?undefined:{owner:noteOwner,message:''})}
  const [noteDraft,setNoteDraft]=useState<PreparationNoteDraft>();
  useEffect(()=>{
   setNoteDraft(current=>{
@@ -105,7 +110,7 @@ export function useCartReviewDraft(store?:PublishedStore,noteOwner?:string,lineK
  const [confirmedCash,setConfirmedCash]=useState<string|null>(null);
  const [walletInput,setWalletInput]=useState('');
  const [cashSelection,setCashSelection]=useState<string|null>(null);
- return {noteDraft,noteOwner,setPreparationNote,deliverySource,setDeliverySource,selectedAreaId,setSelectedAreaId,recipientName,setRecipientName,street,setStreet,
+ return {gift,setGiftMessage,toggleGift,noteDraft,noteOwner,setPreparationNote,deliverySource,setDeliverySource,selectedAreaId,setSelectedAreaId,recipientName,setRecipientName,street,setStreet,
   savedSelection,setSavedSelection,selectedPin,setSelectedPin,showDestinationPin,setShowDestinationPin,locationReview,setLocationReview,
   pickupSelection,setPickupSelection,couponState,setCouponState,confirmedCash,setConfirmedCash,walletInput,setWalletInput,cashSelection,setCashSelection};
 }
@@ -241,10 +246,12 @@ export function CartReview({fixedItems=false,onRefreshOffers,policies,api,sessio
  const cashConfirmed=!!confirmationKey&&confirmedCash===confirmationKey;
  const riskBlocked=cashSelected&&(!currentQualification||'failed' in currentQualification||
   (needsCashConfirmation&&!cashConfirmed));
- const checkoutChoice:CheckoutChoice={...baseCheckout,...(notes.items.some(item=>'preparationNote' in item)?{items:notes.items}:{}),...(needsCashConfirmation&&cashConfirmed?{riskConfirmed:true}:{})};
+ const giftMessage=draft.gift?.message.trim()??'';
+ const giftInvalid=!!draft.gift&&(!validDraftText(giftMessage)||Array.from(giftMessage).length>300);
+ const checkoutChoice:CheckoutChoice={...baseCheckout,...(draft.gift?{gift:giftMessage?{message:giftMessage}:{}}:{}),...(notes.items.some(item=>'preparationNote' in item)?{items:notes.items}:{}),...(needsCashConfirmation&&cashConfirmed?{riskConfirmed:true}:{})};
  const setInvoiceFooter=useContext(InvoiceFooterContext);
  const contactBlocked=!businessContact.contact||businessContact.contact.contactOnly;
- const checkoutDisabled=contactBlocked||!policies.ready||busy||locked||!canCheckout||!review.valid||notes.blocked.length>0||!canOrder||pickupBlocked||stalePickup||thresholdBlocked||baseFeeBlocked||eligibilityBlocked||riskBlocked||destinationReviewBlocks(locationReview,locationKey)||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress));
+ const checkoutDisabled=giftInvalid||contactBlocked||!policies.ready||busy||locked||!canCheckout||!review.valid||notes.blocked.length>0||!canOrder||pickupBlocked||stalePickup||thresholdBlocked||baseFeeBlocked||eligibilityBlocked||riskBlocked||destinationReviewBlocks(locationReview,locationKey)||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress));
  const submitRef=useRef(()=>{});
  submitRef.current=()=>{if(!checkoutDisabled)onCheckout(checkoutChoice)};
  const submit=useMemo(()=>()=>submitRef.current(),[]);
@@ -270,6 +277,13 @@ export function CartReview({fixedItems=false,onRefreshOffers,policies,api,sessio
    <SectionTitle>{fixedItems?"أصناف المسودة":"سلة المتجر"}</SectionTitle>
    <Body color="muted">{cartItemsCountLabel(review.lines.length)}</Body>
   </Stack>
+  {draft.noteOwner?<Stack gap="xs">
+   <Button variant="secondary" expanded={!!draft.gift} disabled={busy||locked} onPress={draft.toggleGift}>
+    {draft.gift?'إزالة خيار هدية المنتجات':'إضافة خيار هدية المنتجات'}
+   </Button>
+   {draft.gift?<Field label="رسالة شخصية اختيارية لمستلم الهدية" value={draft.gift.message} maxLength={600}
+    disabled={busy||locked} error={giftInvalid?'اكتب رسالة صالحة لا تتجاوز 300 حرف.':undefined} onChangeText={draft.setGiftMessage}/>:null}
+  </Stack>:null}
   {review.lines.map(line=><Stack key={line.itemId} testID={`cart-line-${line.itemId}`} borderTopWidth={1} borderColor="border" padding="sm" gap="xs">
    <Body emphasis="strong">{line.expected.title} × {line.raw} {line.expected.unit}</Body>
    {(()=>{const lineTotal=review.lineTotals[line.itemId];return lineTotal!==undefined&&!review.overflow?<Body color="muted">

@@ -17,6 +17,7 @@ import {CustomerArrivalNotice} from '@bthwani/ui/delivery-arrival';
 import {LiveDeliveryLocation} from './LiveDeliveryLocation';
 import {DeliveryTrackingShare} from './DeliveryTrackingShare';
 import {shareOrderReceipt} from './share-order-receipt';
+import {GiftReceiptAction} from './GiftReceiptAction';
 import {InspectedRefundReadback} from '@bthwani/ui/inspected-refund';
 import {localSimulation} from '@bthwani/ui/local-simulation';
 import {StorePageContent,storePageLabels} from '@bthwani/ui/store-page-content';
@@ -96,6 +97,7 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,book}:{raw
      {entry.status==='ready'&&entry.deliveryStatus==='picked_up'?
       <CustomerArrivalNotice client={reader.client} session={reader.session} id={entry.id}/>:null}
      <ReceiptDownload order={entry}/>
+     {entry.gift&&entry.giftReceiptAvailable?<GiftReceiptAction key={`${reader.scope}:gift:${entry.id}`} client={reader.client} session={reader.session} id={entry.id}/>:null}
      <ReceiptPolicies order={entry}/>
      {entry.status==='completed'?<Stack gap="xs">
       <Body emphasis="strong">طلب مراجعة الضمان</Body>

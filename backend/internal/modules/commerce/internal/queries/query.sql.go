@@ -29,6 +29,30 @@ func (q *Queries) AckAfterDeliveryReview(ctx context.Context, arg AckAfterDelive
 	return review, err
 }
 
+const bindOrderGift = `-- name: BindOrderGift :one
+SELECT commerce.bind_order_gift($1::uuid,$2::bigint,
+ $3::uuid,$4::jsonb)::bigint AS result
+`
+
+type BindOrderGiftParams struct {
+	Subject     pgtype.UUID
+	TargetOrder int64
+	RequestKey  pgtype.UUID
+	Reviewed    []byte
+}
+
+func (q *Queries) BindOrderGift(ctx context.Context, arg BindOrderGiftParams) (int64, error) {
+	row := q.db.QueryRow(ctx, bindOrderGift,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.RequestKey,
+		arg.Reviewed,
+	)
+	var result int64
+	err := row.Scan(&result)
+	return result, err
+}
+
 const bindOrderPreparationNotes = `-- name: BindOrderPreparationNotes :one
 SELECT commerce.bind_order_preparation_notes($1::uuid,$2::bigint,
  $3::uuid,$4::jsonb)::bigint AS result
@@ -1142,6 +1166,8 @@ SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, coales
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.delivery_latitude, o.delivery_longitude, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items,
+       (SELECT g.gift FROM commerce.customer_order_gifts g WHERE g.provider_subject=o.provider_subject AND g.order_id=o.id)::jsonb AS gift,
+       coalesce((SELECT g.receipt_available FROM commerce.customer_order_gifts g WHERE g.provider_subject=o.provider_subject AND g.order_id=o.id),false)::boolean AS gift_receipt_available,
        o.item_removal_pending::boolean AS item_removal_pending,
        promotions.order_redemption_for_customer(o.provider_subject, o.id)::jsonb AS applied_coupon,
        finance.order_tender_for_party(o.provider_subject,o.id,NULL)::jsonb AS payment_split,
@@ -1194,6 +1220,8 @@ type ReadCustomerOrdersRow struct {
 	AssignedVehicle         []byte
 	AfterDeliveryReview     []byte
 	ReturnedItems           []byte
+	Gift                    []byte
+	GiftReceiptAvailable    bool
 	ItemRemovalPending      bool
 	AppliedCoupon           []byte
 	PaymentSplit            []byte
@@ -1241,6 +1269,8 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 			&i.AssignedVehicle,
 			&i.AfterDeliveryReview,
 			&i.ReturnedItems,
+			&i.Gift,
+			&i.GiftReceiptAvailable,
 			&i.ItemRemovalPending,
 			&i.AppliedCoupon,
 			&i.PaymentSplit,

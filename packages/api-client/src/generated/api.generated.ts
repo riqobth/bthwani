@@ -11429,6 +11429,7 @@ export interface components {
             serviceAreaName: string;
         };
         CreateOrderInput: {
+            gift?: components["schemas"]["OrderGift"];
             /**
              * Format: int64
              * @description Reviewed payable total after discounts. A changed total rejects the reservation.
@@ -11496,7 +11497,14 @@ export interface components {
             measuredQuantity?: components["schemas"]["MeasuredQuantity"];
             preparationNote?: string;
         };
+        OrderGift: {
+            /** @description Optional personal message for the gift recipient. */
+            message?: string;
+        };
         Order: {
+            /** @description Whether the purchaser may share a price-free gift receipt for the current order. */
+            giftReceiptAvailable?: boolean;
+            gift?: components["schemas"]["OrderGift"];
             /** @description An authorized item removal proposal awaits the payer's decision at the current order revision. */
             itemRemovalPending?: boolean;
             /** @description For pending Store orders, whether payment and reserved stock permit manual acceptance. */
@@ -11936,6 +11944,7 @@ export interface components {
             preparationNote?: components["schemas"]["CheckoutPreparationNote"];
         };
         ReviewedCheckoutInput: {
+            gift?: components["schemas"]["OrderGift"];
             /**
              * Format: int64
              * @description Reviewed payable total after discounts. A changed total rejects the reservation.

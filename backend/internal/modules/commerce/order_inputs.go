@@ -42,7 +42,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	var out httpapi.CreateOrderInput
 	fields, ok := httpapi.DecodeStrictObjectFieldsWithOptional(body, 65536,
 		[]string{"requestId", "storeId", "items", "expectedTotalMinor"},
-		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "centralPickup", "couponCode", "paymentMode", "walletMinor", "riskConfirmed", "savedAddressId", "campaignId", "storePolicyRevisions", "draftToken", "deliveryThresholdReview"})
+		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "centralPickup", "couponCode", "paymentMode", "walletMinor", "riskConfirmed", "savedAddressId", "campaignId", "storePolicyRevisions", "draftToken", "deliveryThresholdReview", "gift"})
 	if !ok {
 		return out, nil, nil, false
 	}
@@ -52,6 +52,23 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	rawItems, okI := fields["items"].([]any)
 	if !okR || !validRequest || !okS || !okI || len(rawItems) < 1 || len(rawItems) > 50 {
 		return out, nil, nil, false
+	}
+	if raw, found := fields["gift"]; found {
+		gift, ok := raw.(map[string]any)
+		if !ok || len(gift) > 1 {
+			return out, nil, nil, false
+		}
+		parsed := httpapi.OrderGift{}
+		if value, present := gift["message"]; present {
+			message, valid := value.(string)
+			if !valid || message == "" || !httpapi.ValidTextField(message, 300) {
+				return out, nil, nil, false
+			}
+			parsed.Message = &message
+		} else if len(gift) != 0 {
+			return out, nil, nil, false
+		}
+		out.Gift = &parsed
 	}
 	if raw, found := fields["draftToken"]; found {
 		token, valid := raw.(string)
@@ -311,6 +328,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	}
 
 	return httpapi.CreateOrderInput{
+		Gift:                    out.Gift,
 		DeliveryThresholdReview: out.DeliveryThresholdReview,
 		ExpectedTotalMinor:      out.ExpectedTotalMinor,
 		StorePolicyRevisions:    out.StorePolicyRevisions,

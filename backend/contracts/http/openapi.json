@@ -89594,6 +89594,9 @@
           "expectedTotalMinor"
         ],
         "properties": {
+          "gift": {
+            "$ref": "#/components/schemas/OrderGift"
+          },
           "expectedTotalMinor": {
             "type": "integer",
             "format": "int64",
@@ -89773,6 +89776,18 @@
           }
         }
       },
+      "OrderGift": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "Optional personal message for the gift recipient."
+          }
+        }
+      },
       "Order": {
         "type": "object",
         "additionalProperties": false,
@@ -89786,6 +89801,13 @@
           "items"
         ],
         "properties": {
+          "giftReceiptAvailable": {
+            "type": "boolean",
+            "description": "Whether the purchaser may share a price-free gift receipt for the current order."
+          },
+          "gift": {
+            "$ref": "#/components/schemas/OrderGift"
+          },
           "itemRemovalPending": {
             "type": "boolean",
             "description": "An authorized item removal proposal awaits the payer's decision at the current order revision."
@@ -91404,6 +91426,9 @@
           "expectedTotalMinor"
         ],
         "properties": {
+          "gift": {
+            "$ref": "#/components/schemas/OrderGift"
+          },
           "expectedTotalMinor": {
             "type": "integer",
             "format": "int64",
