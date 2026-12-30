@@ -448,6 +448,8 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
               ride={ride}
               client={client}
               scope={scope}
+              areas={areas}
+              addresses={savedAddresses.addresses}
               session={session}
               busy={busy}
               cancelReview={cancelReview}

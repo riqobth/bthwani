@@ -1,6 +1,7 @@
 import { validAccessAndPins, validCoordPair } from '../geography/access-location-validation';
 import { rideFareEstimateOperations } from './fare-estimate';
 import {passengerTrackingOperations} from './passenger-tracking';
+import { parseRideDestinationChange, rideDestinationOperations } from './ride-destination';
 import {rideOfferOperations,parseRideFareOffer} from './ride-offers';
 import { parseAssignedVehicle } from '../fulfillment/assigned-vehicle-validation';
 import { parseServiceHistory, validateHistoryQuery, type HistoryQuery } from "../../validation/service-history";
@@ -54,6 +55,10 @@ function parseRide(value: unknown): Ride {
   }
   const r = value as Record<string, unknown>;
   const assignedVehicle = parseAssignedVehicle(r.assignedVehicle);
+  if (r.destinationChange != null) {
+    if (!storeId(r.id)) throw new ServiceError(503);
+    parseRideDestinationChange(r.destinationChange, r.id);
+  }
   if (assignedVehicle && r.status === 'requested') throw new ServiceError(503);
   if (
     !storeId(r.id) ||
@@ -177,6 +182,7 @@ export function mobilityOperations(context: ClientContext) {
       }),
     ...rideFareEstimateOperations(context),
     ...rideOfferOperations(context,parseRide),
+    ...rideDestinationOperations(context),
     ...passengerTrackingOperations(context),
   };
 }

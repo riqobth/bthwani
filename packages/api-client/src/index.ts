@@ -481,6 +481,7 @@ export type {
   CreateDraftOrderInput,
 } from './domains/commerce/draft-orders';
 
+export type {RideDestinationChange,RideDestinationCommand,RideDestinationPoint} from './domains/mobility/ride-destination';
 export type {RideFareOffer,RideFareOffers,CustomerRideOffersWithBasis} from './domains/mobility/ride-offers';
 
 export {

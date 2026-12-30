@@ -153,6 +153,20 @@ export function MobilityPanel({ active, client, session, onUnauthorized, onForbi
           {row.dropoffLatitude != null && row.dropoffLongitude != null ? (
             <Typography.Text type="secondary" style={{ fontSize: 11 }}>{`دبوس الوصول: ${row.dropoffLatitude.toFixed(5)}, ${row.dropoffLongitude.toFixed(5)}`}</Typography.Text>
           ) : null}
+          {row.destinationChange ? (
+            <Space orientation="vertical" size={0}>
+              <Typography.Text strong>تغيير الوجهة</Typography.Text>
+              <Typography.Text>{`الأصلية: ${row.destinationChange.original.address}`}</Typography.Text>
+              <Typography.Text>{`المطلوبة: ${row.destinationChange.destination.address}`}</Typography.Text>
+              <Typography.Text>{{
+                requested: "بانتظار عرض الكابتن", proposed: "بانتظار موافقة الراكب", accepted: "معتمد",
+                declined: "مرفوض", support: "محال إلى الدعم", expired: "منتهي",
+              }[row.destinationChange.state]}</Typography.Text>
+              {row.destinationChange.proposalMinor != null ? <Typography.Text>
+                {`الأجرة المعدلة: ${formatMoney(row.destinationChange.proposalMinor, row.destinationChange.original.currency)}`}
+              </Typography.Text> : null}
+            </Space>
+          ) : null}
           <RouteMapPreview points={[
             { latitude: row.pickupLatitude, longitude: row.pickupLongitude, label: 'الاستلام' },
             ...(row.intermediateStop ? [{ latitude: row.intermediateStop.latitude, longitude: row.intermediateStop.longitude, label: 'الوقفة' }] : []),

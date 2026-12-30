@@ -1,6 +1,7 @@
-import { formatMoney, type ProductClient as Client, type Ride, type RideStatus, type RideVehicleClass, type Session } from '@bthwani/api-client';
+import { type ActiveServiceArea, type CustomerAddress, formatMoney, type ProductClient as Client, type Ride, type RideStatus, type RideVehicleClass, type Session } from '@bthwani/api-client';
 import {AssignedVehicleLabel} from '@bthwani/ui/assigned-vehicle';
 import { Badge, Body, Button, ItemTitle, Row, Stack } from '@bthwani/ui/components';
+import { CustomerRideDestinationChange } from './CustomerRideDestinationChange';
 import { RideRating } from './RideRating';
 import { router } from 'expo-router';
 import {CustomerCaptainTip} from '../finance/CustomerCaptainTip';
@@ -29,6 +30,8 @@ type Props = {
   client: Client;
   session: Session;
   scope: string;
+  areas: ActiveServiceArea[];
+  addresses: CustomerAddress[];
   busy: boolean;
   cancelReview?: CancelReview;
   onUpdated: (updated: Ride) => void;
@@ -38,7 +41,7 @@ type Props = {
 };
 
 export function RideHistoryRow({
-  ride, client, session, scope, busy, cancelReview,
+  ride, client, session, scope, areas, addresses, busy, cancelReview,
   onUpdated, onDenied, onReviewCancel, onCancelRide,
 }: Props) {
   return (
@@ -78,6 +81,8 @@ export function RideHistoryRow({
       ) : null}
       {ride.status==='completed'&&ride.captainPersonId!=null&&ride.fareCurrency?
         <CustomerCaptainTip key={`${scope}:ride:${ride.id}`} client={client} session={session} scope={scope} kind="ride" id={ride.id}/>:null}
+      {ride.status === 'in_progress' ? <CustomerRideDestinationChange ride={ride} client={client} session={session}
+        areas={areas} addresses={addresses} onUpdated={onUpdated} /> : null}
       {['assigned','arrived','in_progress'].includes(ride.status)&&ride.captainPersonId!=null?(
         <Stack gap="xs">
           <Body size="caption" color="muted">يمكنك طلب مساعدة عبر الدعم. الرد غير فوري.</Body>

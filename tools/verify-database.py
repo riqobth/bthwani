@@ -1040,6 +1040,8 @@ def main():
             if ride_results[0] != ride_results[1] or ride_count != "1":
                 raise RuntimeError("Concurrent ride submission did not resolve to one ride")
             sql((ROOT / "backend/internal/modules/mobility/testdata/passenger_tracking_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/mobility/testdata/ride_destination_verify.sql").read_text(), "refund_check")
+            runpy.run_path(str(ROOT / "tools/verify-ride-destination-races.py"))["verify"](sql, "refund_check")
             runpy.run_path(str(ROOT / "tools/verify-passenger-tracking-races.py"))["verify"](sql, "refund_check")
             sql((ROOT / "backend/internal/modules/support/testdata/passenger_ride_case_verify.sql").read_text(), "refund_check")
             runpy.run_path(str(ROOT / "tools/verify-passenger-ride-case-races.py"))["verify"](sql, "refund_check")

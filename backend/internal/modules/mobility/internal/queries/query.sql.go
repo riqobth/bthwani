@@ -103,6 +103,48 @@ func (q *Queries) ChangeCustomerRideTracking(ctx context.Context, arg ChangeCust
 	return column_1, err
 }
 
+const changeRideDestination = `-- name: ChangeRideDestination :one
+SELECT mobility.change_ride_destination($1::uuid,$2::bigint,$3::uuid,
+ $4::text,$5::uuid,$6::bigint,$7::bigint,
+ $8::text,$9::text,$10::double precision,$11::double precision,
+ $12::bigint)::jsonb AS result
+`
+
+type ChangeRideDestinationParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	ChangeID   pgtype.UUID
+	Action     string
+	CommandKey pgtype.UUID
+	Expected   int64
+	Area       pgtype.Int8
+	Address    pgtype.Text
+	Note       pgtype.Text
+	Lat        pgtype.Float8
+	Lng        pgtype.Float8
+	Amount     pgtype.Int8
+}
+
+func (q *Queries) ChangeRideDestination(ctx context.Context, arg ChangeRideDestinationParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, changeRideDestination,
+		arg.Subject,
+		arg.Target,
+		arg.ChangeID,
+		arg.Action,
+		arg.CommandKey,
+		arg.Expected,
+		arg.Area,
+		arg.Address,
+		arg.Note,
+		arg.Lat,
+		arg.Lng,
+		arg.Amount,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const customerRideHistory = `-- name: CustomerRideHistory :one
 SELECT mobility.customer_ride_history($1::uuid,$2::bigint,$3::bigint)::jsonb AS page
 `
@@ -261,6 +303,22 @@ func (q *Queries) ReadCustomerRideTracking(ctx context.Context, arg ReadCustomer
 	return column_1, err
 }
 
+const readOperatorRideDestinationChange = `-- name: ReadOperatorRideDestinationChange :one
+SELECT mobility.operator_read_destination_change($1::bigint,$2::uuid)::jsonb AS result
+`
+
+type ReadOperatorRideDestinationChangeParams struct {
+	Target   int64
+	ChangeID pgtype.UUID
+}
+
+func (q *Queries) ReadOperatorRideDestinationChange(ctx context.Context, arg ReadOperatorRideDestinationChangeParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readOperatorRideDestinationChange, arg.Target, arg.ChangeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readPublicRideTracking = `-- name: ReadPublicRideTracking :one
 SELECT mobility.public_ride_tracking($1::text)::jsonb
 `
@@ -270,6 +328,23 @@ func (q *Queries) ReadPublicRideTracking(ctx context.Context, hash string) ([]by
 	var column_1 []byte
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const readRideDestinationChange = `-- name: ReadRideDestinationChange :one
+SELECT mobility.read_destination_change($1::uuid,$2::bigint,$3::uuid)::jsonb AS result
+`
+
+type ReadRideDestinationChangeParams struct {
+	Subject  pgtype.UUID
+	Target   int64
+	ChangeID pgtype.UUID
+}
+
+func (q *Queries) ReadRideDestinationChange(ctx context.Context, arg ReadRideDestinationChangeParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readRideDestinationChange, arg.Subject, arg.Target, arg.ChangeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const requestRide = `-- name: RequestRide :one

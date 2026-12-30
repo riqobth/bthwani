@@ -1,3 +1,4 @@
+import { CaptainRideDestinationChange } from './CaptainRideDestinationChange';
 import {useState} from 'react';
 import {CaptainRideSafety} from '../support/CaptainRideSafety';
 import Feather from '@expo/vector-icons/Feather';
@@ -116,6 +117,8 @@ export function CaptainRidesPanel({rides, busy, commit, client, session}: Props)
         {'fareMinor' in ride && ride.fareMinor != null && ride.fareCurrency ? (
           <Body emphasis="strong">{`الأجرة: ${formatMoney(ride.fareMinor, ride.fareCurrency)}`}</Body>
         ) : null}
+        {ride.status === 'in_progress' && 'destinationChange' in ride && ride.destinationChange ?
+          <CaptainRideDestinationChange key={ride.destinationChange.id} ride={ride} busy={busy} commit={commit} /> : null}
         {ride.status==='completed'&&'rating' in ride&&ride.rating!=null?
           <RecordedRatingAppeal key={ride.id+':rating'} kind="ride" id={ride.id} score={ride.rating} client={client} session={session}/>:null}
         {destination ? <DirectionsButton context={`ride:${ride.id}:${ride.status}:${destination}`}

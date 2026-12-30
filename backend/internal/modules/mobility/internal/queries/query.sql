@@ -92,3 +92,15 @@ SELECT mobility.public_ride_tracking(sqlc.arg(hash)::text)::jsonb;
 
 -- name: ListCustomerRideOffersWithBasis :one
 SELECT mobility.customer_ride_offers_with_basis(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: ReadRideDestinationChange :one
+SELECT mobility.read_destination_change(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.narg(change_id)::uuid)::jsonb AS result;
+
+-- name: ReadOperatorRideDestinationChange :one
+SELECT mobility.operator_read_destination_change(sqlc.arg(target)::bigint,sqlc.narg(change_id)::uuid)::jsonb AS result;
+
+-- name: ChangeRideDestination :one
+SELECT mobility.change_ride_destination(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(change_id)::uuid,
+ sqlc.arg(action)::text,sqlc.narg(command_key)::uuid,sqlc.arg(expected)::bigint,sqlc.narg(area)::bigint,
+ sqlc.narg(address)::text,sqlc.narg(note)::text,sqlc.narg(lat)::double precision,sqlc.narg(lng)::double precision,
+ sqlc.narg(amount)::bigint)::jsonb AS result;
