@@ -43,9 +43,18 @@ func validReviewedCheckout(input httpapi.CreateOrderInput) bool {
 		}
 		total += item.Expected.PriceMinor * int64(item.Quantity)
 	}
-	if input.ExpectedTotalMinor < 0 ||
-		(input.CouponCode == nil && input.ExpectedTotalMinor != total ||
-			input.CouponCode != nil && input.ExpectedTotalMinor > total) {
+	if input.ExpectedTotalMinor < 0 {
+		return false
+	}
+	if review := input.AutomaticDiscountReview; review != nil {
+		if input.CouponCode != nil || review.DiscountMinor < 0 || review.DiscountMinor > total ||
+			input.ExpectedTotalMinor != total-review.DiscountMinor ||
+			(review.DiscountMinor == 0 && (review.CampaignId != nil || review.Code != nil)) ||
+			(review.DiscountMinor > 0 && (review.CampaignId == nil || review.Code == nil)) {
+			return false
+		}
+	} else if (input.CouponCode == nil && input.ExpectedTotalMinor != total) ||
+		(input.CouponCode != nil && input.ExpectedTotalMinor > total) {
 		return false
 	}
 	if input.WalletMinor != nil && *input.WalletMinor >= input.ExpectedTotalMinor {

@@ -195,3 +195,36 @@ func TestGiftCheckoutAndReplay(t *testing.T) {
 		t.Fatal("removed message accepted")
 	}
 }
+
+func TestAutomaticDiscountRequiresExactReview(t *testing.T) {
+	base := `{"requestId":"00000000-0000-4000-8000-000000000001","storeId":1,"expectedTotalMinor":140,"automaticDiscountReview":{"campaignId":7,"code":"AUTO60","discountMinor":60},"items":[{"itemId":2,"quantity":2,"expected":{"title":"Item","unit":"unit","currency":"USD","priceMinor":100}}]}`
+	input, _, _, ok := decodeCreateOrder(strings.NewReader(base))
+	if !ok || !validReviewedCheckout(input) || input.AutomaticDiscountReview == nil {
+		t.Fatal("valid automatic review rejected")
+	}
+	for _, body := range []string{
+		strings.Replace(base, `"discountMinor":60`, `"discountMinor":0`, 1),
+		strings.Replace(base, `"code":"AUTO60"`, `"code":"auto60"`, 1),
+		strings.Replace(base, `"storeId":1`, `"storeId":1,"couponCode":"PRIVATE"`, 1),
+		strings.Replace(base, `"campaignId":7,`, "", 1),
+	} {
+		if _, _, _, valid := decodeCreateOrder(strings.NewReader(body)); valid {
+			t.Fatal("invalid automatic review accepted")
+		}
+	}
+	input.ExpectedTotalMinor = 141
+	if validReviewedCheckout(input) {
+		t.Fatal("changed discount total accepted")
+	}
+	input.ExpectedTotalMinor = 140
+	order := httpapi.Order{StoreId: 1, Currency: "USD", TotalMinor: 140,
+		AppliedCoupon: &httpapi.AppliedOrderCoupon{Code: "AUTO60", DiscountMinor: 60},
+		Items:         []httpapi.OrderLineItem{{ItemId: 2, Quantity: 2, Title: "Item", Unit: "unit", UnitPriceMinor: 100, LineTotalMinor: 200}}}
+	if !matchesOffers(input, order) {
+		t.Fatal("matching automatic discount rejected")
+	}
+	order.AppliedCoupon.DiscountMinor = 59
+	if matchesOffers(input, order) {
+		t.Fatal("changed automatic discount accepted")
+	}
+}

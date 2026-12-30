@@ -115,7 +115,7 @@ BEGIN
  -- A campaign's code cannot bypass its publication state through manual entry.
  PERFORM promotions.update_store_campaign(owner_sub,902002,camp_id,(resumed->>'revision')::bigint,false,false);
  resumed:=promotions.validate_store_coupon(902002,'BUDGET50',400,'YER');
- IF resumed->>'valid' IS DISTINCT FROM 'false' OR resumed->>'reason' IS DISTINCT FROM 'campaign_unavailable' THEN
+ IF resumed->>'valid' IS DISTINCT FROM 'false' OR resumed->>'reason' IS DISTINCT FROM 'public_automatic' THEN
   RAISE EXCEPTION 'Disabled campaign preview remained usable: %',resumed;
  END IF;
  rejected_resume:=false;

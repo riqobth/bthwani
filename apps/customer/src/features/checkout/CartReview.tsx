@@ -1,3 +1,4 @@
+import {usePublicDiscount,PublicDiscountNotice,discountReview} from './usePublicDiscount';
 import {InvoiceFooterContext} from './InvoiceFooter';
 import type {BudgetQuantities} from '../cart/budget-plan';
 // Store and cart composition adapted from Delivery Plus's ScreenHeader,
@@ -68,7 +69,7 @@ function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}
  return <Animated.View style={{alignSelf:'flex-end',transform:[{scale}]}}><SectionTitle>الإجمالي {currency?formatMoney(total,currency):'—'}</SectionTitle></Animated.View>;
 }
 
-export type CheckoutChoice={gift?:ReviewedCheckout['gift'];deliveryThresholdReview?:ReviewedCheckout['deliveryThresholdReview'];items?:ReviewedCheckout['items'];storePolicyRevisions?:StorePolicyRevisions;campaignId?:number;expectedTotalMinor?:number;savedAddressId?:number;handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection;couponCode?:string;paymentMode?:'cash'|'wallet'|'mixed';walletMinor?:number;riskConfirmed?:boolean};
+export type CheckoutChoice={automaticDiscountReview?:ReviewedCheckout['automaticDiscountReview'];gift?:ReviewedCheckout['gift'];deliveryThresholdReview?:ReviewedCheckout['deliveryThresholdReview'];items?:ReviewedCheckout['items'];storePolicyRevisions?:StorePolicyRevisions;campaignId?:number;expectedTotalMinor?:number;savedAddressId?:number;handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection;couponCode?:string;paymentMode?:'cash'|'wallet'|'mixed';walletMinor?:number;riskConfirmed?:boolean};
 
 function cartItemsCountLabel(count:number){
  if(count===1)return 'صنف واحد';
@@ -115,8 +116,8 @@ export function useCartReviewDraft(store?:PublishedStore,noteOwner?:string,lineK
   pickupSelection,setPickupSelection,couponState,setCouponState,confirmedCash,setConfirmedCash,walletInput,setWalletInput,cashSelection,setCashSelection};
 }
 
-export function CartReview({fixedItems=false,onRefreshOffers,policies,api,session,scope,review,busy,locked,canCheckout,signedIn,store,draft,handoverMethod,onHandoverMethodChange:setHandoverMethod,savedAddresses,onRefreshSavedAddresses,onRemove,onClear,onApplyBudget,onCheckout}:{
- fixedItems?:boolean;onRefreshOffers?:()=>void;policies:ReturnType<typeof useStorePolicyReview>;draft:ReturnType<typeof useCartReviewDraft>;
+export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,policies,api,session,scope,review,busy,locked,canCheckout,signedIn,store,draft,handoverMethod,onHandoverMethodChange:setHandoverMethod,savedAddresses,onRefreshSavedAddresses,onRemove,onClear,onApplyBudget,onCheckout}:{
+ discountRevision?:number;fixedItems?:boolean;onRefreshOffers?:()=>void;policies:ReturnType<typeof useStorePolicyReview>;draft:ReturnType<typeof useCartReviewDraft>;
  api?:ReturnType<typeof productClient>;session?:Session;scope?:string;review:Review;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;store:PublishedStore;handoverMethod:HandoverMethod;onHandoverMethodChange:(method:HandoverMethod)=>void;savedAddresses:CustomerAddress[];onRefreshSavedAddresses:()=>void;onRemove:(id:number)=>void;onClear:()=>void;onApplyBudget:(quantities:BudgetQuantities,budget:number)=>boolean;onCheckout:(choice:CheckoutChoice)=>void;
 }){
  const [confirmClear,setConfirmClear]=useState(false);
@@ -132,8 +133,9 @@ export function CartReview({fixedItems=false,onRefreshOffers,policies,api,sessio
  const noteValues=draft.noteDraft&&draft.noteDraft.owner===draft.noteOwner?draft.noteDraft.values:{};
  const couponScope=`${store.id}:${review.total ?? ''}:${review.currency ?? ''}`;
  const appliedCoupon=couponState?.scope===couponScope?couponState.coupon:null;
+ const autoDiscount=usePublicDiscount(api,store.id,review.valid?review.total:null,review.currency,!!api&&!appliedCoupon,scope,discountRevision);
  const canOrder=acceptsOrders(store);
- const requiresPickup=review.valid&&(appliedCoupon?.finalSubtotalMinor??review.total)===0;
+ const requiresPickup=review.valid&&(appliedCoupon?.finalSubtotalMinor??autoDiscount.quote?.finalSubtotalMinor??review.total)===0;
  const pickupBlocked=requiresPickup&&!store.pickupEnabled;
  const supportsDeliveryChoice=!requiresPickup&&fulfillment.delivery;
  const effectiveMethod:HandoverMethod|undefined=supportsDeliveryChoice?(store.pickupEnabled?handoverMethod:'delivery'):(store.pickupEnabled?'pickup':undefined);
@@ -143,7 +145,7 @@ export function CartReview({fixedItems=false,onRefreshOffers,policies,api,sessio
   (selectedSourceAvailable?deliverySource:undefined);
  const effectiveAreaId=store.serviceAreas.some(area=>area.serviceAreaId===selectedAreaId)?selectedAreaId:(store.serviceAreas.length===1?store.serviceAreas[0]?.serviceAreaId:undefined);
  const address=street&&street.areaId===effectiveAreaId?street.value:'';
- const payableTotal=appliedCoupon?.finalSubtotalMinor??review.total;
+ const payableTotal=appliedCoupon?.finalSubtotalMinor??autoDiscount.quote?.finalSubtotalMinor??review.total;
  const eligibilityScope=signedIn&&scope&&review.valid&&payableTotal!==null&&payableTotal>=0&&review.currency
   ? `${scope}:${store.id}:${review.currency}` : null;
  const [attempt,setAttempt]=useState(0);
@@ -219,7 +221,7 @@ export function CartReview({fixedItems=false,onRefreshOffers,policies,api,sessio
   {handoverMethod:'delivery',deliverySource:effectiveSource,...(selectedAddress?{savedAddressId:selectedAddress.id}:{}),deliveryDestination:{serviceAreaId:effectiveAreaId,address:trimmedAddress,recipientName:trimmedRecipient,...(pin?{latitude:pin.latitude,longitude:pin.longitude}:{})}}:
   effectiveMethod==='pickup'?{handoverMethod:'pickup',...(pickupSelection===undefined?{}:{pickupSelection})}:{};
  const baseCheckout:CheckoutChoice={...baseChoice,...(effectiveMethod==='delivery'&&thresholdPolicy&&thresholdPolicy.version>0&&!thresholdBlocked?
-  {deliveryThresholdReview:{version:thresholdPolicy.version,platformVersion:thresholdPolicy.platformVersion}}:{}),...(policies.revisions?{storePolicyRevisions:policies.revisions}:{}),...(payableTotal===null?{}:{expectedTotalMinor:payableTotal}),...(appliedCoupon?{couponCode:appliedCoupon.code}:{}),
+  {deliveryThresholdReview:{version:thresholdPolicy.version,platformVersion:thresholdPolicy.platformVersion}}:{}),...(policies.revisions?{storePolicyRevisions:policies.revisions}:{}),...(payableTotal===null?{}:{expectedTotalMinor:payableTotal}),...(appliedCoupon?{couponCode:appliedCoupon.code}:autoDiscount.quote?{automaticDiscountReview:discountReview(autoDiscount.quote)}:{}),
   ...(mixedRequired&&selectionScope&&cashSelection===selectionScope&&walletMinor!==null?{paymentMode:'mixed' as const,walletMinor}:
    cashRequired&&selectionScope&&cashSelection===selectionScope?{paymentMode:'cash' as const}:{})};
  const cashSelected=baseCheckout.paymentMode==='cash'||baseCheckout.paymentMode==='mixed';
@@ -251,7 +253,7 @@ export function CartReview({fixedItems=false,onRefreshOffers,policies,api,sessio
  const checkoutChoice:CheckoutChoice={...baseCheckout,...(draft.gift?{gift:giftMessage?{message:giftMessage}:{}}:{}),...(notes.items.some(item=>'preparationNote' in item)?{items:notes.items}:{}),...(needsCashConfirmation&&cashConfirmed?{riskConfirmed:true}:{})};
  const setInvoiceFooter=useContext(InvoiceFooterContext);
  const contactBlocked=!businessContact.contact||businessContact.contact.contactOnly;
- const checkoutDisabled=giftInvalid||contactBlocked||!policies.ready||busy||locked||!canCheckout||!review.valid||notes.blocked.length>0||!canOrder||pickupBlocked||stalePickup||thresholdBlocked||baseFeeBlocked||eligibilityBlocked||riskBlocked||destinationReviewBlocks(locationReview,locationKey)||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress));
+ const checkoutDisabled=!autoDiscount.ready||giftInvalid||contactBlocked||!policies.ready||busy||locked||!canCheckout||!review.valid||notes.blocked.length>0||!canOrder||pickupBlocked||stalePickup||thresholdBlocked||baseFeeBlocked||eligibilityBlocked||riskBlocked||destinationReviewBlocks(locationReview,locationKey)||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress));
  const submitRef=useRef(()=>{});
  submitRef.current=()=>{if(!checkoutDisabled)onCheckout(checkoutChoice)};
  const submit=useMemo(()=>()=>submitRef.current(),[]);
@@ -314,11 +316,13 @@ export function CartReview({fixedItems=false,onRefreshOffers,policies,api,sessio
   {review.tooMany?<Body role="alert" color="danger">لا يمكن أن يتجاوز الطلب 50 صنفًا.</Body>:null}
   {review.overflow?<Body role="alert" color="danger">خفّض الكمية لتقليل الإجمالي.</Body>:null}
   <Stack borderTopWidth={1} borderColor="border" gap="md" padding="md">
-   {review.valid&&review.total!==null?<ReviewedTotal total={appliedCoupon?appliedCoupon.finalSubtotalMinor:review.total} currency={review.currency}/>:<Body role="alert" color="warning">راجع كميات السلة والعروض قبل التأكيد.</Body>}
+   {review.valid&&review.total!==null?<ReviewedTotal total={payableTotal??review.total} currency={review.currency}/>:<Body role="alert" color="warning">راجع كميات السلة والعروض قبل التأكيد.</Body>}
    {!fixedItems&&api&&review.valid&&review.currency?<Row gap="xs" flexWrap="wrap" alignItems="center">
     <BasketComparison api={api} storeId={store.id} review={review} disabled={busy||locked}/>
     <BudgetPreview key={`${store.id}:${review.currency}`} api={api} storeId={store.id} review={review} disabled={busy||locked} onApply={onApplyBudget}/>
    </Row>:null}
+   {!appliedCoupon&&review.valid?<PublicDiscountNotice review={autoDiscount} currency={review.currency}/>:null}
+   {autoDiscount.quote?.discount&&!appliedCoupon?<Body color="muted">يمكن لرمز خاص تختاره أن يحل محل الخصم التلقائي.</Body>:null}
    {api&&review.valid&&review.total!==null&&review.total>0&&review.currency?<CouponPreview api={api} storeId={store.id} subtotalMinor={review.total} currency={review.currency} disabled={busy||locked} onApplied={coupon=>setCouponState(coupon?{scope:couponScope,coupon}:null)}/>:null}
    {!store.acceptingOrders?<Stack gap="xs">
     <Body role="alert" color="warning">المتجر لا يستقبل طلبات جديدة حاليًا.</Body>

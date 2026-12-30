@@ -3268,6 +3268,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/stores/{id}/discount-quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["QuotePublicStoreDiscount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/stores/{id}/coupons/validate": {
         parameters: {
             query?: never;
@@ -11756,6 +11772,35 @@ export interface components {
             cityName: string;
             serviceAreaName: string;
         };
+        AutomaticDiscountReview: {
+            /** Format: int64 */
+            campaignId?: number;
+            code?: string;
+            /** Format: int64 */
+            discountMinor: number;
+        };
+        PublicDiscountQuoteInput: {
+            /** Format: int64 */
+            subtotalMinor: number;
+            currency: string;
+        };
+        PublicDiscount: {
+            /** Format: int64 */
+            campaignId: number;
+            code: string;
+            title: string;
+            /** @enum {string} */
+            fundingSource: "merchant";
+            /** Format: int64 */
+            discountMinor: number;
+            /** Format: int64 */
+            finalSubtotalMinor: number;
+        } | null;
+        PublicDiscountQuote: {
+            discount: components["schemas"]["PublicDiscount"] | (never | null);
+            /** Format: int64 */
+            finalSubtotalMinor: number;
+        };
         CreateOrderInput: {
             gift?: components["schemas"]["OrderGift"];
             /**
@@ -11786,6 +11831,7 @@ export interface components {
             deliverySource?: components["schemas"]["DeliverySource"];
             centralPickup?: components["schemas"]["CentralPickup"];
             pickupSelection?: components["schemas"]["PickupSelection"];
+            automaticDiscountReview?: components["schemas"]["AutomaticDiscountReview"];
             couponCode?: string;
             /**
              * Format: int64
@@ -12298,6 +12344,7 @@ export interface components {
             deliverySource?: components["schemas"]["DeliverySource"];
             centralPickup?: components["schemas"]["CentralPickup"];
             pickupSelection?: components["schemas"]["PickupSelection"];
+            automaticDiscountReview?: components["schemas"]["AutomaticDiscountReview"];
             couponCode?: string;
             /**
              * Format: int64
@@ -37192,6 +37239,53 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+        };
+    };
+    QuotePublicStoreDiscount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicDiscountQuoteInput"];
+            };
+        };
+        responses: {
+            /** @description Discount quote */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicDiscountQuote"];
+                };
+            };
+            /** @description Invalid quote input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Store unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Quote unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

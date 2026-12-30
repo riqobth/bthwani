@@ -138,3 +138,6 @@ SELECT promotions.read_loyalty_review_page(sqlc.arg(subject)::uuid,sqlc.narg(bef
 
 -- name: ReadMyLoyaltyAccounts :one
 SELECT promotions.read_my_loyalty_accounts(sqlc.arg(subject)::uuid,sqlc.narg(before_account)::bigint)::jsonb AS result;
+
+-- name: PublicDiscountQuote :one
+SELECT promotions.public_discount_quote(sqlc.arg(store_id)::bigint,sqlc.arg(subtotal)::bigint,sqlc.arg(currency)::text)::jsonb AS result;

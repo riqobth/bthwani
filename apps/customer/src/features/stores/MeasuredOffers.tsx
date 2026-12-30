@@ -1,10 +1,11 @@
+import {usePublicDiscount,PublicDiscountNotice,discountReview,type AutomaticDiscountReview} from '../checkout/usePublicDiscount';
 import {OfferComplements} from './OfferComplements';
 import {OfferHoursNotice} from '@bthwani/ui/offer-card';
 import {AllergenDisclosure,AllergenReadStatus,useOfferAllergens} from './OfferAllergens';
 import {ProductReportButton} from '../support/ProductReportButton';
 import {
  formatMoney,measurementBase,measurementInput,measurementUnit,reviewedMeasurement,
- type PublicComplement,type StorePolicyRevisions,type MeasureUnit,type MeasuredQuantity,type PublishedStore,type VariableOffer,type productClient,
+ type PublicDiscountQuote,type PublicComplement,type StorePolicyRevisions,type MeasureUnit,type MeasuredQuantity,type PublishedStore,type VariableOffer,type productClient,
 } from '@bthwani/api-client';
 import {Banner,Body,Button,Field,Row,Stack} from '@bthwani/ui/components';
 import {uuid} from 'expo';
@@ -19,11 +20,11 @@ type Reader=ReturnType<typeof productClient>;
 
 // Measured requests use their own reviewed pickup. They never enter a cart
 // whose quantities describe discrete items.
-export function MeasuredOffers({policies,api,store,scope,initialCode,initialItem,busy,canCheckout,signedIn,onSubmit,onRecover,renderOfferAlert,renderInquiry,onComplement}:{
- scope?:string;
+export function MeasuredOffers({discountRevision=0,policies,api,store,scope,initialCode,initialItem,busy,canCheckout,signedIn,onSubmit,onRecover,renderOfferAlert,renderInquiry,onComplement}:{
+ scope?:string;discountRevision?:number;
  renderInquiry?:(id:number,title:string)=>ReactNode;onComplement?:(value:PublicComplement)=>void;policies:ReturnType<typeof useStorePolicyReview>;api:Reader;store:PublishedStore;initialCode?:string;initialItem?:number;renderOfferAlert?:(itemId:number)=>ReactNode;busy:boolean;canCheckout:boolean;signedIn:boolean;
- onSubmit:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions,preparationNote?:{text:string;identityVersion:string})=>boolean;
- onRecover:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions,preparationNote?:{text:string;identityVersion:string})=>void;
+ onSubmit:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions,preparationNote?:{text:string;identityVersion:string},discount?:AutomaticDiscountReview,finalSubtotalMinor?:number)=>boolean;
+ onRecover:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions,preparationNote?:{text:string;identityVersion:string},discount?:AutomaticDiscountReview,finalSubtotalMinor?:number)=>void;
 }){
  const [open,setOpen]=useState(!!initialCode||!!initialItem);
  const [rows,setRows]=useState<VariableOffer[]>();
@@ -35,7 +36,7 @@ export function MeasuredOffers({policies,api,store,scope,initialCode,initialItem
  const [unit,setUnit]=useState<MeasureUnit>('standard');
  const [raw,setRaw]=useState('1');
  const [pickup,setPickup]=useState<MeasuredPickup>();
- const [submitted,setSubmitted]=useState<{requestId:string;offer:VariableOffer;measurement:MeasuredQuantity;pickup:MeasuredPickup;policies:StorePolicyRevisions;note?:{text:string;identityVersion:string}}> ();
+ const [submitted,setSubmitted]=useState<{requestId:string;offer:VariableOffer;measurement:MeasuredQuantity;pickup:MeasuredPickup;policies:StorePolicyRevisions;note?:{text:string;identityVersion:string};discount?:AutomaticDiscountReview;finalSubtotalMinor?:number;quote?:PublicDiscountQuote}> ();
  const [noteDraft,setNoteDraft]=useState<{owner:string;values:Record<number,{text:string;identityVersion:string}>}>();
  const noteOwner=scope?`${scope}:${store.id}`:undefined;
  useEffect(()=>{setNoteDraft(current=>current?.owner===noteOwner?current:undefined);setSubmitted(undefined)},[noteOwner]);
@@ -77,7 +78,7 @@ export function MeasuredOffers({policies,api,store,scope,initialCode,initialItem
    return {owner:noteOwner,values};
   });
  }
- const paymentKey=offer?store.id+':'+offer.currency:null;
+ const paymentKey=offer?`${store.id}:${offer.currency}`:null;
  // biome-ignore lint/correctness/useExhaustiveDependencies: paymentRetry explicitly repeats a failed read.
  useEffect(()=>{
   if(!paymentKey||!offer)return;
@@ -95,9 +96,10 @@ export function MeasuredOffers({policies,api,store,scope,initialCode,initialItem
  const amount=measurementBase(raw,unit);
  const measurement=offer&&amount!==null&&pickupCurrent?
   reviewedMeasurement(offer,amount,branchId):null;
+ const autoDiscount=usePublicDiscount(api,store.id,measurement?.amountMinor??null,measurement?.currency,!!measurement,scope,discountRevision);
  const base=offer?measurementUnit(offer.kind):'';
  const standard=offer?.kind==='mass'?'كغ':offer?.kind==='volume'?'لتر':'متر';
- const canSubmit=!!measurement&&!!offer&&offer.orderingHoursOpen!==false&&store.pickupEnabled&&acceptsOrders(store)&&signedIn&&!!scope&&canCheckout&&!busy&&paymentState==='wallet'&&policies.ready&&!noteBlocked;
+ const canSubmit=!!measurement&&!!offer&&offer.orderingHoursOpen!==false&&store.pickupEnabled&&acceptsOrders(store)&&signedIn&&!!scope&&canCheckout&&!busy&&paymentState==='wallet'&&policies.ready&&!noteBlocked&&autoDiscount.ready;
  async function more(){
   const last=rows?.at(-1);
   if(reading.current||!last)return;
@@ -123,10 +125,10 @@ export function MeasuredOffers({policies,api,store,scope,initialCode,initialItem
   setRaw(measurementInput(amount,next));setUnit(next);
  }
  function submit(){
-  if(submitted){if(!busy&&canCheckout&&acceptsOrders(store))onSubmit(submitted.offer,submitted.measurement,submitted.pickup,submitted.requestId,submitted.policies,submitted.note);return}
+  if(submitted){if(!busy&&canCheckout&&acceptsOrders(store))onSubmit(submitted.offer,submitted.measurement,submitted.pickup,submitted.requestId,submitted.policies,submitted.note,submitted.discount,submitted.finalSubtotalMinor);return}
   if(!canSubmit||!offer||!measurement||!pickup||!policies.revisions)return;
-  const intent={requestId:uuid.v4(),offer,measurement,pickup,policies:policies.revisions,note:note?.text.trim()?{...note,text:note.text.trim()}:undefined};
-  if(onSubmit(offer,measurement,pickup,intent.requestId,intent.policies,intent.note))setSubmitted(intent);
+  const intent={requestId:uuid.v4(),offer,measurement,pickup,policies:policies.revisions,note:note?.text.trim()?{...note,text:note.text.trim()}:undefined,discount:autoDiscount.quote?discountReview(autoDiscount.quote):undefined,finalSubtotalMinor:autoDiscount.quote?.finalSubtotalMinor,quote:autoDiscount.quote};
+  if(onSubmit(offer,measurement,pickup,intent.requestId,intent.policies,intent.note,intent.discount,intent.finalSubtotalMinor))setSubmitted(intent);
  }
  return <Stack gap="sm" testID="measured-offers">
   <Button variant="secondary" expanded={open} disabled={busy||!!submitted} onPress={()=>setOpen(v=>!v)}>المنتجات بالقياس المتغير</Button>
@@ -158,8 +160,8 @@ export function MeasuredOffers({policies,api,store,scope,initialCode,initialItem
       variant={branchId===location.branchId&&pickupCurrent?'tonal':'secondary'} disabled={busy||!!submitted}
       onPress={()=>setPickup({type:'branch',location})}>{location.name}</Button>)}
     </Row>
-    {pickup?<Body>{pickup.type==='central'?pickup.name+' · '+pickup.city+' — '+pickup.address:
-     pickup.location.name+' · '+pickup.location.cityName+' — '+pickup.location.serviceAreaName+' · '+pickup.location.address}</Body>:null}
+    {pickup?<Body>{pickup.type==='central'?`${pickup.name} · ${pickup.city} — ${pickup.address}`:
+     `${pickup.location.name} · ${pickup.location.cityName} — ${pickup.location.serviceAreaName} · ${pickup.location.address}`}</Body>:null}
     {pickup&&!pickupCurrent&&!submitted?<Body role="alert" color="warning">تغيّر موقع الاستلام. اختر موقعًا متاحًا لمراجعة عنوانه قبل التأكيد.</Body>:null}
     <Row gap="sm">
      <Button selected={unit==='base'} variant={unit==='base'?'tonal':'secondary'} disabled={busy||!!submitted||amount===null} onPress={()=>changeUnit('base')}>{base}</Button>
@@ -171,7 +173,7 @@ export function MeasuredOffers({policies,api,store,scope,initialCode,initialItem
     </Stack>:null}
     {offer.orderingHours?<OfferHoursNotice hours={offer.orderingHours}/>:null}
     {offer.purchaseLimit!==undefined?<Body color="muted">حد الشراء لكل طلب · {offer.purchaseLimit} {offer.baseUnit}</Body>:null}
-    <Field label={'المقدار المطلوب ('+(unit==='base'?base:standard)+')'} value={raw} onChangeText={setRaw}
+    <Field label={`المقدار المطلوب (${unit==='base'?base:standard})`} value={raw} onChangeText={setRaw}
      keyboardType={unit==='base'?'numeric':'decimal-pad'} disabled={busy||!!submitted}/>
     {signedIn&&noteOwner&&offer.preparationNoteAllowed?<Field label="ملاحظة تحضير اختيارية لهذا الصنف" value={note?.text??''}
      maxLength={600} disabled={busy||!!submitted} onChangeText={changeNote}/>:null}
@@ -183,7 +185,8 @@ export function MeasuredOffers({policies,api,store,scope,initialCode,initialItem
     {amount!==null&&offer.purchaseLimit!==undefined&&amount>offer.purchaseLimit?<Body role="alert" color="warning">المقدار يتجاوز حد الشراء لكل طلب.</Body>:null}
     {measurement?<Stack gap="xs">
      <Body>{measurement.requestedBase} {measurement.baseUnit}</Body>
-     <Body emphasis="strong">إجمالي الطلب {formatMoney(measurement.amountMinor,measurement.currency)}</Body>
+     <Body emphasis="strong">إجمالي الطلب {formatMoney(submitted?.finalSubtotalMinor??autoDiscount.quote?.finalSubtotalMinor??measurement.amountMinor,measurement.currency)}</Body>
+     <PublicDiscountNotice review={submitted?{...autoDiscount,quote:submitted.quote,ready:true,failed:false}:autoDiscount} currency={measurement.currency}/>
     </Stack>:pickupCurrent?<Body role="alert" color="warning">أدخل مقدارًا متاحًا بسعر دقيق قابل للدفع بالوحدة النقدية الصغرى.</Body>:
      !pickup?<Body role="status" color="warning">اختر موقع استلام متاحًا.</Body>:null}
     {!signedIn?<Body color="muted">سجّل الدخول لتأكيد طلب القياس.</Body>:null}
@@ -198,7 +201,7 @@ export function MeasuredOffers({policies,api,store,scope,initialCode,initialItem
     <Button variant="primary" disabled={submitted?busy||!canCheckout||!acceptsOrders(store):!canSubmit} onPress={submit}>
      {submitted?'متابعة المحاولة نفسها':policies.revisions&&Object.values(policies.revisions).some(Boolean)?'تأكيد طلب القياس وفق الشروط المعروضة':'تأكيد طلب القياس والاستلام'}
     </Button>
-    {submitted?<Button variant="secondary" disabled={busy} onPress={()=>onRecover(submitted.offer,submitted.measurement,submitted.pickup,submitted.requestId,submitted.policies,submitted.note)}>عرض محاولات الشراء المحفوظة</Button>:null}
+    {submitted?<Button variant="secondary" disabled={busy} onPress={()=>onRecover(submitted.offer,submitted.measurement,submitted.pickup,submitted.requestId,submitted.policies,submitted.note,submitted.discount,submitted.finalSubtotalMinor)}>عرض محاولات الشراء المحفوظة</Button>:null}
     {!submitted?<Button variant="ghost" disabled={busy} onPress={()=>setSelected(undefined)}>إغلاق المراجعة</Button>:null}
    </Stack>:null}
   </>:null}

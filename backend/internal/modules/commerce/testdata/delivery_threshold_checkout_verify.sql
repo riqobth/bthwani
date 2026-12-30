@@ -82,7 +82,7 @@ BEGIN
  END LOOP;
  -- Coupon is applied before checking the minimum and is rolled back on rejection.
  req:='00000000-0000-4000-8000-000000926040';
- body:=jsonb_build_object('requestId',req,'storeId',926002,'deliveryThresholdReview',review);
+ body:=jsonb_build_object('requestId',req,'storeId',926002,'couponCode','FREE','deliveryThresholdReview',review);
  PERFORM commerce.save_checkout_attempt(customer,req,body);
  result:=commerce.create_order_with_tender(customer,926002,req,ARRAY[926002::bigint],ARRAY[2],
   'delivery',926002,'Address','Recipient','store',NULL,NULL,'FREE','wallet',false);

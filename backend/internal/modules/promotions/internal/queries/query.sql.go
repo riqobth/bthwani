@@ -263,6 +263,23 @@ func (q *Queries) PublicCampaignPage(ctx context.Context, beforeID int64) ([]byt
 	return result, err
 }
 
+const publicDiscountQuote = `-- name: PublicDiscountQuote :one
+SELECT promotions.public_discount_quote($1::bigint,$2::bigint,$3::text)::jsonb AS result
+`
+
+type PublicDiscountQuoteParams struct {
+	StoreID  int64
+	Subtotal int64
+	Currency string
+}
+
+func (q *Queries) PublicDiscountQuote(ctx context.Context, arg PublicDiscountQuoteParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicDiscountQuote, arg.StoreID, arg.Subtotal, arg.Currency)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const publicStoreCampaigns = `-- name: PublicStoreCampaigns :one
 SELECT promotions.public_store_campaigns($1::bigint)::jsonb AS result
 `

@@ -31,7 +31,7 @@ BEGIN
   IF jsonb_typeof(result)<>'object' THEN RAISE EXCEPTION 'Inspect %',result; END IF;
  END LOOP;
  v:=finance.return_evidence_version(finance.return_evidence_snapshot(n,(SELECT min(item_id) FROM commerce.order_items WHERE order_id=n)));
- result:=finance.attest_return_coupon_evidence(op,n,(SELECT min(item_id) FROM commerce.order_items WHERE order_id=n),v,false);
+ result:=finance.attest_return_coupon_evidence(op,n,(SELECT min(item_id) FROM commerce.order_items WHERE order_id=n),v,EXISTS(SELECT FROM promotions.order_redemptions WHERE order_id=n));
  IF result->>'state' IS DISTINCT FROM 'recorded' THEN RAISE EXCEPTION 'Attestation %',result; END IF;
  SELECT min(item_id) INTO item FROM commerce.order_items WHERE order_id=n;
  result:=finance.read_inspected_wallet_refund(op,n,item);

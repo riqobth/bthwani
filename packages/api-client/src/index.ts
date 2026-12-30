@@ -1,3 +1,5 @@
+import {publicDiscountOperations} from './domains/promotions/public-discount';
+export type {PublicDiscount,PublicDiscountQuote} from './domains/promotions/public-discount';
 import {staffInvitationOperations} from './domains/identity/staff-invitations';
 export type {StaffRole,StaffInvitation,StaffPolicy,StaffWorkspace,StaffInviteInput,StaffRevokeInput,StaffClaimInput,StaffClaimPreview,StaffInviteResult,StaffPolicyInput} from './domains/identity/staff-invitations';
 import {lotExpiryOperations} from './domains/inventory/lot-expiry';
@@ -238,6 +240,7 @@ export function productClient(
     ...discoveryCategoryOperations(context),
     ...ordersOperations(context),
     ...promotionsOperations(context),
+    ...publicDiscountOperations(context),
     ...marketingOperations(context),
     ...messageOperations(context),
     ...inquiryOperations(context),

@@ -1,0 +1,33 @@
+import type {components} from '../../generated/api.generated';
+import type {ClientContext} from '../../client-context';
+import {ServiceError} from '../../service-error';
+import {storeId} from '../../validation/primitives';
+
+export type PublicDiscount=components['schemas']['PublicDiscount'];
+export type PublicDiscountQuote={discount:PublicDiscount|null;finalSubtotalMinor:number};
+
+export function parsePublicDiscountQuote(value:unknown,subtotal:number):PublicDiscountQuote {
+ if(typeof value!=='object'||value===null||!('discount' in value)||!('finalSubtotalMinor' in value))throw new ServiceError(503);
+ const {discount,finalSubtotalMinor}=value;
+ if(typeof finalSubtotalMinor!=='number'||!Number.isSafeInteger(finalSubtotalMinor)||finalSubtotalMinor<0||finalSubtotalMinor>subtotal)throw new ServiceError(503);
+ if(discount===null){if(finalSubtotalMinor!==subtotal)throw new ServiceError(503);return {discount,finalSubtotalMinor}}
+ if(typeof discount!=='object'||!discount||!('campaignId' in discount)||!storeId(discount.campaignId)||
+  !('code' in discount)||typeof discount.code!=='string'||!/^[A-Z0-9_-]{3,32}$/.test(discount.code)||
+  !('title' in discount)||typeof discount.title!=='string'||!discount.title.length||discount.title.length>80||
+  !('fundingSource' in discount)||discount.fundingSource!=='merchant'||
+  !('discountMinor' in discount)||typeof discount.discountMinor!=='number'||discount.discountMinor<=0||
+  discount.discountMinor!==subtotal-finalSubtotalMinor||
+  !('finalSubtotalMinor' in discount)||discount.finalSubtotalMinor!==finalSubtotalMinor)throw new ServiceError(503);
+ return {discount:discount as PublicDiscount,finalSubtotalMinor};
+}
+
+export function publicDiscountOperations({api,bounded}:ClientContext){
+ return {
+  publicStoreDiscountQuote:(id:number,subtotalMinor:number,currency:string)=>bounded(async signal=>{
+   if(!storeId(id)||!Number.isSafeInteger(subtotalMinor)||subtotalMinor<0||!/^[A-Z]{3}$/.test(currency))throw new ServiceError(400);
+   const r=await api.POST('/public/stores/{id}/discount-quote',{signal,params:{path:{id}},body:{subtotalMinor,currency}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parsePublicDiscountQuote(r.data,subtotalMinor);
+  }),
+ };
+}

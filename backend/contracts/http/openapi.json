@@ -988,185 +988,185 @@
       }
     },
     "/operator/store-review-photos/{id}/image/{kind}": {
-        "get": {
-          "operationId": "GetOperatorStoreReviewPhotoImage",
-          "responses": {
-            "200": {
-              "description": "Authorized result",
-              "headers": {
-                "Cache-Control": {
-                  "schema": {
-                    "type": "string",
-                    "enum": [
-                      "no-store"
-                    ]
-                  }
-                }
-              },
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/CatalogImage"
-                  }
+      "get": {
+        "operationId": "GetOperatorStoreReviewPhotoImage",
+        "responses": {
+          "200": {
+            "description": "Authorized result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
                 }
               }
             },
-            "400": {
-              "description": "Invalid input",
-              "headers": {
-                "Cache-Control": {
-                  "schema": {
-                    "type": "string",
-                    "enum": [
-                      "no-store"
-                    ]
-                  }
-                }
-              },
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "401": {
-              "description": "Authentication required",
-              "headers": {
-                "Cache-Control": {
-                  "schema": {
-                    "type": "string",
-                    "enum": [
-                      "no-store"
-                    ]
-                  }
-                }
-              },
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "403": {
-              "description": "Forbidden",
-              "headers": {
-                "Cache-Control": {
-                  "schema": {
-                    "type": "string",
-                    "enum": [
-                      "no-store"
-                    ]
-                  }
-                }
-              },
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "404": {
-              "description": "Unavailable",
-              "headers": {
-                "Cache-Control": {
-                  "schema": {
-                    "type": "string",
-                    "enum": [
-                      "no-store"
-                    ]
-                  }
-                }
-              },
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "409": {
-              "description": "Revision conflict",
-              "headers": {
-                "Cache-Control": {
-                  "schema": {
-                    "type": "string",
-                    "enum": [
-                      "no-store"
-                    ]
-                  }
-                }
-              },
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "503": {
-              "description": "Service unavailable",
-              "headers": {
-                "Cache-Control": {
-                  "schema": {
-                    "type": "string",
-                    "enum": [
-                      "no-store"
-                    ]
-                  }
-                }
-              },
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogImage"
                 }
               }
             }
           },
-          "parameters": [
-            {
-              "name": "id",
-              "in": "path",
-              "required": true,
-              "schema": {
-                "type": "integer",
-                "format": "int64",
-                "minimum": 1
+          "400": {
+            "description": "Invalid input",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
               }
             },
-            {
-              "name": "kind",
-              "in": "path",
-              "required": true,
-              "schema": {
-                "type": "string",
-                "enum": [
-                  "candidate",
-                  "published"
-                ]
-              }
-            },
-            {
-              "name": "revision",
-              "in": "query",
-              "required": true,
-              "schema": {
-                "type": "string",
-                "pattern": "^[1-9][0-9]{0,18}$"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
               }
             }
-          ]
-        }
-      },
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision conflict",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "candidate",
+                "published"
+              ]
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ]
+      }
+    },
     "/operator/store-review-photos": {
       "get": {
         "operationId": "ListOperatorStoreReviewPhotos",
@@ -1487,1088 +1487,1088 @@
       }
     },
     "/promotions/loyalty/my-accounts": {
-        "get": {
-          "operationId": "ReadMyLoyaltyAccounts",
-          "parameters": [
-            {
-              "name": "beforeId",
-              "in": "query",
-              "required": false,
-              "schema": {
-                "type": "integer",
-                "format": "int64",
-                "minimum": 1,
-                "maximum": 9007199254740991
+      "get": {
+        "operationId": "ReadMyLoyaltyAccounts",
+        "parameters": [
+          {
+            "name": "beforeId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current Customer loyalty balances",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoyaltyAccountPage"
+                }
               }
             }
-          ],
-          "responses": {
-            "200": {
-              "description": "Current Customer loyalty balances",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/LoyaltyAccountPage"
-                  }
+          },
+          "400": {
+            "description": "Invalid cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "400": {
-              "description": "Invalid cursor",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "401": {
-              "description": "Unauthorized",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "403": {
-              "description": "Forbidden",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "503": {
-              "description": "Service unavailable",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          }
+        }
+      }
+    },
+    "/promotions/loyalty/reviews": {
+      "get": {
+        "operationId": "ReadLoyaltyReviewPage",
+        "parameters": [
+          {
+            "name": "beforeOrderId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Unresolved loyalty reviews",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoyaltyReviewPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/operator/support/cases/{id}/store-access/request": {
+      "post": {
+        "operationId": "RequestStoreSupportAccess",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized Store support access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreSupportRequestReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stores/{id}/support-access/{grantId}/reads": {
+      "get": {
+        "operationId": "StoreSupportReadHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "grantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "beforeId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized Store support access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreSupportHistory"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stores/{id}/support-access": {
+      "get": {
+        "operationId": "ListStoreSupportAccess",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "beforeRequest",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "beforeGrant",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized Store support access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreSupportAccessPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
           }
         }
       },
-      "/promotions/loyalty/reviews": {
-        "get": {
-          "operationId": "ReadLoyaltyReviewPage",
-          "parameters": [
-            {
-              "name": "beforeOrderId",
-              "in": "query",
-              "required": false,
-              "schema": {
-                "type": "integer",
-                "format": "int64",
-                "minimum": 1,
-                "maximum": 9007199254740991
-              }
-            }
-          ],
-          "responses": {
-            "200": {
-              "description": "Unresolved loyalty reviews",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/LoyaltyReviewPage"
-                  }
-                }
-              }
-            },
-            "400": {
-              "description": "Invalid cursor",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "401": {
-              "description": "Unauthorized",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "403": {
-              "description": "Forbidden",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "503": {
-              "description": "Service unavailable",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
+      "post": {
+        "operationId": "GrantStoreSupportAccess",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
             }
           }
-        }
-      },
-      "/operator/support/cases/{id}/store-access/request": {
-        "post": {
-          "operationId": "RequestStoreSupportAccess",
-          "parameters": [
-            {
-              "name": "id",
-              "in": "path",
-              "required": true,
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
               "schema": {
-                "type": "integer",
-                "format": "int64",
-                "minimum": 1,
-                "maximum": 9007199254740991
-              }
-            }
-          ],
-          "responses": {
-            "200": {
-              "description": "Authorized Store support access",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/StoreSupportRequestReceipt"
-                  }
-                }
-              }
-            },
-            "400": {
-              "description": "Invalid request",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "401": {
-              "description": "Unauthorized",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "403": {
-              "description": "Forbidden",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "404": {
-              "description": "Not found",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "503": {
-              "description": "Service unavailable",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "/stores/{id}/support-access/{grantId}/reads": {
-        "get": {
-          "operationId": "StoreSupportReadHistory",
-          "parameters": [
-            {
-              "name": "id",
-              "in": "path",
-              "required": true,
-              "schema": {
-                "type": "integer",
-                "format": "int64",
-                "minimum": 1,
-                "maximum": 9007199254740991
-              }
-            },
-            {
-              "name": "grantId",
-              "in": "path",
-              "required": true,
-              "schema": {
-                "type": "integer",
-                "format": "int64",
-                "minimum": 1,
-                "maximum": 9007199254740991
-              }
-            },
-            {
-              "name": "beforeId",
-              "in": "query",
-              "required": false,
-              "schema": {
-                "type": "integer",
-                "format": "int64",
-                "minimum": 1,
-                "maximum": 9007199254740991
-              }
-            }
-          ],
-          "responses": {
-            "200": {
-              "description": "Authorized Store support access",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/StoreSupportHistory"
-                  }
-                }
-              }
-            },
-            "400": {
-              "description": "Invalid request",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "401": {
-              "description": "Unauthorized",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "403": {
-              "description": "Forbidden",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "404": {
-              "description": "Not found",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "503": {
-              "description": "Service unavailable",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "/stores/{id}/support-access": {
-        "get": {
-          "operationId": "ListStoreSupportAccess",
-          "parameters": [
-            {
-              "name": "id",
-              "in": "path",
-              "required": true,
-              "schema": {
-                "type": "integer",
-                "format": "int64",
-                "minimum": 1,
-                "maximum": 9007199254740991
-              }
-            },
-            {
-              "name": "beforeRequest",
-              "in": "query",
-              "required": false,
-              "schema": {
-                "type": "integer",
-                "format": "int64",
-                "minimum": 1,
-                "maximum": 9007199254740991
-              }
-            },
-            {
-              "name": "beforeGrant",
-              "in": "query",
-              "required": false,
-              "schema": {
-                "type": "integer",
-                "format": "int64",
-                "minimum": 1,
-                "maximum": 9007199254740991
-              }
-            }
-          ],
-          "responses": {
-            "200": {
-              "description": "Authorized Store support access",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/StoreSupportAccessPage"
-                  }
-                }
-              }
-            },
-            "400": {
-              "description": "Invalid request",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "401": {
-              "description": "Unauthorized",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "403": {
-              "description": "Forbidden",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "404": {
-              "description": "Not found",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "409": {
-              "description": "Conflict",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "503": {
-              "description": "Service unavailable",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
+                "$ref": "#/components/schemas/GrantStoreSupportInput"
               }
             }
           }
         },
-        "post": {
-          "operationId": "GrantStoreSupportAccess",
-          "parameters": [
-            {
-              "name": "id",
-              "in": "path",
-              "required": true,
-              "schema": {
-                "type": "integer",
-                "format": "int64",
-                "minimum": 1,
-                "maximum": 9007199254740991
-              }
-            }
-          ],
-          "requestBody": {
-            "required": true,
+        "responses": {
+          "200": {
+            "description": "Authorized Store support access",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GrantStoreSupportInput"
+                  "$ref": "#/components/schemas/StoreSupportGrant"
                 }
               }
             }
           },
-          "responses": {
-            "200": {
-              "description": "Authorized Store support access",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/StoreSupportGrant"
-                  }
-                }
-              }
-            },
-            "400": {
-              "description": "Invalid request",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "401": {
-              "description": "Unauthorized",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "403": {
-              "description": "Forbidden",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "404": {
-              "description": "Not found",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "409": {
-              "description": "Conflict",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "503": {
-              "description": "Service unavailable",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "/stores/{id}/support-access/{grantId}/revoke": {
-        "post": {
-          "operationId": "RevokeStoreSupportAccess",
-          "parameters": [
-            {
-              "name": "id",
-              "in": "path",
-              "required": true,
-              "schema": {
-                "type": "integer",
-                "format": "int64",
-                "minimum": 1,
-                "maximum": 9007199254740991
-              }
-            },
-            {
-              "name": "grantId",
-              "in": "path",
-              "required": true,
-              "schema": {
-                "type": "integer",
-                "format": "int64",
-                "minimum": 1,
-                "maximum": 9007199254740991
-              }
-            }
-          ],
-          "requestBody": {
-            "required": true,
+          "400": {
+            "description": "Invalid request",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RevokeStoreSupportInput"
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
           },
-          "responses": {
-            "200": {
-              "description": "Authorized Store support access",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/StoreSupportGrant"
-                  }
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "400": {
-              "description": "Invalid request",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "401": {
-              "description": "Unauthorized",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "403": {
-              "description": "Forbidden",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "404": {
-              "description": "Not found",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "409": {
-              "description": "Conflict",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "503": {
-              "description": "Service unavailable",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
           }
         }
-      },
-      "/operator/support/cases/{id}/store-access": {
-        "get": {
-          "operationId": "ReadStoreSupportAccess",
-          "parameters": [
-            {
-              "name": "id",
-              "in": "path",
-              "required": true,
+      }
+    },
+    "/stores/{id}/support-access/{grantId}/revoke": {
+      "post": {
+        "operationId": "RevokeStoreSupportAccess",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "grantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
               "schema": {
-                "type": "integer",
-                "format": "int64",
-                "minimum": 1,
-                "maximum": 9007199254740991
-              }
-            }
-          ],
-          "responses": {
-            "200": {
-              "description": "Authorized Store support access",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/StoreSupportProjection"
-                  }
-                }
-              }
-            },
-            "400": {
-              "description": "Invalid request",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "401": {
-              "description": "Unauthorized",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "403": {
-              "description": "Forbidden",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "404": {
-              "description": "Not found",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "409": {
-              "description": "Conflict",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "503": {
-              "description": "Service unavailable",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "/promotions/loyalty/platform-program": {
-        "get": {
-          "operationId": "ReadPlatformLoyaltyProgram",
-          "responses": {
-            "200": {
-              "description": "Current loyalty program revision",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/LoyaltyProgram"
-                  }
-                }
-              }
-            },
-            "400": {
-              "description": "Invalid input",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "401": {
-              "description": "Unauthorized",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "403": {
-              "description": "Forbidden",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "404": {
-              "description": "Program not configured",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "409": {
-              "description": "Revision conflict",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "503": {
-              "description": "Service unavailable",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
+                "$ref": "#/components/schemas/RevokeStoreSupportInput"
               }
             }
           }
         },
-        "put": {
-          "operationId": "WritePlatformLoyaltyProgram",
-          "requestBody": {
-            "required": true,
+        "responses": {
+          "200": {
+            "description": "Authorized Store support access",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LoyaltyProgramUpdate"
+                  "$ref": "#/components/schemas/StoreSupportGrant"
                 }
               }
             }
           },
-          "responses": {
-            "200": {
-              "description": "Current loyalty program revision",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/LoyaltyProgram"
-                  }
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "400": {
-              "description": "Invalid input",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "401": {
-              "description": "Unauthorized",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "403": {
-              "description": "Forbidden",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "404": {
-              "description": "Program not configured",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "409": {
-              "description": "Revision conflict",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "503": {
-              "description": "Service unavailable",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          }
+        }
+      }
+    },
+    "/operator/support/cases/{id}/store-access": {
+      "get": {
+        "operationId": "ReadStoreSupportAccess",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized Store support access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreSupportProjection"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/promotions/loyalty/platform-program": {
+      "get": {
+        "operationId": "ReadPlatformLoyaltyProgram",
+        "responses": {
+          "200": {
+            "description": "Current loyalty program revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoyaltyProgram"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
           }
         }
       },
-      "/stores/{id}/loyalty-program": {
-        "get": {
-          "operationId": "ReadStoreLoyaltyProgram",
-          "parameters": [
-            {
-              "name": "id",
-              "in": "path",
-              "required": true,
+      "put": {
+        "operationId": "WritePlatformLoyaltyProgram",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
               "schema": {
-                "type": "integer",
-                "format": "int64",
-                "minimum": 1,
-                "maximum": 9007199254740991
-              }
-            }
-          ],
-          "responses": {
-            "200": {
-              "description": "Current loyalty program revision",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/LoyaltyProgram"
-                  }
-                }
-              }
-            },
-            "400": {
-              "description": "Invalid input",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "401": {
-              "description": "Unauthorized",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "403": {
-              "description": "Forbidden",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "404": {
-              "description": "Program not configured",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "409": {
-              "description": "Revision conflict",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "503": {
-              "description": "Service unavailable",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
+                "$ref": "#/components/schemas/LoyaltyProgramUpdate"
               }
             }
           }
         },
-        "put": {
-          "operationId": "WriteStoreLoyaltyProgram",
-          "parameters": [
-            {
-              "name": "id",
-              "in": "path",
-              "required": true,
-              "schema": {
-                "type": "integer",
-                "format": "int64",
-                "minimum": 1,
-                "maximum": 9007199254740991
-              }
-            }
-          ],
-          "requestBody": {
-            "required": true,
+        "responses": {
+          "200": {
+            "description": "Current loyalty program revision",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LoyaltyProgramUpdate"
+                  "$ref": "#/components/schemas/LoyaltyProgram"
                 }
               }
             }
           },
-          "responses": {
-            "200": {
-              "description": "Current loyalty program revision",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/LoyaltyProgram"
-                  }
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "400": {
-              "description": "Invalid input",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "401": {
-              "description": "Unauthorized",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "403": {
-              "description": "Forbidden",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "404": {
+            "description": "Program not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "404": {
-              "description": "Program not configured",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "409": {
+            "description": "Revision conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "409": {
-              "description": "Revision conflict",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "503": {
-              "description": "Service unavailable",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          }
+        }
+      }
+    },
+    "/stores/{id}/loyalty-program": {
+      "get": {
+        "operationId": "ReadStoreLoyaltyProgram",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current loyalty program revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoyaltyProgram"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
           }
         }
       },
+      "put": {
+        "operationId": "WriteStoreLoyaltyProgram",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoyaltyProgramUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current loyalty program revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoyaltyProgram"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/identity/staff-invitations/preview": {
       "post": {
         "operationId": "PreviewStaffInvitation",
@@ -30058,6 +30058,55 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/public/stores/{id}/discount-quote": {
+      "post": {
+        "operationId": "QuotePublicStoreDiscount",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicDiscountQuoteInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Discount quote",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicDiscountQuote"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid quote input"
+          },
+          "404": {
+            "description": "Store unavailable"
+          },
+          "503": {
+            "description": "Quote unavailable"
           }
         }
       }
@@ -83743,146 +83792,46 @@
         }
       }
     },
-      "/finance/gift-credits/{id}/invitation": {
-        "post": {
-          "operationId": "IssueGiftCreditInvitation",
-          "description": "Issue or rotate an unclaimed invitation. A replay returns a null token. No funds move.",
-          "parameters": [
-            {
-              "name": "id",
-              "in": "path",
-              "required": true,
-              "schema": {
-                "type": "integer",
-                "format": "int64",
-                "minimum": 1,
-                "maximum": 9007199254740991
-              }
-            }
-          ],
-          "requestBody": {
+    "/finance/gift-credits/{id}/invitation": {
+      "post": {
+        "operationId": "IssueGiftCreditInvitation",
+        "description": "Issue or rotate an unclaimed invitation. A replay returns a null token. No funds move.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
             "required": true,
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "requestId"
-                  ],
-                  "properties": {
-                    "requestId": {
-                      "type": "string",
-                      "format": "uuid"
-                    }
-                  }
-                }
-              }
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
             }
-          },
-          "responses": {
-            "200": {
-              "description": "Result",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "token"
-                    ],
-                    "properties": {
-                      "token": {
-                        "type": "string",
-                        "minLength": 43,
-                        "maxLength": 43,
-                        "pattern": "^[A-Za-z0-9_-]{43}$",
-                        "nullable": true
-                      }
-                    }
-                  }
-                }
-              }
-            },
-            "400": {
-              "description": "Invalid input",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "401": {
-              "description": "Unauthorized",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "403": {
-              "description": "Forbidden",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "404": {
-              "description": "Unavailable",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "409": {
-              "description": "Conflict",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "429": {
-              "description": "Rate limited",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "503": {
-              "description": "Unavailable",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "requestId"
+                ],
+                "properties": {
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid"
                   }
                 }
               }
             }
           }
-        }
-      },
-      "/finance/gift-credit-invitations/claim": {
-        "post": {
-          "operationId": "ClaimGiftCreditInvitation",
-          "description": "Claim a shared invitation as the linked recipient. Funding requires separate payer confirmation.",
-          "requestBody": {
-            "required": true,
+        },
+        "responses": {
+          "200": {
+            "description": "Result",
             "content": {
               "application/json": {
                 "schema": {
@@ -83896,109 +83845,209 @@
                       "type": "string",
                       "minLength": 43,
                       "maxLength": 43,
-                      "pattern": "^[A-Za-z0-9_-]{43}$"
+                      "pattern": "^[A-Za-z0-9_-]{43}$",
+                      "nullable": true
                     }
                   }
                 }
               }
             }
           },
-          "responses": {
-            "200": {
-              "description": "Result",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "giftId"
-                    ],
-                    "properties": {
-                      "giftId": {
-                        "type": "integer",
-                        "format": "int64",
-                        "minimum": 1,
-                        "maximum": 9007199254740991
-                      }
-                    }
-                  }
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "400": {
-              "description": "Invalid input",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "401": {
-              "description": "Unauthorized",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "403": {
-              "description": "Forbidden",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "404": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "404": {
-              "description": "Unavailable",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "409": {
-              "description": "Conflict",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "429": {
-              "description": "Rate limited",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "503": {
-              "description": "Unavailable",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "503": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
           }
         }
-      },
+      }
+    },
+    "/finance/gift-credit-invitations/claim": {
+      "post": {
+        "operationId": "ClaimGiftCreditInvitation",
+        "description": "Claim a shared invitation as the linked recipient. Funding requires separate payer confirmation.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 43,
+                    "maxLength": 43,
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "giftId"
+                  ],
+                  "properties": {
+                    "giftId": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/finance/gift-credits": {
       "get": {
         "operationId": "ReadMyGiftCredits",
@@ -88324,570 +88373,570 @@
           }
         }
       },
-        "GiftCreditPage": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "credits",
-            "nextBeforeId"
-          ],
-          "properties": {
-            "credits": {
-              "type": "array",
-              "maxItems": 100,
-              "items": {
-                "$ref": "#/components/schemas/GiftCredit"
-              }
-            },
-            "nextBeforeId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991,
-              "nullable": true
-            }
-          }
-        },
-        "LoyaltyAccountPage": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "accounts",
-            "nextBeforeId"
-          ],
-          "properties": {
-            "accounts": {
-              "type": "array",
-              "maxItems": 100,
-              "items": {
-                "$ref": "#/components/schemas/LoyaltyAccount"
-              }
-            },
-            "nextBeforeId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991,
-              "nullable": true
-            }
-          }
-        },
-        "LoyaltyReview": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "orderId",
-            "storeId",
-            "currency",
-            "goodsSubtotalMinor",
-            "discountMinor",
-            "candidateRevisionIds",
-            "reasons",
-            "shortfallPoints",
-            "reviewCount"
-          ],
-          "properties": {
-            "orderId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "storeId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "currency": {
-              "type": "string",
-              "pattern": "^[A-Z]{3}$"
-            },
-            "goodsSubtotalMinor": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 0,
-              "maximum": 9007199254740991
-            },
-            "discountMinor": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 0,
-              "maximum": 9007199254740991
-            },
-            "candidateRevisionIds": {
-              "type": "array",
-              "items": {
-                "type": "integer",
-                "format": "int64",
-                "minimum": 1,
-                "maximum": 9007199254740991
-              },
-              "maxItems": 2
-            },
-            "reasons": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "enum": [
-                  "overlap_review",
-                  "currency_review",
-                  "range_review",
-                  "shortfall_review",
-                  "evidence_review"
-                ]
-              },
-              "minItems": 1,
-              "uniqueItems": true
-            },
-            "shortfallPoints": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 0,
-              "maximum": 9007199254740991
-            },
-            "reviewCount": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            }
-          }
-        },
-        "LoyaltyReviewPage": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "items",
-            "nextBeforeOrderId"
-          ],
-          "properties": {
+      "GiftCreditPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "credits",
+          "nextBeforeId"
+        ],
+        "properties": {
+          "credits": {
+            "type": "array",
+            "maxItems": 100,
             "items": {
-              "type": "array",
-              "items": {
-                "$ref": "#/components/schemas/LoyaltyReview"
-              },
-              "maxItems": 100
-            },
-            "nextBeforeOrderId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991,
-              "nullable": true
+              "$ref": "#/components/schemas/GiftCredit"
             }
+          },
+          "nextBeforeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
           }
-        },
-        "StoreSupportHistory": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "reads",
-            "nextId"
-          ],
-          "properties": {
-            "reads": {
-              "type": "array",
-              "maxItems": 100,
-              "items": {
-                "$ref": "#/components/schemas/StoreSupportRead"
-              }
-            },
-            "nextId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991,
-              "nullable": true
+        }
+      },
+      "LoyaltyAccountPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "accounts",
+          "nextBeforeId"
+        ],
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/LoyaltyAccount"
             }
+          },
+          "nextBeforeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
           }
-        },
-        "StoreSupportRead": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "id",
-            "caseId",
-            "supportPersonId",
-            "recordedAt"
-          ],
-          "properties": {
-            "id": {
+        }
+      },
+      "LoyaltyReview": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "orderId",
+          "storeId",
+          "currency",
+          "goodsSubtotalMinor",
+          "discountMinor",
+          "candidateRevisionIds",
+          "reasons",
+          "shortfallPoints",
+          "reviewCount"
+        ],
+        "properties": {
+          "orderId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "goodsSubtotalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "discountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "candidateRevisionIds": {
+            "type": "array",
+            "items": {
               "type": "integer",
               "format": "int64",
               "minimum": 1,
               "maximum": 9007199254740991
             },
-            "caseId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "supportPersonId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "recordedAt": {
-              "type": "string",
-              "format": "date-time"
-            }
-          }
-        },
-        "StoreSupportRequestReceipt": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "caseId",
-            "storeId",
-            "supportPersonId",
-            "requestedAt"
-          ],
-          "properties": {
-            "caseId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "storeId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "supportPersonId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "requestedAt": {
-              "type": "string",
-              "format": "date-time"
-            }
-          }
-        },
-        "StoreSupportRequest": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "requestId",
-            "caseId",
-            "orderId",
-            "supportPersonId",
-            "requestedAt"
-          ],
-          "properties": {
-            "requestId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "caseId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "orderId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "supportPersonId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "requestedAt": {
-              "type": "string",
-              "format": "date-time"
-            }
-          }
-        },
-        "StoreSupportGrant": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "id",
-            "caseId",
-            "supportPersonId",
-            "ttlSeconds",
-            "reason",
-            "expiresAt",
-            "revokedAt",
-            "revision",
-            "state",
-            "createdAt"
-          ],
-          "properties": {
-            "id": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "caseId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "supportPersonId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "ttlSeconds": {
-              "type": "integer",
-              "minimum": 60,
-              "maximum": 14400
-            },
-            "reason": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 240
-            },
-            "expiresAt": {
-              "type": "string",
-              "format": "date-time"
-            },
-            "revokedAt": {
-              "type": "string",
-              "format": "date-time",
-              "nullable": true
-            },
-            "revision": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "state": {
+            "maxItems": 2
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
               "type": "string",
               "enum": [
-                "active",
-                "expired",
-                "revoked"
+                "overlap_review",
+                "currency_review",
+                "range_review",
+                "shortfall_review",
+                "evidence_review"
               ]
             },
-            "createdAt": {
-              "type": "string",
-              "format": "date-time"
-            }
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "shortfallPoints": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "reviewCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
           }
-        },
-        "StoreSupportCase": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "caseId",
-            "orderId"
-          ],
-          "properties": {
-            "caseId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "orderId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            }
-          }
-        },
-        "StoreSupportAccessPage": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "requests",
-            "grants",
-            "nextRequestId",
-            "nextGrantId"
-          ],
-          "properties": {
-            "grants": {
-              "type": "array",
-              "maxItems": 100,
-              "items": {
-                "$ref": "#/components/schemas/StoreSupportGrant"
-              }
-            },
-            "nextGrantId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991,
-              "nullable": true
-            },
-            "requests": {
-              "type": "array",
-              "maxItems": 100,
-              "items": {
-                "$ref": "#/components/schemas/StoreSupportRequest"
-              }
-            },
-            "nextRequestId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991,
-              "nullable": true
-            }
-          }
-        },
-        "GrantStoreSupportInput": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "caseId",
-            "supportPersonId",
-            "requestId",
-            "ttlSeconds",
-            "reason"
-          ],
-          "properties": {
-            "caseId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "supportPersonId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "requestId": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "ttlSeconds": {
-              "type": "integer",
-              "minimum": 60,
-              "maximum": 14400
-            },
-            "reason": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 240
-            }
-          }
-        },
-        "RevokeStoreSupportInput": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "requestId",
-            "expectedRevision",
-            "reason"
-          ],
-          "properties": {
-            "requestId": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "expectedRevision": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "reason": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 240
-            }
-          }
-        },
-        "StoreSupportItem": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "id",
-            "name",
-            "quantity",
-            "unit"
-          ],
-          "properties": {
-            "name": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 120
-            },
-            "quantity": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "id": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "unit": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 40
-            }
-          }
-        },
-        "StoreSupportProjection": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "caseId",
-            "orderId",
-            "storeId",
-            "status",
-            "items",
-            "expiresAt"
-          ],
-          "properties": {
-            "caseId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "orderId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "storeId": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "status": {
-              "type": "string"
-            },
+        }
+      },
+      "LoyaltyReviewPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "nextBeforeOrderId"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
             "items": {
-              "type": "array",
-              "items": {
-                "$ref": "#/components/schemas/StoreSupportItem"
-              }
+              "$ref": "#/components/schemas/LoyaltyReview"
             },
-            "expiresAt": {
-              "type": "string",
-              "format": "date-time"
-            }
+            "maxItems": 100
+          },
+          "nextBeforeOrderId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
           }
-        },
+        }
+      },
+      "StoreSupportHistory": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reads",
+          "nextId"
+        ],
+        "properties": {
+          "reads": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/StoreSupportRead"
+            }
+          },
+          "nextId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
+          }
+        }
+      },
+      "StoreSupportRead": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "caseId",
+          "supportPersonId",
+          "recordedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "caseId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "supportPersonId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "StoreSupportRequestReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "caseId",
+          "storeId",
+          "supportPersonId",
+          "requestedAt"
+        ],
+        "properties": {
+          "caseId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "supportPersonId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "StoreSupportRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "caseId",
+          "orderId",
+          "supportPersonId",
+          "requestedAt"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "caseId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "orderId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "supportPersonId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "StoreSupportGrant": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "caseId",
+          "supportPersonId",
+          "ttlSeconds",
+          "reason",
+          "expiresAt",
+          "revokedAt",
+          "revision",
+          "state",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "caseId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "supportPersonId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "ttlSeconds": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 14400
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "active",
+              "expired",
+              "revoked"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "StoreSupportCase": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "caseId",
+          "orderId"
+        ],
+        "properties": {
+          "caseId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "orderId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "StoreSupportAccessPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requests",
+          "grants",
+          "nextRequestId",
+          "nextGrantId"
+        ],
+        "properties": {
+          "grants": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/StoreSupportGrant"
+            }
+          },
+          "nextGrantId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
+          },
+          "requests": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/StoreSupportRequest"
+            }
+          },
+          "nextRequestId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
+          }
+        }
+      },
+      "GrantStoreSupportInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "caseId",
+          "supportPersonId",
+          "requestId",
+          "ttlSeconds",
+          "reason"
+        ],
+        "properties": {
+          "caseId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "supportPersonId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ttlSeconds": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 14400
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          }
+        }
+      },
+      "RevokeStoreSupportInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "expectedRevision",
+          "reason"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          }
+        }
+      },
+      "StoreSupportItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "quantity",
+          "unit"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        }
+      },
+      "StoreSupportProjection": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "caseId",
+          "orderId",
+          "storeId",
+          "status",
+          "items",
+          "expiresAt"
+        ],
+        "properties": {
+          "caseId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "orderId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "status": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreSupportItem"
+            }
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "LoyaltyProgramUpdate": {
         "type": "object",
         "additionalProperties": false,
@@ -88902,8 +88951,13 @@
           "eligibleStoreIds"
         ],
         "properties": {
-          "requestId": {"type": "string", "format": "uuid"},
-          "fundingParty": {"$ref": "#/components/schemas/FundingParty"},
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fundingParty": {
+            "$ref": "#/components/schemas/FundingParty"
+          },
           "expectedRevision": {
             "type": "integer",
             "format": "int64",
@@ -88961,7 +89015,10 @@
           "createdAt"
         ],
         "properties": {
-          "requestId": {"type": "string", "format": "uuid"},
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "id": {
             "type": "integer",
             "format": "int64",
@@ -93740,6 +93797,133 @@
           }
         }
       },
+      "AutomaticDiscountReview": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "discountMinor"
+        ],
+        "properties": {
+          "campaignId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "code": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 32,
+            "pattern": "^[A-Z0-9_-]+$"
+          },
+          "discountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "PublicDiscountQuoteInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "subtotalMinor",
+          "currency"
+        ],
+        "properties": {
+          "subtotalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          }
+        }
+      },
+      "PublicDiscount": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "campaignId",
+          "code",
+          "title",
+          "fundingSource",
+          "discountMinor",
+          "finalSubtotalMinor"
+        ],
+        "properties": {
+          "campaignId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "code": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 32,
+            "pattern": "^[A-Z0-9_-]+$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "fundingSource": {
+            "type": "string",
+            "enum": [
+              "merchant"
+            ]
+          },
+          "discountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "finalSubtotalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "nullable": true
+      },
+      "PublicDiscountQuote": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "discount",
+          "finalSubtotalMinor"
+        ],
+        "properties": {
+          "discount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicDiscount"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
+              }
+            ]
+          },
+          "finalSubtotalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
       "CreateOrderInput": {
         "type": "object",
         "additionalProperties": false,
@@ -93811,6 +93995,9 @@
           },
           "pickupSelection": {
             "$ref": "#/components/schemas/PickupSelection"
+          },
+          "automaticDiscountReview": {
+            "$ref": "#/components/schemas/AutomaticDiscountReview"
           },
           "couponCode": {
             "type": "string",
@@ -94497,10 +94684,19 @@
       "DeliveryWindow": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["start", "end"],
+        "required": [
+          "start",
+          "end"
+        ],
         "properties": {
-          "start": {"type": "string", "format": "date-time"},
-          "end": {"type": "string", "format": "date-time"}
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
       },
       "CaptainTask": {
@@ -95642,6 +95838,9 @@
           },
           "pickupSelection": {
             "$ref": "#/components/schemas/PickupSelection"
+          },
+          "automaticDiscountReview": {
+            "$ref": "#/components/schemas/AutomaticDiscountReview"
           },
           "couponCode": {
             "type": "string",
@@ -121751,7 +121950,9 @@
           "recipientVerified": {
             "description": "Legacy Customer input. Omit this field for new requests.",
             "type": "boolean",
-            "enum": [false],
+            "enum": [
+              false
+            ],
             "deprecated": true
           },
           "amountMinor": {

@@ -202,7 +202,7 @@ def main():
             before = snapshot()
             balance = sql("""SELECT coalesce(sum(balance_minor),0) FROM finance.accounts
               WHERE owner_type='customer' AND owner_id=7101 AND account_kind='available';""")
-            if balance != "8900":
+            if balance != "9010":
                 raise AssertionError(f"Unexpected available customer balance: {balance}")
             if before["stores"] != 4 or before["published"] != 3 or before["products"] != 5 or before["orders"] != 3:
                 raise AssertionError(f"Unexpected initial market: {before}")

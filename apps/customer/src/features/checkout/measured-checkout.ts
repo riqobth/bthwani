@@ -9,12 +9,15 @@ export function measuredCheckoutBody(
  requestId: string,
  storePolicyRevisions:StorePolicyRevisions,
  preparationNote?:{text:string;identityVersion:string},
+ automaticDiscountReview?:ReviewedCheckout['automaticDiscountReview'],
+ finalSubtotalMinor?:number,
 ): ReviewedCheckout {
  return {
   storeId,
   requestId,
   storePolicyRevisions,
-  expectedTotalMinor: measurement.amountMinor,
+  expectedTotalMinor: finalSubtotalMinor??measurement.amountMinor,
+  ...(automaticDiscountReview?{automaticDiscountReview}:{}),
   items: [{
    itemId: offer.itemId,
    quantity: 1,

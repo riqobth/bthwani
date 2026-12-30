@@ -86,7 +86,16 @@ func matchesOffers(input httpapi.CreateOrderInput, order httpapi.Order) bool {
 		!reflect.DeepEqual(order.DeliveryDestination.Longitude, input.DeliveryDestination.Longitude)) {
 		return false
 	}
-	if (input.CouponCode == nil) != (order.AppliedCoupon == nil) ||
+	if review := input.AutomaticDiscountReview; review != nil {
+		if review.DiscountMinor == 0 {
+			if order.AppliedCoupon != nil {
+				return false
+			}
+		} else if order.AppliedCoupon == nil || review.Code == nil ||
+			order.AppliedCoupon.Code != *review.Code || order.AppliedCoupon.DiscountMinor != review.DiscountMinor {
+			return false
+		}
+	} else if (input.CouponCode == nil) != (order.AppliedCoupon == nil) ||
 		(input.CouponCode != nil && strings.ToUpper(strings.TrimSpace(*input.CouponCode)) != order.AppliedCoupon.Code) {
 		return false
 	}
@@ -202,6 +211,9 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	var couponCode pgtype.Text
 	if input.CouponCode != nil {
 		couponCode = pgtype.Text{String: strings.ToUpper(strings.TrimSpace(*input.CouponCode)), Valid: true}
+	}
+	if input.AutomaticDiscountReview != nil && input.AutomaticDiscountReview.Code != nil {
+		couponCode = pgtype.Text{String: *input.AutomaticDiscountReview.Code, Valid: true}
 	}
 	tender := "wallet"
 	if input.PaymentMode != nil {

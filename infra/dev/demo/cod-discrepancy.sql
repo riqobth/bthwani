@@ -6,7 +6,7 @@ DECLARE
  category bigint; city bigint; area bigint; purchase bigint; rev bigint; availability bigint;
  amount bigint; shift jsonb; policy jsonb; offer jsonb; receipt jsonb; proof text;
  version uuid:=gen_random_uuid(); wallet_ref uuid:=gen_random_uuid(); transfer_ref uuid:=gen_random_uuid();
- request uuid; n integer; temporary_grant boolean:=false;
+ discount_quote jsonb; request uuid; n integer; temporary_grant boolean:=false;
 BEGIN
  SELECT provider_subject INTO STRICT customer FROM identity.identity_links WHERE person_id=7101;
  SELECT provider_subject INTO STRICT captain FROM identity.identity_links WHERE person_id=7102;
@@ -82,11 +82,14 @@ BEGIN
     SELECT id,store_id,currency,effective,5,gen_random_uuid() FROM finance.store_agreement_versions WHERE id=version;
   END IF;
   policy:=merchants.checkout_delivery_thresholds(shop);
+  SELECT promotions.public_discount_quote(shop,i.price_minor*2,i.currency) INTO STRICT discount_quote FROM catalog.store_items i WHERE i.id=item;
   IF commerce.save_checkout_attempt(customer,request,jsonb_build_object('requestId',request,'storeId',shop,
-   'deliveryThresholdReview',jsonb_build_object('version',policy->'version','platformVersion',policy->'platformVersion')))<>1
+   'deliveryThresholdReview',jsonb_build_object('version',policy->'version','platformVersion',policy->'platformVersion'),
+   'automaticDiscountReview',jsonb_strip_nulls(jsonb_build_object('campaignId',discount_quote#>'{discount,campaignId}',
+    'code',discount_quote#>'{discount,code}','discountMinor',coalesce(discount_quote#>'{discount,discountMinor}','0'::jsonb)))))<>1
   THEN RAISE EXCEPTION 'COD checkout review failed'; END IF;
   purchase:=commerce.create_order_with_pin(customer,shop,request,ARRAY[item],ARRAY[2],'delivery',area,
-   'شارع تجربة النقد','مستلم تجريبي','bthwani',NULL,NULL,NULL,
+   'شارع تجربة النقد','مستلم تجريبي','bthwani',NULL,NULL,discount_quote#>>'{discount,code}',
    CASE WHEN n=0 THEN 'wallet' ELSE 'cash' END,n<>0,NULL,NULL);
   IF purchase<=0 THEN RAISE EXCEPTION 'COD checkout failed %',purchase; END IF;
   PERFORM commerce.close_checkout_attempt(customer,request);

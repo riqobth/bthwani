@@ -5,6 +5,7 @@ DECLARE customer uuid; captain uuid; merchant uuid; operator_subject uuid;
  amount bigint; shift jsonb; policy jsonb;
  elapsed uuid:='00000000-0000-4000-8000-00000000d082';
  started_at timestamptz:=clock_timestamp()-interval '1 hour';
+ discount_quote jsonb;
 BEGIN
  SELECT provider_subject INTO STRICT customer FROM identity.identity_links WHERE person_id=7101;
  SELECT provider_subject INTO STRICT captain FROM identity.identity_links WHERE person_id=7102;
@@ -35,13 +36,16 @@ BEGIN
   IF fulfillment.set_availability(captain,availability,240)<0 THEN RAISE EXCEPTION 'Synthetic Captain unavailable'; END IF;
  END IF;
  policy:=merchants.checkout_delivery_thresholds(shop);
+ SELECT promotions.public_discount_quote(shop,i.price_minor*4,i.currency) INTO STRICT discount_quote FROM catalog.store_items i WHERE i.id=item;
  IF commerce.save_checkout_attempt(customer,'00000000-0000-4000-8000-00000000d080',
    jsonb_build_object('requestId','00000000-0000-4000-8000-00000000d080','storeId',shop,
-    'deliveryThresholdReview',jsonb_build_object('version',policy->'version','platformVersion',policy->'platformVersion')))<>1
+    'deliveryThresholdReview',jsonb_build_object('version',policy->'version','platformVersion',policy->'platformVersion'),
+    'automaticDiscountReview',jsonb_strip_nulls(jsonb_build_object('campaignId',discount_quote#>'{discount,campaignId}',
+     'code',discount_quote#>'{discount,code}','discountMinor',coalesce(discount_quote#>'{discount,discountMinor}','0'::jsonb)))))<>1
  THEN RAISE EXCEPTION 'Synthetic rescheduling checkout review failed'; END IF;
  purchase:=commerce.create_order_with_pin(customer,shop,'00000000-0000-4000-8000-00000000d080',
   ARRAY[item],ARRAY[4],'delivery',area,'شارع إرجاع تجريبي','مستلم تجريبي','bthwani',
-  NULL,NULL,NULL,'wallet',false,NULL,NULL);
+  NULL,NULL,discount_quote#>>'{discount,code}','wallet',false,NULL,NULL);
  IF purchase<=0 THEN RAISE EXCEPTION 'Synthetic rescheduling checkout failed %',purchase; END IF;
  PERFORM commerce.close_checkout_attempt(customer,'00000000-0000-4000-8000-00000000d080');
  SELECT total_minor INTO STRICT amount FROM commerce.orders WHERE id=purchase;

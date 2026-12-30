@@ -42,7 +42,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	var out httpapi.CreateOrderInput
 	fields, ok := httpapi.DecodeStrictObjectFieldsWithOptional(body, 65536,
 		[]string{"requestId", "storeId", "items", "expectedTotalMinor"},
-		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "centralPickup", "couponCode", "paymentMode", "walletMinor", "riskConfirmed", "savedAddressId", "campaignId", "storePolicyRevisions", "draftToken", "deliveryThresholdReview", "gift"})
+		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "centralPickup", "couponCode", "paymentMode", "walletMinor", "riskConfirmed", "savedAddressId", "campaignId", "storePolicyRevisions", "draftToken", "deliveryThresholdReview", "gift", "automaticDiscountReview"})
 	if !ok {
 		return out, nil, nil, false
 	}
@@ -95,6 +95,27 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 			*dest = value
 		}
 		out.StorePolicyRevisions = &revisions
+	}
+	if raw, found := fields["automaticDiscountReview"]; found {
+		values, ok := raw.(map[string]any)
+		discount, valid := httpapi.ParseStrictInt64(values["discountMinor"], 0, 9007199254740991)
+		if !ok || !valid {
+			return out, nil, nil, false
+		}
+		review := httpapi.AutomaticDiscountReview{DiscountMinor: discount}
+		if discount == 0 {
+			if len(values) != 1 {
+				return out, nil, nil, false
+			}
+		} else {
+			id, idOK := httpapi.ParseStrictInt64(values["campaignId"], 1, 9007199254740991)
+			code, codeOK := values["code"].(string)
+			if len(values) != 3 || !idOK || !codeOK || !validCouponCodeSyntax(code) || strings.ToUpper(code) != code {
+				return out, nil, nil, false
+			}
+			review.CampaignId, review.Code = &id, &code
+		}
+		out.AutomaticDiscountReview = &review
 	}
 	if raw, found := fields["campaignId"]; found {
 		id, valid := httpapi.ParseStrictInt64(raw, 1, 9007199254740991)
@@ -235,7 +256,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	if couponRaw, hasCoupon := fields["couponCode"]; hasCoupon {
 		rawCode, okC := couponRaw.(string)
 		norm := strings.ToUpper(strings.TrimSpace(rawCode))
-		if !okC || !validCouponCodeSyntax(norm) {
+		if !okC || !validCouponCodeSyntax(norm) || out.AutomaticDiscountReview != nil {
 			return out, nil, nil, false
 		}
 		out.CouponCode = &norm
@@ -328,6 +349,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	}
 
 	return httpapi.CreateOrderInput{
+		AutomaticDiscountReview: out.AutomaticDiscountReview,
 		Gift:                    out.Gift,
 		DeliveryThresholdReview: out.DeliveryThresholdReview,
 		ExpectedTotalMinor:      out.ExpectedTotalMinor,
