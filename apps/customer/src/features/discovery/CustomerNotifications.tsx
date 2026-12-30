@@ -1,3 +1,5 @@
+import {OrderNotifications} from '@bthwani/ui/order-conversation';
+import {InquiryNotifications} from '@bthwani/ui/store-inquiry';
 import {CustomerStoreOfferNotifications} from './CustomerStoreOfferNotifications';
 import {useEffect,useState} from 'react';
 import {router} from 'expo-router';
@@ -22,7 +24,7 @@ function summary(item:Entry){
  return item.alert.notified?(item.alert.read?'تمت قراءة التنبيه':'عاد العرض للتوفر'):'تنبيه التوفر مفعّل';
 }
 
-export function CustomerOfferAlerts({client,session,scope}:{client:ProductClient;session:Session;scope:string}){
+export function CustomerNotifications({client,session,scope,onOrder}:{client:ProductClient;session:Session;scope:string;onOrder:(id:number)=>void}){
  const [snapshot,setSnapshot]=useState<{scope:string;items:Entry[]}|null>(null);
  const [attempt,setAttempt]=useState(0);
  const [failed,setFailed]=useState(false);
@@ -69,9 +71,13 @@ export function CustomerOfferAlerts({client,session,scope}:{client:ProductClient
   finally{setPending(null)}
  }
  function refresh(){setWriteFailed(false);setAttempt(n=>n+1)}
- return <Stack gap="md" width="100%" maxWidth={620} alignSelf="center">
+ return <Stack gap="md" width="100%" maxWidth={620} alignSelf="center" testID="customer-notification-center">
   <SectionTitle>الإشعارات والتنبيهات</SectionTitle>
-  <CustomerNotificationPreferences client={client} session={session}/>
+  <SectionTitle>متابعة الطلبات</SectionTitle>
+  <OrderNotifications client={client} session={session} onOpen={onOrder} onAttentionOpen={onOrder}/>
+  <InquiryNotifications client={client} session={session} onOpen={storeId=>router.push({
+   pathname:'/store/[id]',params:{id:String(storeId),inquiry:'1',from:'notifications'}
+  })}/>
   <CustomerStoreOfferNotifications client={client} session={session}/>
   <SectionTitle>تنبيهات المنتجات</SectionTitle>
   <Body color="muted">تابع عودة المنتجات للتوفر أو انخفاض أسعارها من تفاصيل العرض.</Body>
@@ -87,6 +93,7 @@ export function CustomerOfferAlerts({client,session,scope}:{client:ProductClient
    <Button variant="ghost" disabled={pending!==null} onPress={()=>void cancel(item)}>{item.kind==='price'?'إزالة تنبيه السعر':'إزالة تنبيه التوفر'}</Button>
   </Stack>)}
   <Button variant="secondary" disabled={pending!==null} onPress={refresh}>تحديث التنبيهات</Button>
-  <Button variant="ghost" onPress={()=>router.push({pathname:'/',params:{orders:'1'}})}>إشعارات الطلبات</Button>
+  <Button variant="ghost" onPress={()=>router.push({pathname:'/',params:{support:'1',from:'more'}})}>إشعارات الدعم</Button>
+  <CustomerNotificationPreferences client={client} session={session}/>
  </Stack>;
 }

@@ -1,4 +1,4 @@
-import {CustomerOfferAlerts} from '../discovery/CustomerOfferAlerts';
+import {CustomerNotifications} from '../discovery/CustomerNotifications';
 import type {
 ActiveServiceArea,
 BasketReminderItem,
@@ -103,7 +103,7 @@ export default function Customer() {
   const pathname = usePathname();
   const routeParts = pathname.split('/').filter(Boolean);
   const routeSegment = routeParts[0];
-  const { order,fromBasket,orders:qOrders,subscriptions:qSubscriptions,cart:qCart,browse,search:qSearch,favorites,account:qAccount,accountSection,conversation,supportOrder,supportRide,warrantyItem,supportStore,supportOffer,support:qSupport,parcels:qParcels,rides:qRides,shopping,from,id,savedLists,basketReminderRestore,token:qToken } = useGlobalSearchParams<{order?:string;fromBasket?:string;orders?:string;subscriptions?:string;cart?:string;browse?:string;search?:string;favorites?:string;account?:string;accountSection?:string;conversation?:string;supportOrder?:string;supportRide?:string;warrantyItem?:string;supportStore?:string;supportOffer?:string;support?:string;parcels?:string;rides?:string;shopping?:string;from?:string;id?:string;savedLists?:string;basketReminderRestore?:string;token?:string}>();
+  const { order,fromBasket,fromNotifications,orders:qOrders,subscriptions:qSubscriptions,cart:qCart,browse,search:qSearch,favorites,account:qAccount,accountSection,conversation,supportOrder,supportRide,warrantyItem,supportStore,supportOffer,support:qSupport,parcels:qParcels,rides:qRides,shopping,from,id,savedLists,basketReminderRestore,token:qToken } = useGlobalSearchParams<{order?:string;fromBasket?:string;fromNotifications?:string;orders?:string;subscriptions?:string;cart?:string;browse?:string;search?:string;favorites?:string;account?:string;accountSection?:string;conversation?:string;supportOrder?:string;supportRide?:string;warrantyItem?:string;supportStore?:string;supportOffer?:string;support?:string;parcels?:string;rides?:string;shopping?:string;from?:string;id?:string;savedLists?:string;basketReminderRestore?:string;token?:string}>();
   const draftOrderToken = routeSegment === 'draft-orders' ? (qToken ?? routeParts[1]) : undefined;
   const orders = qOrders ?? (routeSegment === 'orders' ? '1' : undefined);
   const subscriptions = qSubscriptions ?? (routeSegment === 'subscriptions' ? '1' : undefined);
@@ -127,7 +127,7 @@ export default function Customer() {
   }
   const storeRoute=id!==undefined;
   const onLogout=()=>{clearBasketReminderCommands();setBasketRestore(null);setBrowsingLocation(null);clearCustomerSupportDrafts();draftBook.forget();setOrderFilter("all");setOrderPages(null);};
-  if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout} book={draftBook} fromBasket={fromBasket==='1'}/>;
+  if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout} book={draftBook} fromBasket={fromBasket==='1'} fromNotifications={fromNotifications==='1'}/>;
   if(draftOrderToken!==undefined)return <DraftOrderReview key={String(draftOrderToken)} token={String(draftOrderToken)} onLogout={onLogout}/>;
   if(conversation!==undefined)return <CustomerConversation key={String(conversation)} rawID={conversation} onLogout={onLogout}/>;
   if(supportOffer!==undefined||supportStore!==undefined){
@@ -218,7 +218,7 @@ export default function Customer() {
           })}
           onReceipt={openOrderReceipt} send={send} busy={busy} book={draftBook} scope={reader.scope}
           onReminderOpen={items=>{setBasketRestore({scope:reader.scope??'',items});router.replace({pathname:'/',params:{basketReminderRestore:'1'}})}}/><OrderQualificationPanel key={'qualification:'+reader.scope} client={reader.client} session={reader.session}/></Stack>:null):
-        accountPanel==='offerAlerts'?(reader.scope?<CustomerOfferAlerts key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope}/>:null):
+        accountPanel==='offerAlerts'?(reader.scope?<CustomerNotifications key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope} onOrder={id=>openOrderReceipt(id,false,true)}/>:null):
         account!=='1'?null:!accountPanel?(
           <CustomerAccountLinks onOpen={openAccountDestination} appearanceContent={<AccountAppearanceRow/>}/>
         ):(
