@@ -219,6 +219,51 @@ function CommissionReference({client, session, refresh, onUnauthorized, onForbid
   </Card>;
 }
 
+function SyntheticDeliveryFundingReference({client, session, refresh, onUnauthorized, onForbidden}: Props & {refresh: number}) {
+  const {handle} = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
+  const read = useMemo(() => () => client.readSyntheticDeliveryFunding(session), [client, session]);
+  const result = usePolicyReadback(read, refresh, handle);
+  return <Card title="ميزانية اشتراكات التوصيل التجريبية" extra={<Tag>المالية</Tag>}>
+    <Space orientation="vertical" size="small" style={{width:'100%'}}>
+      <Typography.Text type="secondary">نطاق القاعدة · رعاية رسوم التوصيل ضمن السوق التجريبي المحلي.</Typography.Text>
+      {result.state !== 'ready' ? <ReadState state={result.state}/> : <>
+        <Typography.Text>الميزانية · {formatMoney(result.value.capMinor, result.value.currency)}</Typography.Text>
+        <Typography.Text>المحجوز والمستهلك · {formatMoney(result.value.reservedMinor, result.value.currency)}</Typography.Text>
+        <Typography.Text type="secondary">الإصدار {result.value.revision}</Typography.Text>
+        <OwnerLink to={operatorDestination('ledger', undefined, undefined, undefined, 'synthetic-delivery-funding')}>
+          فتح إدارة ميزانية اشتراكات التوصيل
+        </OwnerLink>
+      </>}
+    </Space>
+  </Card>;
+}
+
+function SyntheticDeliveryPlansReference({client, session, refresh, onUnauthorized, onForbidden}: Props & {refresh: number}) {
+  const {handle} = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
+  const read = useMemo(() => async () => {
+    const [plans, stores] = await Promise.all([
+      client.operatorDeliveryStudyPlans(session), client.deliveryStudyStores(session),
+    ]);
+    return {plans: plans.filter(plan => plan.published), stores};
+  }, [client, session]);
+  const result = usePolicyReadback(read, refresh, handle);
+  return <Card title="خطط اشتراكات التوصيل التجريبية" extra={<Tag>التسويق</Tag>}>
+    <Space orientation="vertical" size="small" style={{width:'100%'}}>
+      <Typography.Text type="secondary">نطاق القاعدة · شروط الخطط المنشورة للمتاجر المحددة محليًا.</Typography.Text>
+      {result.state !== 'ready' ? <ReadState state={result.state}/> : <>
+        {result.value.plans.length ? result.value.plans.map(plan => <Space key={plan.id} orientation="vertical" size="small">
+          <Typography.Text strong>{plan.name} · الإصدار {plan.revision}</Typography.Text>
+          <Typography.Text>{formatMoney(plan.price, plan.currency)} · {plan.deliveries} توصيلات · {plan.days} يومًا</Typography.Text>
+          <Typography.Text type="secondary">الحد الأدنى {formatMoney(plan.minimum, plan.currency)}</Typography.Text>
+          <Typography.Text type="secondary">المتاجر · {plan.storeIds.map(id =>
+            result.value.stores.find(store => store.id === id)?.name ?? `#${id}`).join('، ')}</Typography.Text>
+        </Space>) : <Typography.Text type="secondary">لا توجد خطط منشورة.</Typography.Text>}
+        <OwnerLink to={operatorDestination('delivery-subscriptions')}>فتح إدارة اشتراكات التوصيل</OwnerLink>
+      </>}
+    </Space>
+  </Card>;
+}
+
 function VehicleReference({service, label, client, session, refresh, onUnauthorized, onForbidden}:
   Props & {service: VehicleServicePolicyService; label: string; refresh: number}) {
   const {handle} = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
@@ -292,6 +337,8 @@ export function PolicyCenterPanel(props: Props) {
     <Row gutter={[16, 16]}>
       <Col xs={24} xl={12}><AppearanceReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><CommissionReference {...props} refresh={refresh}/></Col>
+      <Col xs={24} xl={12}><SyntheticDeliveryFundingReference {...props} refresh={refresh}/></Col>
+      <Col xs={24} xl={12}><SyntheticDeliveryPlansReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><ParcelReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><OrderAttentionReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><StoreStaffReference {...props} refresh={refresh}/></Col>
