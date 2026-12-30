@@ -20,7 +20,7 @@ export function CustomerSyntheticPrizeWheel({client,session}:{client:ProductClie
   if(busy||!state||state.result)return;
   const n=generation.current;setBusy(true);setError('');
   try{
-   await client.spinDeliveryStudyWheel(session);
+   await client.spinSyntheticPrizeWheel(session);
    const v=await client.readSyntheticPrizeWheel(session);
    if(n===generation.current)setState(v);
   }catch(e){

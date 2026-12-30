@@ -653,6 +653,44 @@ func (q *Queries) ReadOperatorLoyaltyAccount(ctx context.Context, arg ReadOperat
 	return account, err
 }
 
+const readSyntheticDeliveryPlans = `-- name: ReadSyntheticDeliveryPlans :one
+SELECT promotions.read_synthetic_delivery_plans($1::uuid,$2::boolean)
+`
+
+type ReadSyntheticDeliveryPlansParams struct {
+	Subject      pgtype.UUID
+	OperatorView bool
+}
+
+func (q *Queries) ReadSyntheticDeliveryPlans(ctx context.Context, arg ReadSyntheticDeliveryPlansParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readSyntheticDeliveryPlans, arg.Subject, arg.OperatorView)
+	var read_synthetic_delivery_plans []byte
+	err := row.Scan(&read_synthetic_delivery_plans)
+	return read_synthetic_delivery_plans, err
+}
+
+const readSyntheticDeliveryStores = `-- name: ReadSyntheticDeliveryStores :one
+SELECT promotions.read_synthetic_delivery_stores($1::uuid)
+`
+
+func (q *Queries) ReadSyntheticDeliveryStores(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readSyntheticDeliveryStores, subject)
+	var read_synthetic_delivery_stores []byte
+	err := row.Scan(&read_synthetic_delivery_stores)
+	return read_synthetic_delivery_stores, err
+}
+
+const readSyntheticDeliverySubscription = `-- name: ReadSyntheticDeliverySubscription :one
+SELECT promotions.read_synthetic_delivery_subscription($1::uuid)
+`
+
+func (q *Queries) ReadSyntheticDeliverySubscription(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readSyntheticDeliverySubscription, subject)
+	var read_synthetic_delivery_subscription []byte
+	err := row.Scan(&read_synthetic_delivery_subscription)
+	return read_synthetic_delivery_subscription, err
+}
+
 const releaseCampaignBudget = `-- name: ReleaseCampaignBudget :one
 SELECT promotions.release_campaign_budget(
     $1::uuid,
@@ -977,4 +1015,28 @@ func (q *Queries) WriteLoyaltyProgram(ctx context.Context, arg WriteLoyaltyProgr
 	var program []byte
 	err := row.Scan(&program)
 	return program, err
+}
+
+const writeSyntheticDelivery = `-- name: WriteSyntheticDelivery :one
+SELECT promotions.write_synthetic_delivery($1::uuid,$2::uuid,
+ $3::text,$4::jsonb)
+`
+
+type WriteSyntheticDeliveryParams struct {
+	Subject   pgtype.UUID
+	RequestID pgtype.UUID
+	Kind      string
+	Payload   []byte
+}
+
+func (q *Queries) WriteSyntheticDelivery(ctx context.Context, arg WriteSyntheticDeliveryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, writeSyntheticDelivery,
+		arg.Subject,
+		arg.RequestID,
+		arg.Kind,
+		arg.Payload,
+	)
+	var write_synthetic_delivery []byte
+	err := row.Scan(&write_synthetic_delivery)
+	return write_synthetic_delivery, err
 }

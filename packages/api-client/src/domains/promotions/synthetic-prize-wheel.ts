@@ -23,6 +23,19 @@ export function syntheticPrizeWheelOperations({api,writeHeaders,bounded}:ClientC
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parseSyntheticPrizeWheel(r.data);
   }),
+  spinSyntheticPrizeWheel: (s: Session) => bounded(async signal => {
+   const r = await api.POST('/development/delivery-study/wheel-spin', {
+    signal,
+    headers: writeHeaders(s),
+   });
+   if (!r.response.ok) throw new ServiceError(r.response.status);
+   const data = r.data;
+   if (data?.syntheticOnly !== true || data.commercialActivationPending !== true ||
+    !integer(data.prizeUnits,0,1000000) || !integer(data.remainingBudgetUnits,0,1000000)) {
+    throw new ServiceError(503);
+   }
+   return data;
+  }),
   setOperatorSyntheticPrizeWheelBudget:(s:Session,body:SyntheticPrizeWheelBudgetUpdate)=>bounded(async signal=>{
    if(!isNonNilUuid(body.requestId)||body.requestId!==body.requestId.toLowerCase()||
     !integer(body.expectedRevision,0,2147483646)||!integer(body.budgetPoints,1,1000000))throw new ServiceError(400);

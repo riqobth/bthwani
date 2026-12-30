@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useState} from 'react';
 import {Alert,Button,Card,Checkbox,InputNumber,Select,Space,Statistic,Typography,theme as antTheme} from 'antd';
 import type {DeliveryStudyAction,DeliveryStudyPlan,DeliveryStudyScenarioResult,DeliveryStudyStore,ProductClient,Session} from '@bthwani/api-client';
+import {OperatorWriteScope} from '../../session/OperatorWriteScope';
 import {DeliveryStudyPlans} from './DeliveryStudyPlans';
 
 type Props={client:ProductClient;session:Session};
@@ -95,7 +96,7 @@ function DeliveryScenario({client,session,plan,plans,stores}:Props&{plan:Deliver
    <div><label htmlFor="delivery-subtotal">قيمة الطلب</label>{' '}<InputNumber id="delivery-subtotal" min={0} max={1000000} precision={0} value={subtotal}
     disabled={busy} onChange={v=>{if(typeof v==='number')setSubtotal(v);}}/></div>
    <Space wrap>
-    <Button disabled={disabled} onClick={()=>void act({kind:'use',day,orderId:'order-'+(sub.orders.length+1),storeId:store,subtotal,eligible})}>تجربة توصيل</Button>
+    <Button disabled={disabled} onClick={()=>void act({kind:'use',day,orderId:`order-${sub.orders.length+1}`,storeId:store,subtotal,eligible})}>تجربة توصيل</Button>
     <Button disabled={disabled||!sub.orders.length} onClick={()=>{const last=sub.orders.at(-1);if(last)void act({kind:'use',day,orderId:last,storeId:store,subtotal,eligible});}}>إعادة الطلب الأخير</Button>
     <Button disabled={disabled} onClick={()=>void act({kind:'cancel',day})}>جدولة الإلغاء</Button>
     <Button disabled={busy} onClick={()=>setDay(sub.endsDay)}>الانتقال إلى نهاية المدة</Button>
@@ -110,7 +111,10 @@ function DeliveryScenario({client,session,plan,plans,stores}:Props&{plan:Deliver
  </Space></Card>;
 }
 
-export function DeliverySubscriptionStudy({client,session}:Props){
+export function DeliverySubscriptionStudy(props:Props&{onUnauthorized:()=>void;onForbidden:()=>void}){
+ return <OperatorWriteScope {...props} active>{scope=><DeliverySubscriptionWorkspace {...props} scope={scope}/>}</OperatorWriteScope>;
+}
+function DeliverySubscriptionWorkspace({client,session,scope}:Props&{scope:string}){
  const [plans,setPlans]=useState<DeliveryStudyPlan[]>(),[stores,setStores]=useState<DeliveryStudyStore[]>([]);
  const [selected,setSelected]=useState<string>(),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const load=useCallback(async()=>{
@@ -124,11 +128,11 @@ export function DeliverySubscriptionStudy({client,session}:Props){
   {error?<Alert type="warning" title={error}/>:null}
   {notice?<Alert type="success" title={notice}/>:null}
   {plans?<>
-   <DeliveryStudyPlans client={client} session={session} plans={plans} stores={stores}
+   <DeliveryStudyPlans scope={scope} client={client} session={session} plans={plans} stores={stores}
     onReload={()=>void load().catch(()=>setError('تعذر تحميل الباقات.'))}
     onSaved={saved=>{setPlans(old=>old?.map(p=>p.id===saved.id?saved:p));setNotice('حُفظت شروط الباقة التجريبية.');}}/>
    <Select aria-label="الباقة المراد دراستها" value={selected} options={plans.map(p=>({value:p.id,label:p.name}))} onChange={setSelected}/>
-   {plan?<DeliveryScenario key={plan.id+':'+plan.revision} client={client} session={session} plan={plan} plans={plans} stores={stores}/>:null}
+   {plan?<DeliveryScenario key={`${plan.id}:${plan.revision}`} client={client} session={session} plan={plan} plans={plans} stores={stores}/>:null}
   </>:<Typography.Text>جارٍ تحميل الباقات…</Typography.Text>}
  </Space></section>;
 }

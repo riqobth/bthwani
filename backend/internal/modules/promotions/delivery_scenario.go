@@ -1,5 +1,4 @@
-// Package delivery owns the local, non-financial delivery feasibility study.
-package delivery
+package promotions
 
 import (
 	"regexp"
@@ -78,15 +77,6 @@ func estimate(p httpapi.DeliveryStudyPlan, used int) httpapi.DeliveryStudyEstima
 	return httpapi.DeliveryStudyEstimate{Covered: covered, Savings: covered*p.Fee - p.Price,
 		Margin: p.Price - covered*p.Cost, MaximumCost: p.Deliveries * p.Cost, BreakEven: breakEven,
 		SavingsAtZero: -p.Price, SavingsAtCapacity: p.Deliveries*p.Fee - p.Price}
-}
-
-func offer(p httpapi.DeliveryStudyPlan) httpapi.DeliveryStudyOffer {
-	return httpapi.DeliveryStudyOffer{Id: p.Id, Name: p.Name, Price: p.Price, Deliveries: p.Deliveries,
-		Days: p.Days, Minimum: p.Minimum, StoreIds: slices.Clone(p.StoreIds), Published: p.Published, Revision: p.Revision}
-}
-
-func receipt(s subscription) httpapi.DeliveryStudySubscription {
-	return httpapi.DeliveryStudySubscription{Plan: offer(s.plan), Started: s.started, Ends: s.ends, Cancelled: s.cancelled}
 }
 
 var scenarioEpoch = time.Unix(0, 0).UTC()

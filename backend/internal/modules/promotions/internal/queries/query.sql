@@ -195,3 +195,16 @@ SELECT promotions.spin_synthetic_wheel(sqlc.arg(subject)::uuid,sqlc.arg(roll)::i
 -- name: SetSyntheticPrizeWheelBudget :one
 SELECT promotions.set_synthetic_wheel_budget(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid,
  sqlc.arg(expected)::integer,sqlc.arg(cap)::integer);
+
+-- name: ReadSyntheticDeliveryPlans :one
+SELECT promotions.read_synthetic_delivery_plans(sqlc.arg(subject)::uuid,sqlc.arg(operator_view)::boolean);
+
+-- name: ReadSyntheticDeliveryStores :one
+SELECT promotions.read_synthetic_delivery_stores(sqlc.arg(subject)::uuid);
+
+-- name: ReadSyntheticDeliverySubscription :one
+SELECT promotions.read_synthetic_delivery_subscription(sqlc.arg(subject)::uuid);
+
+-- name: WriteSyntheticDelivery :one
+SELECT promotions.write_synthetic_delivery(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(kind)::text,sqlc.arg(payload)::jsonb);

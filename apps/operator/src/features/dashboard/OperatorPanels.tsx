@@ -28,7 +28,7 @@ const FleetPanel = lazy(() => import("../fleet/FleetPanel").then(module => ({ de
 const LogisticsPanel = lazy(() => import("../logistics/LogisticsPanel").then(module => ({ default: module.LogisticsPanel })));
 const DeveloperAdminPanel = lazy(() => import("../developer/DeveloperAdminPanel").then(module => ({ default: module.DeveloperAdminPanel })));
 const FeatureFeasibilityPanel = lazy(() => import("../feasibility/FeatureFeasibilityPanel").then(module => ({ default: module.FeatureFeasibilityPanel })));
-const DeliverySubscriptionStudy = lazy(() => import("../feasibility/delivery/DeliverySubscriptionStudy").then(module => ({ default: module.DeliverySubscriptionStudy })));
+const DeliverySubscriptionStudy = lazy(() => import("../promotions/delivery/DeliverySubscriptionStudy").then(module => ({ default: module.DeliverySubscriptionStudy })));
 const GlobalShoppingPanel = lazy(() => import("../shopping/GlobalShoppingPanel").then(module => ({ default: module.GlobalShoppingPanel })));
 const MobilityPanel = lazy(() => import("../mobility/MobilityPanel").then(module => ({ default: module.MobilityPanel })));
 const PasswordPanel = lazy(() => import("../auth/PasswordPanel").then(module => ({ default: module.PasswordPanel })));
@@ -168,7 +168,7 @@ export function OperatorPanels({
           {key:"discovery-categories",label:"تصنيفات الصفحة الرئيسية",children:<DiscoveryCategoriesPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"marketing-campaigns",label:"حملات المنصة",children:<MarketingPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"marketing-overview",label:"نظرة عامة على التسويق",children:<MarketingOverview client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized}/>},
-          {key:"delivery-subscriptions",label:"اشتراكات التوصيل",children:<DeliverySubscriptionStudy client={client} session={session}/>},
+          {key:"delivery-subscriptions",label:"اشتراكات التوصيل",children:<DeliverySubscriptionStudy client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"order-monitor",label:"متابعة الطلبات",children:activeKey==="order-monitor"&&(sectionView==="order-conditions"||sectionView==="cancellation-conditions")?
             <Space orientation="vertical" size="middle" style={{width:"100%"}}>
               <Link to={operatorDestination("order-monitor")}>العودة إلى متابعة الطلبات</Link>

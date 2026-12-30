@@ -63128,6 +63128,16 @@
           "503": {
             "description": "Unavailable"
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryStudyCancel"
+              }
+            }
+          }
         }
       }
     },
@@ -72371,67 +72381,6 @@
           },
           "503": {
             "description": "Unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/development/delivery-study/preview-order-fee": {
-      "post": {
-        "operationId": "previewDeliveryStudyOrderFee",
-        "summary": "Preview or consume a local synthetic delivery subscription against an order delivery fee",
-        "tags": [
-          "Development"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DeliveryStudyOrderFeeRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Synthetic delivery fee calculation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DeliveryStudyOrderFeeResult"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthenticated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -115533,7 +115482,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "pattern": "^[a-z][a-z0-9-]{0,31}$"
+            "pattern": "^[1-9][0-9]{0,15}$"
           },
           "name": {
             "type": "string"
@@ -115554,7 +115503,8 @@
           "cost",
           "storeIds",
           "published",
-          "revision"
+          "revision",
+          "currency"
         ],
         "properties": {
           "id": {
@@ -115598,7 +115548,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[a-z][a-z0-9-]{0,31}$"
+              "pattern": "^[1-9][0-9]{0,15}$"
             },
             "minItems": 1,
             "maxItems": 30,
@@ -115611,6 +115561,12 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "YER"
+            ]
           }
         }
       },
@@ -115626,7 +115582,8 @@
           "minimum",
           "storeIds",
           "published",
-          "revision"
+          "revision",
+          "currency"
         ],
         "properties": {
           "id": {
@@ -115660,7 +115617,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[a-z][a-z0-9-]{0,31}$"
+              "pattern": "^[1-9][0-9]{0,15}$"
             },
             "minItems": 1,
             "maxItems": 30,
@@ -115673,6 +115630,12 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "YER"
+            ]
           }
         }
       },
@@ -115680,6 +115643,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "requestId",
           "price",
           "deliveries",
           "days",
@@ -115725,7 +115689,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[a-z][a-z0-9-]{0,31}$"
+              "pattern": "^[1-9][0-9]{0,15}$"
             },
             "minItems": 1,
             "maxItems": 30,
@@ -115738,6 +115702,10 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -115745,6 +115713,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "requestId",
           "planId",
           "revision",
           "consent"
@@ -115761,6 +115730,10 @@
           },
           "consent": {
             "type": "boolean"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -115768,6 +115741,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "id",
           "plan",
           "started",
           "ends",
@@ -115787,6 +115761,10 @@
           },
           "cancelled": {
             "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -118812,87 +118790,6 @@
             "items": {
               "$ref": "#/components/schemas/SmartCollectionItem"
             }
-          }
-        }
-      },
-      "DeliveryStudyOrderFeeRequest": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "storeId",
-          "subtotalMinor",
-          "baseDeliveryFeeMinor"
-        ],
-        "properties": {
-          "storeId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 32
-          },
-          "orderId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 32
-          },
-          "subtotalMinor": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "maximum": 1000000
-          },
-          "baseDeliveryFeeMinor": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "maximum": 100000
-          },
-          "consume": {
-            "type": "boolean"
-          }
-        }
-      },
-      "DeliveryStudyOrderFeeResult": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "covered",
-          "originalFeeMinor",
-          "discountMinor",
-          "netFeeMinor",
-          "remainingDeliveries",
-          "reason",
-          "syntheticOnly",
-          "commercialActivationPending"
-        ],
-        "properties": {
-          "covered": {
-            "type": "boolean"
-          },
-          "originalFeeMinor": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "discountMinor": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "netFeeMinor": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "remainingDeliveries": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "reason": {
-            "type": "string",
-            "nullable": true
-          },
-          "syntheticOnly": {
-            "type": "boolean"
-          },
-          "commercialActivationPending": {
-            "type": "boolean"
           }
         }
       },
@@ -124494,6 +124391,24 @@
             "format": "int32",
             "minimum": 1,
             "maximum": 1000000
+          }
+        }
+      },
+      "DeliveryStudyCancel": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "subscriptionId"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subscriptionId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       }

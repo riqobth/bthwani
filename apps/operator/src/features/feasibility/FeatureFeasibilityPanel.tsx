@@ -3,7 +3,7 @@ import type {ProductClient,Session} from '@bthwani/api-client';
 import {useNavigate} from 'react-router';
 import {Alert,Button,Radio,Space} from 'antd';
 import {grid} from './StudyFields';
-import {WheelStudy} from './prize-wheel/WheelStudy';
+import {WheelStudy} from '../promotions/prize-wheel/WheelStudy';
 import {ClassifiedStudy} from './classified-listings/ClassifiedStudy';
 import {IntelligenceStudy} from './intelligence/IntelligenceStudy';
 

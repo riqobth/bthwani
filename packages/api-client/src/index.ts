@@ -105,7 +105,7 @@ import { productCategoryOperations } from "./domains/catalog/product-categories"
 import { catalogueOperations } from "./domains/catalog/catalogue-operations";
 export { validCatalogueOffer } from "./domains/catalog/catalogue-operations";
 import { checkoutOperations } from "./domains/commerce/checkout";
-import { deliveryStudyOperations } from './domains/feasibility/delivery-study';
+import { deliveryStudyOperations } from './domains/promotions/synthetic-delivery';
 import { contentOperations } from "./domains/content/content";
 import {storePageOperations} from "./domains/content/store-pages";
 import {basketComparisonOperations} from './domains/commerce/basket-comparison';
@@ -359,7 +359,7 @@ export type {CategoryIconAsset,CategoryIconUpload} from './domains/content/contr
 export {storeFulfillment,availableHandover} from './domains/fulfillment/store-fulfillment';
 
 export type {DeliveryStudyPlan,DeliveryStudyOffer,DeliveryStudyStore,DeliveryStudySubscription,DeliveryStudyAction,
- DeliveryStudyScenario,DeliveryStudyScenarioResult} from './domains/feasibility/delivery-study';
+ DeliveryStudyScenario,DeliveryStudyScenarioResult} from './domains/promotions/synthetic-delivery';
 
 export type ProductClient = ReturnType<typeof productClient>;
 

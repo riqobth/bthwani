@@ -8581,23 +8581,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/development/delivery-study/preview-order-fee": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Preview or consume a local synthetic delivery subscription against an order delivery fee */
-        post: operations["previewDeliveryStudyOrderFee"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/development/delivery-study/wheel-spin": {
         parameters: {
             query?: never;
@@ -17364,6 +17347,8 @@ export interface components {
             storeIds: string[];
             published: boolean;
             revision: number;
+            /** @enum {string} */
+            currency: "YER";
         };
         DeliveryStudyOffer: {
             id: string;
@@ -17375,6 +17360,8 @@ export interface components {
             storeIds: string[];
             published: boolean;
             revision: number;
+            /** @enum {string} */
+            currency: "YER";
         };
         DeliveryStudyPlanUpdate: {
             price: number;
@@ -17386,11 +17373,15 @@ export interface components {
             storeIds: string[];
             published: boolean;
             revision: number;
+            /** Format: uuid */
+            requestId: string;
         };
         DeliveryStudySubscribe: {
             planId: string;
             revision: number;
             consent: boolean;
+            /** Format: uuid */
+            requestId: string;
         };
         DeliveryStudySubscription: {
             plan: components["schemas"]["DeliveryStudyOffer"];
@@ -17399,6 +17390,8 @@ export interface components {
             /** Format: date-time */
             ends: string;
             cancelled: boolean;
+            /** Format: uuid */
+            id: string;
         };
         DeliveryStudyAction: {
             /** @enum {string} */
@@ -18168,29 +18161,6 @@ export interface components {
             collectionKey: components["schemas"]["SmartCollectionKey"];
             titleAr: string;
             items: components["schemas"]["SmartCollectionItem"][];
-        };
-        DeliveryStudyOrderFeeRequest: {
-            storeId: string;
-            orderId?: string;
-            /** Format: int32 */
-            subtotalMinor: number;
-            /** Format: int32 */
-            baseDeliveryFeeMinor: number;
-            consume?: boolean;
-        };
-        DeliveryStudyOrderFeeResult: {
-            covered: boolean;
-            /** Format: int32 */
-            originalFeeMinor: number;
-            /** Format: int32 */
-            discountMinor: number;
-            /** Format: int32 */
-            netFeeMinor: number;
-            /** Format: int32 */
-            remainingDeliveries: number;
-            reason: string | null;
-            syntheticOnly: boolean;
-            commercialActivationPending: boolean;
         };
         DeliveryStudyWheelSpinResult: {
             /** Format: int32 */
@@ -19640,6 +19610,12 @@ export interface components {
             expectedRevision: number;
             /** Format: int32 */
             budgetPoints: number;
+        };
+        DeliveryStudyCancel: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            subscriptionId: string;
         };
     };
     responses: never;
@@ -59714,7 +59690,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryStudyCancel"];
+            };
+        };
         responses: {
             /** @description Study result */
             200: {
@@ -65050,57 +65030,6 @@ export interface operations {
             };
             /** @description Unavailable */
             503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    previewDeliveryStudyOrderFee: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DeliveryStudyOrderFeeRequest"];
-            };
-        };
-        responses: {
-            /** @description Synthetic delivery fee calculation */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DeliveryStudyOrderFeeResult"];
-                };
-            };
-            /** @description Invalid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unauthenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };
