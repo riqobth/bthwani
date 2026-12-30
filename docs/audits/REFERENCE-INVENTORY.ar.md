@@ -20,6 +20,7 @@
 | التوزيع والكابتن والنقل | [وصلني](#waslny)، [Samrim وSambthwani](#samrim-and-sambthwani)، إعادة المطابقة الختامية | Fleetbase FleetOps، Namma Yatri |
 | المالية والمرتجعات | إعادة المطابقة الختامية، قرارات المقارنة، [التقرير التاريخي](#historical-product-audit) | Fleetbase Ledger، Formance Ledger، Shopify |
 | حسابات الأعمال وإدارة الشركة | [تدقيق حسابات الأعمال](BUSINESS-ACCOUNTING-AND-COMPANY-AUDIT-2026-12-30.ar.md)، [سجل القرارات](../BTHWANI-BUSINESS-ACCOUNTING-DECISIONS.ar.md) | Fleetbase Ledger، ERPNext، Frappe HR، Formance |
+| سهولة دفتر التاجر ومشاركة الكشف | [مراجعة حسابك](BUSINESS-ACCOUNTING-AND-COMPANY-AUDIT-2026-12-30.ar.md#مراجعة-حسابك--2026-12-30)، وصف وصور [حسابك](https://play.google.com/store/apps/details?id=sd.nittero.hisabak) العامة | دكّاني، حسابك. الأدلة العامة تفيد في تصميم الواجهة ولا تثبت الاستعادة أو سلامة المعالجة المالية |
 | العروض والاشتراكات | مراجع دراسة الاشتراكات والجوائز، [توصيل ون](#tawseel-one) | Fleetbase Storefront، Kill Bill، Medusa |
 | تجربة المستخدم والذكاء | [التجربة والذكاء](#experience-and-intelligence)، [Samrim](#samrim-and-sambthwani) | Delivery Plus، Enatega، إرشادات التصميم في العمارة |
 
