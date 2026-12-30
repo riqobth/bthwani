@@ -106,6 +106,35 @@ async function login(browser,role){
   const receipt=await row.getByText('الأجرة النهائية:',{exact:false}).textContent();
   assert.ok(receipt.includes(displayedFare),'Receipt must show the accepted fare');
   await row.getByText('لا يثبت هذا الإيصال تحصيل الدفع.',{exact:true}).waitFor();
+  stage='Optional passenger tip';
+  await row.getByRole('button',{name:'إكرامية الكابتن'}).click();
+  const tipAmount=row.getByLabel('مبلغ الإكرامية (YER)');
+  await tipAmount.waitFor();
+  assert.equal(await tipAmount.inputValue(),'','A tip must have no preselected amount');
+  await tipAmount.fill('1.00');
+  const tipPath=`/me/captain-tips/ride/${id}`;
+  let tipWrites=0;
+  await customer.page.route(`**${tipPath}`,async route=>{
+   if(route.request().method()!=='POST')return route.continue();
+   tipWrites++;
+   const response=await route.fetch();
+   assert.equal(response.status(),200);
+   // The transfer succeeded, but the browser never received its response.
+   await route.abort('failed');
+  });
+  await row.getByRole('button',{name:/تأكيد إكرامية/}).click();
+  await row.getByText('تأكد تسجيل الإكرامية.').waitFor({timeout:30000});
+  await row.getByText('الإكرامية المسجلة:',{exact:false}).waitFor();
+  assert.equal(tipWrites,1,'Recovery must not submit a second transfer');
+  const tipReceipt=await customer.context.request.get(customer.origin+tipPath);
+  assert.equal(tipReceipt.status(),200);
+  const tip=await tipReceipt.json();
+  assert.equal(tip.tip.amountMinor,100);
+  assert.equal(tip.currency,'YER');
+  const tipViolations=await customer.page.evaluate(async id=>(await window.axe.run(document.querySelector('[data-testid="customer-ride-'+id+'"]'),{
+   runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>v.id),id);
+  assert.deepEqual(tipViolations,[]);
+  await customer.page.unrouteAll({behavior:'wait'});
   stage='Operator completion';
   const operator=await login(browser,'operator');
   await operator.page.goto(operator.origin+'/#/mobility');
@@ -117,6 +146,6 @@ async function login(browser,role){
   const operatorViolations=await operator.page.evaluate(async()=>(await window.axe.run(document,{
    runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>v.id));
   assert.deepEqual(operatorViolations,[]);
-  console.log('PASS passenger offer, arrival, start, completion, receipt and Operator readback, RTL/axe');
+  console.log('PASS passenger offer, arrival, start, completion, receipt, optional tip recovery and Operator readback, RTL/axe');
  }finally{await browser.close()}
 })().catch(error=>{console.error('Passenger journey browser verification failed at '+stage+': '+error.name+' '+String(error.message).split('\n')[0]);process.exitCode=1});
