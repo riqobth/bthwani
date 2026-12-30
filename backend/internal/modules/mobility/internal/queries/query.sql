@@ -82,3 +82,6 @@ SELECT mobility.change_ride_tracking(sqlc.arg(subject)::uuid,sqlc.arg(target)::b
 
 -- name: ReadPublicRideTracking :one
 SELECT mobility.public_ride_tracking(sqlc.arg(hash)::text)::jsonb;
+
+-- name: ListCustomerRideOffersWithBasis :one
+SELECT mobility.customer_ride_offers_with_basis(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;

@@ -42,7 +42,7 @@ export function RideHistoryRow({
   onUpdated, onDenied, onReviewCancel, onCancelRide,
 }: Props) {
   return (
-    <Stack gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
+    <Stack testID={`customer-ride-${ride.id}`} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
       <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
         <ItemTitle>{`رحلة #${ride.id}`}</ItemTitle>
         <Row gap="xs" flexWrap="wrap">

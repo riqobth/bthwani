@@ -160,6 +160,11 @@ Run `python3 -B infra/dev/verify-market.py` to verify initialization and replay 
 
 Use `./dev live up all --profile fare-test --fare-demo` to prepare a requested synthetic ride. The Captain submits an offer in ride history and the Customer selects it or explicitly enables a ceiling for new offers. Replaying the scenario preserves the existing request.
 
+The fare scenario also prepares a separate request with route pins. Submit a
+Captain offer for that request to review the captured distance and fare basis
+before Customer selection. The request without pins demonstrates the disclosed
+minimum-only basis.
+
 
 The daily synthetic bakery enables preparation notes for its first fixed offer
 and its measured date offer. Other offers remain disabled. The Merchant can

@@ -1,5 +1,4 @@
 import {
-  formatMoney,
   type ActiveServiceArea,
   type CustomerAddress,
   type RideFareEstimate,
@@ -15,6 +14,7 @@ import {
   SectionTitle,
   Stack,
 } from '@bthwani/ui/components';
+import { RideFareEstimateBreakdown } from './RideFareEstimateBreakdown';
 import { LocationPinPicker } from '@bthwani/ui/location-pin-picker';
 import { ServiceAddressChoices } from '../addresses/ServiceAddressChoices';
 import { TransportAreaStatus } from '../transport/TransportAreaStatus';
@@ -216,26 +216,7 @@ export function RideRequestForm({
         <Banner tone="warning" role="alert">{fareEstimateError}</Banner>
       ) : null}
       {fareEstimate ? (
-        <Stack gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
-          <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
-            <Body emphasis="strong">الأجرة التقديرية</Body>
-            <Body emphasis="strong" color="accent">
-              {formatMoney(fareEstimate.estimatedTotalMinor, fareEstimate.currency)}
-            </Body>
-          </Row>
-          <Body size="caption" color="muted">{fareEstimate.basisSummary}</Body>
-          <Body size="caption" color="muted">
-            {`أجرة بداية: ${formatMoney(fareEstimate.baseFareMinor, fareEstimate.currency)} · المسافة: ${fareEstimate.distanceKm.toFixed(2)} كم × ${formatMoney(fareEstimate.perKmRateMinor, fareEstimate.currency)} = ${formatMoney(fareEstimate.distanceFareMinor, fareEstimate.currency)}`}
-          </Body>
-          {fareEstimate.minimumApplied ? (
-            <Body size="caption" color="muted">
-              {`طُبّق الحد الأدنى للأجرة: ${formatMoney(fareEstimate.minimumFareMinor, fareEstimate.currency)}`}
-            </Body>
-          ) : null}
-          <Body size="caption" color="warning">
-            {`${fareEstimate.disclaimer || 'الأجرة تقديرية حتى تختار عرض الكابتن.'}`}
-          </Body>
-        </Stack>
+        <RideFareEstimateBreakdown estimate={fareEstimate}/>
       ) : null}
       {savedAddresses.failed ? (
         <Button compact variant="ghost" disabled={busy} onPress={savedAddresses.retry}>

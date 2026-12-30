@@ -181,6 +181,22 @@ func (q *Queries) ListCustomerRideOffers(ctx context.Context, arg ListCustomerRi
 	return result, err
 }
 
+const listCustomerRideOffersWithBasis = `-- name: ListCustomerRideOffersWithBasis :one
+SELECT mobility.customer_ride_offers_with_basis($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ListCustomerRideOffersWithBasisParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) ListCustomerRideOffersWithBasis(ctx context.Context, arg ListCustomerRideOffersWithBasisParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listCustomerRideOffersWithBasis, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const listCustomerRides = `-- name: ListCustomerRides :one
 SELECT mobility.list_customer_rides($1::uuid)::jsonb AS rides
 `

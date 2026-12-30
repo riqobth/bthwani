@@ -79,7 +79,7 @@ export function CaptainRidesPanel({rides, busy, commit, client, session}: Props)
     const step = nextAction[ride.status];
     const destination = rideDestination(ride);
     return (
-      <Stack key={ride.id} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
+      <Stack key={ride.id} testID={`captain-ride-${ride.id}`} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
         <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
           <ItemTitle>{`رحلة #${ride.id}`}</ItemTitle>
           <Row gap="xs" flexWrap="wrap">
