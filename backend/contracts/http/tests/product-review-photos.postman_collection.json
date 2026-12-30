@@ -1,0 +1,278 @@
+{
+  "info": {
+    "name": "BTHWANI Product review photos",
+    "description": "Local synthetic review photo authorization, upload replay and discard. Disable reporting.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for(const key of ['apiUrl','identityUrl']){",
+          "  if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get(key)||'')){",
+          "    pm.execution.skipRequest();throw new Error('Loopback origins required');",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Reject anonymous product photo state read",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/orders/{{orderId}}/products/{{productId}}/review-photo",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Authentication required',()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Start local Customer login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>{pm.response.to.have.status(200)});",
+              "if(pm.response.code===200)pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic Customer",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{customerIdentifier}}\",\"password\":\"{{customerPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>{pm.response.to.have.status(200)});",
+              "if(pm.response.code===200)pm.collectionVariables.set('customerToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read photo state",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/orders/{{orderId}}/products/{{productId}}/review-photo",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Authorized photo state',()=>{pm.response.to.have.status(200);const v=pm.response.json();pm.expect(v.candidate).to.eql(false);pm.expect(v.published).to.eql(false)});",
+              "if(pm.response.code===200){const v=pm.response.json();pm.collectionVariables.set('revision',v.revision);pm.collectionVariables.set('textRevision',v.textRevision);pm.collectionVariables.set('uploadId',pm.variables.replaceIn('{{$guid}}'));}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject upload without consent",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/me/orders/{{orderId}}/products/{{productId}}/review-photo",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"action\":\"upload\",\"requestId\":\"{{uploadId}}\",\"revision\":\"{{revision}}\",\"textRevision\":\"{{textRevision}}\",\"base64\":\"{{image}}\",\"consent\":false}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Consent is required\",()=>pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Upload sanitized photo",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/me/orders/{{orderId}}/products/{{productId}}/review-photo",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"action\":\"upload\",\"requestId\":\"{{uploadId}}\",\"revision\":\"{{revision}}\",\"textRevision\":\"{{textRevision}}\",\"base64\":\"{{image}}\",\"consent\":true}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Candidate remains private',()=>{pm.response.to.have.status(200);const v=pm.response.json();pm.expect(v.candidate).to.eql(true);pm.expect(v.published).to.eql(false);pm.expect(v.revision).to.eql(String(BigInt(pm.variables.get('revision'))+1n))});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay same upload",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/me/orders/{{orderId}}/products/{{productId}}/review-photo",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"action\":\"upload\",\"requestId\":\"{{uploadId}}\",\"revision\":\"{{revision}}\",\"textRevision\":\"{{textRevision}}\",\"base64\":\"{{image}}\",\"consent\":true}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Candidate remains private',()=>{pm.response.to.have.status(200);const v=pm.response.json();pm.expect(v.candidate).to.eql(true);pm.expect(v.published).to.eql(false);pm.expect(v.revision).to.eql(String(BigInt(pm.variables.get('revision'))+1n))});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Discard candidate",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/me/orders/{{orderId}}/products/{{productId}}/review-photo",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"action\":\"discard\",\"requestId\":\"{{discardId}}\",\"revision\":\"{{candidateRevision}}\",\"textRevision\":\"{{textRevision}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('discardId',pm.variables.replaceIn('{{$guid}}'));pm.collectionVariables.set('candidateRevision',String(BigInt(pm.variables.get('revision'))+1n));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Candidate removed',()=>{pm.response.to.have.status(200);pm.expect(pm.response.json().candidate).to.eql(false)});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Private candidate no longer available",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/orders/{{orderId}}/products/{{productId}}/review-photo/image/candidate",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Image unavailable',()=>pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

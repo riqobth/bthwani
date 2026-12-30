@@ -238,6 +238,121 @@ func (q *Queries) PopularOffers(ctx context.Context, storeID int64) ([]byte, err
 	return result, err
 }
 
+const productReviewPhoto = `-- name: ProductReviewPhoto :one
+SELECT discovery.product_review_photo($1::uuid,$2::bigint,$3::bigint,
+ $4::text,$5::text,$6::uuid,$7::bigint,
+ $8::bigint,$9::bytea,$10::text,$11::boolean)::jsonb AS result
+`
+
+type ProductReviewPhotoParams struct {
+	Subject      pgtype.UUID
+	Target       int64
+	Product      pgtype.Int8
+	Mode         string
+	Action       string
+	Request      pgtype.UUID
+	Expected     pgtype.Int8
+	TextRevision pgtype.Int8
+	Content      []byte
+	Note         pgtype.Text
+	Consent      pgtype.Bool
+}
+
+func (q *Queries) ProductReviewPhoto(ctx context.Context, arg ProductReviewPhotoParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, productReviewPhoto,
+		arg.Subject,
+		arg.Target,
+		arg.Product,
+		arg.Mode,
+		arg.Action,
+		arg.Request,
+		arg.Expected,
+		arg.TextRevision,
+		arg.Content,
+		arg.Note,
+		arg.Consent,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const productReviewPhotoImage = `-- name: ProductReviewPhotoImage :one
+SELECT discovery.product_review_photo_image($1::uuid,$2::bigint,$3::bigint,
+ $4::text,$5::text,$6::bigint)::bytea AS result
+`
+
+type ProductReviewPhotoImageParams struct {
+	Subject  pgtype.UUID
+	Target   int64
+	Product  pgtype.Int8
+	Mode     string
+	Kind     string
+	Expected pgtype.Int8
+}
+
+func (q *Queries) ProductReviewPhotoImage(ctx context.Context, arg ProductReviewPhotoImageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, productReviewPhotoImage,
+		arg.Subject,
+		arg.Target,
+		arg.Product,
+		arg.Mode,
+		arg.Kind,
+		arg.Expected,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const productReviewPhotoQueue = `-- name: ProductReviewPhotoQueue :one
+SELECT discovery.product_review_photo_queue($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ProductReviewPhotoQueueParams struct {
+	Subject  pgtype.UUID
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) ProductReviewPhotoQueue(ctx context.Context, arg ProductReviewPhotoQueueParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, productReviewPhotoQueue, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const publicProductReviewPhotoImage = `-- name: PublicProductReviewPhotoImage :one
+SELECT discovery.public_product_review_photo_image($1::bigint,$2::bigint)::bytea AS result
+`
+
+type PublicProductReviewPhotoImageParams struct {
+	Offer  int64
+	Target int64
+}
+
+func (q *Queries) PublicProductReviewPhotoImage(ctx context.Context, arg PublicProductReviewPhotoImageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicProductReviewPhotoImage, arg.Offer, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const publicProductReviewPhotos = `-- name: PublicProductReviewPhotos :one
+SELECT discovery.public_product_review_photos($1::bigint,$2::bigint)::jsonb AS result
+`
+
+type PublicProductReviewPhotosParams struct {
+	Offer    int64
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) PublicProductReviewPhotos(ctx context.Context, arg PublicProductReviewPhotosParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicProductReviewPhotos, arg.Offer, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const publicReviews = `-- name: PublicReviews :one
 SELECT discovery.public_reviews($1::bigint,$2::bigint)::jsonb AS result
 `
@@ -352,14 +467,15 @@ func (q *Queries) ReviewPhoto(ctx context.Context, arg ReviewPhotoParams) ([]byt
 
 const reviewPhotoImage = `-- name: ReviewPhotoImage :one
 SELECT discovery.review_photo_image($1::uuid,$2::bigint,$3::text,
- $4::text)::bytea AS result
+ $4::text,$5::bigint)::bytea AS result
 `
 
 type ReviewPhotoImageParams struct {
-	Subject pgtype.UUID
-	Target  int64
-	Mode    string
-	Kind    string
+	Subject  pgtype.UUID
+	Target   int64
+	Mode     string
+	Kind     string
+	Expected pgtype.Int8
 }
 
 func (q *Queries) ReviewPhotoImage(ctx context.Context, arg ReviewPhotoImageParams) ([]byte, error) {
@@ -368,6 +484,7 @@ func (q *Queries) ReviewPhotoImage(ctx context.Context, arg ReviewPhotoImagePara
 		arg.Target,
 		arg.Mode,
 		arg.Kind,
+		arg.Expected,
 	)
 	var result []byte
 	err := row.Scan(&result)
@@ -385,6 +502,22 @@ type ReviewPhotoQueueParams struct {
 
 func (q *Queries) ReviewPhotoQueue(ctx context.Context, arg ReviewPhotoQueueParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, reviewPhotoQueue, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const reviewPhotoTakedowns = `-- name: ReviewPhotoTakedowns :one
+SELECT discovery.review_photo_takedowns($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ReviewPhotoTakedownsParams struct {
+	Subject  pgtype.UUID
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) ReviewPhotoTakedowns(ctx context.Context, arg ReviewPhotoTakedownsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, reviewPhotoTakedowns, arg.Subject, arg.BeforeID)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

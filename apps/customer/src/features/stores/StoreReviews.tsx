@@ -1,4 +1,4 @@
-import {ReviewPhotoEditor} from './ReviewPhotoEditor';
+import {ReviewPhotoEditor} from '../reviews/ReviewPhotoEditor';
 import {MediaImage} from '@bthwani/ui/media';
 import {useEffect,useRef,useState} from 'react';
 import {isDefiniteWriteRejection, type CustomerStoreReview,type PublicStoreReview,type Session,validDraftText} from '@bthwani/api-client';
@@ -34,12 +34,15 @@ export function StoreReviewList({client,id}:{client:Client;id:number}){
  </Stack>;
 }
 
-export function CustomerReviewPanel({client,session,id}:{client:Client;session:Session;id:number}){
+export function CustomerReviewPanel({client,session,id,onPendingChange}:{client:Client;session:Session;id:number;onPendingChange?:(pending:boolean)=>void}){
  const [review,setReview]=useState<CustomerStoreReview>(),[body,setBody]=useState('');
  const [editing,setEditing]=useState(false),[confirm,setConfirm]=useState(false);
  const [command,setCommand]=useState<{body:string;revision:string|null}>();
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[version,setVersion]=useState(0);
  const writing=useRef(false);
+ const [photoPending,setPhotoPending]=useState(false),[withdrawPending,setWithdrawPending]=useState(false);
+ function photoChanged(pending:boolean){setPhotoPending(pending);onPendingChange?.(pending)}
+ function withdrawalChanged(pending:boolean){setWithdrawPending(pending);onPendingChange?.(pending)}
  useEffect(()=>{
   void version;let live=true;
   void client.customerStoreReview(session,id).then(v=>{if(live)setReview(v)}).catch(()=>{if(live)setError('تعذّر تحميل مراجعتك.')});
@@ -48,14 +51,14 @@ export function CustomerReviewPanel({client,session,id}:{client:Client;session:S
  async function submit(){
   const intent=command??{body:body.trim(),revision:review?.revision??null};
   if(writing.current||!validReview(intent.body))return;
-  writing.current=true;setBusy(true);setCommand(intent);setError('');
+  writing.current=true;onPendingChange?.(true);setBusy(true);setCommand(intent);setError('');
   try{
    const v=intent.revision?await client.editCustomerStoreReview(session,id,intent.body,intent.revision):
     await client.customerStoreReview(session,id,intent.body);
-   setReview(v);setCommand(undefined);setConfirm(false);setEditing(false);
+   onPendingChange?.(false);setReview(v);setCommand(undefined);setConfirm(false);setEditing(false);
   }catch(e){
    if(isDefiniteWriteRejection(e)){
-    setCommand(undefined);setConfirm(false);setEditing(false);
+    onPendingChange?.(false);setCommand(undefined);setConfirm(false);setEditing(false);
     setError('تغيّرت المراجعة أو تعذّر حفظها. حدّث الحالة وراجع مسودتك.');setVersion(v=>v+1);
    }else setError('لم تتأكد النتيجة. أعد محاولة الإرسال نفسه.');
   }finally{writing.current=false;setBusy(false)}
@@ -79,34 +82,34 @@ export function CustomerReviewPanel({client,session,id}:{client:Client;session:S
      review.state==='withdrawn'?'سُحبت المراجعة':review.state==='removed'?'أزال المشغل المراجعة':'لم تُعتمد المراجعة'}</Body>
     <Body>{review.body}</Body>
     {!['withdrawn','removed'].includes(review.state)?<>
-     <Button variant="ghost" onPress={start}>تعديل المراجعة</Button>
+     <Button variant="ghost" disabled={photoPending||withdrawPending} onPress={start}>تعديل المراجعة</Button>
      {review.revision?<ReviewWithdrawal key={review.revision} client={client} session={session} id={id} revision={review.revision}
-      onDone={v=>setReview(v)} onRefresh={()=>setVersion(n=>n+1)}/>:null}
+      disabled={photoPending} onPendingChange={withdrawalChanged} onDone={v=>setReview(v)} onRefresh={()=>setVersion(n=>n+1)}/>:null}
     </>:null}
    </>}
-  {review&&['pending','published','rejected'].includes(review.state)?<ReviewPhotoEditor key={id+':'+review.revision} client={client} session={session} id={id} allowUpload={review.state!=='rejected'}/>:null}
+  {review&&['pending','published','rejected'].includes(review.state)?<ReviewPhotoEditor key={id+':'+review.revision} client={client} session={session} id={id} allowUpload={review.state!=='rejected'} disabled={editing||confirm||!!command||busy||withdrawPending} onPendingChange={photoChanged}/>:null}
  </Stack>;
 }
 
-function ReviewWithdrawal({client,session,id,revision,onDone,onRefresh}:{
- client:Client;session:Session;id:number;revision:string;onDone:(v:CustomerStoreReview)=>void;onRefresh:()=>void;
+function ReviewWithdrawal({client,session,id,revision,onDone,onRefresh,disabled,onPendingChange}:{
+ client:Client;session:Session;id:number;revision:string;onDone:(v:CustomerStoreReview)=>void;onRefresh:()=>void;disabled:boolean;onPendingChange:(pending:boolean)=>void;
 }){
  const [confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false);
  const [error,setError]=useState('');
  async function withdraw(){
-  if(busy)return;setBusy(true);setError('');
-  try{onDone(await client.withdrawCustomerStoreReview(session,id,revision));setConfirm(false);setUncertain(false)}
+  if(disabled||busy)return;onPendingChange(true);setBusy(true);setError('');
+  try{const result=await client.withdrawCustomerStoreReview(session,id,revision);onPendingChange(false);onDone(result);setConfirm(false);setUncertain(false)}
   catch(e){
-   if(isDefiniteWriteRejection(e)){setConfirm(false);setUncertain(false);setError('تغيّرت المراجعة. حدّث الحالة.');onRefresh()}
+   if(isDefiniteWriteRejection(e)){onPendingChange(false);setConfirm(false);setUncertain(false);setError('تغيّرت المراجعة. حدّث الحالة.');onRefresh()}
    else{setUncertain(true);setError('لم تتأكد النتيجة. أعد محاولة السحب نفسه.')}
   }finally{setBusy(false)}
  }
  return <Stack gap="xs">
   {error?<Body role="alert">{error}</Body>:null}
   {confirm?<><Body>سيختفي النص المنشور من المتجر.</Body>
-   <Button disabled={busy} onPress={()=>void withdraw()}>{uncertain?'إعادة محاولة السحب':'تأكيد سحب المراجعة'}</Button>
+   <Button disabled={disabled||busy} onPress={()=>void withdraw()}>{uncertain?'إعادة محاولة السحب':'تأكيد سحب المراجعة'}</Button>
    {!uncertain?<Button variant="ghost" disabled={busy} onPress={()=>setConfirm(false)}>رجوع</Button>:null}</>:
-   <Button variant="ghost" onPress={()=>setConfirm(true)}>سحب المراجعة</Button>}
+   <Button variant="ghost" disabled={disabled} onPress={()=>setConfirm(true)}>سحب المراجعة</Button>}
  </Stack>;
 }
 

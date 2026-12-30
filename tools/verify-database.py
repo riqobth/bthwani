@@ -219,7 +219,41 @@ def main():
                 '00000000-0000-4000-8000-000000990024','platform',NULL,990023,12,'platform',NULL);
               COMMIT;""")
             gift_checks = runpy.run_path(str(ROOT / "tools/verify-gift-recipient-races.py"))
-            gift_checks["verify_upgrade"](sql, lambda: migrate(expected=len(versions)-539))
+            def migrate_review_photos():
+                migrate(569, expected=569-539)
+                # Seed the former Store photo owner before moving its data and receipts.
+                fixture = (ROOT / "backend/internal/modules/discovery/testdata/store_review_photos_verify.sql").read_text()
+                seed = fixture.split("DO $$", 1)[0].replace(
+                    "INSERT INTO discovery.review_photo_subjects(store_review_id) VALUES(944006);\n", "")
+                sql(seed + """
+                  SELECT discovery.review_photo('00000000-0000-4000-8000-000000944001',944005,'customer','upload',
+                    '00000000-0000-4000-8000-000000944099',0,1,decode('ffd8ff000102030405060708090a0b0c','hex'),NULL);
+                  COMMIT;""")
+                migrate(expected=len(versions)-569)
+                replay = sql("""
+                  SELECT discovery.review_photo('00000000-0000-4000-8000-000000944001',944005,'customer','upload',
+                    '00000000-0000-4000-8000-000000944099',0,1,decode('ffd8ff000102030405060708090a0b0c','hex'),NULL)->>'revision';
+                """)
+                if replay != "1" or sql("""SELECT count(*) FROM discovery.review_photo_receipts r
+                    JOIN discovery.review_photo_subjects s ON s.id=r.subject_id
+                    WHERE s.store_review_id=944006 AND r.request_id='00000000-0000-4000-8000-000000944099';""") != "1":
+                    raise RuntimeError("Store photo migration lost the original receipt")
+                sql("""BEGIN; SET LOCAL session_replication_role=replica;
+                  DELETE FROM discovery.review_photo_receipts WHERE subject_id IN
+                    (SELECT id FROM discovery.review_photo_subjects WHERE store_review_id=944006);
+                  DELETE FROM discovery.review_photos WHERE subject_id IN
+                    (SELECT id FROM discovery.review_photo_subjects WHERE store_review_id=944006);
+                  DELETE FROM discovery.review_photo_subjects WHERE store_review_id=944006;
+                  DELETE FROM discovery.store_reviews WHERE id=944006;
+                  DELETE FROM discovery.store_ratings WHERE order_id=944005;
+                  DELETE FROM commerce.orders WHERE id=944005;
+                  DELETE FROM merchants.stores WHERE id=944004;
+                  DELETE FROM operators.operators WHERE person_id=944003;
+                  DELETE FROM identity.identity_links WHERE person_id IN (944001,944002,944003);
+                  DELETE FROM identity.people WHERE id IN (944001,944002,944003); COMMIT;""")
+                print("PASS Store review photo migration preserves authorized receipt replay")
+
+            gift_checks["verify_upgrade"](sql, migrate_review_photos)
             if sql("""SELECT promotions.read_loyalty_account(
                         '00000000-0000-4000-8000-000000990023','platform',NULL,NULL)->>'pointsBalance' = '12'
                         AND EXISTS (SELECT FROM promotions.loyalty_entries
@@ -965,6 +999,7 @@ def main():
             runpy.run_path(str(ROOT / "tools/verify-product-rating-races.py"))["verify"](sql, "refund_check")
             runpy.run_path(str(ROOT / "tools/verify-delivery-rating-races.py"))["verify"](sql, "refund_check")
             runpy.run_path(str(ROOT / "tools/verify-review-photo-races.py"))["verify"](sql, "refund_check")
+            runpy.run_path(str(ROOT / "tools/verify-product-photo-races.py"))["verify"](sql, "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/draft_orders_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/subscription_entitlements_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/store_subscription_billing_verify.sql").read_text(), "refund_check")

@@ -32,7 +32,7 @@ async function audit(page,locator){
   await page.getByLabel('نص المراجعة').fill(body);
   await page.getByRole('button',{name:'مراجعة النص قبل الإرسال'}).click();
   await page.getByRole('button',{name:'تأكيد إرسال المراجعة'}).click();
-  const panel=page.getByTestId('store-review-photo-editor');
+  const panel=page.getByTestId('review-photo-editor');
   await panel.getByRole('button',{name:'اختيار صورة',exact:true}).waitFor({timeout:60000});
   assert.equal(await page.locator('html').getAttribute('dir'),'rtl');await audit(page,panel);
   const sample=await c.context.newPage();await sample.setContent('<html><body style="margin:0;background:#387b65;width:100px;height:100px"></body></html>');
@@ -57,7 +57,7 @@ async function audit(page,locator){
   const review=op.locator('.ant-card').filter({hasText:body}).last();await review.waitFor({timeout:60000});
   await review.getByLabel('سبب القرار الداخلي').fill('نص تجريبي مقبول');
   await review.getByRole('button',{name:'نشر المراجعة'}).click();
-  await op.getByRole('button',{name:'صور المراجعات'}).click();
+  await op.getByRole('button',{name:'صور مراجعات المتاجر'}).click();
   const photo=op.locator('.ant-card').filter({hasText:body}).last();await photo.waitFor({timeout:60000});
   await photo.getByRole('button',{name:'عرض الصورة للمراجعة'}).click();
   await photo.getByAltText('صورة المراجعة المعلقة').waitFor();

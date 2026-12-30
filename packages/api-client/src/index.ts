@@ -507,4 +507,4 @@ export type {CodDiscrepancyReview} from './domains/finance/cod-discrepancies';
 
 export type {LoyaltyReview, LoyaltyReviewPage} from "./domains/promotions/loyalty-reviews";
 
-export type {StoreReviewPhoto,ReviewPhotoCommand,CustomerReviewPhotoCommand,OperatorReviewPhotoCommand,ReviewPhotoQueueItem} from "./domains/discovery/review-photos";
+export type {ReviewPhoto,ReviewPhotoTakedownItem,CustomerProductReviewPhotoCommand,ProductReviewPhotoQueueItem,ReviewPhotoCommand,CustomerReviewPhotoCommand,OperatorReviewPhotoCommand,ReviewPhotoQueueItem} from "./domains/discovery/review-photos";
