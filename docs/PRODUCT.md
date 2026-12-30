@@ -670,6 +670,27 @@ The Customer home page supports operational announcements, image-based promotion
 
 Allow horizontal browsing of multiple announcements and promotional banners. Provide an independent image enlargement and close action. The banner body opens its approved Store or eligible campaign destination. The all-offers view lists promotional images and supports returning to the home page. Opening subscription details must never activate a subscription or charge the customer.
 
+After explicit owner activation, provide one service picker in Customer for
+Shopping and Delivery, Passenger Rides, Open Market and Bookable Offers.
+Shopping and Delivery is the first-install default. Keep the last service
+explicitly selected on that device and restore it on a later launch. A direct
+link or notification opens its requested destination without changing the saved
+preference. Preserve the cart, account, pending orders, rides, reservations and
+support access across service changes. Show only activated services. Keep
+«وصل لي», assisted global shopping and pickup reachable while their navigation
+placement is resolved. The selector is navigation and discovery state. It does
+not grant authorization or combine service transactions.
+
+Reuse the existing design system, discovery shell, content tools, media,
+categories, search and card patterns when their meaning fits. Each service keeps
+its own authoritative facts and actions. Product purchase cards retain Store
+Offer, price, sale unit and cart semantics. Personal listing cards use listing
+price, location and contact. Bookable cards use availability, period and
+reservation terms. Passenger rides keep their pickup, destination, fare and
+safety journey. A shared card or banner presentation does not merge those
+lifecycles. Content publication separates a banner's placement from its click
+destination and filters eligible content by placement before pagination.
+
 Customer discovery also supports short vertical videos (Reels). Customers swipe
 up or down between videos and can open the associated eligible Store, Product
 or Offer through its canonical Customer route. Keep playback controllable and
@@ -1141,7 +1162,8 @@ and [architecture boundaries](ARCHITECTURE.md#unified-editing-and-simulation).
 
 Do not scaffold FieldMarketer apps or FieldMarketer referral, reward and payout infrastructure now. Keep its existing product requirements and research for post-stability prioritization. Ordinary promotion, invitation and finance functionality is evaluated independently of the deferred FieldMarketer application.
 
-- **Open classifieds marketplace (future):** real estate, vehicles, goods and services within the customer experience. Evaluate existing commerce assets and specialized alternatives; listings, publication/moderation, location, category attributes, inquiry/negotiation, expiry, abuse and optional paid promotion have different lifecycles from stock and checkout. Do not force classifieds into an incompatible inventory/order model.
+- **Open Market (owner-approved target direction; implementation and launch await an explicit activation signal):** a lightweight personal classifieds experience within Customer, with managed listing categories, search, location, publication review, expiry, withdrawal, reporting and direct contact. Reuse compatible Catalogue attributes, media and discovery presentation without making a personal listing a Store Product, SKU, stock position or Commerce Order. No purchase checkout, item-payment collection, delivery or bidding in this scope. Optional paid listing placement requires separate owner approval, eligible-payment-channel review, funding and refund rules, verified exposure and Finance ownership. Do not scaffold a classified module before the activation signal and issue readiness.
+- **Bookable Offers and Reservations (owner-approved target direction; implementation and launch await an explicit activation signal):** a single reusable Customer reservation journey and activity-aware Merchant tools in the existing Merchant app. Reuse compatible Store, Catalogue, media, discovery and design components, while reserving availability, capacity, reservation lifecycle and accepted booking terms for an explicitly chosen owner. Finance owns booking-related ledger effects. No additional Customer or Merchant app. Rules for acceptance, payment/deposit/full payment, cancellation and settlement remain subject to owning decisions. Do not scaffold the domain before the activation signal and issue readiness.
 - **Future capabilities:** discover and evaluate new opportunities beyond the above list. Do not scaffold speculative services or create an app for every customer activity. Shared identity, authorization, finance, maps, media, notifications and design should reuse proven owners where appropriate; separate responsibilities where necessary.
 
 ## Competitive outcomes and market validation

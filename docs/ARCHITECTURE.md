@@ -17,6 +17,25 @@ them while preserving transparency. Category owners validate library references
 within their existing revision and audit operations. Public image access follows
 active category references. Built-in icons remain available without an upload.
 
+The Customer service picker is presentation and navigation state in the single
+Customer app. Its service keys select canonical routes; they are not the
+Merchants discovery-category registry, Product taxonomy, Store assignment or
+authorization grants. Show only routes activated for Customer. Persist the
+last deliberate choice on-device. Deep links take precedence for that visit
+without changing the saved choice. A small code-owned list of complete,
+owner-activated Customer routes is the source for picker options. Do not add a
+server-backed service registry, feature-flag framework or app per service for
+this picker.
+
+Content placement identifies where a banner may be read. Its approved click
+destination remains independent. Filter eligible published banners by placement
+on the server before ordering and pagination. Preserve rights, schedule,
+publication revision and destination eligibility. Paid listing promotion is
+not implied by publication or placement. The listing owner controls listing
+eligibility and its promotion state, Content owns banner publication and
+placement, and Finance owns approved payment terms, ledger effects and
+reconciliation.
+
 ## Foundation
 
 Each responsibility has one canonical owner for code, configuration, data writes and contracts. Place files and modules at their responsibility owner. When ownership or structure is defective, migrate valid behavior to the correct owner and remove superseded paths after verifying consumers and recovery. Avoid permanent compatibility layers without a demonstrated need.
@@ -417,7 +436,7 @@ without acquiring write authority over the underlying records.
 | `shopping` | Assisted global-shopping requests, quotes, purchase evidence and hub receipt. Fulfillment owns distribution groups and individual custody; Finance owns settlement. |
 | `finance` | Agreements, wallets, ledger postings, holds, payment allocations, cash coverage and collection, refunds, settlement and payout. It owns the financial effects of the other domains' events. |
 | `promotions` | Coupon and campaign eligibility, funding, redemption and reversal, shared loyalty program rules and points, and synthetic delivery subscription benefit eligibility and usage. Finance owns resulting monetary postings. |
-| `content` | Platform banners, category icons, placement and their rights-recorded media. Product and Store media remain with their owners. |
+| `content` | Platform banners, category icons, placement and their rights-recorded media. Placement and click destination are distinct. Product and Store media remain with their owners. |
 | `appearance` | Application and Store visual settings, drafts, review, publication and restoration. |
 | `discovery` | Authorized discovery preferences, favorites and purchase-bound Store and Product ratings and reviews. Catalogue and Merchants remain the owners of offer and Store facts. Commerce captures historical Product identity at order creation. |
 | `notifications` | Notification delivery, device registration and preferences. Commerce owns order conversation content. |
@@ -428,7 +447,16 @@ There is no separate writable Fleet, analytics, intelligence or policy engine.
 Fleet operations currently belong to Fulfillment. Derived metrics and
 recommendations use the owning domain's facts and permissions. Operator policy
 screens compose the owners' authorized workflows. No FieldMarketer or
-classifieds module is admitted for the current applications.
+classifieds, booking or paid-listing-promotion module is admitted for the
+current applications. Owner-approved product direction does not scaffold these
+modules. After an explicit activation signal, Open Market listings and Bookable
+Offers/Reservations require canonical domain ownership because publication,
+moderation, availability and commitment lifecycles differ from Store Products,
+inventory and Commerce Orders. The activation issue must select the owning
+domain and contracts before schema or API work. Reuse media, category
+presentation, eligible product attributes, identity, notifications and Finance
+through their existing owners. Never represent a listing as a Store Offer or a
+reservation as an ordinary Store Order merely to reuse a screen or table.
 
 Catalogue owns one Product and Variant model. Visibility belongs to the Product and is global or restricted to one Store. Each Store selects a Variant for one Store Offer and SKU. Inventory owns physical stock and its movements. A GTIN identifies one Variant across scopes. Store proposals and publication consent are reviewed by Operator through Catalogue. Publishing changes the Product scope after verifying the reviewed snapshot, including image digests, and preserves Variant, Offer and stock identities. Private images are available to Operator only for a pending consented publication review. Store access is enforced for search, offers and proposals.
 
