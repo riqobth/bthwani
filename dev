@@ -9,24 +9,13 @@ import subprocess
 import tempfile
 import sys
 root=pathlib.Path(__file__).resolve().parent
-tools=pathlib.Path.home()/".local/share/bthwani/toolchain"
-sqlc_version=(root/"backend/sqlc-version").read_text().strip()
-for key, executable in {
- "GO":"go1.27.5/bin/go", "PNPM":"pnpm-native-12.27.0/pnpm",
- "SQLC":f"sqlc-{sqlc_version}/sqlc", "OAPI":"oapi-codegen-2.9.0/oapi-codegen", "AIR":"air",
-}.items():
- os.environ.setdefault("BTHWANI_"+key,str(tools/executable))
-os.environ.setdefault("BTHWANI_TS_OPENAPI",str(root/"packages/api-client/node_modules/.bin/openapi-typescript"))
-# Non-interactive agent/service shells need not inherit the login PATH.
-os.environ.setdefault("BTHWANI_NODE",shutil.which("node") or
-                      shutil.which("node",path=str(pathlib.Path.home()/".local/bin")) or "")
-os.environ.setdefault("BTHWANI_CACHE",str(pathlib.Path.home()/".cache/bthwani"))
-for key in ("GO","PNPM","NODE","SQLC","OAPI","TS_OPENAPI","AIR","CACHE","POSTMAN","BROWSER_COVERAGE_DIR"):
- name="BTHWANI_"+key
- if os.environ.get(name):
-  os.environ[name]=os.path.abspath(os.path.expanduser(os.environ[name]))
+sys.dont_write_bytecode=True
+sys.path.insert(0, str(root / "infra/dev"))
+from toolchain import configure, doctor
+configure(root)
 if sys.argv[1:]:
- if sys.argv[1]!="live":raise SystemExit("usage: ./dev [live ...]")
+ if sys.argv[1:] == ["doctor"]: raise SystemExit(doctor(root))
+ if sys.argv[1] != "live": raise SystemExit("usage: ./dev [doctor | live ...]")
  os.chdir(root)
  os.execv(sys.executable,[sys.executable,"-B","infra/dev/live.py",*sys.argv[2:]])
 # Build from a disposable source snapshot without test fixtures or runners.
@@ -52,8 +41,6 @@ with tempfile.TemporaryDirectory(prefix="bthwani-product-build-") as td:
       "GOMODCACHE":os.environ["BTHWANI_CACHE"]+"/gomod","GOCACHE":os.environ["BTHWANI_CACHE"]+"/gobuild",
       "SQLC":os.environ["BTHWANI_SQLC"],"EXPO_NO_TELEMETRY":"1","EXPO_OFFLINE":"1",
       "NX_DAEMON":"false","NX_NO_CLOUD":"true","NX_NO_CLOUD_TELEMETRY":"true","NX_TUI":"false"}
- env["PATH"]=os.pathsep.join([str(pathlib.Path(env["BTHWANI_NODE"]).parent),
-                              str(pathlib.Path(env["BTHWANI_GO"]).parent),env.get("PATH","")])
  env.setdefault("EXPO_PUBLIC_CUSTOMER_ORIGIN","http://customer.localhost:13000")
  env.pop("BTHWANI_LIVE_WORKSPACE",None)
 
