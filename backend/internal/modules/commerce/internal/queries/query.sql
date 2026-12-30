@@ -460,3 +460,6 @@ SELECT commerce.read_integration_store_orders(sqlc.arg(target_store)::bigint)::j
 -- name: BindOrderGift :one
 SELECT commerce.bind_order_gift(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
  sqlc.arg(request_key)::uuid,sqlc.arg(reviewed)::jsonb)::bigint AS result;
+
+-- name: GetOperatorOrderCancellationPolicy :one
+SELECT commerce.operator_order_cancellation_policy(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;

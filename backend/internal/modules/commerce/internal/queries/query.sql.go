@@ -634,6 +634,22 @@ func (q *Queries) GetOperatorOrderAttentionStatus(ctx context.Context, arg GetOp
 	return result, err
 }
 
+const getOperatorOrderCancellationPolicy = `-- name: GetOperatorOrderCancellationPolicy :one
+SELECT commerce.operator_order_cancellation_policy($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type GetOperatorOrderCancellationPolicyParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) GetOperatorOrderCancellationPolicy(ctx context.Context, arg GetOperatorOrderCancellationPolicyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getOperatorOrderCancellationPolicy, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const guardCheckoutAttempt = `-- name: GuardCheckoutAttempt :one
 SELECT commerce.guard_checkout_attempt($1::uuid, $2::uuid, $3::jsonb)::bigint AS result
 `

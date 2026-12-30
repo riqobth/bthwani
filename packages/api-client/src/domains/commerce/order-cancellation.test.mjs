@@ -41,3 +41,14 @@ test('previews require matching scope and consistent effect and reason',async()=
  await assert.rejects(f.ops.merchantOrderCancellationPreview({},0,4),{status:400});
  await assert.rejects(fixture({},403).ops.customerOrderCancellationPreview({},4),{status:403});
 });
+test('operator snapshot requires the requested order and a valid captured policy',async()=>{
+ const snapshot={orderId:4,policy};
+ const f=fixture(snapshot);
+ assert.deepEqual(await f.ops.operatorOrderCancellationPolicy({},4),snapshot);
+ assert.equal(f.calls[0].path,'/operator/orders/{id}/cancellation-policy');
+ assert.deepEqual(await fixture({orderId:4,policy:null}).ops.operatorOrderCancellationPolicy({},4),{orderId:4,policy:null});
+ for(const value of [{...snapshot,orderId:5},{...snapshot,policy:{...policy,version:0}},{orderId:4}])
+  await assert.rejects(fixture(value).ops.operatorOrderCancellationPolicy({},4),{status:503});
+ await assert.rejects(f.ops.operatorOrderCancellationPolicy({},0),{status:400});
+ await assert.rejects(fixture({},404).ops.operatorOrderCancellationPolicy({},4),{status:404});
+});

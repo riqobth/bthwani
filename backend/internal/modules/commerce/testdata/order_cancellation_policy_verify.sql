@@ -51,7 +51,17 @@ BEGIN
   RAISE EXCEPTION 'Snapshot was mutable';
  EXCEPTION WHEN object_not_in_prerequisite_state THEN NULL;
  END;
+ IF commerce.operator_order_cancellation_policy(operator_id,before_order)
+   IS DISTINCT FROM jsonb_build_object('orderId',before_order,'policy',NULL)
+  OR commerce.operator_order_cancellation_policy(operator_id,after_order)
+   IS DISTINCT FROM jsonb_build_object('orderId',after_order,'policy',policy)
+  OR commerce.operator_order_cancellation_policy(customer,after_order)<>'404'::jsonb
+  OR commerce.operator_order_cancellation_policy(operator_id,9007199254740991)<>'404'::jsonb
+  OR commerce.operator_order_cancellation_policy(operator_id,0)<>'400'::jsonb
+ THEN RAISE EXCEPTION 'Captured cancellation readback or access failed'; END IF;
  UPDATE operators.operators SET state='suspended' WHERE person_id=902003;
+ IF commerce.operator_order_cancellation_policy(operator_id,after_order)<>'404'::jsonb
+ THEN RAISE EXCEPTION 'Revoked operator retained snapshot access'; END IF;
  IF commerce.operator_cancellation_policy(operator_id)<>'404'::jsonb
   OR commerce.publish_cancellation_policy(operator_id,request,0,true,false,false,true)<>'404'::jsonb
  THEN RAISE EXCEPTION 'Revoked operator retained access'; END IF;

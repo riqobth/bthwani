@@ -53,6 +53,42 @@ func (a Commerce) GetOperatorCancellationPolicy(w http.ResponseWriter, r *http.R
 	writeCancellationPolicy(w, raw, err, true)
 }
 
+func (a Commerce) GetOperatorOrderCancellationPolicy(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireOperator(w, r)
+	if !ok {
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	if !httpapi.ValidSafeID(id) || len(r.URL.Query()) != 0 {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.GetOperatorOrderCancellationPolicy(r.Context(), queries.GetOperatorOrderCancellationPolicyParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Target: id,
+	})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	switch string(raw) {
+	case "400":
+		httpapi.WriteError(w, 400)
+		return
+	case "404":
+		httpapi.WriteError(w, 404)
+		return
+	}
+	var result httpapi.OrderCancellationPolicySnapshot
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw, &fields) != nil || len(fields) != 2 || fields["policy"] == nil ||
+		json.Unmarshal(raw, &result) != nil || result.OrderId != id ||
+		(result.Policy != nil && (!httpapi.ValidSafeID(result.Policy.Version) || result.Policy.PublishedAt.IsZero())) {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, result)
+}
+
 func (a Commerce) PublishOperatorCancellationPolicy(w http.ResponseWriter, r *http.Request) {
 	subject, ok := a.requireOperator(w, r)
 	if !ok {

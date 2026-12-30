@@ -7,6 +7,7 @@ import {ArrivalEscalations} from './ArrivalEscalations';
 import {OrderItemsContext} from './OrderItemsContext';
 import {OrderSafetyControls} from './OrderSafetyControls';
 import {OrderAttentionStatus} from './OrderAttentionStatus';
+import {OrderCancellationPolicyContext} from './OrderCancellationPolicyContext';
 import {OrderSupportContext} from './OrderSupportContext';
 import {PeakDispatchAssignment} from './PeakDispatchAssignment';
 import {DispatchRadiusPanel} from './DispatchRadiusPanel';
@@ -227,6 +228,8 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
       onUnauthorized={onUnauthorized} onForbidden={onForbidden} onChanged={()=>{void refreshDetails()}}/>:null}
     {!detailError&&!detailRefreshing?<OrderAttentionStatus key={selected.id+':'+detailRevision} client={client}
      session={session} orderId={selected.id} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:null}
+    {!detailError&&!detailRefreshing?<OrderCancellationPolicyContext key={'cancellation:'+selected.id+':'+detailRevision}
+     client={client} session={session} orderId={selected.id} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:null}
     <OrderItemsContext key={selected.id+':'+detailRevision} client={client} session={session} orderId={selected.id}
      currency={selected.currency} onUnauthorized={onUnauthorized}/>
     {!detailError&&!detailRefreshing&&selected.status==='ready'&&selected.handoverMethod==='delivery'&&
