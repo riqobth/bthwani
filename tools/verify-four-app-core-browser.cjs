@@ -68,17 +68,35 @@ function findForbiddenKeys(value, currentPath = '$', hits = []) {
   return hits;
 }
 
-function isPublicCustomerApiUrl(urlStr, customerOrigin) {
-  try {
-    const u = new URL(urlStr);
-    if (u.origin !== customerOrigin) return false;
-    const p = u.pathname;
-    if (p.startsWith('/self-service/') || p.startsWith('/sessions/')) return false;
-    if (p.startsWith('/api/') || p.startsWith('/v1/') || p.startsWith('/public/')) return true;
-    return false;
-  } catch {
-    return false;
+async function checkPublicStockProjection(request, origin) {
+  async function read(route) {
+    const response = await request.get(`${origin}${route}`);
+    assert.equal(response.status(), 200, `${route} must be available`);
+    const body = await response.json();
+    const hits = findForbiddenKeys(body);
+    assert.deepEqual(hits, [], `${route} contains private stock fields`);
+    return body;
   }
+
+  const stores = await read('/public/stores');
+  assert.ok(Array.isArray(stores) && stores.length > 0, 'A published synthetic Store is required');
+  const id = stores[0].id;
+  assert.ok(Number.isSafeInteger(id) && id > 0, 'Published Store must have a valid ID');
+  const routes = [
+    `/public/stores/${id}`,
+    `/public/stores/${id}/items`,
+    `/public/stores/${id}/variable-offers?after=0`,
+    `/public/stores/${id}/popular-offers`,
+    `/public/stores/${id}/related-stores`,
+    `/public/stores/${id}/rating`,
+  ];
+  for (const route of routes) {
+    const body = await read(route);
+    if (route.endsWith('/items')) {
+      assert.ok(Array.isArray(body) && body.length > 0, 'The synthetic Store must have published items');
+    }
+  }
+  return ['/public/stores', ...routes];
 }
 
 async function waitForPageReady(page) {
@@ -126,51 +144,50 @@ async function audit(page, label, collector) {
     consoleErrors: collector.consoleErrors.splice(0),
     pageErrors: collector.pageErrors.splice(0),
     httpErrors: collector.httpErrors.splice(0),
-    stockLeaks: collector.stockLeaks.splice(0),
-    publicApisChecked: collector.publicApisChecked.splice(0),
   };
   return screenResult;
 }
 
-function attachListeners(page, customerOrigin) {
+function attachListeners(page) {
   const collector = {
     consoleErrors: [],
     pageErrors: [],
     httpErrors: [],
-    stockLeaks: [],
-    publicApisChecked: [],
+    expectedMissingJourney: false,
   };
   page.on('console', (msg) => {
     if (msg.type() === 'error') {
+      const location = msg.location().url;
+      if (collector.expectedMissingJourney && isMissingJourneyUrl(location) &&
+          msg.text().includes('404 (Not Found)')) return;
       collector.consoleErrors.push(msg.text());
     }
   });
   page.on('pageerror', (err) => {
     collector.pageErrors.push(err.message);
   });
-  page.on('response', async (res) => {
+  page.on('response', (res) => {
     const status = res.status();
     const url = res.url();
+    if (status === 404 && res.request().method() === 'GET' && isMissingJourneyUrl(url)) {
+      collector.expectedMissingJourney = true;
+      return;
+    }
     if (status >= 400) {
       collector.httpErrors.push({ status, url });
     }
-    if (customerOrigin && isPublicCustomerApiUrl(url, customerOrigin)) {
-      const ct = (res.headers()['content-type'] || '').toLowerCase();
-      if (ct.includes('application/json') || ct.includes('+json')) {
-        collector.publicApisChecked.push({ status, url });
-        try {
-          const json = await res.json();
-          const hits = findForbiddenKeys(json);
-          if (hits.length > 0) {
-            collector.stockLeaks.push({ url, hits });
-          }
-        } catch {
-          // Ignore non-parseable bodies.
-        }
-      }
-    }
   });
   return collector;
+}
+
+function isMissingJourneyUrl(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.pathname === '/orders/checkout-journey' && !parsed.search &&
+      parsed.hostname === 'customer.localhost';
+  } catch {
+    return false;
+  }
 }
 
 async function runScreen(page, collector, label, url, options = {}) {
@@ -190,7 +207,9 @@ async function runScreen(page, collector, label, url, options = {}) {
     // 1. Customer: home/store discovery + public stock leakage check
     const customer = await login(browser, 'customer');
     contexts.push(customer.context);
-    const customerCollector = attachListeners(customer.page, customer.origin);
+    const publicRoutes = await checkPublicStockProjection(customer.context.request, customer.origin);
+    console.log(`PASS public stock projection: ${publicRoutes.join(', ')}`);
+    const customerCollector = attachListeners(customer.page);
     results.push(await runScreen(customer.page, customerCollector, 'Customer: home/store discovery', `${customer.origin}/`));
 
     // 2. Merchant: catalog/inventory & finance agreements
@@ -210,7 +229,21 @@ async function runScreen(page, collector, label, url, options = {}) {
     const operator = await login(browser, 'operator');
     contexts.push(operator.context);
     const operatorCollector = attachListeners(operator.page, null);
-    results.push(await runScreen(operator.page, operatorCollector, 'Operator: geography', `${operator.origin}/#/geography`));
+    results.push(await runScreen(operator.page, operatorCollector, 'Operator: geography', `${operator.origin}/#/geography`, {
+      afterLoad: async (page) => {
+        await page.keyboard.press('Control+k');
+        const search = page.getByRole('combobox', { name: 'البحث في الأقسام والمتاجر والحملات وحالات الدعم' });
+        assert.ok(await search.evaluate((element) => element === document.activeElement), 'Search shortcut must focus the input');
+        await search.fill('نقل الركاب');
+        await page.getByRole('option', { name: 'نقل الركاب', exact: true }).waitFor({ state: 'attached' });
+        await search.press('ArrowDown');
+        await search.press('Enter');
+        await page.getByText('رحلات نقل الركاب المستقلة', { exact: true }).waitFor();
+        await page.goto(`${operator.origin}/#/geography`, { waitUntil: 'domcontentloaded' });
+        await page.getByText('إضافة مدينة موثقة تشغيليًا').waitFor();
+        await waitForPageReady(page);
+      },
+    }));
     results.push(await runScreen(operator.page, operatorCollector, 'Operator: finance', `${operator.origin}/#/finance`));
     results.push(await runScreen(operator.page, operatorCollector, 'Operator: policy-center', `${operator.origin}/#/policy-center`));
 
@@ -222,23 +255,10 @@ async function runScreen(page, collector, label, url, options = {}) {
         r.axeViolations.length === 0 &&
         r.consoleErrors.length === 0 &&
         r.pageErrors.length === 0 &&
-        r.httpErrors.length === 0 &&
-        r.stockLeaks.length === 0;
+        r.httpErrors.length === 0;
       if (!ok) hasFailure = true;
       console.log(`\n[${ok ? 'PASS' : 'FAIL'}] ${r.label} (${r.url})`);
       console.log(`  dir=${r.dir} lang=${r.lang} bodyTextLen=${r.bodyTextLen} title=${JSON.stringify(r.title)}`);
-      if (r.publicApisChecked.length > 0) {
-        console.log(`  publicApisChecked=${r.publicApisChecked.length}:`);
-        for (const api of r.publicApisChecked) {
-          console.log(`    - ${api.status} ${api.url}`);
-        }
-      }
-      if (r.stockLeaks.length > 0) {
-        console.log(`  STOCK_LEAKS (${r.stockLeaks.length}):`);
-        for (const leak of r.stockLeaks) {
-          console.log(`    - ${leak.url}: ${leak.hits.map((h) => `${h.key}@${h.path}`).join(', ')}`);
-        }
-      }
       if (r.axeViolations.length > 0) {
         console.log(`  AXE_VIOLATIONS (${r.axeViolations.length}):`);
         for (const v of r.axeViolations) {

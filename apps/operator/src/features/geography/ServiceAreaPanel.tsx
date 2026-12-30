@@ -183,8 +183,8 @@ export function ServiceAreaPanel({ client, session, onUnauthorized, onForbidden 
   ];
 
   return <div style={{display:"flex",flexDirection:"column",gap:20,minWidth:0}}>
-    <Alert type="info" showIcon message="إدارة المدن ومناطق الخدمة" description="تستخدم المتاجر والفروع وعناوين العملاء هذه المناطق للتحقق من الأهلية. الاسم وحده لا يثبت حدودًا جغرافية أو تغطية فعلية." />
-    {error ? <Alert type="error" showIcon message={error} /> : null}
+    <Alert type="info" showIcon title="إدارة المدن ومناطق الخدمة" description="تستخدم المتاجر والفروع وعناوين العملاء هذه المناطق للتحقق من الأهلية. الاسم وحده لا يثبت حدودًا جغرافية أو تغطية فعلية." />
+    {error ? <Alert type="error" showIcon title={error} /> : null}
     <Card title="إضافة مدينة موثقة تشغيليًا">
       <Form form={cityForm} className="operator-form-grid" layout="vertical" onFinish={(v) => void submitCity(v)}>
         <Form.Item label="اسم المدينة" name="name" rules={[{ required: true, whitespace: true, max: 100 }]}><Input aria-label="اسم المدينة" placeholder="اسم المدينة" /></Form.Item>

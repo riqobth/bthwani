@@ -49,7 +49,7 @@ export function DiscoveryReelsRail({ api, onOpenStore }: DiscoveryReelsRailProps
           <Pressable
             key={reel.id}
             accessibilityRole="button"
-            accessibilityLabel={`مشاهدة ريل: ${reel.title}`}
+            accessibilityLabel={`${reel.coverSha256 ? '' : 'فيديو '}${reel.title} ${reel.storeName || `متجر #${reel.storeId}`}، مشاهدة ريل`}
             onPress={() => setActiveIndex(idx)}>
             <View style={{ width: 168 }}>
               <Card padding="sm" gap="xs">
@@ -71,7 +71,7 @@ export function DiscoveryReelsRail({ api, onOpenStore }: DiscoveryReelsRailProps
                     />
                   ) : (
                     <Body color="onBrand" emphasis="strong">
-                      ▶ فيديو
+                      فيديو
                     </Body>
                   )}
                 </View>

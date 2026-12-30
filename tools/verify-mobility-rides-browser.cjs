@@ -103,8 +103,14 @@ async function checkRole(browser, role, navigateAndWait) {
         await page.getByText('تابع طلبات نقل الركاب ورحلاتك الحالية.').waitFor({ timeout: 15000 });
       }),
       await checkRole(browser, 'operator', async ({ origin, page }) => {
-        await page.goto(`${origin}/#/mobility`, { waitUntil: 'domcontentloaded' });
-        await page.getByText('رحلات نقل الركاب المستقلة').waitFor({ timeout: 30000 });
+        const [response] = await Promise.all([
+          page.waitForResponse((item) => new URL(item.url()).pathname === '/operator/mobility/rides' &&
+            item.request().method() === 'GET', { timeout: 30000 }),
+          page.goto(`${origin}/#/mobility`, { waitUntil: 'domcontentloaded' }),
+        ]);
+        assert.equal(response.status(), 200, 'Operator rides must load successfully');
+        assert.ok(Array.isArray(await response.json()), 'Operator rides must return a list');
+        await page.getByText('رحلات نقل الركاب المستقلة', { exact: true }).waitFor({ timeout: 30000 });
       }),
     ];
 
