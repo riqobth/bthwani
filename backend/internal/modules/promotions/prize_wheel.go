@@ -88,15 +88,15 @@ func (a Promotions) SetOperatorSyntheticPrizeWheelBudget(w http.ResponseWriter, 
 		return
 	}
 	id, idOK := httpapi.ParseCanonicalUUID(fields["requestId"])
-	revision, revisionOK := httpapi.ParseStrictInt64(fields["expectedRevision"], 0, 2147483646)
-	cap, capOK := httpapi.ParseStrictInt64(fields["budgetPoints"], 1, 1000000)
+	revision, revisionOK := httpapi.ParseStrictInt32(fields["expectedRevision"], 0, 2147483646)
+	cap, capOK := httpapi.ParseStrictInt32(fields["budgetPoints"], 1, 1000000)
 	if !idOK || !revisionOK || !capOK {
 		httpapi.WriteError(w, 400)
 		return
 	}
 	raw, err := a.queries.SetSyntheticPrizeWheelBudget(r.Context(), queries.SetSyntheticPrizeWheelBudgetParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, RequestKey: pgtype.UUID{Bytes: id, Valid: true},
-		Expected: int32(revision), Cap: int32(cap),
+		Expected: revision, Cap: cap,
 	})
 	if err != nil {
 		wheelError(w, err)
