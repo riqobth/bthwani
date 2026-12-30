@@ -1,6 +1,7 @@
 // Verify Support & Conversations screens across Customer, Operator, and Merchant.
 // Check Arabic RTL, zero WCAG 2.1 AA axe violations, console errors, and 4xx/5xx responses.
 // Set BTHWANI_SUPPORT_REVIEW_AUTHORIZED=1 for a synthetic Operator with review access.
+// Set BTHWANI_SUPPORT_WRITE_DEMO=1 to reply and resolve the seeded case in a fresh local profile.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -132,6 +133,7 @@ function printReport(report) {
 (async () => {
   const b = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox', '--no-proxy-server'] });
   const results = [];
+  let resolvedCaseId;
   try {
     // 1. Customer Support screen
     const customer = await login(b, 'customer');
@@ -189,6 +191,27 @@ function printReport(report) {
       const caseId = (await caseResponse.json()).case?.id;
       assert.ok(Number.isSafeInteger(caseId), 'Support case read must return its record');
       await operator.page.getByText('تفاصيل حالة الدعم', { exact: true }).waitFor();
+      if (process.env.BTHWANI_SUPPORT_WRITE_DEMO === '1') {
+        assert.equal((await caseResponse.json()).case.state, 'open', 'Use a fresh local profile for the write journey');
+        const reply = 'تمت مراجعة طلب التجربة المحلية.';
+        const resolution = 'اكتملت مراجعة الطلب التجريبي.';
+        await operator.page.getByRole('textbox', { name: 'الرد', exact: true }).fill(reply);
+        const [replyResponse] = await Promise.all([
+          operator.page.waitForResponse((r) => new URL(r.url()).pathname === `/operator/support/cases/${caseId}/replies` && r.request().method() === 'POST'),
+          operator.page.getByRole('button', { name: 'إرسال الرد' }).click(),
+        ]);
+        assert.ok(replyResponse.ok(), 'Support reply must succeed');
+        await operator.page.getByText(reply, { exact: true }).waitFor();
+        await operator.page.getByRole('textbox', { name: 'سبب الحل' }).fill(resolution);
+        await operator.page.getByRole('button', { name: 'حل الحالة', exact: true }).click();
+        const [resolveResponse] = await Promise.all([
+          operator.page.waitForResponse((r) => new URL(r.url()).pathname === `/operator/support/cases/${caseId}/resolve` && r.request().method() === 'POST'),
+          operator.page.getByRole('button', { name: 'تأكيد', exact: true }).click(),
+        ]);
+        assert.ok(resolveResponse.ok(), 'Support resolution must succeed');
+        await operator.page.getByText(resolution, { exact: false }).waitFor();
+        resolvedCaseId = caseId;
+      }
       await operator.page.getByRole('button', { name: 'العودة إلى الحالات' }).click();
       await operator.page.getByText('حالات الدعم', { exact: true }).waitFor();
       await operator.page.waitForTimeout(1500);
@@ -235,6 +258,32 @@ function printReport(report) {
       });
     } finally {
       await operator.context.close();
+    }
+
+    if (process.env.BTHWANI_SUPPORT_WRITE_DEMO === '1') {
+      assert.ok(resolvedCaseId, 'Operator must resolve the synthetic case before customer readback');
+      const readback = await login(b, 'customer');
+      try {
+        await readback.page.goto(`${readback.origin}/?account=1`, { waitUntil: 'networkidle' });
+        await readback.page.getByText('تواصل معنا').first().click();
+        await readback.page.getByLabel('رقم حالة الدعم').fill(String(resolvedCaseId));
+        const [response] = await Promise.all([
+          readback.page.waitForResponse((r) => new URL(r.url()).pathname === `/me/support/cases/${resolvedCaseId}` && r.request().method() === 'GET'),
+          readback.page.getByRole('button', { name: 'فتح الحالة بالرقم' }).click(),
+        ]);
+        assert.ok(response.ok(), 'Customer must read the resolved case');
+        const data = await response.json();
+        assert.equal(data.case.state, 'resolved');
+        assert.equal(data.case.resolution, 'اكتملت مراجعة الطلب التجريبي.');
+        assert.ok(data.items.some((m) => m.body === 'تمت مراجعة طلب التجربة المحلية.' && m.role === 'operator'));
+        await readback.page.getByText('تمت مراجعة طلب التجربة المحلية.', { exact: true }).waitFor();
+        await readback.page.getByText(/سبب الحل.*اكتملت مراجعة الطلب التجريبي/).waitFor();
+        assert.deepEqual(readback.pageErrors, []);
+        assert.deepEqual(readback.badResponses, []);
+        console.log('PASS synthetic support reply and resolution read back by Customer');
+      } finally {
+        await readback.context.close();
+      }
     }
 
     // 3. Merchant Orders section

@@ -116,6 +116,12 @@ The following explicit synthetic scenario files extend the daily market without 
 - `infra/dev/demo/support-temp-access.sql` (`--support-temp-access-demo`): seeds an active temporary read-only support access grant issued by `person_id=5` targeting `person_id=7101` (`account` scope, 7200s TTL).
 - `infra/dev/demo/support-conversations.sql` (`--support-conversations-demo`): creates one synthetic Customer order conversation through Support. Replay preserves subsequent replies and resolution. The browser verification opens this case from the all-cases list.
 
+With a fresh local profile prepared using `--support-conversations-demo`, set
+`BTHWANI_SUPPORT_WRITE_DEMO=1` when running
+`tools/verify-support-conversations-browser.cjs` to exercise the Operator reply and
+resolution and verify both in Customer. The write journey consumes the open case.
+Use a fresh disposable profile to repeat it. Without the flag the check is read-only.
+
 ## Schema changes and reset
 
 Synthetic data may be deleted and recreated without owner approval in the confirmed disposable local profile. Update affected scenarios alongside domain or schema changes. A compatible migration may retain local data. An incompatible applied history requires a scoped reset and recreation under the [migration policy](DEVELOPMENT.md#development-and-test-data). Do not retain obsolete schemas or compatibility paths solely for synthetic records.
