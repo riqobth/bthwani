@@ -1,3 +1,4 @@
+import {ProductRatingSummary} from './ProductRatingSummary';
 import {useMeasuredStoreSearch} from './useMeasuredStoreSearch';
 import {StoreMeasuredSearchResults} from './StoreMeasuredSearchResults';
 import {AllergenDisclosure,AllergenReadStatus,useOfferAllergens} from './OfferAllergens';
@@ -551,6 +552,7 @@ function StoreExperienceContent({contact,retryContact,policies,sharedId,sharedCa
          {inspectedOffer.comparisonPrice?<Body color="muted">{formatComparisonPrice(inspectedOffer.comparisonPrice,inspectedOffer.currency)}</Body>:null}
         </Stack>
        </Stack>
+       <ProductRatingSummary key={inspectedOffer.id} client={api} id={inspectedOffer.id}/>
        {allergenRead.detail?.kind==='fixed'?<AllergenDisclosure declaration={allergenRead.detail.declaration}/>:
         allergenRead.detail?<Body role="alert" color="warning">تغيّر نوع العرض. أغلق التفاصيل وافتح العرض الحالي.</Body>:
         <AllergenReadStatus failed={allergenRead.failed} retry={allergenRead.retry}/>}

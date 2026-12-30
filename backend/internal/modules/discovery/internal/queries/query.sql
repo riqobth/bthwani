@@ -46,3 +46,10 @@ SELECT discovery.review_report_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id
 
 -- name: ResolveReviewReport :one
 SELECT discovery.resolve_review_report(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(note)::text)::jsonb AS result;
+
+-- name: OrderProductRatings :one
+SELECT discovery.order_product_ratings(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.narg(product)::bigint,sqlc.narg(desired)::integer,sqlc.narg(expected)::bigint)::jsonb AS result;
+
+-- name: OfferProductRating :one
+SELECT discovery.offer_product_rating(sqlc.arg(target)::bigint)::jsonb AS result;

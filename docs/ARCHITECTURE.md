@@ -419,7 +419,7 @@ without acquiring write authority over the underlying records.
 | `promotions` | Coupon and campaign eligibility, funding, redemption and reversal, plus shared loyalty program rules and points. Finance owns resulting monetary postings. |
 | `content` | Platform banners, category icons, placement and their rights-recorded media. Product and Store media remain with their owners. |
 | `appearance` | Application and Store visual settings, drafts, review, publication and restoration. |
-| `discovery` | Authorized discovery preferences and favorites. Catalogue and Merchants remain the owners of offer and Store facts. |
+| `discovery` | Authorized discovery preferences, favorites and purchase-bound Store and Product ratings and reviews. Catalogue and Merchants remain the owners of offer and Store facts. Commerce captures historical Product identity at order creation. |
 | `feasibility` | Local synthetic studies with no production payments, fulfillment or entitlements. The delivery study shares its plan and lifecycle through the product contract. |
 | `notifications` | Notification delivery, device registration and preferences. Commerce owns order conversation content. |
 | `support` | Scoped support cases, investigation, escalation and resolution. Financial and custody changes remain with their owners. |

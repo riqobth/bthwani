@@ -127,6 +127,43 @@ func (q *Queries) OfferFavoriteState(ctx context.Context, arg OfferFavoriteState
 	return result, err
 }
 
+const offerProductRating = `-- name: OfferProductRating :one
+SELECT discovery.offer_product_rating($1::bigint)::jsonb AS result
+`
+
+func (q *Queries) OfferProductRating(ctx context.Context, target int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, offerProductRating, target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const orderProductRatings = `-- name: OrderProductRatings :one
+SELECT discovery.order_product_ratings($1::uuid,$2::bigint,
+ $3::bigint,$4::integer,$5::bigint)::jsonb AS result
+`
+
+type OrderProductRatingsParams struct {
+	Subject  pgtype.UUID
+	Target   int64
+	Product  pgtype.Int8
+	Desired  pgtype.Int4
+	Expected pgtype.Int8
+}
+
+func (q *Queries) OrderProductRatings(ctx context.Context, arg OrderProductRatingsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, orderProductRatings,
+		arg.Subject,
+		arg.Target,
+		arg.Product,
+		arg.Desired,
+		arg.Expected,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const orderStoreRating = `-- name: OrderStoreRating :one
 SELECT discovery.order_store_rating($1::uuid,$2::bigint,$3::integer,$4::bigint)::jsonb AS result
 `

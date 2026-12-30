@@ -1,0 +1,137 @@
+{
+  "info": {
+    "name": "BTHWANI Product rating readback",
+    "description": "Local synthetic readback of a completed order and public product rating. Run with --report-events=false.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for(const key of ['apiUrl','identityUrl']){",
+          "  if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get(key)||'')){",
+          "    pm.execution.skipRequest();throw new Error('Loopback origins required');",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Reject anonymous product rating read",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/order-product-ratings/{{orderId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Authentication required',()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Start local Customer login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>{pm.response.to.have.status(200)});",
+              "if(pm.response.code===200)pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic Customer",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{customerIdentifier}}\",\"password\":\"{{customerPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>{pm.response.to.have.status(200)});",
+              "if(pm.response.code===200)pm.collectionVariables.set('customerToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read purchased product ratings",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/order-product-ratings/{{orderId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Authorized order',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200){const v=pm.response.json();pm.test('Purchased rating',()=>{pm.expect(v.orderId).to.eql(Number(pm.variables.get('orderId')));pm.expect(v.items[0].score).to.eql(2);pm.expect(v.items[0].revision).to.eql('2')});}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read public product aggregate",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/public/offers/{{offerId}}/product-rating",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Public offer',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200){const v=pm.response.json();pm.test('Aggregate includes purchase',()=>{pm.expect(v.offerId).to.eql(Number(pm.variables.get('offerId')));pm.expect(v.count).to.be.at.least(1);pm.expect(v.total).to.be.at.least(2)});}"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
