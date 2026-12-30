@@ -595,6 +595,22 @@ func (q *Queries) ResponsibilityQueue(ctx context.Context, arg ResponsibilityQue
 	return result, err
 }
 
+const rideCaseByRequest = `-- name: RideCaseByRequest :one
+SELECT support.ride_case_by_request($1::uuid,$2::uuid)::jsonb AS result
+`
+
+type RideCaseByRequestParams struct {
+	Subject    pgtype.UUID
+	RequestKey pgtype.UUID
+}
+
+func (q *Queries) RideCaseByRequest(ctx context.Context, arg RideCaseByRequestParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, rideCaseByRequest, arg.Subject, arg.RequestKey)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const submitCaptainAppeal = `-- name: SubmitCaptainAppeal :one
 SELECT support.submit_captain_appeal(
     $1::uuid,

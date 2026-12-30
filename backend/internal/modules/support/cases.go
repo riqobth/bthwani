@@ -290,3 +290,19 @@ func (s Support) ReadCustomerProductReportRequest(w http.ResponseWriter, r *http
 		return validCase(c) && c.ProductReport != nil
 	})
 }
+
+func (s Support) ReadCustomerRideCaseRequest(w http.ResponseWriter, r *http.Request, requestID openapiTypes.UUID) {
+	subject, ok := s.subject(w, r, false)
+	if !ok {
+		return
+	}
+	key, ok := requestKey(requestID.String())
+	if !ok {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := s.queries.RideCaseByRequest(r.Context(), queries.RideCaseByRequestParams{Subject: subject, RequestKey: key})
+	respond(w, raw, err, func(c httpapi.SupportCase) bool {
+		return validCase(c) && c.RideId != nil
+	})
+}

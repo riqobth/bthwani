@@ -115,6 +115,15 @@ export function supportOperations({api,writeHeaders,bounded}:ClientContext){
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const c=parseCase(r.data);if(c.orderId!==orderId||c.subject!==subject||c.warrantyItemId!==warrantyItemId)throw new ServiceError(503);return c;
   }),
+  rideSupportCaseByRequest:(s:Session,rideId:number,requestId:string)=>bounded(async signal=>{
+   ids(rideId);key(requestId);
+   const r=await api.GET('/me/support/ride-cases/requests/{requestId}',{signal,headers:writeHeaders(s),params:{path:{requestId}}});
+   if(r.response.status===404)return null;
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const c=parseCase(r.data);
+   if(c.rideId!==rideId||c.orderId!==null)throw new ServiceError(503);
+   return c;
+  }),
   createRideSupportCase:(s:Session,rideId:number,requestId:string,subject:string,body:string)=>bounded(async(signal)=>{
    ids(rideId);key(requestId);trimmedText(subject,120,400);trimmedText(body,1000,400);
    const r=await api.POST('/me/support/cases',{signal,headers:writeHeaders(s),body:{rideId,requestId,subject,body}});

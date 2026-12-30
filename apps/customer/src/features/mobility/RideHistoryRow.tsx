@@ -75,6 +75,14 @@ export function RideHistoryRow({
       ) : null}
       {ride.status==='completed'&&ride.captainPersonId!=null&&ride.fareCurrency?
         <CustomerCaptainTip key={scope+':ride:'+ride.id} client={client} session={session} scope={scope} kind="ride" id={ride.id}/>:null}
+      {['assigned','arrived','in_progress'].includes(ride.status)&&ride.captainPersonId!=null?(
+        <Stack gap="xs">
+          <Body size="caption" color="muted">يمكنك طلب مساعدة عبر الدعم. الرد غير فوري.</Body>
+          <Button compact variant="secondary" onPress={()=>router.push({pathname:'/',params:{supportRide:String(ride.id),rideSafety:'1'}})}>
+            مساعدة السلامة للرحلة
+          </Button>
+        </Stack>
+      ):null}
       {(ride.status === 'completed' || ride.status === 'cancelled') && ride.captainPersonId != null ? (
         <Button compact variant="ghost" onPress={() => router.push({pathname:'/',params:{supportRide:String(ride.id)}})}>
           الإبلاغ عن غرض مفقود

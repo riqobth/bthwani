@@ -327,3 +327,42 @@ func TestProductReportRecoveryIsScopedAndValidated(t *testing.T) {
 		t.Fatal("an order case was accepted as a product report")
 	}
 }
+
+func TestRideCaseRecoveryIsScopedAndValidated(t *testing.T) {
+	subject := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+	request := openapiTypes.UUID(uuid.MustParse("33333333-3333-4333-8333-333333333333"))
+	db := &supportQuerySpy{value: `{"id":9,"orderId":null,"rideId":12,"subject":"Safety help","state":"open","createdAt":"2026-01-01T00:00:00Z","latestMessageId":10,"resolution":null}`}
+	allowed := false
+	app := Support{queries: queries.New(db), customer: func(w http.ResponseWriter, _ *http.Request) (uuid.UUID, bool) {
+		if !allowed {
+			w.WriteHeader(http.StatusForbidden)
+		}
+		return subject, allowed
+	}}
+	call := func(id openapiTypes.UUID) int {
+		w := httptest.NewRecorder()
+		app.ReadCustomerRideCaseRequest(w, httptest.NewRequest(http.MethodGet, "/", nil), id)
+		return w.Code
+	}
+	if call(request) != 403 || db.calls != 0 {
+		t.Fatal("denied recovery reached storage")
+	}
+	allowed = true
+	if call(openapiTypes.UUID{}) != 400 || db.calls != 0 {
+		t.Fatal("invalid recovery reached storage")
+	}
+	if call(request) != 200 || !strings.Contains(db.query, "support.ride_case_by_request") {
+		t.Fatal("recovery failed")
+	}
+	if actor, ok := db.args[0].(pgtype.UUID); !ok || actor.Bytes != subject {
+		t.Fatal("recovery was not bound to the authenticated subject")
+	}
+	db.value = "404"
+	if call(request) != 404 {
+		t.Fatal("missing recovery did not return 404")
+	}
+	db.value = `{"id":9,"orderId":7,"subject":"Help","state":"open","createdAt":"2026-01-01T00:00:00Z","latestMessageId":10,"resolution":null}`
+	if call(request) != 503 {
+		t.Fatal("an order case was accepted as a ride case")
+	}
+}

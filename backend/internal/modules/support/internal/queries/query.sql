@@ -109,3 +109,6 @@ SELECT support.resolve_order_safety(sqlc.arg(subject)::uuid,sqlc.arg(target)::bi
 
 -- name: ReadOrderSafety :one
 SELECT support.read_order_safety(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: RideCaseByRequest :one
+SELECT support.ride_case_by_request(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid)::jsonb AS result;
