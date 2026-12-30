@@ -17,11 +17,12 @@ if(!Number.isSafeInteger(order)||order<1)throw Error('Provide a synthetic ORDER_
   assert.ok(reply.ok(),'Reply to synthetic case '+reply.status());
   const {page,origin}=customer;
   await page.goto(origin);
-  await page.getByRole('button',{name:/^الإشعارات(?: \(|$)/}).first().click({timeout:60000});
+  const bell=page.getByRole('button',{name:'الإشعارات، توجد إشعارات جديدة'});
+  await bell.first().click({timeout:60000});
   const center=page.getByTestId('customer-notification-center');
   const notification=center.getByRole('button',{name:new RegExp('رد جديد · حالة '+record.id+'(?: |$)')});
   await notification.waitFor({timeout:30000});await audit(page,center.getByText('إشعارات الدعم',{exact:true}).locator('..'));
-  const readRoute=new RegExp('/me/support/notifications/\\d+/read');
+  const readRoute=/\/me\/support\/notifications\/\d+\/read/;
   await page.route(readRoute,route=>route.fulfill({status:503,json:{}}));
   await notification.click();
   await center.getByText('تعذّر تأكيد قراءة الإشعار. حدّث الإشعارات للتحقق.').waitFor();

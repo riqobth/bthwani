@@ -13,7 +13,7 @@ const {chromium,login,audit}=require('./browser-synthetic-session.cjs');
    return route.fulfill({json:{items:[notice],more:false}});
   });
   await page.goto(origin);
-  await page.getByRole('button',{name:/^الإشعارات(?: \(|$)/}).first().click({timeout:60000});
+  await page.getByRole('button',{name:/^الإشعارات(?:[، (]|$)/}).first().click({timeout:60000});
   const center=page.getByTestId('customer-notification-center');
   await center.waitFor({timeout:60000});
   await center.getByTestId('inquiry-notification-history').waitFor();
