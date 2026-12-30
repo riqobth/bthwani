@@ -1,22 +1,16 @@
 import {PwaInstall} from '@bthwani/ui/pwa';
 import Feather from '@expo/vector-icons/Feather';
-import {NavigationDirectory,type NavigationDirectoryGroup} from '@bthwani/ui/navigation-directory';
 import {router} from 'expo-router';
-import {useState,type ComponentProps} from 'react';
 import {Pressable,Text,View,useWindowDimensions} from 'react-native';
 import {AccountPageHeading,Body,Stack} from '@bthwani/ui/components';
 import {controlMetrics,elevation,radii,spacing} from '@bthwani/design-system';
 import {useDesignTheme,useDesignTypography} from '@bthwani/ui/theme';
 import {BrandSignature,BrandSurface,FrostedNavigation} from '@bthwani/ui/brand-signature';
 import type {CustomerServiceKey} from './customer-service-selection';
+import {CustomerServiceSwitcher} from './CustomerServiceSwitcher';
 
 export type CustomerPage='home'|'browse'|'favorites'|'orders'|'subscriptions'|'cart'|'account';
 const links=[['home','الرئيسية','home'],['browse','المتاجر','grid'],['favorites','المفضلة','heart'],['orders','طلباتي','clipboard'],['subscriptions','الاشتراكات','award'],['cart','السلة','shopping-cart'],['account','حسابي','user']] as const;
-const customerServiceOptions=[
- ['shopping','التسوق والتوصيل','shopping-bag'],
- ['rides','نقل الركاب','navigation'],
-] as const satisfies readonly (readonly [CustomerServiceKey,string,ComponentProps<typeof Feather>['name']])[];
-const customerServiceGroups:readonly NavigationDirectoryGroup<CustomerServiceKey>[]= [{label:'الخدمات المتاحة',items:customerServiceOptions}];
 function open(next:CustomerPage){
  router.replace(next==='home'?'/':{pathname:'/',params:next==='orders'?{orders:'1'}:next==='subscriptions'?{subscriptions:'1'}:next==='cart'?{cart:'1'}:next==='browse'?{browse:'1'}:next==='favorites'?{favorites:'1'}:{account:'1'}});
 }
@@ -36,20 +30,20 @@ function Links({page,mobile,cartCount,onNavigate}:{page:CustomerPage;mobile:bool
 }
 type Utility='notifications'|'support';
 export function CustomerNavigation({page,cartCount,notificationCount=0,operationalNotifications=false,onNavigate,onOpenUtility,locationLabel,onOpenLocation,accountSectionOpen=false,onAccountBack,currentService,onSelectService}:{page:CustomerPage;cartCount:number;notificationCount?:number;operationalNotifications?:boolean;onNavigate?:(p:CustomerPage)=>void;onOpenUtility?:(p:Utility)=>void;locationLabel?:string;onOpenLocation?:()=>void;accountSectionOpen?:boolean;onAccountBack?:()=>void;currentService?:CustomerServiceKey;onSelectService?:(service:CustomerServiceKey)=>void}){
- const [serviceDirectoryOpen,setServiceDirectoryOpen]=useState(false);
  const t=useDesignTheme();
  const typeStyle=useDesignTypography();
  const {width}=useWindowDimensions();
  const wide=width>=850;
  const accountLocation=page==='account'&&!!onOpenLocation;
- const currentServiceOption=customerServiceOptions.find(([id])=>id===currentService);
  function location(){if(onOpenLocation){onOpenLocation();return}if(onNavigate){onNavigate('browse');return}router.replace({pathname:'/',params:{browse:'1',location:'1'}})}
  function utility(destination:Utility){
   if(onOpenUtility){onOpenUtility(destination);return}
   if(onNavigate){onNavigate(destination==='notifications'?'orders':'account');return}
   router.replace({pathname:'/',params:destination==='notifications'?{account:'1',accountSection:'offerAlerts'}:{support:'1'}});
  }
+ const serviceButton=currentService&&onSelectService?<CustomerServiceSwitcher current={currentService} onSelect={onSelectService}/>:null;
  const utilities=<Stack flexDirection="row" alignItems="center" gap="xs">
+  {serviceButton}
   {([['notifications','الإشعارات','bell'],['support','الدعم','message-circle']] as const).map(([id,label,icon])=>
    <Pressable key={id} accessibilityRole="button" accessibilityLabel={id==='notifications'&&operationalNotifications?'الإشعارات، توجد إشعارات جديدة':id==='notifications'&&notificationCount>0?`الإشعارات (${notificationCount} غير مقروءة)`:label} hitSlop={4} onPress={()=>utility(id)}
     style={({pressed})=>({width:36,height:36,borderRadius:18,backgroundColor:pressed?t.tint:t.control,alignItems:'center',justifyContent:'center'})}>
@@ -84,30 +78,12 @@ export function CustomerNavigation({page,cartCount,notificationCount=0,operation
   <Feather name="map-pin" size={15} color={t.accent}/>
   <Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('caption'),{color:t.accent,fontWeight:'600',flexShrink:1}]}>{accountLocation?'موقع التصفح · ':''}{locationLabel&&locationLabel!=='اختر الموقع'?locationLabel:(accountLocation?'اختر الموقع':wide?'مناطق التوصيل':'الموقع')}</Text>
  </Pressable>;
- const serviceButton=currentServiceOption&&onSelectService?<Pressable accessibilityRole="button"
-  accessibilityLabel={`تغيير الخدمة · ${currentServiceOption[1]}`} accessibilityHint="يفتح قائمة وجهات العميل"
-  accessibilityState={{expanded:serviceDirectoryOpen}} aria-haspopup="dialog" aria-expanded={serviceDirectoryOpen}
-  onPress={()=>setServiceDirectoryOpen(true)}
-  style={({pressed})=>({minHeight:44,maxWidth:wide?240:undefined,width:wide?undefined:'100%',flex:wide?undefined:1,
-   minWidth:0,borderRadius:controlMetrics.radius,borderWidth:1,borderColor:t.controlBorder,
-   backgroundColor:pressed?t.tint:t.onBrand,paddingHorizontal:spacing.md,flexDirection:'row',alignItems:'center',gap:spacing.sm})}>
-  <Feather name="grid" size={17} color={t.accent}/>
-  <Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('strong'),{color:t.text,flex:1,minWidth:0}]}>{currentServiceOption[1]}</Text>
-  <Feather name="chevron-down" size={16} color={t.muted}/>
- </Pressable>:null;
- const serviceDirectory=currentService&&currentServiceOption&&onSelectService?<NavigationDirectory
-  visible={serviceDirectoryOpen} groups={customerServiceGroups} current={currentService} title="الخدمات"
-  currentLabel={`الخدمة الحالية · ${currentServiceOption[1]}`} onClose={()=>setServiceDirectoryOpen(false)}
-  onSelect={service=>{setServiceDirectoryOpen(false);onSelectService(service)}}/>:null;
  if(page==='account')return <>
   <Stack gap="sm">
    <AccountPageHeading backLabel={accountSectionOpen?'العودة إلى إدارة الحساب':'العودة إلى الرئيسية'}
     onBack={()=>onAccountBack?onAccountBack():accountSectionOpen?router.replace({pathname:'/',params:{account:'1'}}):onNavigate?onNavigate('home'):open('home')}/>
-   {accountSectionOpen?serviceButton:<Stack flexDirection="row" alignItems="center" gap="sm">
-    {serviceButton?<View style={{flex:1,minWidth:0}}>{serviceButton}</View>:null}{locationButton}
-   </Stack>}
+   {!accountSectionOpen?<Stack flexDirection="row" alignItems="center" gap="sm">{utilities}{locationButton}</Stack>:null}
   </Stack>
-  {serviceDirectory}
  </>;
  if(!wide)return <Stack gap="xs"><View style={[elevation.card,{backgroundColor:t.surface,
   backgroundImage:`linear-gradient(to left, ${t.surface}, ${t.tint})`,borderColor:t.border,
@@ -116,7 +92,6 @@ export function CustomerNavigation({page,cartCount,notificationCount=0,operation
    <BrandSignature appRole="customer" compact/>
    <Stack flexDirection="row" alignItems="center" gap="xs">{utilities}{cartButton}</Stack>
   </Stack>
-  {serviceButton?<View style={{width:'100%'}}>{serviceButton}</View>:null}
   <Stack flexDirection="row" alignItems="center" gap="sm">
    <Pressable accessibilityRole="button" accessibilityLabel="البحث في المتاجر والمنتجات"
     onPress={()=>{if(onNavigate){onNavigate('browse');return}router.replace({pathname:'/',params:{browse:'1',search:'1'}})}}
@@ -128,12 +103,11 @@ export function CustomerNavigation({page,cartCount,notificationCount=0,operation
    </Pressable>
    {!accountLocation?locationButton:null}
   </Stack>
- </View>{accountLocation?locationButton:null}{serviceDirectory}<PwaInstall/></Stack>;
+ </View>{accountLocation?locationButton:null}<PwaInstall/></Stack>;
  return <Stack gap="sm"><BrandSurface>
   <Stack flexDirection="row" flexWrap="wrap" alignItems="center" gap="sm">
    <BrandSignature appRole="customer" inverse/>
    <View style={{flex:1}}/>
-   {serviceButton}
    {searchButton}
    {utilities}
    {!accountLocation?locationButton:null}
@@ -143,7 +117,7 @@ export function CustomerNavigation({page,cartCount,notificationCount=0,operation
   <Stack background="surface" borderWidth={1} borderColor="border" radius="control" padding="xs">
   <Links page={page} mobile={false} cartCount={cartCount} onNavigate={onNavigate}/>
   {accountLocation?locationButton:null}
- </Stack>{serviceDirectory}</Stack>;
+ </Stack></Stack>;
 }
 export function CustomerMobileNavigation({page,cartCount,onNavigate}:{page:CustomerPage;cartCount:number;onNavigate?:(p:CustomerPage)=>void}){
  const {width}=useWindowDimensions();
