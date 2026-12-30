@@ -38,6 +38,7 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,ride
  // The browser session object can outlive a cookie identity switch. Bind all
  // retained state to the person returned by the current account read as well.
  const offerId=productOffer?.offerId,storeId=productOffer?.storeId;
+ const rideCheckpointKind=rideSafety?'ride-safety':'ride-case';
  const viewKey=String(orderId??'none')+':'+String(rideId??'none')+':'+String(warrantyItemId??'none')+':'+String(storeId??'none')+':'+String(offerId??'none')+':'+String(initialCaseId??'none')+(rideSafety?':safety':'');
  const savedView=views.get(owner)?.get(viewKey);
  const [selected,setSelected]=useState<number|undefined>(initialCaseId??savedView?.selected);
@@ -160,18 +161,16 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,ride
      if(prepared.report.storeId!==storeId)throw new ServiceError(404);
      if(current())setCreateOffer({...prepared.report,version:prepared.version});
     }else if(creating&&rideId!==undefined){
-     if(rideSafety){
-      const checkpoint=readSupportCheckpoint('ride-safety',scope,personId,rideId);
-      if(checkpoint){
-       const recovered=await client.rideSupportCaseByRequest(session,rideId,checkpoint);
-       if(!current())return;
-       if(recovered){
-        clearSupportCheckpoint('ride-safety',scope,personId,rideId,checkpoint);
-        clearPrivate();reset(recovered.id);setNotice('عُثر على حالة دعم الرحلة المسجلة.');return;
-       }
-       if(pending.get(owner)?.get(key)){setCreateRide(rideId);return}
-       setNotice('لم تُعثر على حالة مسجلة بعد. أعد إدخال الوصف لإكمال الإرسال.');
+     const checkpoint=readSupportCheckpoint(rideCheckpointKind,scope,personId,rideId);
+     if(checkpoint){
+      const recovered=await client.rideSupportCaseByRequest(session,rideId,checkpoint);
+      if(!current())return;
+      if(recovered){
+       clearSupportCheckpoint(rideCheckpointKind,scope,personId,rideId,checkpoint);
+       clearPrivate();reset(recovered.id);setNotice('عُثر على حالة دعم الرحلة المسجلة.');return;
       }
+      if(pending.get(owner)?.get(key)){setCreateRide(rideId);return}
+      setNotice('لم تُعثر على حالة مسجلة بعد. أعد إدخال الوصف لإكمال الإرسال.');
      }
      const history=await client.customerRideHistory(session,{id:rideId});
      if(![...history.active,...history.items].some(ride=>ride.id===rideId&&ride.captainPersonId!=null&&(rideSafety?['assigned','arrived','in_progress','completed','cancelled']:['completed','cancelled']).includes(ride.status)))throw new ServiceError(404);
@@ -204,7 +203,7 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,ride
   }
   if(active.current)void load();
   return ()=>{live=false};
- },[client,session,selected,creating,createWarranty,orderId,rideId,warrantyItemId,offerId,storeId,owner,scope,personId,key,before,version,lifecycle,clearPrivate,scopeDenied,denyScope,reset,rideSafety]);
+  },[client,session,selected,creating,createWarranty,orderId,rideId,warrantyItemId,offerId,storeId,owner,scope,personId,key,before,version,lifecycle,clearPrivate,scopeDenied,denyScope,reset,rideSafety,rideCheckpointKind]);
  const titleValid=validOrderMessageBody(subject.trim())&&Array.from(subject.trim()).length<=120;
  const bodyValid=validOrderMessageBody(body.trim());
  async function submit(){
@@ -212,10 +211,10 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,ride
   const title=subject.trim(),message=body.trim();
   if(!validOrderMessageBody(message)||creating&&(!validOrderMessageBody(title)||Array.from(title).length>120||(orderId===undefined&&offerId===undefined&&rideId===undefined)))return;
   let reportId:string|undefined;
-  if(creating&&rideSafety&&rideId!==undefined){
+  if(creating&&rideId!==undefined){
    try{
-    reportId=command?.requestId??readSupportCheckpoint('ride-safety',scope,personId,rideId)??uuid.v4();
-    saveSupportCheckpoint('ride-safety',scope,personId,rideId,reportId);
+    reportId=command?.requestId??readSupportCheckpoint(rideCheckpointKind,scope,personId,rideId)??uuid.v4();
+    saveSupportCheckpoint(rideCheckpointKind,scope,personId,rideId,reportId);
    }catch{setNotice('تعذّر حفظ مرجع الاستعادة. أعد قراءة الحالة قبل الإرسال.');return}
   }
   if(creating&&offerId!==undefined){
@@ -241,7 +240,7 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,ride
    }else if(creating&&rideId!==undefined){
     const c=await client.createRideSupportCase(session,rideId,intent.requestId,intent.subject,intent.body);
     if(!current())return;
-    if(rideSafety)clearSupportCheckpoint('ride-safety',scope,personId,rideId,intent.requestId);
+    clearSupportCheckpoint(rideCheckpointKind,scope,personId,rideId,intent.requestId);
     clearPrivate();reset(c.id);setNotice('سُجّلت حالة دعم الرحلة.');
    }else if(creating&&orderId){
     const c=await client.createSupportCase(session,orderId,intent.requestId,intent.subject,intent.body,createWarranty?warrantyItemId:undefined);
@@ -256,18 +255,18 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,ride
    if(!current())return;
    if(isDefiniteWriteRejection(e)){
     if([401,403].includes(e.status)){denyScope();return}
-    if(creating&&rideSafety&&rideId!==undefined){
+    if(creating&&rideId!==undefined){
      if(e.status===409){
       try{
        const recovered=await client.rideSupportCaseByRequest(session,rideId,intent.requestId);
        if(!current())return;
        if(recovered){
-        clearSupportCheckpoint('ride-safety',scope,personId,rideId,intent.requestId);
+        clearSupportCheckpoint(rideCheckpointKind,scope,personId,rideId,intent.requestId);
         clearPrivate();reset(recovered.id);setNotice('عُثر على حالة دعم الرحلة المسجلة.');return;
        }
       }catch{if(current())setNotice('لم يتأكد الإرسال. أعد محاولة الطلب نفسه.');return}
      }
-     if([400,404].includes(e.status))clearSupportCheckpoint('ride-safety',scope,personId,rideId,intent.requestId);
+     if([400,404].includes(e.status))clearSupportCheckpoint(rideCheckpointKind,scope,personId,rideId,intent.requestId);
     }
     if(creating&&offerId!==undefined&&e.status===409){
      try{

@@ -92,7 +92,7 @@ func (a Mobility) ChangeCustomerPassengerRideTracking(w http.ResponseWriter, r *
 		httpapi.WriteError(w, 400)
 		return
 	}
-	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 2048, []string{"expectedVersion", "action"}, []string{"token", "rideRevision", "pickupAddress", "dropoffAddress"})
+	fields, ok := httpapi.DecodeObjectFieldsWithOptionalNullable(r.Body, 2048, []string{"expectedVersion", "action"}, []string{"token", "rideRevision", "pickupAddress", "dropoffAddress", "intermediateAddress"}, []string{"intermediateAddress"})
 	version, valid := httpapi.ParseStrictInt64(fields["expectedVersion"], 0, 9007199254740990)
 	action, _ := fields["action"].(string)
 	if !ok || !valid {
@@ -106,6 +106,15 @@ func (a Mobility) ChangeCustomerPassengerRideTracking(w http.ResponseWriter, r *
 		revision, validRevision := httpapi.ParseStrictInt64(fields["rideRevision"], 1, 9007199254740991)
 		pickup, pickupOK := fields["pickupAddress"].(string)
 		dropoff, dropoffOK := fields["dropoffAddress"].(string)
+		var intermediate pgtype.Text
+		if raw, exists := fields["intermediateAddress"]; exists && raw != nil {
+			address, validAddress := raw.(string)
+			if !validAddress || address == "" || !httpapi.ValidTextField(address, 240) {
+				httpapi.WriteError(w, 400)
+				return
+			}
+			intermediate = pgtype.Text{String: address, Valid: true}
+		}
 		if !validHash || !validRevision || !pickupOK || !dropoffOK || pickup == "" || dropoff == "" || !httpapi.ValidTextField(pickup, 240) || !httpapi.ValidTextField(dropoff, 240) {
 			httpapi.WriteError(w, 400)
 			return
@@ -114,6 +123,7 @@ func (a Mobility) ChangeCustomerPassengerRideTracking(w http.ResponseWriter, r *
 		params.ReviewedRevision = pgtype.Int8{Int64: revision, Valid: true}
 		params.Pickup = pgtype.Text{String: pickup, Valid: true}
 		params.Dropoff = pgtype.Text{String: dropoff, Valid: true}
+		params.Intermediate = intermediate
 	case "revoke":
 		if len(fields) != 2 {
 			httpapi.WriteError(w, 400)
@@ -156,7 +166,7 @@ func (a Mobility) ReadPublicPassengerRideTracking(w http.ResponseWriter, r *http
 	}
 	var result httpapi.PublicPassengerRideTracking
 	var keys map[string]json.RawMessage
-	if json.Unmarshal(raw, &result) != nil || json.Unmarshal(raw, &keys) != nil || len(keys) != 4 ||
+	if json.Unmarshal(raw, &result) != nil || json.Unmarshal(raw, &keys) != nil || len(keys) != 5 ||
 		(result.Status != "assigned" && result.Status != "arrived" && result.Status != "in_progress") ||
 		result.PickupAddress == "" || result.DropoffAddress == "" ||
 		!httpapi.ValidTextField(result.PickupAddress, 240) || !httpapi.ValidTextField(result.DropoffAddress, 240) ||

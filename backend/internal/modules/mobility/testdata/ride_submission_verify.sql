@@ -23,11 +23,22 @@ BEGIN
         RAISE EXCEPTION 'zero request ID was accepted';
     EXCEPTION WHEN invalid_parameter_value THEN NULL;
     END;
-    original := mobility.request_ride('00000000-0000-4000-8000-000000916002', 916011, 'A', 916011, 'B', 'economy', '00000000-0000-4000-8000-000000916003', NULL, NULL, NULL, NULL, NULL, NULL);
-    replay := mobility.request_ride('00000000-0000-4000-8000-000000916002', 916011, 'A', 916011, 'B', 'economy', '00000000-0000-4000-8000-000000916003', NULL, NULL, NULL, NULL, NULL, NULL);
-    IF original IS NULL OR original IS DISTINCT FROM replay THEN
-        RAISE EXCEPTION 'ride replay did not return original: %, %', original, replay;
+    BEGIN
+        PERFORM mobility.request_ride('00000000-0000-4000-8000-000000916002', 916011, 'A', 916011, 'B', 'economy', '00000000-0000-4000-8000-000000916005', NULL, 15, 44, NULL, 15.01, 44.01, 916011, 'StopPrivate', NULL, NULL, NULL);
+        RAISE EXCEPTION 'stop without route coordinates was accepted';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    original := mobility.request_ride('00000000-0000-4000-8000-000000916002', 916011, 'A', 916011, 'B', 'economy', '00000000-0000-4000-8000-000000916003', NULL, 15, 44, NULL, 15.01, 44.01, 916011, 'StopPrivate', 'Gate 2', 15.005, 44.02);
+    replay := mobility.request_ride('00000000-0000-4000-8000-000000916002', 916011, 'A', 916011, 'B', 'economy', '00000000-0000-4000-8000-000000916003', NULL, 15, 44, NULL, 15.01, 44.01, 916011, 'StopPrivate', 'Gate 2', 15.005, 44.02);
+    IF original IS NULL OR original IS DISTINCT FROM replay OR original->'intermediateStop'->>'address' IS DISTINCT FROM 'StopPrivate' OR
+       original->'intermediateStop'->>'accessNote' IS DISTINCT FROM 'Gate 2' THEN
+        RAISE EXCEPTION 'ride route replay or authorized stop readback failed: %, %', original, replay;
     END IF;
+    BEGIN
+        PERFORM mobility.request_ride('00000000-0000-4000-8000-000000916002', 916011, 'A', 916011, 'B', 'economy', '00000000-0000-4000-8000-000000916003', NULL, 15, 44, NULL, 15.01, 44.01, 916011, 'OtherStop', 'Gate 2', 15.005, 44.02);
+        RAISE EXCEPTION 'changed intermediate route reused request ID';
+    EXCEPTION WHEN unique_violation THEN NULL;
+    END;
     BEGIN
         PERFORM mobility.request_ride('00000000-0000-4000-8000-000000916002', 916011, 'changed', 916011, 'B', 'economy', '00000000-0000-4000-8000-000000916003', NULL, NULL, NULL, NULL, NULL, NULL);
         RAISE EXCEPTION 'conflicting intent was accepted';

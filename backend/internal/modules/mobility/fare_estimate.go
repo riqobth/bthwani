@@ -5,6 +5,8 @@ import (
 	"math"
 	"net/http"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/riqobth/bthwani/backend/internal/modules/mobility/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
@@ -25,11 +27,12 @@ func (a Mobility) EstimateRideFare(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	fields, valid := httpapi.DecodeObjectFieldsWithOptional(
+	fields, valid := httpapi.DecodeObjectFieldsWithOptionalNullable(
 		r.Body,
 		512,
 		[]string{"pickupLatitude", "pickupLongitude", "dropoffLatitude", "dropoffLongitude"},
-		[]string{"vehicleClass"},
+		[]string{"vehicleClass", "intermediateLatitude", "intermediateLongitude"},
+		[]string{"intermediateLatitude", "intermediateLongitude"},
 	)
 	if !valid {
 		httpapi.WriteError(w, 400)
@@ -54,6 +57,23 @@ func (a Mobility) EstimateRideFare(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, 400)
 		return
 	}
+	var iLat, iLng pgtype.Float8
+	latRaw, hasLat := fields["intermediateLatitude"]
+	lngRaw, hasLng := fields["intermediateLongitude"]
+	if hasLat != hasLng {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	if hasLat && !(latRaw == nil && lngRaw == nil) {
+		lat, latOK := parseCoord("intermediateLatitude", -90, 90)
+		lng, lngOK := parseCoord("intermediateLongitude", -180, 180)
+		if !latOK || !lngOK {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		iLat = pgtype.Float8{Float64: lat, Valid: true}
+		iLng = pgtype.Float8{Float64: lng, Valid: true}
+	}
 	vClass := "economy"
 	if rawClass, exists := fields["vehicleClass"]; exists {
 		s, ok := rawClass.(string)
@@ -68,7 +88,7 @@ func (a Mobility) EstimateRideFare(w http.ResponseWriter, r *http.Request) {
 		PickupLng:    pLng,
 		DropoffLat:   dLat,
 		DropoffLng:   dLng,
-		VehicleClass: vClass,
+		VehicleClass: vClass, IntermediateLat: iLat, IntermediateLng: iLng,
 	})
 	if err != nil {
 		httpapi.WriteError(w, 503)

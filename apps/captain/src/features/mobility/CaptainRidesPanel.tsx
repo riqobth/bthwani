@@ -1,3 +1,4 @@
+import { CaptainRideDestinationChange } from './CaptainRideDestinationChange';
 import {useState} from 'react';
 import {CaptainRideSafety} from '../support/CaptainRideSafety';
 import Feather from '@expo/vector-icons/Feather';
@@ -92,12 +93,23 @@ export function CaptainRidesPanel({rides, busy, commit, client, session}: Props)
         </Row>
         <AssignedVehicleLabel vehicle={'assignedVehicle' in ride?ride.assignedVehicle:undefined}/>
         <Body size="caption" color="muted">{`من: ${'pickupAddress' in ride ? ride.pickupAddress : ride.pickupAreaName ?? `منطقة #${ride.pickupAreaId}`}`}</Body>
+        {'intermediateAreaId' in ride && ride.intermediateAreaId != null ? (
+          <Body size="caption" color="muted">{`وقفة وسيطة في: ${ride.intermediateAreaName ?? `منطقة #${ride.intermediateAreaId}`}`}</Body>
+        ) : null}
         {'pickupAccessNote' in ride && ride.pickupAccessNote ? (
           <Body size="caption" color="muted">{`تفاصيل الانطلاق: ${ride.pickupAccessNote}`}</Body>
         ) : null}
         {'pickupLatitude' in ride && ride.pickupLatitude != null && ride.pickupLongitude != null ? (
           <Body size="caption" color="muted">{`إحداثيات الانطلاق: ${ride.pickupLatitude.toFixed(5)}, ${ride.pickupLongitude.toFixed(5)}`}</Body>
         ) : null}
+        {'intermediateStop' in ride && ride.intermediateStop ? <>
+          <Body size="caption" color="muted">{`وقفة وسيطة: ${ride.intermediateStop.address}`}</Body>
+          {ride.intermediateStop.accessNote ? <Body size="caption" color="muted">{`تفاصيل الوقفة: ${ride.intermediateStop.accessNote}`}</Body> : null}
+          {ride.status === 'in_progress' && ride.intermediateStop.latitude != null && ride.intermediateStop.longitude != null ?
+            <DirectionsButton context={`ride:${ride.id}:stop:${ride.revision}`}
+              destination={`${ride.intermediateStop.latitude},${ride.intermediateStop.longitude}`}
+              busy={busy} label="الاتجاهات إلى الوقفة الوسيطة" /> : null}
+        </> : null}
         <Body size="caption" color="muted">{`إلى: ${'dropoffAddress' in ride ? ride.dropoffAddress : ride.dropoffAreaName ?? `منطقة #${ride.dropoffAreaId}`}`}</Body>
         {'dropoffAccessNote' in ride && ride.dropoffAccessNote ? (
           <Body size="caption" color="muted">{`تفاصيل الوصول: ${ride.dropoffAccessNote}`}</Body>
@@ -108,6 +120,8 @@ export function CaptainRidesPanel({rides, busy, commit, client, session}: Props)
         {'fareMinor' in ride && ride.fareMinor != null && ride.fareCurrency ? (
           <Body emphasis="strong">{`الأجرة: ${formatMoney(ride.fareMinor, ride.fareCurrency)}`}</Body>
         ) : null}
+        {ride.status === 'in_progress' && 'destinationChange' in ride && ride.destinationChange ?
+          <CaptainRideDestinationChange key={ride.destinationChange.id} ride={ride} busy={busy} commit={commit} /> : null}
         {ride.status==='completed'&&'rating' in ride&&ride.rating!=null?
           <RecordedRatingAppeal key={ride.id+':rating'} kind="ride" id={ride.id} score={ride.rating} client={client} session={session}/>:null}
         {destination ? <DirectionsButton context={`ride:${ride.id}:${ride.status}:${destination}`}

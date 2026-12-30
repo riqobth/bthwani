@@ -8,7 +8,7 @@ const environment=web?'':Array.from(JSON.stringify([
  process.env.EXPO_PUBLIC_API_URL,process.env.EXPO_PUBLIC_IDENTITY_URL,
 ]),v=>(v.codePointAt(0)??0).toString(16).padStart(6,'0')).join('');
 
-type Kind='product-report'|'ride-safety'|'captain-safety'|'captain-reply';
+type Kind='product-report'|'ride-case'|'ride-safety'|'captain-safety'|'captain-reply';
 function checkpointKey(kind:Kind,scope:string,person:number,target:number){
  if(!/^[a-f0-9]{64}$/.test(scope)||!Number.isSafeInteger(person)||person<1||!Number.isSafeInteger(target)||target<1)
   throw new Error('Invalid support scope');

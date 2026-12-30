@@ -1,7 +1,7 @@
 function validAccessNote(value: unknown): boolean {
   return value === undefined || value === null || (typeof value === "string" && value.length <= 160);
 }
-function validCoordPair(lat: unknown, lng: unknown): boolean {
+export function validCoordPair(lat: unknown, lng: unknown): boolean {
   const latEmpty = lat === undefined || lat === null;
   const lngEmpty = lng === undefined || lng === null;
   if (latEmpty && lngEmpty) return true;

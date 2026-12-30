@@ -22,7 +22,7 @@ export function passengerTrackingOperations({api,headers,bounded}:ClientContext)
   }),
   changeCustomerPassengerRideTracking:(s:Session,id:number,input:ChangePassengerRideTracking)=>bounded(async signal=>{
    if(!storeId(id)||!Number.isSafeInteger(input.expectedVersion)||input.expectedVersion<0||
-    (input.action==='create'?(!validTrackingToken(input.token)||!storeId(input.rideRevision)||!address(input.pickupAddress)||!address(input.dropoffAddress)):input.action!=='revoke'))throw new ServiceError(400);
+    (input.action==='create'?(!validTrackingToken(input.token)||!storeId(input.rideRevision)||!address(input.pickupAddress)||!address(input.dropoffAddress)||(input.intermediateAddress!=null&&!address(input.intermediateAddress))):input.action!=='revoke'))throw new ServiceError(400);
    const r=await api.PUT('/me/passenger-ride-tracking/{id}',{signal,cache:'no-store',headers:headers(s),params:{path:{id}},body:input});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const result=parseTrackingShareState(r.data);
@@ -34,8 +34,8 @@ export function passengerTrackingOperations({api,headers,bounded}:ClientContext)
    const r=await api.POST('/public/passenger-ride-tracking',{signal,cache:'no-store',body:{token}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const v:unknown=r.data;
-   if(!record(v)||Object.keys(v).length!==4||!['assigned','arrived','in_progress'].includes(String(v.status))||
-    !address(v.pickupAddress)||!address(v.dropoffAddress)||!isTimestamp(v.expiresAt))throw new ServiceError(404);
+   if(!record(v)||Object.keys(v).length!==5||!['assigned','arrived','in_progress'].includes(String(v.status))||
+    !address(v.pickupAddress)||!address(v.dropoffAddress)||(v.intermediateAddress!==null&&!address(v.intermediateAddress))||!isTimestamp(v.expiresAt))throw new ServiceError(404);
    return v as PublicPassengerRideTracking;
   })
  };

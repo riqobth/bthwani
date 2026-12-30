@@ -1,0 +1,4 @@
+-- +goose Up
+DROP TRIGGER invalidate_ride_tracking ON mobility.rides;
+CREATE TRIGGER invalidate_ride_tracking AFTER UPDATE OF pickup_area_id,pickup_address,pickup_access_note,pickup_latitude,pickup_longitude,intermediate_area_id,intermediate_address,intermediate_access_note,intermediate_latitude,intermediate_longitude,dropoff_area_id,dropoff_address,dropoff_access_note,dropoff_latitude,dropoff_longitude,customer_person_id,status,captain_person_id
+ ON mobility.rides FOR EACH ROW EXECUTE FUNCTION mobility.invalidate_ride_tracking();

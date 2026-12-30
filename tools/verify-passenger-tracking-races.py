@@ -20,16 +20,16 @@ def verify(execute, database):
             "INSERT INTO fulfillment.captains(person_id,active,availability_revision) VALUES (930010,true,1); "
             "SET session_replication_role=replica; UPDATE mobility.rides SET status='in_progress',captain_person_id=930010 "
             "WHERE request_id='00000000-0000-4000-8000-000000916003'; SET session_replication_role=origin;")
-        ride, revision, pickup, dropoff = json.loads(sql(
-            "SELECT json_build_array(id,revision,pickup_address,dropoff_address) FROM mobility.rides "
+        ride, revision, pickup, dropoff, intermediate = json.loads(sql(
+            "SELECT json_build_array(id,revision,pickup_address,dropoff_address,intermediate_address) FROM mobility.rides "
             "WHERE request_id='00000000-0000-4000-8000-000000916003';"))
 
         def literal(value):
-            return "'" + value.replace("'", "''") + "'"
+            return "NULL" if value is None else "'" + value.replace("'", "''") + "'"
 
         def create(version, token):
-            return (f"SELECT mobility.change_ride_tracking({OWNER},{ride},{version},repeat('{token}',64),"
-                    f"{revision},{literal(pickup)},{literal(dropoff)});")
+            return (f"SELECT mobility.change_ride_tracking_route({OWNER},{ride},{version},repeat('{token}',64),"
+                    f"{revision},{literal(pickup)},{literal(dropoff)},{literal(intermediate)});")
 
         def wait(name, event, future):
             name += "-" + run_id
@@ -49,20 +49,20 @@ def verify(execute, database):
                 "BEGIN; SELECT mobility.public_ride_tracking(repeat('a',64)); SELECT pg_sleep(1.5); COMMIT;")
             wait("ride-tracking-reader", "wait_event='PgSleep'", reader)
             revoke = pool.submit(sql, f"SET application_name='ride-tracking-revoke-{run_id}'; SET ROLE scope_runtime; "
-                f"SELECT mobility.change_ride_tracking({OWNER},{ride},1,NULL,NULL,NULL,NULL);")
+                f"SELECT mobility.change_ride_tracking_route({OWNER},{ride},1,NULL,NULL,NULL,NULL,NULL);")
             wait("ride-tracking-revoke", "wait_event_type='Lock'", revoke)
             reader.result()
             assert json.loads(revoke.result())["active"] is False
         assert sql("SET ROLE scope_runtime; SELECT mobility.public_ride_tracking(repeat('a',64));") == "404"
         with ThreadPoolExecutor(max_workers=2) as pool:
             route = pool.submit(sql, f"SET application_name='ride-route-holder-{run_id}'; BEGIN; "
-                f"UPDATE mobility.rides SET pickup_address='Changed',revision=revision+1 WHERE id={ride}; "
+                f"UPDATE mobility.rides SET status='cancelled',revision=revision+1 WHERE id={ride}; "
                 "SELECT pg_sleep(1.5); COMMIT;")
             wait("ride-route-holder", "wait_event='PgSleep'", route)
             create_old = pool.submit(sql, f"SET application_name='ride-old-consent-{run_id}'; SET ROLE scope_runtime; " + create(2, "b"))
             wait("ride-old-consent", "wait_event_type='Lock'", create_old)
             route.result()
             assert create_old.result() == "409"
-        print("PASS passenger tracking concurrent revocation and changed-route consent")
+        print("PASS passenger tracking concurrent revocation and stale consent")
     finally:
         execute(f"DROP DATABASE {clone} WITH (FORCE);", database)

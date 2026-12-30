@@ -20,7 +20,7 @@ export function RideFareEstimateBreakdown({estimate,forOffer=false}:{estimate:Ri
             </Body>
           ) : null}
           <Body size="caption" color="warning">
-            {forOffer?'هذا أساس تقديري للمقارنة. عند الاختيار تعتمد مبلغ عرض الكابتن.':
+            {forOffer?'هذا أساس تقديري للمقارنة. عند الاختيار تعتمد مبلغ عرض الكابتن. لا تُضاف رسوم انتظار تلقائية.':
               estimate.disclaimer || 'الأجرة تقديرية حتى تختار عرض الكابتن.'}
           </Body>
         </Stack>

@@ -25,6 +25,8 @@ import {
 import type { ProductClient as Client } from '@bthwani/api-client';
 import { useServiceAddresses } from '../addresses/ServiceAddressChoices';
 import { useTransportLocations } from '../transport/useTransportLocations';
+import { changeTransportArea, changeTransportLocation, emptyTransportLocation, type TransportLocation } from '../transport/transport-locations';
+import { savedAddressPin } from '../addresses/saved-address-pin';
 import { canSubmitTransportRequest, type TransportAreaRead } from '../transport/transport-locations';
 import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../transport/request-checkpoint';
 import { useServiceHistory } from '../transport/useServiceHistory';
@@ -47,6 +49,8 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
   const { areaId: dropoffAreaId, address: dropoffAddress, accessNote: dropoffAccessNote,
     latitude: dropoffLat, longitude: dropoffLng } = dropoff;
 
+  const [intermediateEnabled, setIntermediateEnabled] = useState(false);
+  const [intermediate, setIntermediate] = useState<TransportLocation>(() => emptyTransportLocation());
   const [vehicleClass, setVehicleClass] = useState<RideVehicleClass>('economy');
   const [fareEstimate, setFareEstimate] = useState<RideFareEstimate | null>(null);
   const [fareEstimateBusy, setFareEstimateBusy] = useState(false);
@@ -58,7 +62,14 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
   const [notice, setNotice] = useState('');
   const [pending, setPending] = useState<PendingRide>();
   const [checkpointId, setCheckpointId] = useState<string>();
-  const canSubmitLocations = canSubmitTransportRequest(!!pending, { pickup, dropoff }, areas);
+  const canSubmitLocations = canSubmitTransportRequest(!!pending, { pickup, dropoff }, areas) &&
+    (!!pending || !intermediateEnabled || (intermediate.areaId !== undefined && areas.some(area => area.serviceAreaId === intermediate.areaId)));
+  useEffect(() => {
+    if (!intermediateEnabled || areaRead.status !== 'ready') return;
+    setIntermediate(current => current.areaId === undefined
+      ? { ...current, areaId: areas[0]?.serviceAreaId }
+      : areas.some(area => area.serviceAreaId === current.areaId) ? current : { ...current, areaId: undefined });
+  }, [intermediateEnabled, areaRead.status, areas]);
   const [restoring, setRestoring] = useState(true);
   const [storageBlocked, setStorageBlocked] = useState(false);
   const [recoveryMessage, setRecoveryMessage] = useState('');
@@ -124,6 +135,8 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
     setRows(prev => [ride, ...(prev ?? []).filter(item => item.id !== ride.id)]);
     setPending(undefined);
     resetDetails();
+    setIntermediateEnabled(false);
+    setIntermediate(emptyTransportLocation());
     setNotice(`تم تأكيد طلب الرحلة #${ride.id}.`);
     setError('');
     try {
@@ -168,9 +181,10 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
   async function submit() {
     const requestPickupArea = pending?.pickupAreaId ?? pickupAreaId;
     const requestDropoffArea = pending?.dropoffAreaId ?? dropoffAreaId;
+    const requestStopArea = pending?.intermediateStop?.areaId ?? intermediate.areaId;
     if (busy || restoring || storageBlocked || sending.current || !requestPickupArea || !requestDropoffArea || !canSubmitLocations) return;
-    if (!pending && (!pickupAddress.trim() || !dropoffAddress.trim())) {
-      setError('أدخل نقطة الانطلاق والوجهة.');
+    if (!pending && (!pickupAddress.trim() || !dropoffAddress.trim() || (intermediateEnabled && (!intermediate.address.trim() || !requestStopArea)))) {
+      setError('أدخل عنوان الانطلاق والوجهة وعنوان الوقفة عند إضافتها.');
       return;
     }
     const parsedPickupPin = parseCoordinatePairInput(pickupLat, pickupLng);
@@ -183,9 +197,27 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
       setError('أدخل خط عرض وخط طول صالحين معًا للوصول، أو اتركهما فارغين.');
       return;
     }
+    const parsedIntermediatePin = intermediateEnabled ? parseCoordinatePairInput(intermediate.latitude, intermediate.longitude) : null;
+    if (!pending && parsedIntermediatePin === 'invalid') {
+      setError('أدخل خط عرض وخط طول صالحين معًا للوقفة، أو اتركهما فارغين.');
+      return;
+    }
+    if (!pending && intermediateEnabled && (!fareEstimate || parsedPickupPin === 'invalid' || parsedDropoffPin === 'invalid' ||
+      parsedIntermediatePin === 'invalid' || !parsedIntermediatePin || parsedPickupPin.lat === null || parsedDropoffPin.lat === null || parsedIntermediatePin.lat === null)) {
+      setError('حدّد إحداثيات النقاط الثلاث واعرض تقدير أجرة المسار قبل الطلب.');
+      return;
+    }
     const intent = pending ?? {
       requestId: checkpointId ?? uuid.v4(), pickupAreaId: requestPickupArea, pickupAddress: pickupAddress.trim(),
       dropoffAreaId: requestDropoffArea, dropoffAddress: dropoffAddress.trim(), vehicleClass,
+      ...(intermediateEnabled && requestStopArea && parsedIntermediatePin && parsedIntermediatePin !== 'invalid' &&
+        parsedIntermediatePin.lat !== null && parsedIntermediatePin.lng !== null ? { intermediateStop: {
+        areaId: requestStopArea,
+        address: intermediate.address.trim(),
+        latitude: parsedIntermediatePin.lat,
+        longitude: parsedIntermediatePin.lng,
+        ...(intermediate.accessNote.trim() ? { accessNote: intermediate.accessNote.trim() } : {}),
+      } } : {}),
       ...(pickupAccessNote.trim() ? { pickupAccessNote: pickupAccessNote.trim() } : {}),
       ...(parsedPickupPin !== 'invalid' && parsedPickupPin.lat !== null && parsedPickupPin.lng !== null
         ? { pickupLatitude: parsedPickupPin.lat, pickupLongitude: parsedPickupPin.lng }
@@ -282,27 +314,32 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
 
   const pickupCoords = parseCoordinatePairInput(pickupLat, pickupLng);
   const dropoffCoords = parseCoordinatePairInput(dropoffLat, dropoffLng);
+  const intermediateCoords = intermediateEnabled ? parseCoordinatePairInput(intermediate.latitude, intermediate.longitude) : null;
   const canEstimate =
     pickupCoords !== 'invalid' &&
     pickupCoords.lat !== null &&
     pickupCoords.lng !== null &&
     dropoffCoords !== 'invalid' &&
     dropoffCoords.lat !== null &&
-    dropoffCoords.lng !== null;
+    dropoffCoords.lng !== null &&
+    (!intermediateEnabled || (intermediateCoords !== 'invalid' && intermediateCoords !== null && intermediateCoords.lat !== null && intermediateCoords.lng !== null));
 
   useLayoutEffect(() => {
     void scope;
     void vehicleClass;
     void pickupLat;
     void pickupLng;
+    void pickup.areaId; void pickup.address; void pickup.accessNote;
     void dropoffLat;
     void dropoffLng;
+    void dropoff.areaId; void dropoff.address; void dropoff.accessNote;
+    void intermediateEnabled; void intermediate.areaId; void intermediate.address; void intermediate.accessNote; void intermediate.latitude; void intermediate.longitude;
     fareGeneration.current++;
     setFareEstimate(null);
     setFareEstimateError('');
     setFareEstimateBusy(false);
     return () => { fareGeneration.current++; };
-  }, [scope, vehicleClass, pickupLat, pickupLng, dropoffLat, dropoffLng]);
+  }, [scope, vehicleClass, pickupLat, pickupLng, pickup.areaId, pickup.address, pickup.accessNote, dropoffLat, dropoffLng, dropoff.areaId, dropoff.address, dropoff.accessNote, intermediateEnabled, intermediate.areaId, intermediate.address, intermediate.accessNote, intermediate.latitude, intermediate.longitude]);
 
   async function requestFareEstimate() {
     if (
@@ -311,7 +348,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
       pickupCoords.lng === null ||
       dropoffCoords === 'invalid' ||
       dropoffCoords.lat === null ||
-      dropoffCoords.lng === null
+      dropoffCoords.lng === null || (intermediateEnabled && (intermediateCoords === 'invalid' || intermediateCoords === null || intermediateCoords.lat === null || intermediateCoords.lng === null))
     ) {
       setFareEstimateError('أدخل إحداثيات الانطلاق والوصول لحساب التقدير.');
       return;
@@ -325,6 +362,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
         pickupLongitude: pickupCoords.lng,
         dropoffLatitude: dropoffCoords.lat,
         dropoffLongitude: dropoffCoords.lng,
+        ...(intermediateEnabled && intermediateCoords && intermediateCoords !== 'invalid' && intermediateCoords.lat !== null && intermediateCoords.lng !== null ? { intermediateLatitude: intermediateCoords.lat, intermediateLongitude: intermediateCoords.lng } : {}),
         vehicleClass,
       });
       if (generation === fareGeneration.current) setFareEstimate(estimate);
@@ -347,7 +385,15 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
         savedAddresses={savedAddresses}
         pickup={pickup}
         dropoff={dropoff}
-        canSubmitLocations={canSubmitLocations}
+        intermediate={intermediate}
+        intermediateEnabled={intermediateEnabled}
+        onToggleIntermediate={() => { setIntermediateEnabled(value => !value); if (!intermediateEnabled) setIntermediate(emptyTransportLocation(areas[0]?.serviceAreaId)); else setIntermediate(emptyTransportLocation()); }}
+        onChangeIntermediateArea={areaId => setIntermediate(current => changeTransportArea(current, areaId))}
+        onChangeIntermediateLocation={address => setIntermediate(current => changeTransportLocation(current, current.areaId, address))}
+        onSetIntermediateAccessNote={note => setIntermediate(current => ({ ...current, accessNote: note }))}
+        onSetIntermediatePin={(latitude, longitude) => setIntermediate(current => ({ ...current, latitude, longitude }))}
+        onSelectIntermediateAddress={item => { const [latitude, longitude] = savedAddressPin(item); setIntermediate({ areaId: item.serviceAreaId, address: item.address, latitude, longitude, accessNote: '' }); }}
+        canSubmitLocations={canSubmitLocations && (!!pending || !intermediateEnabled || !!fareEstimate)}
         onReload={() => void load()}
         onSelectAddress={selectAddress}
         onChangeArea={changeArea}
@@ -402,6 +448,8 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
               ride={ride}
               client={client}
               scope={scope}
+              areas={areas}
+              addresses={savedAddresses.addresses}
               session={session}
               busy={busy}
               cancelReview={cancelReview}

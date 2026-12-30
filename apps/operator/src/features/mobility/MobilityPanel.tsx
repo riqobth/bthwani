@@ -138,6 +138,14 @@ export function MobilityPanel({ active, client, session, onUnauthorized, onForbi
           {row.pickupLatitude != null && row.pickupLongitude != null ? (
             <Typography.Text type="secondary" style={{ fontSize: 11 }}>{`دبوس الانطلاق: ${row.pickupLatitude.toFixed(5)}, ${row.pickupLongitude.toFixed(5)}`}</Typography.Text>
           ) : null}
+          {row.intermediateStop ? (
+            <>
+              <Typography.Text type="secondary">{`الوقفة الوسيطة: ${row.intermediateStop.address}`}</Typography.Text>
+              {row.intermediateStop.accessNote ? (
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>{`تفاصيل الوقفة: ${row.intermediateStop.accessNote}`}</Typography.Text>
+              ) : null}
+            </>
+          ) : null}
           <Typography.Text type="secondary">{`إلى: ${row.dropoffAddress}`}</Typography.Text>
           {row.dropoffAccessNote ? (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>{`تفاصيل الوصول: ${row.dropoffAccessNote}`}</Typography.Text>
@@ -145,8 +153,23 @@ export function MobilityPanel({ active, client, session, onUnauthorized, onForbi
           {row.dropoffLatitude != null && row.dropoffLongitude != null ? (
             <Typography.Text type="secondary" style={{ fontSize: 11 }}>{`دبوس الوصول: ${row.dropoffLatitude.toFixed(5)}, ${row.dropoffLongitude.toFixed(5)}`}</Typography.Text>
           ) : null}
+          {row.destinationChange ? (
+            <Space orientation="vertical" size={0}>
+              <Typography.Text strong>تغيير الوجهة</Typography.Text>
+              <Typography.Text>{`الأصلية: ${row.destinationChange.original.address}`}</Typography.Text>
+              <Typography.Text>{`المطلوبة: ${row.destinationChange.destination.address}`}</Typography.Text>
+              <Typography.Text>{{
+                requested: "بانتظار عرض الكابتن", proposed: "بانتظار موافقة الراكب", accepted: "معتمد",
+                declined: "مرفوض", support: "محال إلى الدعم", expired: "منتهي",
+              }[row.destinationChange.state]}</Typography.Text>
+              {row.destinationChange.proposalMinor != null ? <Typography.Text>
+                {`الأجرة المعدلة: ${formatMoney(row.destinationChange.proposalMinor, row.destinationChange.original.currency)}`}
+              </Typography.Text> : null}
+            </Space>
+          ) : null}
           <RouteMapPreview points={[
             { latitude: row.pickupLatitude, longitude: row.pickupLongitude, label: 'الاستلام' },
+            ...(row.intermediateStop ? [{ latitude: row.intermediateStop.latitude, longitude: row.intermediateStop.longitude, label: 'الوقفة' }] : []),
             { latitude: row.dropoffLatitude, longitude: row.dropoffLongitude, label: 'الوصول' },
           ]} />
         </Space>
