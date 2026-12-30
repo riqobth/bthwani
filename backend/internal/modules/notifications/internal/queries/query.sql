@@ -6,7 +6,7 @@ SELECT notifications.remove_android(sqlc.arg(subject)::uuid,sqlc.arg(installatio
 -- name: ClaimAndroid :many
 SELECT q.job_id::bigint AS job_id,q.token::text AS token,q.attempts::integer AS attempts FROM notifications.claim_android(sqlc.arg(lease)::uuid) AS q(job_id,token,attempts);
 -- name: FinishAndroid :exec
-SELECT notifications.finish_android(sqlc.arg(job)::bigint,sqlc.arg(lease)::uuid,sqlc.arg(token)::text,sqlc.arg(outcome)::text);
+SELECT notifications.finish_android(sqlc.arg(job)::bigint,sqlc.arg(lease)::uuid,sqlc.arg(token)::text,sqlc.arg(outcome)::text,sqlc.arg(delay_seconds)::integer);
 -- name: AuthorizeAndroid :one
 SELECT notifications.authorize_android(sqlc.arg(job)::bigint,sqlc.arg(lease)::uuid,sqlc.arg(token)::text)::boolean AS authorized;
 
