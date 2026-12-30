@@ -628,6 +628,15 @@ as needed without owner approval. Do not add compatibility migrations or code
 solely to preserve discarded test records. When retaining a database, keep its
 applied migration history consistent with the migration stream.
 
+Before applying 00538 to a persistent environment, drain gift-credit writers
+and their in-flight transactions until the updated application is active.
+The migration locks the gift tables and rejects unverifiable event and posting
+history. A lock alone cannot fence a request that has not yet accessed those
+tables. If the check fails, retain the original evidence and reconcile with
+Finance using authorized source records before retrying. Do not infer a debit
+from `payer_debited`. Verify account balances against the ledger separately.
+Disposable local profiles can be reset under the policy above.
+
 When a full migration rebuild is selected and every affected environment can
 be recreated without a persistent consumer of the old history, replace the
 entire migration stream. Follow this sequence.

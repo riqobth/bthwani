@@ -188,7 +188,29 @@ def main():
               INSERT INTO catalog.offer_creation_receipts(offer_id,variant_id,unit,price_minor,currency,stock_qty,available)
                SELECT n,990000,'unit',100,'USD',10,false FROM generate_series(990001,990002) n;
               COMMIT;""")
-            migrate(expected=len(versions)-291)
+            migrate(537, expected=537-291)
+            # A legacy active gift has no ledger evidence. The real migration
+            # must fail atomically before the database can advance to 538.
+            sql("""BEGIN; SET LOCAL session_replication_role=replica;
+              INSERT INTO identity.people(id) VALUES (990021),(990022);
+              INSERT INTO finance.gift_credits
+                (id,request_id,payer_person_id,recipient_person_id,recipient_verified,amount_minor,
+                 remaining_minor,currency,payer_debited,state) OVERRIDING SYSTEM VALUE
+                VALUES (990021,'00000000-0000-4000-8000-000000990021',990021,990022,true,100,100,'YER',true,'active');
+              INSERT INTO finance.gift_credit_events
+                (gift_credit_id,request_id,event_kind,actor_person_id,amount_minor,remaining_after_minor)
+                VALUES (990021,'00000000-0000-4000-8000-000000990021','issued_active',990021,100,100);
+              COMMIT;""")
+            rejected = subprocess.run([executor, str(MIGRATIONS), "up"], env=env, capture_output=True, text=True, timeout=110)
+            if rejected.returncode == 0 or "reconcile before upgrading" not in rejected.stderr:
+                raise RuntimeError("Legacy gift migration was not rejected: " + rejected.stderr)
+            if sql("SELECT to_regprocedure('finance.assert_gift_credit_ledger_continuity()') IS NULL;") != "t":
+                raise RuntimeError("Failed gift migration left its function behind")
+            sql("""BEGIN; SET LOCAL session_replication_role=replica;
+              DELETE FROM finance.gift_credit_events WHERE gift_credit_id=990021;
+              DELETE FROM finance.gift_credits WHERE id=990021;
+              DELETE FROM identity.people WHERE id IN (990021,990022); COMMIT;""")
+            migrate(expected=len(versions)-537)
             runpy.run_path(str(ROOT / "tools/verify-order-cancellation-races.py"))["verify"](sql, "stores")
             runpy.run_path(str(ROOT / "tools/verify-order-item-removal-races.py"))["verify"](sql, "stores")
             runpy.run_path(str(ROOT / "tools/verify-preparation-note-races.py"))["verify"](sql, "stores")
@@ -448,6 +470,7 @@ def main():
             sql((ROOT / "backend/internal/modules/promotions/testdata/order_item_removal_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/delivery_reschedule_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/gift_credits_verify.sql").read_text(), "refund_check")
+            sql((FINANCE_TESTS / "gift_credit_continuity_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/promotions/testdata/loyalty_budget_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/external_delivery_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/identity/testdata/support_temp_access_verify.sql").read_text(), "refund_check")
