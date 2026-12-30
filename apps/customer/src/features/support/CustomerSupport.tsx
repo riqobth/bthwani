@@ -10,7 +10,7 @@ import {searchSupportPage} from './support-page-search';
 import {StorePageContent} from '@bthwani/ui/store-page-content';
 import {useProductDateTime} from '@bthwani/ui/date-time';
 import {orderStatusLabel} from '../orders/order-receipt-text';
-import {readSupportCheckpoint,saveSupportCheckpoint,clearSupportCheckpoint} from './support-request-checkpoint';
+import {readSupportCheckpoint,saveSupportCheckpoint,clearSupportCheckpoint} from '@bthwani/ui/support-request-checkpoint';
 
 type Command={requestId:string;subject:string;body:string;reportVersion?:string};
 type Draft={subject:string;body:string};

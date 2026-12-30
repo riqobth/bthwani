@@ -1,3 +1,5 @@
+import {useState} from 'react';
+import {CaptainRideSafety} from '../support/CaptainRideSafety';
 import Feather from '@expo/vector-icons/Feather';
 import {RecordedRatingAppeal} from '../support/RecordedRatingAppeal';
 import {CaptainRideFareOffer} from './CaptainRideFareOffer';
@@ -60,6 +62,7 @@ type Props = {
 
 export function CaptainRidesPanel({rides, busy, commit, client, session}: Props) {
   const theme = useDesignTheme();
+  const [safety,setSafety]=useState<number|undefined>();
   const {selection,refresh}=useAssignmentSelection(client,session,rides);
   const mine = rides.filter(r => r.status === 'assigned' || r.status === 'arrived' || r.status === 'in_progress');
   const openRequests = rides.filter(r => r.status === 'requested');
@@ -112,6 +115,11 @@ export function CaptainRidesPanel({rides, busy, commit, client, session}: Props)
         {ride.status==='requested'&&'offerEstimateMinor' in ride?
           <CaptainRideFareOffer key={ride.id} ride={ride} busy={busy} ready={selectionReady(selection)}
            binding={selection.status==='ready'?selection.binding:undefined} commit={commit} refresh={refresh}/>:null}
+        {ride.status!=='requested'?<Button compact variant="secondary" disabled={busy} onPress={()=>setSafety(ride.id)}>
+          {ride.status==='completed'||ride.status==='cancelled'?'متابعة بلاغ السلامة':'مساعدة السلامة'}
+        </Button>:null}
+        {safety===ride.id?<CaptainRideSafety client={client} session={session} rideId={ride.id}
+          active={mine.some(r=>r.id===ride.id)} onClose={()=>setSafety(undefined)}/>:null}
         {step ? (
           <Button
             compact
@@ -128,6 +136,9 @@ export function CaptainRidesPanel({rides, busy, commit, client, session}: Props)
 
   return (
     <Stack gap="lg" testID="captain-rides-panel">
+      <Button variant="secondary" disabled={busy} onPress={()=>setSafety(0)}>بلاغات السلامة</Button>
+      {safety===0?<CaptainRideSafety client={client} session={session}
+       active={false} onClose={()=>setSafety(undefined)}/>:null}
       <Row gap="md" flexWrap="wrap">
         <MetricTile label="رحلاتي الحالية" value={mine.length} tone={mine.length > 0 ? 'accent' : 'neutral'} />
         <MetricTile label="طلبات متاحة" value={openRequests.length} tone={openRequests.length > 0 ? 'warning' : 'neutral'} />

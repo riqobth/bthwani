@@ -1043,6 +1043,8 @@ def main():
             runpy.run_path(str(ROOT / "tools/verify-passenger-tracking-races.py"))["verify"](sql, "refund_check")
             sql((ROOT / "backend/internal/modules/support/testdata/passenger_ride_case_verify.sql").read_text(), "refund_check")
             runpy.run_path(str(ROOT / "tools/verify-passenger-ride-case-races.py"))["verify"](sql, "refund_check")
+            sql((ROOT / "backend/internal/modules/support/testdata/captain_ride_safety_verify.sql").read_text(), "refund_check")
+            runpy.run_path(str(ROOT / "tools/verify-captain-ride-safety-races.py"))["verify"](sql, "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_shift_assignment_verify.sql").read_text(), "refund_check")
 
             # Competing retries must produce one balanced tip, including across connections.

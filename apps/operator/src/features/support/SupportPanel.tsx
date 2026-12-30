@@ -150,12 +150,12 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
    </Card>:null}
    {detail.case.orderId!==null?<Button disabled={busy||locked||resolutionLocked||!!body.trim()||!!explanation.trim()}
     onClick={()=>{const id=detail.case.orderId;if(id!==null)onOpenOrder(id)}}>عرض الطلب #{detail.case.orderId}</Button>:null}
-   {detail.case.rideId!==undefined?<Typography.Text>{`الرحلة #${detail.case.rideId}`}</Typography.Text>:null}
+   {detail.case.rideId!==undefined?<Typography.Text>{`${detail.case.reporterRole==='captain'?'بلاغ الكابتن · ':''}الرحلة #${detail.case.rideId}`}</Typography.Text>:null}
    {detail.case.productReport?<Typography.Text>بلاغ المنتج · {detail.case.productReport.title} · {detail.case.productReport.label}</Typography.Text>:null}
    {body.trim()||explanation.trim()?<Typography.Text type="secondary">احفظ الرد أو امسح النص قبل فتح الطلب.</Typography.Text>:null}
    <Typography.Text>{detail.case.state==='open'?'مفتوحة':'محلولة'}</Typography.Text>
    {detail.case.state==='resolved'?<Typography.Text>سبب الحل · {detail.case.resolution??'غير مسجل'}</Typography.Text>:null}
-   {[...detail.items].reverse().map(m=><Card className="operator-message" size="small" key={m.id} title={m.role==='customer'?'العميل':'المشغل'} extra={<Typography.Text type="secondary">{formatProductDateTime(m.createdAt)}</Typography.Text>}>{m.body}</Card>)}
+   {[...detail.items].reverse().map(m=><Card className="operator-message" size="small" key={m.id} title={m.role==='customer'?'العميل':m.role==='captain'?'الكابتن':'المشغل'} extra={<Typography.Text type="secondary">{formatProductDateTime(m.createdAt)}</Typography.Text>}>{m.body}</Card>)}
    {detail.case.orderId!==null&&detail.case.state==='open'?<StoreSupportRead client={client} session={session} caseId={detail.case.id}/>:null}
    <EscalationPanel key={'escalation-'+detail.case.id} client={client} session={session} id={detail.case.id} open={detail.case.state==='open'}
     pending={escalations.current} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
@@ -179,7 +179,7 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
    <div className="operator-case-head"><span>الحالة</span><span>الطلب</span><span>الإجراء</span></div>
    {visibleCases.map(c=><div className="operator-case-row" key={c.id}>
     <div><Typography.Text strong>{c.subject}</Typography.Text><div><Typography.Text type="secondary">حالة #{c.id}</Typography.Text></div></div>
-    <div>{c.orderId!==null?<Button type="link" onClick={()=>{if(c.orderId!==null)onOpenOrder(c.orderId)}}>طلب #{c.orderId}</Button>:c.rideId!==undefined?<Typography.Text>{`الرحلة #${c.rideId}`}</Typography.Text>:<Typography.Text>منتج · {c.productReport?.title}</Typography.Text>}<div><Tag color={c.state==='open'?'warning':'success'}>{c.state==='open'?'مفتوحة':'محلولة'}</Tag></div></div>
+    <div>{c.orderId!==null?<Button type="link" onClick={()=>{if(c.orderId!==null)onOpenOrder(c.orderId)}}>طلب #{c.orderId}</Button>:c.rideId!==undefined?<Typography.Text>{`${c.reporterRole==='captain'?'بلاغ الكابتن · ':''}الرحلة #${c.rideId}`}</Typography.Text>:<Typography.Text>منتج · {c.productReport?.title}</Typography.Text>}<div><Tag color={c.state==='open'?'warning':'success'}>{c.state==='open'?'مفتوحة':'محلولة'}</Tag></div></div>
     <Button disabled={busy} onClick={()=>select(c.id)}>عرض التفاصيل</Button>
    </div>)}
   </div>:<Typography.Text type="secondary">{query.trim()?'لا توجد حالات مطابقة في هذه الصفحة.':'لا توجد حالات دعم ضمن هذا التصنيف.'}</Typography.Text>:!error?'جارٍ التحميل…':null}</>}

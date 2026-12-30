@@ -12,6 +12,7 @@ import (
 
 func validCase(c httpapi.SupportCase) bool {
 	return httpapi.ValidSafeID(c.Id) &&
+		(c.ReporterRole == nil || (*c.ReporterRole == httpapi.SupportCaseReporterRoleCaptain && c.RideId != nil)) &&
 		((c.OrderId != nil && httpapi.ValidSafeID(*c.OrderId) && c.ProductReport == nil && c.RideId == nil) ||
 			(c.OrderId == nil && c.RideId != nil && httpapi.ValidSafeID(*c.RideId) && c.ProductReport == nil &&
 				c.WarrantyItemId == nil && c.WarrantyPolicyRevision == nil) ||
@@ -63,7 +64,7 @@ func (s Support) list(w http.ResponseWriter, r *http.Request, operator bool, bef
 			return false
 		}
 		for i, c := range p.Items {
-			if !validCase(c) || (order != nil && (c.OrderId == nil || *c.OrderId != *order)) || (operator && state != "all" && ((state == "escalated" && c.State != httpapi.SupportCaseStateOpen) || (state != "escalated" && string(c.State) != state))) || (before != nil && c.LatestMessageId >= *before) || (i > 0 && p.Items[i-1].LatestMessageId <= c.LatestMessageId) {
+			if !validCase(c) || (!operator && c.ReporterRole != nil) || (order != nil && (c.OrderId == nil || *c.OrderId != *order)) || (operator && state != "all" && ((state == "escalated" && c.State != httpapi.SupportCaseStateOpen) || (state != "escalated" && string(c.State) != state))) || (before != nil && c.LatestMessageId >= *before) || (i > 0 && p.Items[i-1].LatestMessageId <= c.LatestMessageId) {
 				return false
 			}
 		}
@@ -83,7 +84,7 @@ func (s Support) read(w http.ResponseWriter, r *http.Request, operator bool, id 
 	}
 	raw, err := s.queries.ReadCase(r.Context(), queries.ReadCaseParams{Subject: subject, AsOperator: operator, Target: id, BeforeID: cut})
 	respond(w, raw, err, func(p httpapi.SupportCasePage) bool {
-		if !validCase(p.Case) || p.Case.Id != id || p.Items == nil || len(p.Items) > 50 || (p.More && len(p.Items) != 50) {
+		if !validCase(p.Case) || (!operator && p.Case.ReporterRole != nil) || p.Case.Id != id || p.Items == nil || len(p.Items) > 50 || (p.More && len(p.Items) != 50) {
 			return false
 		}
 		if p.Case.WarrantyPolicyRevision != nil && *p.Case.WarrantyPolicyRevision > 0 {

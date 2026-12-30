@@ -52,6 +52,7 @@
     "./wallet-change": "./src/expo/features/wallet-change/WalletChangePanel.tsx",
     "./enrollment": "./src/expo/features/enrollment/index.ts",
     "./delivery-arrival": "./src/expo/features/delivery-arrival/index.ts",
+    "./support-request-checkpoint": "./src/expo/features/support/support-request-checkpoint.ts",
     "./shopping-group-command": "./src/expo/features/shopping/group-checkpoint.ts",
     "./delivery-board": "./src/expo/features/delivery-board/index.ts",
     "./pwa": "./src/expo/pwa/index.ts",
