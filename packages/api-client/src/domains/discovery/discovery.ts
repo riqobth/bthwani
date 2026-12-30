@@ -1,3 +1,4 @@
+import {deliveryRatingOperations} from './delivery-ratings';
 import {productRatingOperations} from './product-ratings';
 import {parseOfferComparison} from './offer-comparison';
 import type { ClientContext } from "../../client-context";
@@ -62,6 +63,7 @@ export function discoveryOperations(context: ClientContext) {
   }
   return {
     ...productRatingOperations(context),
+    ...deliveryRatingOperations(context),
     offerComparison:(store:number,item:number)=>bounded(async(signal)=>{
       if(!storeId(store)||!storeId(item))throw new ServiceError(400);
       const r=await api.GET('/public/stores/{id}/items/{itemId}/comparison',{signal,cache:'no-store',params:{path:{id:store,itemId:item}}});

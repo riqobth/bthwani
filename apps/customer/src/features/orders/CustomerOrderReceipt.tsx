@@ -1,3 +1,4 @@
+import {OrderDeliveryRating} from './OrderDeliveryRating';
 import {OrderProductRatings} from './OrderProductRatings';
 import {OrderSafetyGate} from '@bthwani/ui/order-safety';
 import {OrderPreparationEstimate} from '@bthwani/ui/preparation-estimate';
@@ -116,6 +117,8 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,book}:{raw
       canSend={['pending','accepted','ready'].includes(entry.status)}/>
      <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{supportOrder:String(entry.id)}})}>التواصل مع دعم الطلب</Button>
      {entry.status==='completed'?<OrderProductRatings key={reader.scope+':products:'+entry.id} client={reader.client} session={reader.session} id={entry.id}/>:null}
+     {reader.scope&&entry.status==='completed'&&entry.handoverMethod==='delivery'&&entry.deliveryStatus==='delivered'?
+      <OrderDeliveryRating key={`${reader.scope}:delivery-rating:${entry.id}`} client={reader.client} session={reader.session} id={entry.id}/>:null}
      {entry.status==='completed'?<OrderStoreRatingPanel client={reader.client} session={reader.session} id={entry.id}/>:null}
      {entry.status==='completed'?<InspectedRefundReadback readFull={reader.client.customerInspectedWalletRefund} readPartial={reader.client.customerPartialInspectedWalletRefund} session={reader.session} order={entry}/>:null}
      {entry.status==='completed'?<AfterDeliveryPanel order={entry} busy={busy} commit={commit}/>:null}

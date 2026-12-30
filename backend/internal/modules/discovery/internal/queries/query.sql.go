@@ -11,6 +11,22 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const captainDeliveryRating = `-- name: CaptainDeliveryRating :one
+SELECT discovery.captain_delivery_rating($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type CaptainDeliveryRatingParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) CaptainDeliveryRating(ctx context.Context, arg CaptainDeliveryRatingParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, captainDeliveryRating, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const customerReview = `-- name: CustomerReview :one
 SELECT discovery.customer_review($1::uuid,$2::bigint,$3::text)::jsonb AS result
 `
@@ -133,6 +149,30 @@ SELECT discovery.offer_product_rating($1::bigint)::jsonb AS result
 
 func (q *Queries) OfferProductRating(ctx context.Context, target int64) ([]byte, error) {
 	row := q.db.QueryRow(ctx, offerProductRating, target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const orderDeliveryRating = `-- name: OrderDeliveryRating :one
+SELECT discovery.order_delivery_rating($1::uuid,$2::bigint,
+ $3::integer,$4::bigint)::jsonb AS result
+`
+
+type OrderDeliveryRatingParams struct {
+	Subject  pgtype.UUID
+	Target   int64
+	Desired  pgtype.Int4
+	Expected pgtype.Int8
+}
+
+func (q *Queries) OrderDeliveryRating(ctx context.Context, arg OrderDeliveryRatingParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, orderDeliveryRating,
+		arg.Subject,
+		arg.Target,
+		arg.Desired,
+		arg.Expected,
+	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

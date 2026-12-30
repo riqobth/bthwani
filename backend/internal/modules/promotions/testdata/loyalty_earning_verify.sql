@@ -133,6 +133,16 @@ UPDATE finance.postings SET amount_minor=CASE
  WHERE entry_id IN (9001021,9001022);
 UPDATE finance.accounts SET balance_minor=1444 WHERE id=900102;
 UPDATE finance.accounts SET balance_minor=206 WHERE id=900104;
+-- Bind the full-refund fixture to a received delivery for rating continuity.
+INSERT INTO identity.people(id) VALUES(900107);
+INSERT INTO fulfillment.captains(person_id,active) VALUES(900107,true);
+INSERT INTO geography.cities(id,country_code,name,active,revision,created_by) VALUES(900109,'YE','City',true,1,900101);
+INSERT INTO geography.service_areas(id,city_id,name,active,revision,created_by) VALUES(900109,900109,'Area',true,1,900101);
+UPDATE commerce.orders SET handover_method='delivery',delivery_source='bthwani',delivery_service_area_id=900109,
+ delivery_city_name='City',delivery_service_area_name='Area',delivery_address='Address',recipient_name='Recipient'
+ WHERE id=900104;
+INSERT INTO fulfillment.deliveries(order_id,captain_id,stage) VALUES(900104,900107,'delivered');
+INSERT INTO fulfillment.events(order_id,revision,actor_id,action) VALUES(900104,1,900102,'receive');
 SET session_replication_role=origin;
 
 INSERT INTO promotions.loyalty_program_revisions
@@ -203,6 +213,8 @@ BEGIN
  OR (SELECT points_balance FROM promotions.loyalty_accounts WHERE program_scope='store'
    AND store_id=900104 AND person_id=900102)<>0
  THEN RAISE EXCEPTION 'partial refund shortfall or replay failed %',receipt; END IF;
+ receipt:=discovery.order_delivery_rating('00000000-0000-4000-8000-000000000102',900104,4,NULL);
+ IF receipt->>'score' IS DISTINCT FROM '4' THEN RAISE EXCEPTION 'Delivery rating before refund failed %',receipt; END IF;
  version:=finance.return_evidence_version(finance.return_evidence_snapshot(900104,900104));
  receipt:=finance.attest_return_coupon_evidence(subject,900104,900104,version,false);
  IF receipt->>'state' IS DISTINCT FROM 'recorded' THEN RAISE EXCEPTION 'full attestation failed %',receipt; END IF;
@@ -216,6 +228,9 @@ BEGIN
  OR (SELECT count(*) FROM promotions.loyalty_review_queue WHERE order_id IN (900101,900104)
      AND reason='shortfall_review')<>2
  THEN RAISE EXCEPTION 'full refund shortfall or replay failed %',receipt; END IF;
+ receipt:=discovery.order_delivery_rating('00000000-0000-4000-8000-000000000102',900104,NULL,NULL);
+ IF receipt->>'score' IS DISTINCT FROM '4' OR receipt->>'revision' IS DISTINCT FROM '1'
+ THEN RAISE EXCEPTION 'Delivery rating lost after full refund %',receipt; END IF;
 
  -- Simulate a verified full refund receipt for a fee-bearing order. The
  -- current Finance command rejects fee-bearing orders, so this exercises the

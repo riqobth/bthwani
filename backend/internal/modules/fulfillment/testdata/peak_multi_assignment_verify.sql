@@ -129,6 +129,37 @@ BEGIN
     IF stage1 <> 'assigned' OR stage2 <> 'delivered' THEN
         RAISE EXCEPTION 'Expected independent stages (assigned/delivered), got % / %', stage1, stage2;
     END IF;
+
+    -- Only the completed, received delivery is rateable, with the final Captain.
+    res:=discovery.order_delivery_rating('00000000-0000-4000-8000-000000911003',911102,4,NULL);
+    IF res IS DISTINCT FROM '{"orderId":911102,"eligible":true,"score":4,"revision":"1"}'::jsonb
+      OR discovery.order_delivery_rating('00000000-0000-4000-8000-000000911003',911102,4,NULL) IS DISTINCT FROM res
+      OR discovery.order_delivery_rating('00000000-0000-4000-8000-000000911003',911102,2,NULL)<>'409'::jsonb
+      OR discovery.order_delivery_rating('00000000-0000-4000-8000-000000911005',911102,4,NULL)<>'404'::jsonb
+      OR discovery.captain_delivery_rating('00000000-0000-4000-8000-000000911005',911102)<>'404'::jsonb
+      OR discovery.captain_delivery_rating('00000000-0000-4000-8000-000000911004',911102)
+        IS DISTINCT FROM '{"orderId":911102,"score":4}'::jsonb
+    THEN RAISE EXCEPTION 'Delivery rating ownership or replay failed: %',res; END IF;
+    res:=discovery.order_delivery_rating('00000000-0000-4000-8000-000000911003',911102,2,1);
+    IF res->>'revision' IS DISTINCT FROM '2' OR res->>'score' IS DISTINCT FROM '2'
+      OR discovery.order_delivery_rating('00000000-0000-4000-8000-000000911003',911102,2,1) IS DISTINCT FROM res
+      OR discovery.order_delivery_rating('00000000-0000-4000-8000-000000911003',911102,5,1)<>'409'::jsonb
+      OR discovery.captain_delivery_rating('00000000-0000-4000-8000-000000911004',911102)->>'score' IS DISTINCT FROM '2'
+      OR (SELECT score FROM discovery.delivery_rating_history WHERE order_id=911102 AND revision=1) IS DISTINCT FROM 4
+      OR discovery.order_delivery_rating('00000000-0000-4000-8000-000000911003',911101,4,NULL)<>'409'::jsonb
+      OR discovery.order_delivery_rating('00000000-0000-4000-8000-000000911003',911105,4,NULL)<>'409'::jsonb
+      OR discovery.order_delivery_rating('00000000-0000-4000-8000-000000911003',911102,6,NULL)<>'400'::jsonb
+    THEN RAISE EXCEPTION 'Delivery rating edit or eligibility failed: %',res; END IF;
+    -- A completed status without receipt evidence cannot establish eligibility.
+    PERFORM set_config('session_replication_role','replica',true);
+    UPDATE commerce.orders SET status='completed' WHERE id=911105;
+    DELETE FROM fulfillment.events WHERE order_id=911102 AND action='receive';
+    PERFORM set_config('session_replication_role','origin',true);
+    IF discovery.order_delivery_rating('00000000-0000-4000-8000-000000911003',911105,4,NULL)<>'409'::jsonb
+      OR discovery.order_delivery_rating('00000000-0000-4000-8000-000000911003',911102,NULL,NULL)->>'eligible'
+         IS DISTINCT FROM 'false'
+      OR discovery.captain_delivery_rating('00000000-0000-4000-8000-000000911004',911102)<>'404'::jsonb
+    THEN RAISE EXCEPTION 'Pickup or missing receipt proof was rateable'; END IF;
 END;
 $test$;
 

@@ -962,6 +962,7 @@ def main():
             sql((ROOT / "backend/internal/modules/discovery/testdata/store_rating_edit_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/discovery/testdata/product_ratings_verify.sql").read_text(), "refund_check")
             runpy.run_path(str(ROOT / "tools/verify-product-rating-races.py"))["verify"](sql, "refund_check")
+            runpy.run_path(str(ROOT / "tools/verify-delivery-rating-races.py"))["verify"](sql, "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/draft_orders_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/subscription_entitlements_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/store_subscription_billing_verify.sql").read_text(), "refund_check")

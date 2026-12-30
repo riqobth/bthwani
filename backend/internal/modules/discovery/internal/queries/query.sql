@@ -53,3 +53,10 @@ SELECT discovery.order_product_ratings(sqlc.arg(subject)::uuid,sqlc.arg(target):
 
 -- name: OfferProductRating :one
 SELECT discovery.offer_product_rating(sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: OrderDeliveryRating :one
+SELECT discovery.order_delivery_rating(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.narg(desired)::integer,sqlc.narg(expected)::bigint)::jsonb AS result;
+
+-- name: CaptainDeliveryRating :one
+SELECT discovery.captain_delivery_rating(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
