@@ -9,6 +9,8 @@ INSERT INTO identity.identity_links(provider_subject, person_id) VALUES
   ('00000000-0000-4000-8000-000000938003', 938003),
   ('00000000-0000-4000-8000-000000938004', 938004);
 INSERT INTO operators.operators(id, person_id, state) VALUES (938004, 938004, 'active');
+INSERT INTO finance.accounts(id, owner_type, owner_id, account_kind, currency, balance_minor)
+VALUES (9380010, 'customer', 938001, 'available', 'YER', 100000);
 SET LOCAL session_replication_role = origin;
 
 DO $test$
@@ -25,6 +27,9 @@ DECLARE
   k_unused uuid := '00000000-0000-4000-8000-000000938105';
   k_cancel_unused uuid := '00000000-0000-4000-8000-000000938106';
   k_discount uuid := '00000000-0000-4000-8000-000000938107';
+  k_insufficient uuid := '00000000-0000-4000-8000-000000938108';
+  k_pending_cancel uuid := '00000000-0000-4000-8000-000000938109';
+  k_cancel_pending uuid := '00000000-0000-4000-8000-000000938110';
 
   pending_doc jsonb;
   active_doc jsonb;
@@ -36,6 +41,12 @@ DECLARE
   read_doc jsonb;
   gc_id bigint;
   unused_id bigint;
+  pending_cancel_id bigint;
+  payer_bal bigint;
+  escrow_bal bigint;
+  clearing_bal bigint;
+  unbalanced_cnt int;
+  linked_cnt int;
 BEGIN
   -- Decision #135: reject general discounts on gift-credit purchase.
   IF finance.issue_gift_credit(payer, k_discount, 938002, true, 10000, 100, 'YER', NULL) <> '400'::jsonb THEN
@@ -138,6 +149,67 @@ BEGIN
      OR (cancelled_doc->>'remainingMinor')::bigint IS DISTINCT FROM 0
      OR (cancelled_doc->>'payerDebited')::boolean IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'Unused cancellation refund failed: %', cancelled_doc;
+  END IF;
+
+  -- Insufficient payer funds rejected with 409 and no ledger posting.
+  IF finance.issue_gift_credit(payer, k_insufficient, 938002, true, 500000, 0, 'YER', NULL) <> '409'::jsonb THEN
+    RAISE EXCEPTION 'Insufficient payer funds must return 409';
+  END IF;
+
+  -- Pending unverified gift credit cancellation performs no ledger posting.
+  pending_doc := finance.issue_gift_credit(payer, k_pending_cancel, NULL, false, 7000, 0, 'YER', NULL);
+  pending_cancel_id := (pending_doc->>'id')::bigint;
+  cancelled_doc := finance.cancel_gift_credit(payer, pending_cancel_id, k_cancel_pending, 'Cancelled before verify');
+  IF cancelled_doc->>'state' IS DISTINCT FROM 'cancelled'
+     OR EXISTS (
+       SELECT 1 FROM finance.gift_credit_events
+       WHERE gift_credit_id = pending_cancel_id AND journal_entry_id IS NOT NULL
+     ) THEN
+    RAISE EXCEPTION 'Pending cancellation must not post ledger entries';
+  END IF;
+
+  -- Assert exact double-entry account balances:
+  -- payer started 100000 - 50000 (gc_id verified) - 15000 (unused issued) + 15000 (unused refunded) = 50000
+  SELECT balance_minor INTO payer_bal FROM finance.accounts WHERE owner_type='customer' AND owner_id=938001 AND account_kind='available' AND currency='YER';
+  -- platform escrow: +50000 - 20000 (redeem) + 15000 - 15000 = 30000
+  SELECT balance_minor INTO escrow_bal FROM finance.accounts WHERE owner_type='platform' AND owner_id=0 AND account_kind='escrow' AND currency='YER';
+  -- platform clearing: +20000 (redeem)
+  SELECT balance_minor INTO clearing_bal FROM finance.accounts WHERE owner_type='platform' AND owner_id=0 AND account_kind='clearing' AND currency='YER';
+  IF payer_bal <> 50000 OR escrow_bal <> 30000 OR clearing_bal <> 20000 THEN
+    RAISE EXCEPTION 'Gift credit ledger balances mismatch: payer=% escrow=% clearing=%', payer_bal, escrow_bal, clearing_bal;
+  END IF;
+
+  -- Assert every gift-credit journal entry sums to zero in finance.postings.
+  SELECT count(*) INTO unbalanced_cnt
+  FROM (
+    SELECT je.id
+    FROM finance.journal_entries je
+    JOIN finance.postings p ON p.entry_id = je.id
+    WHERE je.reference_type IN ('gift_credit_issue','gift_credit_redeem','gift_credit_refund')
+      AND je.reference_id IN (gc_id, unused_id)
+    GROUP BY je.id
+    HAVING sum(p.amount_minor) <> 0
+  ) bad;
+  IF unbalanced_cnt <> 0 THEN
+    RAISE EXCEPTION 'Found % unbalanced gift-credit journal entries', unbalanced_cnt;
+  END IF;
+
+  -- Assert journal_entry_id linkage on active/redeem/refund events and NULL on pending/exceptional_review.
+  SELECT count(*) INTO linked_cnt
+  FROM finance.gift_credit_events
+  WHERE gift_credit_id IN (gc_id, unused_id)
+    AND event_kind IN ('issued_active','recipient_verified','redeemed','cancelled_full_refund')
+    AND journal_entry_id IS NOT NULL;
+  IF linked_cnt <> 4 THEN
+    RAISE EXCEPTION 'Expected 4 ledger-linked gift-credit events, got %', linked_cnt;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM finance.gift_credit_events
+    WHERE gift_credit_id = gc_id
+      AND event_kind IN ('issued_pending','exceptional_review_opened')
+      AND journal_entry_id IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'Pending or exceptional_review event must not post a ledger entry';
   END IF;
 END $test$;
 
