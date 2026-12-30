@@ -116,6 +116,11 @@ export function MarketingPanel({client,session,onUnauthorized,onForbidden,result
     locale={{emptyText:<Empty description="لا توجد حملات"/>}} columns={[
      {title:'الحملة',dataIndex:'title'},{title:'المتجر',dataIndex:'storeName'},
      {title:'الفترة',render:(_,r)=>[r.startsAt,r.endsAt].map(t=>new Intl.DateTimeFormat('ar',{timeZone:'Asia/Aden',dateStyle:'medium'}).format(new Date(t))).join(' – ')},
+     {title:'ميزانية الحملة',render:(_,r)=>r.budgetCapMinor!==undefined&&r.budgetCurrency?
+      <div className="operator-result-cell">
+       <Typography.Text>{formatMoney(r.spentMinor,r.budgetCurrency)} من {formatMoney(r.budgetCapMinor,r.budgetCurrency)}</Typography.Text>
+       {r.budgetExhaustedAt?<Typography.Text type="warning">توقفت لاستنفاد الميزانية</Typography.Text>:null}
+      </div>:<Typography.Text type="secondary">بلا سقف محدد</Typography.Text>},
      {title:'الحالة',render:(_,r)=><Tag color={r.featured?'success':'default'}>{r.eligibleNow?(r.featured?'مميزة':'مؤهلة الآن'):r.platformOptIn?(r.featured?'مميزة مؤقتًا خارج العرض':'غير مؤهلة الآن'):'للمتجر فقط'}</Tag>},
      {title:'الظهور',render:(_,r)=><Popconfirm title={r.featured?'إزالة التمييز؟':'تمييز الحملة في المنصة؟'} okText="تأكيد" cancelText="إلغاء" onConfirm={()=>feature(r)}>
       <Button disabled={saving||!r.platformOptIn&&!r.featured}>{r.featured?'إزالة التمييز':'تمييز الحملة'}</Button>

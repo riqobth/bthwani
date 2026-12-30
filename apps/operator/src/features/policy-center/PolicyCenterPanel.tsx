@@ -238,6 +238,34 @@ function SyntheticDeliveryFundingReference({client, session, refresh, onUnauthor
   </Card>;
 }
 
+function CampaignBudgetReference({client,session,refresh,onUnauthorized,onForbidden}:Props&{refresh:number}){
+ const {handle}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
+ const read=useMemo(()=>()=>client.operatorCampaigns(session),[client,session]);
+ const result=usePolicyReadback(read,refresh,handle);
+ const [campaignId,setCampaignId]=useState<number>();
+ const campaigns=result.state==='ready'?result.value.filter(c=>c.budgetCapMinor!==undefined&&c.budgetCurrency):[];
+ const selected=campaigns.find(c=>c.id===campaignId)??campaigns[0];
+ return <Card title="سقف ميزانية الحملات" extra={<Tag>التسويق</Tag>}>
+  <Space orientation="vertical" size="small" style={{width:'100%'}}>
+   <Typography.Text type="secondary">نطاق القاعدة · سقف الحملة الذي يحدده التاجر عند إنشائها.</Typography.Text>
+   {result.state!=='ready'?<ReadState state={result.state}/>:selected&&selected.budgetCurrency&&selected.budgetCapMinor!==undefined?<>
+    <Select aria-label="حملة الميزانية" showSearch optionFilterProp="label" style={{width:'100%'}}
+     value={selected.id} onChange={setCampaignId}
+     options={campaigns.map(c=>({value:c.id,label:c.title+' · '+c.storeName}))}/>
+    <Typography.Text>المصروف · {formatMoney(selected.spentMinor,selected.budgetCurrency)}</Typography.Text>
+    <Typography.Text>السقف · {formatMoney(selected.budgetCapMinor,selected.budgetCurrency)}</Typography.Text>
+    <Tag color={selected.budgetExhaustedAt?'warning':'default'}>
+     {selected.budgetExhaustedAt?'توقفت لاستنفاد الميزانية':selected.enabled?'الحملة مفعّلة':'الحملة موقوفة'}
+    </Tag>
+    <OwnerLink to={operatorDestination('marketing-campaigns',selected.id)}>فتح الحملة في إدارة التسويق</OwnerLink>
+   </>:<>
+    <Typography.Text type="secondary">لا توجد حملات بسقف ميزانية متاح للعرض.</Typography.Text>
+    <OwnerLink to={operatorDestination('marketing-campaigns')}>فتح إدارة الحملات التسويقية</OwnerLink>
+   </>}
+  </Space>
+ </Card>;
+}
+
 function DeliveryFundingScope({client,session,refresh,onUnauthorized,onForbidden,storeId,currency}:
  Props&{refresh:number;storeId:number;currency:string}){
  const {handle}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
@@ -399,14 +427,7 @@ export function PolicyCenterPanel(props: Props) {
           </Space>
         </Card>
       </Col>
-      <Col xs={24} xl={12}>
-        <Card title="سقف ميزانية الحملات" extra={<Tag>التسويق</Tag>}>
-          <Space orientation="vertical" size="small" style={{width: '100%'}}>
-            <Typography.Text type="secondary">نطاق القاعدة · سقف الميزانية الكلي وإيقاف الحملة تلقائيًا عند بلوغه.</Typography.Text>
-            <OwnerLink to={operatorDestination('marketing-campaigns')}>فتح إدارة الحملات التسويقية</OwnerLink>
-          </Space>
-        </Card>
-      </Col>
+      <Col xs={24} xl={12}><CampaignBudgetReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}>
         <Card title="الفترات المحاسبية والمطابقة" extra={<Tag>المالية</Tag>}>
           <Space orientation="vertical" size="small" style={{width: '100%'}}>
