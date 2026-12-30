@@ -67,12 +67,12 @@ def main():
               SELECT provider_subject INTO STRICT owner_id FROM identity.identity_links WHERE person_id=1;
               SELECT provider_subject INTO STRICT op_id FROM identity.identity_links WHERE person_id=5;
               SELECT id INTO STRICT c FROM support.cases WHERE request_id='00000000-0000-4000-8000-00000000d0a2';
-              IF identity.read_store_support_access(op_id,c)<>'403'::jsonb THEN RAISE EXCEPTION 'Missing consent guard'; END IF;
+              IF identity.read_store_support_access(op_id,c) IS DISTINCT FROM '403'::jsonb THEN RAISE EXCEPTION 'Missing consent guard'; END IF;
               g:=identity.grant_store_support_access(owner_id,(SELECT store_id FROM commerce.orders WHERE id=(SELECT order_id FROM support.cases WHERE id=c)),c,5,gen_random_uuid(),300,'Synthetic review');
               IF g->>'state' IS DISTINCT FROM 'active' OR identity.read_store_support_access(op_id,c)->>'caseId' IS DISTINCT FROM c::text
               THEN RAISE EXCEPTION 'Synthetic support grant failed: %',g; END IF;
               IF identity.revoke_store_support_access(owner_id,(SELECT scope_id FROM identity.support_temporary_grants WHERE id=(g->>'id')::bigint),(g->>'id')::bigint,1,gen_random_uuid(),'Finished')->>'state' IS DISTINCT FROM 'revoked'
-              OR identity.read_store_support_access(op_id,c)<>'403'::jsonb THEN RAISE EXCEPTION 'Synthetic support revoke failed'; END IF;
+              OR identity.read_store_support_access(op_id,c) IS DISTINCT FROM '403'::jsonb THEN RAISE EXCEPTION 'Synthetic support revoke failed'; END IF;
             END $$;"""
             sql("BEGIN;" + support_demo + support_check + support_demo + "ROLLBACK;")
             def snapshot():

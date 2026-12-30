@@ -50,13 +50,13 @@ BEGIN
  IF gid IS NULL THEN RAISE EXCEPTION 'Initial grant failed: %',g; END IF;
  IF identity.grant_store_support_access(owner_id,917001,917001,917003,rejected_key,300,'Second')<>'409'::jsonb
  THEN RAISE EXCEPTION 'Duplicate must reject'; END IF;
- IF identity.revoke_store_support_access(owner_id,917001,gid,1,revoke_key,'Finished')->>'state'<>'revoked'
+ IF identity.revoke_store_support_access(owner_id,917001,gid,1,revoke_key,'Finished')->>'state' IS DISTINCT FROM 'revoked'
  THEN RAISE EXCEPTION 'Revoke failed'; END IF;
  IF identity.grant_store_support_access(owner_id,917001,917001,917003,rejected_key,300,'Second')<>'409'::jsonb OR
   identity.grant_store_support_access(owner_id,917001,917001,917003,rejected_key,301,'Second')<>'503'::jsonb OR
   identity.grant_store_support_access(op_id,917001,917001,917003,rejected_key,300,'Second')<>'-404'::jsonb
  THEN RAISE EXCEPTION 'Rejected request must remain fenced'; END IF;
- IF identity.grant_store_support_access(owner_id,917001,917001,917003,first_key,300,'First')->>'state'<>'revoked'
+ IF identity.grant_store_support_access(owner_id,917001,917001,917003,first_key,300,'First')->>'state' IS DISTINCT FROM 'revoked'
  THEN RAISE EXCEPTION 'Successful replay must not reactivate'; END IF;
  IF identity.revoke_store_support_access(owner_id,917001,gid,1,revoke_key,'Changed')<>'503'::jsonb
  THEN RAISE EXCEPTION 'Revoke payload must be bound'; END IF;

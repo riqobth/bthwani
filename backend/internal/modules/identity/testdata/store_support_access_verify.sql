@@ -110,7 +110,7 @@ INSERT INTO support.cases(id,order_id,customer_id,request_id,subject,warranty_it
  IF jsonb_array_length(r->'requests')<>100 OR r->>'nextRequestId' IS NULL
  THEN RAISE EXCEPTION 'First request page failed'; END IF;
  r:=identity.store_support_cases(owner_id,917001,(r->>'nextRequestId')::bigint,NULL);
- IF jsonb_array_length(r->'requests')<>2 OR r->>'nextRequestId' IS NOT NULL
+ IF jsonb_array_length(r->'requests') IS DISTINCT FROM 2 OR r->>'nextRequestId' IS NOT NULL
  THEN RAISE EXCEPTION 'Second request page failed: %',r; END IF;
  SELECT count(*) INTO before_reads FROM identity.support_store_access_reads;
  r:=identity.read_store_support_access(op_id,917001);
@@ -128,7 +128,7 @@ INSERT INTO support.cases(id,order_id,customer_id,request_id,subject,warranty_it
   identity.revoke_store_support_access(owner_id,917001,gid,2,gen_random_uuid(),'Stale')<>'409'::jsonb
  THEN RAISE EXCEPTION 'Revoke must check authority and revision'; END IF;
  r:=identity.revoke_store_support_access(owner_id,917001,gid,1,revoke_key,'Finished');
- IF r->>'state'<>'revoked' OR
+ IF r->>'state' IS DISTINCT FROM 'revoked' OR
   identity.revoke_store_support_access(owner_id,917001,gid,1,revoke_key,'Finished')<>r OR
   identity.revoke_store_support_access(owner_id,917001,gid,1,revoke_key,'Changed')<>'503'::jsonb OR
   identity.read_store_support_access(op_id,917001)<>'403'::jsonb

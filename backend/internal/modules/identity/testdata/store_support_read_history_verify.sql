@@ -72,7 +72,7 @@ BEGIN
  IF jsonb_array_length(p->'reads')<>100 OR cursor_id IS NULL
  OR (p->'reads'->0->>'supportPersonId')<>'917003' THEN RAISE EXCEPTION 'First page: %',p; END IF;
  p:=identity.store_support_read_history(owner_id,917001,gid,cursor_id);
- IF jsonb_array_length(p->'reads')<>1 OR p->>'nextId' IS NOT NULL THEN RAISE EXCEPTION 'Second page: %',p; END IF;
+ IF jsonb_array_length(p->'reads') IS DISTINCT FROM 1 OR p->>'nextId' IS NOT NULL THEN RAISE EXCEPTION 'Second page: %',p; END IF;
  PERFORM identity.revoke_store_support_access(owner_id,917001,gid,1,gen_random_uuid(),'Finished');
  IF jsonb_array_length(identity.store_support_read_history(owner_id,917001,gid,NULL)->'reads')<>100
  THEN RAISE EXCEPTION 'Revocation must preserve audit'; END IF;
