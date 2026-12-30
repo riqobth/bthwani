@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useState} from 'react';
-import {Alert, Button, Card, Col, Collapse, Row, Select, Space, Tag, Typography} from 'antd';
+import {Alert, Button, Card, Col, Collapse, Input, Row, Select, Space, Tag, Typography} from 'antd';
 import {Link, useSearchParams} from 'react-router';
 import {
   formatMoney, parseIntegerInput, ServiceError,
@@ -238,6 +238,46 @@ function SyntheticDeliveryFundingReference({client, session, refresh, onUnauthor
   </Card>;
 }
 
+function DeliveryFundingScope({client,session,refresh,onUnauthorized,onForbidden,storeId,currency}:
+ Props&{refresh:number;storeId:number;currency:string}){
+ const {handle}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
+ const read=useMemo(()=>()=>client.operatorDeliveryFunding(session,storeId,currency),[client,session,storeId,currency]);
+ const result=usePolicyReadback(read,refresh,handle);
+ const current=result.state==='ready'?result.value.versions.find(v=>v.versionId===result.value.currentVersion):undefined;
+ return result.state!=='ready'?<ReadState state={result.state}/>:<>
+  <Typography.Text>{result.value.currentVersion?'اتفاقية مفعّلة':'لا توجد اتفاقية مفعّلة لهذه العملة.'}</Typography.Text>
+  {result.value.currentVersion&&<Typography.Text dir="ltr">{result.value.currentVersion}</Typography.Text>}
+  {current&&<Typography.Text>الممول · {current.sponsor==='platform'?'المنصة':'المتجر'}</Typography.Text>}
+  <OwnerLink to={operatorDestination('ledger',undefined,storeId,undefined,'delivery-funding')+'&currency='+currency}>
+   فتح اتفاقيات تمويل التوصيل لهذا المتجر
+  </OwnerLink>
+ </>;
+}
+
+function DeliveryFundingReference(props:Props&{refresh:number}){
+ const {client,session,refresh,onUnauthorized,onForbidden}=props;
+ const {handle}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
+ const read=useMemo(()=>()=>client.operatorPublishedStores(session),[client,session]);
+ const stores=usePolicyReadback(read,refresh,handle);
+ const [storeId,setStoreId]=useState<number>();
+ const [currency,setCurrency]=useState('YER');
+ const selected=stores.state==='ready'&&stores.value.some(s=>s.id===storeId)?storeId:undefined;
+ return <Card title="اتفاقيات تمويل حدود التوصيل" extra={<Tag>المالية</Tag>}>
+  <Space orientation="vertical" size="small" style={{width:'100%'}}>
+   <Typography.Text type="secondary">نطاق القاعدة · إعفاء حدود التوصيل التجريبي لكل متجر وعملة.</Typography.Text>
+   {stores.state!=='ready'?<ReadState state={stores.state}/>:<>
+    <Select aria-label="متجر اتفاقية التمويل" showSearch allowClear optionFilterProp="label"
+     style={{width:'100%'}} placeholder="اختر متجرًا" value={selected} onChange={setStoreId}
+     options={stores.value.map(s=>({value:s.id,label:`${s.name} · #${s.id}`}))}/>
+    <Input aria-label="عملة اتفاقية التمويل" dir="ltr" maxLength={3} value={currency}
+     onChange={e=>setCurrency(e.target.value.toUpperCase())}/>
+    {!/^[A-Z]{3}$/.test(currency)?<Typography.Text type="warning">أدخل رمز عملة من ثلاثة أحرف.</Typography.Text>:
+     selected!==undefined?<DeliveryFundingScope key={selected+':'+currency} {...props} storeId={selected} currency={currency}/>:null}
+   </>}
+  </Space>
+ </Card>;
+}
+
 function SyntheticDeliveryPlansReference({client, session, refresh, onUnauthorized, onForbidden}: Props & {refresh: number}) {
   const {handle} = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const read = useMemo(() => async () => {
@@ -338,6 +378,7 @@ export function PolicyCenterPanel(props: Props) {
       <Col xs={24} xl={12}><AppearanceReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><CommissionReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><SyntheticDeliveryFundingReference {...props} refresh={refresh}/></Col>
+      <Col xs={24} xl={12}><DeliveryFundingReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><SyntheticDeliveryPlansReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><ParcelReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><OrderAttentionReference {...props} refresh={refresh}/></Col>
