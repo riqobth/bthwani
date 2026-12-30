@@ -822,6 +822,8 @@ Project generators retain their qualified versions independently of the latest s
 
 The locally managed 100x CLI and its skills share `toolchain/100x-engineer-cli/`. The EAS and Firebase CLIs share the isolated npm prefix `toolchain/mobile-cloud-cli/`. Playwright and axe live in `toolchain/browser-tools/` with their pinned package manifest. Browser binaries remain in Playwright's managed browser cache. These installations expose commands through `~/.local/bin/`. Verify the relevant CLI or local synthetic test after updating. Deployment, publishing and account changes still require authorization.
 
+On Linux, Air is exposed at `toolchain/air`, which links to its versioned installation. The `scrcpy` command in `~/.local/bin/` links to the versioned installation under the same toolchain root. Graphify is exposed through `~/.local/bin/graphify` and its isolated Python environment in the toolchain root. Verify the targets and run a local smoke test after updating. A physical Android device is needed to verify screen mirroring.
+
 Keep one physical copy per locally owned skill. Resolve links with `readlink -f` and verify the target `SKILL.md` and its resources. Use each host's supported discovery mechanism when it cannot read the shared directory. Some hosts require a new session to discover changes. Verify actual discovery in the affected host before claiming host integration.
 
 Vendor-managed installations, including agent plugin caches and package-manager-owned packages, remain under their managers. Link to them where supported and avoid moving their files or editing their caches. Record exceptions when a host requires a separate installation. Local skill adapters such as `spec-kit` and `security-review` provide guidance for their tools.
