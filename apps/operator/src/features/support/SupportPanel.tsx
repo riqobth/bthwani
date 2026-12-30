@@ -160,7 +160,7 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
    {detail.case.orderId!==null?<ResponsibilityPanel key={'responsibility-'+detail.case.id} client={client} session={session} id={detail.case.id}
     orderId={detail.case.orderId} itemId={detail.case.warrantyItemId??null} pending={responsibilityPending.current}
     onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:null}
-   <InternalNotes key={detail.case.id} client={client} session={session} id={detail.case.id} open={detail.case.state==='open'}
+   <InternalNotes key={'notes-'+detail.case.id} client={client} session={session} id={detail.case.id} open={detail.case.state==='open'}
     pending={notePending.current} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
    {detail.case.state==='open'?<><Input.TextArea aria-label="الرد" value={body} disabled={busy||locked||resolutionLocked} onChange={e=>setBody(e.target.value)}/>
     <MessageValidation value={body}/>

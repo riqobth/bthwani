@@ -114,6 +114,7 @@ The following explicit synthetic scenario files extend the daily market without 
 - `infra/dev/demo/loyalty-budget.sql` (`--loyalty-budget-demo`): seeds a platform loyalty balance (`250` integer points) for `person_id=7101` and a funded campaign budget pool (`demo-seasonal-2026`, `100000 YER`).
 - `infra/dev/demo/external-delivery.sql` (`--external-delivery-demo`): seeds an external delivery fee quote for `مخبز التجربة` owned by `person_id=1` with zero external goods value stored.
 - `infra/dev/demo/support-temp-access.sql` (`--support-temp-access-demo`): seeds an active temporary read-only support access grant issued by `person_id=5` targeting `person_id=7101` (`account` scope, 7200s TTL).
+- `infra/dev/demo/support-conversations.sql` (`--support-conversations-demo`): creates one synthetic Customer order conversation through Support. Replay preserves subsequent replies and resolution. The browser verification opens this case from the all-cases list.
 
 ## Schema changes and reset
 

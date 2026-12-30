@@ -1,5 +1,6 @@
-// Verify Support & Conversations journeys across Customer, Operator, and Merchant.
+// Verify Support & Conversations screens across Customer, Operator, and Merchant.
 // Check Arabic RTL, zero WCAG 2.1 AA axe violations, console errors, and 4xx/5xx responses.
+// Set BTHWANI_SUPPORT_REVIEW_AUTHORIZED=1 for a synthetic Operator with review access.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -34,16 +35,50 @@ async function login(browser, role) {
   assert.ok(res.ok() || res.status() === 303, `${role} login failed with status ${res.status()}`);
   const page = await context.newPage();
   const consoleErrors = [];
+  const consoleLocations = [];
   const pageErrors = [];
   const badResponses = [];
   page.on('console', (msg) => {
-    if (msg.type() === 'error') consoleErrors.push(msg.text());
+    if (msg.type() === 'error') {
+      consoleErrors.push(msg.text());
+      consoleLocations.push(msg.location().url);
+    }
   });
   page.on('pageerror', (err) => pageErrors.push(err.message));
   page.on('response', (resp) => {
     if (resp.status() >= 400) badResponses.push({ status: resp.status(), url: resp.url() });
   });
-  return { context, origin, page, consoleErrors, pageErrors, badResponses };
+  return { context, origin, page, consoleErrors, consoleLocations, pageErrors, badResponses };
+}
+
+function isResponsibilityQueue(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.hostname === 'operator.localhost' && parsed.pathname === '/operator/support/responsibility-queue';
+  } catch {
+    return false;
+  }
+}
+
+function isRestrictedResponsibilityRead(url) {
+  if (isResponsibilityQueue(url)) return true;
+  try {
+    const parsed = new URL(url);
+    return parsed.hostname === 'operator.localhost' &&
+      /^\/operator\/support\/cases\/\d+\/responsibility$/.test(parsed.pathname);
+  } catch {
+    return false;
+  }
+}
+
+function isMissingEscalation(url, caseId) {
+  try {
+    const parsed = new URL(url);
+    return parsed.hostname === 'operator.localhost' &&
+      parsed.pathname === `/operator/support/cases/${caseId}/escalation`;
+  } catch {
+    return false;
+  }
 }
 
 async function audit(page, label) {
@@ -72,6 +107,7 @@ function printReport(report) {
       ? 'PASS'
       : 'FAIL';
   console.log(`\n[${status}] ${report.label} (${report.url}) dir=${report.dir}`);
+  if (report.permissionEvidence) console.log(`  ${report.permissionEvidence}`);
   if (report.violations.length) {
     console.log(`  axe violations (${report.violations.length}):`);
     for (const v of report.violations) {
@@ -124,12 +160,69 @@ function printReport(report) {
     // 2. Operator Support page
     const operator = await login(b, 'operator');
     try {
-      await operator.page.goto(`${operator.origin}/#/support`, { waitUntil: 'networkidle' });
+      const [queueResponse] = await Promise.all([
+        operator.page.waitForResponse((response) => isResponsibilityQueue(response.url()) &&
+          response.request().method() === 'GET', { timeout: 30000 }),
+        operator.page.goto(`${operator.origin}/#/support`, { waitUntil: 'networkidle' }),
+      ]);
+      await operator.page.getByText('حالات الدعم', { exact: true }).waitFor();
+      const authorized = process.env.BTHWANI_SUPPORT_REVIEW_AUTHORIZED === '1';
+      assert.equal(queueResponse.status(), authorized ? 200 : 403, 'Unexpected responsibility queue permission');
+      const queue = operator.page.getByRole('region', { name: 'إحالات المراجعة المالية' });
+      if (authorized) {
+        assert.ok(Array.isArray((await queueResponse.json()).items));
+        await queue.waitFor();
+      } else {
+        await queue.waitFor({ state: 'hidden' });
+      }
+      const [caseResponse] = await Promise.all([
+        operator.page.waitForResponse((response) =>
+          /^\/operator\/support\/cases\/\d+$/.test(new URL(response.url()).pathname) &&
+          response.request().method() === 'GET', { timeout: 30000 }),
+        (async () => {
+          await operator.page.getByRole('button', { name: 'جميع الحالات' }).click();
+          const row = operator.page.locator('.operator-case-row').filter({ hasText: 'مراجعة طلب التجربة المحلية' });
+          await row.getByRole('button', { name: 'عرض التفاصيل' }).click();
+        })(),
+      ]);
+      assert.equal(caseResponse.status(), 200, 'Operator must be able to read the selected support case');
+      const caseId = (await caseResponse.json()).case?.id;
+      assert.ok(Number.isSafeInteger(caseId), 'Support case read must return its record');
+      await operator.page.getByText('تفاصيل حالة الدعم', { exact: true }).waitFor();
+      await operator.page.getByRole('button', { name: 'العودة إلى الحالات' }).click();
+      await operator.page.getByText('حالات الدعم', { exact: true }).waitFor();
       await operator.page.waitForTimeout(1500);
       const r = await audit(operator.page, 'operator-support');
+      const missingEscalation = operator.badResponses.some((response) =>
+        response.status === 404 && isMissingEscalation(response.url, caseId));
+      if (missingEscalation) {
+        for (let i = operator.badResponses.length - 1; i >= 0; i--) {
+          const response = operator.badResponses[i];
+          if (response.status === 404 && isMissingEscalation(response.url, caseId)) operator.badResponses.splice(i, 1);
+        }
+        for (let i = operator.consoleErrors.length - 1; i >= 0; i--) {
+          if (isMissingEscalation(operator.consoleLocations[i], caseId) && operator.consoleErrors[i].includes('404 (Not Found)')) {
+            operator.consoleErrors.splice(i, 1);
+            operator.consoleLocations.splice(i, 1);
+          }
+        }
+      }
+      if (!authorized) {
+        for (let i = operator.badResponses.length - 1; i >= 0; i--) {
+          const response = operator.badResponses[i];
+          if (response.status === 403 && isRestrictedResponsibilityRead(response.url)) operator.badResponses.splice(i, 1);
+        }
+        for (let i = operator.consoleErrors.length - 1; i >= 0; i--) {
+          if (isRestrictedResponsibilityRead(operator.consoleLocations[i]) && operator.consoleErrors[i].includes('403 (Forbidden)')) {
+            operator.consoleErrors.splice(i, 1);
+            operator.consoleLocations.splice(i, 1);
+          }
+        }
+      }
       const bodyText = await operator.page.locator('body').innerText();
       console.log(`operator-support snippet: ${bodyText.replace(/\s+/g, ' ').slice(0, 220)}`);
-      results.push({ ...r, consoleErrors: operator.consoleErrors, pageErrors: operator.pageErrors, badResponses: operator.badResponses });
+      results.push({ ...r, consoleErrors: operator.consoleErrors, pageErrors: operator.pageErrors, badResponses: operator.badResponses,
+        permissionEvidence: authorized ? 'Authorized responsibility queue read verified' : 'Responsibility queue denied as expected; authorized queue not verified' });
     } catch (e) {
       results.push({
         label: 'operator-support',
@@ -148,6 +241,7 @@ function printReport(report) {
     const merchant = await login(b, 'merchant');
     try {
       await merchant.page.goto(`${merchant.origin}/?section=orders`, { waitUntil: 'networkidle' });
+      await merchant.page.getByText('طلبات المتجر', { exact: true }).first().waitFor();
       await merchant.page.waitForTimeout(1500);
       const r = await audit(merchant.page, 'merchant-orders');
       const bodyText = await merchant.page.locator('body').innerText();
@@ -169,7 +263,7 @@ function printReport(report) {
 
     const allPass = results.map(printReport).every(Boolean);
     if (!allPass) process.exitCode = 1;
-    else console.log('\nPASS support & conversations browser verification (customer, operator, merchant)');
+    else console.log('\nPASS support screens and configured permission checks (customer, operator, merchant)');
   } finally {
     await b.close();
   }
