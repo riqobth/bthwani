@@ -799,6 +799,19 @@ The BTHWANI toolchain is shared across agents and model providers. On the Linux 
 | `~/.local/bin/` | Shell entry points such as `specify`, `graphify` and `k6`. |
 | `packages/design-system/` | BTHWANI product design source, maintained in the repository. |
 
+The following design tools are also in the shared toolchain. Their presence does not authorize publishing, external uploads, or changing BTHWANI's renderer.
+
+| Tool | Shared skill snapshot | Local executable or package |
+| --- | --- | --- |
+| Astryx | `shared-astryx-80022d1c/skills/astryx` | `~/.local/bin/astryx` → `astryx-cli-0.7.36/` |
+| Hallmark | `shared-hallmark-04977e15/skills/hallmark` | Skill guidance |
+| 21st Labs | `shared-21st-eaa04993/skills/21st*` | `~/.local/bin/21st` → `21st-cli-2.0.10/` |
+| Hairline | `shared-hairline-034f4bf9/skills/hairline-*` | `hairline-0.5.1/` contains the JavaScript package |
+
+Paths without a prefix in this table are relative to the toolchain root. These tools supplement design research and critique. Apply the design responsibilities and approval boundaries above. Astryx and Hairline do not replace `packages/design-system/`. The 21st publishing skills require explicit authorization for external changes.
+
+Other shared families include Spec Kit, Graphify, Superpowers, Ponytail, 100x, EGM, Go engineering and security skills, Expo and EAS guidance, and review tools. Use the discovery links to locate their actual owners. Executables and libraries can have different owners from their guidance. Check `command -v`, `readlink -f` and the package metadata for the installed version. A skill link alone does not establish that an optional CLI, account or service is available.
+
 Keep one physical copy per locally owned skill. Resolve links with `readlink -f` and verify the target `SKILL.md` and its resources. Use each host's supported discovery mechanism when it cannot read the shared directory. Some hosts require a new session to discover changes. Verify actual discovery in the affected host before claiming host integration.
 
 Vendor-managed installations, including agent plugin caches and package-manager-owned packages, remain under their managers. Link to them where supported and avoid moving their files or editing their caches. Record exceptions when a host requires a separate installation. Local skill adapters such as `spec-kit` and `security-review` provide guidance for their tools.
