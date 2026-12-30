@@ -1055,6 +1055,22 @@ the outcome by successful task completion, avoidable effort, accuracy and
 recovery in the actual journey. Apply the requirement to existing journeys when
 reviewing or changing them. Record wider gaps as unaccepted until verified.
 
+The owner requires core operational intelligence for every admitted journey
+across Customer, Merchant, Captain and Operator. Ordinary end-to-end work must
+remain usable with all AI providers and assistants disabled, unconfigured or
+unavailable. Use domain facts and explicit rules to guide the next step, explain
+blockers, reuse authorized context and recover interrupted work. Do not require
+users to prompt an assistant to discover or complete ordinary tasks.
+
+Design Merchant and Operator workspaces so one authorized person can discover
+and complete the routine work within their granted responsibilities. Surface
+pending work, reasons, permitted actions and links to specialized work with
+context preserved. Staffing assumptions never grant additional permissions or
+waive required approvals, financial controls, custody or privacy safeguards.
+Automate routine steps only where the owning domain permits them. Show the
+result and recovery path. Apply the same guidance principle to the other roles
+in a form appropriate to their tasks and safety.
+
 - Bounded company and Store employee administration: employment history, jobs/departments, optional attendance, documents, scoped Store access and Captain affiliation where needed; employment alone grants no Operator, financial or dispatch authority. No speculative general payroll/ERP replacement. Support admitted workforce, fleet and warehouse capabilities.
 - Operational bells notify the relevant parties at the appropriate stage of an order. At verified arrival, notify the customer according to address preferences and show a countdown to the Captain and authorized staff. Remind within configured limits, then alert operations to contact the customer through the platform if there is no response. Timer expiry alone does not cancel or charge. Platform Captains do not receive the customer's personal phone number. Opportunity maps show aggregated store areas or broad approximate passenger demand without identifying homes.
 - Three completed successful orders with verified payment results qualify a customer for ordinary repeat ordering without routine extra verification. Before qualification, use lightweight risk-based confirmation. Unusual orders can still require review with a clear reason and appeal, especially cash and nonreturnable goods. Do not penalize customers for cancellations outside their responsibility.

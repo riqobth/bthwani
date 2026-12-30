@@ -952,6 +952,13 @@ expanding catalogue size; the current handler loads the Store's items before
 ranking them.
 No shared AI service or duplicate business authority is required.
 
+Core intelligence must have no runtime dependency on a model, provider
+credential, model quota or assistant session. Domain rules, authorized reads,
+guidance, routine automation and recovery must remain available with providers
+unconfigured or unavailable. Keep optional assistance outside the critical
+path. A failure of assistance must leave the ordinary task usable. Verify this
+boundary through the affected application and owner contracts.
+
 For forecasting or optimization, define the owner, objective, constraints and data provenance. Compare forecasts against a simple baseline on time-separated data, report uncertainty and monitor drift where applicable. A recommendation cannot commit stock, money or rights.
 
 For optional model calls, the owning capability validates the actor, purpose, data scope and current availability before sending data or invoking a provider. Use a reusable conversational integration across Customer, Merchant and Operator when assistance is admitted. Derive actor, active Store and grants server-side, retrieve task-relevant facts through bounded owner contracts, and isolate sessions by actor, role and scope. Share transport and presentation where appropriate without sharing sessions or granting domain authority. Prefer one model when evaluation supports it; model selection and hosting remain separate decisions. See the [coordination specification](COMMUNICATION-INTELLIGENCE-SPEC.ar.md). Tool results and committed outcomes come from the owning domains. Captain task guidance remains independent of conversational models.

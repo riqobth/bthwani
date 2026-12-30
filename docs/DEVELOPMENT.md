@@ -838,6 +838,15 @@ actions, confirmation and recovery where applicable. Unmet applicable criteria
 or missing evidence block acceptance of the affected journey. A recommendation
 display or passing backend test alone does not establish end-to-end acceptance.
 
+For every admitted journey, verify ordinary completion with AI providers
+unconfigured and unavailable. Include guidance, authorized defaults, actionable
+blockers, result readback and recovery as applicable. For Merchant and Operator
+routine work, exercise a single authorized actor across the relevant workspaces
+and confirm that handoffs preserve context. Keep required separation of duties
+and approvals intact. Record each applicable criterion and evidence in the
+owning issue. Acceptance requires all applicable mandatory criteria, including
+existing journeys when assessed for delivery. Unverified criteria remain open.
+
 For Order Management and Captain opportunity work, verify a waiting delivery
  from the Operator's prioritized work through area selection, authorized
  dispatch review, result readback and return to the original context. Compare
