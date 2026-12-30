@@ -33,7 +33,7 @@ def verify_upgrade(sql, migrate):
     for person in ("NULL", 938052):
         result = sql(f"SET ROLE scope_runtime; SELECT finance.issue_gift_credit("
                        f"{payer},'{confirmed_key}',{person},1000,0,'XGC',NULL);")
-        if result != "409":
+        if result != "503":
             raise RuntimeError("Upgrade inferred an unknown historical issuance intent")
     readback = sql(f"SET ROLE scope_runtime; SELECT finance.read_gift_credit({payer},{confirmed_id}) - 'events';")
     if json.loads(readback) != confirmed:

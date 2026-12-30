@@ -457,3 +457,21 @@ func TestGiftCreditConcurrentRedeemFencing(t *testing.T) {
 		t.Fatalf("expected 1x200 and 1x409, got ok=%d conflict=%d", okCount, conflictCount)
 	}
 }
+
+func TestGiftCreditFenceHeader(t *testing.T) {
+	for _, tc := range []struct {
+		raw    string
+		err    error
+		fenced bool
+	}{
+		{"400", nil, true}, {"403", nil, true}, {"404", nil, true},
+		{"409", nil, true}, {"503", nil, false}, {"{}", nil, false},
+		{"409", errors.New("database unavailable"), false},
+	} {
+		w := httptest.NewRecorder()
+		writeGiftCreditCommandStatus(w, []byte(tc.raw), tc.err)
+		if got := w.Header().Get("X-Gift-Request-Fenced") == "true"; got != tc.fenced {
+			t.Errorf("raw %s error %v: fenced = %v", tc.raw, tc.err, got)
+		}
+	}
+}

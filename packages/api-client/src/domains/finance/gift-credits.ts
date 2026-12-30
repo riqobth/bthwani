@@ -177,7 +177,7 @@ export function giftCreditOperations({ api, writeHeaders, bounded }: ClientConte
           headers: writeHeaders(s),
           body: b,
         });
-        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!r.response.ok) throw new ServiceError(r.response.status, r.response.headers?.get("X-Gift-Request-Fenced") === "true");
         const c = parseGiftCredit(r.data);
         if (
           c.requestId !== b.requestId ||
@@ -214,7 +214,7 @@ export function giftCreditOperations({ api, writeHeaders, bounded }: ClientConte
           params: { path: { id } },
           body: b,
         });
-        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!r.response.ok) throw new ServiceError(r.response.status, r.response.headers?.get("X-Gift-Request-Fenced") === "true");
         const c = parseGiftCredit(r.data, id);
         if (c.recipientPersonId !== b.recipientPersonId || !c.recipientVerified) {
           return invalid();
@@ -240,7 +240,7 @@ export function giftCreditOperations({ api, writeHeaders, bounded }: ClientConte
           params: { path: { id } },
           body: b,
         });
-        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!r.response.ok) throw new ServiceError(r.response.status, r.response.headers?.get("X-Gift-Request-Fenced") === "true");
         return parseGiftCredit(r.data, id);
       }),
 
@@ -257,7 +257,7 @@ export function giftCreditOperations({ api, writeHeaders, bounded }: ClientConte
           params: { path: { id } },
           body: b,
         });
-        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!r.response.ok) throw new ServiceError(r.response.status, r.response.headers?.get("X-Gift-Request-Fenced") === "true");
         const c = parseGiftCredit(r.data, id);
         if (c.state !== 'cancelled' && c.state !== 'exceptional_review') {
           return invalid();

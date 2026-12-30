@@ -189,6 +189,7 @@ SELECT order_id, store_id, stage, revision, coalesce(handoff_code, '')::text AS 
        coalesce(pickup_store_name, '')::text AS pickup_store_name,
        coalesce(pickup_city, '')::text AS pickup_city,
        coalesce(pickup_address, '')::text AS pickup_address,
+       delivery_window_start, delivery_window_end,
        coalesce(custody_return_available,false)::boolean AS custody_return_available,
        targeted, vehicle_binding::jsonb AS vehicle_binding, assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN delivery_latitude IS NOT NULL AND delivery_longitude IS NOT NULL
          THEN jsonb_build_object('latitude',delivery_latitude,'longitude',delivery_longitude) END::jsonb AS delivery_pin, finance.captain_order_cash_due($1,order_id)::jsonb AS cash_due
@@ -212,6 +213,8 @@ type CaptainTasksRow struct {
 	PickupStoreName         string
 	PickupCity              string
 	PickupAddress           string
+	DeliveryWindowStart     pgtype.Timestamptz
+	DeliveryWindowEnd       pgtype.Timestamptz
 	CustodyReturnAvailable  bool
 	Targeted                pgtype.Bool
 	VehicleBinding          []byte
@@ -245,6 +248,8 @@ func (q *Queries) CaptainTasks(ctx context.Context, subject pgtype.UUID) ([]Capt
 			&i.PickupStoreName,
 			&i.PickupCity,
 			&i.PickupAddress,
+			&i.DeliveryWindowStart,
+			&i.DeliveryWindowEnd,
 			&i.CustodyReturnAvailable,
 			&i.Targeted,
 			&i.VehicleBinding,

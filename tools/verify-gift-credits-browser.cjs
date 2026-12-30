@@ -81,26 +81,41 @@ async function audit(page) {
       const pending = await issuance.json();
       assert.equal(pending.state, 'pending_recipient_verification');
       assert.equal(pending.payerDebited, false);
-      await customer.page.getByText('أُنشئت الهدية بانتظار تأكيد المستلم والدفع.').waitFor({ timeout: 30000 });
+      await customer.page.getByText('تم تأكيد نتيجة العملية وتحديث بيانات الهدية.').waitFor({ timeout: 30000 });
       if (shouldConfirm) {
         assert.equal(pending.recipientPersonId, Number(recipient));
         let accepted;
         let acceptedRequest;
         const confirmRoute = '**/finance/gift-credits/*/verify-recipient';
         await customer.page.route(confirmRoute, async (route) => {
-          const response = await route.fetch();
-          accepted = { ok: response.ok(), gift: await response.json() };
-          acceptedRequest = route.request().postDataJSON();
-          await route.abort('failed');
+          try {
+            const response = await route.fetch({ timeout: 15000 });
+            accepted = { ok: response.ok(), gift: await response.json() };
+            acceptedRequest = route.request().postDataJSON();
+          } finally {
+            await route.abort('failed').catch(() => {});
+          }
         }, { times: 1 });
         const confirm = customer.page.getByRole('button', { name: 'تأكيد الدفع وتفعيل الهدية' });
         await confirm.click();
-        await customer.page.getByText('تعذّر توثيق المستلم. أعد المحاولة.').waitFor();
+        await customer.page.getByText('تعذّر تأكيد نتيجة العملية. استعد النتيجة باستخدام إعادة المحاولة.').waitFor();
         assert.equal(accepted?.ok, true, 'First confirmation must reach Finance');
 
+        // A second tab must observe and then release the same checkpoint.
+        const second = await customer.context.newPage();
+        await second.goto(`${customer.origin}/?account=1`);
+        await second.getByRole('button', { name: 'رصيدي' }).click();
+        await second.getByRole('button', { name: 'أرصدة الهدايا' }).click();
+        await second.getByRole('button', { name: 'استعادة نتيجة العملية' }).waitFor();
+
+        await customer.page.getByRole('button', { name: 'العودة إلى رصيدي' }).click();
+        await customer.page.reload();
+        await customer.page.getByRole('button', { name: 'أرصدة الهدايا' }).click();
+        const recover = customer.page.getByRole('button', { name: 'استعادة نتيجة العملية' });
+        await recover.waitFor();
         const [response] = await Promise.all([
           customer.page.waitForResponse((r) => /\/finance\/gift-credits\/\d+\/verify-recipient$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST'),
-          confirm.click(),
+          recover.click(),
         ]);
         assert.ok(response.ok(), 'Payer confirmation replay must succeed');
         const gift = await response.json();
@@ -110,6 +125,8 @@ async function audit(page) {
         assert.equal(gift.payerDebited, true);
         assert.equal(gift.recipientPersonId, Number(recipient));
         await customer.page.getByText('نشط وجاهز للاستخدام').waitFor();
+        await second.getByRole('button', { name: 'استعادة نتيجة العملية' }).waitFor({ state: 'hidden' });
+        await second.close();
       }
     }
 
@@ -120,6 +137,6 @@ async function audit(page) {
     await b.close();
   }
 })().catch((e) => {
-  console.error(e.stack);
+  console.error(e.message);
   process.exitCode = 1;
 });

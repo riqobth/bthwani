@@ -211,12 +211,27 @@ func writeGiftCreditStatus(w http.ResponseWriter, raw []byte, err error) bool {
 	case "409":
 		httpapi.WriteError(w, http.StatusConflict)
 		return false
+	case "503":
+		httpapi.WriteError(w, http.StatusServiceUnavailable)
+		return false
 	}
 	if len(raw) == 0 || !json.Valid(raw) {
 		httpapi.WriteError(w, http.StatusServiceUnavailable)
 		return false
 	}
 	return true
+}
+
+// Only database command outcomes can certify a durable rejection. Request
+// parsing, authentication and transport failures never carry this header.
+func writeGiftCreditCommandStatus(w http.ResponseWriter, raw []byte, err error) bool {
+	if err == nil {
+		switch string(raw) {
+		case "400", "403", "404", "409":
+			w.Header().Set("X-Gift-Request-Fenced", "true")
+		}
+	}
+	return writeGiftCreditStatus(w, raw, err)
 }
 
 func writeGiftCreditJSON(w http.ResponseWriter, status int, raw []byte) {
@@ -322,7 +337,7 @@ func (h *GiftCreditHandler) Issue(w http.ResponseWriter, r *http.Request) {
 		Currency:          currency,
 		EligibleStoreIDs:  eligibleStoreIDs,
 	})
-	if !writeGiftCreditStatus(w, raw, err) {
+	if !writeGiftCreditCommandStatus(w, raw, err) {
 		return
 	}
 	writeGiftCreditJSON(w, http.StatusCreated, raw)
@@ -389,7 +404,7 @@ func (h *GiftCreditHandler) VerifyRecipient(w http.ResponseWriter, r *http.Reque
 		RequestKey:        reqID,
 		RecipientPersonID: recipientID,
 	})
-	if !writeGiftCreditStatus(w, raw, err) {
+	if !writeGiftCreditCommandStatus(w, raw, err) {
 		return
 	}
 	writeGiftCreditJSON(w, http.StatusOK, raw)
@@ -460,7 +475,7 @@ func (h *GiftCreditHandler) Redeem(w http.ResponseWriter, r *http.Request) {
 		StoreID:      storeID,
 		OrderID:      orderID,
 	})
-	if !writeGiftCreditStatus(w, raw, err) {
+	if !writeGiftCreditCommandStatus(w, raw, err) {
 		return
 	}
 	writeGiftCreditJSON(w, http.StatusOK, raw)
@@ -521,7 +536,7 @@ func (h *GiftCreditHandler) Cancel(w http.ResponseWriter, r *http.Request) {
 		RequestKey:   reqID,
 		Reason:       reason,
 	})
-	if !writeGiftCreditStatus(w, raw, err) {
+	if !writeGiftCreditCommandStatus(w, raw, err) {
 		return
 	}
 	writeGiftCreditJSON(w, http.StatusOK, raw)

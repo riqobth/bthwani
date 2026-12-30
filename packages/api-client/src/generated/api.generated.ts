@@ -9691,6 +9691,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/promotions/loyalty/operator-account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read a selected loyalty account with current Operator authorization. */
+        get: operations["ReadOperatorLoyaltyAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/promotions/loyalty/account": {
         parameters: {
             query?: never;
@@ -11310,7 +11327,15 @@ export interface components {
             cityName: string;
             serviceAreaName: string;
         };
+        DeliveryWindow: {
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+        };
         CaptainTask: {
+            /** @description The accepted delivery window, when the Store order has one. */
+            deliveryWindow?: components["schemas"]["DeliveryWindow"];
             /**
              * @description The assigned Captain has held custody and may request return to the Store.
              * @enum {boolean}
@@ -69892,6 +69917,75 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ReadOperatorLoyaltyAccount: {
+        parameters: {
+            query: {
+                programScope: components["schemas"]["LoyaltyProgramScope"];
+                personId: number;
+                storeId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Loyalty points account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoyaltyAccount"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

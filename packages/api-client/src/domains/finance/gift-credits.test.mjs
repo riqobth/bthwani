@@ -226,3 +226,24 @@ test('rejects malformed gift credit responses', async () => {
     });
   }
 });
+
+test('only command responses carry the server-certified fence', async () => {
+  const ops = giftCreditOperations({
+    api: {
+      POST: async () => ({ response: new Response(null, {
+        status: 409, headers: { 'X-Gift-Request-Fenced': 'true' },
+      }) }),
+      GET: async () => ({ response: new Response(null, {
+        status: 409, headers: { 'X-Gift-Request-Fenced': 'true' },
+      }) }),
+    },
+    writeHeaders: () => ({}),
+    bounded: (fn) => fn(undefined),
+  });
+  await assert.rejects(
+    ops.issueGiftCredit({}, { requestId: reqKey, amountMinor: 50000, currency: 'YER' }),
+    (error) => error.status === 409 && error.giftRequestFenced === true,
+  );
+  await assert.rejects(ops.readGiftCredit({}, 12),
+    (error) => error.status === 409 && error.giftRequestFenced === false);
+});

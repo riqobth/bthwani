@@ -21,6 +21,7 @@ INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,cur
  (912103,'00000000-0000-4000-8000-000000912103',912001,912002,'ready','YER',1000,1,'delivery','bthwani',912001,'City','Area','Address','Customer');
 INSERT INTO fulfillment.deliveries(order_id,captain_id,stage) VALUES
  (912101,912003,'assigned'),(912102,912004,'assigned'),(912103,912006,'assigned');
+INSERT INTO fulfillment.captains(person_id,active) VALUES (912003,true);
 SET LOCAL session_replication_role=origin;
 DO $test$
 DECLARE
@@ -55,6 +56,11 @@ BEGIN
  r:=commerce.decide_order_delivery_reschedule(customer,912101,proposal,1,decision,true,false);
  IF r->>'state' IS DISTINCT FROM 'accepted' OR r->>'resultRevision' IS DISTINCT FROM '2'
  THEN RAISE EXCEPTION 'Acceptance failed: %',r; END IF;
+ IF NOT EXISTS (
+   SELECT FROM fulfillment.captain_board b JOIN commerce.order_delivery_schedules s ON s.order_id=b.order_id
+   WHERE b.provider_subject=captain AND b.order_id=912101
+     AND b.delivery_window_start=start_at AND b.delivery_window_end=end_at
+ ) THEN RAISE EXCEPTION 'Accepted window missing from Captain dispatch board'; END IF;
  IF commerce.decide_order_delivery_reschedule(customer,912101,proposal,1,decision,true,false) IS DISTINCT FROM r
  THEN RAISE EXCEPTION 'Decision replay changed'; END IF;
  IF NOT EXISTS(SELECT FROM commerce.order_delivery_schedules WHERE order_id=912101 AND revision=2 AND source_proposal_id=proposal)

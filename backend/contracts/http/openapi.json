@@ -81648,6 +81648,106 @@
         }
       }
     },
+    "/promotions/loyalty/operator-account": {
+      "get": {
+        "operationId": "ReadOperatorLoyaltyAccount",
+        "parameters": [
+          {
+            "name": "programScope",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/LoyaltyProgramScope"
+            }
+          },
+          {
+            "name": "personId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "storeId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Loyalty points account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoyaltyAccount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Read a selected loyalty account with current Operator authorization."
+      }
+    },
     "/promotions/loyalty/account": {
       "get": {
         "operationId": "ReadLoyaltyAccount",
@@ -88370,6 +88470,15 @@
           }
         }
       },
+      "DeliveryWindow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["start", "end"],
+        "properties": {
+          "start": {"type": "string", "format": "date-time"},
+          "end": {"type": "string", "format": "date-time"}
+        }
+      },
       "CaptainTask": {
         "type": "object",
         "additionalProperties": false,
@@ -88380,6 +88489,10 @@
           "revision"
         ],
         "properties": {
+          "deliveryWindow": {
+            "$ref": "#/components/schemas/DeliveryWindow",
+            "description": "The accepted delivery window, when the Store order has one."
+          },
           "custodyReturnAvailable": {
             "type": "boolean",
             "enum": [

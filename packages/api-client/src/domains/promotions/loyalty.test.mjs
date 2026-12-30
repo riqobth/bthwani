@@ -91,6 +91,14 @@ function fixture(data, status = 200) {
   };
 }
 
+test('reads an explicitly selected Operator loyalty account', async () => {
+  const f = fixture(platformAccount);
+  assert.deepEqual(await f.ops.readOperatorLoyaltyAccount({}, { programScope: 'platform', personId: 7101 }), platformAccount);
+  assert.equal(f.calls[0][0], '/promotions/loyalty/operator-account');
+  await assert.rejects(f.ops.readOperatorLoyaltyAccount({}, { programScope: 'platform', personId: 7102 }), { status: 503 });
+  await assert.rejects(f.ops.readOperatorLoyaltyAccount({}, { programScope: 'platform', personId: 0 }), { status: 400 });
+});
+
 test('reads platform and store loyalty accounts with strict scope checks', async () => {
   const f = fixture(platformAccount);
   assert.deepEqual(await f.ops.readLoyaltyAccount({}, { programScope: 'platform', personId: 7101 }), platformAccount);

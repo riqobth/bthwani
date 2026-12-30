@@ -147,6 +147,7 @@ type ReleaseCampaignBudgetInput struct {
 
 // LoyaltyStore persists integer loyalty points and campaign budget reservations.
 type LoyaltyStore interface {
+	ReadOperatorLoyaltyAccount(ctx context.Context, subject uuid.UUID, programScope string, storeID *int64, personID int64) (LoyaltyAccount, error)
 	ReadLoyaltyAccount(ctx context.Context, subject uuid.UUID, programScope string, storeID, personID *int64) (LoyaltyAccount, error)
 	EarnLoyaltyPoints(ctx context.Context, in EarnLoyaltyPointsInput) (LoyaltyMutationResult, error)
 	RedeemLoyaltyPoints(ctx context.Context, in RedeemLoyaltyPointsInput) (LoyaltyMutationResult, error)
@@ -201,6 +202,23 @@ func decodeLoyaltyPGError(err error) error {
 	default:
 		return err
 	}
+}
+
+func (s sqlLoyaltyStore) ReadOperatorLoyaltyAccount(ctx context.Context, subject uuid.UUID, programScope string, storeID *int64, personID int64) (LoyaltyAccount, error) {
+	raw, err := s.queries.ReadOperatorLoyaltyAccount(ctx, queries.ReadOperatorLoyaltyAccountParams{
+		Subject:      pgtype.UUID{Bytes: subject, Valid: true},
+		ProgramScope: programScope,
+		StoreID:      loyaltyOptInt8(storeID),
+		PersonID:     personID,
+	})
+	if err != nil {
+		return LoyaltyAccount{}, decodeLoyaltyPGError(err)
+	}
+	var account LoyaltyAccount
+	if err := json.Unmarshal(raw, &account); err != nil {
+		return LoyaltyAccount{}, err
+	}
+	return account, nil
 }
 
 func (s sqlLoyaltyStore) ReadLoyaltyAccount(ctx context.Context, subject uuid.UUID, programScope string, storeID, personID *int64) (LoyaltyAccount, error) {
@@ -342,6 +360,7 @@ func (h *LoyaltyHandler) RegisterRoutes(mux *http.ServeMux) {
 		return
 	}
 	mux.HandleFunc("GET /promotions/loyalty/account", h.GetLoyaltyAccount)
+	mux.HandleFunc("GET /promotions/loyalty/operator-account", h.GetOperatorLoyaltyAccount)
 	mux.HandleFunc("POST /promotions/loyalty/earn", h.EarnLoyaltyPoints)
 	mux.HandleFunc("POST /promotions/loyalty/redeem", h.RedeemLoyaltyPoints)
 	mux.HandleFunc("POST /promotions/loyalty/reverse", h.ReverseLoyaltyPoints)
@@ -503,6 +522,44 @@ func parseBudgetFields(fields map[string]any) (uuid.UUID, string, int64, int64, 
 		return uuid.Nil, "", 0, 0, "", false
 	}
 	return reqID, campaignKey, orderID, amountMinor, fundingParty, true
+}
+
+func (h *LoyaltyHandler) GetOperatorLoyaltyAccount(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if h.requireOperator == nil {
+		httpapi.WriteError(w, http.StatusServiceUnavailable)
+		return
+	}
+	subject, ok := h.requireOperator(w, r)
+	if !ok || !h.requireStore(w) {
+		return
+	}
+	q := r.URL.Query()
+	scope := q.Get("programScope")
+	personID, err := strconv.ParseInt(q.Get("personId"), 10, 64)
+	if err != nil || !httpapi.ValidSafeID(personID) {
+		httpapi.WriteError(w, http.StatusBadRequest)
+		return
+	}
+	var storeID *int64
+	if raw := q.Get("storeId"); raw != "" {
+		id, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || !httpapi.ValidSafeID(id) {
+			httpapi.WriteError(w, http.StatusBadRequest)
+			return
+		}
+		storeID = &id
+	}
+	if !validProgramScope(scope, storeID) {
+		httpapi.WriteError(w, http.StatusBadRequest)
+		return
+	}
+	account, err := h.store.ReadOperatorLoyaltyAccount(r.Context(), subject, scope, storeID, personID)
+	if err != nil {
+		writeLoyaltyError(w, err)
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, account)
 }
 
 func (h *LoyaltyHandler) GetLoyaltyAccount(w http.ResponseWriter, r *http.Request) {

@@ -147,3 +147,11 @@ SELECT promotions.release_campaign_budget(
     sqlc.arg(amount_minor)::bigint,
     sqlc.arg(funding_party)::text
 )::jsonb AS result;
+
+-- name: ReadOperatorLoyaltyAccount :one
+SELECT promotions.read_operator_loyalty_account(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(program_scope)::text,
+    sqlc.narg(store_id)::bigint,
+    sqlc.arg(person_id)::bigint
+)::jsonb AS account;

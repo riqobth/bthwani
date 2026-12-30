@@ -339,6 +339,34 @@ func (q *Queries) ReadLoyaltyAccount(ctx context.Context, arg ReadLoyaltyAccount
 	return account, err
 }
 
+const readOperatorLoyaltyAccount = `-- name: ReadOperatorLoyaltyAccount :one
+SELECT promotions.read_operator_loyalty_account(
+    $1::uuid,
+    $2::text,
+    $3::bigint,
+    $4::bigint
+)::jsonb AS account
+`
+
+type ReadOperatorLoyaltyAccountParams struct {
+	Subject      pgtype.UUID
+	ProgramScope string
+	StoreID      pgtype.Int8
+	PersonID     int64
+}
+
+func (q *Queries) ReadOperatorLoyaltyAccount(ctx context.Context, arg ReadOperatorLoyaltyAccountParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readOperatorLoyaltyAccount,
+		arg.Subject,
+		arg.ProgramScope,
+		arg.StoreID,
+		arg.PersonID,
+	)
+	var account []byte
+	err := row.Scan(&account)
+	return account, err
+}
+
 const redeemLoyaltyPoints = `-- name: RedeemLoyaltyPoints :one
 SELECT promotions.redeem_loyalty_points(
     $1::uuid,

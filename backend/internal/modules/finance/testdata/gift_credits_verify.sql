@@ -62,8 +62,8 @@ BEGIN
   END IF;
 
   -- Reject invalid currency or amount.
-  IF finance.issue_gift_credit(payer, k_discount, NULL, 0, 0, 'YER', NULL) <> '400'::jsonb
-     OR finance.issue_gift_credit(payer, k_discount, NULL, 10000, 0, 'yer', NULL) <> '400'::jsonb THEN
+  IF finance.issue_gift_credit(payer, gen_random_uuid(), NULL, 0, 0, 'YER', NULL) <> '400'::jsonb
+     OR finance.issue_gift_credit(payer, gen_random_uuid(), NULL, 10000, 0, 'yer', NULL) <> '400'::jsonb THEN
     RAISE EXCEPTION 'Invalid amount or currency accepted';
   END IF;
 
@@ -83,19 +83,19 @@ BEGIN
   IF replay_doc IS DISTINCT FROM pending_doc THEN
     RAISE EXCEPTION 'Issue idempotent replay mismatch: % vs %', replay_doc, pending_doc;
   END IF;
-  IF finance.issue_gift_credit(payer, k_pending, NULL, 60000, 0, 'YER', ARRAY[101::bigint]) <> '409'::jsonb THEN
+  IF finance.issue_gift_credit(payer, k_pending, NULL, 60000, 0, 'YER', ARRAY[101::bigint]) <> '503'::jsonb THEN
     RAISE EXCEPTION 'Conflicting issue replay must return 409';
   END IF;
 
   -- Outsider cannot read or verify recipient.
   IF finance.read_gift_credit(outsider, gc_id) <> '403'::jsonb
-     OR finance.verify_gift_credit_recipient(outsider, gc_id, k_verify, 938002) <> '403'::jsonb THEN
+     OR finance.verify_gift_credit_recipient(outsider, gc_id, gen_random_uuid(), 938002) <> '403'::jsonb THEN
     RAISE EXCEPTION 'Unauthorized actor was allowed to access pending gift credit';
   END IF;
 
   SELECT count(*) INTO before_entries FROM finance.journal_entries;
   SELECT balance_minor INTO before_balance FROM finance.accounts WHERE id = 9380010;
-  IF finance.verify_gift_credit_recipient(payer, gc_id, k_verify, 938002) <> '409'::jsonb THEN
+  IF finance.verify_gift_credit_recipient(payer, gc_id, gen_random_uuid(), 938002) <> '409'::jsonb THEN
     RAISE EXCEPTION 'Confirmation must wait for recipient registration';
   END IF;
   INSERT INTO identity.identity_links(provider_subject, person_id) VALUES (recipient, 938002);
@@ -108,10 +108,10 @@ BEGIN
      OR finance.issue_gift_credit(payer, k_preselected, 938002, 100, 0, 'YER', NULL) IS DISTINCT FROM pending_doc THEN
     RAISE EXCEPTION 'Issuing for a registered recipient must leave an unfunded gift: %', pending_doc;
   END IF;
-  IF finance.verify_gift_credit_recipient(recipient, gc_id, k_verify, 938002) <> '403'::jsonb
-     OR finance.verify_gift_credit_recipient(op, gc_id, k_verify, 938002) <> '403'::jsonb
-     OR finance.verify_gift_credit_recipient(payer, preselected_id, k_verify, 938003) <> '409'::jsonb
-     OR finance.issue_gift_credit(payer, k_preselected, 938003, 100, 0, 'YER', NULL) <> '409'::jsonb THEN
+  IF finance.verify_gift_credit_recipient(recipient, gc_id, gen_random_uuid(), 938002) <> '403'::jsonb
+     OR finance.verify_gift_credit_recipient(op, gc_id, gen_random_uuid(), 938002) <> '403'::jsonb
+     OR finance.verify_gift_credit_recipient(payer, preselected_id, k_preselected, 938003) <> '503'::jsonb
+     OR finance.issue_gift_credit(payer, k_preselected, 938003, 100, 0, 'YER', NULL) <> '503'::jsonb THEN
     RAISE EXCEPTION 'Preselected recipient changed or a nonpayer confirmed';
   END IF;
   IF (SELECT count(*) FROM finance.journal_entries) <> before_entries
@@ -129,19 +129,19 @@ BEGIN
     RAISE EXCEPTION 'Recipient verification failed: %', active_doc;
   END IF;
   IF finance.verify_gift_credit_recipient(payer, gc_id, k_verify, 938002) IS DISTINCT FROM active_doc
-     OR finance.verify_gift_credit_recipient(payer, gc_id, k_verify, 938003) <> '409'::jsonb THEN
+     OR finance.verify_gift_credit_recipient(payer, gc_id, k_verify, 938003) <> '503'::jsonb THEN
     RAISE EXCEPTION 'Activation replay changed its recipient or result';
   END IF;
   IF finance.issue_gift_credit(payer, k_pending, NULL, 50000, 0, 'YER', ARRAY[101::bigint]) IS DISTINCT FROM active_doc
-     OR finance.issue_gift_credit(payer, k_pending, 938002, 50000, 0, 'YER', ARRAY[101::bigint]) <> '409'::jsonb THEN
+     OR finance.issue_gift_credit(payer, k_pending, 938002, 50000, 0, 'YER', ARRAY[101::bigint]) <> '503'::jsonb THEN
     RAISE EXCEPTION 'Payer confirmation changed the original open issue intent';
   END IF;
 
   -- Payer and outsider cannot redeem; ineligible store rejected with 409.
-  IF finance.redeem_gift_credit(payer, gc_id, k_redeem_1, 10000, 101, 5001) <> '403'::jsonb
-     OR finance.redeem_gift_credit(outsider, gc_id, k_redeem_1, 10000, 101, 5001) <> '403'::jsonb
-     OR finance.redeem_gift_credit(recipient, gc_id, k_redeem_1, 10000, 999, 5001) <> '409'::jsonb
-     OR finance.redeem_gift_credit(recipient, gc_id, k_redeem_1, 60000, 101, 5001) <> '409'::jsonb THEN
+  IF finance.redeem_gift_credit(payer, gc_id, gen_random_uuid(), 10000, 101, 5001) <> '403'::jsonb
+     OR finance.redeem_gift_credit(outsider, gc_id, gen_random_uuid(), 10000, 101, 5001) <> '403'::jsonb
+     OR finance.redeem_gift_credit(recipient, gc_id, gen_random_uuid(), 10000, 999, 5001) <> '409'::jsonb
+     OR finance.redeem_gift_credit(recipient, gc_id, gen_random_uuid(), 60000, 101, 5001) <> '409'::jsonb THEN
     RAISE EXCEPTION 'Redeem authorization or eligibility guard failed';
   END IF;
 
@@ -155,13 +155,13 @@ BEGIN
   IF replay_doc IS DISTINCT FROM redeemed_doc THEN
     RAISE EXCEPTION 'Redeem replay mismatch: % vs %', replay_doc, redeemed_doc;
   END IF;
-  IF finance.redeem_gift_credit(recipient, gc_id, k_redeem_1, 25000, 101, 5001) <> '409'::jsonb THEN
+  IF finance.redeem_gift_credit(recipient, gc_id, k_redeem_1, 25000, 101, 5001) <> '503'::jsonb THEN
     RAISE EXCEPTION 'Conflicting redeem replay must return 409';
   END IF;
 
   -- Recipient and outsider cannot cancel.
-  IF finance.cancel_gift_credit(recipient, gc_id, k_cancel_partial, 'Recipient attempt') <> '403'::jsonb
-     OR finance.cancel_gift_credit(outsider, gc_id, k_cancel_partial, 'Outsider attempt') <> '403'::jsonb THEN
+  IF finance.cancel_gift_credit(recipient, gc_id, gen_random_uuid(), 'Recipient attempt') <> '403'::jsonb
+     OR finance.cancel_gift_credit(outsider, gc_id, gen_random_uuid(), 'Outsider attempt') <> '403'::jsonb THEN
     RAISE EXCEPTION 'Unauthorized actor was allowed to cancel gift credit';
   END IF;
 
@@ -187,7 +187,7 @@ BEGIN
     RAISE EXCEPTION 'Payer confirmation failed: %', unused_doc;
   END IF;
   IF finance.issue_gift_credit(payer, k_unused, 938002, 15000, 0, 'YER', NULL) IS DISTINCT FROM unused_doc
-     OR finance.issue_gift_credit(payer, k_unused, NULL, 15000, 0, 'YER', NULL) <> '409'::jsonb THEN
+     OR finance.issue_gift_credit(payer, k_unused, NULL, 15000, 0, 'YER', NULL) <> '503'::jsonb THEN
     RAISE EXCEPTION 'Payer confirmation changed the original named issue intent';
   END IF;
 
@@ -201,7 +201,7 @@ BEGIN
   -- Insufficient payer funds rejected with 409 and no ledger posting.
   pending_doc := finance.issue_gift_credit(payer, k_insufficient, 938002, 500000, 0, 'YER', NULL);
   IF pending_doc->>'state' IS DISTINCT FROM 'pending_recipient_verification'
-     OR finance.verify_gift_credit_recipient(payer, (pending_doc->>'id')::bigint, k_verify, 938002) <> '409'::jsonb THEN
+     OR finance.verify_gift_credit_recipient(payer, (pending_doc->>'id')::bigint, gen_random_uuid(), 938002) <> '409'::jsonb THEN
     RAISE EXCEPTION 'Insufficient payer funds must return 409';
   END IF;
 
@@ -260,6 +260,30 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Pending or exceptional_review event must not post a ledger entry';
   END IF;
+  -- A rejected command stays rejected even if its original delivery arrives
+  -- after the condition changes. A new command can use the changed state.
+  IF finance.issue_gift_credit(payer, k_discount, 938099, 100, 0, 'YER', NULL) <> '503'::jsonb THEN
+    RAISE EXCEPTION 'Changed payload reused a rejected key';
+  END IF;
+  DECLARE
+    rejected_key uuid := gen_random_uuid();
+  BEGIN
+    IF finance.issue_gift_credit(payer, rejected_key, 938099, 100, 0, 'YER', NULL) <> '404'::jsonb THEN
+      RAISE EXCEPTION 'Missing recipient should reject';
+    END IF;
+    INSERT INTO identity.people(id) VALUES (938099);
+    IF finance.issue_gift_credit(payer, rejected_key, 938099, 100, 0, 'YER', NULL) <> '404'::jsonb
+       OR finance.issue_gift_credit(outsider, rejected_key, 938099, 100, 0, 'YER', NULL) <> '503'::jsonb
+       OR finance.issue_gift_credit(payer, rejected_key, 938099, 101, 0, 'YER', NULL) <> '503'::jsonb THEN
+      RAISE EXCEPTION 'Rejected command was not fenced to its actor and payload';
+    END IF;
+    IF EXISTS (SELECT FROM finance.gift_credits WHERE request_id = rejected_key) THEN
+      RAISE EXCEPTION 'Delayed original executed after rejection';
+    END IF;
+    IF jsonb_typeof(finance.issue_gift_credit(payer, gen_random_uuid(), 938099, 100, 0, 'YER', NULL)) <> 'object' THEN
+      RAISE EXCEPTION 'A fresh command could not use the changed state';
+    END IF;
+  END;
 END $test$;
 
 ROLLBACK;

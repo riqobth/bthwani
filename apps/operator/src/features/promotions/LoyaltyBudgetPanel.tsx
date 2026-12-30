@@ -17,6 +17,7 @@ import {
   formatMoney,
   type CampaignBudgetResult,
   type FundingParty,
+  type LoyaltyAccount,
   type LoyaltyMutationResult,
   type LoyaltyProgramScope,
   type ProductClient,
@@ -85,6 +86,11 @@ export function LoyaltyBudgetPanel({
   const [scope, setScope] = useState<LoyaltyProgramScope>("platform");
   const [personId, setPersonId] = useState<number | null>(null);
   const [storeId, setStoreId] = useState<number | null>(null);
+  const [lookup, setLookup] = useState<{ key: string; session: Session; account?: LoyaltyAccount; error?: string }>();
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const lookupKey = JSON.stringify([scope, personId, scope === "store" ? storeId : null]);
+  const currentLookup = lookup?.key === lookupKey && lookup.session === session ? lookup : undefined;
+
 
   // Loyalty mutation state (earn / reverse)
   const [loyaltyMode, setLoyaltyMode] = useState<"earn" | "reverse">("earn");
@@ -115,6 +121,32 @@ export function LoyaltyBudgetPanel({
     const id = newRequestId();
     ref.current = { signature, id };
     return id;
+  }
+
+  async function lookupAccount() {
+    if (!personId || !Number.isSafeInteger(personId) || personId < 1) return;
+    if (scope === "store" && (!storeId || !Number.isSafeInteger(storeId) || storeId < 1)) return;
+    setLookup(undefined);
+    setLookupLoading(true);
+    try {
+      const account = await client.readOperatorLoyaltyAccount(session, {
+        programScope: scope,
+        personId,
+        ...(scope === "store" && storeId ? { storeId } : {}),
+      });
+      setLookup({ key: lookupKey, session, account });
+    } catch (err) {
+      if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+        handleScopedError(err);
+      }
+      setLookup({
+        key: lookupKey,
+        session,
+        error: errorMessage(err, "لا يوجد حساب نقاط لهذا الشخص في هذا النطاق.", "تعذّرت قراءة الحساب."),
+      });
+    } finally {
+      setLookupLoading(false);
+    }
   }
 
   async function submitLoyaltyMutation() {
@@ -293,7 +325,31 @@ export function LoyaltyBudgetPanel({
               />
             </div>
           ) : null}
+          <Button
+            loading={lookupLoading}
+            disabled={!personId || (scope === "store" && !storeId)}
+            onClick={() => void lookupAccount()}
+          >
+            استعلام عن رصيد النقاط
+          </Button>
         </Space>
+
+        {currentLookup?.error ? <Alert type="warning" showIcon title={currentLookup.error} /> : null}
+        {currentLookup?.account ? (
+          <Descriptions bordered size="small" column={2}>
+            <Descriptions.Item label="الرصيد الحالي">
+              <Typography.Text strong>{currentLookup.account.pointsBalance} نقطة</Typography.Text>{" "}
+              <Tag color="processing">منفصلة عن النقد</Tag>
+            </Descriptions.Item>
+            <Descriptions.Item label="المراجعة">#{currentLookup.account.revision}</Descriptions.Item>
+            <Descriptions.Item label="النطاق">
+              {currentLookup.account.programScope === "platform"
+                ? "المنصة"
+                : `المتجر #${currentLookup.account.storeId}`}
+            </Descriptions.Item>
+            <Descriptions.Item label="معرّف الحساب">#{currentLookup.account.id}</Descriptions.Item>
+          </Descriptions>
+        ) : null}
 
         <Space wrap align="end">
           <div>

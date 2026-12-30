@@ -28,6 +28,10 @@ func (a api) CancelGiftCredit(w http.ResponseWriter, r *http.Request, _ int64) {
 }
 
 // Loyalty Points & Campaign Budget (Promotions)
+func (a api) ReadOperatorLoyaltyAccount(w http.ResponseWriter, r *http.Request, _ httpapi.ReadOperatorLoyaltyAccountParams) {
+	a.Promotions.LoyaltyHandler().GetOperatorLoyaltyAccount(w, r)
+}
+
 func (a api) ReadLoyaltyAccount(w http.ResponseWriter, r *http.Request, _ httpapi.ReadLoyaltyAccountParams) {
 	a.Promotions.LoyaltyHandler().GetLoyaltyAccount(w, r)
 }

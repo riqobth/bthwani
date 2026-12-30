@@ -77,6 +77,12 @@ func buildCaptainTask(row fulfillmentqueries.CaptainTasksRow, includeSource, inc
 	if row.Stage == "picked_up" && row.HandoffCode != "" {
 		task.HandoffCode = &row.HandoffCode
 	}
+	if row.DeliveryWindowStart.Valid && row.DeliveryWindowEnd.Valid {
+		task.DeliveryWindow = &httpapi.DeliveryWindow{
+			Start: row.DeliveryWindowStart.Time,
+			End:   row.DeliveryWindowEnd.Time,
+		}
+	}
 	if row.CustodyReturnAvailable {
 		available := httpapi.CaptainTaskCustodyReturnAvailable(true)
 		task.CustodyReturnAvailable = &available
@@ -101,6 +107,16 @@ func prioritizeCaptainTasks(tasks []httpapi.CaptainTask) {
 		}
 		if a.Stage == "offered" && b.Stage == "offered" && a.OfferSeconds != nil && b.OfferSeconds != nil && *a.OfferSeconds != *b.OfferSeconds {
 			return *a.OfferSeconds < *b.OfferSeconds
+		}
+		// Within a stage, dispatch the earliest accepted delivery window first.
+		if a.DeliveryWindow != nil && b.DeliveryWindow != nil && !a.DeliveryWindow.End.Equal(b.DeliveryWindow.End) {
+			return a.DeliveryWindow.End.Before(b.DeliveryWindow.End)
+		}
+		if a.DeliveryWindow != nil && b.DeliveryWindow == nil {
+			return true
+		}
+		if a.DeliveryWindow == nil && b.DeliveryWindow != nil {
+			return false
 		}
 		return a.OrderId < b.OrderId
 	})

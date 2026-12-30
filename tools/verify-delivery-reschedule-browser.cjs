@@ -27,6 +27,15 @@ async function audit(page){
 (async()=>{
  const b=await chromium.launch({channel:'chrome',args:['--no-sandbox','--no-proxy-server']});
  try{
+  if(process.env.EXPECT_SCHEDULE_BOARD){
+   const captain=await login(b,'captain');
+   await captain.page.goto(captain.origin);
+   await captain.page.getByText('موعد التوصيل المعتمد:').first().waitFor({timeout:60000});
+   await audit(captain.page);
+   await captain.context.close();
+   console.log('PASS accepted window visible on Captain dispatch board, RTL and axe');
+   return;
+  }
   const futureStart=new Date(Date.now()+2*3600*1000).toISOString();
   const futureEnd=new Date(Date.now()+3*3600*1000).toISOString();
   const merchant=await login(b,'merchant');

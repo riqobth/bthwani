@@ -2,10 +2,12 @@
 -- negative/insufficient balance rejection, and campaign budget fencing.
 BEGIN;
 SET LOCAL session_replication_role = replica;
-INSERT INTO identity.people(id) VALUES (940001), (940002);
+INSERT INTO identity.people(id) VALUES (940001), (940002), (940003);
+INSERT INTO operators.operators(id, person_id, state) VALUES (940003, 940003, 'active');
 INSERT INTO identity.identity_links(provider_subject, person_id) VALUES
   ('00000000-0000-4000-8000-000000940091', 940001),
-  ('00000000-0000-4000-8000-000000940092', 940002);
+  ('00000000-0000-4000-8000-000000940092', 940002),
+  ('00000000-0000-4000-8000-000000940093', 940003);
 INSERT INTO merchants.stores(id, name) VALUES (940010, 'Synthetic loyalty store'), (940011, 'Other synthetic loyalty store');
 INSERT INTO commerce.orders(id, request_id, customer_person_id, store_id, status, currency, total_minor)
 VALUES (940101, '00000000-0000-4000-8000-000000940101', 940001, 940010, 'pending', 'YER', 1000);
@@ -94,6 +96,23 @@ BEGIN
       'promotions.apply_loyalty_redemption(uuid,text,bigint,bigint,bigint,text,bigint)', 'EXECUTE') THEN
     RAISE EXCEPTION 'runtime role can bypass redemption authorization';
   END IF;
+
+  IF (promotions.read_operator_loyalty_account(
+      '00000000-0000-4000-8000-000000940093', 'platform', NULL, 940001)->>'pointsBalance')::bigint <> 100 THEN
+    RAISE EXCEPTION 'Operator account read failed';
+  END IF;
+  BEGIN
+    PERFORM promotions.read_operator_loyalty_account(customer_subject, 'platform', NULL, 940001);
+    RAISE EXCEPTION 'Expected customer denial for Operator account read';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  UPDATE operators.operators SET state = 'suspended' WHERE person_id = 940003;
+  BEGIN
+    PERFORM promotions.read_operator_loyalty_account(
+      '00000000-0000-4000-8000-000000940093', 'platform', NULL, 940001);
+    RAISE EXCEPTION 'Expected revoked Operator denial';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
 
   -- 4. Reject invalid scope/store combinations.
   failed := false;

@@ -64,6 +64,10 @@ func equalInt64Ptr(a, b *int64) bool {
 	return *a == *b
 }
 
+func (m *memoryLoyaltyStore) ReadOperatorLoyaltyAccount(ctx context.Context, subject uuid.UUID, scope string, storeID *int64, personID int64) (LoyaltyAccount, error) {
+	return m.ReadLoyaltyAccount(ctx, subject, scope, storeID, &personID)
+}
+
 var testLoyaltySubject = uuid.MustParse("11111111-1111-4111-8111-111111111111")
 
 func (m *memoryLoyaltyStore) ReadLoyaltyAccount(_ context.Context, subject uuid.UUID, scope string, storeID, personID *int64) (LoyaltyAccount, error) {
@@ -446,6 +450,11 @@ func TestCustomerAuthorizationDoesNotPermitLoyaltyAdjustments(t *testing.T) {
 	}
 	NewLoyaltyHandler(newMemoryLoyaltyStore(), linked, operator).RegisterRoutes(mux)
 
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/promotions/loyalty/operator-account?programScope=platform&personId=42", nil))
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("Operator lookup status = %d, want 403", rec.Code)
+	}
 	for _, route := range []string{"/promotions/loyalty/earn", "/promotions/loyalty/reverse"} {
 		if rec := postJSON(mux, route, map[string]any{}); rec.Code != http.StatusForbidden {
 			t.Errorf("%s status = %d, want 403", route, rec.Code)

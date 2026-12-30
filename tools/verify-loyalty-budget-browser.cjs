@@ -56,7 +56,9 @@ async function audit(page) {
     await operator.page.goto(`${operator.origin}/#/promotions`);
     await operator.page.getByText('نقاط الولاء وسقوف ميزانية الحملات').waitFor({ timeout: 60000 });
     await operator.page.getByText('تعديل نقاط الولاء').waitFor();
-    assert.equal(await operator.page.getByRole('button', { name: 'استعلام عن رصيد النقاط' }).count(), 0);
+    await operator.page.getByLabel('معرّف الشخص').fill('7101');
+    await operator.page.getByRole('button', { name: 'استعلام عن رصيد النقاط' }).click();
+    await operator.page.getByText('250 نقطة').waitFor({ timeout: 30000 });
 
     if (process.env.VERIFY_BUDGET_MUTATION === '1') {
       await operator.page.getByRole('button', { name: 'حجز المبلغ' }).click();

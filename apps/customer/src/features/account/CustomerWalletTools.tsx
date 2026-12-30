@@ -19,7 +19,7 @@ export function CustomerWalletTools({client,session,scope}:{client:Client;sessio
   <Button variant="ghost" onPress={()=>setTool(null)}>العودة إلى رصيدي</Button>
   {tool==='receipt'?<WalletReceiptLookup client={client} session={session}/>:
    tool==='change'?<WalletChangePanel scope={scope} client={client} session={session}/>:
-   tool==='gifts'?<CustomerGiftCreditsPanel client={client} session={session}/>:
+   tool==='gifts'?<CustomerGiftCreditsPanel key={scope} scope={scope} client={client} session={session}/>:
    <CustomerLoyaltyCard client={client} session={session}/>}
  </Stack>;
 }

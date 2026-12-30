@@ -255,6 +255,25 @@ function verifyBudgetMatches(
 
 export function loyaltyOperations({ api, writeHeaders, bounded }: ClientContext) {
   return {
+    readOperatorLoyaltyAccount: (
+      s: Session,
+      query: { programScope: LoyaltyProgramScope; personId: number; storeId?: number },
+    ) =>
+      bounded(async (signal) => {
+        if (!record(query) || !validScope(query.programScope, query.storeId) || !storeId(query.personId)) {
+          throw new ServiceError(400);
+        }
+        const r = await api.GET('/promotions/loyalty/operator-account', {
+          signal,
+          headers: writeHeaders(s),
+          params: { query },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const account = parseAccount(r.data);
+        verifyAccountMatchesQuery(account, query.programScope, query.personId, query.storeId);
+        return account;
+      }),
+
     readLoyaltyAccount: (
       s: Session,
       query: { programScope: LoyaltyProgramScope; personId?: number; storeId?: number },

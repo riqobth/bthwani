@@ -1,22 +1,39 @@
 import { useEffect, useRef, useState } from "react";
+import { uuid } from "expo";
+import { Platform } from "react-native";
 import {
   formatMoney,
+  isDefiniteWriteRejection,
   ServiceError,
   type GiftCredit,
   type GiftCreditState,
   type ProductClient,
   type Session,
 } from "@bthwani/api-client";
-import { Body, Button, Field, SectionTitle, Stack } from "@bthwani/ui/components";
+import {
+  Body,
+  Button,
+  Field,
+  SectionTitle,
+  Stack,
+} from "@bthwani/ui/components";
+
+import { giftActionSlot, type GiftAction } from "./gift-action";
 
 type GiftCreditsClient = Pick<
   ProductClient,
-  "issueGiftCredit" | "readGiftCredit" | "verifyGiftCreditRecipient" | "redeemGiftCredit" | "cancelGiftCredit"
+  | "context"
+  | "issueGiftCredit"
+  | "readGiftCredit"
+  | "verifyGiftCreditRecipient"
+  | "redeemGiftCredit"
+  | "cancelGiftCredit"
 >;
 
 type Props = {
   client: GiftCreditsClient;
   session: Session;
+  scope: string;
 };
 
 const stateLabels: Record<GiftCreditState, string> = {
@@ -29,14 +46,20 @@ const stateLabels: Record<GiftCreditState, string> = {
 };
 
 function makeRequestId() {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID().toLowerCase();
+  return uuid.v4();
+}
+
+function describePending(action: GiftAction): string {
+  switch (action.kind) {
+    case "issue":
+      return `إصدار هدية بقيمة ${formatMoney(action.amountMinor, action.currency)}`;
+    case "confirm":
+      return `تأكيد دفع الهدية #${action.giftId} للمستلم #${action.recipientPersonId}`;
+    case "redeem":
+      return `استخدام ${action.amountMinor} وحدة صغرى من الهدية #${action.giftId}`;
+    case "cancel":
+      return `إلغاء الهدية #${action.giftId}`;
   }
-  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
-    const r = Math.floor(Math.random() * 16);
-    const v = c === "x" ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
 }
 
 function parsePositiveInt(raw: string): number | null {
@@ -48,14 +71,17 @@ function parsePositiveInt(raw: string): number | null {
 
 function errorMessage(cause: unknown, fallback: string): string {
   if (!(cause instanceof ServiceError)) return fallback;
-  if (cause.status === 400) return "تحقق من صحة البيانات المدخلة (الخصومات العامة غير مسموحة).";
-  if (cause.status === 401 || cause.status === 403) return "ليس لديك صلاحية لتنفيذ هذا الإجراء.";
+  if (cause.status === 400)
+    return "تحقق من صحة البيانات المدخلة (الخصومات العامة غير مسموحة).";
+  if (cause.status === 401 || cause.status === 403)
+    return "ليس لديك صلاحية لتنفيذ هذا الإجراء.";
   if (cause.status === 404) return "لم نعثر على رصيد الهدية المطلوب.";
-  if (cause.status === 409) return "لا يمكن تنفيذ الإجراء في الحالة الحالية أو يوجد تعارض.";
+  if (cause.status === 409)
+    return "لا يمكن تنفيذ الإجراء في الحالة الحالية أو يوجد تعارض.";
   return fallback;
 }
 
-export function CustomerGiftCreditsPanel({ client, session }: Props) {
+export function CustomerGiftCreditsPanel({ client, session, scope }: Props) {
   const [credit, setCredit] = useState<GiftCredit>();
   const [lookupId, setLookupId] = useState("");
   const [amountInput, setAmountInput] = useState("10000");
@@ -70,30 +96,46 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const requestRef = useRef(0);
-  const issueRequest = useRef<{
-    requestId: string;
-    amountMinor: number;
-    currency: string;
-    recipientPersonId: number | null;
-  } | undefined>(undefined);
-  const confirmationRequest = useRef<{
-    requestId: string;
-    giftId: number;
-    recipientPersonId: number;
-  } | undefined>(undefined);
+  const [pending, setPending] = useState<GiftAction | null>(null);
+  const [storageReady, setStorageReady] = useState(false);
+  const writing = useRef(false);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: clear state when session changes
   useEffect(() => {
     setCredit(undefined);
     setStatusMessage("");
     setError("");
     setBusy(false);
-    issueRequest.current = undefined;
-    confirmationRequest.current = undefined;
+    setStorageReady(false);
+    setPending(null);
+    writing.current = false;
+    try {
+      if (client.context(session) !== scope)
+        throw new Error("Invalid account scope");
+      setPending(giftActionSlot(scope).read());
+      setStorageReady(true);
+    } catch {
+      setError(
+        "تعذّر قراءة سجل العملية المحفوظ. أعد فتح الشاشة قبل تنفيذ عملية مالية.",
+      );
+    }
+    function syncCheckpoint(event: StorageEvent) {
+      if (Platform.OS !== "web" || (event.key !== null && event.key !== giftActionSlot(scope).key)) return;
+      try {
+        const saved = giftActionSlot(scope).read();
+        setPending(saved);
+        setStorageReady(true);
+        if (!saved) setStatusMessage("تغيّر سجل العملية في نافذة أخرى. حدّث بيانات الهدية للتحقق من النتيجة.");
+      } catch {
+        setStorageReady(false);
+        setError("تعذّر قراءة سجل العملية المحفوظ.");
+      }
+    }
+    if (Platform.OS === "web") globalThis.addEventListener("storage", syncCheckpoint);
     return () => {
+      if (Platform.OS === "web") globalThis.removeEventListener("storage", syncCheckpoint);
       requestRef.current += 1;
     };
-  }, [session]);
+  }, [client, session, scope]);
 
   function clearFeedback() {
     setError("");
@@ -124,6 +166,123 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
     }
   }
 
+  async function executeLocked(action: GiftAction, retry = false) {
+    if (writing.current || !storageReady || client.context(session) !== scope)
+      return;
+    const current = ++requestRef.current;
+    let slot: ReturnType<typeof giftActionSlot>;
+    try {
+      slot = giftActionSlot(scope);
+      if (retry) {
+        const saved = slot.read();
+        if (!saved || JSON.stringify(saved) !== JSON.stringify(action)) {
+          setPending(saved);
+          setError("تغيّر سجل العملية في نافذة أخرى. حدّث بيانات الهدية قبل المتابعة.");
+          return;
+        }
+      } else if (!slot.save(action)) {
+        setPending(slot.read());
+        setError("توجد عملية معلّقة. استعد نتيجتها قبل بدء عملية جديدة.");
+        return;
+      }
+      setPending(action);
+    } catch {
+      setError("تعذّر حفظ العملية بأمان. أعد فتح الشاشة وحاول مجددًا.");
+      return;
+    }
+
+    writing.current = true;
+    setBusy(true);
+    clearFeedback();
+    try {
+      let next: GiftCredit;
+      switch (action.kind) {
+        case "issue":
+          next = await client.issueGiftCredit(session, {
+            requestId: action.requestId,
+            amountMinor: action.amountMinor,
+            currency: action.currency,
+            recipientPersonId: action.recipientPersonId,
+          });
+          break;
+        case "confirm":
+          next = await client.verifyGiftCreditRecipient(
+            session,
+            action.giftId,
+            {
+              requestId: action.requestId,
+              recipientPersonId: action.recipientPersonId,
+            },
+          );
+          break;
+        case "redeem":
+          next = await client.redeemGiftCredit(session, action.giftId, {
+            requestId: action.requestId,
+            amountMinor: action.amountMinor,
+          });
+          break;
+        case "cancel":
+          next = await client.cancelGiftCredit(session, action.giftId, {
+            requestId: action.requestId,
+            reason: action.reason,
+          });
+          break;
+      }
+      if (requestRef.current !== current) return;
+      if (!slot.clear(action.requestId))
+        throw new Error("Checkpoint could not be cleared");
+      setPending(null);
+      setCredit(next);
+      setLookupId(String(next.id));
+      setStatusMessage("تم تأكيد نتيجة العملية وتحديث بيانات الهدية.");
+    } catch (cause) {
+      if (requestRef.current !== current) return;
+      if (isDefiniteWriteRejection(cause) && (!retry || cause.giftRequestFenced)) {
+        try {
+          if (slot.clear(action.requestId)) setPending(null);
+        } catch {
+          // Keep the checkpoint until it can be recovered safely.
+        }
+      }
+      setError(
+        errorMessage(
+          cause,
+          "تعذّر تأكيد نتيجة العملية. استعد النتيجة باستخدام إعادة المحاولة.",
+        ),
+      );
+    } finally {
+      if (requestRef.current === current) {
+        writing.current = false;
+        setBusy(false);
+      }
+    }
+  }
+
+  async function execute(action: GiftAction, retry = false) {
+    if (Platform.OS !== "web") {
+      await executeLocked(action, retry);
+      return;
+    }
+    try {
+      const slot = giftActionSlot(scope);
+      if (!globalThis.navigator?.locks)
+        throw new Error("Web Locks unavailable");
+      await navigator.locks.request(
+        slot.key,
+        { ifAvailable: true },
+        async (lock) => {
+          if (!lock) {
+            setError("توجد عملية هدية قيد التنفيذ في نافذة أخرى.");
+            return;
+          }
+          await executeLocked(action, retry);
+        },
+      );
+    } catch {
+      setError("تعذّر تأمين العملية بين النوافذ. أعد فتح الشاشة وحاول مجددًا.");
+    }
+  }
+
   function handleIssue() {
     const amountMinor = parsePositiveInt(amountInput);
     const code = currency.trim().toUpperCase();
@@ -141,23 +300,13 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
       setError("معرّف المستلم يجب أن يكون رقمًا صحيحًا موجبًا.");
       return;
     }
-    let request = issueRequest.current;
-    if (
-      !request ||
-      request.amountMinor !== amountMinor ||
-      request.currency !== code ||
-      request.recipientPersonId !== recipientPersonId
-    ) {
-      request = { requestId: makeRequestId(), amountMinor, currency: code, recipientPersonId };
-      issueRequest.current = request;
-    }
-    const input = request;
-    void runAction(
-      () => client.issueGiftCredit(session, input),
-      "أُنشئت الهدية بانتظار تأكيد المستلم والدفع.",
-      "تعذّر إصدار رصيد الهدية. أعد المحاولة.",
-      () => { issueRequest.current = undefined; },
-    );
+    void execute({
+      kind: "issue",
+      requestId: makeRequestId(),
+      amountMinor,
+      currency: code,
+      recipientPersonId,
+    });
   }
 
   function handleLookup() {
@@ -175,28 +324,18 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
 
   function handleVerifyRecipient() {
     if (!credit) return;
-    const recipientPersonId = credit.recipientPersonId ?? parsePositiveInt(verifyRecipientInput);
+    const recipientPersonId =
+      credit.recipientPersonId ?? parsePositiveInt(verifyRecipientInput);
     if (!recipientPersonId) {
       setError("أدخل معرّف مستلم صالحًا لتوثيق الرصيد.");
       return;
     }
-    const giftId = credit.id;
-    let request = confirmationRequest.current;
-    if (!request || request.giftId !== giftId || request.recipientPersonId !== recipientPersonId) {
-      request = { requestId: makeRequestId(), giftId, recipientPersonId };
-      confirmationRequest.current = request;
-    }
-    const { requestId } = request;
-    void runAction(
-      () =>
-        client.verifyGiftCreditRecipient(session, giftId, {
-          requestId,
-          recipientPersonId,
-        }),
-      "تم توثيق المستلم وتفعيل رصيد الهدية.",
-      "تعذّر توثيق المستلم. أعد المحاولة.",
-      () => { confirmationRequest.current = undefined; },
-    );
+    void execute({
+      kind: "confirm",
+      requestId: makeRequestId(),
+      giftId: credit.id,
+      recipientPersonId,
+    });
   }
 
   function handleRedeem() {
@@ -206,33 +345,23 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
       setError("أدخل مبلغ استخدام صالحًا.");
       return;
     }
-    void runAction(
-      () =>
-        client.redeemGiftCredit(session, credit.id, {
-          requestId: makeRequestId(),
-          amountMinor,
-        }),
-      "تم استخدام المبلغ من رصيد الهدية.",
-      "تعذّر استخدام رصيد الهدية. أعد المحاولة.",
-    );
+    void execute({
+      kind: "redeem",
+      requestId: makeRequestId(),
+      giftId: credit.id,
+      amountMinor,
+    });
   }
 
   function handleCancel() {
     if (!credit) return;
     const reason = cancelReason.trim() || null;
-    void runAction(
-      () =>
-        client.cancelGiftCredit(session, credit.id, {
-          requestId: makeRequestId(),
-          reason,
-        }),
-      credit.state === "pending_recipient_verification"
-        ? "أُلغيت الهدية دون خصم أي مبلغ."
-        : credit.remainingMinor === credit.amountMinor
-        ? "تم إلغاء الرصيد غير المستخدم وإعادته بالكامل للمشتري."
-        : "تم فتح مراجعة استثنائية لدى الدعم والمالية للرصيد المتبقي.",
-      "تعذّر إلغاء رصيد الهدية. أعد المحاولة.",
-    );
+    void execute({
+      kind: "cancel",
+      requestId: makeRequestId(),
+      giftId: credit.id,
+      reason,
+    });
   }
 
   const canCancel =
@@ -243,10 +372,18 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
 
   return (
     <Stack gap="md">
-      <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="sm">
+      <Stack
+        background="surface"
+        borderWidth={1}
+        borderColor="border"
+        radius="card"
+        padding="lg"
+        gap="sm"
+      >
         <SectionTitle>إصدار رصيد هدية</SectionTitle>
         <Body color="muted">
-          لا تنطبق الخصومات العامة على شراء أرصدة الهدايا، ولا تنتهي صلاحيتها تلقائيًا.
+          لا تنطبق الخصومات العامة على شراء أرصدة الهدايا، ولا تنتهي صلاحيتها
+          تلقائيًا.
         </Body>
         <Field
           label="قيمة الهدية (الوحدة الصغرى)"
@@ -277,12 +414,23 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
             setRecipientInput(v);
           }}
         />
-        <Button variant="primary" disabled={busy || !amountInput.trim()} onPress={handleIssue}>
+        <Button
+          variant="primary"
+          disabled={busy || !storageReady || !!pending || !amountInput.trim()}
+          onPress={handleIssue}
+        >
           {busy ? "جارٍ التنفيذ…" : "إصدار رصيد الهدية"}
         </Button>
       </Stack>
 
-      <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="sm">
+      <Stack
+        background="surface"
+        borderWidth={1}
+        borderColor="border"
+        radius="card"
+        padding="lg"
+        gap="sm"
+      >
         <SectionTitle>الاستعلام عن رصيد هدية</SectionTitle>
         <Field
           label="رقم رصيد الهدية"
@@ -297,11 +445,38 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
             if (!busy) handleLookup();
           }}
         />
-        <Button variant="secondary" disabled={busy || !lookupId.trim()} onPress={handleLookup}>
+        <Button
+          variant="secondary"
+          disabled={busy || !lookupId.trim()}
+          onPress={handleLookup}
+        >
           {busy ? "جارٍ التحميل…" : "عرض رصيد الهدية"}
         </Button>
       </Stack>
 
+      {pending ? (
+        <Stack
+          background="surface"
+          borderWidth={1}
+          borderColor="border"
+          radius="card"
+          padding="lg"
+          gap="sm"
+        >
+          <SectionTitle>استعادة عملية الهدية</SectionTitle>
+          <Body role="status">
+            توجد عملية لم تُؤكّد نتيجتها. أعد إرسال الطلب نفسه لاستعادة النتيجة.
+          </Body>
+          <Body>{describePending(pending)}</Body>
+          <Button
+            variant="secondary"
+            disabled={busy || !storageReady}
+            onPress={() => void execute(pending, true)}
+          >
+            استعادة نتيجة العملية
+          </Button>
+        </Stack>
+      ) : null}
       {error ? (
         <Body role="alert" color="warning">
           {error}
@@ -310,40 +485,71 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
       {statusMessage ? <Body role="status">{statusMessage}</Body> : null}
 
       {credit ? (
-        <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="sm">
+        <Stack
+          background="surface"
+          borderWidth={1}
+          borderColor="border"
+          radius="card"
+          padding="lg"
+          gap="sm"
+        >
           <SectionTitle>رصيد هدية #{credit.id}</SectionTitle>
           <Body role="status">{stateLabels[credit.state]}</Body>
-          <Body>القيمة الأصلية: {formatMoney(credit.amountMinor, credit.currency)}</Body>
-          <Body>المتبقي: {formatMoney(credit.remainingMinor, credit.currency)}</Body>
-          <Body>الخصم العام: {formatMoney(credit.discountMinor, credit.currency)} (غير متاح)</Body>
+          <Body>
+            القيمة الأصلية: {formatMoney(credit.amountMinor, credit.currency)}
+          </Body>
+          <Body>
+            المتبقي: {formatMoney(credit.remainingMinor, credit.currency)}
+          </Body>
+          <Body>
+            الخصم العام: {formatMoney(credit.discountMinor, credit.currency)}{" "}
+            (غير متاح)
+          </Body>
           <Body>الصلاحية: بدون انتهاء تلقائي</Body>
-          <Body>حالة الخصم من المشتري: {credit.payerDebited ? "تم الخصم" : "لم يُخصم بعد"}</Body>
+          <Body>
+            حالة الخصم من المشتري:{" "}
+            {credit.payerDebited ? "تم الخصم" : "لم يُخصم بعد"}
+          </Body>
           {credit.recipientPersonId ? (
             <Body>
-              المستلم #{credit.recipientPersonId} ({credit.recipientVerified ? "موثّق" : "غير موثّق"})
+              المستلم #{credit.recipientPersonId} (
+              {credit.recipientVerified ? "موثّق" : "غير موثّق"})
             </Body>
           ) : (
             <Body color="muted">المستلم غير محدد بعد.</Body>
           )}
-          {credit.events ? <Body color="muted">عدد الأحداث المسجلة: {credit.events.length}</Body> : null}
+          {credit.events ? (
+            <Body color="muted">
+              عدد الأحداث المسجلة: {credit.events.length}
+            </Body>
+          ) : null}
 
           {credit.state === "pending_recipient_verification" ? (
             <Stack gap="xs">
-              {credit.recipientPersonId === null ? <Field
-                label="معرّف المستلم للتوثيق"
-                value={verifyRecipientInput}
-                keyboardType="number-pad"
-                onChangeText={(v) => {
-                  clearFeedback();
-                  setVerifyRecipientInput(v);
-                }}
-              /> : null}
+              {credit.recipientPersonId === null ? (
+                <Field
+                  label="معرّف المستلم للتوثيق"
+                  value={verifyRecipientInput}
+                  keyboardType="number-pad"
+                  onChangeText={(v) => {
+                    clearFeedback();
+                    setVerifyRecipientInput(v);
+                  }}
+                />
+              ) : null}
               <Body color="muted">
-                بعد تسجيل المستلم، يؤكد المشتري خصم {formatMoney(credit.amountMinor, credit.currency)} من رصيده.
+                بعد تسجيل المستلم، يؤكد المشتري خصم{" "}
+                {formatMoney(credit.amountMinor, credit.currency)} من رصيده.
               </Body>
               <Button
                 variant="primary"
-                disabled={busy || (credit.recipientPersonId === null && !verifyRecipientInput.trim())}
+                disabled={
+                  busy ||
+                  !storageReady ||
+                  !!pending ||
+                  (credit.recipientPersonId === null &&
+                    !verifyRecipientInput.trim())
+                }
                 onPress={handleVerifyRecipient}
               >
                 تأكيد الدفع وتفعيل الهدية
@@ -351,7 +557,8 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
             </Stack>
           ) : null}
 
-          {credit.state === "active" || credit.state === "partially_redeemed" ? (
+          {credit.state === "active" ||
+          credit.state === "partially_redeemed" ? (
             <Stack gap="xs">
               <Field
                 label="مبلغ الاستخدام (الوحدة الصغرى)"
@@ -364,7 +571,12 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
               />
               <Button
                 variant="secondary"
-                disabled={busy || !redeemAmountInput.trim()}
+                disabled={
+                  busy ||
+                  !storageReady ||
+                  !!pending ||
+                  !redeemAmountInput.trim()
+                }
                 onPress={handleRedeem}
               >
                 استخدام من رصيد الهدية
@@ -378,8 +590,8 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
                 {credit.state === "pending_recipient_verification"
                   ? "إلغاء الهدية المعلقة لا يخصم أو يسترد أي مبلغ."
                   : credit.remainingMinor === credit.amountMinor
-                  ? "إلغاء الرصيد غير المستخدم يُعيد المبلغ كاملًا للمشتري الأصلي."
-                  : "إلغاء الرصيد المستخدم جزئيًا يُحال لمراجعة استثنائية لدى الدعم والمالية دون استرداد تلقائي."}
+                    ? "إلغاء الرصيد غير المستخدم يُعيد المبلغ كاملًا للمشتري الأصلي."
+                    : "إلغاء الرصيد المستخدم جزئيًا يُحال لمراجعة استثنائية لدى الدعم والمالية دون استرداد تلقائي."}
               </Body>
               <Field
                 label="سبب الإلغاء (اختياري)"
@@ -390,7 +602,11 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
                   setCancelReason(v);
                 }}
               />
-              <Button variant="ghost" disabled={busy} onPress={handleCancel}>
+              <Button
+                variant="ghost"
+                disabled={busy || !storageReady || !!pending}
+                onPress={handleCancel}
+              >
                 إلغاء رصيد الهدية
               </Button>
             </Stack>
