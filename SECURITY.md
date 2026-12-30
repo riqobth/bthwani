@@ -12,6 +12,14 @@ Identify trust boundaries, abuse/failure cases, data flows, identities, ownershi
 
 Policy management authority is distinct from permission to execute daily operations or manage a Store. Enforce both at the owning server operation, including current revocation and scope. A platform setting cannot bypass identity isolation, financial integrity, custody or privacy safeguards. Apply independent review or owner authorization to protected decisions where required. An Operator role alone does not grant it.
 
+Private Merchant books are inaccessible through Operator and Store-staff
+permissions. Enforce ownership for reads, writes, exports, search, notifications
+and recovery. Protect synchronization caches and prevent book content from
+entering logs or analytics. Service-managed encryption does not provide
+end-to-end secrecy from the service. Follow the
+[accounting decisions](docs/BTHWANI-BUSINESS-ACCOUNTING-DECISIONS.ar.md) for
+the boundary and recovery requirements.
+
 Define purpose, minimization, access, retention and authorized export/deletion of personal, financial and location information; preserve required historical and legal obligations. Owner approves applicable retention and disclosure policies. Separate synthetic development/test data and access from production; no real-data fixtures or shared production secrets. Local market provisioning must verify its owned disposable target and prevent real external effects. Follow [local synthetic data](docs/LOCAL-DEVELOPMENT-demo-DATA.md). Preserve exact money/data invariants, idempotency and reconciliation per [PRODUCT](docs/PRODUCT.md). No AI or model output can authorize money, identity, publication or security; minimize disclosed context, bound tools and cost, validate actions at owners, treat external content as untrusted and verify outcomes.
 
 The [intelligence reference](https://github.com/bthwani3-netizen/samrim/blob/0fae2b0300eb9985a23e04b254f9110962b75fb9/docs/reference/intelligence-implementation-reference.md) provides candidate threat scenarios for assistants, media and paid calls. Apply the safeguards above to actual boundaries, including per-tool authorization, untrusted content, bounded consumption and safe handling of unknown outcomes. The reference grants no access to private data or external providers.

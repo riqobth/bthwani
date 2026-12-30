@@ -1166,6 +1166,33 @@ Do not scaffold FieldMarketer apps or FieldMarketer referral, reward and payout 
 - **Bookable Offers and Reservations (owner-approved target direction; implementation and launch await an explicit activation signal):** a single reusable Customer reservation journey and activity-aware Merchant tools in the existing Merchant app. Reuse compatible Store, Catalogue, media, discovery and design components, while reserving availability, capacity, reservation lifecycle and accepted booking terms for an explicitly chosen owner. Finance owns booking-related ledger effects. No additional Customer or Merchant app. Rules for acceptance, payment/deposit/full payment, cancellation and settlement remain subject to owning decisions. Do not scaffold the domain before the activation signal and issue readiness.
 - **Future capabilities:** discover and evaluate new opportunities beyond the above list. Do not scaffold speculative services or create an app for every customer activity. Shared identity, authorization, finance, maps, media, notifications and design should reuse proven owners where appropriate; separate responsibilities where necessary.
 
+## Business accounting and company administration
+
+Provide one lightweight private bookkeeping workspace for an authenticated
+Merchant. It presents receivables, payables, parties, invoices, receipts,
+payments, expenses, cash accounts and statements, with optional wage records.
+Allow opening balances, partial payments, corrections, sharing a selected
+document and recovery on a verified account. The Merchant controls the
+private book. Operator and Store grants do not confer access to it.
+
+Provide Company Administration in Operator with Internal Finance and Employees.
+Internal Finance uses the same accounting capability with separate ownership.
+Show company income, expenses, obligations, cash and period results with
+source references and completeness indicators. Platform Finance continues to
+own real money, custody, wallets, settlement and payout. Company reports
+reference eligible financial effects without counting them twice.
+
+Bound employee administration to employment records, departments, jobs,
+required documents and shifts. Authorized users can record agreed wages,
+period entitlements, advances and payments and see the remaining amount.
+Employment grants no identity or financial authority. Full statutory payroll,
+tax filing and automatic bank connections remain outside the initial scope.
+
+The [business accounting decisions](BTHWANI-BUSINESS-ACCOUNTING-DECISIONS.ar.md)
+define the design boundaries. Verify the private book, recovery, company
+financial readback and staff permissions in the owning issues. Commercial,
+legal and production activation require separate authorization.
+
 ## Competitive outcomes and market validation
 
 BTHWANI aims to earn repeat use through reliable, low-effort journeys and

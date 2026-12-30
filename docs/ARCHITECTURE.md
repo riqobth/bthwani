@@ -723,6 +723,33 @@ Historical draw snapshots and configured odds remain valid after a reduction.
 Commercial activation remains subject
 to owner approval.
 
+### Business accounting and employee boundaries
+
+The planned shared business accounting owner manages isolated books,
+invoices, allocations, economic postings and derived reports for Merchant
+private books and company books. Use the existing Go/PostgreSQL foundations.
+Account ownership and authorization are checked on every operation.
+The private book belongs to a stable account identity and does not transfer
+with Store ownership. Operator grants and Store staff grants cannot read it.
+Temporary support grants for accounts, orders or Stores cannot authorize
+private books. A dual-role person must independently own the requested book.
+
+Finance remains the authority for actual platform funds and settlements.
+Where company accounting recognizes an eligible platform effect, map the
+stable source reference and revision to the recognized economic effect.
+Apply linked reversals or deltas for changes, reject stale or unverifiable
+revisions and reconcile against the source before reporting completeness.
+Do not mirror wallet balances or initiate money movement from a private book.
+Inventory owns purchase orders and physical receipts. Accounting may reference
+them for a supplier invoice without receiving stock again.
+
+Employee administration owns employment and shifts, with no implicit identity,
+financial or dispatch grant. Wage entitlements and payments belong to business
+accounting, linked to the employee and period with separately authorized reads.
+Reports derive from postings and disclose missing opening balances, costs or
+other inputs. See the [decision record](BTHWANI-BUSINESS-ACCOUNTING-DECISIONS.ar.md)
+for the scope, recovery and correction rules.
+
 ## Data, contracts and integrity
 
 Validate decoded API values against their declared runtime types before interpreting state or displaying a financial result. A valid type must also satisfy the state-specific evidence relationships. Keep authoritative validation at the server owner and test malformed responses at the shared client boundary.
