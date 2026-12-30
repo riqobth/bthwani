@@ -102,3 +102,23 @@ func (a api) ReadStoreLoyaltyProgram(w http.ResponseWriter, r *http.Request, id 
 func (a api) WriteStoreLoyaltyProgram(w http.ResponseWriter, r *http.Request, id int64) {
 	a.Promotions.WriteStoreLoyaltyProgram(w, r, id)
 }
+
+func (a api) ListStoreSupportAccess(w http.ResponseWriter, r *http.Request, id int64, _ httpapi.ListStoreSupportAccessParams) {
+	a.Identity.ListStoreSupportAccess(w, r, id)
+}
+func (a api) GrantStoreSupportAccess(w http.ResponseWriter, r *http.Request, id int64) {
+	a.Identity.GrantStoreSupportAccess(w, r, id)
+}
+func (a api) RevokeStoreSupportAccess(w http.ResponseWriter, r *http.Request, id int64, grantId int64) {
+	a.Identity.RevokeStoreSupportAccess(w, r, id, grantId)
+}
+func (a api) ReadStoreSupportAccess(w http.ResponseWriter, r *http.Request, id int64) {
+	a.Identity.ReadStoreSupportAccess(w, r, id)
+}
+
+func (a api) RequestStoreSupportAccess(w http.ResponseWriter, r *http.Request, id int64) {
+	a.Identity.RequestStoreSupportAccess(w, r, id)
+}
+func (a api) StoreSupportReadHistory(w http.ResponseWriter, r *http.Request, id int64, grantId int64, _ httpapi.StoreSupportReadHistoryParams) {
+	a.Identity.StoreSupportReadHistory(w, r, id, grantId)
+}

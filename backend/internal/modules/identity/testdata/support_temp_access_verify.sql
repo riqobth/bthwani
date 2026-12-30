@@ -38,7 +38,7 @@ BEGIN
   RAISE EXCEPTION 'Unauthorized actor grant must return 403';
  END IF;
 
- -- Operator grants account, order, and store read-only temporary access.
+ -- Operator grants account and order read-only temporary access.
  r := identity.grant_support_temporary_access(op_subject, req_account, 909002, 909003, 'account', 909003, 1800, 'Account ticket review');
  IF r->>'state' IS DISTINCT FROM 'active' OR r->>'readOnly' IS DISTINCT FROM 'true'
   OR r->>'scopeKind' IS DISTINCT FROM 'account' OR (r->>'scopeId')::bigint <> 909003
@@ -60,9 +60,9 @@ BEGIN
  IF r->>'scopeKind' IS DISTINCT FROM 'order' OR r->>'readOnly' IS DISTINCT FROM 'true' THEN
   RAISE EXCEPTION 'Order grant failed: %', r;
  END IF;
- r := identity.grant_support_temporary_access(op_subject, req_store, 909002, 909003, 'store', 777, 900, 'Store catalog review');
- IF r->>'scopeKind' IS DISTINCT FROM 'store' OR r->>'readOnly' IS DISTINCT FROM 'true' THEN
-  RAISE EXCEPTION 'Store grant failed: %', r;
+ IF identity.grant_support_temporary_access(op_subject, req_store, 909002, 909003, 'store', 777, 900, 'Store catalog review') <> '403'::jsonb OR
+  identity.verify_support_temporary_access(support_subject, 'store', 777) <> '403'::jsonb THEN
+  RAISE EXCEPTION 'Generic Store access must be denied';
  END IF;
 
  -- Verify returns active grant for authorized support person and 403 for others/wrong scope.
@@ -78,7 +78,7 @@ BEGIN
  END IF;
 
  -- List shows grants to operator and scoped parties, not unrelated stranger.
- IF jsonb_array_length(identity.list_support_temporary_access(op_subject)) < 3 THEN
+ IF jsonb_array_length(identity.list_support_temporary_access(op_subject)) < 2 THEN
   RAISE EXCEPTION 'Operator list must include all created grants';
  END IF;
  IF jsonb_array_length(identity.list_support_temporary_access(stranger_subject)) <> 0 THEN

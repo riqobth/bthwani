@@ -244,6 +244,11 @@ def main():
                     or second["account"]["pointsBalance"] != 9):
                 raise RuntimeError("Concurrent loyalty retries did not return one durable redemption")
             gift_checks["verify"](sql, "stores")
+            sql("CREATE DATABASE store_support_race TEMPLATE stores;")
+            try:
+                runpy.run_path(str(ROOT / "tools/verify-store-support-races.py"))["verify"](sql, "store_support_race")
+            finally:
+                sql("DROP DATABASE store_support_race;")
             runpy.run_path(str(ROOT / "tools/verify-order-cancellation-races.py"))["verify"](sql, "stores")
             runpy.run_path(str(ROOT / "tools/verify-order-item-removal-races.py"))["verify"](sql, "stores")
             runpy.run_path(str(ROOT / "tools/verify-preparation-note-races.py"))["verify"](sql, "stores")
@@ -508,6 +513,9 @@ def main():
             sql((ROOT / "backend/internal/modules/promotions/testdata/loyalty_program_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/external_delivery_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/identity/testdata/support_temp_access_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/identity/testdata/store_support_access_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/identity/testdata/store_support_request_fencing_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/identity/testdata/store_support_read_history_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/integration_orders_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/developer/testdata/credential_rotation_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/developer/testdata/delivery_leases_verify.sql").read_text(), "refund_check")

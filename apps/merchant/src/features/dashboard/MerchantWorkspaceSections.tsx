@@ -26,6 +26,7 @@ import type { CatalogStockRequest } from '../catalog/catalog-list';
 import { CatalogPanel } from '../catalog/CatalogPanel';
 import type { useMerchantCatalog } from '../catalog/useMerchantCatalog';
 import type { StockInspection } from '../inventory/contracts';
+import { StoreSupportPanel } from './StoreSupportPanel';
 import { OrdersPanel } from '../orders/OrdersPanel';
 import type { useMerchantOrders } from '../orders/useMerchantOrders';
 import { MarketingWorkspace } from '../promotions/MarketingWorkspace';
@@ -287,6 +288,7 @@ export function MerchantWorkspaceSections({
    {section==='reviews'&&!logoutPending?<StoreReviewsPanel key={selected.id} client={client} session={session} storeId={selected.id} busy={busy}/>:null}
    {section==='inquiries'&&!logoutPending?<StoreInquiryInbox client={client} session={session} storeId={selected.id} busy={busy}
     onOrder={id=>{onSetSection('orders');void orderOps.refreshOrders(orderOps.orderFilter,[],false,id)}}/>:null}
+   {section==='orders'&&!logoutPending?<StoreSupportPanel key={selected.id} client={client} session={session} storeId={selected.id} blocked={busy}/>:null}
    <SectionContent active={section === 'orders'}>
     <Stack gap="lg">
      {orders ? (

@@ -34,6 +34,11 @@ import {loyaltyOperations} from "./domains/promotions/loyalty";
 export type {LoyaltyProgramScope,FundingParty,LoyaltyAccount,LoyaltyEntry,LoyaltyMutationResult,CampaignBudgetPool,CampaignBudgetReservation,CampaignBudgetResult,EarnLoyaltyPointsInput,RedeemLoyaltyPointsInput,ReverseLoyaltyPointsInput,ReserveCampaignBudgetInput,ReleaseCampaignBudgetInput} from "./domains/promotions/loyalty";
 import {externalDeliveryOperations} from "./domains/fulfillment/external-delivery";
 export type {ExternalDelivery,QuoteExternalDeliveryInput,ConfirmExternalDeliveryInput,CancelExternalDeliveryInput} from "./domains/fulfillment/external-delivery";
+import {storeSupportHistoryOperations} from './domains/identity/store-support-history';
+export type {StoreSupportRead,StoreSupportHistory,StoreSupportRequestReceipt} from './domains/identity/store-support-history';
+import {storeSupportOperations} from './domains/identity/store-support';
+export {StoreSupportRequestError} from './domains/identity/store-support';
+export type {StoreSupportGrant,StoreSupportAccessPage,StoreSupportProjection,GrantStoreSupportInput,RevokeStoreSupportInput} from './domains/identity/store-support';
 import {supportTempAccessOperations} from "./domains/identity/support-temp-access";
 export type {SupportTempAccessScopeKind,SupportTempAccessGrant,GrantSupportTempAccessInput,RevokeSupportTempAccessInput} from "./domains/identity/support-temp-access";
 import {orderCancellationOperations} from "./domains/commerce/order-cancellation";
@@ -258,6 +263,8 @@ export function productClient(
     ...loyaltyProgramOperations(context),
     ...externalDeliveryOperations(context),
     ...supportTempAccessOperations(context),
+    ...storeSupportOperations(context),
+    ...storeSupportHistoryOperations(context),
     ...shoppingOperations(context),
     ...shoppingGroupOperations(context),
     ...gtinOperations(context),

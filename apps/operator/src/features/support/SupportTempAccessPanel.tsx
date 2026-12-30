@@ -261,7 +261,6 @@ export function SupportTempAccessPanel({
                   options={[
                     { value: 'account', label: 'حساب' },
                     { value: 'order', label: 'طلب' },
-                    { value: 'store', label: 'متجر' },
                   ]}
                 />
               </div>
@@ -320,7 +319,6 @@ export function SupportTempAccessPanel({
               options={[
                 { value: 'account', label: 'حساب' },
                 { value: 'order', label: 'طلب' },
-                { value: 'store', label: 'متجر' },
               ]}
             />
             <InputNumber

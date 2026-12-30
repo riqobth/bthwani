@@ -4,6 +4,7 @@ import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Input,Space,Typography,Popconfirm,Tag} from 'antd';
 import {isDefiniteWriteRejection, ServiceError,parseIntegerInput,validOrderMessageBody,type productClient,type Session,type SupportCaseList,type SupportCasePage,type SupportResponsibilityCommand} from '@bthwani/api-client';
 
+import {StoreSupportRead} from './StoreSupportRead';
 import {EscalationPanel} from './EscalationPanel';
 import {MessageValidation} from './MessageValidation';
 import {InternalNotes} from './InternalNotes';
@@ -155,6 +156,7 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
    <Typography.Text>{detail.case.state==='open'?'مفتوحة':'محلولة'}</Typography.Text>
    {detail.case.state==='resolved'?<Typography.Text>سبب الحل · {detail.case.resolution??'غير مسجل'}</Typography.Text>:null}
    {[...detail.items].reverse().map(m=><Card className="operator-message" size="small" key={m.id} title={m.role==='customer'?'العميل':'المشغل'} extra={<Typography.Text type="secondary">{formatProductDateTime(m.createdAt)}</Typography.Text>}>{m.body}</Card>)}
+   {detail.case.orderId!==null&&detail.case.state==='open'?<StoreSupportRead client={client} session={session} caseId={detail.case.id}/>:null}
    <EscalationPanel key={'escalation-'+detail.case.id} client={client} session={session} id={detail.case.id} open={detail.case.state==='open'}
     pending={escalations.current} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
    {detail.case.orderId!==null?<ResponsibilityPanel key={'responsibility-'+detail.case.id} client={client} session={session} id={detail.case.id}
