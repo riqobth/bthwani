@@ -178,6 +178,39 @@ async function login(browser,role){
    runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>v.id),id);
   assert.deepEqual(tipViolations,[]);
   await customer.page.unrouteAll({behavior:'wait'});
+  stage='Passenger rating and Captain appeal';
+  await row.getByText('قيّم الرحلة من 1 إلى 5').waitFor();
+  await row.getByRole('button',{name:'4',exact:true}).click();
+  await row.getByRole('button',{name:'تأكيد تقييم 4 من 5'}).click();
+  await row.getByText('تقييم الرحلة: 4 من 5').waitFor({timeout:30000});
+  await captain.page.goto(captain.origin+'/');
+  await captain.page.getByRole('button',{name:'الرحلات',exact:true}).click({timeout:60000});
+  await offer.getByRole('button',{name:'الاعتراض على التقييم'}).click({timeout:30000});
+  await offer.getByLabel('سبب الاعتراض').fill('أطلب مراجعة تقييم الرحلة التجريبي');
+  let appealAttempts=0,appealCommand;
+  await captain.page.route('**/captain/appeals',async route=>{
+   if(route.request().method()!=='POST')return route.continue();
+   appealAttempts++;
+   if(appealAttempts===1){
+    appealCommand=route.request().postDataJSON();
+    const response=await route.fetch();
+    assert.equal(response.status(),200);
+    return route.abort('failed');
+   }
+   assert.deepEqual(route.request().postDataJSON(),appealCommand);
+   return route.continue();
+  });
+  await offer.getByRole('button',{name:'إرسال الاعتراض'}).click();
+  await offer.getByText('لم نتأكد من نتيجة الإرسال. أعد المحاولة بالبيانات نفسها.').waitFor({timeout:30000});
+  await offer.getByRole('button',{name:'إرسال الاعتراض'}).click();
+  await offer.getByText(/تم تسجيل الاعتراض #/).waitFor({timeout:30000});
+  assert.equal(appealAttempts,2);
+  assert.equal(appealCommand.targetRef,'ride-rating:'+id);
+  assert.equal(appealCommand.originalDecision,'تقييم الرحلة #'+id+': 4/5');
+  const appealList=await captain.context.request.get(captain.origin+'/captain/appeals');
+  assert.ok(appealList.ok());
+  assert.ok((await appealList.json()).items.some(a=>a.targetRef===appealCommand.targetRef&&a.originalDecision===appealCommand.originalDecision));
+  await captain.page.unrouteAll({behavior:'wait'});
   stage='Operator completion';
   const operator=await login(browser,'operator');
   await operator.page.goto(operator.origin+'/#/mobility');
