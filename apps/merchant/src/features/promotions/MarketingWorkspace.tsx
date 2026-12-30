@@ -89,7 +89,7 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
  }
  const startAt=couponDateInstant(start),endsAt=couponDateInstant(end);
  const linked=new Set(rows?.map(r=>r.couponId));
- const available=coupons.filter(c=>!linked.has(c.id)&&c.active&&
+ const available=coupons.filter(c=>!c.customerBound&&!linked.has(c.id)&&c.active&&
   couponScheduleState(c)!=='expired'&&(c.maxRedemptions==null||c.redeemedCount<c.maxRedemptions));
  const selectedCoupon=available.find(c=>c.id===selected);
  const windowStart=selectedCoupon?.startsAt&&startAt&&Date.parse(selectedCoupon.startsAt)>Date.parse(startAt)?selectedCoupon.startsAt:startAt;

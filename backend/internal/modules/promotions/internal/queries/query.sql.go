@@ -11,6 +11,56 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const createBoundStoreCoupon = `-- name: CreateBoundStoreCoupon :one
+SELECT promotions.create_bound_store_coupon($1::uuid,$2::bigint,
+ $3::text,$4::text,$5::text,
+ $6::bigint,$7::text,$8::bigint,
+ $9::integer,$10::boolean,$11::timestamptz,
+ $12::timestamptz,$13::boolean,$14::uuid,
+ $15::bytea)::jsonb AS coupon
+`
+
+type CreateBoundStoreCouponParams struct {
+	Subject          pgtype.UUID
+	TargetStore      int64
+	CouponCode       string
+	CouponTitle      string
+	DiscountType     string
+	DiscountValue    int64
+	Currency         pgtype.Text
+	MinSubtotalMinor int64
+	MaxRedemptions   pgtype.Int4
+	Active           bool
+	StartsAt         pgtype.Timestamptz
+	ExpiresAt        pgtype.Timestamptz
+	FirstOrder       bool
+	RequestID        pgtype.UUID
+	CodeDigest       []byte
+}
+
+func (q *Queries) CreateBoundStoreCoupon(ctx context.Context, arg CreateBoundStoreCouponParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, createBoundStoreCoupon,
+		arg.Subject,
+		arg.TargetStore,
+		arg.CouponCode,
+		arg.CouponTitle,
+		arg.DiscountType,
+		arg.DiscountValue,
+		arg.Currency,
+		arg.MinSubtotalMinor,
+		arg.MaxRedemptions,
+		arg.Active,
+		arg.StartsAt,
+		arg.ExpiresAt,
+		arg.FirstOrder,
+		arg.RequestID,
+		arg.CodeDigest,
+	)
+	var coupon []byte
+	err := row.Scan(&coupon)
+	return coupon, err
+}
+
 const createCampaign = `-- name: CreateCampaign :one
 SELECT promotions.create_campaign_with_budget($1::uuid,$2::bigint,
     $3::bigint,$4::text,$5::timestamptz,
@@ -182,6 +232,24 @@ SELECT promotions.featured_campaigns()::jsonb AS result
 
 func (q *Queries) FeaturedCampaigns(ctx context.Context) ([]byte, error) {
 	row := q.db.QueryRow(ctx, featuredCampaigns)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const issueCustomerCouponCode = `-- name: IssueCustomerCouponCode :one
+SELECT promotions.issue_customer_coupon_code($1::uuid,$2::bigint,
+ $3::bytea)::jsonb AS result
+`
+
+type IssueCustomerCouponCodeParams struct {
+	Subject    pgtype.UUID
+	StoreID    int64
+	CodeDigest []byte
+}
+
+func (q *Queries) IssueCustomerCouponCode(ctx context.Context, arg IssueCustomerCouponCodeParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, issueCustomerCouponCode, arg.Subject, arg.StoreID, arg.CodeDigest)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -507,6 +575,22 @@ func (q *Queries) ReserveCampaignBudget(ctx context.Context, arg ReserveCampaign
 		arg.FundingParty,
 	)
 	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const revokeCustomerCouponCode = `-- name: RevokeCustomerCouponCode :one
+SELECT promotions.revoke_customer_coupon_code($1::uuid,$2::bigint)::boolean AS result
+`
+
+type RevokeCustomerCouponCodeParams struct {
+	Subject pgtype.UUID
+	StoreID int64
+}
+
+func (q *Queries) RevokeCustomerCouponCode(ctx context.Context, arg RevokeCustomerCouponCodeParams) (bool, error) {
+	row := q.db.QueryRow(ctx, revokeCustomerCouponCode, arg.Subject, arg.StoreID)
+	var result bool
 	err := row.Scan(&result)
 	return result, err
 }

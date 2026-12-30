@@ -123,6 +123,7 @@ export function CouponPreview({ api, storeId, subtotalMinor, currency, disabled 
               {`كوبون صالح: ${result.title ?? result.code ?? ''}`}
             </Body>
             {result.firstOrderOnly?<Body color="muted">لأول طلب من المتجر فقط.</Body>:null}
+            {result.customerBound?<Body color="muted">هذه القسيمة مخصصة لحسابك.</Body>:null}
             <Body color="success">
               {`الخصم التقديري: \u2066${formatMoney(result.discountMinor, currency)}\u2069 · بعد الخصم: \u2066${formatMoney(result.finalSubtotalMinor, currency)}\u2069`}
             </Body>

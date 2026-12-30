@@ -21,7 +21,7 @@ function validCouponBase(value: unknown): value is StoreCoupon {
   if (typeof value.redeemedCount !== "number" || !Number.isSafeInteger(value.redeemedCount) || value.redeemedCount < 0) return false;
   if (value.maxRedemptions !== undefined && value.maxRedemptions !== null && (typeof value.maxRedemptions !== "number" || !Number.isSafeInteger(value.maxRedemptions) || value.maxRedemptions <= 0)) return false;
   if (value.fundingSource !== "merchant") return false;
-  if (typeof value.active !== "boolean" || typeof value.firstOrderOnly !== "boolean") return false;
+  if (typeof value.active !== "boolean" || typeof value.firstOrderOnly !== "boolean" || typeof value.customerBound !== "boolean") return false;
   for (const instant of [value.startsAt, value.expiresAt]) {
     if (instant !== undefined && instant !== null &&
         (typeof instant !== "string" || !Number.isFinite(Date.parse(instant)))) return false;
@@ -45,7 +45,8 @@ function parseOperatorCoupon(value: unknown): OperatorStoreCoupon {
 
 function parseValidation(value: unknown): CouponValidationResult {
   if (!isRecord(value) || typeof value.valid !== "boolean" ||
-      (value.firstOrderOnly !== undefined && typeof value.firstOrderOnly !== "boolean")) throw new ServiceError(503);
+      (value.firstOrderOnly !== undefined && typeof value.firstOrderOnly !== "boolean") ||
+      (value.customerBound !== undefined && typeof value.customerBound !== "boolean")) throw new ServiceError(503);
   if (typeof value.discountMinor !== "number" || !Number.isSafeInteger(value.discountMinor) || value.discountMinor < 0) {
     throw new ServiceError(503);
   }
@@ -58,6 +59,25 @@ function parseValidation(value: unknown): CouponValidationResult {
 export function promotionsOperations(context: ClientContext) {
   const { api, headers, bounded } = context;
   return {
+    issueStoreCouponRecipient: (s: Session, id: number) =>
+      bounded(async (signal): Promise<{code:string;expiresAt:string}> => {
+        if (!storeId(id)) throw new ServiceError(400);
+        const r = await api.POST("/me/stores/{id}/coupon-recipient", {
+          signal, headers: context.writeHeaders(s), params: {path:{id}},
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!r.data || !/^[a-f0-9]{64}$/.test(r.data.code) || !Number.isFinite(Date.parse(r.data.expiresAt)))
+          throw new ServiceError(503);
+        return r.data;
+      }),
+    revokeStoreCouponRecipient: (s: Session, id: number) =>
+      bounded(async (signal): Promise<void> => {
+        if (!storeId(id)) throw new ServiceError(400);
+        const r = await api.DELETE("/me/stores/{id}/coupon-recipient", {
+          signal, headers: context.writeHeaders(s), params: {path:{id}},
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+      }),
     storeCoupons: (s: Session, id: number) =>
       bounded(async (signal): Promise<StoreCoupon[]> => {
         if (!storeId(id)) throw new ServiceError(400);

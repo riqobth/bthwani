@@ -4,6 +4,7 @@ import {DraftCouponExperience} from './DraftCouponExperience';
 import {CouponExperience} from './CouponExperience';
 import {CouponScheduleEditor} from './CouponScheduleEditor';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {merchantRequestId,supportsMerchantRequestId} from '../../commands/request-id';
 import Feather from '@expo/vector-icons/Feather';
 import {
   ServiceError,
@@ -72,6 +73,8 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
   const [notice, setNotice] = useState('');
 
   const [firstOrderOnly,setFirstOrderOnly]=useState(false);
+  const [recipientCode,setRecipientCode]=useState('');
+  const creationRequest=useRef<{fingerprint:string;id:string}|null>(null);
   const [code, setCode] = useState('');
   const [title, setTitle] = useState('');
   const [discountType, setDiscountType] = useState<'percent_bps' | 'fixed_minor'>('percent_bps');
@@ -85,6 +88,8 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
 
   const resetForm = useCallback(() => {
     setFirstOrderOnly(false);
+    setRecipientCode('');
+    creationRequest.current=null;
     setCode('');
     setTitle('');
     setValueInput('');
@@ -165,6 +170,7 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
     success: (item: StoreCoupon) => string;
     recovered: string;
     conflict: string;
+    requiresResponse?: boolean;
     onConfirmed?: () => void;
   };
 
@@ -210,6 +216,10 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
       const matched = command.matches(items);
       if (failed && failure instanceof ServiceError && failure.status < 500) {
         setError(failure.status === 409 ? command.conflict : 'تعذّر تنفيذ التغيير. راجع الحالة الحالية.');
+        return false;
+      }
+      if (failed && command.requiresResponse) {
+        setError('تعذّر تأكيد الإنشاء. أعد المحاولة دون تغيير البيانات لاستعادة الطلب نفسه.');
         return false;
       }
       if (!matched) {
@@ -284,17 +294,33 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
       currency: discountType === 'fixed_minor' ? normCurrency : null,
       minSubtotalMinor: parsedMin, maxRedemptions: parsedMax, active: true, startsAt, expiresAt, firstOrderOnly,
     };
+    const recipient=recipientCode.trim();
+    if(recipient&&!/^[a-f0-9]{64}$/.test(recipient)){
+      setError('أدخل رمز المستفيد الكامل الذي شاركه العميل.');
+      return;
+    }
     if (preview) { setDraftPreview(input); return; }
+    if(recipient){
+      if(!supportsMerchantRequestId()){setError('تعذّر إنشاء معرّف آمن للطلب على هذا المتصفح.');return;}
+      const fingerprint=JSON.stringify([storeId,input,recipient]);
+      if(creationRequest.current?.fingerprint!==fingerprint)
+        creationRequest.current={fingerprint,id:merchantRequestId()};
+      input.recipientCode=recipient;
+      input.requestId=creationRequest.current.id;
+    }
     await mutate({
       action: () => client.createStoreCoupon(session, storeId, input),
+      requiresResponse: !!recipient,
       matches: items => items.some(c => c.code === input.code && c.title === input.title && c.active &&
         c.discountType === input.discountType && c.discountValue === input.discountValue &&
         c.currency === input.currency && c.minSubtotalMinor === input.minSubtotalMinor &&
-        c.maxRedemptions === input.maxRedemptions && instant(c.startsAt) === instant(startsAt) &&
+        c.maxRedemptions === input.maxRedemptions && c.firstOrderOnly===firstOrderOnly &&
+        c.customerBound===!!recipient && instant(c.startsAt) === instant(startsAt) &&
         instant(c.expiresAt) === instant(expiresAt)),
       success: c => `تم إنشاء الكوبون ${c.code} بنجاح.`,
       recovered: `وجدنا الكوبون ${input.code} بالبيانات نفسها. لم نرسل طلب إنشاء آخر.`,
-      conflict: 'يوجد كوبون بهذا الرمز مسبقًا في هذا المتجر.',
+      conflict: recipient?'تعذّر ربط القسيمة. تحقق من رمز الكوبون واطلب رمز مستفيد جديدًا إذا انتهت صلاحيته.':
+        'يوجد كوبون بهذا الرمز مسبقًا في هذا المتجر.',
       onConfirmed: resetForm,
     });
   }
@@ -357,6 +383,9 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
           </Button>
         </Row>
         <Field label="رمز الكوبون" placeholder="مثال: SAVE10" value={code} onChangeText={setCode} autoCapitalize="characters" maxLength={32} disabled={blocked} />
+        <Field label="رمز المستفيد من العميل (اختياري)" value={recipientCode} onChangeText={setRecipientCode}
+          autoCapitalize="none" maxLength={64} disabled={blocked}/>
+        {recipientCode?<Body color="muted">يُربط الكوبون بهذا العميل وحده ولا يمكن نشره كحملة عامة. الرمز صالح لمدة 15 دقيقة ولمرة واحدة.</Body>:null}
         <Field label="عنوان العرض" placeholder="خصم ترحيبي للعملاء" value={title} onChangeText={setTitle} maxLength={80} disabled={blocked} />
         <Row gap="sm" flexWrap="wrap">
           <Field
@@ -464,6 +493,7 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
               </Row>
               <Body>{coupon.title}</Body>
               {coupon.firstOrderOnly?<Body color="muted">أول طلب من المتجر فقط</Body>:null}
+              {coupon.customerBound?<Body color="muted">مخصص لعميل واحد</Body>:null}
               {coupon.startsAt?<Body size="caption">يبدأ {couponScheduleLabel(coupon.startsAt)}</Body>:null}
               {coupon.expiresAt?<Body size="caption">يتوقف {couponScheduleLabel(coupon.expiresAt)}</Body>:null}
               <Button compact variant="secondary" onPress={()=>setPreviewCoupon(coupon)}>تجربة الكوبون</Button>

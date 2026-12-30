@@ -88349,6 +88349,75 @@
           }
         }
       }
+    },
+    "/me/stores/{id}/coupon-recipient": {
+      "post": {
+        "operationId": "IssueStoreCouponRecipient",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "One-use recipient code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouponRecipientCode"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Linked customer required"
+          },
+          "404": {
+            "description": "Store unavailable"
+          },
+          "429": {
+            "description": "Issuance rate exceeded"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "RevokeStoreCouponRecipient",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Recipient code revoked"
+          },
+          "401": {
+            "description": "Linked customer required"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -100062,7 +100131,8 @@
           "revision",
           "createdAt",
           "updatedAt",
-          "firstOrderOnly"
+          "firstOrderOnly",
+          "customerBound"
         ],
         "properties": {
           "id": {
@@ -100158,6 +100228,9 @@
           "firstOrderOnly": {
             "type": "boolean",
             "description": "The Store funds this offer for its first purchase by the Customer."
+          },
+          "customerBound": {
+            "type": "boolean"
           }
         }
       },
@@ -100179,7 +100252,8 @@
           "createdAt",
           "updatedAt",
           "storeName",
-          "firstOrderOnly"
+          "firstOrderOnly",
+          "customerBound"
         ],
         "properties": {
           "id": {
@@ -100280,6 +100354,9 @@
           "firstOrderOnly": {
             "type": "boolean",
             "description": "The Store funds this offer for its first purchase by the Customer."
+          },
+          "customerBound": {
+            "type": "boolean"
           }
         }
       },
@@ -100351,6 +100428,16 @@
           "firstOrderOnly": {
             "type": "boolean",
             "description": "The Store funds this offer for its first purchase by the Customer."
+          },
+          "recipientCode": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Single-use Store-scoped code shared by the Customer."
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Required when binding a Customer. Reuse for an unchanged retry."
           }
         }
       },
@@ -100478,6 +100565,9 @@
             "maximum": 9007199254740991
           },
           "firstOrderOnly": {
+            "type": "boolean"
+          },
+          "customerBound": {
             "type": "boolean"
           }
         }
@@ -123277,6 +123367,24 @@
           },
           "more": {
             "type": "boolean"
+          }
+        }
+      },
+      "CouponRecipientCode": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "expiresAt"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }

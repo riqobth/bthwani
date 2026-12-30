@@ -72,6 +72,7 @@ export function PromotionsPanel({
         <Space orientation="vertical" size={0}>
           <Typography.Text strong>{row.code}</Typography.Text>
           <Typography.Text type="secondary">{row.title}</Typography.Text>
+          {row.customerBound?<Tag color="processing">مخصص لعميل واحد</Tag>:null}
         </Space>
       ),
     },

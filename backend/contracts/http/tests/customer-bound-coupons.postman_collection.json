@@ -1,0 +1,189 @@
+{
+  "info": {
+    "name": "BTHWANI customer-bound coupon recipient",
+    "description": "Local synthetic recipient authorization and revocation. Disable reporting.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for(const key of ['apiUrl','identityUrl']){",
+          "  if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get(key)||'')){",
+          "    pm.execution.skipRequest();throw new Error('Loopback origins required');",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Start local Customer login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>{pm.response.to.have.status(200)});",
+              "if(pm.response.code===200)pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic Customer",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{customerIdentifier}}\",\"password\":\"{{customerPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>{pm.response.to.have.status(200)});",
+              "if(pm.response.code===200)pm.collectionVariables.set('customerToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject anonymous issuance",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/me/stores/1/coupon-recipient",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Unauthorized',()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Issue a scoped recipient code",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/me/stores/1/coupon-recipient",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Issued without caching',()=>{pm.response.to.have.status(201);pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');});",
+              "pm.test('Opaque code and expiry',()=>{const v=pm.response.json();pm.expect(v.code).to.match(/^[a-f0-9]{64}$/);pm.expect(Date.parse(v.expiresAt)).to.be.above(Date.now());});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject immediate rotation",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/me/stores/1/coupon-recipient",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Rate limited',()=>pm.response.to.have.status(429));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Revoke the current code",
+      "request": {
+        "method": "DELETE",
+        "url": "{{apiUrl}}/me/stores/1/coupon-recipient",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Revoked',()=>pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Revoke is repeatable",
+      "request": {
+        "method": "DELETE",
+        "url": "{{apiUrl}}/me/stores/1/coupon-recipient",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Revoked',()=>pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

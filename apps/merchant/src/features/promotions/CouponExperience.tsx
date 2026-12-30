@@ -12,13 +12,15 @@ export function CouponExperience({client,storeId,coupon,onClose}:{client:ReturnT
  const [applied,setApplied]=useState<AppliedCouponPreview|null>(null);
  const amount=parseIntegerInput(raw,1,Number.MAX_SAFE_INTEGER);
  const validCurrency=/^[A-Z]{3}$/.test(currency);
+ const restricted=coupon.firstOrderOnly||coupon.customerBound;
  return <Modal visible onRequestClose={onClose}>
   <ScrollView contentContainerStyle={{padding:20,gap:16}}>
    <Stack gap="md">
     <SectionTitle>تجربة الكوبون {coupon.code}</SectionTitle>
     <Body color="muted">أدخل إجمالي الأصناف بالوحدة الصغرى. التحقق لا يستخدم الكوبون أو يحجز رصيدًا.</Body>
     {coupon.firstOrderOnly?<Body>لأول طلب من المتجر فقط. تتحقق الأهلية للعميل عند التأكيد.</Body>:null}
-    {coupon.firstOrderOnly?<Body>{coupon.discountType==='percent_bps'?
+    {coupon.customerBound?<Body>مخصص للعميل المرتبط بالقسيمة. يتحقق النظام من حسابه عند المراجعة.</Body>:null}
+    {restricted?<Body>{coupon.discountType==='percent_bps'?
       `الخصم ${coupon.discountValue/100}٪`:coupon.currency?
       `الخصم ${formatMoney(coupon.discountValue,coupon.currency)}`:'قيمة الخصم غير متاحة'}</Body>:<>
     <Field aria-label="إجمالي السلة التجريبية" keyboardType="numeric" value={raw}

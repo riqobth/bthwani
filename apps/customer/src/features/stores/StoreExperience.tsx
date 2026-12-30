@@ -15,6 +15,7 @@ import type {MeasuredPickup} from './measured-pickup';
 import type {BudgetQuantities} from '../cart/budget-plan';
 import {StoreSections} from '@bthwani/ui/store-sections';
 import {StoreBundles} from './StoreBundles';
+import {StoreCouponRecipient} from './StoreCouponRecipient';
 import {StoreInformationPages} from './StoreInformationPages';
 import type {PublicBundle} from '@bthwani/api-client';
 import {StoreMarketingCampaigns} from '../discovery/content/MarketingCampaigns';
@@ -474,6 +475,7 @@ function StoreExperienceContent({discountRevision,contact,retryContact,policies,
      campaigns:<StoreMarketingCampaigns api={api} storeId={store.id}/>,
      bundles:<StoreBundles api={api} storeId={store.id} disabled={busy||shoppingLocked} onAdd={onAddBundle}/>
     }}/>
+    {session?<StoreCouponRecipient key={`coupon-recipient:${String(scope)}:${store.id}`} api={api} session={session} storeId={store.id}/>:null}
     {!initialQuery&&!initialMeasuredItem?measuredOffers:null}
    </Stack>
    {wide?<View style={{width:360}}>

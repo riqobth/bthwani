@@ -150,3 +150,18 @@ SELECT promotions.customer_discount_quote(sqlc.arg(subject)::uuid,sqlc.arg(store
 -- name: CustomerCouponValidation :one
 SELECT promotions.customer_coupon_validation(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
  sqlc.arg(code)::text,sqlc.arg(subtotal)::bigint,sqlc.arg(currency)::text)::jsonb AS result;
+
+-- name: IssueCustomerCouponCode :one
+SELECT promotions.issue_customer_coupon_code(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
+ sqlc.arg(code_digest)::bytea)::jsonb AS result;
+
+-- name: RevokeCustomerCouponCode :one
+SELECT promotions.revoke_customer_coupon_code(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint)::boolean AS result;
+
+-- name: CreateBoundStoreCoupon :one
+SELECT promotions.create_bound_store_coupon(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(coupon_code)::text,sqlc.arg(coupon_title)::text,sqlc.arg(discount_type)::text,
+ sqlc.arg(discount_value)::bigint,sqlc.narg(currency)::text,sqlc.arg(min_subtotal_minor)::bigint,
+ sqlc.narg(max_redemptions)::integer,sqlc.arg(active)::boolean,sqlc.narg(starts_at)::timestamptz,
+ sqlc.narg(expires_at)::timestamptz,sqlc.arg(first_order)::boolean,sqlc.arg(request_id)::uuid,
+ sqlc.arg(code_digest)::bytea)::jsonb AS coupon;

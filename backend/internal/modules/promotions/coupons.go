@@ -1,6 +1,9 @@
 package promotions
 
 import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -105,7 +108,7 @@ func (a Promotions) CreateStoreCoupon(w http.ResponseWriter, r *http.Request, id
 	if body.ExpiresAt != nil {
 		expiresAt = pgtype.Timestamptz{Time: *body.ExpiresAt, Valid: true}
 	}
-	raw, err := a.queries.CreateStoreCoupon(r.Context(), queries.CreateStoreCouponParams{
+	params := queries.CreateStoreCouponParams{
 		Subject:          pgtype.UUID{Bytes: subject, Valid: true},
 		TargetStore:      id,
 		CouponCode:       code,
@@ -119,7 +122,30 @@ func (a Promotions) CreateStoreCoupon(w http.ResponseWriter, r *http.Request, id
 		StartsAt:         startsAt,
 		ExpiresAt:        expiresAt,
 		FirstOrder:       body.FirstOrderOnly != nil && *body.FirstOrderOnly,
-	})
+	}
+	var raw []byte
+	var err error
+	if body.RecipientCode != nil || body.RequestId != nil {
+		if body.RecipientCode == nil || body.RequestId == nil || *body.RequestId == [16]byte{} ||
+			len(*body.RecipientCode) != 64 || strings.ToLower(*body.RecipientCode) != *body.RecipientCode {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		if _, err := hex.DecodeString(*body.RecipientCode); err != nil {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		digest := sha256.Sum256([]byte(*body.RecipientCode))
+		raw, err = a.queries.CreateBoundStoreCoupon(r.Context(), queries.CreateBoundStoreCouponParams{
+			Subject: params.Subject, TargetStore: id, CouponCode: code, CouponTitle: title,
+			DiscountType: params.DiscountType, DiscountValue: params.DiscountValue, Currency: currency,
+			MinSubtotalMinor: params.MinSubtotalMinor, MaxRedemptions: maxRed, Active: body.Active,
+			StartsAt: startsAt, ExpiresAt: expiresAt, FirstOrder: params.FirstOrder,
+			RequestID: pgtype.UUID{Bytes: *body.RequestId, Valid: true}, CodeDigest: digest[:],
+		})
+	} else {
+		raw, err = a.queries.CreateStoreCoupon(r.Context(), params)
+	}
 	if err != nil {
 		switch httpapi.PGCode(err) {
 		case "22023":
@@ -128,6 +154,14 @@ func (a Promotions) CreateStoreCoupon(w http.ResponseWriter, r *http.Request, id
 			httpapi.WriteError(w, 409)
 		default:
 			httpapi.WriteError(w, 503)
+		}
+		return
+	}
+	if string(raw) == "400" || string(raw) == "409" {
+		if string(raw) == "400" {
+			httpapi.WriteError(w, 400)
+		} else {
+			httpapi.WriteError(w, 409)
 		}
 		return
 	}
@@ -141,6 +175,69 @@ func (a Promotions) CreateStoreCoupon(w http.ResponseWriter, r *http.Request, id
 		return
 	}
 	httpapi.WriteJSON(w, 201, created)
+}
+
+func (a Promotions) IssueStoreCouponRecipient(w http.ResponseWriter, r *http.Request, id int64) {
+	w.Header().Set("Cache-Control", "no-store")
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	var secret [32]byte
+	if _, err := rand.Read(secret[:]); err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	code := hex.EncodeToString(secret[:])
+	digest := sha256.Sum256([]byte(code))
+	raw, err := a.queries.IssueCustomerCouponCode(r.Context(), queries.IssueCustomerCouponCodeParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, StoreID: id, CodeDigest: digest[:],
+	})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	switch string(raw) {
+	case "401", "404", "429", "400":
+		status := map[string]int{"401": 401, "404": 404, "429": 429, "400": 400}[string(raw)]
+		httpapi.WriteError(w, status)
+		return
+	}
+	var result httpapi.CouponRecipientCode
+	if json.Unmarshal(raw, &result) != nil || result.ExpiresAt.IsZero() {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	result.Code = code
+	httpapi.WriteJSON(w, 201, result)
+}
+
+func (a Promotions) RevokeStoreCouponRecipient(w http.ResponseWriter, r *http.Request, id int64) {
+	w.Header().Set("Cache-Control", "no-store")
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	revoked, err := a.queries.RevokeCustomerCouponCode(r.Context(), queries.RevokeCustomerCouponCodeParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, StoreID: id,
+	})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if !revoked {
+		httpapi.WriteError(w, 401)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a Promotions) SetStoreCouponState(w http.ResponseWriter, r *http.Request, id int64, couponId int64) {
