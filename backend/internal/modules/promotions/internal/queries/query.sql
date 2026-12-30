@@ -2,7 +2,7 @@
 SELECT promotions.list_store_coupons(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint)::jsonb AS coupons;
 
 -- name: CreateStoreCoupon :one
-SELECT promotions.create_store_coupon(
+SELECT promotions.create_store_coupon_with_eligibility(
     sqlc.arg(subject)::uuid,
     sqlc.arg(target_store)::bigint,
     sqlc.arg(coupon_code)::text,
@@ -14,7 +14,8 @@ SELECT promotions.create_store_coupon(
     sqlc.narg(max_redemptions)::integer,
     sqlc.arg(active)::boolean,
     sqlc.narg(starts_at)::timestamptz,
-    sqlc.narg(expires_at)::timestamptz
+    sqlc.narg(expires_at)::timestamptz,
+    sqlc.arg(first_order)::boolean
 )::jsonb AS coupon;
 
 -- name: SetStoreCouponActive :one
@@ -141,3 +142,11 @@ SELECT promotions.read_my_loyalty_accounts(sqlc.arg(subject)::uuid,sqlc.narg(bef
 
 -- name: PublicDiscountQuote :one
 SELECT promotions.public_discount_quote(sqlc.arg(store_id)::bigint,sqlc.arg(subtotal)::bigint,sqlc.arg(currency)::text)::jsonb AS result;
+
+-- name: CustomerDiscountQuote :one
+SELECT promotions.customer_discount_quote(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
+ sqlc.arg(subtotal)::bigint,sqlc.arg(currency)::text)::jsonb AS result;
+
+-- name: CustomerCouponValidation :one
+SELECT promotions.customer_coupon_validation(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
+ sqlc.arg(code)::text,sqlc.arg(subtotal)::bigint,sqlc.arg(currency)::text)::jsonb AS result;

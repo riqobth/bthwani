@@ -118,6 +118,7 @@ func (a Promotions) CreateStoreCoupon(w http.ResponseWriter, r *http.Request, id
 		Active:           body.Active,
 		StartsAt:         startsAt,
 		ExpiresAt:        expiresAt,
+		FirstOrder:       body.FirstOrderOnly != nil && *body.FirstOrderOnly,
 	})
 	if err != nil {
 		switch httpapi.PGCode(err) {
@@ -190,6 +191,18 @@ func (a Promotions) SetStoreCouponState(w http.ResponseWriter, r *http.Request, 
 }
 
 func (a Promotions) ValidateStoreCoupon(w http.ResponseWriter, r *http.Request, id int64) {
+	a.validateStoreCoupon(w, r, id, pgtype.UUID{})
+}
+
+func (a Promotions) ValidateCustomerStoreCoupon(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	a.validateStoreCoupon(w, r, id, pgtype.UUID{Bytes: subject, Valid: true})
+}
+
+func (a Promotions) validateStoreCoupon(w http.ResponseWriter, r *http.Request, id int64, subject pgtype.UUID) {
 	if !httpapi.ValidSafeID(id) {
 		httpapi.WriteError(w, 400)
 		return
@@ -202,14 +215,23 @@ func (a Promotions) ValidateStoreCoupon(w http.ResponseWriter, r *http.Request, 
 		httpapi.WriteError(w, 400)
 		return
 	}
-	raw, err := a.queries.ValidateStoreCoupon(r.Context(), queries.ValidateStoreCouponParams{
-		TargetStore:   id,
-		CouponCode:    strings.TrimSpace(body.Code),
-		SubtotalMinor: body.SubtotalMinor,
-		OrderCurrency: strings.ToUpper(strings.TrimSpace(body.Currency)),
-	})
+	var raw []byte
+	var err error
+	if subject.Valid {
+		raw, err = a.queries.CustomerCouponValidation(r.Context(), queries.CustomerCouponValidationParams{
+			Subject: subject, StoreID: id, Code: strings.TrimSpace(body.Code), Subtotal: body.SubtotalMinor, Currency: strings.ToUpper(strings.TrimSpace(body.Currency)),
+		})
+	} else {
+		raw, err = a.queries.ValidateStoreCoupon(r.Context(), queries.ValidateStoreCouponParams{
+			TargetStore: id, CouponCode: strings.TrimSpace(body.Code), SubtotalMinor: body.SubtotalMinor, OrderCurrency: strings.ToUpper(strings.TrimSpace(body.Currency)),
+		})
+	}
 	if err != nil {
 		httpapi.WriteError(w, 503)
+		return
+	}
+	if string(raw) == "401" {
+		httpapi.WriteError(w, 401)
 		return
 	}
 	var result httpapi.CouponValidationResult

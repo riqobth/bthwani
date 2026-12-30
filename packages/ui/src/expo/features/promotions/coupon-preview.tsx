@@ -3,6 +3,7 @@ import {
   formatMoney,
   type CouponValidationResult,
   type productClient,
+  type Session,
 } from '@bthwani/api-client';
 import { Banner, Body, Button, Field, Row, Stack } from '../../components/primitives';
 
@@ -36,14 +37,15 @@ type Props = {
   disabled?: boolean;
   initialCode?: string;
   simulation?: boolean;
+  session?:Session;
   onApplied?: (coupon: AppliedCouponPreview | null) => void;
 };
 
-export function CouponPreview({ api, storeId, subtotalMinor, currency, disabled = false, onApplied, initialCode = '', simulation = false }: Props) {
+export function CouponPreview({ api, storeId, subtotalMinor, currency, disabled = false, session, onApplied, initialCode = '', simulation = false }: Props) {
   const [code, setCode] = useState(initialCode);
   const generation = useRef(0);
   useEffect(() => () => { generation.current++; }, []);
-  const scope = useMemo(() => ({ api, storeId, subtotalMinor, currency }), [api, storeId, subtotalMinor, currency]);
+  const scope = useMemo(() => ({ api, storeId, subtotalMinor, currency, session }), [api, storeId, subtotalMinor, currency, session]);
   const [preview, setPreview] = useState<(
     | { status: 'checking' }
     | { status: 'ready'; result: CouponValidationResult }
@@ -64,7 +66,7 @@ export function CouponPreview({ api, storeId, subtotalMinor, currency, disabled 
         code: trimmed,
         subtotalMinor,
         currency,
-      });
+      },session);
       if (request !== generation.current) return;
       setPreview(previous => previous === pending ? { status: 'ready', scope, result } : previous);
       if (result.valid && result.code) {
@@ -120,6 +122,7 @@ export function CouponPreview({ api, storeId, subtotalMinor, currency, disabled 
             <Body emphasis="strong" color="success">
               {`كوبون صالح: ${result.title ?? result.code ?? ''}`}
             </Body>
+            {result.firstOrderOnly?<Body color="muted">لأول طلب من المتجر فقط.</Body>:null}
             <Body color="success">
               {`الخصم التقديري: \u2066${formatMoney(result.discountMinor, currency)}\u2069 · بعد الخصم: \u2066${formatMoney(result.finalSubtotalMinor, currency)}\u2069`}
             </Body>

@@ -48,7 +48,7 @@ func (q *Queries) CreateCampaign(ctx context.Context, arg CreateCampaignParams) 
 }
 
 const createStoreCoupon = `-- name: CreateStoreCoupon :one
-SELECT promotions.create_store_coupon(
+SELECT promotions.create_store_coupon_with_eligibility(
     $1::uuid,
     $2::bigint,
     $3::text,
@@ -60,7 +60,8 @@ SELECT promotions.create_store_coupon(
     $9::integer,
     $10::boolean,
     $11::timestamptz,
-    $12::timestamptz
+    $12::timestamptz,
+    $13::boolean
 )::jsonb AS coupon
 `
 
@@ -77,6 +78,7 @@ type CreateStoreCouponParams struct {
 	Active           bool
 	StartsAt         pgtype.Timestamptz
 	ExpiresAt        pgtype.Timestamptz
+	FirstOrder       bool
 }
 
 func (q *Queries) CreateStoreCoupon(ctx context.Context, arg CreateStoreCouponParams) ([]byte, error) {
@@ -93,10 +95,61 @@ func (q *Queries) CreateStoreCoupon(ctx context.Context, arg CreateStoreCouponPa
 		arg.Active,
 		arg.StartsAt,
 		arg.ExpiresAt,
+		arg.FirstOrder,
 	)
 	var coupon []byte
 	err := row.Scan(&coupon)
 	return coupon, err
+}
+
+const customerCouponValidation = `-- name: CustomerCouponValidation :one
+SELECT promotions.customer_coupon_validation($1::uuid,$2::bigint,
+ $3::text,$4::bigint,$5::text)::jsonb AS result
+`
+
+type CustomerCouponValidationParams struct {
+	Subject  pgtype.UUID
+	StoreID  int64
+	Code     string
+	Subtotal int64
+	Currency string
+}
+
+func (q *Queries) CustomerCouponValidation(ctx context.Context, arg CustomerCouponValidationParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, customerCouponValidation,
+		arg.Subject,
+		arg.StoreID,
+		arg.Code,
+		arg.Subtotal,
+		arg.Currency,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const customerDiscountQuote = `-- name: CustomerDiscountQuote :one
+SELECT promotions.customer_discount_quote($1::uuid,$2::bigint,
+ $3::bigint,$4::text)::jsonb AS result
+`
+
+type CustomerDiscountQuoteParams struct {
+	Subject  pgtype.UUID
+	StoreID  int64
+	Subtotal int64
+	Currency string
+}
+
+func (q *Queries) CustomerDiscountQuote(ctx context.Context, arg CustomerDiscountQuoteParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, customerDiscountQuote,
+		arg.Subject,
+		arg.StoreID,
+		arg.Subtotal,
+		arg.Currency,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const featureCampaign = `-- name: FeatureCampaign :one

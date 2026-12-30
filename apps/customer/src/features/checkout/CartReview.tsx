@@ -133,7 +133,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  const noteValues=draft.noteDraft&&draft.noteDraft.owner===draft.noteOwner?draft.noteDraft.values:{};
  const couponScope=`${store.id}:${review.total ?? ''}:${review.currency ?? ''}`;
  const appliedCoupon=couponState?.scope===couponScope?couponState.coupon:null;
- const autoDiscount=usePublicDiscount(api,store.id,review.valid?review.total:null,review.currency,!!api&&!appliedCoupon,scope,discountRevision);
+ const autoDiscount=usePublicDiscount(api,store.id,review.valid?review.total:null,review.currency,!!api&&!appliedCoupon,scope,discountRevision,session);
  const canOrder=acceptsOrders(store);
  const requiresPickup=review.valid&&(appliedCoupon?.finalSubtotalMinor??autoDiscount.quote?.finalSubtotalMinor??review.total)===0;
  const pickupBlocked=requiresPickup&&!store.pickupEnabled;
@@ -323,7 +323,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
    </Row>:null}
    {!appliedCoupon&&review.valid?<PublicDiscountNotice review={autoDiscount} currency={review.currency}/>:null}
    {autoDiscount.quote?.discount&&!appliedCoupon?<Body color="muted">يمكن لرمز خاص تختاره أن يحل محل الخصم التلقائي.</Body>:null}
-   {api&&review.valid&&review.total!==null&&review.total>0&&review.currency?<CouponPreview api={api} storeId={store.id} subtotalMinor={review.total} currency={review.currency} disabled={busy||locked} onApplied={coupon=>setCouponState(coupon?{scope:couponScope,coupon}:null)}/>:null}
+   {api&&review.valid&&review.total!==null&&review.total>0&&review.currency?<CouponPreview api={api} session={session} storeId={store.id} subtotalMinor={review.total} currency={review.currency} disabled={busy||locked} onApplied={coupon=>setCouponState(coupon?{scope:couponScope,coupon}:null)}/>:null}
    {!store.acceptingOrders?<Stack gap="xs">
     <Body role="alert" color="warning">المتجر لا يستقبل طلبات جديدة حاليًا.</Body>
     {store.pauseReason?<Body color="muted">{store.pauseReason}</Body>:null}

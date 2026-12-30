@@ -258,7 +258,7 @@ function StoreExperienceContent({discountRevision,contact,retryContact,policies,
  const measuredSearchResults=<StoreMeasuredSearchResults search={measuredSearch} onSelect={offer=>selectComplement({kind:'measured',offer})}/>;
  const renderInquiry=(id:number,title:string)=><StoreInquiry key={id} client={api} session={session} storeId={store.id}
   itemId={id} itemTitle={title} onSignIn={()=>router.push({pathname:'/',params:{account:'1'}})}/>;
- const measuredOffers=<MeasuredOffers discountRevision={discountRevision} key={`${String(scope)}:${store.id}`} scope={scope} renderInquiry={renderInquiry} onComplement={selectComplement} policies={policies} api={api} store={store} initialCode={initialQuery} initialItem={initialMeasuredItem} renderOfferAlert={itemId=><OfferAlertControl key={`${String(scope)}:${itemId}`} client={api} session={session} scope={scope} storeId={store.id} itemId={itemId}/>} busy={busy||locked} canCheckout={canCheckout} signedIn={signedIn} onSubmit={onMeasuredCheckout} onRecover={onMeasuredRecovery}/>;
+ const measuredOffers=<MeasuredOffers session={session} discountRevision={discountRevision} key={`${String(scope)}:${store.id}`} scope={scope} renderInquiry={renderInquiry} onComplement={selectComplement} policies={policies} api={api} store={store} initialCode={initialQuery} initialItem={initialMeasuredItem} renderOfferAlert={itemId=><OfferAlertControl key={`${String(scope)}:${itemId}`} client={api} session={session} scope={scope} storeId={store.id} itemId={itemId}/>} busy={busy||locked} canCheckout={canCheckout} signedIn={signedIn} onSubmit={onMeasuredCheckout} onRecover={onMeasuredRecovery}/>;
  const visibleImageIds=results.items.map(item=>item.id).join(',');
  useEffect(()=>{
   let live=true;
@@ -508,7 +508,7 @@ function StoreExperienceContent({discountRevision,contact,retryContact,policies,
     <SafeAreaView edges={[]} style={{width:'100%',maxWidth:520,maxHeight:'90%',backgroundColor:theme.surface,borderRadius:radii.card,overflow:'hidden'}}>
      <ScrollView contentContainerStyle={{padding:spacing.lg}}>
       <Button variant="ghost" onPress={()=>setMeasuredComplement(null)}>إغلاق التفاصيل</Button>
-      <MeasuredOffers discountRevision={discountRevision} key={measuredComplement} scope={scope} renderInquiry={renderInquiry} policies={policies} api={api} store={store} initialItem={measuredComplement}
+      <MeasuredOffers session={session} discountRevision={discountRevision} key={measuredComplement} scope={scope} renderInquiry={renderInquiry} policies={policies} api={api} store={store} initialItem={measuredComplement}
        busy={busy||locked} canCheckout={canCheckout&&!shoppingLocked} signedIn={signedIn} onSubmit={onMeasuredCheckout}
        onRecover={onMeasuredRecovery} onComplement={selectComplement}/>
      </ScrollView>

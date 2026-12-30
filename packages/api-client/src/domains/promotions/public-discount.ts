@@ -1,3 +1,4 @@
+import type {Session} from '../identity/contracts';
 import type {components} from '../../generated/api.generated';
 import type {ClientContext} from '../../client-context';
 import {ServiceError} from '../../service-error';
@@ -15,17 +16,20 @@ export function parsePublicDiscountQuote(value:unknown,subtotal:number):PublicDi
   !('code' in discount)||typeof discount.code!=='string'||!/^[A-Z0-9_-]{3,32}$/.test(discount.code)||
   !('title' in discount)||typeof discount.title!=='string'||!discount.title.length||discount.title.length>80||
   !('fundingSource' in discount)||discount.fundingSource!=='merchant'||
+  ('firstOrderOnly' in discount&&typeof discount.firstOrderOnly!=='boolean')||
   !('discountMinor' in discount)||typeof discount.discountMinor!=='number'||discount.discountMinor<=0||
   discount.discountMinor!==subtotal-finalSubtotalMinor||
   !('finalSubtotalMinor' in discount)||discount.finalSubtotalMinor!==finalSubtotalMinor)throw new ServiceError(503);
  return {discount:discount as PublicDiscount,finalSubtotalMinor};
 }
 
-export function publicDiscountOperations({api,bounded}:ClientContext){
+export function publicDiscountOperations({api,bounded,headers}:ClientContext){
  return {
-  publicStoreDiscountQuote:(id:number,subtotalMinor:number,currency:string)=>bounded(async signal=>{
+  publicStoreDiscountQuote:(id:number,subtotalMinor:number,currency:string,session?:Session)=>bounded(async signal=>{
    if(!storeId(id)||!Number.isSafeInteger(subtotalMinor)||subtotalMinor<0||!/^[A-Z]{3}$/.test(currency))throw new ServiceError(400);
-   const r=await api.POST('/public/stores/{id}/discount-quote',{signal,params:{path:{id}},body:{subtotalMinor,currency}});
+   const options={signal,params:{path:{id}},body:{subtotalMinor,currency}};
+   const r=session?await api.POST('/me/stores/{id}/discount-quote',{...options,headers:headers(session)}):
+    await api.POST('/public/stores/{id}/discount-quote',options);
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parsePublicDiscountQuote(r.data,subtotalMinor);
   }),

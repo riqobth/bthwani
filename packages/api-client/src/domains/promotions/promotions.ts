@@ -21,7 +21,7 @@ function validCouponBase(value: unknown): value is StoreCoupon {
   if (typeof value.redeemedCount !== "number" || !Number.isSafeInteger(value.redeemedCount) || value.redeemedCount < 0) return false;
   if (value.maxRedemptions !== undefined && value.maxRedemptions !== null && (typeof value.maxRedemptions !== "number" || !Number.isSafeInteger(value.maxRedemptions) || value.maxRedemptions <= 0)) return false;
   if (value.fundingSource !== "merchant") return false;
-  if (typeof value.active !== "boolean") return false;
+  if (typeof value.active !== "boolean" || typeof value.firstOrderOnly !== "boolean") return false;
   for (const instant of [value.startsAt, value.expiresAt]) {
     if (instant !== undefined && instant !== null &&
         (typeof instant !== "string" || !Number.isFinite(Date.parse(instant)))) return false;
@@ -44,7 +44,8 @@ function parseOperatorCoupon(value: unknown): OperatorStoreCoupon {
 }
 
 function parseValidation(value: unknown): CouponValidationResult {
-  if (!isRecord(value) || typeof value.valid !== "boolean") throw new ServiceError(503);
+  if (!isRecord(value) || typeof value.valid !== "boolean" ||
+      (value.firstOrderOnly !== undefined && typeof value.firstOrderOnly !== "boolean")) throw new ServiceError(503);
   if (typeof value.discountMinor !== "number" || !Number.isSafeInteger(value.discountMinor) || value.discountMinor < 0) {
     throw new ServiceError(503);
   }
@@ -120,14 +121,12 @@ export function promotionsOperations(context: ClientContext) {
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseValidation(r.data);
       }),
-    validateStoreCoupon: (id: number, body: ValidateStoreCouponInput) =>
+    validateStoreCoupon: (id: number, body: ValidateStoreCouponInput, session?:Session) =>
       bounded(async (signal): Promise<CouponValidationResult> => {
         if (!storeId(id)) throw new ServiceError(400);
-        const r = await api.POST("/public/stores/{id}/coupons/validate", {
-          signal,
-          params: { path: { id } },
-          body,
-        });
+        const options={signal,params:{path:{id}},body};
+        const r=session?await api.POST("/me/stores/{id}/coupons/validate",{...options,headers:headers(session)}):
+          await api.POST("/public/stores/{id}/coupons/validate",options);
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseValidation(r.data);
       }),

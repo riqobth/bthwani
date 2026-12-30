@@ -36,7 +36,7 @@ function publicDetail(v:unknown):PublicCampaignDetail {
    (v.currency!==null||v.discountValue>10000))||
   typeof v.minSubtotalMinor!=='number'||!Number.isSafeInteger(v.minSubtotalMinor)||v.minSubtotalMinor<0||
   !validTime(v.startsAt)||!validTime(v.endsAt)||Date.parse(String(v.endsAt))<=Date.parse(String(v.startsAt))||
-  Object.keys(v).length!==11)throw new ServiceError(503);
+  typeof v.firstOrderOnly!=='boolean'||Object.keys(v).length!==12)throw new ServiceError(503);
  return v as PublicCampaignDetail;
 }
 const amount=(n:unknown):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0;

@@ -71,6 +71,7 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
+  const [firstOrderOnly,setFirstOrderOnly]=useState(false);
   const [code, setCode] = useState('');
   const [title, setTitle] = useState('');
   const [discountType, setDiscountType] = useState<'percent_bps' | 'fixed_minor'>('percent_bps');
@@ -83,6 +84,7 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
   const [now,setNow]=useState(Date.now);
 
   const resetForm = useCallback(() => {
+    setFirstOrderOnly(false);
     setCode('');
     setTitle('');
     setValueInput('');
@@ -280,7 +282,7 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
       code: normCode, title: normTitle, discountType,
       discountValue: discountType === 'percent_bps' ? parsedValue * 100 : parsedValue,
       currency: discountType === 'fixed_minor' ? normCurrency : null,
-      minSubtotalMinor: parsedMin, maxRedemptions: parsedMax, active: true, startsAt, expiresAt,
+      minSubtotalMinor: parsedMin, maxRedemptions: parsedMax, active: true, startsAt, expiresAt, firstOrderOnly,
     };
     if (preview) { setDraftPreview(input); return; }
     await mutate({
@@ -380,6 +382,9 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
           <Body color="muted">{couponLimitLabel(parsedValue,fixedCurrency,parsedMax)}</Body>
           {parsedMin!==null&&parsedMin>0?<Body color="muted">الحد الأدنى {fixedCurrency?formatMoney(parsedMin,fixedCurrency):`${parsedMin} وحدة صغرى من عملة الطلب`}</Body>:null}
         </Stack>:null}
+        <Button variant={firstOrderOnly?'tonal':'secondary'} selected={firstOrderOnly} disabled={blocked}
+          onPress={()=>setFirstOrderOnly(v=>!v)}>{firstOrderOnly?'✓ ':''}أول طلب من المتجر فقط</Button>
+        {firstOrderOnly?<Body color="muted">يتحقق النظام من مشتريات العميل لدى هذا المتجر عند التأكيد.</Body>:null}
         <Button variant="ghost" expanded={scheduleOpen} disabled={blocked} onPress={()=>setScheduleOpen(v=>!v)}>جدولة الكوبون اختياريًا</Button>
         {!scheduleOpen&&(startDay||endDay)?<Body size="caption" color="muted">
           {startDay?'البدء '+startDay:'البدء الآن'} · {endDay?'التوقف '+endDay:'دون موعد توقف'} · بتوقيت اليمن
@@ -458,6 +463,7 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
                 </Button>
               </Row>
               <Body>{coupon.title}</Body>
+              {coupon.firstOrderOnly?<Body color="muted">أول طلب من المتجر فقط</Body>:null}
               {coupon.startsAt?<Body size="caption">يبدأ {couponScheduleLabel(coupon.startsAt)}</Body>:null}
               {coupon.expiresAt?<Body size="caption">يتوقف {couponScheduleLabel(coupon.expiresAt)}</Body>:null}
               <Button compact variant="secondary" onPress={()=>setPreviewCoupon(coupon)}>تجربة الكوبون</Button>

@@ -26,6 +26,7 @@ export function DraftCouponExperience({client,session,storeId,coupon,onClose}:{c
   <ScrollView contentContainerStyle={{padding:20,gap:16}}><Stack gap="md">
    <SectionTitle>معاينة أثر الكوبون {coupon.code}</SectionTitle>
    <Body color="muted">سلة اصطناعية لكوبون مسودة واحد ممول من المتجر. لا يُحفظ الكوبون ولا يُستهلك استخدام.</Body>
+   {coupon.firstOrderOnly?<Body>لأول طلب من المتجر فقط. تتحقق الأهلية عند مراجعة العميل.</Body>:null}
    <Field label={`إجمالي السلة التجريبية · ${currency}`} aria-label="إجمالي السلة التجريبية" keyboardType="decimal-pad" value={raw} onChangeText={v=>{reset();setRaw(v)}}/>
    <Field aria-label="عملة السلة التجريبية" maxLength={3} value={currency} onChangeText={v=>{reset();setCurrency(v.toUpperCase())}}/>
    <Button disabled={busy||amount===null||!validCurrency} onPress={()=>void evaluate()}>{busy?'جارٍ التحقق…':'تقييم أثر الخصم'}</Button>

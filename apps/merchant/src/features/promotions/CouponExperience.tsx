@@ -17,13 +17,18 @@ export function CouponExperience({client,storeId,coupon,onClose}:{client:ReturnT
    <Stack gap="md">
     <SectionTitle>تجربة الكوبون {coupon.code}</SectionTitle>
     <Body color="muted">أدخل إجمالي الأصناف بالوحدة الصغرى. التحقق لا يستخدم الكوبون أو يحجز رصيدًا.</Body>
+    {coupon.firstOrderOnly?<Body>لأول طلب من المتجر فقط. تتحقق الأهلية للعميل عند التأكيد.</Body>:null}
+    {coupon.firstOrderOnly?<Body>{coupon.discountType==='percent_bps'?
+      `الخصم ${coupon.discountValue/100}٪`:coupon.currency?
+      `الخصم ${formatMoney(coupon.discountValue,coupon.currency)}`:'قيمة الخصم غير متاحة'}</Body>:<>
     <Field aria-label="إجمالي السلة التجريبية" keyboardType="numeric" value={raw}
      onChangeText={v=>{setRaw(v);setApplied(null)}}/>
     <Field aria-label="عملة السلة التجريبية" maxLength={3} value={currency}
      onChangeText={v=>{setCurrency(v.toUpperCase());setApplied(null)}}/>
-    {amount!==null&&validCurrency?<CouponPreview key={JSON.stringify([amount,currency])} api={client} storeId={storeId}
+    {amount!==null&&validCurrency&&!coupon.firstOrderOnly?<CouponPreview key={JSON.stringify([amount,currency])} api={client} storeId={storeId}
      subtotalMinor={amount} currency={currency} initialCode={coupon.code} simulation onApplied={setApplied}/>:null}
     {applied&&validCurrency?<Body>الإجمالي بعد الخصم {formatMoney(applied.finalSubtotalMinor,currency)}</Body>:null}
+    </>}
     <Button onPress={onClose}>إغلاق التجربة</Button>
    </Stack>
   </ScrollView>

@@ -10350,6 +10350,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/stores/{id}/discount-quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["QuoteCustomerStoreDiscount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/stores/{id}/coupons/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Read-only public coupon validation preview for a published Store without mutating usage or stacking. */
+        post: operations["ValidateCustomerStoreCoupon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -11795,6 +11828,8 @@ export interface components {
             discountMinor: number;
             /** Format: int64 */
             finalSubtotalMinor: number;
+            /** @description The Store funds this offer for its first purchase by the Customer. */
+            firstOrderOnly?: boolean;
         } | null;
         PublicDiscountQuote: {
             discount: components["schemas"]["PublicDiscount"] | (never | null);
@@ -13375,6 +13410,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description The Store funds this offer for its first purchase by the Customer. */
+            firstOrderOnly: boolean;
         };
         OperatorStoreCoupon: {
             /** Format: int64 */
@@ -13408,6 +13445,8 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             storeName: string;
+            /** @description The Store funds this offer for its first purchase by the Customer. */
+            firstOrderOnly: boolean;
         };
         CreateStoreCouponInput: {
             code: string;
@@ -13426,6 +13465,8 @@ export interface components {
             startsAt?: string | null;
             /** Format: date-time */
             expiresAt?: string | null;
+            /** @description The Store funds this offer for its first purchase by the Customer. */
+            firstOrderOnly?: boolean;
         };
         SetStoreCouponScheduleInput: {
             /** Format: int64 */
@@ -13461,6 +13502,7 @@ export interface components {
             discountMinor: number;
             /** Format: int64 */
             finalSubtotalMinor: number;
+            firstOrderOnly?: boolean;
         };
         /** @enum {string} */
         ParcelStatus: "requested" | "quoted" | "accepted" | "in_transit" | "exception" | "delivered" | "returned" | "cancelled";
@@ -14462,6 +14504,8 @@ export interface components {
             startsAt: string;
             /** Format: date-time */
             endsAt: string;
+            /** @description The Store funds this offer for its first purchase by the Customer. */
+            firstOrderOnly: boolean;
         };
         PublicCampaignPage: {
             items: components["schemas"]["PublicCampaignDetail"][];
@@ -74720,6 +74764,114 @@ export interface operations {
                 };
             };
             /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    QuoteCustomerStoreDiscount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicDiscountQuoteInput"];
+            };
+        };
+        responses: {
+            /** @description Discount quote */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicDiscountQuote"];
+                };
+            };
+            /** @description Invalid quote input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Linked customer session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Store unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Quote unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ValidateCustomerStoreCoupon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidateStoreCouponInput"];
+            };
+        };
+        responses: {
+            /** @description Validation preview result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouponValidationResult"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Linked customer session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dependency unavailable */
             503: {
                 headers: {
                     "Cache-Control"?: "no-store";

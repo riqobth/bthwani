@@ -5,7 +5,7 @@ import {AllergenDisclosure,AllergenReadStatus,useOfferAllergens} from './OfferAl
 import {ProductReportButton} from '../support/ProductReportButton';
 import {
  formatMoney,measurementBase,measurementInput,measurementUnit,reviewedMeasurement,
- type PublicDiscountQuote,type PublicComplement,type StorePolicyRevisions,type MeasureUnit,type MeasuredQuantity,type PublishedStore,type VariableOffer,type productClient,
+ type Session,type PublicDiscountQuote,type PublicComplement,type StorePolicyRevisions,type MeasureUnit,type MeasuredQuantity,type PublishedStore,type VariableOffer,type productClient,
 } from '@bthwani/api-client';
 import {Banner,Body,Button,Field,Row,Stack} from '@bthwani/ui/components';
 import {uuid} from 'expo';
@@ -20,8 +20,8 @@ type Reader=ReturnType<typeof productClient>;
 
 // Measured requests use their own reviewed pickup. They never enter a cart
 // whose quantities describe discrete items.
-export function MeasuredOffers({discountRevision=0,policies,api,store,scope,initialCode,initialItem,busy,canCheckout,signedIn,onSubmit,onRecover,renderOfferAlert,renderInquiry,onComplement}:{
- scope?:string;discountRevision?:number;
+export function MeasuredOffers({session,discountRevision=0,policies,api,store,scope,initialCode,initialItem,busy,canCheckout,signedIn,onSubmit,onRecover,renderOfferAlert,renderInquiry,onComplement}:{
+ session?:Session;scope?:string;discountRevision?:number;
  renderInquiry?:(id:number,title:string)=>ReactNode;onComplement?:(value:PublicComplement)=>void;policies:ReturnType<typeof useStorePolicyReview>;api:Reader;store:PublishedStore;initialCode?:string;initialItem?:number;renderOfferAlert?:(itemId:number)=>ReactNode;busy:boolean;canCheckout:boolean;signedIn:boolean;
  onSubmit:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions,preparationNote?:{text:string;identityVersion:string},discount?:AutomaticDiscountReview,finalSubtotalMinor?:number)=>boolean;
  onRecover:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions,preparationNote?:{text:string;identityVersion:string},discount?:AutomaticDiscountReview,finalSubtotalMinor?:number)=>void;
@@ -96,7 +96,7 @@ export function MeasuredOffers({discountRevision=0,policies,api,store,scope,init
  const amount=measurementBase(raw,unit);
  const measurement=offer&&amount!==null&&pickupCurrent?
   reviewedMeasurement(offer,amount,branchId):null;
- const autoDiscount=usePublicDiscount(api,store.id,measurement?.amountMinor??null,measurement?.currency,!!measurement,scope,discountRevision);
+ const autoDiscount=usePublicDiscount(api,store.id,measurement?.amountMinor??null,measurement?.currency,!!measurement,scope,discountRevision,session);
  const base=offer?measurementUnit(offer.kind):'';
  const standard=offer?.kind==='mass'?'كغ':offer?.kind==='volume'?'لتر':'متر';
  const canSubmit=!!measurement&&!!offer&&offer.orderingHoursOpen!==false&&store.pickupEnabled&&acceptsOrders(store)&&signedIn&&!!scope&&canCheckout&&!busy&&paymentState==='wallet'&&policies.ready&&!noteBlocked&&autoDiscount.ready;

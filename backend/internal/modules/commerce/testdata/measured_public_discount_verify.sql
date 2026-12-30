@@ -58,6 +58,7 @@ BEGIN
  UPDATE catalog.store_items SET unit='غ' WHERE id=928002;
  INSERT INTO inventory.variable_sale_units(stock_id,kind,basis_base) VALUES('00000000-0000-4000-8000-000000928006','mass',1000);
  INSERT INTO catalog.variable_offer_terms(item_id) VALUES(928002);
+ UPDATE promotions.coupons SET first_order_only=true WHERE id=928002;
  INSERT INTO promotions.campaigns(id,store_id,coupon_id,title,starts_at,ends_at)
   OVERRIDING SYSTEM VALUE VALUES(928011,928002,928002,'Measured public',now()-interval '1 hour',now()+interval '1 day');
  PERFORM set_config('session_replication_role','origin',true);
@@ -70,7 +71,7 @@ BEGIN
  IF commerce.save_checkout_attempt(customer,req,body)<>1 THEN RAISE EXCEPTION 'Measured review failed'; END IF;
  result:=commerce.create_measured_pickup_order(customer,928002,req,928002,'mass',1000,1,100,'USD',NULL,NULL,central);
  IF result<=0 OR NOT EXISTS(SELECT FROM commerce.orders WHERE id=result AND total_minor=0)
-  OR NOT EXISTS(SELECT FROM promotions.order_redemptions WHERE order_id=result AND campaign_id=928011 AND discount_minor=100)
+  OR NOT EXISTS(SELECT FROM promotions.order_redemptions WHERE order_id=result AND campaign_id=928011 AND discount_minor=100 AND first_order_scope='store')
  THEN RAISE EXCEPTION 'Measured public discount failed: %',result; END IF;
  UPDATE promotions.campaigns SET enabled=false WHERE id=928011;
  replay:=commerce.create_measured_pickup_order(customer,928002,req,928002,'mass',1000,1,100,'USD',NULL,NULL,central);

@@ -4,11 +4,24 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riqobth/bthwani/backend/internal/modules/promotions/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
 func (a Promotions) QuotePublicStoreDiscount(w http.ResponseWriter, r *http.Request, id int64) {
+	a.quoteStoreDiscount(w, r, id, pgtype.UUID{})
+}
+
+func (a Promotions) QuoteCustomerStoreDiscount(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	a.quoteStoreDiscount(w, r, id, pgtype.UUID{Bytes: subject, Valid: true})
+}
+
+func (a Promotions) quoteStoreDiscount(w http.ResponseWriter, r *http.Request, id int64, subject pgtype.UUID) {
 	if !httpapi.ValidSafeID(id) || !httpapi.ValidJSONContentType(r) || r.Body == nil {
 		httpapi.WriteError(w, 400)
 		return
@@ -24,9 +37,19 @@ func (a Promotions) QuotePublicStoreDiscount(w http.ResponseWriter, r *http.Requ
 		httpapi.WriteError(w, 400)
 		return
 	}
-	raw, err := a.queries.PublicDiscountQuote(r.Context(), queries.PublicDiscountQuoteParams{StoreID: id, Subtotal: subtotal, Currency: currency})
+	var raw []byte
+	var err error
+	if subject.Valid {
+		raw, err = a.queries.CustomerDiscountQuote(r.Context(), queries.CustomerDiscountQuoteParams{Subject: subject, StoreID: id, Subtotal: subtotal, Currency: currency})
+	} else {
+		raw, err = a.queries.PublicDiscountQuote(r.Context(), queries.PublicDiscountQuoteParams{StoreID: id, Subtotal: subtotal, Currency: currency})
+	}
 	if err != nil {
 		httpapi.WriteError(w, 503)
+		return
+	}
+	if string(raw) == "401" {
+		httpapi.WriteError(w, 401)
 		return
 	}
 	if string(raw) == "400" {

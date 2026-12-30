@@ -20,9 +20,10 @@ export function StoreCampaignSurface({title,storeName,children}:{title:string;st
   {children}
  </Stack>;
 }
-export function StoreCampaignTerms({coupon}:{coupon:Pick<StoreCoupon,'code'|'discountType'|'discountValue'|'currency'|'minSubtotalMinor'>}){
+export function StoreCampaignTerms({coupon}:{coupon:Pick<StoreCoupon,'code'|'discountType'|'discountValue'|'currency'|'minSubtotalMinor'|'firstOrderOnly'>}){
  return <Stack gap="xs">
   <Body>رمز الكوبون {coupon.code}</Body>
+  {coupon.firstOrderOnly?<Body color="muted">لأول طلب من المتجر فقط · تتحقق الأهلية عند مراجعة السلة.</Body>:null}
   <Body>{coupon.discountType==='percent_bps'?`خصم ${coupon.discountValue/100}٪`:
    coupon.currency?`خصم ${formatMoney(coupon.discountValue,coupon.currency)}`:'قيمة الخصم غير متاحة'}</Body>
   {coupon.minSubtotalMinor>0?<Body color="muted">الحد الأدنى للسلة {coupon.currency?

@@ -32,7 +32,7 @@ async function audit(page){
   const merchantScope=stores.headers()['x-merchant-context'];
   assert.ok(merchantScope);
   const page=await customer.context.newPage();
-  const quote=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/public/stores/1/discount-quote',{timeout:60000});
+  const quote=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/me/stores/1/discount-quote',{timeout:60000});
   await page.goto(customer.origin+'/store/1');
   await page.getByRole('button',{name:/^إضافة خبز بر · رغيف$/}).click({timeout:60000});
   const first=await quote;

@@ -88203,6 +88203,152 @@
         ],
         "security": []
       }
+    },
+    "/me/stores/{id}/discount-quote": {
+      "post": {
+        "operationId": "QuoteCustomerStoreDiscount",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicDiscountQuoteInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Discount quote",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicDiscountQuote"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid quote input"
+          },
+          "404": {
+            "description": "Store unavailable"
+          },
+          "503": {
+            "description": "Quote unavailable"
+          },
+          "401": {
+            "description": "Linked customer session required"
+          }
+        }
+      }
+    },
+    "/me/stores/{id}/coupons/validate": {
+      "post": {
+        "operationId": "ValidateCustomerStoreCoupon",
+        "description": "Read-only public coupon validation preview for a published Store without mutating usage or stacking.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidateStoreCouponInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Validation preview result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouponValidationResult"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Linked customer session required"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -93890,6 +94036,10 @@
             "format": "int64",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "firstOrderOnly": {
+            "type": "boolean",
+            "description": "The Store funds this offer for its first purchase by the Customer."
           }
         },
         "nullable": true
@@ -99911,7 +100061,8 @@
           "active",
           "revision",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "firstOrderOnly"
         ],
         "properties": {
           "id": {
@@ -100003,6 +100154,10 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "firstOrderOnly": {
+            "type": "boolean",
+            "description": "The Store funds this offer for its first purchase by the Customer."
           }
         }
       },
@@ -100023,7 +100178,8 @@
           "revision",
           "createdAt",
           "updatedAt",
-          "storeName"
+          "storeName",
+          "firstOrderOnly"
         ],
         "properties": {
           "id": {
@@ -100120,6 +100276,10 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 160
+          },
+          "firstOrderOnly": {
+            "type": "boolean",
+            "description": "The Store funds this offer for its first purchase by the Customer."
           }
         }
       },
@@ -100187,6 +100347,10 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "firstOrderOnly": {
+            "type": "boolean",
+            "description": "The Store funds this offer for its first purchase by the Customer."
           }
         }
       },
@@ -100312,6 +100476,9 @@
             "format": "int64",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "firstOrderOnly": {
+            "type": "boolean"
           }
         }
       },
@@ -103939,7 +104106,8 @@
           "currency",
           "minSubtotalMinor",
           "startsAt",
-          "endsAt"
+          "endsAt",
+          "firstOrderOnly"
         ],
         "properties": {
           "id": {
@@ -103992,6 +104160,10 @@
           "endsAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "firstOrderOnly": {
+            "type": "boolean",
+            "description": "The Store funds this offer for its first purchase by the Customer."
           }
         }
       },

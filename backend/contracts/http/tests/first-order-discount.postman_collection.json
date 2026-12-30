@@ -1,0 +1,76 @@
+{
+  "info": {
+    "name": "BTHWANI first-order coupon access",
+    "description": "Local synthetic authentication boundaries for personalized discounts.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get('apiUrl')||'')){pm.execution.skipRequest();throw new Error('Loopback API required');}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Require linked customer for personalized quote",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/me/stores/1/discount-quote",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"subtotalMinor\":600,\"currency\":\"YER\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Anonymous access denied',()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Require linked customer for private validation",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/me/stores/1/coupons/validate",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"code\":\"FIRSTTEST\",\"subtotalMinor\":600,\"currency\":\"YER\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Anonymous access denied',()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
