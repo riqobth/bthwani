@@ -92,7 +92,7 @@ func (a Mobility) ChangeCustomerPassengerRideTracking(w http.ResponseWriter, r *
 		httpapi.WriteError(w, 400)
 		return
 	}
-	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 2048, []string{"expectedVersion", "action"}, []string{"token", "rideRevision", "pickupAddress", "dropoffAddress", "intermediateAddress"})
+	fields, ok := httpapi.DecodeObjectFieldsWithOptionalNullable(r.Body, 2048, []string{"expectedVersion", "action"}, []string{"token", "rideRevision", "pickupAddress", "dropoffAddress", "intermediateAddress"}, []string{"intermediateAddress"})
 	version, valid := httpapi.ParseStrictInt64(fields["expectedVersion"], 0, 9007199254740990)
 	action, _ := fields["action"].(string)
 	if !ok || !valid {

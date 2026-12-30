@@ -14,13 +14,9 @@ func writeDestinationChange(w http.ResponseWriter, raw []byte, err error, ride i
 		if c.Id == uuid.Nil || (id != nil && c.Id != *id) || c.RideId != ride || !httpapi.ValidSafeID(c.BaseRevision) ||
 			!httpapi.ValidSafeID(c.Original.AreaId) || !httpapi.ValidSafeID(c.Original.FareMinor) ||
 			!httpapi.ValidCurrencyCodeSyntax(c.Original.Currency) || !httpapi.ValidSafeID(c.Destination.AreaId) ||
-			c.Destination.Latitude == nil || c.Destination.Longitude == nil || c.ExpiresAt.IsZero() ||
+			!validCoord(c.Destination.Latitude, -90, 90) || !validCoord(c.Destination.Longitude, -180, 180) || c.ExpiresAt.IsZero() ||
 			!httpapi.ValidSafeID(c.CeilingMinor) || !c.Basis.IsEstimate || c.Basis.Currency != c.Original.Currency ||
 			!httpapi.ValidSafeID(c.Basis.MinimumFareMinor) || c.Basis.BasisSummary == "" {
-			return false
-		}
-		_, _, valid := optionalRideCoordPair(c.Destination.Latitude, c.Destination.Longitude)
-		if !valid {
 			return false
 		}
 		switch c.State {
@@ -86,7 +82,14 @@ func (a Mobility) ChangeRideDestination(w http.ResponseWriter, r *http.Request, 
 	if !ok {
 		return
 	}
-	var body httpapi.RideDestinationCommand
+	var body struct {
+		httpapi.RideDestinationCommand
+		Destination *struct {
+			httpapi.RideDestinationPoint
+			Latitude  *float64 `json:"latitude"`
+			Longitude *float64 `json:"longitude"`
+		} `json:"destination,omitempty"`
+	}
 	if !httpapi.ValidSafeID(id) || len(r.URL.Query()) != 0 || !httpapi.DecodeJSONBody(r, 4096, &body) ||
 		body.Id == uuid.Nil || !httpapi.ValidSafeID(body.Revision) {
 		httpapi.WriteError(w, 400)

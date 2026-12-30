@@ -93,6 +93,9 @@ export function CaptainRidesPanel({rides, busy, commit, client, session}: Props)
         </Row>
         <AssignedVehicleLabel vehicle={'assignedVehicle' in ride?ride.assignedVehicle:undefined}/>
         <Body size="caption" color="muted">{`من: ${'pickupAddress' in ride ? ride.pickupAddress : ride.pickupAreaName ?? `منطقة #${ride.pickupAreaId}`}`}</Body>
+        {'intermediateAreaId' in ride && ride.intermediateAreaId != null ? (
+          <Body size="caption" color="muted">{`وقفة وسيطة في: ${ride.intermediateAreaName ?? `منطقة #${ride.intermediateAreaId}`}`}</Body>
+        ) : null}
         {'pickupAccessNote' in ride && ride.pickupAccessNote ? (
           <Body size="caption" color="muted">{`تفاصيل الانطلاق: ${ride.pickupAccessNote}`}</Body>
         ) : null}

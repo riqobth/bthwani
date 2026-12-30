@@ -169,8 +169,8 @@ export function RideRequestForm({
       <LocationPinPicker
         locationKey={JSON.stringify([pickup.areaId, pickup.address])}
         label="اختيار نقطة الانطلاق من الخريطة"
-        latitudeLabel="خط عرض الانطلاق (اختياري)"
-        longitudeLabel="خط طول الانطلاق (اختياري)"
+        latitudeLabel={intermediateEnabled?"خط عرض الانطلاق":"خط عرض الانطلاق (اختياري)"}
+        longitudeLabel={intermediateEnabled?"خط طول الانطلاق":"خط طول الانطلاق (اختياري)"}
         disabled={locked}
         latitude={pickup.latitude}
         longitude={pickup.longitude}
@@ -206,7 +206,7 @@ export function RideRequestForm({
           <Field label="تفاصيل الوصول للوقفة (اختياري)" value={intermediate.accessNote} onChangeText={onSetIntermediateAccessNote} maxLength={160} disabled={locked} />
           <Body size="caption" color="muted">حدّد إحداثيات النقاط الثلاث واعرض تقدير أجرة المسار قبل طلب رحلة بوقفة.</Body>
           <LocationPinPicker locationKey={JSON.stringify([intermediate.areaId, intermediate.address])}
-            label="اختيار نقطة الوقفة من الخريطة" latitudeLabel="خط عرض الوقفة (اختياري)" longitudeLabel="خط طول الوقفة (اختياري)"
+            label="اختيار نقطة الوقفة من الخريطة" latitudeLabel="خط عرض الوقفة" longitudeLabel="خط طول الوقفة"
             disabled={locked} latitude={intermediate.latitude} longitude={intermediate.longitude} onSelect={onSetIntermediatePin} />
         </Stack>
       ) : null}
@@ -245,8 +245,8 @@ export function RideRequestForm({
       <LocationPinPicker
         locationKey={JSON.stringify([dropoff.areaId, dropoff.address])}
         label="اختيار نقطة الوصول من الخريطة"
-        latitudeLabel="خط عرض الوصول (اختياري)"
-        longitudeLabel="خط طول الوصول (اختياري)"
+        latitudeLabel={intermediateEnabled?"خط عرض الوصول":"خط عرض الوصول (اختياري)"}
+        longitudeLabel={intermediateEnabled?"خط طول الوصول":"خط طول الوصول (اختياري)"}
         disabled={locked}
         latitude={dropoff.latitude}
         longitude={dropoff.longitude}

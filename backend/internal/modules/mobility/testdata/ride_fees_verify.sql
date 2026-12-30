@@ -25,8 +25,8 @@ BEGIN
  rev:=(result->>'revision')::bigint;
  IF mobility.cancel_customer_ride(other,rid,rev) IS NOT NULL THEN RAISE EXCEPTION 'Foreign cancellation'; END IF;
  result:=mobility.cancel_customer_ride(customer,rid,rev);
- IF result->>'status'<>'cancelled' OR (result->>'fareMinor')::bigint<>90000 OR
-  (SELECT count(*) FROM finance.journal_entries)<>entries THEN RAISE EXCEPTION 'Cancellation altered financial commitment: %',result; END IF;
+ IF result->>'status' IS DISTINCT FROM 'cancelled' OR (result->>'fareMinor')::bigint IS DISTINCT FROM 90000 OR
+  (SELECT count(*) FROM finance.journal_entries) IS DISTINCT FROM entries THEN RAISE EXCEPTION 'Cancellation altered financial commitment: %',result; END IF;
  ride:=mobility.request_ride(customer,938011,'A',938011,'B','economy',gen_random_uuid(),NULL,NULL,NULL,NULL,NULL,NULL);
  rid:=(ride->>'id')::bigint; rev:=(ride->>'revision')::bigint;
  offer:=mobility.submit_ride_offer(captain,rid,rev,90000,NULL,NULL,NULL);
@@ -39,7 +39,7 @@ BEGIN
  result:=mobility.captain_transition_ride_with_vehicle(captain,rid,rev,'start',NULL,NULL,NULL);
  rev:=(result->>'revision')::bigint;
  result:=mobility.captain_transition_ride_with_vehicle(captain,rid,rev,'complete',NULL,NULL,NULL);
- IF result->>'status'<>'completed' OR (result->>'fareMinor')::bigint<>90000 OR
-  (SELECT count(*) FROM finance.journal_entries)<>entries THEN RAISE EXCEPTION 'Waiting altered financial commitment: %',result; END IF;
+ IF result->>'status' IS DISTINCT FROM 'completed' OR (result->>'fareMinor')::bigint IS DISTINCT FROM 90000 OR
+  (SELECT count(*) FROM finance.journal_entries) IS DISTINCT FROM entries THEN RAISE EXCEPTION 'Waiting altered financial commitment: %',result; END IF;
 END $test$;
 ROLLBACK;

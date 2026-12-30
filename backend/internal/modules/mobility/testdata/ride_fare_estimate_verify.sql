@@ -33,8 +33,8 @@ BEGIN
     END IF;
     direct_route := mobility.estimate_ride_fare_route(15.3694,44.1910,15.3994,44.1910,NULL,NULL,'economy');
     stop_route := mobility.estimate_ride_fare_route(15.3694,44.1910,15.3994,44.1910,15.3844,44.2050,'economy');
-    IF (stop_route->>'distanceKm')::numeric <= (direct_route->>'distanceKm')::numeric
-       OR (stop_route->>'estimatedTotalMinor')::bigint <= (direct_route->>'estimatedTotalMinor')::bigint
+    IF ((stop_route->>'distanceKm')::numeric > (direct_route->>'distanceKm')::numeric) IS NOT TRUE
+       OR ((stop_route->>'estimatedTotalMinor')::bigint > (direct_route->>'estimatedTotalMinor')::bigint) IS NOT TRUE
        OR mobility.estimate_ride_fare_route(15.3694,44.1910,15.3994,44.1910,15.3844,NULL,'economy') <> '400'::jsonb THEN
        RAISE EXCEPTION 'intermediate route did not price both full route legs: %, %', direct_route, stop_route;
     END IF;

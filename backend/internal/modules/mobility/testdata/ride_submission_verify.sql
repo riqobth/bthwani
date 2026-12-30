@@ -30,8 +30,8 @@ BEGIN
     END;
     original := mobility.request_ride('00000000-0000-4000-8000-000000916002', 916011, 'A', 916011, 'B', 'economy', '00000000-0000-4000-8000-000000916003', NULL, 15, 44, NULL, 15.01, 44.01, 916011, 'StopPrivate', 'Gate 2', 15.005, 44.02);
     replay := mobility.request_ride('00000000-0000-4000-8000-000000916002', 916011, 'A', 916011, 'B', 'economy', '00000000-0000-4000-8000-000000916003', NULL, 15, 44, NULL, 15.01, 44.01, 916011, 'StopPrivate', 'Gate 2', 15.005, 44.02);
-    IF original IS NULL OR original IS DISTINCT FROM replay OR original->'intermediateStop'->>'address'<>'StopPrivate' OR
-       original->'intermediateStop'->>'accessNote'<>'Gate 2' THEN
+    IF original IS NULL OR original IS DISTINCT FROM replay OR original->'intermediateStop'->>'address' IS DISTINCT FROM 'StopPrivate' OR
+       original->'intermediateStop'->>'accessNote' IS DISTINCT FROM 'Gate 2' THEN
         RAISE EXCEPTION 'ride route replay or authorized stop readback failed: %, %', original, replay;
     END IF;
     BEGIN

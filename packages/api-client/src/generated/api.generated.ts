@@ -13934,6 +13934,9 @@ export interface components {
             dropoffAreaId: number;
             pickupAreaName: string | null;
             dropoffAreaName: string | null;
+            /** Format: int64 */
+            intermediateAreaId: number | null;
+            intermediateAreaName: string | null;
             vehicleClass: components["schemas"]["RideVehicleClass"];
             /** Format: date-time */
             createdAt: string;
@@ -19943,9 +19946,9 @@ export interface components {
             address: string;
             accessNote?: string | null;
             /** Format: double */
-            latitude: number | null;
+            latitude: number;
             /** Format: double */
-            longitude: number | null;
+            longitude: number;
         };
         RideDestinationPoint: {
             /** Format: int64 */
@@ -19953,9 +19956,9 @@ export interface components {
             address: string;
             accessNote?: string;
             /** Format: double */
-            latitude?: number;
+            latitude: number;
             /** Format: double */
-            longitude?: number;
+            longitude: number;
         };
         RideDestinationTerms: {
             /** Format: int64 */

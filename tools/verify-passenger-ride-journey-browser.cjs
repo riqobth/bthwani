@@ -73,6 +73,10 @@ async function login(browser,role){
   await captain.page.goto(captain.origin+'/');
   await captain.page.getByRole('button',{name:'الرحلات',exact:true}).click({timeout:60000});
   const offer=captain.page.getByTestId('captain-ride-'+id);
+  if(stop){
+   await offer.getByText('وقفة وسيطة في:',{exact:false}).waitFor({timeout:60000});
+   assert.equal(await offer.getByText(stop.address,{exact:false}).count(),0,'Unassigned Captain must not see the stop address');
+  }
   await offer.getByRole('button',{name:'إرسال عرض الأجرة'}).click({timeout:60000});
   if(stop)assert.equal(await offer.getByText(stop.address,{exact:false}).count(),0,'Unassigned Captain must not see the stop');
   await offer.getByText('ينتهي',{exact:false}).waitFor({timeout:30000});
@@ -101,10 +105,13 @@ async function login(browser,role){
    stage='Assigned stop and consent';
    await row.getByText('وقفة وسيطة: '+stop.address).waitFor();
    await offer.getByText('وقفة وسيطة: '+stop.address).waitFor({timeout:30000});
+  }
+  {
+   stage='Tracking consent and revocation';
    await row.getByRole('button',{name:'مساعدة السلامة للرحلة'}).waitFor();
    const share=row.getByTestId('tracking-share');
    await share.getByRole('button',{name:'مراجعة المشاركة'}).click();
-   await share.getByText('الوقفة الوسيطة · '+stop.address).waitFor();
+   if(stop)await share.getByText('الوقفة الوسيطة · '+stop.address).waitFor();
    let token;
    await customer.page.route(`**/me/passenger-ride-tracking/${id}`,async route=>{
     if(route.request().method()==='PUT')token=route.request().postDataJSON().token;
@@ -117,7 +124,8 @@ async function login(browser,role){
    try{
     const publicPage=await visitor.newPage();
     await publicPage.goto(customer.origin+'/?rideTracking=1#'+token);
-    await publicPage.getByText('الوقفة الوسيطة · '+stop.address).waitFor({timeout:30000});
+    if(stop)await publicPage.getByText('الوقفة الوسيطة · '+stop.address).waitFor({timeout:30000});
+    else await publicPage.getByText('الانطلاق المخطط · نقطة اختبار رحلة الراكب').waitFor({timeout:30000});
     await share.getByRole('button',{name:'إلغاء الرابط'}).click();
     await share.getByText('أُلغي رابط المشاركة.').waitFor();
     await publicPage.getByRole('button',{name:'تحديث الحالة'}).click();

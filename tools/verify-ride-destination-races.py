@@ -83,18 +83,25 @@ def verify(execute, database):
             decision == 409 and completed == 1), (decision, completed)
         # Hold the admission row while a payer attempts to accept. Revocation must win.
         ride, change, revision = prepare()
-        with ThreadPoolExecutor(max_workers=1) as pool:
+        with ThreadPoolExecutor(max_workers=2) as pool:
             revoke = pool.submit(sql, "BEGIN; UPDATE fulfillment.captains SET active=false WHERE person_id=937003; "
-                               "SELECT pg_sleep(3) /* destination_revocation */; COMMIT;")
+                               "SELECT pg_sleep(15) /* destination_revocation */; COMMIT;")
             deadline = time.monotonic() + 10
             while sql("SELECT count(*) FROM pg_stat_activity WHERE wait_event='PgSleep' "
                       "AND query LIKE '%destination_revocation%' AND pid<>pg_backend_pid();") != "1":
                 if time.monotonic() >= deadline:
                     raise AssertionError("Revocation did not acquire the admission lock")
                 time.sleep(0.05)
-            decision = json.loads(sql(f"SET ROLE scope_runtime; SELECT mobility.change_ride_destination({passenger},"
-                                      f"{ride},'{change}','accept','{change}',{revision},NULL,NULL,NULL,NULL,NULL,NULL);"))
+            accept_wait = pool.submit(sql, f"SET ROLE scope_runtime; SELECT mobility.change_ride_destination({passenger},"
+                                      f"{ride},'{change}','accept','{change}',{revision},NULL,NULL,NULL,NULL,NULL,NULL) "
+                                      "/* destination_acceptance_wait */;")
+            while sql("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type='Lock' "
+                      "AND query LIKE '%destination_acceptance_wait%' AND pid<>pg_backend_pid();") != "1":
+                if revoke.done() or accept_wait.done() or time.monotonic() >= deadline:
+                    raise AssertionError("Acceptance did not wait on the admission lock")
+                time.sleep(0.05)
             revoke.result()
+            decision = json.loads(accept_wait.result())
         assert decision == 409, decision
         assert sql(f"SELECT dropoff_address FROM mobility.rides WHERE id={ride};") == "B"
         sql("UPDATE fulfillment.captains SET active=true WHERE person_id=937003;")

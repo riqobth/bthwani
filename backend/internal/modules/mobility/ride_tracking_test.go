@@ -1,6 +1,8 @@
 package mobility
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -8,7 +10,41 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/riqobth/bthwani/backend/internal/modules/mobility/internal/queries"
 )
+
+type unavailableRideDB struct{ queries.DBTX }
+type unavailableRideRow struct{}
+
+func (unavailableRideRow) Scan(...any) error { return errors.New("test database unavailable") }
+func (unavailableRideDB) QueryRow(context.Context, string, ...any) pgx.Row {
+	return unavailableRideRow{}
+}
+
+func TestRideOptionalNullFieldsReachStorage(t *testing.T) {
+	app := Mobility{queries: queries.New(unavailableRideDB{}), requireLinkedSubject: func(http.ResponseWriter, *http.Request) (uuid.UUID, bool) {
+		return uuid.MustParse("11111111-1111-4111-8111-111111111111"), true
+	}}
+	for _, test := range []struct {
+		body   string
+		call   func(http.ResponseWriter, *http.Request)
+		status int
+	}{
+		{`{"pickupLatitude":15,"pickupLongitude":44,"dropoffLatitude":16,"dropoffLongitude":45,"intermediateLatitude":null,"intermediateLongitude":null}`, app.EstimateRideFare, 503},
+		{`{"pickupLatitude":15,"pickupLongitude":44,"dropoffLatitude":16,"dropoffLongitude":45,"intermediateLatitude":null,"intermediateLongitude":44}`, app.EstimateRideFare, 400},
+		{`{"action":"create","expectedVersion":0,"token":"` + strings.Repeat("a", 64) + `","rideRevision":1,"pickupAddress":"A","dropoffAddress":"B","intermediateAddress":null}`, func(w http.ResponseWriter, r *http.Request) { app.ChangeCustomerPassengerRideTracking(w, r, 1) }, 503},
+		{`{"action":"revoke","expectedVersion":0,"intermediateAddress":null}`, func(w http.ResponseWriter, r *http.Request) { app.ChangeCustomerPassengerRideTracking(w, r, 1) }, 400},
+	} {
+		r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(test.body))
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		test.call(w, r)
+		if w.Code != test.status {
+			t.Fatalf("status %d, want %d for %s", w.Code, test.status, test.body)
+		}
+	}
+}
 
 func TestRideTrackingLimiter(t *testing.T) {
 	limit := rideTrackingLimiter{tokens: 200}

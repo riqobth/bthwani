@@ -36,11 +36,14 @@ function parseCaptainRide(value: unknown): CaptainRide {
     if (!storeId(r.captainPersonId)) throw new ServiceError(503);
     return parseRide(value);
   }
-  const keys = new Set(["id","status","revision","pickupAreaId","dropoffAreaId","pickupAreaName","dropoffAreaName","vehicleClass","fareMinor","fareCurrency","createdAt","updatedAt","offerEstimateMinor","offerCeilingMinor","offerCurrency","myOffer"]);
+  const keys = new Set(["id","status","revision","pickupAreaId","dropoffAreaId","pickupAreaName","dropoffAreaName","intermediateAreaId","intermediateAreaName","vehicleClass","fareMinor","fareCurrency","createdAt","updatedAt","offerEstimateMinor","offerCeilingMinor","offerCurrency","myOffer"]);
   if (Object.keys(r).some(key => !keys.has(key)) || !storeId(r.id) || !storeId(r.revision) ||
     !storeId(r.pickupAreaId) || !storeId(r.dropoffAreaId) ||
     !(r.pickupAreaName === null || typeof r.pickupAreaName === "string") ||
     !(r.dropoffAreaName === null || typeof r.dropoffAreaName === "string") ||
+    !(r.intermediateAreaId === null || storeId(r.intermediateAreaId)) ||
+    !(r.intermediateAreaName === null || typeof r.intermediateAreaName === "string") ||
+    ((r.intermediateAreaId === null) !== (r.intermediateAreaName === null)) ||
     typeof r.vehicleClass !== "string" || !classes.has(r.vehicleClass) ||
     !validOptionalPrice(r.fareMinor, r.fareCurrency) ||
     !storeId(r.offerEstimateMinor) || !storeId(r.offerCeilingMinor) || r.offerCeilingMinor<r.offerEstimateMinor ||

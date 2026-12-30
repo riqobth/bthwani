@@ -103,12 +103,16 @@ async function audit(page, role) {
     assert.equal(change.destination.address, 'Browser new destination');
     assert.equal(change.appliedRevision, change.baseRevision + 1);
     await operator.page.goto(operator.origin + '/#/mobility', { waitUntil: 'domcontentloaded' });
-    await operator.page.getByText('Browser new destination', { exact: false }).first().waitFor({ timeout: 30000 });
+    const operatorRow = operator.page.locator('tr').filter({ has: operator.page.getByText('#' + ride, { exact: true }) });
+    await operatorRow.getByText('إلى: Browser new destination', { exact: true }).waitFor({ timeout: 30000 });
     await audit(operator.page, 'operator');
     console.log('PASS destination journey, lost-response recovery, Arabic RTL and axe for customer, captain and operator');
   } finally {
-    if (ride) sql(`UPDATE mobility.rides SET status='completed',revision=revision+1 WHERE id=${ride} AND status='in_progress';`);
-    await Promise.all(sessions.map(s => s.context.close()));
-    await browser.close();
+    try {
+      if (ride) sql(`UPDATE mobility.rides SET status='completed',revision=revision+1 WHERE id=${ride} AND status='in_progress';`);
+    } finally {
+      try { await Promise.all(sessions.map(s => s.context.close())); }
+      finally { await browser.close(); }
+    }
   }
 })().catch(error => { console.error(error.stack); process.exitCode = 1; });

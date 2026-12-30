@@ -68,7 +68,14 @@ func (a Mobility) RequestRide(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var body httpapi.RequestRideInput
+	var body struct {
+		httpapi.RequestRideInput
+		IntermediateStop *struct {
+			httpapi.RideIntermediateStop
+			Latitude  *float64 `json:"latitude"`
+			Longitude *float64 `json:"longitude"`
+		} `json:"intermediateStop,omitempty"`
+	}
 	if !httpapi.DecodeJSONBody(r, 4<<10, &body) {
 		httpapi.WriteError(w, 400)
 		return

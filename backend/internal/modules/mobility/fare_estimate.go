@@ -27,11 +27,12 @@ func (a Mobility) EstimateRideFare(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	fields, valid := httpapi.DecodeObjectFieldsWithOptional(
+	fields, valid := httpapi.DecodeObjectFieldsWithOptionalNullable(
 		r.Body,
 		512,
 		[]string{"pickupLatitude", "pickupLongitude", "dropoffLatitude", "dropoffLongitude"},
 		[]string{"vehicleClass", "intermediateLatitude", "intermediateLongitude"},
+		[]string{"intermediateLatitude", "intermediateLongitude"},
 	)
 	if !valid {
 		httpapi.WriteError(w, 400)

@@ -57,6 +57,9 @@ BEGIN
  SELECT value INTO candidate FROM jsonb_array_elements(mobility.captain_list_rides(captain)) WHERE (value->>'id')::bigint=rid;
  IF candidate IS NULL OR candidate ? 'intermediateStop' OR candidate::text LIKE '%StopPrivate%' THEN
   RAISE EXCEPTION 'Unassigned Captain received private stop or no candidate: %',candidate; END IF;
+ IF (candidate->>'intermediateAreaId')::bigint IS DISTINCT FROM 920012 OR
+  candidate->>'intermediateAreaName' IS NULL THEN
+  RAISE EXCEPTION 'Unassigned Captain lacks the stop area summary: %',candidate; END IF;
  UPDATE geography.service_areas SET active=false,revision=revision+1 WHERE id=920012;
  IF mobility.submit_ride_offer(captain,rid,rev,30000,NULL,NULL,NULL)<>'409'::jsonb THEN
   RAISE EXCEPTION 'Inactive stop accepted an offer'; END IF;
