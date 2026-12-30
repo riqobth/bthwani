@@ -3,7 +3,7 @@ import { draftQuantity,type CartDrafts,type DraftLine,type StoreCarts } from './
 const limit=16_384;
 const quantityText=/^[0-9٠-٩۰-۹]{1,8}$/;
 const checkpointOwner=/^[a-f0-9]{64}$/;
-type StoredLine=[number,number,string,string,string,number,string];
+type StoredLine=[number,number,string,string,string,number,string,string?];
 type Slot={read:()=>string|null;write:(value:string)=>void};
 type SaveResult='saved'|'memory'|'blocked';
 const safeId=(n:number)=>Number.isSafeInteger(n)&&n>0;
@@ -15,7 +15,9 @@ export function cartCheckpoint(drafts:CartDrafts,partition:string):string|null{
   for(const {itemId,raw,expected} of Object.values(cart)){
    const quantity=draftQuantity({itemId,raw,expected});
    const text=quantity===null||quantity===0?'':quantityText.test(raw)?raw:String(quantity);
-   lines.push([Number(store),itemId,text,expected.title,expected.unit,expected.priceMinor,expected.currency]);
+   const line:StoredLine=[Number(store),itemId,text,expected.title,expected.unit,expected.priceMinor,expected.currency];
+   if(expected.catalogIdentityVersion)line.push(expected.catalogIdentityVersion);
+   lines.push(line);
    if(lines.length>400)return null;
   }
  }
@@ -33,8 +35,9 @@ export function restoreCartCheckpoint(value:string|null,owner:string,partition:s
    !('lines' in data)||!Array.isArray(data.lines)||data.lines.length>400)return null;
   const stores:StoreCarts={};
   for(const line of data.lines){
-   if(!Array.isArray(line)||line.length!==7)return null;
-   const [store,itemId,raw,title,unit,priceMinor,currency]=line as StoredLine;
+   if(!Array.isArray(line)||(line.length!==7&&line.length!==8))return null;
+   const [store,itemId,raw,title,unit,priceMinor,currency,catalogIdentityVersion]=line as StoredLine;
+   if(line.length===8&&(typeof catalogIdentityVersion!=='string'||catalogIdentityVersion.length!==64||!checkpointOwner.test(catalogIdentityVersion)))return null;
    if(!safeId(store)||!safeId(itemId)||!(raw===''||(typeof raw==='string'&&quantityText.test(raw)))||
     typeof title!=='string'||!title.trim()||Array.from(title).length>120||
     typeof unit!=='string'||!unit.trim()||Array.from(unit).length>40||
@@ -42,7 +45,7 @@ export function restoreCartCheckpoint(value:string|null,owner:string,partition:s
    const cart=stores[store]??{};
    stores[store]=cart;
    if(cart[itemId])return null;
-   const restored:DraftLine={itemId,raw,expected:{title,unit,priceMinor,currency}};
+   const restored:DraftLine={itemId,raw,expected:{title,unit,priceMinor,currency,...(catalogIdentityVersion?{catalogIdentityVersion}:{})}};
    if(raw&&!(Number(draftQuantity(restored))>=1))return null;
    cart[itemId]=restored;
   }

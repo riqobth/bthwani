@@ -11,10 +11,11 @@ import { parseOrderTenderSplit } from './order-payment-validation';
 import { isNonNilUuid,nonnegativeMinor,record,storeId,trimmedText } from '../../validation/primitives';
 
 export function parseOrderLineItem(value:unknown):OrderLineItem{
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==6+Number(Object.hasOwn(value,'preparationNote'))+Number(Object.hasOwn(value,'packMeasurement'))+Number(Object.hasOwn(value,'measuredQuantity'))||
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==6+Number(Object.hasOwn(value,'preparationNote'))+Number(Object.hasOwn(value,'packMeasurement'))+Number(Object.hasOwn(value,'measuredQuantity'))+Number(Object.hasOwn(value,'catalogIdentityVersion'))||
   !storeId(value.itemId)||!nonnegativeMinor(value.unitPriceMinor)||!nonnegativeMinor(value.lineTotalMinor)||
   typeof value.quantity!=='number'||!Number.isInteger(value.quantity)||value.quantity<1||value.quantity>10000)throw new ServiceError(503);
  if(Object.hasOwn(value,'preparationNote')&&!validPreparationNoteText(value.preparationNote))throw new ServiceError(503);
+ if(Object.hasOwn(value,'catalogIdentityVersion')&&(typeof value.catalogIdentityVersion!=='string'||value.catalogIdentityVersion.length!==64||!/^[a-f0-9]{64}$/.test(value.catalogIdentityVersion)))throw new ServiceError(503);
  const measurement=value.packMeasurement;
  const measured=value.measuredQuantity===undefined?undefined:parseMeasuredQuantity(value.measuredQuantity);
  if(measured&&(measurement!==undefined||value.quantity!==1||value.unitPriceMinor!==measured.amountMinor||
@@ -29,6 +30,7 @@ export function parseOrderLineItem(value:unknown):OrderLineItem{
   unitPriceMinor:value.unitPriceMinor,
   quantity:value.quantity,
   lineTotalMinor:value.lineTotalMinor,
+  ...(typeof value.catalogIdentityVersion==='string'?{catalogIdentityVersion:value.catalogIdentityVersion}:{}),
   ...(typeof value.preparationNote==='string'?{preparationNote:value.preparationNote}:{}),
   ...(measured===undefined?{}:{measuredQuantity:measured}),
   ...(measurement!==undefined?{packMeasurement:measurement as NonNullable<OrderLineItem['packMeasurement']>}: {})
@@ -231,7 +233,8 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
  const items:ReviewedCheckout['items']=value.items.map((i:unknown)=>{
   if(!record(i)||Array.isArray(i)||Object.keys(i).length!==3+Number(Object.hasOwn(i,'preparationNote'))+Number(Object.hasOwn(i,'measuredQuantity'))||!storeId(i.itemId)||
    typeof i.quantity!=='number'||!Number.isInteger(i.quantity)||i.quantity<1||i.quantity>10000||
-   !record(i.expected)||Array.isArray(i.expected)||Object.keys(i.expected).length!==4||
+   !record(i.expected)||Array.isArray(i.expected)||Object.keys(i.expected).length!==4+Number(Object.hasOwn(i.expected,'catalogIdentityVersion'))||
+   (Object.hasOwn(i.expected,'catalogIdentityVersion')&&(typeof i.expected.catalogIdentityVersion!=='string'||i.expected.catalogIdentityVersion.length!==64||!/^[a-f0-9]{64}$/.test(i.expected.catalogIdentityVersion)))||
    !nonnegativeMinor(i.expected.priceMinor)||typeof i.expected.currency!=='string'||!/^[A-Z]{3}$/.test(i.expected.currency))throw new ServiceError(status);
   let preparationNote:ReviewedCheckout['items'][number]['preparationNote'];
   if(Object.hasOwn(i,'preparationNote')){
@@ -242,7 +245,7 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
   const measured=i.measuredQuantity===undefined?undefined:parseMeasuredQuantity(i.measuredQuantity,status);
   if(measured&&(i.quantity!==1||i.expected.priceMinor!==measured.amountMinor||i.expected.currency!==measured.currency||
    i.expected.unit!==`${measured.requestedBase} ${measured.baseUnit}`))throw new ServiceError(status);
-  return {itemId:i.itemId,quantity:i.quantity,expected:{title:trimmedText(i.expected.title,120,status),unit:trimmedText(i.expected.unit,40,status),priceMinor:i.expected.priceMinor,currency:i.expected.currency},
+  return {itemId:i.itemId,quantity:i.quantity,expected:{title:trimmedText(i.expected.title,120,status),unit:trimmedText(i.expected.unit,40,status),priceMinor:i.expected.priceMinor,currency:i.expected.currency,...(typeof i.expected.catalogIdentityVersion==='string'?{catalogIdentityVersion:i.expected.catalogIdentityVersion}:{})},
    ...(measured===undefined?{}:{measuredQuantity:measured}),...(preparationNote===undefined?{}:{preparationNote})};
  });
  const measured=items.some(i=>i.measuredQuantity!==undefined);

@@ -89236,6 +89236,11 @@
           "pickupBranchIds"
         ],
         "properties": {
+          "catalogIdentityVersion": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Opaque catalogue identity and fixed-pack snapshot. Absent for historical lines without captured identity."
+          },
           "id": {
             "type": "integer",
             "format": "int64",
@@ -89694,6 +89699,11 @@
           "lineTotalMinor"
         ],
         "properties": {
+          "catalogIdentityVersion": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Opaque catalogue identity and fixed-pack snapshot. Absent for historical lines without captured identity."
+          },
           "itemId": {
             "type": "integer",
             "format": "int64",
@@ -90429,6 +90439,11 @@
           "currency"
         ],
         "properties": {
+          "catalogIdentityVersion": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Reviewed catalogue identity and fixed-pack snapshot when available."
+          },
           "title": {
             "type": "string",
             "minLength": 1,

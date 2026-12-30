@@ -548,6 +548,7 @@ def main():
             sql((ROOT / "backend/internal/modules/commerce/testdata/store_policy_snapshot_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/manual_acceptance_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/order_store_identity_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/order_catalog_identity_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/store_inquiries_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/store_conversations_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/store_inquiry_attachments_verify.sql").read_text(), "refund_check")

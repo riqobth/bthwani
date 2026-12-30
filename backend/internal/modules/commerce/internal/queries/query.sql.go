@@ -1151,7 +1151,7 @@ CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
         'itemId', item_id, 'title', title, 'unit', unit, 'unitPriceMinor', unit_price_minor,
         'quantity', quantity, 'lineTotalMinor', line_total_minor
-    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END || CASE WHEN measured_quantity IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('measuredQuantity',measured_quantity) END || CASE WHEN preparation_note IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('preparationNote',preparation_note) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
+    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END || CASE WHEN measured_quantity IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('measuredQuantity',measured_quantity) END || CASE WHEN preparation_note IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('preparationNote',preparation_note) END || CASE WHEN catalog_identity_version IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('catalogIdentityVersion',catalog_identity_version) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
     FROM commerce.customer_order_items
     WHERE provider_subject = o.provider_subject AND order_id = o.id
 ) lines
@@ -1523,7 +1523,7 @@ CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
         'itemId', item_id, 'title', title, 'unit', unit, 'unitPriceMinor', unit_price_minor,
         'quantity', quantity, 'lineTotalMinor', line_total_minor
-    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END || CASE WHEN measured_quantity IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('measuredQuantity',measured_quantity) END || CASE WHEN preparation_note IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('preparationNote',preparation_note) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
+    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END || CASE WHEN measured_quantity IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('measuredQuantity',measured_quantity) END || CASE WHEN preparation_note IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('preparationNote',preparation_note) END || CASE WHEN catalog_identity_version IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('catalogIdentityVersion',catalog_identity_version) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
     FROM commerce.store_order_items
     WHERE provider_subject = o.provider_subject AND order_id = o.id AND store_id = o.store_id
 ) lines

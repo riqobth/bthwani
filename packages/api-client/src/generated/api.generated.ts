@@ -11334,6 +11334,8 @@ export interface components {
         /** @description A published Store offer in its original sale unit. Variable offers retain their measurement basis. */
         DiscoveryOffer: components["schemas"]["PublicCatalogItem"] | components["schemas"]["VariableOffer"];
         PublicCatalogItem: {
+            /** @description Opaque catalogue identity and fixed-pack snapshot. Absent for historical lines without captured identity. */
+            catalogIdentityVersion?: string;
             /** Format: int64 */
             id: number;
             /** Format: int64 */
@@ -11472,6 +11474,8 @@ export interface components {
             storePolicyRevisions?: components["schemas"]["StorePolicyRevisions"];
         };
         OrderLineItem: {
+            /** @description Opaque catalogue identity and fixed-pack snapshot. Absent for historical lines without captured identity. */
+            catalogIdentityVersion?: string;
             /** Format: int64 */
             itemId: number;
             title: string;
@@ -11680,6 +11684,8 @@ export interface components {
         };
         /** @description Supply on every line for reviewed checkout. A changed offer rejects the entire reservation. */
         ExpectedOffer: {
+            /** @description Reviewed catalogue identity and fixed-pack snapshot when available. */
+            catalogIdentityVersion?: string;
             title: string;
             unit: string;
             /** Format: int64 */

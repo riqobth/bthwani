@@ -100,6 +100,9 @@ func matchesOffers(input httpapi.CreateOrderInput, order httpapi.Order) bool {
 		if e.Currency != order.Currency || e.PriceMinor != line.UnitPriceMinor || e.Title != line.Title || e.Unit != line.Unit {
 			return false
 		}
+		if e.CatalogIdentityVersion != nil && (line.CatalogIdentityVersion == nil || *e.CatalogIdentityVersion != *line.CatalogIdentityVersion) {
+			return false
+		}
 		if !reflect.DeepEqual(item.MeasuredQuantity, line.MeasuredQuantity) {
 			return false
 		}

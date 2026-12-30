@@ -13,6 +13,18 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
+func validCatalogIdentityVersion(version string) bool {
+	if len(version) != 64 {
+		return false
+	}
+	for _, c := range version {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
+}
+
 func validCouponCodeSyntax(code string) bool {
 	if len(code) < 3 || len(code) > 32 {
 		return false
@@ -231,7 +243,8 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 			return out, nil, nil, false
 		}
 		e, ok := obj["expected"].(map[string]any)
-		if !ok || len(e) != 4 {
+		_, hasIdentity := e["catalogIdentityVersion"]
+		if !ok || (len(e) != 4 && !(len(e) == 5 && hasIdentity)) {
 			return out, nil, nil, false
 		}
 		title, _ := e["title"].(string)
@@ -242,6 +255,13 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 			return out, nil, nil, false
 		}
 		expected := httpapi.ExpectedOffer{Title: title, Unit: unit, Currency: currency, PriceMinor: price}
+		if raw, present := e["catalogIdentityVersion"]; present {
+			version, valid := raw.(string)
+			if !valid || !validCatalogIdentityVersion(version) {
+				return out, nil, nil, false
+			}
+			expected.CatalogIdentityVersion = &version
+		}
 		itemID, okID := httpapi.ParseStrictInt64(obj["itemId"], 1, 9007199254740991)
 		qty, okQ := httpapi.ParseStrictInt32(obj["quantity"], 1, 10000)
 		if !okID || !okQ {

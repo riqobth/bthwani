@@ -37,7 +37,7 @@ function ReorderReview({order,client,scope,book,busy,pickup,onClose}:Props&{pick
  const [complete,setComplete]=useState(false);
  const [loading,setLoading]=useState(false);
  const [failed,setFailed]=useState(false);
- const [excluded,setExcluded]=useState<Set<number>>(()=>new Set());
+ const [choices,setChoices]=useState<Map<number,boolean>>(()=>new Map());
  const [entered,setEntered]=useState<Map<number,string>>(()=>new Map());
  const [message,setMessage]=useState('');
  const [confirming,setConfirming]=useState(false);
@@ -51,7 +51,7 @@ function ReorderReview({order,client,scope,book,busy,pickup,onClose}:Props&{pick
   if(!active.current)return;
   const n=++generation.current;
   verified.current=false;
-  setLoading(true);setFailed(false);setComplete(false);setOffers([]);
+  setLoading(true);setFailed(false);setComplete(false);setOffers([]);setChoices(new Map());
   try{
    const next=await client.catalogueLookup(snapshot.storeId,snapshot.items.map(line=>line.itemId));
    if(n!==generation.current)return;
@@ -62,7 +62,7 @@ function ReorderReview({order,client,scope,book,busy,pickup,onClose}:Props&{pick
  useEffect(()=>{
   const sub=AppState.addEventListener('change',state=>{
    active.current=state==='active';generation.current++;verified.current=false;
-   setComplete(false);setOffers([]);setLoading(false);setFailed(false);setConfirming(false);
+   setComplete(false);setOffers([]);setChoices(new Map());setLoading(false);setFailed(false);setConfirming(false);
    if(active.current)void load();
   });
   if(active.current)void load();
@@ -71,11 +71,11 @@ function ReorderReview({order,client,scope,book,busy,pickup,onClose}:Props&{pick
  const rows=reorderRows(snapshot,offers);
  const ready=book.drafts.owner===scope;
  const cart=ready?book.drafts.stores[snapshot.storeId]??{}:{};
- const selected=new Set(complete?rows.filter(r=>suggestReorderQuantity(r,cart)>0&&!excluded.has(r.line.itemId)).map(r=>r.line.itemId):[]);
+ const selected=new Set(complete?rows.filter(r=>suggestReorderQuantity(r,cart)>0&&(choices.get(r.line.itemId)??r.state==='available')).map(r=>r.line.itemId):[]);
  const quantities=new Map(rows.filter(r=>r.offer).map(r=>[r.line.itemId,
   entered.get(r.line.itemId)??String(suggestReorderQuantity(r,cart))]));
  const merged=complete&&ready?mergeReorder(cart,rows,selected,quantities):null;
- function toggle(id:number){setExcluded(old=>{const next=new Set(old);if(next.has(id))next.delete(id);else next.add(id);return next});setMessage('')}
+ function toggle(id:number){setChoices(old=>new Map(old).set(id,!selected.has(id)));setMessage('')}
  async function confirm(){
   if(!merged||busy||!active.current||!verified.current||confirmation.current)return;
   confirmation.current=true;
@@ -93,8 +93,10 @@ function ReorderReview({order,client,scope,book,busy,pickup,onClose}:Props&{pick
     setMessage('المتجر لا يستقبل الطلبات حاليًا. بقيت سلتك كما هي.');
     return;
    }
-   if(!sameSharedOffers(offers,fresh.offers,[...selected])){
+   if(!sameSharedOffers(offers,fresh.offers,[...selected])||[...selected].some(id=>
+    offers.find(o=>o.id===id)?.catalogIdentityVersion!==fresh.offers.find(o=>o.id===id)?.catalogIdentityVersion)){
     setOffers(fresh.offers);
+    setChoices(new Map());
     setMessage('تغيرت العروض. راجع التفاصيل الحالية قبل الإضافة.');
     return;
    }
@@ -139,6 +141,7 @@ function ReorderReview({order,client,scope,book,busy,pickup,onClose}:Props&{pick
     {cart[row.line.itemId]?<Body color="muted">في سلتك الحالية {cart[row.line.itemId]?.raw}</Body>:null}
     {row.offer&&suggestReorderQuantity(row,cart)===0?<Body color="warning">لا يمكن إضافة المزيد من هذا الصنف إلى السلة الحالية. راجع الكمية أو تفاصيل الصنف في السلة.</Body>:null}
     {row.state==='changed'?<Body color="warning">تغيرت تفاصيل الصنف. راجع السعر والوحدة قبل الإضافة.</Body>:null}
+    {row.state==='unverified'?<Body color="warning">لا تتوفر هوية الصنف السابقة للتحقق. راجع العرض الحالي واختره إذا كان مناسبًا.</Body>:null}
     {row.state==='unavailable'?<Body color="warning">الصنف غير متاح حاليًا.</Body>:null}
     {row.offer&&row.state!=='unavailable'?<>
      <Field label={'كمية الإضافة · '+row.line.title} aria-label={'كمية الإضافة · '+row.line.title}

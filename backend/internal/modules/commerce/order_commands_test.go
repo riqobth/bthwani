@@ -33,6 +33,27 @@ func TestReviewedOrderRejectsChangedPayableTotal(t *testing.T) {
 	}
 }
 
+func TestReviewedOrderRejectsChangedCatalogueIdentity(t *testing.T) {
+	version := strings.Repeat("a", 64)
+	changed := strings.Repeat("b", 64)
+	input := httpapi.CreateOrderInput{StoreId: 1, ExpectedTotalMinor: 100,
+		Items: []httpapi.OrderItemInput{{ItemId: 2, Quantity: 1, Expected: httpapi.ExpectedOffer{
+			Title: "Item", Unit: "unit", Currency: "USD", PriceMinor: 100, CatalogIdentityVersion: &version}}}}
+	order := httpapi.Order{StoreId: 1, Currency: "USD", TotalMinor: 100,
+		Items: []httpapi.OrderLineItem{{ItemId: 2, Quantity: 1, Title: "Item", Unit: "unit", UnitPriceMinor: 100, CatalogIdentityVersion: &version}}}
+	if !matchesOffers(input, order) {
+		t.Fatal("matching identity rejected")
+	}
+	order.Items[0].CatalogIdentityVersion = &changed
+	if matchesOffers(input, order) {
+		t.Fatal("changed identity accepted")
+	}
+	order.Items[0].CatalogIdentityVersion = nil
+	if matchesOffers(input, order) {
+		t.Fatal("missing identity accepted")
+	}
+}
+
 func TestCouponRequiresReviewedTotal(t *testing.T) {
 	body := `{"requestId":"00000000-0000-4000-8000-000000000001","storeId":1,"couponCode":"SAVE","items":[{"itemId":2,"quantity":2,"expected":{"title":"Item","unit":"unit","currency":"USD","priceMinor":100}}]}`
 	if _, _, _, ok := decodeCreateOrder(strings.NewReader(body)); ok {
