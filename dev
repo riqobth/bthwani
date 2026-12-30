@@ -10,9 +10,10 @@ import tempfile
 import sys
 root=pathlib.Path(__file__).resolve().parent
 tools=pathlib.Path.home()/".local/share/bthwani/toolchain"
+sqlc_version=(root/"backend/sqlc-version").read_text().strip()
 for key, executable in {
  "GO":"go1.27.5/bin/go", "PNPM":"pnpm-native-12.27.0/pnpm",
- "SQLC":"sqlc-1.31.1/sqlc", "OAPI":"oapi-codegen-2.9.0/oapi-codegen", "AIR":"air",
+ "SQLC":f"sqlc-{sqlc_version}/sqlc", "OAPI":"oapi-codegen-2.9.0/oapi-codegen", "AIR":"air",
 }.items():
  os.environ.setdefault("BTHWANI_"+key,str(tools/executable))
 os.environ.setdefault("BTHWANI_TS_OPENAPI",str(root/"packages/api-client/node_modules/.bin/openapi-typescript"))

@@ -3,7 +3,16 @@ import hashlib
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import tempfile
+
+
+def check_sqlc_version(base, executable):
+    """Reject generators that would change the project's committed bindings."""
+    version = (Path(base) / "sqlc-version").read_text().strip()
+    actual = subprocess.check_output([executable, "version"], text=True).strip()
+    if actual != f"v{version}":
+        raise SystemExit(f"sqlc {actual} does not match project version v{version}.")
 
 
 WRITES = re.compile(

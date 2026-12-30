@@ -805,7 +805,7 @@ The following design tools are also in the shared toolchain. Their presence does
 | --- | --- | --- |
 | Astryx | `shared-astryx-80022d1c/skills/astryx` | `~/.local/bin/astryx` → `astryx-cli-0.7.36/` |
 | Hallmark | `shared-hallmark-04977e15/skills/hallmark` | Skill guidance |
-| 21st Labs | `shared-21st-eaa04993/skills/21st*` | `~/.local/bin/21st` → `21st-cli-2.0.10/` |
+| 21st Labs | `shared-21st-889659bd/skills/21st*` | `~/.local/bin/21st` → `21st-cli-2.0.11/` |
 | Hairline | `shared-hairline-034f4bf9/skills/hairline-*` | `hairline-0.5.1/` contains the JavaScript package |
 
 Paths without a prefix in this table are relative to the toolchain root. These tools supplement design research and critique. Apply the design responsibilities and approval boundaries above. Astryx and Hairline do not replace `packages/design-system/`. The 21st publishing skills require explicit authorization for external changes.
@@ -815,6 +815,12 @@ Other shared families include Spec Kit, Graphify, Superpowers, Ponytail, 100x, E
 On the Linux host, the CodeRabbit CLI lives in `toolchain/coderabbit-cli/`, SonarQube CLI in `toolchain/sonarqube-cli/`, and Postman CLI in `toolchain/postman-cli/` under the toolchain root above. The Postman installation has its own npm prefix and lockfile. The existing `~/.local/share/sonarqube-cli` path is a compatibility link to the Sonar installation. The `sonar` and `sonar-scanner` entry points in `~/.local/bin/` are wrappers that load private local configuration. Keep credentials outside the toolchain and repository.
 
 For CodeRabbit updates, use the official installer with `CODERABBIT_INSTALL_DIR` set to the absolute toolchain directory and verify the `coderabbit` and `cr` links afterward. For SonarQube CLI, preserve the supported installation path through the compatibility link and verify it after updates. For Postman, update the pinned package in its isolated npm prefix with lifecycle scripts disabled to avoid modifying agent settings. Verify the version commands and link targets after any update. No scan, cloud upload, login or paid action is implied by installation.
+
+For a fresh temporary Spec Kit workspace shared across agents, use `specify init --here --non-interactive --integration generic --integration-options="--commands-dir .spec-commands"` in an empty directory. The generic integration requires an explicit command directory. Reuse valid working specifications when available. A missing option does not require switching to a host-specific integration.
+
+Project generators retain their qualified versions independently of the latest standalone CLI. In particular, `backend/sqlc-version` owns the sqlc version used by local generation and CI. Update its release checksum in the product workflow and regenerate and verify all bindings when intentionally upgrading it. The shared toolchain may also contain a newer standalone sqlc. Generation rejects a mismatched version before writing outputs.
+
+The locally managed 100x CLI and its skills share `toolchain/100x-engineer-cli/`. The EAS and Firebase CLIs share the isolated npm prefix `toolchain/mobile-cloud-cli/`. Playwright and axe live in `toolchain/browser-tools/` with their pinned package manifest. Browser binaries remain in Playwright's managed browser cache. These installations expose commands through `~/.local/bin/`. Verify the relevant CLI or local synthetic test after updating. Deployment, publishing and account changes still require authorization.
 
 Keep one physical copy per locally owned skill. Resolve links with `readlink -f` and verify the target `SKILL.md` and its resources. Use each host's supported discovery mechanism when it cannot read the shared directory. Some hosts require a new session to discover changes. Verify actual discovery in the affected host before claiming host integration.
 

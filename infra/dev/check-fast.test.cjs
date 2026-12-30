@@ -49,7 +49,7 @@ test("database changes run their local integration and generated binding checks"
   ]) assert.ok(ids([file]).includes("database-integration"), file);
   for (const file of [
     "backend/database/migrations/99999_example.sql",
-    "backend/sqlc.yaml",
+    "backend/sqlc.yaml", "backend/sqlc-version",
     "backend/internal/modules/finance/internal/queries/query.sql",
     "tools/generate-sqlc.py",
   ]) assert.ok(ids([file]).includes("sqlc-bindings"), file);
