@@ -72,8 +72,8 @@ func (q *Queries) CaptainTransitionRide(ctx context.Context, arg CaptainTransiti
 }
 
 const changeCustomerRideTracking = `-- name: ChangeCustomerRideTracking :one
-SELECT mobility.change_ride_tracking($1::uuid,$2::bigint,$3::bigint,
- $4::text,$5::bigint,$6::text,$7::text)::jsonb
+SELECT mobility.change_ride_tracking_route($1::uuid,$2::bigint,$3::bigint,
+ $4::text,$5::bigint,$6::text,$7::text,$8::text)::jsonb
 `
 
 type ChangeCustomerRideTrackingParams struct {
@@ -84,6 +84,7 @@ type ChangeCustomerRideTrackingParams struct {
 	ReviewedRevision pgtype.Int8
 	Pickup           pgtype.Text
 	Dropoff          pgtype.Text
+	Intermediate     pgtype.Text
 }
 
 func (q *Queries) ChangeCustomerRideTracking(ctx context.Context, arg ChangeCustomerRideTrackingParams) ([]byte, error) {
@@ -95,6 +96,7 @@ func (q *Queries) ChangeCustomerRideTracking(ctx context.Context, arg ChangeCust
 		arg.ReviewedRevision,
 		arg.Pickup,
 		arg.Dropoff,
+		arg.Intermediate,
 	)
 	var column_1 []byte
 	err := row.Scan(&column_1)
@@ -119,21 +121,25 @@ func (q *Queries) CustomerRideHistory(ctx context.Context, arg CustomerRideHisto
 }
 
 const estimateRideFare = `-- name: EstimateRideFare :one
-SELECT mobility.estimate_ride_fare(
+SELECT mobility.estimate_ride_fare_route(
     $1::double precision,
     $2::double precision,
     $3::double precision,
     $4::double precision,
-    $5::text
+    $5::double precision,
+    $6::double precision,
+    $7::text
 )::jsonb AS result
 `
 
 type EstimateRideFareParams struct {
-	PickupLat    float64
-	PickupLng    float64
-	DropoffLat   float64
-	DropoffLng   float64
-	VehicleClass string
+	PickupLat       float64
+	PickupLng       float64
+	DropoffLat      float64
+	DropoffLng      float64
+	IntermediateLat pgtype.Float8
+	IntermediateLng pgtype.Float8
+	VehicleClass    string
 }
 
 func (q *Queries) EstimateRideFare(ctx context.Context, arg EstimateRideFareParams) ([]byte, error) {
@@ -142,6 +148,8 @@ func (q *Queries) EstimateRideFare(ctx context.Context, arg EstimateRideFarePara
 		arg.PickupLng,
 		arg.DropoffLat,
 		arg.DropoffLng,
+		arg.IntermediateLat,
+		arg.IntermediateLng,
 		arg.VehicleClass,
 	)
 	var result []byte
@@ -278,24 +286,34 @@ SELECT mobility.request_ride(
     $10::double precision,
     $11::text,
     $12::double precision,
-    $13::double precision
+    $13::double precision,
+    $14::bigint,
+    $15::text,
+    $16::text,
+    $17::double precision,
+    $18::double precision
 )::jsonb AS ride
 `
 
 type RequestRideParams struct {
-	Subject           pgtype.UUID
-	PickupAreaID      int64
-	PickupAddress     string
-	DropoffAreaID     int64
-	DropoffAddress    string
-	VehicleClass      string
-	RequestID         pgtype.UUID
-	PickupAccessNote  pgtype.Text
-	PickupLatitude    pgtype.Float8
-	PickupLongitude   pgtype.Float8
-	DropoffAccessNote pgtype.Text
-	DropoffLatitude   pgtype.Float8
-	DropoffLongitude  pgtype.Float8
+	Subject                pgtype.UUID
+	PickupAreaID           int64
+	PickupAddress          string
+	DropoffAreaID          int64
+	DropoffAddress         string
+	VehicleClass           string
+	RequestID              pgtype.UUID
+	PickupAccessNote       pgtype.Text
+	PickupLatitude         pgtype.Float8
+	PickupLongitude        pgtype.Float8
+	DropoffAccessNote      pgtype.Text
+	DropoffLatitude        pgtype.Float8
+	DropoffLongitude       pgtype.Float8
+	IntermediateAreaID     pgtype.Int8
+	IntermediateAddress    pgtype.Text
+	IntermediateAccessNote pgtype.Text
+	IntermediateLatitude   pgtype.Float8
+	IntermediateLongitude  pgtype.Float8
 }
 
 func (q *Queries) RequestRide(ctx context.Context, arg RequestRideParams) ([]byte, error) {
@@ -313,6 +331,11 @@ func (q *Queries) RequestRide(ctx context.Context, arg RequestRideParams) ([]byt
 		arg.DropoffAccessNote,
 		arg.DropoffLatitude,
 		arg.DropoffLongitude,
+		arg.IntermediateAreaID,
+		arg.IntermediateAddress,
+		arg.IntermediateAccessNote,
+		arg.IntermediateLatitude,
+		arg.IntermediateLongitude,
 	)
 	var ride []byte
 	err := row.Scan(&ride)

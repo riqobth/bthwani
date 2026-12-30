@@ -9,7 +9,8 @@ SET LOCAL session_replication_role=origin;
 SELECT set_config('bthwani.tracking_ride',id::text,true),
  set_config('bthwani.tracking_revision',revision::text,true),
  set_config('bthwani.tracking_pickup',pickup_address,true),
- set_config('bthwani.tracking_dropoff',dropoff_address,true)
+ set_config('bthwani.tracking_dropoff',dropoff_address,true),
+ set_config('bthwani.tracking_intermediate',intermediate_address,true)
  FROM mobility.rides WHERE request_id='00000000-0000-4000-8000-000000916003';
 SET LOCAL ROLE scope_runtime;
 DO $test$
@@ -20,36 +21,37 @@ DECLARE
  rev bigint:=current_setting('bthwani.tracking_revision')::bigint;
  pickup text:=current_setting('bthwani.tracking_pickup');
  dropoff text:=current_setting('bthwani.tracking_dropoff');
+ intermediate text:=current_setting('bthwani.tracking_intermediate',true);
  h1 text:=repeat('a',64);h2 text:=repeat('b',64);h3 text:=repeat('c',64);
  result jsonb; public jsonb;
 BEGIN
  IF mobility.read_ride_tracking(other,ride)<>'404'::jsonb OR
-  mobility.change_ride_tracking(other,ride,0,h1,rev,pickup,dropoff)<>'404'::jsonb OR
+  mobility.change_ride_tracking_route(other,ride,0,h1,rev,pickup,dropoff,intermediate)<>'404'::jsonb OR
   mobility.read_ride_tracking(owner,ride)->>'version'<>'0' OR
-  mobility.change_ride_tracking(owner,ride,0,h1,rev+1,pickup,dropoff)<>'409'::jsonb OR
-  mobility.change_ride_tracking(owner,ride,0,h1,rev,'Changed',dropoff)<>'409'::jsonb
+  mobility.change_ride_tracking_route(owner,ride,0,h1,rev+1,pickup,dropoff,intermediate)<>'409'::jsonb OR
+  mobility.change_ride_tracking_route(owner,ride,0,h1,rev,'Changed',dropoff,intermediate)<>'409'::jsonb
  THEN RAISE EXCEPTION 'Tracking consent or ownership bypass'; END IF;
- result:=mobility.change_ride_tracking(owner,ride,0,h1,rev,pickup,dropoff);
+ result:=mobility.change_ride_tracking_route(owner,ride,0,h1,rev,pickup,dropoff,intermediate);
  IF result->>'active'<>'true' OR result->>'version'<>'1' OR
-  mobility.change_ride_tracking(owner,ride,0,h1,rev,pickup,dropoff)<>result OR
-  mobility.change_ride_tracking(owner,ride,0,h2,rev,pickup,dropoff)<>'409'::jsonb
+  mobility.change_ride_tracking_route(owner,ride,0,h1,rev,pickup,dropoff,intermediate)<>result OR
+  mobility.change_ride_tracking_route(owner,ride,0,h2,rev,pickup,dropoff,intermediate)<>'409'::jsonb
  THEN RAISE EXCEPTION 'Tracking replay or conflict failed'; END IF;
  public:=mobility.public_ride_tracking(h1);
  IF public->>'status'<>'in_progress' OR public->>'pickupAddress'<>pickup OR
-  public->>'dropoffAddress'<>dropoff OR (SELECT count(*) FROM jsonb_object_keys(public))<>4 OR
+  public->>'dropoffAddress'<>dropoff OR public->>'intermediateAddress' IS DISTINCT FROM current_setting('bthwani.tracking_intermediate') OR (SELECT count(*) FROM jsonb_object_keys(public))<>5 OR
   mobility.public_ride_tracking(h2)<>'404'::jsonb
  THEN RAISE EXCEPTION 'Invalid public tracking projection'; END IF;
- result:=mobility.change_ride_tracking(owner,ride,1,h2,rev,pickup,dropoff);
+ result:=mobility.change_ride_tracking_route(owner,ride,1,h2,rev,pickup,dropoff,intermediate);
  IF result->>'version'<>'2' OR mobility.public_ride_tracking(h1)<>'404'::jsonb OR
   mobility.public_ride_tracking(h2)->>'status'<>'in_progress'
  THEN RAISE EXCEPTION 'Rotation did not invalidate the old token'; END IF;
- result:=mobility.change_ride_tracking(owner,ride,2,NULL,NULL,NULL,NULL);
+ result:=mobility.change_ride_tracking_route(owner,ride,2,NULL,NULL,NULL,NULL,NULL);
  IF result->>'active'<>'false' OR result->>'version'<>'3' OR
-  mobility.change_ride_tracking(owner,ride,2,NULL,NULL,NULL,NULL)<>result OR
+  mobility.change_ride_tracking_route(owner,ride,2,NULL,NULL,NULL,NULL,NULL)<>result OR
   mobility.public_ride_tracking(h2)<>'404'::jsonb OR
-  mobility.change_ride_tracking(owner,ride,3,h1,rev,pickup,dropoff)<>'409'::jsonb
+  mobility.change_ride_tracking_route(owner,ride,3,h1,rev,pickup,dropoff,intermediate)<>'409'::jsonb
  THEN RAISE EXCEPTION 'Revocation or retired-token protection failed'; END IF;
- result:=mobility.change_ride_tracking(owner,ride,3,h3,rev,pickup,dropoff);
+ result:=mobility.change_ride_tracking_route(owner,ride,3,h3,rev,pickup,dropoff,intermediate);
  IF result->>'active'<>'true' THEN RAISE EXCEPTION 'Replacement failed'; END IF;
 END;
 $test$;
@@ -65,9 +67,26 @@ END;
 $expired$;
 RESET ROLE;
 UPDATE mobility.ride_tracking_links SET expires_at=clock_timestamp()+interval '1 hour';
-UPDATE mobility.rides SET pickup_address='Changed',revision=revision+1
+DO $immutable$
+BEGIN
+ BEGIN
+  UPDATE mobility.rides SET pickup_address='Changed',revision=revision+1
+   WHERE id=current_setting('bthwani.tracking_ride')::bigint;
+  RAISE EXCEPTION 'Submitted pickup changed';
+ EXCEPTION WHEN serialization_failure THEN NULL;
+ END;
+ BEGIN
+  UPDATE mobility.rides SET intermediate_address='Changed stop',revision=revision+1
+   WHERE id=current_setting('bthwani.tracking_ride')::bigint;
+  RAISE EXCEPTION 'Submitted stop changed';
+ EXCEPTION WHEN serialization_failure THEN NULL;
+ END;
+END;
+$immutable$;
+-- Ending and reopening the synthetic ride cannot restore the old link.
+UPDATE mobility.rides SET status='cancelled',revision=revision+1
  WHERE id=current_setting('bthwani.tracking_ride')::bigint;
-UPDATE mobility.rides SET pickup_address=current_setting('bthwani.tracking_pickup'),revision=revision+1
+UPDATE mobility.rides SET status='in_progress',revision=revision+1
  WHERE id=current_setting('bthwani.tracking_ride')::bigint;
 SET LOCAL ROLE scope_runtime;
 DO $changed$
@@ -87,8 +106,8 @@ DECLARE
  version bigint:= (mobility.read_ride_tracking(owner,ride)->>'version')::bigint;
  result jsonb;
 BEGIN
- result:=mobility.change_ride_tracking(owner,ride,version,repeat('d',64),rev,
-  current_setting('bthwani.tracking_pickup'),current_setting('bthwani.tracking_dropoff'));
+ result:=mobility.change_ride_tracking_route(owner,ride,version,repeat('d',64),rev,
+  current_setting('bthwani.tracking_pickup'),current_setting('bthwani.tracking_dropoff'),current_setting('bthwani.tracking_intermediate',true));
  IF result->>'active'<>'true' OR mobility.public_ride_tracking(repeat('d',64))->>'status'<>'in_progress'
  THEN RAISE EXCEPTION 'Fresh link was not active before ending the ride'; END IF;
 END;
@@ -105,9 +124,9 @@ DECLARE
  version bigint:=(mobility.read_ride_tracking(owner,ride)->>'version')::bigint;
 BEGIN
  IF mobility.public_ride_tracking(repeat('d',64))<>'404'::jsonb OR
-  mobility.change_ride_tracking(owner,ride,version,repeat('e',64),
+  mobility.change_ride_tracking_route(owner,ride,version,repeat('e',64),
   current_setting('bthwani.ended_revision')::bigint,current_setting('bthwani.tracking_pickup'),
-  current_setting('bthwani.tracking_dropoff'))<>'409'::jsonb
+  current_setting('bthwani.tracking_dropoff'),current_setting('bthwani.tracking_intermediate',true))<>'409'::jsonb
  THEN RAISE EXCEPTION 'Ended ride accepted a link'; END IF;
 END;
 $ended$;

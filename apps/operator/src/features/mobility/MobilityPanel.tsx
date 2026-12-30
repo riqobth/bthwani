@@ -138,6 +138,14 @@ export function MobilityPanel({ active, client, session, onUnauthorized, onForbi
           {row.pickupLatitude != null && row.pickupLongitude != null ? (
             <Typography.Text type="secondary" style={{ fontSize: 11 }}>{`دبوس الانطلاق: ${row.pickupLatitude.toFixed(5)}, ${row.pickupLongitude.toFixed(5)}`}</Typography.Text>
           ) : null}
+          {row.intermediateStop ? (
+            <>
+              <Typography.Text type="secondary">{`الوقفة الوسيطة: ${row.intermediateStop.address}`}</Typography.Text>
+              {row.intermediateStop.accessNote ? (
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>{`تفاصيل الوقفة: ${row.intermediateStop.accessNote}`}</Typography.Text>
+              ) : null}
+            </>
+          ) : null}
           <Typography.Text type="secondary">{`إلى: ${row.dropoffAddress}`}</Typography.Text>
           {row.dropoffAccessNote ? (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>{`تفاصيل الوصول: ${row.dropoffAccessNote}`}</Typography.Text>
@@ -147,6 +155,7 @@ export function MobilityPanel({ active, client, session, onUnauthorized, onForbi
           ) : null}
           <RouteMapPreview points={[
             { latitude: row.pickupLatitude, longitude: row.pickupLongitude, label: 'الاستلام' },
+            ...(row.intermediateStop ? [{ latitude: row.intermediateStop.latitude, longitude: row.intermediateStop.longitude, label: 'الوقفة' }] : []),
             { latitude: row.dropoffLatitude, longitude: row.dropoffLongitude, label: 'الوصول' },
           ]} />
         </Space>

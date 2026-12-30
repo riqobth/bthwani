@@ -51,7 +51,9 @@ export function RideHistoryRow({
         </Row>
       </Row>
       <AssignedVehicleLabel vehicle={ride.assignedVehicle} />
-      <Body size="caption" color="muted">{`من: ${ride.pickupAddress} · إلى: ${ride.dropoffAddress}`}</Body>
+      <Body size="caption" color="muted">{`من: ${ride.pickupAddress}`}</Body>
+      {ride.intermediateStop ? <Body size="caption" color="muted">{`وقفة وسيطة: ${ride.intermediateStop.address}`}</Body> : null}
+      <Body size="caption" color="muted">{`إلى: ${ride.dropoffAddress}`}</Body>
       {ride.pickupAccessNote ? <Body size="caption" color="muted">{`تفاصيل الانطلاق: ${ride.pickupAccessNote}`}</Body> : null}
       {ride.pickupLatitude != null && ride.pickupLongitude != null ? (
         <Body size="caption" color="muted">{`إحداثيات الانطلاق: ${ride.pickupLatitude.toFixed(5)}, ${ride.pickupLongitude.toFixed(5)}`}</Body>

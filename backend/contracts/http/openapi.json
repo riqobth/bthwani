@@ -72187,6 +72187,20 @@
                       "comfort",
                       "motorcycle"
                     ]
+                  },
+                  "intermediateLatitude": {
+                    "type": "number",
+                    "format": "double",
+                    "nullable": true,
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "intermediateLongitude": {
+                    "type": "number",
+                    "format": "double",
+                    "nullable": true,
+                    "minimum": -180,
+                    "maximum": 180
                   }
                 }
               }
@@ -91929,6 +91943,11 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 240
+              },
+              "intermediateAddress": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 240
               }
             }
           },
@@ -91963,7 +91982,8 @@
           "status",
           "pickupAddress",
           "dropoffAddress",
-          "expiresAt"
+          "expiresAt",
+          "intermediateAddress"
         ],
         "properties": {
           "status": {
@@ -91987,6 +92007,11 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "intermediateAddress": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 240
           }
         }
       },
@@ -104045,6 +104070,10 @@
           },
           "assignedVehicle": {
             "$ref": "#/components/schemas/AssignedVehicle"
+          },
+          "intermediateStop": {
+            "$ref": "#/components/schemas/RideIntermediateStop",
+            "nullable": true
           }
         }
       },
@@ -104126,6 +104155,9 @@
             "nullable": true,
             "minimum": -180,
             "maximum": 180
+          },
+          "intermediateStop": {
+            "$ref": "#/components/schemas/RideIntermediateStop"
           }
         }
       },
@@ -111194,6 +111226,10 @@
           },
           "assignedVehicle": {
             "$ref": "#/components/schemas/AssignedVehicle"
+          },
+          "intermediateStop": {
+            "$ref": "#/components/schemas/RideIntermediateStop",
+            "nullable": true
           }
         }
       },
@@ -126425,6 +126461,49 @@
             "maxLength": 1000
           }
         }
+      },
+      "RideIntermediateStop": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "areaId",
+          "address",
+          "latitude",
+          "longitude"
+        ],
+        "properties": {
+          "areaId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "accessNote": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 160
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "minimum": -180,
+            "maximum": 180
+          }
+        },
+        "description": "One intermediate stop. A ride with a stop requires coordinates for all three route points to calculate the full-route fare."
       }
     },
     "securitySchemes": {

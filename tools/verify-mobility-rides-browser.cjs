@@ -38,9 +38,9 @@ async function login(browser, role) {
   page.on('console', (msg) => {
     if (msg.type() === 'error') consoleErrors.push(msg.text());
   });
-  page.on('response', (response) => {
+  page.on('response', async (response) => {
     const status = response.status();
-    if (status >= 400) httpErrors.push(`${status} ${response.request().method()} ${response.url()}`);
+    if (status >= 400) { const detail = response.request().method() === 'POST' && new URL(response.url()).pathname === '/rides/fare-estimate' ? ` body=${response.request().postData()} response=${await response.text().catch(() => '')}` : ''; httpErrors.push(`${status} ${response.request().method()} ${response.url()}${detail}`); }
   });
   return { context, origin, page, consoleErrors, httpErrors };
 }
@@ -88,11 +88,64 @@ async function checkRole(browser, role, navigateAndWait) {
   const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox', '--no-proxy-server'] });
   try {
     const results = [
-      await checkRole(browser, 'customer', async ({ origin, page }) => {
+      await checkRole(browser, 'customer', async ({ origin, page, consoleErrors }) => {
         await page.goto(`${origin}/?account=1`, { waitUntil: 'domcontentloaded' });
         await page.getByRole('button', { name: 'نقل الركاب' }).click({ timeout: 30000 });
         await page.getByText('العودة إلى إدارة الحساب').waitFor({ timeout: 30000 });
         await page.getByText('نقل الركاب').first().waitFor({ timeout: 30000 });
+        const panel = page.getByTestId('customer-rides-panel');
+        const addStop = panel.getByRole('button', { name: 'إضافة وقفة وسيطة واحدة (اختياري)' });
+        await addStop.click();
+        const stopAddress = panel.getByRole('textbox', { name: 'عنوان الوقفة الوسيطة' });
+        await stopAddress.waitFor({ timeout: 10000 });
+        await stopAddress.fill('Browser verification stop');
+        await panel.getByRole('textbox', { name: 'عنوان الانطلاق' }).fill('Browser verification pickup');
+        await panel.getByRole('textbox', { name: 'عنوان الوصول' }).fill('Browser verification destination');
+        await panel.getByRole('textbox', { name: 'خط عرض الانطلاق (اختياري)' }).fill('15.3694');
+        await panel.getByRole('textbox', { name: 'خط طول الانطلاق (اختياري)' }).fill('44.1910');
+        await panel.getByRole('textbox', { name: 'خط عرض الوصول (اختياري)' }).fill('15.3994');
+        await panel.getByRole('textbox', { name: 'خط طول الوصول (اختياري)' }).fill('44.1910');
+        await panel.getByRole('textbox', { name: 'خط عرض الوقفة (اختياري)' }).fill('15.3844');
+        await panel.getByRole('textbox', { name: 'خط طول الوقفة (اختياري)' }).fill('44.2050');
+        const estimateRequest = page.waitForRequest(request => new URL(request.url()).pathname === '/rides/fare-estimate' && request.method() === 'POST', { timeout: 15000 });
+        await panel.getByRole('button', { name: 'عرض تقدير الأجرة' }).click();
+        const request = await estimateRequest;
+        const body = request.postDataJSON();
+        assert.equal(body.intermediateLatitude, 15.3844, 'estimate includes stop latitude');
+        assert.equal(body.intermediateLongitude, 44.205, 'estimate includes stop longitude');
+        await panel.getByText(/المسافة/).waitFor({ timeout: 15000 });
+        await stopAddress.fill('Browser verification edited stop');
+        await panel.getByText(/المسافة/).waitFor({ state: 'hidden', timeout: 5000 });
+        await panel.getByRole('textbox', { name: 'خط عرض الوقفة (اختياري)' }).fill('15.3844');
+        await panel.getByRole('textbox', { name: 'خط طول الوقفة (اختياري)' }).fill('44.2050');
+        await panel.getByRole('button', { name: 'عرض تقدير الأجرة' }).click();
+        await panel.getByText(/المسافة/).waitFor({ timeout: 15000 });
+        let receipt;
+        await page.route('**/mobility/rides', async route => {
+          if (route.request().method() !== 'POST') return route.continue();
+          const submitted = route.request().postDataJSON();
+          assert.equal(submitted.intermediateStop.address, 'Browser verification edited stop');
+          const response = await route.fetch();
+          assert.equal(response.status(), 201, 'ride submission must succeed before dropping response');
+          receipt = await response.json();
+          await route.abort('failed');
+        });
+        await panel.getByRole('button', { name: 'طلب الرحلة', exact: true }).click();
+        await panel.getByText('لم يتأكد إرسال الطلب. راجع سجل الرحلات قبل إعادة المحاولة.').waitFor({ timeout: 15000 });
+        assert.ok(receipt?.id, 'server committed the ride before the response was lost');
+        await page.unroute('**/mobility/rides');
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await page.getByText(`تم تأكيد طلب الرحلة #${receipt.id}.`).waitFor({ timeout: 30000 });
+        await page.getByTestId(`customer-ride-${receipt.id}`).getByText(/Browser verification edited stop/).waitFor();
+        assert.equal(receipt.intermediateStop.address, 'Browser verification edited stop');
+        const recovered = page.getByTestId(`customer-ride-${receipt.id}`);
+        await recovered.getByRole('button', { name: 'إلغاء الرحلة', exact: true }).click();
+        await recovered.getByRole('button', { name: 'تأكيد إلغاء الرحلة' }).click();
+        await recovered.getByText('ملغاة', { exact: true }).waitFor({ timeout: 15000 });
+        // Chromium reports the deliberately aborted POST as a console error.
+        const expectedAbort = consoleErrors.findIndex(message => message.includes('net::ERR_FAILED'));
+        if (expectedAbort !== -1) consoleErrors.splice(expectedAbort, 1);
+
       }),
       await checkRole(browser, 'captain', async ({ origin, page }) => {
         await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });

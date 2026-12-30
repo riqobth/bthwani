@@ -11014,6 +11014,7 @@ export interface components {
             rideRevision: number;
             pickupAddress: string;
             dropoffAddress: string;
+            intermediateAddress?: string | null;
         } | {
             /** @enum {string} */
             action: "revoke";
@@ -11027,6 +11028,7 @@ export interface components {
             dropoffAddress: string;
             /** Format: date-time */
             expiresAt: string;
+            intermediateAddress: string | null;
         };
         DeliveryTrackingState: {
             /** Format: int64 */
@@ -14150,6 +14152,7 @@ export interface components {
             fareApproved?: boolean;
             rating?: number | null;
             assignedVehicle?: components["schemas"]["AssignedVehicle"];
+            intermediateStop?: components["schemas"]["RideIntermediateStop"];
         };
         RequestRideInput: {
             /** Format: uuid */
@@ -14171,6 +14174,7 @@ export interface components {
             dropoffLatitude?: number | null;
             /** Format: double */
             dropoffLongitude?: number | null;
+            intermediateStop?: components["schemas"]["RideIntermediateStop"];
         };
         CancelRideInput: {
             /** Format: int64 */
@@ -16015,6 +16019,7 @@ export interface components {
             /** Format: int64 */
             identityRevision?: number;
             assignedVehicle?: components["schemas"]["AssignedVehicle"];
+            intermediateStop?: components["schemas"]["RideIntermediateStop"];
         };
         CaptainAssignedParcel: {
             /** Format: int64 */
@@ -19876,6 +19881,17 @@ export interface components {
             requestId: string;
             subject: string;
             body: string;
+        };
+        /** @description One intermediate stop. A ride with a stop requires coordinates for all three route points to calculate the full-route fare. */
+        RideIntermediateStop: {
+            /** Format: int64 */
+            areaId: number;
+            address: string;
+            accessNote?: string | null;
+            /** Format: double */
+            latitude: number | null;
+            /** Format: double */
+            longitude: number | null;
         };
     };
     responses: never;
@@ -65195,6 +65211,10 @@ export interface operations {
                     dropoffLongitude: number;
                     /** @enum {string} */
                     vehicleClass?: "economy" | "comfort" | "motorcycle";
+                    /** Format: double */
+                    intermediateLatitude?: number | null;
+                    /** Format: double */
+                    intermediateLongitude?: number | null;
                 };
             };
         };

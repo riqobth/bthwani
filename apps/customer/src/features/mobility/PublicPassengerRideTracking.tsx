@@ -21,6 +21,7 @@ export function PublicPassengerRideTrackingPage(){
   <PageTitle>رحلة الركاب المشتركة</PageTitle>
   {result?<><Body emphasis="strong">{labels[result.status]}</Body>
    <Body>الانطلاق المخطط · {result.pickupAddress}</Body>
+   {result.intermediateAddress ? <Body>الوقفة الوسيطة · {result.intermediateAddress}</Body> : null}
    <Body>الوجهة المخططة · {result.dropoffAddress}</Body>
    <Body color="muted">الرابط صالح حتى {formatDate(result.expiresAt)}</Body></>:
    <Body role="status">{status==='loading'?'جارٍ تحميل حالة الرحلة…':status==='invalid'?'الرابط غير صالح أو انتهت صلاحيته أو أُلغي. اطلب رابطًا جديدًا من صاحب الرحلة.':'تعذّر تحديث حالة الرحلة. أعد المحاولة.'}</Body>}

@@ -1,4 +1,4 @@
-import { validAccessAndPins } from '../geography/access-location-validation';
+import { validAccessAndPins, validCoordPair } from '../geography/access-location-validation';
 import { rideFareEstimateOperations } from './fare-estimate';
 import {passengerTrackingOperations} from './passenger-tracking';
 import {rideOfferOperations,parseRideFareOffer} from './ride-offers';
@@ -8,7 +8,7 @@ import type { ClientContext } from "../../client-context";
 import type {CancelRideInput,CaptainRide,CaptainRideOffer,RequestRideInput,Ride,TransitionCaptainRideInput} from './contracts';
 import type {Session} from '../identity/contracts';
 import { ServiceError } from "../../service-error";
-import { isNonNilUuid, storeId, validOptionalPrice } from "../../validation/primitives";
+import { isNonNilUuid, storeId, validOptionalPrice, record, validDraftText } from "../../validation/primitives";
 
 const classes = new Set(["economy", "comfort", "motorcycle"]);
 const statuses = new Set([
@@ -20,6 +20,14 @@ const statuses = new Set([
   "cancelled",
 ]);
 const actions = new Set(["arrive", "start", "complete"]);
+function validIntermediateStop(value: unknown): boolean {
+  if (value == null) return true;
+  if (!record(value) || Array.isArray(value) || Object.keys(value).some(key => !['areaId','address','accessNote','latitude','longitude'].includes(key)) ||
+    !storeId(value.areaId) || typeof value.address !== 'string' || !value.address.trim() || value.address !== value.address.trim() ||
+    Array.from(value.address).length > 240 || !validDraftText(value.address) ||
+    (value.accessNote != null && (typeof value.accessNote !== 'string' || value.accessNote !== value.accessNote.trim() || !value.accessNote || Array.from(value.accessNote).length > 160 || !validDraftText(value.accessNote)))) return false;
+  return value.latitude != null && value.longitude != null && validCoordPair(value.latitude, value.longitude);
+}
 function parseCaptainRide(value: unknown): CaptainRide {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new ServiceError(503);
   const r = value as Record<string, unknown>;
@@ -63,7 +71,8 @@ function parseRide(value: unknown): Ride {
     (r.fareApproved !== undefined && typeof r.fareApproved !== "boolean") ||
     (r.fareApproved === true && (r.fareMinor == null || !r.fareCurrency)) ||
     (r.rating != null && (!Number.isInteger(r.rating) || (r.rating as number) < 1 || (r.rating as number) > 5 || r.status !== "completed")) ||
-    !validAccessAndPins(r) ||
+    !validIntermediateStop(r.intermediateStop) ||
+    !validAccessAndPins(r, r.intermediateStop != null) ||
     typeof r.createdAt !== "string" ||
     typeof r.updatedAt !== "string"
   ) {
@@ -92,7 +101,8 @@ export function mobilityOperations(context: ClientContext) {
     requestRide: (s: Session, body: RequestRideInput) =>
       bounded(async (signal): Promise<Ride> => {
         if (!storeId(body.pickupAreaId) || !storeId(body.dropoffAreaId) || !classes.has(body.vehicleClass) ||
-          !validAccessAndPins(body as unknown as Record<string, unknown>) ||
+          !validIntermediateStop(body.intermediateStop) ||
+          !validAccessAndPins(body as unknown as Record<string, unknown>, body.intermediateStop != null) ||
           !isNonNilUuid(body.requestId)) {
           throw new ServiceError(400);
         }

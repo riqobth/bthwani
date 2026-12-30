@@ -12,7 +12,12 @@ SELECT mobility.request_ride(
     sqlc.narg(pickup_longitude)::double precision,
     sqlc.narg(dropoff_access_note)::text,
     sqlc.narg(dropoff_latitude)::double precision,
-    sqlc.narg(dropoff_longitude)::double precision
+    sqlc.narg(dropoff_longitude)::double precision,
+    sqlc.narg(intermediate_area_id)::bigint,
+    sqlc.narg(intermediate_address)::text,
+    sqlc.narg(intermediate_access_note)::text,
+    sqlc.narg(intermediate_latitude)::double precision,
+    sqlc.narg(intermediate_longitude)::double precision
 )::jsonb AS ride;
 
 -- name: ListCustomerRides :one
@@ -50,11 +55,13 @@ SELECT mobility.rate_customer_ride(sqlc.arg(subject)::uuid,sqlc.arg(target_id)::
  sqlc.arg(score)::bigint)::jsonb AS ride;
 
 -- name: EstimateRideFare :one
-SELECT mobility.estimate_ride_fare(
+SELECT mobility.estimate_ride_fare_route(
     sqlc.arg(pickup_lat)::double precision,
     sqlc.arg(pickup_lng)::double precision,
     sqlc.arg(dropoff_lat)::double precision,
     sqlc.arg(dropoff_lng)::double precision,
+    sqlc.narg(intermediate_lat)::double precision,
+    sqlc.narg(intermediate_lng)::double precision,
     sqlc.arg(vehicle_class)::text
 )::jsonb AS result;
 
@@ -77,8 +84,8 @@ SELECT mobility.submit_ride_offer(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigi
 SELECT mobility.read_ride_tracking(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb;
 
 -- name: ChangeCustomerRideTracking :one
-SELECT mobility.change_ride_tracking(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(expected)::bigint,
- sqlc.narg(hash)::text,sqlc.narg(reviewed_revision)::bigint,sqlc.narg(pickup)::text,sqlc.narg(dropoff)::text)::jsonb;
+SELECT mobility.change_ride_tracking_route(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(expected)::bigint,
+ sqlc.narg(hash)::text,sqlc.narg(reviewed_revision)::bigint,sqlc.narg(pickup)::text,sqlc.narg(dropoff)::text,sqlc.narg(intermediate)::text)::jsonb;
 
 -- name: ReadPublicRideTracking :one
 SELECT mobility.public_ride_tracking(sqlc.arg(hash)::text)::jsonb;

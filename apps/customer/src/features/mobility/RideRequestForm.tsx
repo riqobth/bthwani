@@ -39,6 +39,14 @@ type Props = {
   };
   pickup: TransportLocation;
   dropoff: TransportLocation;
+  intermediate: TransportLocation;
+  intermediateEnabled: boolean;
+  onToggleIntermediate: () => void;
+  onChangeIntermediateArea: (areaId: number) => void;
+  onChangeIntermediateLocation: (address: string) => void;
+  onSetIntermediateAccessNote: (note: string) => void;
+  onSetIntermediatePin: (lat: string, lng: string) => void;
+  onSelectIntermediateAddress: (item: CustomerAddress) => void;
   canSubmitLocations: boolean;
   onReload: () => void;
   onSelectAddress: (side: 'pickup' | 'dropoff', item: CustomerAddress) => void;
@@ -73,6 +81,14 @@ export function RideRequestForm({
   savedAddresses,
   pickup,
   dropoff,
+  intermediate,
+  intermediateEnabled,
+  onToggleIntermediate,
+  onChangeIntermediateArea,
+  onChangeIntermediateLocation,
+  onSetIntermediateAccessNote,
+  onSetIntermediatePin,
+  onSelectIntermediateAddress,
   canSubmitLocations,
   onReload,
   onSelectAddress,
@@ -160,6 +176,40 @@ export function RideRequestForm({
         longitude={pickup.longitude}
         onSelect={(lat, lng) => onSetPin('pickup', lat, lng)}
       />
+      <Button variant="secondary" compact disabled={locked} onPress={onToggleIntermediate}>
+        {intermediateEnabled ? 'إزالة الوقفة الوسيطة' : 'إضافة وقفة وسيطة واحدة (اختياري)'}
+      </Button>
+      {intermediateEnabled ? (
+        <Stack gap="xs">
+          <Body emphasis="strong">الوقفة الوسيطة</Body>
+          <ServiceAddressChoices
+            addresses={savedAddresses.addresses}
+            areas={areas}
+            label="استخدام عنوان محفوظ للوقفة"
+            areaId={intermediate.areaId}
+            address={intermediate.address}
+            latitude={intermediate.latitude}
+            longitude={intermediate.longitude}
+            disabled={locked}
+            onSelect={onSelectIntermediateAddress}
+          />
+          <Row gap="xs" flexWrap="wrap">
+            {areas.map(area => (
+              <Button key={`rs-${area.serviceAreaId}`} compact selected={intermediate.areaId === area.serviceAreaId}
+                variant={intermediate.areaId === area.serviceAreaId ? 'tonal' : 'secondary'} disabled={locked}
+                onPress={() => { if (intermediate.areaId !== area.serviceAreaId) onChangeIntermediateArea(area.serviceAreaId); }}>
+                {`${area.cityName} — ${area.serviceAreaName}`}
+              </Button>
+            ))}
+          </Row>
+          <Field label="عنوان الوقفة الوسيطة" value={intermediate.address} onChangeText={onChangeIntermediateLocation} maxLength={240} disabled={locked} />
+          <Field label="تفاصيل الوصول للوقفة (اختياري)" value={intermediate.accessNote} onChangeText={onSetIntermediateAccessNote} maxLength={160} disabled={locked} />
+          <Body size="caption" color="muted">حدّد إحداثيات النقاط الثلاث واعرض تقدير أجرة المسار قبل طلب رحلة بوقفة.</Body>
+          <LocationPinPicker locationKey={JSON.stringify([intermediate.areaId, intermediate.address])}
+            label="اختيار نقطة الوقفة من الخريطة" latitudeLabel="خط عرض الوقفة (اختياري)" longitudeLabel="خط طول الوقفة (اختياري)"
+            disabled={locked} latitude={intermediate.latitude} longitude={intermediate.longitude} onSelect={onSetIntermediatePin} />
+        </Stack>
+      ) : null}
       <ServiceAddressChoices
         addresses={savedAddresses.addresses}
         areas={areas}

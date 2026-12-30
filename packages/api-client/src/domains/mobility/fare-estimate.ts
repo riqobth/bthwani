@@ -11,6 +11,8 @@ export interface EstimateRideFareInput {
   pickupLongitude: number;
   dropoffLatitude: number;
   dropoffLongitude: number;
+  intermediateLatitude?: number;
+  intermediateLongitude?: number;
   vehicleClass?: "economy" | "comfort" | "motorcycle";
 }
 
@@ -69,6 +71,9 @@ export function rideFareEstimateOperations(context: ClientContext) {
           !Number.isFinite(input.dropoffLongitude) ||
           input.dropoffLongitude < -180 ||
           input.dropoffLongitude > 180 ||
+          ((input.intermediateLatitude === undefined) !== (input.intermediateLongitude === undefined)) ||
+          (input.intermediateLatitude !== undefined && (!Number.isFinite(input.intermediateLatitude) || input.intermediateLatitude < -90 || input.intermediateLatitude > 90)) ||
+          (input.intermediateLongitude !== undefined && (!Number.isFinite(input.intermediateLongitude) || input.intermediateLongitude < -180 || input.intermediateLongitude > 180)) ||
           (input.vehicleClass !== undefined &&
             !vehicleClasses.has(input.vehicleClass))
         ) {

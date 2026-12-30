@@ -104,20 +104,47 @@ func (a Mobility) RequestRide(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, 400)
 		return
 	}
+	var stopArea pgtype.Int8
+	var stopAddress, stopNote pgtype.Text
+	var stopLat, stopLng pgtype.Float8
+	if body.IntermediateStop != nil {
+		stop := body.IntermediateStop
+		if !httpapi.ValidSafeID(stop.AreaId) || strings.TrimSpace(stop.Address) == "" || !httpapi.ValidTextField(strings.TrimSpace(stop.Address), 240) {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		stopArea = pgtype.Int8{Int64: stop.AreaId, Valid: true}
+		stopAddress = pgtype.Text{String: strings.TrimSpace(stop.Address), Valid: true}
+		stopNote, ok = optionalRideAccessNote(stop.AccessNote)
+		if !ok {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		stopLat, stopLng, ok = optionalRideCoordPair(stop.Latitude, stop.Longitude)
+		if !ok || !stopLat.Valid || !pickupLat.Valid || !dropoffLat.Valid {
+			httpapi.WriteError(w, 400)
+			return
+		}
+	}
 	raw, err := a.queries.RequestRide(r.Context(), queries.RequestRideParams{
-		Subject:           pgtype.UUID{Bytes: subject, Valid: true},
-		PickupAreaID:      body.PickupAreaId,
-		PickupAddress:     strings.TrimSpace(body.PickupAddress),
-		DropoffAreaID:     body.DropoffAreaId,
-		DropoffAddress:    strings.TrimSpace(body.DropoffAddress),
-		VehicleClass:      string(body.VehicleClass),
-		RequestID:         requestID,
-		PickupAccessNote:  pickupNote,
-		PickupLatitude:    pickupLat,
-		PickupLongitude:   pickupLng,
-		DropoffAccessNote: dropoffNote,
-		DropoffLatitude:   dropoffLat,
-		DropoffLongitude:  dropoffLng,
+		Subject:                pgtype.UUID{Bytes: subject, Valid: true},
+		PickupAreaID:           body.PickupAreaId,
+		PickupAddress:          strings.TrimSpace(body.PickupAddress),
+		DropoffAreaID:          body.DropoffAreaId,
+		DropoffAddress:         strings.TrimSpace(body.DropoffAddress),
+		VehicleClass:           string(body.VehicleClass),
+		RequestID:              requestID,
+		PickupAccessNote:       pickupNote,
+		PickupLatitude:         pickupLat,
+		PickupLongitude:        pickupLng,
+		DropoffAccessNote:      dropoffNote,
+		DropoffLatitude:        dropoffLat,
+		DropoffLongitude:       dropoffLng,
+		IntermediateAreaID:     stopArea,
+		IntermediateAddress:    stopAddress,
+		IntermediateAccessNote: stopNote,
+		IntermediateLatitude:   stopLat,
+		IntermediateLongitude:  stopLng,
 	})
 	if err != nil {
 		if httpapi.PGCode(err) == "22023" {

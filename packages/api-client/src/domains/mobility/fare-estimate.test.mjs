@@ -15,7 +15,7 @@ const stub = `
   const record = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 `;
 const code = outputText.replace(/import\s+\{[^}]+\}\s+from\s+["'][^"']+["'];?/g, "");
-const { parseRideFareEstimate } = await import(
+const { parseRideFareEstimate, rideFareEstimateOperations } = await import(
   `data:text/javascript;base64,${Buffer.from(`${stub}\n${code}`).toString("base64")}`
 );
 
@@ -36,4 +36,22 @@ test("parseRideFareEstimate requires isEstimate=true and valid breakdown", () =>
   };
   assert.deepEqual(parseRideFareEstimate(est), est);
   assert.throws(() => parseRideFareEstimate({ ...est, isEstimate: false }));
+});
+
+test('fare requests require a complete valid intermediate coordinate pair', async () => {
+  const estimate = {vehicleClass:'economy',currency:'YER',distanceKm:3,baseFareMinor:50000,perKmRateMinor:25000,
+    distanceFareMinor:75000,minimumFareMinor:80000,minimumApplied:false,estimatedTotalMinor:125000,isEstimate:true,
+    basisSummary:'route',disclaimer:'estimate'};
+  const calls=[];
+  const operations=rideFareEstimateOperations({bounded:fn=>fn('signal'),writeHeaders:()=>({}),
+    api:{POST:async(path,options)=>{calls.push({path,options});return {response:{ok:true},data:estimate};}}});
+  const input={pickupLatitude:15,pickupLongitude:44,dropoffLatitude:15.01,dropoffLongitude:44.01};
+  await operations.estimateRideFare({},input);
+  await operations.estimateRideFare({},{...input,intermediateLatitude:15.02,intermediateLongitude:44.02});
+  assert.equal(calls[1].options.body.intermediateLongitude,44.02);
+  for (const bad of [{intermediateLatitude:15},{intermediateLongitude:44},{intermediateLatitude:91,intermediateLongitude:44},
+    {intermediateLatitude:15,intermediateLongitude:NaN}]) {
+    await assert.rejects(operations.estimateRideFare({},{...input,...bad}),{status:400});
+  }
+  assert.equal(calls.length,2);
 });

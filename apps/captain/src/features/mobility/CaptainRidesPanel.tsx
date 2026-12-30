@@ -98,6 +98,14 @@ export function CaptainRidesPanel({rides, busy, commit, client, session}: Props)
         {'pickupLatitude' in ride && ride.pickupLatitude != null && ride.pickupLongitude != null ? (
           <Body size="caption" color="muted">{`إحداثيات الانطلاق: ${ride.pickupLatitude.toFixed(5)}, ${ride.pickupLongitude.toFixed(5)}`}</Body>
         ) : null}
+        {'intermediateStop' in ride && ride.intermediateStop ? <>
+          <Body size="caption" color="muted">{`وقفة وسيطة: ${ride.intermediateStop.address}`}</Body>
+          {ride.intermediateStop.accessNote ? <Body size="caption" color="muted">{`تفاصيل الوقفة: ${ride.intermediateStop.accessNote}`}</Body> : null}
+          {ride.status === 'in_progress' && ride.intermediateStop.latitude != null && ride.intermediateStop.longitude != null ?
+            <DirectionsButton context={`ride:${ride.id}:stop:${ride.revision}`}
+              destination={`${ride.intermediateStop.latitude},${ride.intermediateStop.longitude}`}
+              busy={busy} label="الاتجاهات إلى الوقفة الوسيطة" /> : null}
+        </> : null}
         <Body size="caption" color="muted">{`إلى: ${'dropoffAddress' in ride ? ride.dropoffAddress : ride.dropoffAreaName ?? `منطقة #${ride.dropoffAreaId}`}`}</Body>
         {'dropoffAccessNote' in ride && ride.dropoffAccessNote ? (
           <Body size="caption" color="muted">{`تفاصيل الوصول: ${ride.dropoffAccessNote}`}</Body>
