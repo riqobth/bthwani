@@ -3,17 +3,12 @@ import type {Session} from '../identity/contracts';
 import type {components} from '../../generated/api.generated';
 import {ServiceError} from '../../service-error';
 import {record,storeId,isTimestamp} from '../../validation/primitives';
+import {parseTrackingShareState as state,validTrackingToken as tokenValid} from '../../validation/tracking-share';
 
 type S=components['schemas'];
 export type DeliveryTrackingState=S['DeliveryTrackingState'];
 export type ChangeDeliveryTracking=S['ChangeDeliveryTracking'];
 export type PublicDeliveryTracking=S['PublicDeliveryTracking'];
-const tokenValid=(token:unknown):token is string=>typeof token==='string'&&/^[0-9a-f]{64}$/.test(token);
-function state(v:unknown):DeliveryTrackingState{
- if(!record(v)||Object.keys(v).length!==3||!Number.isSafeInteger(v.version)||Number(v.version)<0||
-  typeof v.active!=='boolean'||(v.version===0?(v.expiresAt!==null||v.active):!isTimestamp(v.expiresAt)))throw new ServiceError(503);
- return v as DeliveryTrackingState;
-}
 export function deliveryTrackingOperations({api,headers,bounded}:ClientContext){
  return {
   customerDeliveryTracking:(s:Session,id:number)=>bounded(async signal=>{

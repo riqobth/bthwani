@@ -372,6 +372,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/passenger-ride-tracking/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get: operations["GetCustomerPassengerRideTracking"];
+        put: operations["ChangeCustomerPassengerRideTracking"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/passenger-ride-tracking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReadPublicPassengerRideTracking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/order-delivery-tracking/{id}": {
         parameters: {
             query?: never;
@@ -10866,6 +10900,37 @@ export interface components {
             /** Format: int64 */
             maximumAccessSeconds: number;
         };
+        PassengerRideTrackingState: {
+            /** Format: int64 */
+            version: number;
+            /** Format: date-time */
+            expiresAt: string | null;
+            active: boolean;
+        };
+        ChangePassengerRideTracking: {
+            /** @enum {string} */
+            action: "create";
+            /** Format: int64 */
+            expectedVersion: number;
+            token: string;
+            /** Format: int64 */
+            rideRevision: number;
+            pickupAddress: string;
+            dropoffAddress: string;
+        } | {
+            /** @enum {string} */
+            action: "revoke";
+            /** Format: int64 */
+            expectedVersion: number;
+        };
+        PublicPassengerRideTracking: {
+            /** @enum {string} */
+            status: "assigned" | "arrived" | "in_progress";
+            pickupAddress: string;
+            dropoffAddress: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
         DeliveryTrackingState: {
             /** Format: int64 */
             version: number;
@@ -10880,7 +10945,7 @@ export interface components {
             action: "create" | "revoke";
             token?: string;
         };
-        PublicDeliveryTrackingInput: {
+        PublicTrackingTokenInput: {
             token: string;
         };
         PublicDeliveryTracking: {
@@ -21966,6 +22031,193 @@ export interface operations {
             };
         };
     };
+    GetCustomerPassengerRideTracking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current passenger ride tracking information */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassengerRideTrackingState"];
+                };
+            };
+            /** @description Request unavailable */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request unavailable */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request unavailable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ChangeCustomerPassengerRideTracking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePassengerRideTracking"];
+            };
+        };
+        responses: {
+            /** @description Current passenger ride tracking information */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassengerRideTrackingState"];
+                };
+            };
+            /** @description Request unavailable */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request unavailable */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request unavailable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReadPublicPassengerRideTracking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicTrackingTokenInput"];
+            };
+        };
+        responses: {
+            /** @description Shared passenger ride status and planned route */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicPassengerRideTracking"];
+                };
+            };
+            /** @description Request unavailable */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request unavailable */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request unavailable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     GetCustomerDeliveryTracking: {
         parameters: {
             query?: never;
@@ -22095,7 +22347,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PublicDeliveryTrackingInput"];
+                "application/json": components["schemas"]["PublicTrackingTokenInput"];
             };
         };
         responses: {

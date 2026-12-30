@@ -521,3 +521,5 @@ export type {LoyaltyReview, LoyaltyReviewPage} from "./domains/promotions/loyalt
 export type {ReviewPhoto,ReviewPhotoTakedownItem,CustomerProductReviewPhotoCommand,ProductReviewPhotoQueueItem,ReviewPhotoCommand,CustomerReviewPhotoCommand,OperatorReviewPhotoCommand,ReviewPhotoQueueItem} from "./domains/discovery/review-photos";
 
 export type {SyntheticPrizeWheelState,SyntheticPrizeWheelBudgetUpdate} from './domains/promotions/synthetic-prize-wheel';
+export type {PassengerRideTrackingState,ChangePassengerRideTracking,PublicPassengerRideTracking} from './domains/mobility/passenger-tracking';
+export type {TrackingShareState} from './validation/tracking-share';

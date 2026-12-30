@@ -71,6 +71,36 @@ func (q *Queries) CaptainTransitionRide(ctx context.Context, arg CaptainTransiti
 	return ride, err
 }
 
+const changeCustomerRideTracking = `-- name: ChangeCustomerRideTracking :one
+SELECT mobility.change_ride_tracking($1::uuid,$2::bigint,$3::bigint,
+ $4::text,$5::bigint,$6::text,$7::text)::jsonb
+`
+
+type ChangeCustomerRideTrackingParams struct {
+	Subject          pgtype.UUID
+	Target           int64
+	Expected         int64
+	Hash             pgtype.Text
+	ReviewedRevision pgtype.Int8
+	Pickup           pgtype.Text
+	Dropoff          pgtype.Text
+}
+
+func (q *Queries) ChangeCustomerRideTracking(ctx context.Context, arg ChangeCustomerRideTrackingParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, changeCustomerRideTracking,
+		arg.Subject,
+		arg.Target,
+		arg.Expected,
+		arg.Hash,
+		arg.ReviewedRevision,
+		arg.Pickup,
+		arg.Dropoff,
+	)
+	var column_1 []byte
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const customerRideHistory = `-- name: CustomerRideHistory :one
 SELECT mobility.customer_ride_history($1::uuid,$2::bigint,$3::bigint)::jsonb AS page
 `
@@ -189,6 +219,33 @@ func (q *Queries) RateCustomerRide(ctx context.Context, arg RateCustomerRidePara
 	var ride []byte
 	err := row.Scan(&ride)
 	return ride, err
+}
+
+const readCustomerRideTracking = `-- name: ReadCustomerRideTracking :one
+SELECT mobility.read_ride_tracking($1::uuid,$2::bigint)::jsonb
+`
+
+type ReadCustomerRideTrackingParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) ReadCustomerRideTracking(ctx context.Context, arg ReadCustomerRideTrackingParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readCustomerRideTracking, arg.Subject, arg.Target)
+	var column_1 []byte
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const readPublicRideTracking = `-- name: ReadPublicRideTracking :one
+SELECT mobility.public_ride_tracking($1::text)::jsonb
+`
+
+func (q *Queries) ReadPublicRideTracking(ctx context.Context, hash string) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readPublicRideTracking, hash)
+	var column_1 []byte
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const requestRide = `-- name: RequestRide :one

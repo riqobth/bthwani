@@ -3305,6 +3305,167 @@
         }
       }
     },
+    "/me/passenger-ride-tracking/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      ],
+      "get": {
+        "operationId": "GetCustomerPassengerRideTracking",
+        "responses": {
+          "200": {
+            "description": "Current passenger ride tracking information",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassengerRideTrackingState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "409": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "ChangeCustomerPassengerRideTracking",
+        "responses": {
+          "200": {
+            "description": "Current passenger ride tracking information",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassengerRideTrackingState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "409": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePassengerRideTracking"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/passenger-ride-tracking": {
+      "post": {
+        "operationId": "ReadPublicPassengerRideTracking",
+        "responses": {
+          "200": {
+            "description": "Shared passenger ride status and planned route",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPassengerRideTracking"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "409": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          },
+          "429": {
+            "description": "Request rate limited"
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicTrackingTokenInput"
+              }
+            }
+          }
+        }
+      }
+    },
     "/me/order-delivery-tracking/{id}": {
       "parameters": [
         {
@@ -3456,7 +3617,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PublicDeliveryTrackingInput"
+                "$ref": "#/components/schemas/PublicTrackingTokenInput"
               }
             }
           }
@@ -90582,6 +90743,139 @@
           }
         }
       },
+      "PassengerRideTrackingState": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "expiresAt",
+          "active"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ChangePassengerRideTracking": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action",
+              "expectedVersion",
+              "token",
+              "rideRevision",
+              "pickupAddress",
+              "dropoffAddress"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "create"
+                ]
+              },
+              "expectedVersion": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "token": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$",
+                "minLength": 64,
+                "maxLength": 64
+              },
+              "rideRevision": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "pickupAddress": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              },
+              "dropoffAddress": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action",
+              "expectedVersion"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "revoke"
+                ]
+              },
+              "expectedVersion": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            }
+          }
+        ]
+      },
+      "PublicPassengerRideTracking": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "pickupAddress",
+          "dropoffAddress",
+          "expiresAt"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "assigned",
+              "arrived",
+              "in_progress"
+            ]
+          },
+          "pickupAddress": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "dropoffAddress": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "DeliveryTrackingState": {
         "type": "object",
         "additionalProperties": false,
@@ -90636,7 +90930,7 @@
           }
         }
       },
-      "PublicDeliveryTrackingInput": {
+      "PublicTrackingTokenInput": {
         "type": "object",
         "additionalProperties": false,
         "required": [

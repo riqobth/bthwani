@@ -245,6 +245,13 @@ receipt. The recipient sees the delivery stage and expiry only. Replay preserves
 the order and any subsequent sharing or custody decisions. Reset the isolated
 profile to recreate the initial scenario.
 
+Use `./dev live up all --profile ride-tracking-test --ride-tracking-demo` in
+an isolated profile to prepare an active synthetic passenger ride. The Customer
+can review the planned addresses, explicitly create a temporary link, share it
+and revoke it. The public page shows the ride status and reviewed addresses
+until expiry, revocation or the end of the ride. Replay preserves later changes.
+Reset the isolated profile to recreate the initial journey.
+
 ### Lot expiry notifications
 
 Start with `./dev live up merchant --lot-expiry-demo` to record a synthetic measured lot expiring in three days. The Merchant opts into a window in Store notifications. Replays preserve the receipt and subsequent edits. The alert does not change stock.
