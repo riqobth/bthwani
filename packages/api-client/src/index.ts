@@ -517,4 +517,4 @@ export type {LoyaltyReview, LoyaltyReviewPage} from "./domains/promotions/loyalt
 
 export type {ReviewPhoto,ReviewPhotoTakedownItem,CustomerProductReviewPhotoCommand,ProductReviewPhotoQueueItem,ReviewPhotoCommand,CustomerReviewPhotoCommand,OperatorReviewPhotoCommand,ReviewPhotoQueueItem} from "./domains/discovery/review-photos";
 
-export type {SyntheticPrizeWheelState} from './domains/promotions/synthetic-prize-wheel';
+export type {SyntheticPrizeWheelState,SyntheticPrizeWheelBudgetUpdate} from './domains/promotions/synthetic-prize-wheel';

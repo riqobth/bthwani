@@ -13,7 +13,7 @@ import (
 )
 
 func wheelError(w http.ResponseWriter, err error) {
-	if httpapi.PGCode(err) == "BT012" {
+	if httpapi.PGCode(err) == "BT012" || httpapi.PGCode(err) == "BT013" {
 		httpapi.WriteError(w, 409)
 		return
 	}
@@ -41,12 +41,17 @@ func (a Promotions) readSyntheticPrizeWheel(w http.ResponseWriter, r *http.Reque
 		wheelError(w, err)
 		return
 	}
+	writeSyntheticPrizeWheel(w, raw, operator)
+}
+
+func writeSyntheticPrizeWheel(w http.ResponseWriter, raw []byte, operator bool) {
 	if len(raw) == 0 || string(raw) == "null" {
 		httpapi.WriteError(w, 404)
 		return
 	}
 	var state httpapi.SyntheticPrizeWheelState
-	if json.Unmarshal(raw, &state) != nil || state.BudgetPoints < 1 || state.AwardedPoints < 0 ||
+	if json.Unmarshal(raw, &state) != nil || state.BudgetPoints < 1 || state.BudgetPoints > 1000000 ||
+		state.BudgetRevision < 0 || (operator && state.Result != nil) || state.AwardedPoints < 0 ||
 		state.RemainingPoints != state.BudgetPoints-state.AwardedPoints || len(state.Odds) != 3 {
 		httpapi.WriteError(w, 503)
 		return
@@ -64,6 +69,40 @@ func (a Promotions) readSyntheticPrizeWheel(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	httpapi.WriteJSON(w, 200, state)
+}
+
+func (a Promotions) SetOperatorSyntheticPrizeWheelBudget(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	subject, ok := a.requireOperator(w, r)
+	if !ok {
+		return
+	}
+	if r.Body == nil || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	fields, ok := httpapi.DecodeStrictObjectFieldsWithOptional(r.Body, 4096,
+		[]string{"requestId", "expectedRevision", "budgetPoints"}, nil)
+	if !ok {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	id, idOK := httpapi.ParseCanonicalUUID(fields["requestId"])
+	revision, revisionOK := httpapi.ParseStrictInt64(fields["expectedRevision"], 0, 2147483646)
+	cap, capOK := httpapi.ParseStrictInt64(fields["budgetPoints"], 1, 1000000)
+	if !idOK || !revisionOK || !capOK {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.SetSyntheticPrizeWheelBudget(r.Context(), queries.SetSyntheticPrizeWheelBudgetParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, RequestKey: pgtype.UUID{Bytes: id, Valid: true},
+		Expected: int32(revision), Cap: int32(cap),
+	})
+	if err != nil {
+		wheelError(w, err)
+		return
+	}
+	writeSyntheticPrizeWheel(w, raw, true)
 }
 
 func (a Promotions) GetSyntheticPrizeWheel(w http.ResponseWriter, r *http.Request) {

@@ -791,6 +791,30 @@ func (q *Queries) SetStoreCouponSchedule(ctx context.Context, arg SetStoreCoupon
 	return coupon, err
 }
 
+const setSyntheticPrizeWheelBudget = `-- name: SetSyntheticPrizeWheelBudget :one
+SELECT promotions.set_synthetic_wheel_budget($1::uuid,$2::uuid,
+ $3::integer,$4::integer)
+`
+
+type SetSyntheticPrizeWheelBudgetParams struct {
+	Subject    pgtype.UUID
+	RequestKey pgtype.UUID
+	Expected   int32
+	Cap        int32
+}
+
+func (q *Queries) SetSyntheticPrizeWheelBudget(ctx context.Context, arg SetSyntheticPrizeWheelBudgetParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, setSyntheticPrizeWheelBudget,
+		arg.Subject,
+		arg.RequestKey,
+		arg.Expected,
+		arg.Cap,
+	)
+	var set_synthetic_wheel_budget []byte
+	err := row.Scan(&set_synthetic_wheel_budget)
+	return set_synthetic_wheel_budget, err
+}
+
 const spinSyntheticPrizeWheel = `-- name: SpinSyntheticPrizeWheel :one
 SELECT promotions.spin_synthetic_wheel($1::uuid,$2::integer)
 `

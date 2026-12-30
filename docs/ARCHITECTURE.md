@@ -679,7 +679,11 @@ existing draws. Awards use the shared loyalty tables with a separate
 `synthetic_platform` scope. Ordinary loyalty reads and redemption exclude that
 scope. The local API requires explicit synthetic mode and does not post money.
 Customer readback recovers the original draw, and the Operator sees aggregate
-capacity without participant identities. Commercial activation remains subject
+capacity without participant identities. Operator budget changes append immutable
+revisions and serialize with draws on the campaign row. Requests retain their
+identity for safe replay, and a budget cannot fall below committed awards.
+Historical draw snapshots and configured odds remain valid after a reduction.
+Commercial activation remains subject
 to owner approval.
 
 ## Data, contracts and integrity

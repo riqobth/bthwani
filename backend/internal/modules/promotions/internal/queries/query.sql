@@ -191,3 +191,7 @@ SELECT promotions.synthetic_wheel_state(sqlc.arg(subject)::uuid,sqlc.arg(operato
 
 -- name: SpinSyntheticPrizeWheel :one
 SELECT promotions.spin_synthetic_wheel(sqlc.arg(subject)::uuid,sqlc.arg(roll)::integer);
+
+-- name: SetSyntheticPrizeWheelBudget :one
+SELECT promotions.set_synthetic_wheel_budget(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid,
+ sqlc.arg(expected)::integer,sqlc.arg(cap)::integer);

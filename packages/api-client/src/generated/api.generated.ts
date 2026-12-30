@@ -10504,6 +10504,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operator/development/prize-wheel/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetOperatorSyntheticPrizeWheelBudget"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -19614,6 +19630,16 @@ export interface components {
                 chancesBps: number;
             }[];
             result?: components["schemas"]["DeliveryStudyWheelSpinResult"];
+            /** Format: int32 */
+            budgetRevision: number;
+        };
+        SyntheticPrizeWheelBudgetUpdate: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int32 */
+            expectedRevision: number;
+            /** Format: int32 */
+            budgetPoints: number;
         };
     };
     responses: never;
@@ -75631,6 +75657,84 @@ export interface operations {
             };
             /** @description Already spun or synthetic budget exhausted */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    SetOperatorSyntheticPrizeWheelBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyntheticPrizeWheelBudgetUpdate"];
+            };
+        };
+        responses: {
+            /** @description Synthetic wheel state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyntheticPrizeWheelState"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Campaign unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Budget revision or committed points conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
