@@ -1,8 +1,47 @@
-"""Verify gift funding against concurrent identity retirement and cancellation."""
+"""Verify gift funding against concurrent identity retirement, cancellation and confirmation."""
 from concurrent.futures import ThreadPoolExecutor
 import json
 import time
 from uuid import uuid4
+
+
+def verify_upgrade(sql, migrate):
+    payer = "'00000000-0000-4000-8000-000000938051'"
+    recipient = "'00000000-0000-4000-8000-000000938052'"
+    sql(f"""
+      INSERT INTO identity.people(id) VALUES (938051),(938052);
+      INSERT INTO identity.identity_links(provider_subject,person_id)
+        VALUES ({payer},938051),({recipient},938052);
+      INSERT INTO finance.accounts(id,owner_type,owner_id,account_kind,currency,balance_minor)
+        VALUES (9380510,'customer',938051,'available','XGC',10000);
+    """)
+    pending_key, confirmed_key, confirmation_key = uuid4(), uuid4(), uuid4()
+    pending_old = f"finance.issue_gift_credit({payer},'{pending_key}',938052,false,1000,0,'XGC',NULL)"
+    confirmed_old = f"finance.issue_gift_credit({payer},'{confirmed_key}',NULL,false,1000,0,'XGC',NULL)"
+    pending = json.loads(sql(f"SET ROLE scope_runtime; SELECT {pending_old};"))
+    confirmed_id = json.loads(sql(f"SET ROLE scope_runtime; SELECT {confirmed_old};"))["id"]
+    confirmation = f"finance.verify_gift_credit_recipient({payer},{confirmed_id},'{confirmation_key}',938052)"
+    confirmed = json.loads(sql(f"SET ROLE scope_runtime; SELECT {confirmation};"))
+    if confirmed["state"] != "active":
+        raise RuntimeError("Pre-upgrade fixture was not funded by its payer")
+
+    migrate()
+
+    pending_replay = f"finance.issue_gift_credit({payer},'{pending_key}',938052,1000,0,'XGC',NULL)"
+    if json.loads(sql(f"SET ROLE scope_runtime; SELECT {pending_replay};")) != pending:
+        raise RuntimeError("Upgrade changed the known pending issuance intent")
+    for person in ("NULL", 938052):
+        result = sql(f"SET ROLE scope_runtime; SELECT finance.issue_gift_credit("
+                       f"{payer},'{confirmed_key}',{person},1000,0,'XGC',NULL);")
+        if result != "409":
+            raise RuntimeError("Upgrade inferred an unknown historical issuance intent")
+    readback = sql(f"SET ROLE scope_runtime; SELECT finance.read_gift_credit({payer},{confirmed_id}) - 'events';")
+    if json.loads(readback) != confirmed:
+        raise RuntimeError("Upgrade changed the confirmed gift readback")
+    if sql("SELECT balance_minor FROM finance.accounts WHERE id=9380510;") != "9000":
+        raise RuntimeError("Upgrade changed the posted gift debit")
+    sql("SELECT finance.assert_gift_credit_ledger_continuity();")
+    print("PASS gift upgrade preserves pending intent and confirmed history without inferring original intent")
 
 
 def verify(sql, source_database):
@@ -24,10 +63,10 @@ def verify(sql, source_database):
           COMMIT;
         """)
 
-        def pending(key):
+        def pending(person_id):
             result = json.loads(query(f"SET ROLE scope_runtime; SELECT finance.issue_gift_credit("
-                                      f"{payer},'{key}',938042,false,1000,0,'YER',NULL);"))
-            if result["state"] != "pending_recipient_verification":
+                                      f"{payer},'{uuid4()}',{person_id},1000,0,'YER',NULL);"))
+            if result["state"] != "pending_recipient_verification" or result["payerDebited"]:
                 raise RuntimeError("Gift did not remain pending")
             return result["id"]
 
@@ -54,7 +93,7 @@ def verify(sql, source_database):
                 one.result()
                 return two.result().splitlines()[-1]
 
-        gift = pending(uuid4())
+        gift = pending(938042)
         result = race(f"DELETE FROM identity.identity_links WHERE provider_subject={recipient};",
                       f"SELECT finance.verify_gift_credit_recipient({payer},{gift},'{uuid4()}',938042);")
         if result != "409" or query("SELECT balance_minor FROM finance.accounts WHERE id=9380410;") != "10000":
@@ -66,9 +105,7 @@ def verify(sql, source_database):
         # A different registered recipient allows cancellation to win the row lock.
         query(f"INSERT INTO identity.people(id) VALUES (938043); "
               f"INSERT INTO identity.identity_links(provider_subject,person_id) VALUES ('{uuid4()}',938043);")
-        doc = json.loads(query(f"SET ROLE scope_runtime; SELECT finance.issue_gift_credit("
-                               f"{payer},'{uuid4()}',938043,false,1000,0,'YER',NULL);"))
-        gift = doc["id"]
+        gift = pending(938043)
         result = race(f"SELECT id FROM finance.gift_credits WHERE id={gift} FOR UPDATE;",
                       f"SELECT finance.verify_gift_credit_recipient({payer},{gift},'{uuid4()}',938043);",
                       f"SELECT finance.cancel_gift_credit({payer},{gift},'{uuid4()}',NULL);")
@@ -76,6 +113,18 @@ def verify(sql, source_database):
             raise RuntimeError("Cancelled gift caused a debit")
         if query(f"SELECT state FROM finance.gift_credits WHERE id={gift};") != "cancelled":
             raise RuntimeError("Cancellation did not win the gift lock")
-        print("PASS gift recipient retirement and concurrent cancellation")
+
+        gift = pending(938043)
+        key = uuid4()
+        confirmation = f"SELECT finance.verify_gift_credit_recipient({payer},{gift},'{key}',938043);"
+        result = race(f"SET LOCAL ROLE scope_runtime; {confirmation}", confirmation)
+        if json.loads(result)["state"] != "active":
+            raise RuntimeError("Concurrent confirmation did not recover the active gift")
+        if query("SELECT balance_minor FROM finance.accounts WHERE id=9380410;") != "9000":
+            raise RuntimeError("Concurrent confirmation did not debit the payer exactly once")
+        if query(f"SELECT count(*) FROM finance.gift_credit_events WHERE gift_credit_id={gift} "
+                 "AND journal_entry_id IS NOT NULL;") != "1":
+            raise RuntimeError("Concurrent confirmation did not preserve one ledger event")
+        print("PASS gift recipient retirement, concurrent cancellation and confirmation replay")
     finally:
         sql(f"DROP DATABASE {database};")

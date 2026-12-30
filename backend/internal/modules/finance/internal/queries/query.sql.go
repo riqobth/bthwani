@@ -673,11 +673,10 @@ SELECT finance.issue_gift_credit(
     $1::uuid,
     $2::uuid,
     $3::bigint,
-    $4::boolean,
+    $4::bigint,
     $5::bigint,
-    $6::bigint,
-    $7::text,
-    $8::bigint[]
+    $6::text,
+    $7::bigint[]
 )::jsonb AS result
 `
 
@@ -685,7 +684,6 @@ type IssueGiftCreditParams struct {
 	Subject           pgtype.UUID
 	RequestKey        pgtype.UUID
 	RecipientPersonID pgtype.Int8
-	RecipientVerified bool
 	AmountMinor       int64
 	DiscountMinor     int64
 	Currency          string
@@ -697,7 +695,6 @@ func (q *Queries) IssueGiftCredit(ctx context.Context, arg IssueGiftCreditParams
 		arg.Subject,
 		arg.RequestKey,
 		arg.RecipientPersonID,
-		arg.RecipientVerified,
 		arg.AmountMinor,
 		arg.DiscountMinor,
 		arg.Currency,

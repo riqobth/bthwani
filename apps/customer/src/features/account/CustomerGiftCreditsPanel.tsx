@@ -1,70 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { formatMoney, ServiceError, type Session } from "@bthwani/api-client";
+import {
+  formatMoney,
+  ServiceError,
+  type GiftCredit,
+  type GiftCreditState,
+  type ProductClient,
+  type Session,
+} from "@bthwani/api-client";
 import { Body, Button, Field, SectionTitle, Stack } from "@bthwani/ui/components";
 
-type GiftCreditState =
-  | "pending_recipient_verification"
-  | "active"
-  | "partially_redeemed"
-  | "fully_redeemed"
-  | "cancelled"
-  | "exceptional_review";
-
-type GiftCreditRecord = {
-  id: number;
-  requestId: string;
-  payerPersonId: number;
-  recipientPersonId: number | null;
-  recipientVerified: boolean;
-  amountMinor: number;
-  remainingMinor: number;
-  discountMinor: number;
-  currency: string;
-  noAutoExpiry: boolean;
-  eligibleStoreIds: number[] | null;
-  payerDebited: boolean;
-  state: GiftCreditState;
-  revision: number;
-  createdAt: string;
-  updatedAt: string;
-  events?: Array<{ id: number; eventKind: string; amountMinor: number; remainingAfterMinor: number }>;
-};
-
-export type GiftCreditsClient = {
-  issueGiftCredit: (
-    s: Session,
-    body: {
-      requestId: string;
-      recipientPersonId?: number | null;
-      recipientVerified?: boolean;
-      amountMinor: number;
-      discountMinor?: number;
-      currency: string;
-      eligibleStoreIds?: number[] | null;
-    },
-  ) => Promise<GiftCreditRecord>;
-  readGiftCredit: (s: Session, id: number) => Promise<GiftCreditRecord>;
-  verifyGiftCreditRecipient: (
-    s: Session,
-    id: number,
-    body: { requestId: string; recipientPersonId: number },
-  ) => Promise<GiftCreditRecord>;
-  redeemGiftCredit: (
-    s: Session,
-    id: number,
-    body: {
-      requestId: string;
-      amountMinor: number;
-      storeId?: number | null;
-      orderId?: number | null;
-    },
-  ) => Promise<GiftCreditRecord>;
-  cancelGiftCredit: (
-    s: Session,
-    id: number,
-    body: { requestId: string; reason?: string | null },
-  ) => Promise<GiftCreditRecord>;
-};
+type GiftCreditsClient = Pick<
+  ProductClient,
+  "issueGiftCredit" | "readGiftCredit" | "verifyGiftCreditRecipient" | "redeemGiftCredit" | "cancelGiftCredit"
+>;
 
 type Props = {
   client: GiftCreditsClient;
@@ -108,7 +56,7 @@ function errorMessage(cause: unknown, fallback: string): string {
 }
 
 export function CustomerGiftCreditsPanel({ client, session }: Props) {
-  const [credit, setCredit] = useState<GiftCreditRecord>();
+  const [credit, setCredit] = useState<GiftCredit>();
   const [lookupId, setLookupId] = useState("");
   const [amountInput, setAmountInput] = useState("10000");
   const [currency, setCurrency] = useState("YER");
@@ -122,6 +70,17 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const requestRef = useRef(0);
+  const issueRequest = useRef<{
+    requestId: string;
+    amountMinor: number;
+    currency: string;
+    recipientPersonId: number | null;
+  } | undefined>(undefined);
+  const confirmationRequest = useRef<{
+    requestId: string;
+    giftId: number;
+    recipientPersonId: number;
+  } | undefined>(undefined);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: clear state when session changes
   useEffect(() => {
@@ -129,6 +88,8 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
     setStatusMessage("");
     setError("");
     setBusy(false);
+    issueRequest.current = undefined;
+    confirmationRequest.current = undefined;
     return () => {
       requestRef.current += 1;
     };
@@ -139,13 +100,19 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
     setStatusMessage("");
   }
 
-  async function runAction(action: () => Promise<GiftCreditRecord>, successText: string, fallbackError: string) {
+  async function runAction(
+    action: () => Promise<GiftCredit>,
+    successText: string,
+    fallbackError: string,
+    onSuccess?: () => void,
+  ) {
     const current = ++requestRef.current;
     setBusy(true);
     clearFeedback();
     try {
       const next = await action();
       if (requestRef.current !== current) return;
+      onSuccess?.();
       setCredit(next);
       setLookupId(String(next.id));
       setStatusMessage(successText);
@@ -174,18 +141,22 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
       setError("معرّف المستلم يجب أن يكون رقمًا صحيحًا موجبًا.");
       return;
     }
+    let request = issueRequest.current;
+    if (
+      !request ||
+      request.amountMinor !== amountMinor ||
+      request.currency !== code ||
+      request.recipientPersonId !== recipientPersonId
+    ) {
+      request = { requestId: makeRequestId(), amountMinor, currency: code, recipientPersonId };
+      issueRequest.current = request;
+    }
+    const input = request;
     void runAction(
-      () =>
-        client.issueGiftCredit(session, {
-          requestId: makeRequestId(),
-          amountMinor,
-          discountMinor: 0,
-          currency: code,
-          recipientPersonId,
-          recipientVerified: false,
-        }),
+      () => client.issueGiftCredit(session, input),
       "أُنشئت الهدية بانتظار تأكيد المستلم والدفع.",
       "تعذّر إصدار رصيد الهدية. أعد المحاولة.",
+      () => { issueRequest.current = undefined; },
     );
   }
 
@@ -209,14 +180,22 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
       setError("أدخل معرّف مستلم صالحًا لتوثيق الرصيد.");
       return;
     }
+    const giftId = credit.id;
+    let request = confirmationRequest.current;
+    if (!request || request.giftId !== giftId || request.recipientPersonId !== recipientPersonId) {
+      request = { requestId: makeRequestId(), giftId, recipientPersonId };
+      confirmationRequest.current = request;
+    }
+    const { requestId } = request;
     void runAction(
       () =>
-        client.verifyGiftCreditRecipient(session, credit.id, {
-          requestId: makeRequestId(),
+        client.verifyGiftCreditRecipient(session, giftId, {
+          requestId,
           recipientPersonId,
         }),
       "تم توثيق المستلم وتفعيل رصيد الهدية.",
       "تعذّر توثيق المستلم. أعد المحاولة.",
+      () => { confirmationRequest.current = undefined; },
     );
   }
 

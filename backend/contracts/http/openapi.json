@@ -81182,6 +81182,7 @@
     "/finance/gift-credits": {
       "post": {
         "operationId": "IssueGiftCredit",
+        "description": "Create a pending, unfunded gift credit. Reusing a matching request ID returns the current record.",
         "requestBody": {
           "required": true,
           "content": {
@@ -81194,7 +81195,7 @@
         },
         "responses": {
           "201": {
-            "description": "Gift credit issued",
+            "description": "Pending gift created or an existing matching gift returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -81349,6 +81350,7 @@
     "/finance/gift-credits/{id}/verify-recipient": {
       "post": {
         "operationId": "VerifyGiftCreditRecipient",
+        "description": "Confirm payment as the original payer. Finance checks the recipient's current registration before funding the pending gift. Reuse the request ID to recover a confirmation response.",
         "parameters": [
           {
             "name": "id",
@@ -81374,7 +81376,7 @@
         },
         "responses": {
           "200": {
-            "description": "Gift credit recipient verified",
+            "description": "Gift funded or an existing matching confirmation returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -81661,7 +81663,8 @@
           {
             "name": "personId",
             "in": "query",
-            "required": true,
+            "required": false,
+            "description": "Optional assertion of the signed-in person ID.",
             "schema": {
               "type": "integer",
               "format": "int64",
@@ -115593,7 +115596,10 @@
             "nullable": true
           },
           "recipientVerified": {
-            "type": "boolean"
+            "description": "Legacy Customer input. Omit this field for new requests.",
+            "type": "boolean",
+            "enum": [false],
+            "deprecated": true
           },
           "amountMinor": {
             "type": "integer",

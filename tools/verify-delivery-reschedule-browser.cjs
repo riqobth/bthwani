@@ -1,6 +1,7 @@
 // Verify delivery rescheduling across Merchant and Customer, with optional
 // assigned-Captain coordination. Check Arabic RTL and axe on each visited role.
 const assert=require('node:assert/strict');
+const {randomUUID}=require('node:crypto');
 const fs=require('node:fs');
 const path=require('node:path');
 const {chromium}=require(process.env.BTHWANI_PLAYWRIGHT_MODULE||path.join(process.cwd(),'.git/bthwani-browser-tools/node_modules/playwright-core'));
@@ -33,6 +34,44 @@ async function audit(page){
   await merchant.page.getByLabel('رقم الطلب',{exact:true}).first().fill(String(order));
   await merchant.page.getByRole('button',{name:'البحث برقم الطلب'}).click();
   await merchant.page.getByRole('button',{name:'اقتراح موعد توصيل بديل'}).click();
+  if(process.env.EXPECT_EXPIRED_WINDOW){
+   await merchant.page.getByText('لم يعد هذا الموعد متاحًا. يمكنك اقتراح موعد آخر.').waitFor();
+   assert.equal(await merchant.page.getByText('بانتظار موافقة العميل.').count(),0);
+   const [captain,customer]=await Promise.all([login(b,'captain'),login(b,'customer')]);
+   await captain.page.goto(captain.origin);
+   await captain.page.getByRole('button',{name:'مراجعة تنسيق الموعد'}).click();
+   await captain.page.getByText('لم يعد هذا الموعد متاحًا للتنسيق.').waitFor();
+   assert.equal(await captain.page.getByRole('button',{name:'تأكيد تنسيق الموعد'}).count(),0);
+   await audit(captain.page);
+
+   await customer.page.goto(`${customer.origin}/?orders=1`);
+   const card=customer.page.getByTestId(`customer-history-order-${order}`);
+   await card.getByRole('button',{name:'مراجعة إعادة جدولة التوصيل'}).click();
+   await card.getByText('لم يعد هذا الموعد متاحًا للقبول.').waitFor();
+   assert.equal(await card.getByRole('button',{name:'قبول الموعد البديل'}).count(),0);
+   assert.equal(await card.getByRole('button',{name:'رفض الموعد البديل'}).count(),0);
+   await audit(customer.page);
+
+   const endpoint=`${customer.origin}/orders/${order}/delivery-reschedule`;
+   const before=await customer.context.request.get(`${endpoint}/proposal`);
+   assert.equal(before.status(),200);
+   const proposal=await before.json();
+   assert.equal(proposal.state,'stale');
+   assert.equal(proposal.deliveryCoordinated,true);
+   const attempted=await customer.context.request.post(`${endpoint}/decision`,{
+    headers:{Origin:customer.origin},data:{
+     requestId:randomUUID(),proposalId:proposal.proposalId,expectedRevision:proposal.expectedRevision,
+     accept:true,acceptFeeDelta:false,
+    },
+   });
+   assert.equal(attempted.status(),409);
+   const after=await customer.context.request.get(`${endpoint}/proposal`);
+   assert.equal(after.status(),200);
+   assert.deepEqual(await after.json(),proposal);
+   await captain.context.close();
+   await customer.context.close();
+   console.log('PASS elapsed proposal status, HTTP conflict and readback');
+  }
   if(!process.env.REUSE_PROPOSAL){
   await merchant.page.getByLabel('بداية الموعد (ISO 8601)').fill(futureStart);
   await merchant.page.getByLabel('نهاية الموعد (ISO 8601)').fill(futureEnd);

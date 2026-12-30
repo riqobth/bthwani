@@ -109,6 +109,7 @@ type EarnLoyaltyPointsInput struct {
 }
 
 type RedeemLoyaltyPointsInput struct {
+	Subject      uuid.UUID
 	RequestID    uuid.UUID `json:"requestId"`
 	ProgramScope string    `json:"programScope"`
 	StoreID      *int64    `json:"storeId,omitempty"`
@@ -146,7 +147,7 @@ type ReleaseCampaignBudgetInput struct {
 
 // LoyaltyStore persists integer loyalty points and campaign budget reservations.
 type LoyaltyStore interface {
-	ReadLoyaltyAccount(ctx context.Context, programScope string, storeID *int64, personID int64) (LoyaltyAccount, error)
+	ReadLoyaltyAccount(ctx context.Context, subject uuid.UUID, programScope string, storeID, personID *int64) (LoyaltyAccount, error)
 	EarnLoyaltyPoints(ctx context.Context, in EarnLoyaltyPointsInput) (LoyaltyMutationResult, error)
 	RedeemLoyaltyPoints(ctx context.Context, in RedeemLoyaltyPointsInput) (LoyaltyMutationResult, error)
 	ReverseLoyaltyPoints(ctx context.Context, in ReverseLoyaltyPointsInput) (LoyaltyMutationResult, error)
@@ -202,11 +203,12 @@ func decodeLoyaltyPGError(err error) error {
 	}
 }
 
-func (s sqlLoyaltyStore) ReadLoyaltyAccount(ctx context.Context, programScope string, storeID *int64, personID int64) (LoyaltyAccount, error) {
+func (s sqlLoyaltyStore) ReadLoyaltyAccount(ctx context.Context, subject uuid.UUID, programScope string, storeID, personID *int64) (LoyaltyAccount, error) {
 	raw, err := s.queries.ReadLoyaltyAccount(ctx, queries.ReadLoyaltyAccountParams{
+		Subject:      pgtype.UUID{Bytes: subject, Valid: true},
 		ProgramScope: programScope,
 		StoreID:      loyaltyOptInt8(storeID),
-		PersonID:     personID,
+		PersonID:     loyaltyOptInt8(personID),
 	})
 	if err != nil {
 		return LoyaltyAccount{}, decodeLoyaltyPGError(err)
@@ -240,6 +242,7 @@ func (s sqlLoyaltyStore) EarnLoyaltyPoints(ctx context.Context, in EarnLoyaltyPo
 
 func (s sqlLoyaltyStore) RedeemLoyaltyPoints(ctx context.Context, in RedeemLoyaltyPointsInput) (LoyaltyMutationResult, error) {
 	raw, err := s.queries.RedeemLoyaltyPoints(ctx, queries.RedeemLoyaltyPointsParams{
+		Subject:      pgtype.UUID{Bytes: in.Subject, Valid: true},
 		RequestID:    pgtype.UUID{Bytes: in.RequestID, Valid: true},
 		ProgramScope: in.ProgramScope,
 		StoreID:      loyaltyOptInt8(in.StoreID),
@@ -379,14 +382,13 @@ func (h *LoyaltyHandler) requireStore(w http.ResponseWriter) bool {
 	return true
 }
 
-func (h *LoyaltyHandler) requireSubject(w http.ResponseWriter, r *http.Request) bool {
+func (h *LoyaltyHandler) requireSubject(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 	w.Header().Set("Cache-Control", "no-store")
 	if h.requireLinkedSubject == nil {
 		httpapi.WriteError(w, http.StatusServiceUnavailable)
-		return false
+		return uuid.Nil, false
 	}
-	_, ok := h.requireLinkedSubject(w, r)
-	return ok
+	return h.requireLinkedSubject(w, r)
 }
 
 func (h *LoyaltyHandler) requireOp(w http.ResponseWriter, r *http.Request) bool {
@@ -504,20 +506,20 @@ func parseBudgetFields(fields map[string]any) (uuid.UUID, string, int64, int64, 
 }
 
 func (h *LoyaltyHandler) GetLoyaltyAccount(w http.ResponseWriter, r *http.Request) {
-	if !h.requireSubject(w, r) || !h.requireStore(w) {
+	subject, ok := h.requireSubject(w, r)
+	if !ok || !h.requireStore(w) {
 		return
 	}
 	q := r.URL.Query()
 	scope := q.Get("programScope")
-	personRaw := q.Get("personId")
-	if personRaw == "" {
-		httpapi.WriteError(w, http.StatusBadRequest)
-		return
-	}
-	personID, err := strconv.ParseInt(personRaw, 10, 64)
-	if err != nil || !httpapi.ValidSafeID(personID) {
-		httpapi.WriteError(w, http.StatusBadRequest)
-		return
+	var personID *int64
+	if raw := q.Get("personId"); raw != "" {
+		id, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || !httpapi.ValidSafeID(id) {
+			httpapi.WriteError(w, http.StatusBadRequest)
+			return
+		}
+		personID = &id
 	}
 	var storeID *int64
 	if rawStore := q.Get("storeId"); rawStore != "" {
@@ -532,7 +534,7 @@ func (h *LoyaltyHandler) GetLoyaltyAccount(w http.ResponseWriter, r *http.Reques
 		httpapi.WriteError(w, http.StatusBadRequest)
 		return
 	}
-	account, err := h.store.ReadLoyaltyAccount(r.Context(), scope, storeID, personID)
+	account, err := h.store.ReadLoyaltyAccount(r.Context(), subject, scope, storeID, personID)
 	if err != nil {
 		writeLoyaltyError(w, err)
 		return
@@ -582,7 +584,8 @@ func (h *LoyaltyHandler) EarnLoyaltyPoints(w http.ResponseWriter, r *http.Reques
 }
 
 func (h *LoyaltyHandler) RedeemLoyaltyPoints(w http.ResponseWriter, r *http.Request) {
-	if !h.requireSubject(w, r) || !h.requireStore(w) {
+	subject, ok := h.requireSubject(w, r)
+	if !ok || !h.requireStore(w) {
 		return
 	}
 	fields, ok := decodeLoyaltyJSON(w, r,
@@ -603,6 +606,7 @@ func (h *LoyaltyHandler) RedeemLoyaltyPoints(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	result, err := h.store.RedeemLoyaltyPoints(r.Context(), RedeemLoyaltyPointsInput{
+		Subject:      subject,
 		RequestID:    reqID,
 		ProgramScope: scope,
 		StoreID:      storeID,

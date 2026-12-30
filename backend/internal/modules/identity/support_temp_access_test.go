@@ -34,8 +34,10 @@ func (f fakeSupportTempStore) List(ctx context.Context, s uuid.UUID) ([]byte, er
 func TestSupportTempAccessHandlers(t *testing.T) {
 	actor := uuid.New()
 	reqID := "11111111-1111-4111-8111-111111111111"
+	var grantedTTL int32
 	store := fakeSupportTempStore{
 		grantFn: func(_ context.Context, _ uuid.UUID, r uuid.UUID, sp, tp int64, sk string, sid int64, ttl int32, reason string) ([]byte, error) {
+			grantedTTL = ttl
 			return json.Marshal(map[string]any{
 				"id": 1, "requestId": r.String(), "supportPersonId": sp, "targetPersonId": tp,
 				"scopeKind": sk, "scopeId": sid, "readOnly": true, "reason": reason, "state": "active", "revision": 1,
@@ -76,19 +78,32 @@ func TestSupportTempAccessHandlers(t *testing.T) {
 		}
 	})
 
-	t.Run("reject ttl over 4 hours", func(t *testing.T) {
-		body, _ := json.Marshal(map[string]any{
-			"requestId": reqID, "supportPersonId": 10, "targetPersonId": 20,
-			"scopeKind": "order", "scopeId": 7, "ttlSeconds": 99999, "reason": "اختبار",
+	for _, test := range []struct {
+		name    string
+		ttl     int32
+		status  int
+		wantTTL int32
+	}{
+		{"accept minimum TTL", 60, http.StatusCreated, 60},
+		{"accept maximum TTL", 14400, http.StatusCreated, 14400},
+		{"reject below minimum TTL", 59, http.StatusBadRequest, 0},
+		{"reject above maximum TTL", 14401, http.StatusBadRequest, 0},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			grantedTTL = 0
+			body, _ := json.Marshal(map[string]any{
+				"requestId": reqID, "supportPersonId": 10, "targetPersonId": 20,
+				"scopeKind": "order", "scopeId": 7, "ttlSeconds": test.ttl, "reason": "اختبار",
+			})
+			req := httptest.NewRequest(http.MethodPost, "/identity/support-access", bytes.NewReader(body))
+			req.Header.Set("Content-Type", "application/json")
+			w := httptest.NewRecorder()
+			mux.ServeHTTP(w, req)
+			if w.Code != test.status || grantedTTL != test.wantTTL {
+				t.Fatalf("TTL %d returned status %d and passed %d to the store, want %d and %d", test.ttl, w.Code, grantedTTL, test.status, test.wantTTL)
+			}
 		})
-		req := httptest.NewRequest(http.MethodPost, "/identity/support-access", bytes.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
-		w := httptest.NewRecorder()
-		mux.ServeHTTP(w, req)
-		if w.Code != http.StatusBadRequest {
-			t.Fatalf("expected 400, got %d", w.Code)
-		}
-	})
+	}
 
 	t.Run("reject invalid scope kind", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/identity/support-access/verify?scopeKind=admin&scopeId=7", nil)

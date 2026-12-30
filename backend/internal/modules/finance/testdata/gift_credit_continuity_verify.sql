@@ -20,23 +20,25 @@ DECLARE
   full_id bigint;
   v_entry bigint;
 BEGIN
-  doc := finance.issue_gift_credit(payer, '00000000-0000-4000-8000-000000938021', 938012, true, 1000, 0, 'YER', NULL);
+  doc := finance.issue_gift_credit(payer, '00000000-0000-4000-8000-000000938021', 938012, 1000, 0, 'YER', NULL);
   active_id := (doc->>'id')::bigint;
-  doc := finance.issue_gift_credit(payer, '00000000-0000-4000-8000-000000938022', NULL, false, 1000, 0, 'YER', NULL);
+  PERFORM finance.verify_gift_credit_recipient(payer, active_id, '00000000-0000-4000-8000-000000938031', 938012);
+  doc := finance.issue_gift_credit(payer, '00000000-0000-4000-8000-000000938022', NULL, 1000, 0, 'YER', NULL);
   review_id := (doc->>'id')::bigint;
   PERFORM finance.verify_gift_credit_recipient(payer, review_id, '00000000-0000-4000-8000-000000938023', 938012);
   PERFORM finance.redeem_gift_credit(recipient, review_id, '00000000-0000-4000-8000-000000938024', 400, NULL, NULL);
   PERFORM finance.cancel_gift_credit(payer, review_id, '00000000-0000-4000-8000-000000938025', 'review');
-  doc := finance.issue_gift_credit(payer, '00000000-0000-4000-8000-000000938026', NULL, false, 1000, 0, 'YER', NULL);
+  doc := finance.issue_gift_credit(payer, '00000000-0000-4000-8000-000000938026', NULL, 1000, 0, 'YER', NULL);
   pending_id := (doc->>'id')::bigint;
   PERFORM finance.cancel_gift_credit(payer, pending_id, '00000000-0000-4000-8000-000000938027', NULL);
-  doc := finance.issue_gift_credit(payer, '00000000-0000-4000-8000-000000938028', 938012, true, 1000, 0, 'YER', NULL);
+  doc := finance.issue_gift_credit(payer, '00000000-0000-4000-8000-000000938028', 938012, 1000, 0, 'YER', NULL);
   full_id := (doc->>'id')::bigint;
+  PERFORM finance.verify_gift_credit_recipient(payer, full_id, '00000000-0000-4000-8000-000000938032', 938012);
   PERFORM finance.redeem_gift_credit(recipient, full_id, '00000000-0000-4000-8000-000000938029', 1000, NULL, NULL);
   PERFORM finance.assert_gift_credit_ledger_continuity();
 
   SELECT journal_entry_id INTO v_entry FROM finance.gift_credit_events
-  WHERE gift_credit_id = active_id AND event_kind = 'issued_active';
+  WHERE gift_credit_id = active_id AND event_kind = 'recipient_verified';
   BEGIN
     SET LOCAL session_replication_role = replica;
     UPDATE finance.gift_credit_events SET journal_entry_id = NULL WHERE gift_credit_id = active_id;

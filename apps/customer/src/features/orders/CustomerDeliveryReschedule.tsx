@@ -170,7 +170,7 @@ export function CustomerDeliveryReschedule({client,session,order,busy,onChanged,
    <Body>السبب · {proposal.reason}</Body>
    {needsFee?<Body>فرق الرسوم · {formatMoney(proposal.feeDeltaMinor,proposal.currency)}</Body>:<Body color="muted">بدون فرق في رسوم التوصيل.</Body>}
    {needsFee&&proposal.state==='pending'?<Body role="alert" color="warning">تغيير الرسوم غير متاح حاليًا. تواصل مع الدعم لمراجعة الاقتراح.</Body>:null}
-   {blockedByCoord?<Body role="status" color="warning">بانتظار تأكيد التنسيق مع جهة التوصيل قبل قبول الموعد.</Body>:null}
+   {proposal.state==='pending'&&blockedByCoord?<Body role="status" color="warning">بانتظار تأكيد التنسيق مع جهة التوصيل قبل قبول الموعد.</Body>:null}
    {proposal.state==='pending'&&!matchesOrder&&!pending?<Stack gap="xs">
     <Body role="alert" color="warning">تغيّرت بيانات الطلب المعروضة. حدّث الطلب قبل اتخاذ القرار.</Body>
     {onRefresh?<Button variant="secondary" disabled={busy||loading} onPress={onRefresh}>تحديث بيانات الطلب</Button>:null}
@@ -186,7 +186,7 @@ export function CustomerDeliveryReschedule({client,session,order,busy,onChanged,
     rejected:proposal.rejectionPath==='cancellation_policy'
      ?'تم رفض الموعد البديل. يمكنك مراجعة سياسة الإلغاء.'
      :`تم رفض الموعد البديل. تواصل مع الدعم برقم الطلب ${order.id}.`,
-    stale:'تغيّر الطلب أو تعيين المندوب ولم يعد الاقتراح صالحًا.',
+    stale:'لم يعد هذا الموعد متاحًا للقبول.',
    }[proposal.state]}</Body>:null}
   </>:!loading&&!storageFailed?<Body role="status">لا يوجد اقتراح إعادة جدولة لهذا الطلب.</Body>:null}
   {pending?<Button disabled={busy||loading||storageFailed} onPress={()=>void decide(pending.accept)}>

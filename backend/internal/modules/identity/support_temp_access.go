@@ -178,13 +178,13 @@ func (h *SupportTempAccessHandler) HandleGrant(w http.ResponseWriter, r *http.Re
 	targetID, tOK := httpapi.ParseStrictInt64(f["targetPersonId"], 1, maxSupportGrantScopeID)
 	scopeKind, skOK := f["scopeKind"].(string)
 	scopeID, sidOK := httpapi.ParseStrictInt64(f["scopeId"], 1, maxSupportGrantScopeID)
-	ttl, ttlOK := httpapi.ParseStrictInt64(f["ttlSeconds"], minSupportGrantTTLSeconds, maxSupportGrantTTLSeconds)
+	ttl, ttlOK := httpapi.ParseStrictInt32(f["ttlSeconds"], minSupportGrantTTLSeconds, maxSupportGrantTTLSeconds)
 	reason, reasonOK := f["reason"].(string)
 	if !rOK || !sOK || !tOK || !skOK || !validScopeKind(scopeKind) || !sidOK || !ttlOK || !reasonOK || !validSupportReason(reason) {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	raw, err := h.store.Grant(r.Context(), subject, reqID, supportID, targetID, scopeKind, scopeID, int32(ttl), reason)
+	raw, err := h.store.Grant(r.Context(), subject, reqID, supportID, targetID, scopeKind, scopeID, ttl, reason)
 	writeSupportTempAccessResult(w, raw, err, http.StatusCreated)
 }
 

@@ -5,7 +5,6 @@ SET LOCAL session_replication_role = replica;
 INSERT INTO identity.people(id) VALUES (938001), (938002), (938003), (938004), (938005);
 INSERT INTO identity.identity_links(provider_subject, person_id) VALUES
   ('00000000-0000-4000-8000-000000938001', 938001),
-  ('00000000-0000-4000-8000-000000938002', 938002),
   ('00000000-0000-4000-8000-000000938003', 938003),
   ('00000000-0000-4000-8000-000000938004', 938004);
 INSERT INTO operators.operators(id, person_id, state) VALUES (938004, 938004, 'active');
@@ -30,6 +29,8 @@ DECLARE
   k_insufficient uuid := '00000000-0000-4000-8000-000000938108';
   k_pending_cancel uuid := '00000000-0000-4000-8000-000000938109';
   k_cancel_pending uuid := '00000000-0000-4000-8000-000000938110';
+  k_preselected uuid := '00000000-0000-4000-8000-000000938111';
+  k_confirm_unused uuid := '00000000-0000-4000-8000-000000938112';
 
   pending_doc jsonb;
   active_doc jsonb;
@@ -51,19 +52,23 @@ DECLARE
   before_entries bigint;
   before_balance bigint;
 BEGIN
+  IF to_regprocedure('finance.issue_gift_credit(uuid,uuid,bigint,boolean,bigint,bigint,text,bigint[])') IS NOT NULL THEN
+    RAISE EXCEPTION 'Superseded issuance command must be removed';
+  END IF;
+
   -- Decision #135: reject general discounts on gift-credit purchase.
-  IF finance.issue_gift_credit(payer, k_discount, 938002, true, 10000, 100, 'YER', NULL) <> '400'::jsonb THEN
+  IF finance.issue_gift_credit(payer, k_discount, 938002, 10000, 100, 'YER', NULL) <> '400'::jsonb THEN
     RAISE EXCEPTION 'discount_minor > 0 must be rejected with 400';
   END IF;
 
   -- Reject invalid currency or amount.
-  IF finance.issue_gift_credit(payer, k_discount, NULL, false, 0, 0, 'YER', NULL) <> '400'::jsonb
-     OR finance.issue_gift_credit(payer, k_discount, NULL, false, 10000, 0, 'yer', NULL) <> '400'::jsonb THEN
+  IF finance.issue_gift_credit(payer, k_discount, NULL, 0, 0, 'YER', NULL) <> '400'::jsonb
+     OR finance.issue_gift_credit(payer, k_discount, NULL, 10000, 0, 'yer', NULL) <> '400'::jsonb THEN
     RAISE EXCEPTION 'Invalid amount or currency accepted';
   END IF;
 
   -- Decision #140: unverified recipient creates pending_recipient_verification without debiting payer.
-  pending_doc := finance.issue_gift_credit(payer, k_pending, NULL, false, 50000, 0, 'YER', ARRAY[101::bigint]);
+  pending_doc := finance.issue_gift_credit(payer, k_pending, NULL, 50000, 0, 'YER', ARRAY[101::bigint]);
   IF pending_doc->>'state' IS DISTINCT FROM 'pending_recipient_verification'
      OR (pending_doc->>'payerDebited')::boolean IS DISTINCT FROM false
      OR (pending_doc->>'noAutoExpiry')::boolean IS DISTINCT FROM true
@@ -74,11 +79,11 @@ BEGIN
   gc_id := (pending_doc->>'id')::bigint;
 
   -- Idempotent replay on issue returns same record; conflicting amount returns 409.
-  replay_doc := finance.issue_gift_credit(payer, k_pending, NULL, false, 50000, 0, 'YER', ARRAY[101::bigint]);
+  replay_doc := finance.issue_gift_credit(payer, k_pending, NULL, 50000, 0, 'YER', ARRAY[101::bigint]);
   IF replay_doc IS DISTINCT FROM pending_doc THEN
     RAISE EXCEPTION 'Issue idempotent replay mismatch: % vs %', replay_doc, pending_doc;
   END IF;
-  IF finance.issue_gift_credit(payer, k_pending, NULL, false, 60000, 0, 'YER', ARRAY[101::bigint]) <> '409'::jsonb THEN
+  IF finance.issue_gift_credit(payer, k_pending, NULL, 60000, 0, 'YER', ARRAY[101::bigint]) <> '409'::jsonb THEN
     RAISE EXCEPTION 'Conflicting issue replay must return 409';
   END IF;
 
@@ -90,21 +95,28 @@ BEGIN
 
   SELECT count(*) INTO before_entries FROM finance.journal_entries;
   SELECT balance_minor INTO before_balance FROM finance.accounts WHERE id = 9380010;
-  IF finance.issue_gift_credit(payer, k_discount, 938005, true, 100, 0, 'YER', NULL) <> '409'::jsonb
-     OR finance.verify_gift_credit_recipient(payer, gc_id, k_verify, 938005) <> '409'::jsonb
-     OR finance.verify_gift_credit_recipient(recipient, gc_id, k_verify, 938002) <> '403'::jsonb
-     OR finance.verify_gift_credit_recipient(op, gc_id, k_verify, 938002) <> '403'::jsonb THEN
-    RAISE EXCEPTION 'Unlinked recipient or nonpayer activation was accepted';
+  IF finance.verify_gift_credit_recipient(payer, gc_id, k_verify, 938002) <> '409'::jsonb THEN
+    RAISE EXCEPTION 'Confirmation must wait for recipient registration';
+  END IF;
+  INSERT INTO identity.identity_links(provider_subject, person_id) VALUES (recipient, 938002);
+  pending_doc := finance.issue_gift_credit(payer, k_preselected, 938002, 100, 0, 'YER', NULL);
+  preselected_id := (pending_doc->>'id')::bigint;
+  IF pending_doc->>'state' IS DISTINCT FROM 'pending_recipient_verification'
+     OR (pending_doc->>'payerDebited')::boolean IS DISTINCT FROM false
+     OR (pending_doc->>'recipientVerified')::boolean IS DISTINCT FROM false
+     OR (pending_doc->>'recipientPersonId')::bigint IS DISTINCT FROM 938002
+     OR finance.issue_gift_credit(payer, k_preselected, 938002, 100, 0, 'YER', NULL) IS DISTINCT FROM pending_doc THEN
+    RAISE EXCEPTION 'Issuing for a registered recipient must leave an unfunded gift: %', pending_doc;
+  END IF;
+  IF finance.verify_gift_credit_recipient(recipient, gc_id, k_verify, 938002) <> '403'::jsonb
+     OR finance.verify_gift_credit_recipient(op, gc_id, k_verify, 938002) <> '403'::jsonb
+     OR finance.verify_gift_credit_recipient(payer, preselected_id, k_verify, 938003) <> '409'::jsonb
+     OR finance.issue_gift_credit(payer, k_preselected, 938003, 100, 0, 'YER', NULL) <> '409'::jsonb THEN
+    RAISE EXCEPTION 'Preselected recipient changed or a nonpayer confirmed';
   END IF;
   IF (SELECT count(*) FROM finance.journal_entries) <> before_entries
      OR (SELECT balance_minor FROM finance.accounts WHERE id = 9380010) <> before_balance THEN
     RAISE EXCEPTION 'Rejected activation changed financial evidence';
-  END IF;
-  pending_doc := finance.issue_gift_credit(payer, '00000000-0000-4000-8000-000000938111', 938002, false, 100, 0, 'YER', NULL);
-  preselected_id := (pending_doc->>'id')::bigint;
-  IF finance.verify_gift_credit_recipient(payer, preselected_id, k_verify, 938003) <> '409'::jsonb
-     OR finance.issue_gift_credit(payer, '00000000-0000-4000-8000-000000938111', 938002, true, 100, 0, 'YER', NULL) <> '409'::jsonb THEN
-    RAISE EXCEPTION 'Recipient substitution or changed issue intent was accepted';
   END IF;
 
   -- Verify recipient activates gift credit and debits payer.
@@ -119,6 +131,10 @@ BEGIN
   IF finance.verify_gift_credit_recipient(payer, gc_id, k_verify, 938002) IS DISTINCT FROM active_doc
      OR finance.verify_gift_credit_recipient(payer, gc_id, k_verify, 938003) <> '409'::jsonb THEN
     RAISE EXCEPTION 'Activation replay changed its recipient or result';
+  END IF;
+  IF finance.issue_gift_credit(payer, k_pending, NULL, 50000, 0, 'YER', ARRAY[101::bigint]) IS DISTINCT FROM active_doc
+     OR finance.issue_gift_credit(payer, k_pending, 938002, 50000, 0, 'YER', ARRAY[101::bigint]) <> '409'::jsonb THEN
+    RAISE EXCEPTION 'Payer confirmation changed the original open issue intent';
   END IF;
 
   -- Payer and outsider cannot redeem; ineligible store rejected with 409.
@@ -163,11 +179,16 @@ BEGIN
   END IF;
 
   -- Unused active credit cancellation refunds in full (cancelled, remaining = 0, payerDebited = false).
-  unused_doc := finance.issue_gift_credit(payer, k_unused, 938002, true, 15000, 0, 'YER', NULL);
+  unused_doc := finance.issue_gift_credit(payer, k_unused, 938002, 15000, 0, 'YER', NULL);
   unused_id := (unused_doc->>'id')::bigint;
+  unused_doc := finance.verify_gift_credit_recipient(payer, unused_id, k_confirm_unused, 938002);
   IF unused_doc->>'state' IS DISTINCT FROM 'active'
      OR (unused_doc->>'payerDebited')::boolean IS DISTINCT FROM true THEN
-    RAISE EXCEPTION 'Active issue failed: %', unused_doc;
+    RAISE EXCEPTION 'Payer confirmation failed: %', unused_doc;
+  END IF;
+  IF finance.issue_gift_credit(payer, k_unused, 938002, 15000, 0, 'YER', NULL) IS DISTINCT FROM unused_doc
+     OR finance.issue_gift_credit(payer, k_unused, NULL, 15000, 0, 'YER', NULL) <> '409'::jsonb THEN
+    RAISE EXCEPTION 'Payer confirmation changed the original named issue intent';
   END IF;
 
   cancelled_doc := finance.cancel_gift_credit(payer, unused_id, k_cancel_unused, 'Changed mind');
@@ -178,12 +199,14 @@ BEGIN
   END IF;
 
   -- Insufficient payer funds rejected with 409 and no ledger posting.
-  IF finance.issue_gift_credit(payer, k_insufficient, 938002, true, 500000, 0, 'YER', NULL) <> '409'::jsonb THEN
+  pending_doc := finance.issue_gift_credit(payer, k_insufficient, 938002, 500000, 0, 'YER', NULL);
+  IF pending_doc->>'state' IS DISTINCT FROM 'pending_recipient_verification'
+     OR finance.verify_gift_credit_recipient(payer, (pending_doc->>'id')::bigint, k_verify, 938002) <> '409'::jsonb THEN
     RAISE EXCEPTION 'Insufficient payer funds must return 409';
   END IF;
 
   -- Pending unverified gift credit cancellation performs no ledger posting.
-  pending_doc := finance.issue_gift_credit(payer, k_pending_cancel, NULL, false, 7000, 0, 'YER', NULL);
+  pending_doc := finance.issue_gift_credit(payer, k_pending_cancel, NULL, 7000, 0, 'YER', NULL);
   pending_cancel_id := (pending_doc->>'id')::bigint;
   cancelled_doc := finance.cancel_gift_credit(payer, pending_cancel_id, k_cancel_pending, 'Cancelled before verify');
   IF cancelled_doc->>'state' IS DISTINCT FROM 'cancelled'
@@ -195,7 +218,7 @@ BEGIN
   END IF;
 
   -- Assert exact double-entry account balances:
-  -- payer started 100000 - 50000 (gc_id verified) - 15000 (unused issued) + 15000 (unused refunded) = 50000
+  -- Payer started with 100000, paid 50000 and 15000, and received a 15000 refund.
   SELECT balance_minor INTO payer_bal FROM finance.accounts WHERE owner_type='customer' AND owner_id=938001 AND account_kind='available' AND currency='YER';
   -- platform escrow: +50000 - 20000 (redeem) + 15000 - 15000 = 30000
   SELECT balance_minor INTO escrow_bal FROM finance.accounts WHERE owner_type='platform' AND owner_id=0 AND account_kind='escrow' AND currency='YER';

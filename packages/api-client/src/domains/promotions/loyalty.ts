@@ -197,13 +197,13 @@ function checkBudgetInput(b: unknown): asserts b is ReserveCampaignBudgetInput {
 function verifyAccountMatchesQuery(
   account: LoyaltyAccount,
   scope: LoyaltyProgramScope,
-  personId: number,
+  personId: number | undefined,
   targetStoreId?: number | null,
 ) {
   const expectedStoreId = scope === 'store' ? (targetStoreId ?? null) : null;
   if (
     account.programScope !== scope ||
-    account.personId !== personId ||
+    (personId !== undefined && account.personId !== personId) ||
     account.storeId !== expectedStoreId
   ) {
     return invalid();
@@ -257,20 +257,21 @@ export function loyaltyOperations({ api, writeHeaders, bounded }: ClientContext)
   return {
     readLoyaltyAccount: (
       s: Session,
-      query: { programScope: LoyaltyProgramScope; personId: number; storeId?: number },
+      query: { programScope: LoyaltyProgramScope; personId?: number; storeId?: number },
     ) =>
       bounded(async (signal) => {
         if (
           !record(query) ||
           !validScope(query.programScope, query.storeId) ||
-          !storeId(query.personId)
+          (query.personId !== undefined && !storeId(query.personId))
         ) {
           throw new ServiceError(400);
         }
-        const params =
-          query.programScope === 'store'
-            ? { programScope: query.programScope, personId: query.personId, storeId: query.storeId }
-            : { programScope: query.programScope, personId: query.personId };
+        const params = {
+          programScope: query.programScope,
+          ...(query.personId !== undefined ? { personId: query.personId } : {}),
+          ...(query.programScope === 'store' ? { storeId: query.storeId } : {}),
+        };
         const r = await api.GET('/promotions/loyalty/account', {
           signal,
           headers: writeHeaders(s),

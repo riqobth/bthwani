@@ -210,8 +210,40 @@ def main():
               DELETE FROM finance.gift_credit_events WHERE gift_credit_id=990021;
               DELETE FROM finance.gift_credits WHERE id=990021;
               DELETE FROM identity.people WHERE id IN (990021,990022); COMMIT;""")
-            migrate(expected=len(versions)-537)
-            runpy.run_path(str(ROOT / "tools/verify-gift-recipient-races.py"))["verify"](sql, "stores")
+            migrate(539, expected=2)
+            sql("""BEGIN; SET LOCAL session_replication_role=replica;
+              INSERT INTO identity.people(id) VALUES (990023);
+              INSERT INTO identity.identity_links(provider_subject,person_id)
+                VALUES ('00000000-0000-4000-8000-000000990023',990023);
+              SELECT promotions.earn_loyalty_points(
+                '00000000-0000-4000-8000-000000990024','platform',NULL,990023,12,'platform',NULL);
+              COMMIT;""")
+            gift_checks = runpy.run_path(str(ROOT / "tools/verify-gift-recipient-races.py"))
+            gift_checks["verify_upgrade"](sql, lambda: migrate(expected=len(versions)-539))
+            if sql("""SELECT promotions.read_loyalty_account(
+                        '00000000-0000-4000-8000-000000990023','platform',NULL,NULL)->>'pointsBalance' = '12'
+                        AND EXISTS (SELECT FROM promotions.loyalty_entries
+                         WHERE request_id='00000000-0000-4000-8000-000000990024' AND points_delta=12);""") != "t":
+                raise RuntimeError("Loyalty activation failed to preserve balance and entry")
+            redeem = """SET ROLE scope_runtime;
+                SELECT promotions.redeem_loyalty_points(
+                    '00000000-0000-4000-8000-000000990023','00000000-0000-4000-8000-000000990025',
+                    'platform',NULL,990023,3,'platform',NULL);"""
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                start = Barrier(2, timeout=10)
+
+                def redeem_once():
+                    start.wait()
+                    return json.loads(sql(redeem))
+
+                outcomes = [pool.submit(redeem_once) for _ in range(2)]
+                first, second = [outcome.result() for outcome in outcomes]
+            if (first["replayed"] == second["replayed"]
+                    or first["entry"] != second["entry"]
+                    or first["account"]["pointsBalance"] != 9
+                    or second["account"]["pointsBalance"] != 9):
+                raise RuntimeError("Concurrent loyalty retries did not return one durable redemption")
+            gift_checks["verify"](sql, "stores")
             runpy.run_path(str(ROOT / "tools/verify-order-cancellation-races.py"))["verify"](sql, "stores")
             runpy.run_path(str(ROOT / "tools/verify-order-item-removal-races.py"))["verify"](sql, "stores")
             runpy.run_path(str(ROOT / "tools/verify-preparation-note-races.py"))["verify"](sql, "stores")

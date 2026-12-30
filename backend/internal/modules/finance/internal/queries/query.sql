@@ -443,7 +443,6 @@ SELECT finance.issue_gift_credit(
     sqlc.arg(subject)::uuid,
     sqlc.arg(request_key)::uuid,
     sqlc.narg(recipient_person_id)::bigint,
-    sqlc.arg(recipient_verified)::boolean,
     sqlc.arg(amount_minor)::bigint,
     sqlc.arg(discount_minor)::bigint,
     sqlc.arg(currency)::text,

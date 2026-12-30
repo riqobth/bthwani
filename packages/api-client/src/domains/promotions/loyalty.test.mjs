@@ -97,6 +97,9 @@ test('reads platform and store loyalty accounts with strict scope checks', async
   assert.equal(f.calls[0][0], '/promotions/loyalty/account');
   assert.deepEqual(f.calls[0][1].params.query, { programScope: 'platform', personId: 7101 });
 
+  assert.deepEqual(await f.ops.readLoyaltyAccount({}, { programScope: 'platform' }), platformAccount);
+  assert.deepEqual(f.calls[1][1].params.query, { programScope: 'platform' });
+
   const fs = fixture(storeAccount);
   assert.deepEqual(await fs.ops.readLoyaltyAccount({}, { programScope: 'store', personId: 7101, storeId: 42 }), storeAccount);
   assert.deepEqual(fs.calls[0][1].params.query, { programScope: 'store', personId: 7101, storeId: 42 });

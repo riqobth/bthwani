@@ -29,7 +29,6 @@ BEGIN
     customer,
     seed_key,
     NULL,
-    false,
     250000,
     0,
     'YER',

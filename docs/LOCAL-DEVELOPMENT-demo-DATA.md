@@ -113,8 +113,11 @@ The following explicit synthetic scenario files extend the daily market without 
 - `infra/dev/demo/gift-credits.sql` (`--gift-credits-demo`): seeds a synthetic gift credit (`250000 YER`, `pending_recipient_verification`) for `person_id=7101` referencing `مخبز التجربة`.
   To exercise payer confirmation in `tools/verify-gift-credits-browser.cjs`, use
   `BTHWANI_GIFT_CONFIRM_DEMO=1` and `GIFT_RECIPIENT_ID` for a registered synthetic
-  recipient. The payer needs at least 1000 minor units of available YER.
-- `infra/dev/demo/loyalty-budget.sql` (`--loyalty-budget-demo`): seeds a platform loyalty balance (`250` integer points) for `person_id=7101` and a funded campaign budget pool (`demo-seasonal-2026`, `100000 YER`).
+  recipient, such as `7102` in an all-app profile. The payer needs at least
+  1000 minor units of available YER. The check issues an unfunded gift with
+  that recipient preselected, drops the successful confirmation response in
+  the browser, and verifies recovery on retry.
+- `infra/dev/demo/loyalty-budget.sql` (`--loyalty-budget-demo`): seeds a platform loyalty balance (`250` integer points) for the signed-in synthetic Customer and a funded campaign budget pool (`demo-seasonal-2026`, `100000 YER`).
 - `infra/dev/demo/external-delivery.sql` (`--external-delivery-demo`): seeds an external delivery fee quote for `مخبز التجربة` owned by `person_id=1` with zero external goods value stored.
 - `infra/dev/demo/support-temp-access.sql` (`--support-temp-access-demo`): seeds an active temporary read-only support access grant issued by `person_id=5` targeting `person_id=7101` (`account` scope, 7200s TTL).
 - `infra/dev/demo/support-conversations.sql` (`--support-conversations-demo`): creates one synthetic Customer order conversation through Support. Replay preserves subsequent replies and resolution. The browser verification opens this case from the all-cases list.
@@ -202,13 +205,15 @@ on replay. A conflicting active assignment or changed shift can require a
 fresh isolated profile.
 
 Use `./dev live up all --profile reschedule-test --reschedule-demo` to
-prepare an assigned synthetic delivery. The Store can propose a replacement
-window, the assigned Captain can coordinate it, and the Customer can decide.
+prepare an assigned synthetic delivery with an elapsed, previously coordinated
+proposal. The Store can propose another window, the assigned Captain can
+coordinate it, and the Customer can decide.
 The [scenario](../infra/dev/demo/delivery-reschedule.sql) preserves subsequent
 decisions on replay. Stop any profile occupying the local ports before starting
 another. The [browser check](../tools/verify-delivery-reschedule-browser.cjs)
 uses `ORDER_ID`, `CAPTAIN_COORDINATION=1`, `BTHWANI_SYNTHETIC_STATE` and
-`BTHWANI_AXE_PATH`. Use a fresh profile to repeat the full journey.
+`BTHWANI_AXE_PATH`. Set `EXPECT_EXPIRED_WINDOW=1` on a fresh profile to
+verify elapsed-window status, HTTP rejection and the replacement journey.
 
 The [custody browser verification](../tools/verify-custody-return-browser.cjs)
 uses the same environment variables as the safety browser verification above.

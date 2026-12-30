@@ -2,7 +2,9 @@
 DO $$
 DECLARE customer uuid; captain uuid; merchant uuid; operator_subject uuid;
  shop bigint; item bigint; area bigint; purchase bigint; rev bigint; availability bigint;
- amount bigint; receipt jsonb; shift jsonb; policy jsonb;
+ amount bigint; shift jsonb; policy jsonb;
+ elapsed uuid:='00000000-0000-4000-8000-00000000d082';
+ started_at timestamptz:=clock_timestamp()-interval '1 hour';
 BEGIN
  SELECT provider_subject INTO STRICT customer FROM identity.identity_links WHERE person_id=7101;
  SELECT provider_subject INTO STRICT captain FROM identity.identity_links WHERE person_id=7102;
@@ -53,5 +55,20 @@ BEGIN
  IF rev<1 THEN RAISE EXCEPTION 'Synthetic rescheduling dispatch failed'; END IF;
  rev:=fulfillment.act(captain,purchase,rev,'claim',NULL);
  IF rev<1 THEN RAISE EXCEPTION 'Synthetic rescheduling claim failed'; END IF;
+ -- Seed an already-coordinated proposal whose window began before the Customer decided.
+ INSERT INTO commerce.order_delivery_reschedule_proposals(
+  id,order_id,store_id,expected_revision,merchant_person_id,proposed_window_start,
+  proposed_window_end,currency,delivery_stage,assigned_captain_id,reason,created_at
+ )
+ SELECT elapsed,purchase,shop,o.revision,1,started_at,started_at+interval '2 hours',
+  o.currency,d.stage,d.captain_id,'تأخر تجهيز الطلب للتجربة',started_at-interval '2 hours'
+ FROM commerce.orders o JOIN fulfillment.deliveries d ON d.order_id=o.id
+ WHERE o.id=purchase;
+ INSERT INTO commerce.order_delivery_reschedule_coordinations(
+  proposal_id,request_id,actor_person_id,captain_id,delivery_stage,confirmed,coordinated_at
+ )
+ SELECT elapsed,'00000000-0000-4000-8000-00000000d083',d.captain_id,d.captain_id,d.stage,
+  true,started_at-interval '1 hour'
+ FROM fulfillment.deliveries d WHERE d.order_id=purchase;
 END;
 $$;

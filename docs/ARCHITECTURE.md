@@ -456,6 +456,10 @@ the accounts, currency and amounts of linked postings before upgrading.
 Unverifiable historical credits require documented financial reconciliation.
 The migration never creates balancing entries from a credit's recorded state.
 Account balance reconciliation remains a separate Finance responsibility.
+Issuing a gift creates a pending record without posting to the ledger.
+Finance records the original recipient selection for exact issuance retries.
+Pre-upgrade gifts whose original selection cannot be recovered from history
+remain accessible by gift ID.
 Gift funding requires a registered recipient identity link locked through the
 debit. Only the payer can confirm a pending gift, and an already selected
 recipient cannot be replaced during confirmation. The identity link establishes

@@ -115,7 +115,8 @@ export function StoreOrderDeliveryReschedule({client,session,order,busy,onChange
     setNotice('تأكد الاقتراح، وتعذّر إغلاق سجل المحاولة. أعد التحقق.');return;
    }
    setPending(null);setWindowStart('');setWindowEnd('');setReason('');setReview(false);
-   setNotice('أُرسل اقتراح الموعد البديل. لن يتغير الموعد حتى تكتمل الموافقات المطلوبة.');onChanged();
+   if(value.state==='pending')setNotice('أُرسل اقتراح الموعد البديل. لن يتغير الموعد حتى تكتمل الموافقات المطلوبة.');
+   onChanged();
   }catch(error){
    if(isDefiniteWriteRejection(error)){
     slot.remove(command.requestId);setReview(false);
@@ -155,13 +156,13 @@ export function StoreOrderDeliveryReschedule({client,session,order,busy,onChange
    {proposal.feeDeltaMinor!==0?
     <Body>فرق الرسوم · {formatMoney(proposal.feeDeltaMinor,proposal.currency)}</Body>:
     <Body color="muted">بدون فرق في رسوم التوصيل.</Body>}
-   {proposal.requiresDeliveryCoordination?
+   {proposal.state==='pending'&&proposal.requiresDeliveryCoordination?
     <Body role="status">{proposal.deliveryCoordinated?'تم تأكيد التنسيق مع جهة التوصيل.':'بانتظار التنسيق مع جهة التوصيل المعينة.'}</Body>:null}
    <Body role="status">{{
     pending:'بانتظار موافقة العميل.',
     accepted:'وافق العميل وطُبّق الموعد الجديد.',
     rejected:proposal.rejectionPath==='cancellation_policy'?'رفض العميل. تُتبع سياسة الإلغاء.':'رفض العميل. يُحال الطلب للدعم.',
-    stale:'تغيّر الطلب أو تعيين المندوب وأصبح الاقتراح غير صالح.',
+    stale:'لم يعد هذا الموعد متاحًا. يمكنك اقتراح موعد آخر.',
    }[proposal.state]}</Body>
   </Stack>:null}
   {pending&&pending!=='unavailable'?<Stack gap="xs">

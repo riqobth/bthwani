@@ -62,7 +62,7 @@ function fixture(data, status = 200) {
   };
 }
 
-test('issues pending and active gift credits and supports idempotent requestId', async () => {
+test('issues an unfunded gift even with a preselected recipient and reuses request IDs', async () => {
   const f = fixture(baseCredit, 201);
   const input = {
     requestId: reqKey,
@@ -79,15 +79,16 @@ test('issues pending and active gift credits and supports idempotent requestId',
   assert.equal(f.calls[0][1].body.requestId, reqKey);
   assert.equal(f.calls[1][1].body.requestId, reqKey);
 
-  const activeFixture = fixture(activeCredit, 201);
+  const preselectedCredit = { ...baseCredit, recipientPersonId: 7103 };
+  const preselected = fixture(preselectedCredit, 201);
   assert.deepEqual(
-    await activeFixture.ops.issueGiftCredit({}, {
+    await preselected.ops.issueGiftCredit({}, {
       ...input,
       recipientPersonId: 7103,
-      recipientVerified: true,
     }),
-    activeCredit,
+    preselectedCredit,
   );
+  assert.deepEqual(preselected.calls[0][1].body, { ...input, recipientPersonId: 7103 });
 });
 
 test('rejects discountMinor > 0 and invalid issue inputs', async () => {

@@ -55,9 +55,8 @@ async function audit(page) {
     const operator = await login(b, 'operator');
     await operator.page.goto(`${operator.origin}/#/promotions`);
     await operator.page.getByText('نقاط الولاء وسقوف ميزانية الحملات').waitFor({ timeout: 60000 });
-    await operator.page.getByRole('button', { name: 'استعلام عن رصيد النقاط' }).click();
-    await operator.page.getByText(/نقطة/).first().waitFor({ timeout: 30000 });
-    await operator.page.getByText('منفصلة عن النقد').waitFor({ timeout: 15000 });
+    await operator.page.getByText('تعديل نقاط الولاء').waitFor();
+    assert.equal(await operator.page.getByRole('button', { name: 'استعلام عن رصيد النقاط' }).count(), 0);
 
     if (process.env.VERIFY_BUDGET_MUTATION === '1') {
       await operator.page.getByRole('button', { name: 'حجز المبلغ' }).click();
@@ -72,15 +71,20 @@ async function audit(page) {
     const customer = await login(b, 'customer');
     await customer.page.goto(`${customer.origin}/?account=1`);
     await customer.page.getByRole('button', { name: 'رصيدي' }).click();
+    const loyaltyRoute = '**/promotions/loyalty/account?*';
+    let requestedCurrentAccount = false;
+    await customer.page.route(loyaltyRoute, async (route) => {
+      requestedCurrentAccount = new URL(route.request().url()).searchParams.get('personId') === null;
+      await route.abort('failed');
+    }, { times: 1 });
     await customer.page.getByRole('button', { name: 'نقاط الولاء' }).click();
     const loyaltyCard = customer.page.getByTestId('customer-loyalty-card');
     await loyaltyCard.waitFor({ timeout: 60000 });
-    const personField = loyaltyCard.getByLabel('معرّف الحساب');
-    if (await personField.count()) {
-      await personField.fill('7101');
-      await loyaltyCard.getByRole('button', { name: 'عرض رصيد النقاط' }).click();
-    }
-    await loyaltyCard.getByText(/الرصيد المتاح: \d+ نقطة/).waitFor({ timeout: 30000 });
+    await loyaltyCard.getByText('تعذّر تحميل رصيد نقاط الولاء.').waitFor({ timeout: 30000 });
+    assert.equal(requestedCurrentAccount, true);
+    assert.equal(await loyaltyCard.getByLabel('معرّف الحساب').count(), 0);
+    await loyaltyCard.getByRole('button', { name: 'أعد تحميل النقاط' }).click();
+    await loyaltyCard.getByText('الرصيد المتاح: 250 نقطة').waitFor({ timeout: 30000 });
     await audit(customer.page);
 
     console.log('PASS loyalty points, campaign budget, RTL and axe');

@@ -68,28 +68,18 @@ func (s *fakeGiftCreditStore) IssueGiftCredit(_ context.Context, p IssueGiftCred
 	if id, ok := s.byReq[p.RequestKey]; ok {
 		return s.marshal(s.byID[id])
 	}
-	state := "pending_recipient_verification"
-	debited := false
-	verified := false
-	if p.RecipientPersonID != nil && p.RecipientVerified {
-		state = "active"
-		debited = true
-		verified = true
-	}
 	rec := &fakeGiftCreditRecord{
 		ID:                s.nextID,
 		RequestID:         p.RequestKey,
 		PayerSubject:      p.Subject,
 		RecipientPersonID: p.RecipientPersonID,
-		RecipientVerified: verified,
 		AmountMinor:       p.AmountMinor,
 		RemainingMinor:    p.AmountMinor,
 		DiscountMinor:     0,
 		Currency:          p.Currency,
 		NoAutoExpiry:      true,
 		EligibleStoreIDs:  p.EligibleStoreIDs,
-		PayerDebited:      debited,
-		State:             state,
+		State:             "pending_recipient_verification",
 		Revision:          1,
 	}
 	s.byID[rec.ID] = rec
@@ -253,10 +243,10 @@ func TestGiftCreditLifecycleAndDecisions(t *testing.T) {
 	// Decision #140: unverified recipient stays pending without payer debit.
 	issueReqID := uuid.NewString()
 	rr = doGiftCreditJSON(t, mux, http.MethodPost, "/finance/gift-credits", map[string]any{
+		"recipientVerified": false,
 		"requestId":         issueReqID,
 		"amountMinor":       5000,
 		"currency":          "YER",
-		"recipientVerified": false,
 		"eligibleStoreIds":  []int64{10, 20},
 	})
 	if rr.Code != http.StatusCreated {
@@ -336,10 +326,23 @@ func TestGiftCreditLifecycleAndDecisions(t *testing.T) {
 		"amountMinor":       2000,
 		"currency":          "YER",
 		"recipientPersonId": 42,
-		"recipientVerified": true,
 	})
 	if rr.Code != http.StatusCreated {
 		t.Fatalf("expected 201 for unused issue, got %d", rr.Code)
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &created); err != nil {
+		t.Fatalf("unmarshal preselected gift: %v", err)
+	}
+	if created.State != "pending_recipient_verification" || created.PayerDebited || created.RecipientVerified ||
+		created.RecipientPersonID == nil || *created.RecipientPersonID != 42 {
+		t.Fatalf("preselection must preserve an unfunded gift: %+v", created)
+	}
+	rr = doGiftCreditJSON(t, mux, http.MethodPost, "/finance/gift-credits/2/verify-recipient", map[string]any{
+		"requestId":         uuid.NewString(),
+		"recipientPersonId": 42,
+	})
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200 for unused gift confirmation, got %d", rr.Code)
 	}
 	rr = doGiftCreditJSON(t, mux, http.MethodPost, "/finance/gift-credits/2/cancel", map[string]any{
 		"requestId": uuid.NewString(),
@@ -359,6 +362,19 @@ func TestGiftCreditLifecycleAndDecisions(t *testing.T) {
 func TestGiftCreditStatusMappingAndValidation(t *testing.T) {
 	store := newFakeGiftCreditStore()
 	mux := newTestGiftCreditMux(store, uuid.New())
+
+	// Only the old Customer build's literal false is accepted as a no-op.
+	for _, legacyValue := range []any{true, "false", nil} {
+		rr := doGiftCreditJSON(t, mux, http.MethodPost, "/finance/gift-credits", map[string]any{
+			"requestId":         uuid.NewString(),
+			"amountMinor":       1000,
+			"currency":          "YER",
+			"recipientVerified": legacyValue,
+		})
+		if rr.Code != http.StatusBadRequest || len(store.byID) != 0 {
+			t.Fatalf("unsupported compatibility value %v reached issuance: %d", legacyValue, rr.Code)
+		}
+	}
 
 	// Invalid path ID.
 	rr := doGiftCreditJSON(t, mux, http.MethodGet, "/finance/gift-credits/0", nil)
@@ -398,10 +414,16 @@ func TestGiftCreditConcurrentRedeemFencing(t *testing.T) {
 		"amountMinor":       1000,
 		"currency":          "YER",
 		"recipientPersonId": 42,
-		"recipientVerified": true,
 	})
 	if rr.Code != http.StatusCreated {
 		t.Fatalf("expected 201, got %d", rr.Code)
+	}
+	rr = doGiftCreditJSON(t, mux, http.MethodPost, "/finance/gift-credits/1/verify-recipient", map[string]any{
+		"requestId":         uuid.NewString(),
+		"recipientPersonId": 42,
+	})
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200 for confirmation, got %d", rr.Code)
 	}
 
 	var wg sync.WaitGroup

@@ -15,7 +15,7 @@ type Schemas = components['schemas'];
 export type GiftCredit = Schemas['GiftCredit'];
 export type GiftCreditEvent = Schemas['GiftCreditEvent'];
 export type GiftCreditState = GiftCredit['state'];
-export type IssueGiftCreditInput = Schemas['IssueGiftCreditInput'];
+export type IssueGiftCreditInput = Omit<Schemas['IssueGiftCreditInput'], 'recipientVerified'>;
 export type VerifyGiftCreditRecipientInput = Schemas['VerifyGiftCreditRecipientInput'];
 export type RedeemGiftCreditInput = Schemas['RedeemGiftCreditInput'];
 export type CancelGiftCreditInput = Schemas['CancelGiftCreditInput'];
@@ -166,9 +166,6 @@ export function giftCreditOperations({ api, writeHeaders, bounded }: ClientConte
           throw new ServiceError(400);
         }
         if (b.recipientPersonId !== undefined && b.recipientPersonId !== null && !positiveId(b.recipientPersonId)) {
-          throw new ServiceError(400);
-        }
-        if (b.recipientVerified !== undefined && typeof b.recipientVerified !== 'boolean') {
           throw new ServiceError(400);
         }
         if (b.discountMinor !== undefined && b.discountMinor !== 0) {

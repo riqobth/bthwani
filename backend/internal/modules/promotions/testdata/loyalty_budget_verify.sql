@@ -2,8 +2,13 @@
 -- negative/insufficient balance rejection, and campaign budget fencing.
 BEGIN;
 SET LOCAL session_replication_role = replica;
-INSERT INTO identity.people(id) VALUES (940001);
-INSERT INTO merchants.stores(id, name) VALUES (940010, 'Synthetic loyalty store');
+INSERT INTO identity.people(id) VALUES (940001), (940002);
+INSERT INTO identity.identity_links(provider_subject, person_id) VALUES
+  ('00000000-0000-4000-8000-000000940091', 940001),
+  ('00000000-0000-4000-8000-000000940092', 940002);
+INSERT INTO merchants.stores(id, name) VALUES (940010, 'Synthetic loyalty store'), (940011, 'Other synthetic loyalty store');
+INSERT INTO commerce.orders(id, request_id, customer_person_id, store_id, status, currency, total_minor)
+VALUES (940101, '00000000-0000-4000-8000-000000940101', 940001, 940010, 'pending', 'YER', 1000);
 INSERT INTO promotions.campaign_budget_pools(campaign_key, funding_party, budget_limit_minor, reserved_minor, currency)
 VALUES ('verify-budget-2026', 'platform', 1000, 0, 'YER');
 SET LOCAL session_replication_role = origin;
@@ -13,6 +18,8 @@ DECLARE
   r jsonb;
   acct jsonb;
   failed boolean;
+  customer_subject constant uuid := '00000000-0000-4000-8000-000000940091';
+  other_subject constant uuid := '00000000-0000-4000-8000-000000940092';
 BEGIN
   -- 1. Earn platform points and verify idempotent replay.
   r := promotions.earn_loyalty_points(
@@ -56,9 +63,36 @@ BEGIN
     RAISE EXCEPTION 'Store earn failed: %', r;
   END IF;
 
-  acct := promotions.read_loyalty_account('platform', NULL, 940001);
+  acct := promotions.read_loyalty_account(customer_subject, 'platform', NULL, NULL);
   IF (acct->>'pointsBalance')::bigint IS DISTINCT FROM 100 THEN
     RAISE EXCEPTION 'Platform balance contaminated by store earn: %', acct;
+  END IF;
+
+  BEGIN
+    PERFORM promotions.read_loyalty_account(other_subject, 'platform', NULL, 940001);
+    RAISE EXCEPTION 'expected an ownership denial for explicit account selection';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM promotions.read_loyalty_account(other_subject, 'platform', NULL, NULL);
+    RAISE EXCEPTION 'expected a missing account for the second identity';
+  EXCEPTION WHEN no_data_found THEN NULL;
+  END;
+  BEGIN
+    PERFORM promotions.redeem_loyalty_points(other_subject,
+      '00000000-0000-4000-8000-000000940095', 'platform', NULL, 940002, 1, 'platform', 940101);
+    RAISE EXCEPTION 'expected an ownership denial for a different customer order';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM promotions.redeem_loyalty_points(customer_subject,
+      '00000000-0000-4000-8000-000000940096', 'store', 940011, 940001, 1, 'store', 940101);
+    RAISE EXCEPTION 'expected an ownership denial for a different Store program';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  IF has_function_privilege('scope_runtime',
+      'promotions.apply_loyalty_redemption(uuid,text,bigint,bigint,bigint,text,bigint)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'runtime role can bypass redemption authorization';
   END IF;
 
   -- 4. Reject invalid scope/store combinations.
@@ -86,6 +120,7 @@ BEGIN
 
   -- 5. Redeem with replay and insufficient-balance rejection.
   r := promotions.redeem_loyalty_points(
+    customer_subject,
     '00000000-0000-4000-8000-000000940005'::uuid,
     'platform', NULL, 940001, 60, 'platform', 940101
   );
@@ -95,6 +130,7 @@ BEGIN
   END IF;
 
   r := promotions.redeem_loyalty_points(
+    customer_subject,
     '00000000-0000-4000-8000-000000940005'::uuid,
     'platform', NULL, 940001, 60, 'platform', 940101
   );
@@ -106,6 +142,7 @@ BEGIN
   failed := false;
   BEGIN
     PERFORM promotions.redeem_loyalty_points(
+    customer_subject,
       '00000000-0000-4000-8000-000000940006'::uuid,
       'platform', NULL, 940001, 41, 'platform', 940101
     );
@@ -200,7 +237,13 @@ BEGIN
     );
   EXCEPTION WHEN SQLSTATE '40001' THEN
     failed := true;
+    DELETE FROM identity.identity_links WHERE provider_subject = customer_subject;
+  BEGIN
+    PERFORM promotions.read_loyalty_account(customer_subject, 'platform', NULL, NULL);
+    RAISE EXCEPTION 'expected a denial after identity unlink';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
+END;
   IF NOT failed THEN RAISE EXCEPTION 'Expected over-release rejection'; END IF;
 END $$;
 

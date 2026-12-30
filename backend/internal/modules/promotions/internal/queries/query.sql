@@ -90,9 +90,10 @@ SELECT promotions.preview_store_coupon(sqlc.arg(subject)::uuid,sqlc.arg(target_s
 
 -- name: ReadLoyaltyAccount :one
 SELECT promotions.read_loyalty_account(
+    sqlc.arg(subject)::uuid,
     sqlc.arg(program_scope)::text,
     sqlc.narg(store_id)::bigint,
-    sqlc.arg(person_id)::bigint
+    sqlc.narg(person_id)::bigint
 )::jsonb AS account;
 
 -- name: EarnLoyaltyPoints :one
@@ -108,6 +109,7 @@ SELECT promotions.earn_loyalty_points(
 
 -- name: RedeemLoyaltyPoints :one
 SELECT promotions.redeem_loyalty_points(
+    sqlc.arg(subject)::uuid,
     sqlc.arg(request_id)::uuid,
     sqlc.arg(program_scope)::text,
     sqlc.narg(store_id)::bigint,

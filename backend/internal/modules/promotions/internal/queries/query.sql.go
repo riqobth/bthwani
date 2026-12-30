@@ -313,20 +313,27 @@ func (q *Queries) PublicStoreCampaigns(ctx context.Context, storeID int64) ([]by
 
 const readLoyaltyAccount = `-- name: ReadLoyaltyAccount :one
 SELECT promotions.read_loyalty_account(
-    $1::text,
-    $2::bigint,
-    $3::bigint
+    $1::uuid,
+    $2::text,
+    $3::bigint,
+    $4::bigint
 )::jsonb AS account
 `
 
 type ReadLoyaltyAccountParams struct {
+	Subject      pgtype.UUID
 	ProgramScope string
 	StoreID      pgtype.Int8
-	PersonID     int64
+	PersonID     pgtype.Int8
 }
 
 func (q *Queries) ReadLoyaltyAccount(ctx context.Context, arg ReadLoyaltyAccountParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, readLoyaltyAccount, arg.ProgramScope, arg.StoreID, arg.PersonID)
+	row := q.db.QueryRow(ctx, readLoyaltyAccount,
+		arg.Subject,
+		arg.ProgramScope,
+		arg.StoreID,
+		arg.PersonID,
+	)
 	var account []byte
 	err := row.Scan(&account)
 	return account, err
@@ -335,16 +342,18 @@ func (q *Queries) ReadLoyaltyAccount(ctx context.Context, arg ReadLoyaltyAccount
 const redeemLoyaltyPoints = `-- name: RedeemLoyaltyPoints :one
 SELECT promotions.redeem_loyalty_points(
     $1::uuid,
-    $2::text,
-    $3::bigint,
+    $2::uuid,
+    $3::text,
     $4::bigint,
     $5::bigint,
-    $6::text,
-    $7::bigint
+    $6::bigint,
+    $7::text,
+    $8::bigint
 )::jsonb AS result
 `
 
 type RedeemLoyaltyPointsParams struct {
+	Subject      pgtype.UUID
 	RequestID    pgtype.UUID
 	ProgramScope string
 	StoreID      pgtype.Int8
@@ -356,6 +365,7 @@ type RedeemLoyaltyPointsParams struct {
 
 func (q *Queries) RedeemLoyaltyPoints(ctx context.Context, arg RedeemLoyaltyPointsParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, redeemLoyaltyPoints,
+		arg.Subject,
 		arg.RequestID,
 		arg.ProgramScope,
 		arg.StoreID,

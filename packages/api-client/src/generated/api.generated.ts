@@ -9618,6 +9618,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Create a pending, unfunded gift credit. Reusing a matching request ID returns the current record. */
         post: operations["IssueGiftCredit"];
         delete?: never;
         options?: never;
@@ -9650,6 +9651,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Confirm payment as the original payer. Finance checks the recipient's current registration before funding the pending gift. Reuse the request ID to recover a confirmation response. */
         post: operations["VerifyGiftCreditRecipient"];
         delete?: never;
         options?: never;
@@ -18265,7 +18267,12 @@ export interface components {
             requestId: string;
             /** Format: int64 */
             recipientPersonId?: number | null;
-            recipientVerified?: boolean;
+            /**
+             * @deprecated
+             * @description Legacy Customer input. Omit this field for new requests.
+             * @enum {boolean}
+             */
+            recipientVerified?: false;
             /** Format: int64 */
             amountMinor: number;
             /** Format: int64 */
@@ -69531,7 +69538,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Gift credit issued */
+            /** @description Pending gift created or an existing matching gift returned */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -69678,7 +69685,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Gift credit recipient verified */
+            /** @description Gift funded or an existing matching confirmation returned */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -69907,7 +69914,8 @@ export interface operations {
         parameters: {
             query: {
                 programScope: components["schemas"]["LoyaltyProgramScope"];
-                personId: number;
+                /** @description Optional assertion of the signed-in person ID. */
+                personId?: number;
                 storeId?: number;
             };
             header?: never;

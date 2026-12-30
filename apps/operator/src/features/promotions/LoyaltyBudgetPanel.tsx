@@ -17,13 +17,11 @@ import {
   formatMoney,
   type CampaignBudgetResult,
   type FundingParty,
-  type LoyaltyAccount,
   type LoyaltyMutationResult,
   type LoyaltyProgramScope,
   type ProductClient,
   type Session,
 } from "@bthwani/api-client";
-import { OperatorIcon } from "../../ui/OperatorIcon";
 import { useOperatorScopedAccess } from "../session/useOperatorScopedAccess";
 
 type Props = {
@@ -83,13 +81,10 @@ export function LoyaltyBudgetPanel({
     onForbidden,
   );
 
-  // Loyalty account lookup state
+  // Loyalty adjustment target
   const [scope, setScope] = useState<LoyaltyProgramScope>("platform");
-  const [personId, setPersonId] = useState<number | null>(7101);
+  const [personId, setPersonId] = useState<number | null>(null);
   const [storeId, setStoreId] = useState<number | null>(null);
-  const [account, setAccount] = useState<LoyaltyAccount | null>(null);
-  const [lookupLoading, setLookupLoading] = useState(false);
-  const [lookupError, setLookupError] = useState<string | null>(null);
 
   // Loyalty mutation state (earn / reverse)
   const [loyaltyMode, setLoyaltyMode] = useState<"earn" | "reverse">("earn");
@@ -120,41 +115,6 @@ export function LoyaltyBudgetPanel({
     const id = newRequestId();
     ref.current = { signature, id };
     return id;
-  }
-
-  async function lookupAccount() {
-    setLookupError(null);
-    if (!personId || !Number.isSafeInteger(personId) || personId < 1) {
-      setLookupError("أدخل معرّف شخص صحيحًا.");
-      return;
-    }
-    if (scope === "store" && (!storeId || !Number.isSafeInteger(storeId) || storeId < 1)) {
-      setLookupError("معرّف المتجر مطلوب عند اختيار نطاق المتجر.");
-      return;
-    }
-    setLookupLoading(true);
-    try {
-      const data = await client.readLoyaltyAccount(session, {
-        programScope: scope,
-        personId,
-        ...(scope === "store" && storeId ? { storeId } : {}),
-      });
-      setAccount(data);
-    } catch (err) {
-      setAccount(null);
-      if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
-        handleScopedError(err);
-      }
-      setLookupError(
-        errorMessage(
-          err,
-          "لا يوجد حساب نقاط ولاء مسجل لهذا الشخص في هذا النطاق.",
-          "تعارض أثناء قراءة حساب نقاط الولاء.",
-        ),
-      );
-    } finally {
-      setLookupLoading(false);
-    }
   }
 
   async function submitLoyaltyMutation() {
@@ -209,7 +169,6 @@ export function LoyaltyBudgetPanel({
           : await client.reverseLoyaltyPoints(session, { ...base, pointsDelta: pointsValue });
       loyaltyReqRef.current = null;
       setLoyaltyResult(result);
-      setAccount(result.account);
     } catch (err) {
       if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
         handleScopedError(err);
@@ -291,7 +250,7 @@ export function LoyaltyBudgetPanel({
         />
 
         <Typography.Title level={5} style={{ margin: 0 }}>
-          استعلام وتعديل نقاط الولاء
+          تعديل نقاط الولاء
         </Typography.Title>
         <Space wrap align="end">
           <div>
@@ -303,11 +262,7 @@ export function LoyaltyBudgetPanel({
               value={scope}
               options={scopeOptions}
               style={{ width: 200 }}
-              onChange={(next) => {
-                setScope(next);
-                setAccount(null);
-                setLookupError(null);
-              }}
+              onChange={setScope}
             />
           </div>
           <div>
@@ -338,30 +293,7 @@ export function LoyaltyBudgetPanel({
               />
             </div>
           ) : null}
-          <Button
-            icon={<OperatorIcon name="refresh" size={16} />}
-            loading={lookupLoading}
-            onClick={() => void lookupAccount()}
-          >
-            استعلام عن رصيد النقاط
-          </Button>
         </Space>
-
-        {lookupError ? <Alert type="warning" showIcon title={lookupError} /> : null}
-
-        {account ? (
-          <Descriptions bordered size="small" column={2}>
-            <Descriptions.Item label="الرصيد الحالي">
-              <Typography.Text strong>{account.pointsBalance} نقطة</Typography.Text>{" "}
-              <Tag color="processing">منفصلة عن النقد</Tag>
-            </Descriptions.Item>
-            <Descriptions.Item label="المراجعة">#{account.revision}</Descriptions.Item>
-            <Descriptions.Item label="النطاق">
-              {account.programScope === "platform" ? "المنصة" : `المتجر #${account.storeId}`}
-            </Descriptions.Item>
-            <Descriptions.Item label="معرّف الحساب">#{account.id}</Descriptions.Item>
-          </Descriptions>
-        ) : null}
 
         <Space wrap align="end">
           <div>

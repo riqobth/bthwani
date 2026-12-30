@@ -64,21 +64,48 @@ async function audit(page) {
       await customer.page.getByRole('button', { name: 'عرض رصيد الهدية' }).click();
       await customer.page.getByText(`رصيد هدية #${process.env.GIFT_CREDIT_ID}`).waitFor({ timeout: 30000 });
     } else {
-      await customer.page.getByLabel('قيمة الهدية (الوحدة الصغرى)').fill(
-        process.env.BTHWANI_GIFT_CONFIRM_DEMO === '1' ? '1000' : '15000',
-      );
-      await customer.page.getByRole('button', { name: 'إصدار رصيد الهدية' }).click();
-      await customer.page.getByText('أُنشئت الهدية بانتظار تأكيد المستلم والدفع.').waitFor({ timeout: 30000 });
-      if (process.env.BTHWANI_GIFT_CONFIRM_DEMO === '1') {
-        const recipient = process.env.GIFT_RECIPIENT_ID;
+      const shouldConfirm = process.env.BTHWANI_GIFT_CONFIRM_DEMO === '1';
+      const recipient = process.env.GIFT_RECIPIENT_ID;
+      if (shouldConfirm) {
         assert.match(recipient || '', /^[1-9][0-9]*$/, 'Provide a registered synthetic recipient ID');
-        await customer.page.getByLabel('معرّف المستلم للتوثيق').fill(recipient);
+        await customer.page.getByLabel('معرّف المستلم (اختياري)').fill(recipient);
+      }
+      await customer.page.getByLabel('قيمة الهدية (الوحدة الصغرى)').fill(
+        shouldConfirm ? '1000' : '15000',
+      );
+      const [issuance] = await Promise.all([
+        customer.page.waitForResponse((r) => new URL(r.url()).pathname.endsWith('/finance/gift-credits') && r.request().method() === 'POST'),
+        customer.page.getByRole('button', { name: 'إصدار رصيد الهدية' }).click(),
+      ]);
+      assert.ok(issuance.ok(), 'Issuance must succeed');
+      const pending = await issuance.json();
+      assert.equal(pending.state, 'pending_recipient_verification');
+      assert.equal(pending.payerDebited, false);
+      await customer.page.getByText('أُنشئت الهدية بانتظار تأكيد المستلم والدفع.').waitFor({ timeout: 30000 });
+      if (shouldConfirm) {
+        assert.equal(pending.recipientPersonId, Number(recipient));
+        let accepted;
+        let acceptedRequest;
+        const confirmRoute = '**/finance/gift-credits/*/verify-recipient';
+        await customer.page.route(confirmRoute, async (route) => {
+          const response = await route.fetch();
+          accepted = { ok: response.ok(), gift: await response.json() };
+          acceptedRequest = route.request().postDataJSON();
+          await route.abort('failed');
+        }, { times: 1 });
+        const confirm = customer.page.getByRole('button', { name: 'تأكيد الدفع وتفعيل الهدية' });
+        await confirm.click();
+        await customer.page.getByText('تعذّر توثيق المستلم. أعد المحاولة.').waitFor();
+        assert.equal(accepted?.ok, true, 'First confirmation must reach Finance');
+
         const [response] = await Promise.all([
           customer.page.waitForResponse((r) => /\/finance\/gift-credits\/\d+\/verify-recipient$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST'),
-          customer.page.getByRole('button', { name: 'تأكيد الدفع وتفعيل الهدية' }).click(),
+          confirm.click(),
         ]);
-        assert.ok(response.ok(), 'Payer confirmation must succeed');
+        assert.ok(response.ok(), 'Payer confirmation replay must succeed');
         const gift = await response.json();
+        assert.deepEqual(response.request().postDataJSON(), acceptedRequest);
+        assert.deepEqual(gift, accepted.gift);
         assert.equal(gift.state, 'active');
         assert.equal(gift.payerDebited, true);
         assert.equal(gift.recipientPersonId, Number(recipient));

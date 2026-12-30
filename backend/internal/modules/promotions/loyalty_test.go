@@ -64,13 +64,18 @@ func equalInt64Ptr(a, b *int64) bool {
 	return *a == *b
 }
 
-func (m *memoryLoyaltyStore) ReadLoyaltyAccount(_ context.Context, scope string, storeID *int64, personID int64) (LoyaltyAccount, error) {
+var testLoyaltySubject = uuid.MustParse("11111111-1111-4111-8111-111111111111")
+
+func (m *memoryLoyaltyStore) ReadLoyaltyAccount(_ context.Context, subject uuid.UUID, scope string, storeID, personID *int64) (LoyaltyAccount, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.forceErr != nil {
 		return LoyaltyAccount{}, m.forceErr
 	}
-	acct, ok := m.accounts[accountKey(scope, storeID, personID)]
+	if subject != testLoyaltySubject || (personID != nil && *personID != 42) {
+		return LoyaltyAccount{}, ErrLoyaltyForbidden
+	}
+	acct, ok := m.accounts[accountKey(scope, storeID, 42)]
 	if !ok {
 		return LoyaltyAccount{}, ErrLoyaltyNotFound
 	}
@@ -131,6 +136,9 @@ func (m *memoryLoyaltyStore) RedeemLoyaltyPoints(_ context.Context, in RedeemLoy
 	defer m.mu.Unlock()
 	if m.forceErr != nil {
 		return LoyaltyMutationResult{}, m.forceErr
+	}
+	if in.Subject != testLoyaltySubject || in.PersonID != 42 {
+		return LoyaltyMutationResult{}, ErrLoyaltyForbidden
 	}
 	key := accountKey(in.ProgramScope, in.StoreID, in.PersonID)
 	if existing, ok := m.entries[in.RequestID]; ok {
@@ -297,7 +305,7 @@ func (m *memoryLoyaltyStore) ReleaseCampaignBudget(_ context.Context, in Release
 
 func newTestLoyaltyMux(store LoyaltyStore) *http.ServeMux {
 	allow := func(http.ResponseWriter, *http.Request) (uuid.UUID, bool) {
-		return uuid.MustParse("11111111-1111-4111-8111-111111111111"), true
+		return testLoyaltySubject, true
 	}
 	mux := http.NewServeMux()
 	NewLoyaltyHandler(store, allow, allow).RegisterRoutes(mux)
@@ -412,7 +420,7 @@ func TestLoyaltyEarnRedeemReverseAndIdempotency(t *testing.T) {
 	}
 
 	// GET account verifies durable balance 100.
-	getReq := httptest.NewRequest(http.MethodGet, "/promotions/loyalty/account?programScope=store&storeId=7&personId=42", nil)
+	getReq := httptest.NewRequest(http.MethodGet, "/promotions/loyalty/account?programScope=store&storeId=7", nil)
 	getRec := httptest.NewRecorder()
 	mux.ServeHTTP(getRec, getReq)
 	if getRec.Code != http.StatusOK {
@@ -424,6 +432,24 @@ func TestLoyaltyEarnRedeemReverseAndIdempotency(t *testing.T) {
 	}
 	if acct.PointsBalance != 100 {
 		t.Fatalf("points balance = %d, want 100", acct.PointsBalance)
+	}
+}
+
+func TestCustomerAuthorizationDoesNotPermitLoyaltyAdjustments(t *testing.T) {
+	mux := http.NewServeMux()
+	linked := func(http.ResponseWriter, *http.Request) (uuid.UUID, bool) {
+		return testLoyaltySubject, true
+	}
+	operator := func(w http.ResponseWriter, _ *http.Request) (uuid.UUID, bool) {
+		w.WriteHeader(http.StatusForbidden)
+		return uuid.Nil, false
+	}
+	NewLoyaltyHandler(newMemoryLoyaltyStore(), linked, operator).RegisterRoutes(mux)
+
+	for _, route := range []string{"/promotions/loyalty/earn", "/promotions/loyalty/reverse"} {
+		if rec := postJSON(mux, route, map[string]any{}); rec.Code != http.StatusForbidden {
+			t.Errorf("%s status = %d, want 403", route, rec.Code)
+		}
 	}
 }
 
@@ -482,7 +508,7 @@ func TestLoyaltyValidationAndErrorMapping(t *testing.T) {
 	}
 
 	// Missing account returns 404.
-	getReq := httptest.NewRequest(http.MethodGet, "/promotions/loyalty/account?programScope=platform&personId=999", nil)
+	getReq := httptest.NewRequest(http.MethodGet, "/promotions/loyalty/account?programScope=platform", nil)
 	getRec := httptest.NewRecorder()
 	mux.ServeHTTP(getRec, getReq)
 	if getRec.Code != http.StatusNotFound {

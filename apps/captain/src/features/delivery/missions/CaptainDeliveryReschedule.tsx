@@ -78,7 +78,8 @@ export function CaptainDeliveryReschedule({client,session,storeId,orderId,busy}:
    const value=await client.coordinateOrderDeliveryReschedule(session,storeId,orderId,command);
    await clear(key,command.requestId);
    setPending(await read(key));setProposal(value);
-   setMessage(command.confirmed?'تم تأكيد تنسيق الموعد.':'تعذّر تنسيق الموعد وأُلغي الاقتراح.');
+   if(!command.confirmed)setMessage('تعذّر تنسيق الموعد وأُلغي الاقتراح.');
+   else if(value.state!=='stale')setMessage('تم تأكيد تنسيق الموعد.');
   }catch(error){
    if(isDefiniteWriteRejection(error)&&[400,409].includes(error.status)){
     try{await clear(key,command.requestId);setPending(await read(key))}catch{}
@@ -99,7 +100,7 @@ export function CaptainDeliveryReschedule({client,session,storeId,orderId,busy}:
     <Row gap="sm" flexWrap="wrap">
      <Button disabled={busy||loading} onPress={()=>void coordinate(true)}>تأكيد تنسيق الموعد</Button>
      <Button variant="ghost" disabled={busy||loading} onPress={()=>void coordinate(false)}>تعذّر التنسيق</Button>
-    </Row>:<Body role="status">{proposal.deliveryCoordinated?'تم تأكيد التنسيق.':'لا يوجد تنسيق مطلوب حاليًا.'}</Body>}
+    </Row>:<Body role="status">{proposal.state==='stale'?'لم يعد هذا الموعد متاحًا للتنسيق.':proposal.deliveryCoordinated?'تم تأكيد التنسيق.':'لا يوجد تنسيق مطلوب حاليًا.'}</Body>}
   </Stack>:!loading?<Body>لا يوجد اقتراح موعد بديل.</Body>:null}
   {pending?<Button disabled={busy||loading} onPress={()=>void coordinate(pending.confirmed)}>إعادة إرسال المحاولة نفسها</Button>:null}
   <Button variant="secondary" disabled={busy||loading} onPress={()=>void load()}>تحديث حالة التنسيق</Button>

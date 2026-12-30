@@ -23,7 +23,6 @@ type IssueGiftCreditParams struct {
 	Subject           uuid.UUID
 	RequestKey        uuid.UUID
 	RecipientPersonID *int64
-	RecipientVerified bool
 	AmountMinor       int64
 	DiscountMinor     int64
 	Currency          string
@@ -101,7 +100,6 @@ func (s sqlGiftCreditStore) IssueGiftCredit(ctx context.Context, p IssueGiftCred
 		Subject:           pgtype.UUID{Bytes: p.Subject, Valid: true},
 		RequestKey:        pgtype.UUID{Bytes: p.RequestKey, Valid: true},
 		RecipientPersonID: rec,
-		RecipientVerified: p.RecipientVerified,
 		AmountMinor:       p.AmountMinor,
 		DiscountMinor:     p.DiscountMinor,
 		Currency:          p.Currency,
@@ -271,6 +269,11 @@ func (h *GiftCreditHandler) Issue(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, http.StatusBadRequest)
 		return
 	}
+	// Older Customer builds send explicit false when issuing a pending gift.
+	if legacy, present := fields["recipientVerified"]; present && legacy != false {
+		httpapi.WriteError(w, http.StatusBadRequest)
+		return
+	}
 	reqID, reqOK := httpapi.ParseCanonicalUUID(fields["requestId"])
 	amount, amtOK := httpapi.ParseStrictInt64(fields["amountMinor"], 1, giftCreditMaxSafeID)
 	currency, curOK := fields["currency"].(string)
@@ -287,16 +290,6 @@ func (h *GiftCreditHandler) Issue(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		recipientID = &id
-	}
-
-	var recipientVerified bool
-	if raw, present := fields["recipientVerified"]; present {
-		b, bOK := raw.(bool)
-		if !bOK {
-			httpapi.WriteError(w, http.StatusBadRequest)
-			return
-		}
-		recipientVerified = b
 	}
 
 	// Decision #135: no general discounts on gift-credit purchase.
@@ -324,7 +317,6 @@ func (h *GiftCreditHandler) Issue(w http.ResponseWriter, r *http.Request) {
 		Subject:           subject,
 		RequestKey:        reqID,
 		RecipientPersonID: recipientID,
-		RecipientVerified: recipientVerified,
 		AmountMinor:       amount,
 		DiscountMinor:     discount,
 		Currency:          currency,
