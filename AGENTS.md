@@ -44,6 +44,11 @@ When the user enters `BTHWANI LIVE`, resume continuous authorized development
 using the [live execution procedure](docs/DEVELOPMENT.md#live-execution-trigger).
 Treat the phrase as a request to resume in this repository. Honor any additional
 scope or stop instructions from the user. It grants no extra permissions.
+Keep every responsibility at its canonical path and source of truth. Fix proven
+structural defects at the owner, remove verified superseded paths, and reject
+patches or parallel authorities that preserve the defect. Follow
+[structural correction](docs/DEVELOPMENT.md#defects-evidence-and-continuous-improvement)
+for safe replacement and removal.
 Choose the highest-value ready user capability or journey by dependencies and
 risk. Identify the remaining behavior and acceptance in the owning issue.
 Complete the affected domain, contracts and application journeys with their

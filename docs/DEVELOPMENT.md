@@ -299,6 +299,8 @@ failure handling and verification as applicable. Use small edits and recoverable
 checkpoints throughout. Continue across those checkpoints without treating an
 individual fix, passing test or commit as the end of the session. Do not add
 unapproved scope to meet a completion target or claim closure without evidence.
+Do not impose a fixed time, batch size or issue quota. Reuse valid evidence and
+continue independent ready work while checks or decisions are pending.
 
 Reassess after each outcome or blocker. Stop when the user stops the work, no
 authorized actionable scope remains, or the session cannot continue. Leave a
@@ -428,6 +430,12 @@ Choose the simplest complete solution that satisfies the approved behavior,
 security and data invariants. Do not chase individual symptoms with successive
 patches when a common structural cause is proven. Do not introduce duplicate
 rules, competing write paths, unnecessary abstractions or contradictory behavior.
+Keep code, files and directories at the canonical responsibility owner under
+[Foundation](ARCHITECTURE.md#foundation). For a proven structural defect, replace
+the affected responsibility at that owner and remove the superseded paths as
+part of the verified change. Do not use forced deletion on unverified paths,
+protected data or another writer's work. Preserve necessary generated outputs,
+history and distinct responsibilities under their owning lifecycle.
 When structure prevents a correct solution, rebuild the affected responsibility
 at its canonical owner before adding dependent behavior. Plan the transition
 of valid data and behavior, verify affected consumers and recovery, then remove
