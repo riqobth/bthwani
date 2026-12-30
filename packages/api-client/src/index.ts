@@ -136,6 +136,7 @@ export type {ParcelPolicy,PublishParcelPolicyInput,ParcelReturnReason} from "./d
 export {parcelReturnAllowed} from "./domains/logistics/parcel-policy";
 import { fulfillmentOperations } from "./domains/fulfillment/fulfillment";
 import { accountRecoveryOperations } from "./domains/identity/account-recovery";
+import { accountVerificationOperations } from "./domains/identity/account-verification";
 export type { RecoveryFlow, RecoverySettings } from "./domains/identity/account-recovery";
 import {orderQualificationOperations} from "./domains/commerce/order-qualification";
 export type {OrderQualification} from "./domains/commerce/order-qualification";
@@ -302,6 +303,7 @@ export function productClient(
     ...identityOperations(context),
     ...orderQualificationOperations(context),
     ...accountRecoveryOperations(context),
+    ...accountVerificationOperations(context),
     ...identitySessionOperations(context),
     ...fulfillmentOperations(context),
   };

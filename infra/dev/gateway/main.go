@@ -213,6 +213,7 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 	mux.Handle("/identity/support-access/", ap)
 	mux.Handle("/finance/gift-credits", ap)
 	mux.Handle("/finance/gift-credits/", ap)
+	mux.Handle("/finance/gift-credit-invitations/claim", ap)
 	mux.Handle("/promotions/loyalty/", ap)
 	mux.Handle("/promotions/campaigns/budget/", ap)
 	mux.Handle("/fulfillment/stores/", ap)
@@ -232,6 +233,9 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 	mux.Handle("/self-service/recovery/browser", ap)
 	mux.Handle("/self-service/recovery/flows", ap)
 	mux.Handle("/self-service/recovery", ap)
+	mux.Handle("/self-service/verification/browser", ap)
+	mux.Handle("/self-service/verification/flows", ap)
+	mux.Handle("/self-service/verification", ap)
 	mux.Handle("/self-service/logout/browser", ap)
 	mux.Handle("/self-service/logout", ap)
 	renderUI := func(w http.ResponseWriter, r *http.Request, allowPost bool) {

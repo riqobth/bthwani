@@ -120,3 +120,11 @@ func (a api) RequestStoreSupportAccess(w http.ResponseWriter, r *http.Request, i
 func (a api) StoreSupportReadHistory(w http.ResponseWriter, r *http.Request, id int64, grantId int64, _ httpapi.StoreSupportReadHistoryParams) {
 	a.Identity.StoreSupportReadHistory(w, r, id, grantId)
 }
+
+func (a api) IssueGiftCreditInvitation(w http.ResponseWriter, r *http.Request, _ int64) {
+	a.Finance.IssueGiftCreditInvitation(w, r)
+}
+
+func (a api) ClaimGiftCreditInvitation(w http.ResponseWriter, r *http.Request) {
+	a.Finance.ClaimGiftCreditInvitation(w, r)
+}

@@ -28,7 +28,8 @@ def verify_upgrade(sql, migrate):
     migrate()
 
     pending_replay = f"finance.issue_gift_credit({payer},'{pending_key}',938052,1000,0,'XGC',NULL)"
-    if json.loads(sql(f"SET ROLE scope_runtime; SELECT {pending_replay};")) != pending:
+    replay = json.loads(sql(f"SET ROLE scope_runtime; SELECT {pending_replay};"))
+    if {k: v for k, v in replay.items() if k != "invitationClaimed"} != pending:
         raise RuntimeError("Upgrade changed the known pending issuance intent")
     for person in ("NULL", 938052):
         result = sql(f"SET ROLE scope_runtime; SELECT finance.issue_gift_credit("
@@ -36,7 +37,7 @@ def verify_upgrade(sql, migrate):
         if result != "503":
             raise RuntimeError("Upgrade inferred an unknown historical issuance intent")
     readback = sql(f"SET ROLE scope_runtime; SELECT finance.read_gift_credit({payer},{confirmed_id}) - 'events';")
-    if json.loads(readback) != confirmed:
+    if {k: v for k, v in json.loads(readback).items() if k != "invitationClaimed"} != confirmed:
         raise RuntimeError("Upgrade changed the confirmed gift readback")
     if sql("SELECT balance_minor FROM finance.accounts WHERE id=9380510;") != "9000":
         raise RuntimeError("Upgrade changed the posted gift debit")
@@ -68,6 +69,10 @@ def verify(sql, source_database):
                                       f"{payer},'{uuid4()}',{person_id},1000,0,'YER',NULL);"))
             if result["state"] != "pending_recipient_verification" or result["payerDebited"]:
                 raise RuntimeError("Gift did not remain pending")
+            digest = uuid4().hex + uuid4().hex
+            subject = query(f"SELECT provider_subject FROM identity.identity_links WHERE person_id={person_id};")
+            query(f"SELECT finance.issue_gift_credit_invitation({payer},{result['id']},'{uuid4()}','{digest}'); "
+                  f"SELECT finance.claim_gift_credit_invitation('{subject}','{digest}');")
             return result["id"]
 
         def wait_for(name, event_type, future):
@@ -125,6 +130,49 @@ def verify(sql, source_database):
         if query(f"SELECT count(*) FROM finance.gift_credit_events WHERE gift_credit_id={gift} "
                  "AND journal_entry_id IS NOT NULL;") != "1":
             raise RuntimeError("Concurrent confirmation did not preserve one ledger event")
+        # Invitation claims serialize with rotation, cancellation and funding.
+        first_subject, second_subject = uuid4(), uuid4()
+        query(f"INSERT INTO identity.people(id) VALUES (938044),(938045); "
+              f"INSERT INTO identity.identity_links(provider_subject,person_id) "
+              f"VALUES ('{first_subject}',938044),('{second_subject}',938045);")
+
+        def invited(digest):
+            doc = json.loads(query(f"SET ROLE scope_runtime; SELECT finance.issue_gift_credit("
+                                   f"{payer},'{uuid4()}',NULL,100,0,'YER',NULL);"))
+            gift_id = doc["id"]
+            result = query(f"SET ROLE scope_runtime; SELECT finance.issue_gift_credit_invitation("
+                           f"{payer},{gift_id},'{uuid4()}','{digest}');")
+            if json.loads(result) != {"issued": True}:
+                raise RuntimeError("Invitation was not issued")
+            return gift_id
+
+        gift = invited("a" * 64)
+        claim = f"SELECT finance.claim_gift_credit_invitation('{first_subject}','{'a' * 64}');"
+        result = race(f"SET LOCAL ROLE scope_runtime; {claim}",
+                      f"SELECT finance.claim_gift_credit_invitation('{second_subject}','{'a' * 64}');")
+        if result != "404" or query(f"SELECT claimant_id FROM finance.gift_credit_invitations WHERE gift_id={gift} AND state='claimed';") != "938044":
+            raise RuntimeError("Concurrent invitation claims selected multiple recipients")
+        gift = invited("b" * 64)
+        result = race(f"SET LOCAL ROLE scope_runtime; SELECT finance.issue_gift_credit_invitation("
+                      f"{payer},{gift},'{uuid4()}','{'c' * 64}');",
+                      f"SELECT finance.claim_gift_credit_invitation('{first_subject}','{'b' * 64}');")
+        if result != "404":
+            raise RuntimeError("A rotated invitation could be claimed")
+        gift = invited("d" * 64)
+        result = race(f"SET LOCAL ROLE scope_runtime; SELECT finance.cancel_gift_credit("
+                      f"{payer},{gift},'{uuid4()}',NULL);",
+                      f"SELECT finance.claim_gift_credit_invitation('{first_subject}','{'d' * 64}');")
+        if result != "404":
+            raise RuntimeError("A cancelled invitation could be claimed")
+        gift = invited("e" * 64)
+        result = race(f"SET LOCAL ROLE scope_runtime; SELECT finance.claim_gift_credit_invitation("
+                      f"'{first_subject}','{'e' * 64}');",
+                      f"SELECT finance.verify_gift_credit_recipient({payer},{gift},'{uuid4()}',938044);")
+        if json.loads(result)["state"] != "active" or query(
+                f"SELECT count(*) FROM finance.gift_credit_events WHERE gift_credit_id={gift} "
+                "AND journal_entry_id IS NOT NULL;") != "1":
+            raise RuntimeError("Claim and confirmation did not preserve a single debit")
+        print("PASS gift invitation concurrent claims, rotation, cancellation and confirmation")
         print("PASS gift recipient retirement, concurrent cancellation and confirmation replay")
     finally:
         sql(f"DROP DATABASE {database};")

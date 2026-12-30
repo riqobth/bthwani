@@ -483,3 +483,13 @@ SELECT finance.read_gift_credit(
 
 -- name: ReadMyGiftCredits :one
 SELECT finance.read_my_gift_credits(sqlc.arg(subject)::uuid,sqlc.narg(before_credit)::bigint)::jsonb AS page;
+
+-- name: IssueGiftCreditInvitation :one
+SELECT finance.issue_gift_credit_invitation(sqlc.arg(subject)::uuid,sqlc.arg(gift)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(token_hash)::text)::jsonb AS result;
+
+-- name: ClaimGiftCreditInvitation :one
+SELECT finance.claim_gift_credit_invitation(sqlc.arg(subject)::uuid,sqlc.arg(token_hash)::text)::jsonb AS result;
+
+-- name: AdmitGiftInvitationClaim :one
+SELECT finance.admit_gift_invitation_claim(sqlc.arg(subject)::uuid)::jsonb AS result;

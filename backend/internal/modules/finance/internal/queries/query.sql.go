@@ -49,6 +49,17 @@ func (q *Queries) ActivateDeliveryFunding(ctx context.Context, arg ActivateDeliv
 	return result, err
 }
 
+const admitGiftInvitationClaim = `-- name: AdmitGiftInvitationClaim :one
+SELECT finance.admit_gift_invitation_claim($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) AdmitGiftInvitationClaim(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, admitGiftInvitationClaim, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const applyCaptainSyntheticPayoutResult = `-- name: ApplyCaptainSyntheticPayoutResult :one
 SELECT finance.apply_captain_synthetic_payout_result($1::uuid,$2::uuid,
  $3::text,$4::uuid,$5::uuid,
@@ -341,6 +352,22 @@ func (q *Queries) CaptainSyntheticWalletChanges(ctx context.Context, subject pgt
 	var receipts []byte
 	err := row.Scan(&receipts)
 	return receipts, err
+}
+
+const claimGiftCreditInvitation = `-- name: ClaimGiftCreditInvitation :one
+SELECT finance.claim_gift_credit_invitation($1::uuid,$2::text)::jsonb AS result
+`
+
+type ClaimGiftCreditInvitationParams struct {
+	Subject   pgtype.UUID
+	TokenHash string
+}
+
+func (q *Queries) ClaimGiftCreditInvitation(ctx context.Context, arg ClaimGiftCreditInvitationParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, claimGiftCreditInvitation, arg.Subject, arg.TokenHash)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const consentDeliveryFunding = `-- name: ConsentDeliveryFunding :one
@@ -699,6 +726,30 @@ func (q *Queries) IssueGiftCredit(ctx context.Context, arg IssueGiftCreditParams
 		arg.DiscountMinor,
 		arg.Currency,
 		arg.EligibleStoreIds,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const issueGiftCreditInvitation = `-- name: IssueGiftCreditInvitation :one
+SELECT finance.issue_gift_credit_invitation($1::uuid,$2::bigint,
+ $3::uuid,$4::text)::jsonb AS result
+`
+
+type IssueGiftCreditInvitationParams struct {
+	Subject    pgtype.UUID
+	Gift       int64
+	RequestKey pgtype.UUID
+	TokenHash  string
+}
+
+func (q *Queries) IssueGiftCreditInvitation(ctx context.Context, arg IssueGiftCreditInvitationParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, issueGiftCreditInvitation,
+		arg.Subject,
+		arg.Gift,
+		arg.RequestKey,
+		arg.TokenHash,
 	)
 	var result []byte
 	err := row.Scan(&result)

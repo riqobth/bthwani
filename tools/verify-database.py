@@ -507,9 +507,11 @@ def main():
             sql((ROOT / "backend/internal/modules/finance/testdata/effective_item_refund_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/promotions/testdata/order_item_removal_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/delivery_reschedule_verify.sql").read_text(), "refund_check")
-            sql((ROOT / "backend/internal/modules/finance/testdata/gift_credits_verify.sql").read_text(), "refund_check")
-            sql((FINANCE_TESTS / "gift_credit_continuity_verify.sql").read_text(), "refund_check")
+            gift_fixture = (FINANCE_TESTS / "prepare_gift_recipient.sql").read_text() + "\n"
+            sql(gift_fixture + (FINANCE_TESTS / "gift_credits_verify.sql").read_text(), "refund_check")
+            sql(gift_fixture + (FINANCE_TESTS / "gift_credit_continuity_verify.sql").read_text(), "refund_check")
             sql((FINANCE_TESTS / "gift_credit_page_verify.sql").read_text(), "refund_check")
+            sql((FINANCE_TESTS / "gift_invitation_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/promotions/testdata/loyalty_budget_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/promotions/testdata/loyalty_program_verify.sql").read_text(), "refund_check")
             sql("CREATE DATABASE loyalty_earning_check TEMPLATE stores;")

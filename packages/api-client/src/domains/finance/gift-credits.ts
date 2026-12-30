@@ -37,6 +37,7 @@ const invalid = (): never => {
 };
 
 const uuid = (v: unknown): v is string => isNonNilUuid(v) && v === v.toLowerCase();
+const invitationToken = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{43}$/.test(v);
 const positiveId = (v: unknown): v is number => storeId(v) && v <= MAX_MINOR;
 const positiveMinor = (v: unknown): v is number =>
   typeof v === 'number' && Number.isSafeInteger(v) && v >= 1 && v <= MAX_MINOR;
@@ -99,6 +100,7 @@ function parseGiftCredit(v: unknown, expectedId?: number): GiftCredit {
     'payerPersonId',
     'recipientPersonId',
     'recipientVerified',
+    'invitationClaimed',
     'amountMinor',
     'remainingMinor',
     'discountMinor',
@@ -122,6 +124,7 @@ function parseGiftCredit(v: unknown, expectedId?: number): GiftCredit {
     !positiveId(v.payerPersonId) ||
     (v.recipientPersonId !== null && !positiveId(v.recipientPersonId)) ||
     typeof v.recipientVerified !== 'boolean' ||
+    typeof v.invitationClaimed !== 'boolean' ||
     !positiveMinor(v.amountMinor) ||
     !nonNegativeMinor(v.remainingMinor) ||
     v.remainingMinor > v.amountMinor ||
@@ -212,6 +215,30 @@ export function giftCreditOperations({ api, writeHeaders, bounded }: ClientConte
           return invalid();
         }
         return c;
+      }),
+
+    issueGiftCreditInvitation: (s: Session, id: number, requestId: string) =>
+      bounded(async (signal) => {
+        checkId(id);
+        if (!uuid(requestId)) throw new ServiceError(400);
+        const r = await api.POST('/finance/gift-credits/{id}/invitation', {
+          signal, headers: writeHeaders(s), params: { path: { id } }, body: { requestId },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!record(r.data) || Object.keys(r.data).length !== 1 ||
+          (r.data.token !== null && !invitationToken(r.data.token))) return invalid();
+        return r.data.token;
+      }),
+
+    claimGiftCreditInvitation: (s: Session, token: string) =>
+      bounded(async (signal) => {
+        if (!invitationToken(token)) throw new ServiceError(400);
+        const r = await api.POST('/finance/gift-credit-invitations/claim', {
+          signal, headers: writeHeaders(s), body: { token },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!record(r.data) || Object.keys(r.data).length !== 1 || !positiveId(r.data.giftId)) return invalid();
+        return r.data.giftId;
       }),
 
     readGiftCredit: (s: Session, id: number) =>

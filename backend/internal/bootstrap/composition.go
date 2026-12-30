@@ -62,7 +62,7 @@ func newAPI(db *pgxpool.Pool, identityURL string, client *http.Client) api {
 		Commerce:    c,
 		Content:     content.New(db, i.RequireOperator, i.RequireLinkedSubject),
 		Developer:   developer.New(db, i.RequireOperator).WithOrderReader(c),
-		Finance:     finance.New(db, i.RequireLinkedSubject, i.RequireOperator),
+		Finance:     finance.New(db, i.RequireLinkedSubject, i.RequireVerifiedLinkedSubject, i.RequireOperator),
 		Fulfillment: fulfillment.New(db, i.RequireSubject, i.RequireLinkedSubject, i.RequireOperator, m.OwnsStore),
 		Geography:   geography.New(db, i.RequireOperator, i.RequireLinkedSubject),
 		Logistics:   logistics.New(db, i.RequireLinkedSubject, i.RequireOperator),

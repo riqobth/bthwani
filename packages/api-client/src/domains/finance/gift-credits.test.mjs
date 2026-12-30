@@ -24,6 +24,7 @@ const baseCredit = {
   payerPersonId: 7101,
   recipientPersonId: null,
   recipientVerified: false,
+  invitationClaimed: false,
   amountMinor: 50000,
   remainingMinor: 50000,
   discountMinor: 0,
@@ -61,6 +62,24 @@ function fixture(data, status = 200) {
     }),
   };
 }
+
+test('issues and claims invitation tokens without accepting malformed responses or inputs', async () => {
+  const token = 'a'.repeat(43);
+  const issued = fixture({ token });
+  assert.equal(await issued.ops.issueGiftCreditInvitation({}, 12, reqKey), token);
+  assert.equal(issued.calls[0][0], '/finance/gift-credits/{id}/invitation');
+  assert.deepEqual(issued.calls[0][1].body, { requestId: reqKey });
+  assert.equal(await fixture({ token: null }).ops.issueGiftCreditInvitation({}, 12, reqKey), null);
+  await assert.rejects(fixture({ token: 'short' }).ops.issueGiftCreditInvitation({}, 12, reqKey));
+  await assert.rejects(issued.ops.issueGiftCreditInvitation({}, 0, reqKey), { status: 400 });
+  const claimed = fixture({ giftId: 12 });
+  assert.equal(await claimed.ops.claimGiftCreditInvitation({}, token), 12);
+  assert.equal(claimed.calls[0][0], '/finance/gift-credit-invitations/claim');
+  assert.deepEqual(claimed.calls[0][1].body, { token });
+  await assert.rejects(claimed.ops.claimGiftCreditInvitation({}, 'short'), { status: 400 });
+  await assert.rejects(fixture({ giftId: 0 }).ops.claimGiftCreditInvitation({}, token));
+  await assert.rejects(fixture({}, 429).ops.claimGiftCreditInvitation({}, token), { status: 429 });
+});
 
 test('issues an unfunded gift even with a preselected recipient and reuses request IDs', async () => {
   const f = fixture(baseCredit, 201);

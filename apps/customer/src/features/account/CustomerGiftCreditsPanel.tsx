@@ -20,10 +20,17 @@ import {
 
 import { giftActionSlot, type GiftAction } from "./gift-action";
 import { CustomerGiftCreditList } from "./CustomerGiftCreditList";
+import {GiftInvitationClaim,GiftInvitationShare} from "./CustomerGiftInvitation";
 
 type GiftCreditsClient = Pick<
   ProductClient,
   | "context"
+  | "me"
+  | "issueGiftCreditInvitation"
+  | "claimGiftCreditInvitation"
+  | "verificationStart"
+  | "verificationSend"
+  | "verificationComplete"
   | "readMyGiftCredits"
   | "issueGiftCredit"
   | "readGiftCredit"
@@ -91,7 +98,10 @@ export function CustomerGiftCreditsPanel({ client, session, scope }: Props) {
   const [currency, setCurrency] = useState("YER");
   const [recipientInput, setRecipientInput] = useState("");
 
-  const [verifyRecipientInput, setVerifyRecipientInput] = useState("");
+  const [profile, setProfile] = useState<{session: Session; attempt: number; personId?: number; failed?: boolean}>();
+  const [profileAttempt, setProfileAttempt] = useState(0);
+  const currentProfile = profile?.session === session && profile.attempt === profileAttempt ? profile : undefined;
+  const personId = currentProfile?.personId;
   const [redeemAmountInput, setRedeemAmountInput] = useState("");
   const [cancelReason, setCancelReason] = useState("");
 
@@ -102,6 +112,15 @@ export function CustomerGiftCreditsPanel({ client, session, scope }: Props) {
   const [pending, setPending] = useState<GiftAction | null>(null);
   const [storageReady, setStorageReady] = useState(false);
   const writing = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    void client.me(session).then(
+      result => { if (active) setProfile({session, attempt: profileAttempt, personId: result.personId}); },
+      () => { if (active) setProfile({session, attempt: profileAttempt, failed: true}); },
+    );
+    return () => { active = false; };
+  }, [client, session, profileAttempt]);
 
   useEffect(() => {
     setCredit(undefined);
@@ -328,8 +347,7 @@ export function CustomerGiftCreditsPanel({ client, session, scope }: Props) {
 
   function handleVerifyRecipient() {
     if (!credit) return;
-    const recipientPersonId =
-      credit.recipientPersonId ?? parsePositiveInt(verifyRecipientInput);
+    const recipientPersonId = credit.recipientPersonId;
     if (!recipientPersonId) {
       setError("أدخل معرّف مستلم صالحًا لتوثيق الرصيد.");
       return;
@@ -369,18 +387,22 @@ export function CustomerGiftCreditsPanel({ client, session, scope }: Props) {
   }
 
   const canCancel =
-    credit &&
+    credit && personId === credit.payerPersonId &&
     (credit.state === "pending_recipient_verification" ||
       credit.state === "active" ||
       credit.state === "partially_redeemed");
 
   return (
     <Stack gap="md">
+      {currentProfile?.failed ? <Stack gap="sm">
+        <Body role="alert" color="danger">تعذّر تحميل هوية الحساب اللازمة لإدارة رصيد الهدية.</Body>
+        <Button variant="secondary" onPress={() => setProfileAttempt(n => n + 1)}>إعادة تحميل الحساب</Button>
+      </Stack> : null}
       {!credit ? <>
+      <GiftInvitationClaim key={scope} client={client} session={session} disabled={busy}/>
       <CustomerGiftCreditList key={`${scope}:${listRevision}`} client={client} session={session} disabled={busy}
         onSelect={id => {
           setLookupId(String(id));
-          setVerifyRecipientInput("");
           void runAction(() => client.readGiftCredit(session, id),
             "تم تحديث بيانات رصيد الهدية.", "تعذّر تحميل رصيد الهدية. أعد المحاولة.");
         }} />
@@ -541,21 +563,16 @@ export function CustomerGiftCreditsPanel({ client, session, scope }: Props) {
             </Body>
           ) : null}
 
-          {credit.state === "pending_recipient_verification" ? (
+          {credit.state === "pending_recipient_verification" && personId === credit.payerPersonId ? (
             <Stack gap="xs">
-              {credit.recipientPersonId === null ? (
-                <Field
-                  label="معرّف المستلم للتوثيق"
-                  value={verifyRecipientInput}
-                  keyboardType="number-pad"
-                  onChangeText={(v) => {
-                    clearFeedback();
-                    setVerifyRecipientInput(v);
-                  }}
-                />
-              ) : null}
+              <Button variant="secondary" disabled={busy} onPress={() => void runAction(
+                () => client.readGiftCredit(session, credit.id),
+                "تم تحديث حالة الدعوة.", "تعذّر تحديث حالة الدعوة. أعد المحاولة.",
+              )}>تحديث حالة الدعوة</Button>
+              {!credit.invitationClaimed ? <GiftInvitationShare key={credit.id} client={client} session={session}
+                giftId={credit.id} disabled={busy||!!pending}/> : null}
               <Body color="muted">
-                بعد تسجيل المستلم، يؤكد المشتري خصم{" "}
+                تحقق من معرّف المستلم معه قبل التأكيد. بعد تسجيله، يؤكد المشتري خصم{" "}
                 {formatMoney(credit.amountMinor, credit.currency)} من رصيده.
               </Body>
               <Button
@@ -564,8 +581,7 @@ export function CustomerGiftCreditsPanel({ client, session, scope }: Props) {
                   busy ||
                   !storageReady ||
                   !!pending ||
-                  (credit.recipientPersonId === null &&
-                    !verifyRecipientInput.trim())
+                  !credit.invitationClaimed || credit.recipientPersonId === null
                 }
                 onPress={handleVerifyRecipient}
               >
@@ -574,8 +590,8 @@ export function CustomerGiftCreditsPanel({ client, session, scope }: Props) {
             </Stack>
           ) : null}
 
-          {credit.state === "active" ||
-          credit.state === "partially_redeemed" ? (
+          {personId === credit.recipientPersonId && (credit.state === "active" ||
+          credit.state === "partially_redeemed") ? (
             <Stack gap="xs">
               <Field
                 label="مبلغ الاستخدام (الوحدة الصغرى)"

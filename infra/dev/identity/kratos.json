@@ -46,7 +46,9 @@
         }
       },
       "verification": {
-        "enabled": false,
+        "enabled": true,
+        "use": "code",
+        "lifespan": "15m",
         "ui_url": "http://127.0.0.1:60279/verification"
       },
       "login": {

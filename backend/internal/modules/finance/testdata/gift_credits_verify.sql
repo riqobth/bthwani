@@ -120,12 +120,13 @@ BEGIN
   END IF;
 
   -- Verify recipient activates gift credit and debits payer.
+  PERFORM pg_temp.prepare_gift_recipient(payer,gc_id,938002);
   active_doc := finance.verify_gift_credit_recipient(payer, gc_id, k_verify, 938002);
   IF active_doc->>'state' IS DISTINCT FROM 'active'
      OR (active_doc->>'recipientVerified')::boolean IS DISTINCT FROM true
      OR (active_doc->>'recipientPersonId')::bigint IS DISTINCT FROM 938002
      OR (active_doc->>'payerDebited')::boolean IS DISTINCT FROM true
-     OR (active_doc->>'revision')::bigint IS DISTINCT FROM 2 THEN
+     OR (active_doc->>'revision')::bigint IS DISTINCT FROM 3 THEN
     RAISE EXCEPTION 'Recipient verification failed: %', active_doc;
   END IF;
   IF finance.verify_gift_credit_recipient(payer, gc_id, k_verify, 938002) IS DISTINCT FROM active_doc
@@ -181,6 +182,7 @@ BEGIN
   -- Unused active credit cancellation refunds in full (cancelled, remaining = 0, payerDebited = false).
   unused_doc := finance.issue_gift_credit(payer, k_unused, 938002, 15000, 0, 'YER', NULL);
   unused_id := (unused_doc->>'id')::bigint;
+  PERFORM pg_temp.prepare_gift_recipient(payer,unused_id,938002);
   unused_doc := finance.verify_gift_credit_recipient(payer, unused_id, k_confirm_unused, 938002);
   IF unused_doc->>'state' IS DISTINCT FROM 'active'
      OR (unused_doc->>'payerDebited')::boolean IS DISTINCT FROM true THEN

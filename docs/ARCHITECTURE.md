@@ -460,11 +460,13 @@ Issuing a gift creates a pending record without posting to the ledger.
 Finance records the original recipient selection for exact issuance retries.
 Pre-upgrade gifts whose original selection cannot be recovered from history
 remain accessible by gift ID.
-Gift funding requires a registered recipient identity link locked through the
-debit. Only the payer can confirm a pending gift, and an already selected
-recipient cannot be replaced during confirmation. The identity link establishes
-registration. Invitation delivery and recipient verification remain separate
-parts of the approved journey.
+Gift invitations use a one-time secret, stored only as a hash. The recipient
+claims it through a currently verified provider session. Finance binds the
+provider subject to the linked person and checks that link under lock at
+funding. A preselected recipient must match the claimant. Only the payer can
+confirm the pending gift and debit the wallet. Claiming creates no hold or
+ledger posting. The local Kratos profile verifies synthetic email addresses.
+The product's verified-phone identity requirement remains owned by Identity.
 
 The Go `inventory` module (`backend/internal/modules/inventory`) owns Store stock, locations, counts, lots, transfers, expiry review, stock receipts, order stock review, bundle availability previews, and prepacked bundle assembly, backed by its own `sqlc` queries against the `inventory` SQL schema. Inventory also owns Store-scoped supplier records and purchase orders used for internal tracking. Record actual receipts against stock once and track the remaining quantities. Supplier communication, negotiation and settlement are outside scope. Verify the existing paths under #24. The Go `catalog` module (`backend/internal/modules/catalog`) owns product identities, variants, GTINs, images, search, proposals, Store Offers, and bundle recipes/publication against the `catalog` SQL schema. Fleet vehicle and inspection operations currently live in Fulfillment. Personal Captain maintenance reminders are scoped to the authenticated Captain in Fulfillment. They have no Operator workflow or dispatch authority. Inspection records are observations tied to the submitted vehicle revision, not roadworthiness or dispatch authorization. Communication projections currently include Commerce order messages. Allocate further communication or fleet responsibilities by their actual lifecycle and permissions before extracting modules.
 
