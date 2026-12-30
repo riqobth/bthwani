@@ -89,3 +89,16 @@ func (a api) VerifySupportTempAccess(w http.ResponseWriter, r *http.Request, _ h
 func (a api) RevokeSupportTempAccess(w http.ResponseWriter, r *http.Request, _ int64) {
 	a.Identity.SupportTempAccessHandler().HandleRevoke(w, r)
 }
+
+func (a api) ReadPlatformLoyaltyProgram(w http.ResponseWriter, r *http.Request) {
+	a.Promotions.ReadPlatformLoyaltyProgram(w, r)
+}
+func (a api) WritePlatformLoyaltyProgram(w http.ResponseWriter, r *http.Request) {
+	a.Promotions.WritePlatformLoyaltyProgram(w, r)
+}
+func (a api) ReadStoreLoyaltyProgram(w http.ResponseWriter, r *http.Request, id int64) {
+	a.Promotions.ReadStoreLoyaltyProgram(w, r, id)
+}
+func (a api) WriteStoreLoyaltyProgram(w http.ResponseWriter, r *http.Request, id int64) {
+	a.Promotions.WriteStoreLoyaltyProgram(w, r, id)
+}

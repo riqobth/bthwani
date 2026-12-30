@@ -7,23 +7,24 @@ import {formatMoney,type MarketingDays,type MarketingResults,type Session,type S
 import {Banner,Body,Button,Card,EmptyState,Field,SectionTitle,Stack} from '@bthwani/ui/components';
 import {StoreCampaignSurface,StoreCampaignTerms} from '@bthwani/ui/store-sections';
 import {useDesignTheme} from '@bthwani/ui/theme';
+import {MerchantLoyaltyProgram} from './MerchantLoyaltyProgram';
 import {CouponsPanel} from './CouponsPanel';
 import {MerchantDeliveryStudyPlans} from '../feasibility/delivery/DeliveryStudyPlans';
 import {couponScheduleState,couponDateAfter,couponDateInstant,couponScheduleLabel} from './coupon-schedule';
 
 type Client=ReturnType<typeof productClient>;
 type Props={client:Client;session:Session;storeId:number;storeName:string;active:boolean;disabled:boolean;onOpenStock?:(itemId:number)=>void;onOpenOrders?:()=>void};
-type Tab='coupons'|'campaigns'|'delivery'|'results'|'share';
+type Tab='coupons'|'campaigns'|'delivery'|'results'|'share'|'loyalty';
 
 export function MarketingWorkspace(props:Props){
  const [tab,setTab]=useState<Tab>('coupons');
  return <Stack gap="lg">
   <SectionTitle>التسويق</SectionTitle>
   <Stack flexDirection="row" flexWrap="wrap" gap="sm">
-   {([['coupons','العروض والكوبونات'],['campaigns','الحملات'],['delivery','اشتراكات التوصيل'],['results','النتائج'],['share','مشاركة المتجر']] as const).map(([key,label])=>
+   {([['coupons','العروض والكوبونات'],['campaigns','الحملات'],['delivery','اشتراكات التوصيل'],['loyalty','الولاء'],['results','النتائج'],['share','مشاركة المتجر']] as const).map(([key,label])=>
     <Button key={key} compact selected={tab===key} variant={tab===key?'tonal':'ghost'} onPress={()=>setTab(key)}>{label}</Button>)}
   </Stack>
-  {tab==='share'?(props.active?<PublishedLink {...props}/>:null):tab==='coupons'?<CouponsPanel {...props}/>:tab==='campaigns'?<Campaigns {...props}/>:tab==='delivery'?<MerchantDeliveryStudyPlans client={props.client} session={props.session}/>:<Results {...props}/>}
+  {tab==='share'?(props.active?<PublishedLink {...props}/>:null):tab==='coupons'?<CouponsPanel {...props}/>:tab==='campaigns'?<Campaigns {...props}/>:tab==='loyalty'?<MerchantLoyaltyProgram client={props.client} session={props.session} storeId={props.storeId} disabled={props.disabled}/>:tab==='delivery'?<MerchantDeliveryStudyPlans client={props.client} session={props.session}/>:<Results {...props}/>}
  </Stack>;
 }
 

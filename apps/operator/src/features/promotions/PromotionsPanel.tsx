@@ -10,6 +10,7 @@ import {
 } from "@bthwani/api-client";
 import { OperatorIcon } from "../../ui/OperatorIcon";
 import { useOperatorScopedAccess } from "../session/useOperatorScopedAccess";
+import { PlatformLoyaltyProgram } from "./PlatformLoyaltyProgram";
 import { LoyaltyBudgetPanel } from "./LoyaltyBudgetPanel";
 
 type Props = {
@@ -161,6 +162,7 @@ export function PromotionsPanel({
         />:null}
       </Space>
     </Card>
+    <PlatformLoyaltyProgram client={client} session={session} />
     <LoyaltyBudgetPanel
       client={client}
       session={session}

@@ -339,6 +339,23 @@ func (q *Queries) ReadLoyaltyAccount(ctx context.Context, arg ReadLoyaltyAccount
 	return account, err
 }
 
+const readLoyaltyProgram = `-- name: ReadLoyaltyProgram :one
+SELECT promotions.read_loyalty_program($1::uuid, $2::text, $3::bigint)::jsonb AS program
+`
+
+type ReadLoyaltyProgramParams struct {
+	Subject      pgtype.UUID
+	ProgramScope string
+	StoreID      pgtype.Int8
+}
+
+func (q *Queries) ReadLoyaltyProgram(ctx context.Context, arg ReadLoyaltyProgramParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readLoyaltyProgram, arg.Subject, arg.ProgramScope, arg.StoreID)
+	var program []byte
+	err := row.Scan(&program)
+	return program, err
+}
+
 const readOperatorLoyaltyAccount = `-- name: ReadOperatorLoyaltyAccount :one
 SELECT promotions.read_operator_loyalty_account(
     $1::uuid,
@@ -654,4 +671,46 @@ func (q *Queries) ValidateStoreCoupon(ctx context.Context, arg ValidateStoreCoup
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
+}
+
+const writeLoyaltyProgram = `-- name: WriteLoyaltyProgram :one
+SELECT promotions.write_loyalty_program(
+    $1::uuid, $2::uuid, $3::text, $4::bigint,
+    $5::bigint, $6::boolean, $7::text,
+    $8::bigint, $9::bigint,
+    $10::bigint[], $11::text
+)::jsonb AS program
+`
+
+type WriteLoyaltyProgramParams struct {
+	Subject              pgtype.UUID
+	RequestID            pgtype.UUID
+	ProgramScope         string
+	StoreID              pgtype.Int8
+	ExpectedRevision     int64
+	Active               bool
+	Currency             string
+	PointsPerUnit        int64
+	EligibleMinorPerUnit int64
+	EligibleStoreIds     []int64
+	FundingParty         string
+}
+
+func (q *Queries) WriteLoyaltyProgram(ctx context.Context, arg WriteLoyaltyProgramParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, writeLoyaltyProgram,
+		arg.Subject,
+		arg.RequestID,
+		arg.ProgramScope,
+		arg.StoreID,
+		arg.ExpectedRevision,
+		arg.Active,
+		arg.Currency,
+		arg.PointsPerUnit,
+		arg.EligibleMinorPerUnit,
+		arg.EligibleStoreIds,
+		arg.FundingParty,
+	)
+	var program []byte
+	err := row.Scan(&program)
+	return program, err
 }

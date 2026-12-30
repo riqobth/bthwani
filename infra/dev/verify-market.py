@@ -61,6 +61,7 @@ def main():
             sql(delivery)
             sql(staff_policy)
             sql(market)
+            sql((ROOT / "infra/dev/demo/loyalty-programs.sql").read_text())
             def snapshot():
                 return json.loads(sql("""SELECT json_build_object(
                   'stores',(SELECT count(*) FROM merchants.stores),
@@ -440,11 +441,24 @@ def main():
               state:=merchants.save_store_preparation_estimate('{merchant}',s,gen_random_uuid(),1,35);
               IF state->>'revision' IS DISTINCT FROM '2' THEN RAISE EXCEPTION 'Preparation edit failed'; END IF;
             END $$;""")
+            if sql("""SELECT count(*) FROM promotions.loyalty_program_revisions WHERE active
+              AND currency='YER' AND revision=1;""") != "2":
+                raise AssertionError("Synthetic loyalty programs missing")
+            sql(f"""DO $$ DECLARE s bigint; p jsonb; BEGIN
+              SELECT store_id INTO STRICT s FROM merchants.store_drafts WHERE original_name='مخبز التجربة';
+              p:=promotions.write_loyalty_program('{merchant}',gen_random_uuid(),'store',s,1,false,'YER',1,1000,ARRAY[s],'store');
+              IF p->>'revision' <> '2' THEN RAISE EXCEPTION 'Loyalty stop failed'; END IF;
+            END $$;""")
             intake = (ROOT / "infra/dev/demo/store-order-intake.sql").read_text().replace("@operator", str(operator))
             sql(intake)
             sql(delivery)
             sql(staff_policy)
             sql(market)
+            sql((ROOT / "infra/dev/demo/loyalty-programs.sql").read_text())
+            if sql("""SELECT NOT active AND revision=2 FROM promotions.loyalty_program_revisions
+              WHERE program_scope='store' AND store_id=(SELECT store_id FROM merchants.store_drafts
+                WHERE original_name='مخبز التجربة') ORDER BY revision DESC LIMIT 1;""") != "t":
+                raise AssertionError("Market replay overwrote loyalty program edits")
             sql(intake)
             if sql("""SELECT NOT accepting_orders FROM merchants.published_stores
               WHERE id=(SELECT store_id FROM merchants.store_drafts WHERE original_name='مخبز التجربة');""") != "t":
@@ -533,6 +547,7 @@ def main():
             END $$;""")
             sql(staff_policy)
             sql(market)
+            sql((ROOT / "infra/dev/demo/loyalty-programs.sql").read_text())
             if sql("""SELECT count(*) FROM merchants.store_business_members WHERE store_id=
               (SELECT store_id FROM merchants.store_drafts WHERE original_name='مخبز التجربة');""") != "0":
                 raise AssertionError("Replay restored an explicitly removed Store association")

@@ -28,6 +28,8 @@ import {orderDeliveryRescheduleOperations} from "./domains/commerce/order-delive
 export type {OrderDeliveryReschedule,ProposeOrderDeliveryRescheduleInput,CoordinateOrderDeliveryRescheduleInput,DecideOrderDeliveryRescheduleInput} from "./domains/commerce/order-delivery-reschedule";
 import {giftCreditOperations} from "./domains/finance/gift-credits";
 export type {GiftCredit,GiftCreditEvent,GiftCreditState,IssueGiftCreditInput,VerifyGiftCreditRecipientInput,RedeemGiftCreditInput,CancelGiftCreditInput} from "./domains/finance/gift-credits";
+import {loyaltyProgramOperations} from "./domains/promotions/loyalty-program";
+export type {LoyaltyProgram,LoyaltyProgramUpdate} from "./domains/promotions/loyalty-program";
 import {loyaltyOperations} from "./domains/promotions/loyalty";
 export type {LoyaltyProgramScope,FundingParty,LoyaltyAccount,LoyaltyEntry,LoyaltyMutationResult,CampaignBudgetPool,CampaignBudgetReservation,CampaignBudgetResult,EarnLoyaltyPointsInput,RedeemLoyaltyPointsInput,ReverseLoyaltyPointsInput,ReserveCampaignBudgetInput,ReleaseCampaignBudgetInput} from "./domains/promotions/loyalty";
 import {externalDeliveryOperations} from "./domains/fulfillment/external-delivery";
@@ -253,6 +255,7 @@ export function productClient(
     ...orderDeliveryRescheduleOperations(context),
     ...giftCreditOperations(context),
     ...loyaltyOperations(context),
+    ...loyaltyProgramOperations(context),
     ...externalDeliveryOperations(context),
     ...supportTempAccessOperations(context),
     ...shoppingOperations(context),

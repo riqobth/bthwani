@@ -58,6 +58,10 @@ Market replay preserves later Store settings and platform publications.
 The bakery also has a pending synthetic platform-funded threshold-exemption
 proposal in Finance. The Store owner can consent and the Operator can activate
 its agreement evidence. This does not activate fees or financial postings.
+The fresh market configures synthetic platform and bakery loyalty rules. The
+Operator and Merchant can revise or stop their respective rules. Replay
+preserves subsequent revisions. These fictional rates do not establish product defaults.
+Order earning is not connected yet.
 Reset the owned profile to recreate these initial attachments.
 An existing profile retains its edits and campaign dates. An explicit development
 profile reset recreates the example.

@@ -155,3 +155,14 @@ SELECT promotions.read_operator_loyalty_account(
     sqlc.narg(store_id)::bigint,
     sqlc.arg(person_id)::bigint
 )::jsonb AS account;
+
+-- name: ReadLoyaltyProgram :one
+SELECT promotions.read_loyalty_program(sqlc.arg(subject)::uuid, sqlc.arg(program_scope)::text, sqlc.narg(store_id)::bigint)::jsonb AS program;
+
+-- name: WriteLoyaltyProgram :one
+SELECT promotions.write_loyalty_program(
+    sqlc.arg(subject)::uuid, sqlc.arg(request_id)::uuid, sqlc.arg(program_scope)::text, sqlc.narg(store_id)::bigint,
+    sqlc.arg(expected_revision)::bigint, sqlc.arg(active)::boolean, sqlc.arg(currency)::text,
+    sqlc.arg(points_per_unit)::bigint, sqlc.arg(eligible_minor_per_unit)::bigint,
+    sqlc.arg(eligible_store_ids)::bigint[], sqlc.arg(funding_party)::text
+)::jsonb AS program;
