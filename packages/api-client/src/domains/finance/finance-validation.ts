@@ -166,7 +166,7 @@ export function parseReturnEvidenceAttestation(value:unknown):ReturnEvidenceAtte
 function validateReturnCapturedCoupon(value:unknown,item:Record<string,unknown>):void{
  if(!record(value)||Object.keys(value).length!==(value.discountType==='buy_x_get_y'?17:15)||!storeId(value.orderId)||value.orderId!==item.orderId||
   !storeId(value.storeId)||value.storeId!==item.storeId||!storeId(value.couponId)||
-  typeof value.code!=='string'||!/^[A-Z0-9_-]{3,32}$/.test(value.code)||value.fundingSource!=='merchant'||
+  typeof value.code!=='string'||!/^[A-Z0-9_-]{3,32}$/.test(value.code)||(value.fundingSource!=='merchant'&&value.fundingSource!=='platform')||
   typeof value.redeemedAt!=='string'||!Number.isFinite(Date.parse(value.redeemedAt))||
   value.currency!==item.currency||!storeId(value.discountValue)||!storeId(value.lineCount)||value.lineCount>50||
   !Array.isArray(value.lines)||value.lines.length!==value.lineCount||

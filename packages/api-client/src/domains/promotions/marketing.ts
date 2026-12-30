@@ -37,7 +37,9 @@ function publicDetail(v:unknown):PublicCampaignDetail {
    (v.currency!==null||v.discountValue>10000))||
   typeof v.minSubtotalMinor!=='number'||!Number.isSafeInteger(v.minSubtotalMinor)||v.minSubtotalMinor<0||
   !validTime(v.startsAt)||!validTime(v.endsAt)||Date.parse(String(v.endsAt))<=Date.parse(String(v.startsAt))||
-  typeof v.firstOrderOnly!=='boolean'||Object.keys(v).length!==(v.discountType==='buy_x_get_y'?13:12)||
+  typeof v.firstOrderOnly!=='boolean'||
+  ((v.fundingSource!==undefined||v.handoverScope!==undefined)&&(v.fundingSource!=='platform'||v.handoverScope!=='pickup'||!v.firstOrderOnly))||
+  Object.keys(v).length!==(v.discountType==='buy_x_get_y'?13:12)+(v.fundingSource==='platform'?2:0)||
   (v.discountType==='buy_x_get_y'&&!validQuantityOffer(v.quantityOffer)))throw new ServiceError(503);
  return v as PublicCampaignDetail;
 }

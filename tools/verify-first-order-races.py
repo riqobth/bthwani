@@ -72,5 +72,50 @@ def verify(sql, template):
           SELECT NOT promotions.first_order_eligible(926004,926002,'platform');""", database) != "t":
             raise AssertionError("Completed purchase did not end platform eligibility")
         print("PASS completion serializes with first-order payer claims")
+        # Different Customers compete for one platform-funded budget.
+        sql("""INSERT INTO identity.people(id) VALUES (926101),(926102);
+          INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
+          ('00000000-0000-4000-8000-000000926101',926101),
+          ('00000000-0000-4000-8000-000000926102',926102);
+          SELECT finance.propose_platform_offer('00000000-0000-4000-8000-000000926003',926002,
+           '00000000-0000-4000-8000-000000926091','PLAT80','Platform first','fixed_minor',80,'USD',0,80,
+           now()-interval '1 hour',now()+interval '1 day');
+          SELECT finance.consent_platform_offer('00000000-0000-4000-8000-000000926002',926002,
+           '00000000-0000-4000-8000-000000926091');
+          SELECT finance.activate_platform_offer('00000000-0000-4000-8000-000000926003',
+           '00000000-0000-4000-8000-000000926091','00000000-0000-4000-8000-000000926092',true);
+        """, database)
+        gate = Barrier(2)
+
+        def platform_checkout(n):
+            gate.wait(timeout=15)
+            return sql(f"""
+              CREATE FUNCTION pg_temp.platform_checkout() RETURNS text LANGUAGE plpgsql AS $$
+              DECLARE result bigint; campaign bigint; subject uuid;
+              BEGIN
+               subject:=('00000000-0000-4000-8000-00000092610'||'{n}')::uuid;
+               SELECT campaign_id INTO campaign FROM finance.platform_offer_versions
+                WHERE id='00000000-0000-4000-8000-000000926091';
+               PERFORM commerce.guard_checkout_attempt(subject,('00000000-0000-4000-8000-00000092611'||'{n}')::uuid,
+                jsonb_build_object('storeId',926002,'automaticDiscountReview',
+                 jsonb_build_object('campaignId',campaign,'code','PLAT80','discountMinor',80)));
+               result:=commerce.create_order_with_tender(subject,926002,
+                ('00000000-0000-4000-8000-00000092611'||'{n}')::uuid,ARRAY[926002::bigint],ARRAY[1],
+                'pickup',NULL,NULL,NULL,NULL,NULL,NULL,'PLAT80','wallet',false);
+               RETURN CASE WHEN result>0 THEN 'accepted' ELSE result::text END;
+              EXCEPTION WHEN serialization_failure THEN RETURN 'conflict'; END $$;
+              SELECT pg_temp.platform_checkout();
+            """, database)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(platform_checkout, (1, 2)))
+        if sorted(results) != ["accepted", "conflict"]:
+            raise AssertionError(f"Competing platform budget claims: {results}")
+        if sql("""SELECT (SELECT count(*) FROM finance.platform_offer_allocations)=1
+          AND (SELECT spent_minor=80 AND NOT enabled FROM promotions.campaigns
+           WHERE id=(SELECT campaign_id FROM finance.platform_offer_versions
+            WHERE id='00000000-0000-4000-8000-000000926091'));""", database) != "t":
+            raise AssertionError("Platform budget or allocation leaked")
+        print("PASS concurrent platform-funded budget claims")
     finally:
         sql(f"DROP DATABASE {database};", "stores")

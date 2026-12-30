@@ -69,7 +69,7 @@ export function parseReturnInspection(value:unknown):ReturnInspection{
 function parseAppliedOrderCoupon(value:unknown):AppliedOrderCoupon{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==8||
   typeof value.code!=='string'||!/^[A-Z0-9_-]{3,32}$/.test(value.code)||
-  value.fundingSource!=='merchant'||
+  (value.fundingSource!=='merchant'&&value.fundingSource!=='platform')||
   (value.discountType!=='fixed_minor'&&value.discountType!=='percent_bps'&&value.discountType!=='buy_x_get_y')||
   typeof value.discountValue!=='number'||!Number.isSafeInteger(value.discountValue)||value.discountValue<1||
   !nonnegativeMinor(value.subtotalMinor)||!nonnegativeMinor(value.discountMinor)||!nonnegativeMinor(value.finalTotalMinor)||
@@ -77,7 +77,7 @@ function parseAppliedOrderCoupon(value:unknown):AppliedOrderCoupon{
  return {
   code:value.code,
   title:trimmedText(value.title,80,503),
-  fundingSource:'merchant',
+  fundingSource:value.fundingSource,
   discountType:value.discountType,
   discountValue:value.discountValue,
   subtotalMinor:value.subtotalMinor,

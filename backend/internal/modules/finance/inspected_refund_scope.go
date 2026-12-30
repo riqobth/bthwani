@@ -26,24 +26,25 @@ func (s inspectedRefundScope) valid(raw []byte) bool {
 		return false
 	}
 	var v struct {
-		Status            string    `json:"status"`
-		OrderID           int64     `json:"orderId"`
-		ItemID            int64     `json:"itemId"`
-		Currency          string    `json:"currency"`
-		AmountMinor       int64     `json:"amountMinor"`
-		WalletMinor       int64     `json:"walletMinor"`
-		CashMinor         int64     `json:"cashMinor"`
-		MerchantMinor     int64     `json:"merchantMinor"`
-		PlatformMinor     int64     `json:"platformMinor"`
-		HoldEntryID       int64     `json:"holdEntryId"`
-		SettlementEntryID int64     `json:"settlementEntryId"`
-		RefundEntryID     int64     `json:"refundEntryId"`
-		EvidenceVersion   string    `json:"evidenceVersion"`
-		RequestID         string    `json:"requestId"`
-		Reason            string    `json:"reason"`
-		RecordedAt        time.Time `json:"recordedAt"`
-		SoldQuantity      int64     `json:"soldQuantity"`
-		ReturnedQuantity  int64     `json:"returnedQuantity"`
+		Status               string    `json:"status"`
+		OrderID              int64     `json:"orderId"`
+		ItemID               int64     `json:"itemId"`
+		Currency             string    `json:"currency"`
+		AmountMinor          int64     `json:"amountMinor"`
+		WalletMinor          int64     `json:"walletMinor"`
+		CashMinor            int64     `json:"cashMinor"`
+		MerchantMinor        int64     `json:"merchantMinor"`
+		FundingReversalMinor int64     `json:"fundingReversalMinor"`
+		PlatformMinor        int64     `json:"platformMinor"`
+		HoldEntryID          int64     `json:"holdEntryId"`
+		SettlementEntryID    int64     `json:"settlementEntryId"`
+		RefundEntryID        int64     `json:"refundEntryId"`
+		EvidenceVersion      string    `json:"evidenceVersion"`
+		RequestID            string    `json:"requestId"`
+		Reason               string    `json:"reason"`
+		RecordedAt           time.Time `json:"recordedAt"`
+		SoldQuantity         int64     `json:"soldQuantity"`
+		ReturnedQuantity     int64     `json:"returnedQuantity"`
 	}
 	if json.Unmarshal(raw, &v) != nil || v.OrderID != s.orderID || v.ItemID != s.itemID ||
 		!httpapi.ValidSafeID(v.OrderID) || !httpapi.ValidSafeID(v.ItemID) ||
@@ -88,6 +89,12 @@ func (s inspectedRefundScope) valid(raw []byte) bool {
 		} else if v.Status != "eligible" || s.requestID != uuid.Nil {
 			return false
 		}
+	}
+	if _, ok := fields["fundingReversalMinor"]; ok && !s.readback {
+		if v.FundingReversalMinor < 0 || v.FundingReversalMinor > 9007199254740991 {
+			return false
+		}
+		keys = append(keys, "fundingReversalMinor")
 	}
 	if len(fields) != len(keys) {
 		return false

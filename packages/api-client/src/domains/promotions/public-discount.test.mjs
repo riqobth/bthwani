@@ -9,8 +9,9 @@ const {parsePublicDiscountQuote}=await import('./public-discount.ts');
 test('public discount quotes require exact merchant-funded arithmetic',()=>{
  const discount={campaignId:1,code:'SAVE60',title:'Offer',fundingSource:'merchant',discountMinor:60,finalSubtotalMinor:140};
  assert.deepEqual(parsePublicDiscountQuote({discount,finalSubtotalMinor:140},200),{discount,finalSubtotalMinor:140});
+ assert.equal(parsePublicDiscountQuote({discount:{...discount,fundingSource:'platform'},finalSubtotalMinor:140},200).discount.fundingSource,'platform');
  assert.deepEqual(parsePublicDiscountQuote({discount:null,finalSubtotalMinor:200},200),{discount:null,finalSubtotalMinor:200});
- for(const value of [{discount:null,finalSubtotalMinor:140},{discount:{...discount,fundingSource:'platform'},finalSubtotalMinor:140},
+ for(const value of [{discount:null,finalSubtotalMinor:140},{discount:{...discount,fundingSource:'unknown'},finalSubtotalMinor:140},
   {discount:{...discount,discountMinor:59},finalSubtotalMinor:140},{discount:{...discount,campaignId:0},finalSubtotalMinor:140}]){
   assert.throws(()=>parsePublicDiscountQuote(value,200));
  }

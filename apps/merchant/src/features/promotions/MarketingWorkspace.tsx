@@ -8,23 +8,24 @@ import {Banner,Body,Button,Card,EmptyState,Field,SectionTitle,Stack} from '@bthw
 import {StoreCampaignSurface,StoreCampaignTerms} from '@bthwani/ui/store-sections';
 import {useDesignTheme} from '@bthwani/ui/theme';
 import {MerchantLoyaltyProgram} from './MerchantLoyaltyProgram';
+import {StorePlatformOffers} from './StorePlatformOffers';
 import {CouponsPanel} from './CouponsPanel';
 import {MerchantDeliveryStudyPlans} from '../feasibility/delivery/DeliveryStudyPlans';
 import {couponScheduleState,couponDateAfter,couponDateInstant,couponScheduleLabel} from './coupon-schedule';
 
 type Client=ReturnType<typeof productClient>;
 type Props={client:Client;session:Session;storeId:number;storeName:string;active:boolean;disabled:boolean;onOpenStock?:(itemId:number)=>void;onOpenOrders?:()=>void};
-type Tab='coupons'|'campaigns'|'delivery'|'results'|'share'|'loyalty';
+type Tab='coupons'|'campaigns'|'delivery'|'results'|'share'|'loyalty'|'platform';
 
 export function MarketingWorkspace(props:Props){
  const [tab,setTab]=useState<Tab>('coupons');
  return <Stack gap="lg">
   <SectionTitle>التسويق</SectionTitle>
   <Stack flexDirection="row" flexWrap="wrap" gap="sm">
-   {([['coupons','العروض والكوبونات'],['campaigns','الحملات'],['delivery','اشتراكات التوصيل'],['loyalty','الولاء'],['results','النتائج'],['share','مشاركة المتجر']] as const).map(([key,label])=>
+   {([['coupons','العروض والكوبونات'],['campaigns','الحملات'],['delivery','اشتراكات التوصيل'],['loyalty','الولاء'],['platform','تمويل المنصة'],['results','النتائج'],['share','مشاركة المتجر']] as const).map(([key,label])=>
     <Button key={key} compact selected={tab===key} variant={tab===key?'tonal':'ghost'} onPress={()=>setTab(key)}>{label}</Button>)}
   </Stack>
-  {tab==='share'?(props.active?<PublishedLink {...props}/>:null):tab==='coupons'?<CouponsPanel {...props}/>:tab==='campaigns'?<Campaigns {...props}/>:tab==='loyalty'?<MerchantLoyaltyProgram client={props.client} session={props.session} storeId={props.storeId} disabled={props.disabled}/>:tab==='delivery'?<MerchantDeliveryStudyPlans client={props.client} session={props.session}/>:<Results {...props}/>}
+  {tab==='platform'?<StorePlatformOffers client={props.client} session={props.session} storeId={props.storeId} disabled={props.disabled}/>:tab==='share'?(props.active?<PublishedLink {...props}/>:null):tab==='coupons'?<CouponsPanel {...props}/>:tab==='campaigns'?<Campaigns {...props}/>:tab==='loyalty'?<MerchantLoyaltyProgram client={props.client} session={props.session} storeId={props.storeId} disabled={props.disabled}/>:tab==='delivery'?<MerchantDeliveryStudyPlans client={props.client} session={props.session}/>:<Results {...props}/>}
  </Stack>;
 }
 
@@ -89,7 +90,7 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
  }
  const startAt=couponDateInstant(start),endsAt=couponDateInstant(end);
  const linked=new Set(rows?.map(r=>r.couponId));
- const available=coupons.filter(c=>!c.customerBound&&!linked.has(c.id)&&c.active&&
+ const available=coupons.filter(c=>c.fundingSource==='merchant'&&!c.customerBound&&!linked.has(c.id)&&c.active&&
   couponScheduleState(c)!=='expired'&&(c.maxRedemptions==null||c.redeemedCount<c.maxRedemptions));
  const selectedCoupon=available.find(c=>c.id===selected);
  const windowStart=selectedCoupon?.startsAt&&startAt&&Date.parse(selectedCoupon.startsAt)>Date.parse(startAt)?selectedCoupon.startsAt:startAt;
@@ -151,7 +152,7 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
      <Body emphasis="strong">{c.title}</Body>
      <Body color="muted">رمز الكوبون {coupon?.code??'غير متاح'}</Body>
      {coupon?<Stack gap="xs">
-      <Body>تمويل الخصم من المتجر</Body>
+      <Body>{coupon.fundingSource==='platform'?'تمويل الخصم من المنصة':'تمويل الخصم من المتجر'}</Body>
       <Body color="muted">الخصم {discountLabel(coupon)}</Body>
       <Body color="muted">الحد الأدنى للسلة {coupon.currency?formatMoney(coupon.minSubtotalMinor,coupon.currency):`${coupon.minSubtotalMinor} وحدة نقدية صغرى`}</Body>
       <Body color="muted">{coupon.maxRedemptions==null?'عدد الاستخدامات غير محدود':`الاستخدامات المتبقية ${Math.max(0,coupon.maxRedemptions-coupon.redeemedCount)} من ${coupon.maxRedemptions}`}</Body>
@@ -165,7 +166,7 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
      <Body color="muted">{!c.enabled?(c.budgetExhaustedAt?'متوقفة لاستنفاد الميزانية':'متوقفة'):Date.parse(c.endsAt)<=Date.now()?'انتهت':Date.parse(c.startsAt)>Date.now()?'مجدولة':'ضمن فترة العرض'} · {c.featured?'مميزة في المنصة':c.platformOptIn?'مسموح للمنصة':'للمتجر فقط'}</Body>
      {c.enabled&&Date.parse(c.startsAt)<=Date.now()&&Date.now()<Date.parse(c.endsAt)?
       <CampaignShare key={c.id+':'+c.revision} client={client} storeId={storeId} campaignId={c.id}/>:null}
-     <Button compact variant="ghost" disabled={busy||disabled||(!c.enabled&&c.budgetCapMinor!=null&&c.spentMinor>=c.budgetCapMinor)} onPress={()=>setChange({id:c.id,revision:c.revision,enabled:!c.enabled,platformOptIn:c.platformOptIn,kind:'visibility'})}>
+     {coupon?.fundingSource!=='platform'?<><Button compact variant="ghost" disabled={busy||disabled||(!c.enabled&&c.budgetCapMinor!=null&&c.spentMinor>=c.budgetCapMinor)} onPress={()=>setChange({id:c.id,revision:c.revision,enabled:!c.enabled,platformOptIn:c.platformOptIn,kind:'visibility'})}>
       {c.enabled?'إيقاف ظهور الحملة':'استئناف ظهور الحملة'}
      </Button>
      <Button compact variant="ghost" disabled={busy||disabled} onPress={()=>setChange({id:c.id,revision:c.revision,enabled:c.enabled,platformOptIn:!c.platformOptIn,kind:'platform'})}>
@@ -177,7 +178,7 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
        {change.kind==='visibility'?'تأكيد تغيير الظهور':'تأكيد تغيير إذن المنصة'}
       </Button>
       <Button variant="ghost" disabled={busy} onPress={()=>setChange(null)}>إلغاء التغيير</Button>
-     </Stack>:null}
+     </Stack>:null}</>:null}
     </Stack>})}
   </>}
   <Button compact variant="ghost" disabled={busy} onPress={()=>void load()}>تحديث الحملات</Button>

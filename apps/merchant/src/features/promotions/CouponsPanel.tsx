@@ -501,22 +501,22 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
                   </Badge>
                   <Badge tone="accent">{discountLabel(coupon)}</Badge>
                 </Row>
-                <Button compact variant={coupon.active ? 'ghost' : 'secondary'} disabled={blocked} onPress={() => void toggleState(coupon)}>
+                {coupon.fundingSource==='merchant'?<Button compact variant={coupon.active ? 'ghost' : 'secondary'} disabled={blocked} onPress={() => void toggleState(coupon)}>
                   {coupon.active ? 'إيقاف' : 'تفعيل'}
-                </Button>
+                </Button>:null}
               </Row>
               <Body>{coupon.title}</Body>
-              {coupon.firstOrderOnly?<Body color="muted">أول طلب من المتجر فقط</Body>:null}
+              {coupon.firstOrderOnly?<Body color="muted">{coupon.fundingSource==='platform'?'أول طلب من المنصة فقط':'أول طلب من المتجر فقط'}</Body>:null}
               {coupon.customerBound?<Body color="muted">مخصص لعميل واحد</Body>:null}
               {coupon.startsAt?<Body size="caption">يبدأ {couponScheduleLabel(coupon.startsAt)}</Body>:null}
               {coupon.expiresAt?<Body size="caption">يتوقف {couponScheduleLabel(coupon.expiresAt)}</Body>:null}
               <Button compact variant="secondary" onPress={()=>setPreviewCoupon(coupon)}>تجربة الكوبون</Button>
-              {coupon.redeemedCount===0?<Button compact variant="ghost" disabled={blocked}
+              {coupon.fundingSource==='merchant'&&coupon.redeemedCount===0?<Button compact variant="ghost" disabled={blocked}
                onPress={()=>setScheduleCoupon(coupon)}>تعديل الموعد</Button>:null}
               {scheduleCoupon?.id===coupon.id?<CouponScheduleEditor key={coupon.id} coupon={coupon}
                onClose={()=>setScheduleCoupon(null)} onSave={saveSchedule}/>:null}
               <Body size="caption" color="muted">
-                تمويل التاجر · الاستخدام: {coupon.redeemedCount}
+                {coupon.fundingSource==='platform'?'تمويل المنصة':'تمويل التاجر'} · الاستخدام: {coupon.redeemedCount}
                 {coupon.maxRedemptions !== null && coupon.maxRedemptions !== undefined ? ` / ${coupon.maxRedemptions}` : ''}
               </Body>
             </Card>

@@ -18,7 +18,7 @@ export function CouponExperience({client,storeId,coupon,onClose}:{client:ReturnT
    <Stack gap="md">
     <SectionTitle>تجربة الكوبون {coupon.code}</SectionTitle>
     <Body color="muted">أدخل إجمالي الأصناف بالوحدة الصغرى. التحقق لا يستخدم الكوبون أو يحجز رصيدًا.</Body>
-    {coupon.firstOrderOnly?<Body>لأول طلب من المتجر فقط. تتحقق الأهلية للعميل عند التأكيد.</Body>:null}
+    {coupon.firstOrderOnly?<Body>{coupon.fundingSource==='platform'?'لأول طلب من المنصة فقط.':'لأول طلب من المتجر فقط.'} تتحقق الأهلية للعميل عند التأكيد.</Body>:null}
     {coupon.customerBound?<Body>مخصص للعميل المرتبط بالقسيمة. يتحقق النظام من حسابه عند المراجعة.</Body>:null}
     {coupon.quantityOffer?<Body>شراء {coupon.quantityOffer.buyQuantity} وحدة مؤهلة يمنح خصمًا على {coupon.quantityOffer.rewardQuantity} وحدة مكافأة.</Body>:null}
     {restricted?<Body>{coupon.discountType!=='fixed_minor'?

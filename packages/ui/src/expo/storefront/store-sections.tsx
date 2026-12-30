@@ -20,11 +20,12 @@ export function StoreCampaignSurface({title,storeName,children}:{title:string;st
   {children}
  </Stack>;
 }
-export function StoreCampaignTerms({coupon,itemNames={}}:{coupon:Pick<StoreCoupon,'code'|'discountType'|'discountValue'|'currency'|'minSubtotalMinor'|'firstOrderOnly'|'quantityOffer'>;itemNames?:Record<number,string>}){
+export function StoreCampaignTerms({coupon,itemNames={}}:{coupon:Pick<StoreCoupon,'code'|'discountType'|'discountValue'|'currency'|'minSubtotalMinor'|'firstOrderOnly'|'quantityOffer'>&{fundingSource?:'merchant'|'platform';handoverScope?:'pickup'};itemNames?:Record<number,string>}){
  const names=(ids:number[])=>ids.map(id=>itemNames[id]??`صنف #${id}`).join('، ');
  return <Stack gap="xs">
   <Body>رمز الكوبون {coupon.code}</Body>
-  {coupon.firstOrderOnly?<Body color="muted">لأول طلب من المتجر فقط · تتحقق الأهلية عند مراجعة السلة.</Body>:null}
+  {coupon.firstOrderOnly?<Body color="muted">{coupon.fundingSource==='platform'?'لأول طلب من المنصة فقط':'لأول طلب من المتجر فقط'} · تتحقق الأهلية عند مراجعة السلة.</Body>:null}
+  {coupon.handoverScope==='pickup'?<Body color="muted">متاح للاستلام والدفع بالمحفظة ضمن العرض التجريبي.</Body>:null}
   <Body>{coupon.discountType!=='fixed_minor'?`خصم ${coupon.discountValue/100}٪`:
    coupon.currency?`خصم ${formatMoney(coupon.discountValue,coupon.currency)}`:'قيمة الخصم غير متاحة'}</Body>
   {coupon.quantityOffer?<>

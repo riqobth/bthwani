@@ -181,3 +181,7 @@ SELECT promotions.quantity_public_quote(sqlc.narg(subject)::uuid,sqlc.arg(store_
 -- name: QuantityPrivateQuote :one
 SELECT promotions.quantity_private_quote(sqlc.narg(subject)::uuid,sqlc.arg(store_id)::bigint,
  sqlc.arg(code)::text,sqlc.arg(subtotal)::bigint,sqlc.arg(currency)::text,sqlc.arg(items)::jsonb)::jsonb AS result;
+
+-- name: QuantityCheckoutQuote :one
+SELECT promotions.quantity_checkout_quote(sqlc.narg(subject)::uuid,sqlc.arg(store_id)::bigint,
+ sqlc.arg(subtotal)::bigint,sqlc.arg(currency)::text,sqlc.arg(items)::jsonb,sqlc.arg(allow_platform)::boolean)::jsonb AS result;

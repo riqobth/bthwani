@@ -26,7 +26,7 @@ func (a Promotions) quoteStoreDiscount(w http.ResponseWriter, r *http.Request, i
 		httpapi.WriteError(w, 400)
 		return
 	}
-	fields, ok := httpapi.DecodeStrictObjectFieldsWithOptional(r.Body, 16384, []string{"subtotalMinor", "currency"}, []string{"items"})
+	fields, ok := httpapi.DecodeStrictObjectFieldsWithOptional(r.Body, 16384, []string{"subtotalMinor", "currency"}, []string{"items", "handoverMethod"})
 	if !ok {
 		httpapi.WriteError(w, 400)
 		return
@@ -36,6 +36,14 @@ func (a Promotions) quoteStoreDiscount(w http.ResponseWriter, r *http.Request, i
 	if !valid || !currencyOK || !httpapi.ValidCurrencyCodeSyntax(currency) {
 		httpapi.WriteError(w, 400)
 		return
+	}
+	var handover string
+	if v, present := fields["handoverMethod"]; present {
+		handover, valid = v.(string)
+		if !valid || (handover != "pickup" && handover != "delivery") || fields["items"] == nil {
+			httpapi.WriteError(w, 400)
+			return
+		}
 	}
 	var raw []byte
 	var err error
@@ -65,9 +73,15 @@ func (a Promotions) quoteStoreDiscount(w http.ResponseWriter, r *http.Request, i
 			httpapi.WriteError(w, 400)
 			return
 		}
-		raw, err = a.queries.QuantityPublicQuote(r.Context(), queries.QuantityPublicQuoteParams{
-			Subject: subject, StoreID: id, Subtotal: subtotal, Currency: currency, Items: encoded,
-		})
+		if handover != "" {
+			raw, err = a.queries.QuantityCheckoutQuote(r.Context(), queries.QuantityCheckoutQuoteParams{
+				Subject: subject, StoreID: id, Subtotal: subtotal, Currency: currency, Items: encoded, AllowPlatform: handover == "pickup",
+			})
+		} else {
+			raw, err = a.queries.QuantityPublicQuote(r.Context(), queries.QuantityPublicQuoteParams{
+				Subject: subject, StoreID: id, Subtotal: subtotal, Currency: currency, Items: encoded,
+			})
+		}
 	} else if subject.Valid {
 		raw, err = a.queries.CustomerDiscountQuote(r.Context(), queries.CustomerDiscountQuoteParams{Subject: subject, StoreID: id, Subtotal: subtotal, Currency: currency})
 	} else {
@@ -100,7 +114,7 @@ func (a Promotions) quoteStoreDiscount(w http.ResponseWriter, r *http.Request, i
 	if json.Unmarshal(raw, &quote) != nil || quote.FinalSubtotalMinor < 0 || quote.FinalSubtotalMinor > subtotal ||
 		(quote.Discount == nil && quote.FinalSubtotalMinor != subtotal) ||
 		(quote.Discount != nil && (!httpapi.ValidSafeID(quote.Discount.CampaignId) || quote.Discount.Code == "" ||
-			quote.Discount.FundingSource != httpapi.PublicDiscountFundingSourceMerchant ||
+			(quote.Discount.FundingSource != httpapi.PublicDiscountFundingSourceMerchant && quote.Discount.FundingSource != httpapi.PublicDiscountFundingSourcePlatform) ||
 			quote.Discount.DiscountMinor <= 0 || quote.Discount.DiscountMinor != subtotal-quote.FinalSubtotalMinor ||
 			quote.Discount.FinalSubtotalMinor != quote.FinalSubtotalMinor)) {
 		httpapi.WriteError(w, 503)

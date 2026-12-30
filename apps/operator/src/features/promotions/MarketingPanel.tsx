@@ -3,6 +3,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Empty,Popconfirm,Segmented,Space,Table,Tag,Typography} from 'antd';
 import {OperatorIcon} from '../../ui/OperatorIcon';
 import {ServiceError,formatMoney,type MarketingDays,type MarketingResults,type OperatorMarketingCampaign,type Session,type productClient} from '@bthwani/api-client';
+import {PlatformOffersPanel} from './PlatformOffersPanel';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;onUnauthorized:()=>void;onForbidden:()=>void};
@@ -72,7 +73,7 @@ export function MarketingPanel({client,session,onUnauthorized,onForbidden,result
    if(currentGeneration===generation.current)await load();
   }finally{lock.current=false;setSaving(false)}
  }
- return <Card className={resultsOnly?'operator-marketing-results':undefined} title={resultsOnly?'أداء الحملات':'حملات المنصة'}>
+ return <>{!resultsOnly?<PlatformOffersPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:null}<Card className={resultsOnly?'operator-marketing-results':undefined} title={resultsOnly?'أداء الحملات':'حملات المنصة'}>
   <Space orientation="vertical" size="middle" style={{width:'100%'}}>
    {resultsOnly?<div className="operator-results-toolbar">
     <div>
@@ -122,5 +123,5 @@ export function MarketingPanel({client,session,onUnauthorized,onForbidden,result
     ]}/>)}
    <Button aria-label={resultsOnly?'تحديث نتائج التسويق':'تحديث حملات المنصة'} loading={loading} disabled={saving} onClick={()=>void load()}>تحديث</Button>
   </Space>
- </Card>;
+ </Card></>;
 }

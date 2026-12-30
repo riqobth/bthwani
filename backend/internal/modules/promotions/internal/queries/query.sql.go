@@ -466,6 +466,34 @@ func (q *Queries) PublicStoreCampaigns(ctx context.Context, storeID int64) ([]by
 	return result, err
 }
 
+const quantityCheckoutQuote = `-- name: QuantityCheckoutQuote :one
+SELECT promotions.quantity_checkout_quote($1::uuid,$2::bigint,
+ $3::bigint,$4::text,$5::jsonb,$6::boolean)::jsonb AS result
+`
+
+type QuantityCheckoutQuoteParams struct {
+	Subject       pgtype.UUID
+	StoreID       int64
+	Subtotal      int64
+	Currency      string
+	Items         []byte
+	AllowPlatform bool
+}
+
+func (q *Queries) QuantityCheckoutQuote(ctx context.Context, arg QuantityCheckoutQuoteParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, quantityCheckoutQuote,
+		arg.Subject,
+		arg.StoreID,
+		arg.Subtotal,
+		arg.Currency,
+		arg.Items,
+		arg.AllowPlatform,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const quantityPrivateQuote = `-- name: QuantityPrivateQuote :one
 SELECT promotions.quantity_private_quote($1::uuid,$2::bigint,
  $3::text,$4::bigint,$5::text,$6::jsonb)::jsonb AS result

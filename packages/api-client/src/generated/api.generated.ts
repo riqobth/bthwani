@@ -10399,6 +10399,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operator/stores/{id}/platform-offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get: operations["GetOperatorPlatformOffers"];
+        put?: never;
+        post: operations["ProposeOperatorPlatformOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/platform-offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get: operations["GetStorePlatformOffers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/platform-offers/{versionId}/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ConsentStorePlatformOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/platform-offers/{versionId}/action": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ActOperatorPlatformOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -11833,6 +11906,8 @@ export interface components {
             subtotalMinor: number;
             currency: string;
             items?: components["schemas"]["QuantityQuoteItem"][];
+            /** @enum {string} */
+            handoverMethod?: "pickup" | "delivery";
         };
         PublicDiscount: {
             /** Format: int64 */
@@ -11840,7 +11915,7 @@ export interface components {
             code: string;
             title: string;
             /** @enum {string} */
-            fundingSource: "merchant";
+            fundingSource: "merchant" | "platform";
             /** Format: int64 */
             discountMinor: number;
             /** Format: int64 */
@@ -11974,7 +12049,7 @@ export interface components {
             code: string;
             title: string;
             /** @enum {string} */
-            fundingSource: "merchant";
+            fundingSource: "merchant" | "platform";
             /** @enum {string} */
             discountType: "fixed_minor" | "percent_bps" | "buy_x_get_y";
             /** Format: int64 */
@@ -13420,7 +13495,7 @@ export interface components {
             /** Format: int32 */
             redeemedCount: number;
             /** @enum {string} */
-            fundingSource: "merchant";
+            fundingSource: "merchant" | "platform";
             active: boolean;
             /** Format: date-time */
             startsAt?: string | null;
@@ -13456,7 +13531,7 @@ export interface components {
             /** Format: int32 */
             redeemedCount: number;
             /** @enum {string} */
-            fundingSource: "merchant";
+            fundingSource: "merchant" | "platform";
             active: boolean;
             /** Format: date-time */
             startsAt?: string | null;
@@ -14543,9 +14618,13 @@ export interface components {
             startsAt: string;
             /** Format: date-time */
             endsAt: string;
-            /** @description The Store funds this offer for its first purchase by the Customer. */
+            /** @description Eligibility follows the funding sponsor’s first-purchase scope. */
             firstOrderOnly: boolean;
             quantityOffer?: components["schemas"]["QuantityOffer"];
+            /** @enum {string} */
+            fundingSource?: "platform";
+            /** @enum {string} */
+            handoverScope?: "pickup";
         };
         PublicCampaignPage: {
             items: components["schemas"]["PublicCampaignDetail"][];
@@ -14968,6 +15047,11 @@ export interface components {
             /** Format: int64 */
             settlementEntryId: number;
             evidenceVersion: string;
+            /**
+             * Format: int64
+             * @description Additional merchant debit reversing the platform-funded discount. Present for platform-funded orders.
+             */
+            fundingReversalMinor?: number;
         };
         InspectedWalletRefundReceipt: {
             /** @enum {string} */
@@ -15000,6 +15084,11 @@ export interface components {
             reason: "full_return_verified";
             /** Format: date-time */
             recordedAt: string;
+            /**
+             * Format: int64
+             * @description Additional merchant debit reversing the platform-funded discount. Present for platform-funded orders.
+             */
+            fundingReversalMinor?: number;
         };
         InspectedWalletRefund: components["schemas"]["InspectedWalletRefundPreview"] | components["schemas"]["InspectedWalletRefundReceipt"];
         InspectedWalletRefundInput: {
@@ -15051,6 +15140,11 @@ export interface components {
             soldQuantity: number;
             /** Format: int64 */
             returnedQuantity: number;
+            /**
+             * Format: int64
+             * @description Additional merchant debit reversing the platform-funded discount. Present for platform-funded orders.
+             */
+            fundingReversalMinor?: number;
         };
         PartialInspectedWalletRefundReceipt: {
             /** @enum {string} */
@@ -15087,6 +15181,11 @@ export interface components {
             soldQuantity: number;
             /** Format: int64 */
             returnedQuantity: number;
+            /**
+             * Format: int64
+             * @description Additional merchant debit reversing the platform-funded discount. Present for platform-funded orders.
+             */
+            fundingReversalMinor?: number;
         };
         PartialInspectedWalletRefundInput: {
             /** Format: uuid */
@@ -15912,7 +16011,7 @@ export interface components {
             couponId: number;
             code: string;
             /** @enum {string} */
-            fundingSource: "merchant";
+            fundingSource: "merchant" | "platform";
             currency: string;
             /** @enum {string} */
             discountType: "fixed_minor" | "percent_bps" | "buy_x_get_y";
@@ -19412,6 +19511,62 @@ export interface components {
             unitDiscountMinor: number;
             /** Format: int64 */
             discountMinor: number;
+        };
+        PlatformOfferInput: {
+            /** Format: uuid */
+            requestId: string;
+            code: string;
+            title: string;
+            /** @enum {string} */
+            discountType: "fixed_minor" | "percent_bps";
+            /** Format: int64 */
+            discountValue: number;
+            currency: string;
+            /** Format: int64 */
+            minSubtotalMinor: number;
+            /** Format: int64 */
+            budgetMinor: number;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+        };
+        PlatformOfferVersion: {
+            /** Format: uuid */
+            versionId: string;
+            code: string;
+            title: string;
+            /** @enum {string} */
+            discountType: "fixed_minor" | "percent_bps";
+            /** Format: int64 */
+            discountValue: number;
+            currency: string;
+            /** Format: int64 */
+            minSubtotalMinor: number;
+            /** Format: int64 */
+            budgetMinor: number;
+            /** Format: int64 */
+            spentMinor: number;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** @enum {string} */
+            state: "proposed" | "consented" | "active" | "revoked" | "owner_changed";
+        };
+        PlatformOfferState: {
+            /** Format: int64 */
+            storeId: number;
+            versions: components["schemas"]["PlatformOfferVersion"][];
+        };
+        PlatformOfferAction: {
+            /** Format: uuid */
+            requestId: string;
+            enable: boolean;
+        };
+        PlatformOfferReceipt: {
+            /** Format: uuid */
+            versionId: string;
         };
     };
     responses: never;
@@ -75042,6 +75197,305 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    GetOperatorPlatformOffers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Synthetic platform offer result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformOfferState"];
+                };
+            };
+            /** @description Request could not be completed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request could not be completed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request could not be completed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request could not be completed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ProposeOperatorPlatformOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformOfferInput"];
+            };
+        };
+        responses: {
+            /** @description Synthetic platform offer result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformOfferReceipt"];
+                };
+            };
+            /** @description Request could not be completed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request could not be completed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request could not be completed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request could not be completed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetStorePlatformOffers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Synthetic platform offer result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformOfferState"];
+                };
+            };
+            /** @description Request could not be completed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request could not be completed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request could not be completed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request could not be completed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ConsentStorePlatformOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Synthetic platform offer result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformOfferReceipt"];
+                };
+            };
+            /** @description Request could not be completed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request could not be completed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request could not be completed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request could not be completed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ActOperatorPlatformOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformOfferAction"];
+            };
+        };
+        responses: {
+            /** @description Synthetic platform offer result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformOfferReceipt"];
+                };
+            };
+            /** @description Request could not be completed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request could not be completed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request could not be completed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request could not be completed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
         };
     };

@@ -133,7 +133,8 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  const noteValues=draft.noteDraft&&draft.noteDraft.owner===draft.noteOwner?draft.noteDraft.values:{};
  const couponScope=JSON.stringify([store.id,review.total,review.currency,review.items.map(i=>[i.itemId,i.quantity,i.expected.priceMinor,i.expected.catalogIdentityVersion])]);
  const appliedCoupon=couponState?.scope===couponScope?couponState.coupon:null;
- const autoDiscount=usePublicDiscount(api,store.id,review.valid?review.total:null,review.currency,!!api&&!appliedCoupon,scope,discountRevision,session,review.items.map(i=>({itemId:i.itemId,quantity:i.quantity})));
+ const quoteMethod=store.pickupEnabled&&(!fulfillment.delivery||handoverMethod==='pickup')?'pickup':'delivery';
+ const autoDiscount=usePublicDiscount(api,store.id,review.valid?review.total:null,review.currency,!!api&&!appliedCoupon,scope,discountRevision,session,review.items.map(i=>({itemId:i.itemId,quantity:i.quantity})),quoteMethod);
  const canOrder=acceptsOrders(store);
  const requiresPickup=review.valid&&(appliedCoupon?.finalSubtotalMinor??autoDiscount.quote?.finalSubtotalMinor??review.total)===0;
  const pickupBlocked=requiresPickup&&!store.pickupEnabled;

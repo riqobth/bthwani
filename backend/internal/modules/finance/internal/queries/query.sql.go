@@ -32,6 +32,29 @@ func (q *Queries) AcknowledgeProviderReconciliationDiscrepancy(ctx context.Conte
 	return result, err
 }
 
+const actPlatformOffer = `-- name: ActPlatformOffer :one
+SELECT finance.activate_platform_offer($1::uuid,$2::uuid,$3::uuid,$4::boolean)::jsonb AS result
+`
+
+type ActPlatformOfferParams struct {
+	Subject    pgtype.UUID
+	Version    pgtype.UUID
+	RequestKey pgtype.UUID
+	Enable     bool
+}
+
+func (q *Queries) ActPlatformOffer(ctx context.Context, arg ActPlatformOfferParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, actPlatformOffer,
+		arg.Subject,
+		arg.Version,
+		arg.RequestKey,
+		arg.Enable,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const activateDeliveryFunding = `-- name: ActivateDeliveryFunding :one
 SELECT finance.activate_delivery_funding($1::uuid,$2::uuid,$3::uuid)::jsonb AS result
 `
@@ -402,6 +425,23 @@ func (q *Queries) ConsentMerchantAgreementVersion(ctx context.Context, arg Conse
 	var evidence_ref pgtype.UUID
 	err := row.Scan(&evidence_ref)
 	return evidence_ref, err
+}
+
+const consentPlatformOffer = `-- name: ConsentPlatformOffer :one
+SELECT finance.consent_platform_offer($1::uuid,$2::bigint,$3::uuid)::jsonb AS result
+`
+
+type ConsentPlatformOfferParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Version     pgtype.UUID
+}
+
+func (q *Queries) ConsentPlatformOffer(ctx context.Context, arg ConsentPlatformOfferParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, consentPlatformOffer, arg.Subject, arg.TargetStore, arg.Version)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const createServiceSubscription = `-- name: CreateServiceSubscription :one
@@ -1528,6 +1568,23 @@ func (q *Queries) OwnerDeliveryFunding(ctx context.Context, arg OwnerDeliveryFun
 	return result, err
 }
 
+const platformOfferState = `-- name: PlatformOfferState :one
+SELECT finance.platform_offer_state($1::uuid,$2::bigint,$3::boolean)::jsonb AS result
+`
+
+type PlatformOfferStateParams struct {
+	Subject      pgtype.UUID
+	TargetStore  int64
+	OperatorView bool
+}
+
+func (q *Queries) PlatformOfferState(ctx context.Context, arg PlatformOfferStateParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, platformOfferState, arg.Subject, arg.TargetStore, arg.OperatorView)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const postPeriodAdjustment = `-- name: PostPeriodAdjustment :one
 SELECT finance.post_period_adjustment($1::uuid,$2::uuid,
  $3::bigint,$4::bigint,$5::bigint,
@@ -1598,6 +1655,47 @@ func (q *Queries) ProposeDeliveryFunding(ctx context.Context, arg ProposeDeliver
 		arg.RequestKey,
 		arg.Previous,
 		arg.SponsorKind,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const proposePlatformOffer = `-- name: ProposePlatformOffer :one
+SELECT finance.propose_platform_offer($1::uuid,$2::bigint,$3::uuid,
+ $4::text,$5::text,$6::text,$7::bigint,$8::text,
+ $9::bigint,$10::bigint,$11::timestamptz,$12::timestamptz)::jsonb AS result
+`
+
+type ProposePlatformOfferParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	RequestKey  pgtype.UUID
+	Code        string
+	Title       string
+	Kind        string
+	Value       int64
+	Curr        string
+	Minimum     int64
+	Cap         int64
+	Starts      pgtype.Timestamptz
+	Ends        pgtype.Timestamptz
+}
+
+func (q *Queries) ProposePlatformOffer(ctx context.Context, arg ProposePlatformOfferParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, proposePlatformOffer,
+		arg.Subject,
+		arg.TargetStore,
+		arg.RequestKey,
+		arg.Code,
+		arg.Title,
+		arg.Kind,
+		arg.Value,
+		arg.Curr,
+		arg.Minimum,
+		arg.Cap,
+		arg.Starts,
+		arg.Ends,
 	)
 	var result []byte
 	err := row.Scan(&result)

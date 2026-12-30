@@ -88418,6 +88418,368 @@
           }
         }
       }
+    },
+    "/operator/stores/{id}/platform-offers": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      ],
+      "get": {
+        "operationId": "GetOperatorPlatformOffers",
+        "responses": {
+          "200": {
+            "description": "Synthetic platform offer result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformOfferState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Request could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "ProposeOperatorPlatformOffer",
+        "responses": {
+          "200": {
+            "description": "Synthetic platform offer result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformOfferReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Request could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformOfferInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stores/{id}/platform-offers": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      ],
+      "get": {
+        "operationId": "GetStorePlatformOffers",
+        "responses": {
+          "200": {
+            "description": "Synthetic platform offer result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformOfferState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Request could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stores/{id}/platform-offers/{versionId}/consent": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        {
+          "name": "versionId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "ConsentStorePlatformOffer",
+        "responses": {
+          "200": {
+            "description": "Synthetic platform offer result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformOfferReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Request could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/operator/platform-offers/{versionId}/action": {
+      "parameters": [
+        {
+          "name": "versionId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "ActOperatorPlatformOffer",
+        "responses": {
+          "200": {
+            "description": "Synthetic platform offer result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformOfferReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Request could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformOfferAction"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -94064,6 +94426,13 @@
             "items": {
               "$ref": "#/components/schemas/QuantityQuoteItem"
             }
+          },
+          "handoverMethod": {
+            "type": "string",
+            "enum": [
+              "pickup",
+              "delivery"
+            ]
           }
         }
       },
@@ -94099,7 +94468,8 @@
           "fundingSource": {
             "type": "string",
             "enum": [
-              "merchant"
+              "merchant",
+              "platform"
             ]
           },
           "discountMinor": {
@@ -94536,7 +94906,8 @@
           "fundingSource": {
             "type": "string",
             "enum": [
-              "merchant"
+              "merchant",
+              "platform"
             ]
           },
           "discountType": {
@@ -100227,7 +100598,8 @@
           "fundingSource": {
             "type": "string",
             "enum": [
-              "merchant"
+              "merchant",
+              "platform"
             ]
           },
           "active": {
@@ -100352,7 +100724,8 @@
           "fundingSource": {
             "type": "string",
             "enum": [
-              "merchant"
+              "merchant",
+              "platform"
             ]
           },
           "active": {
@@ -104320,10 +104693,22 @@
           },
           "firstOrderOnly": {
             "type": "boolean",
-            "description": "The Store funds this offer for its first purchase by the Customer."
+            "description": "Eligibility follows the funding sponsor’s first-purchase scope."
           },
           "quantityOffer": {
             "$ref": "#/components/schemas/QuantityOffer"
+          },
+          "fundingSource": {
+            "type": "string",
+            "enum": [
+              "platform"
+            ]
+          },
+          "handoverScope": {
+            "type": "string",
+            "enum": [
+              "pickup"
+            ]
           }
         }
       },
@@ -105916,6 +106301,13 @@
           "evidenceVersion": {
             "type": "string",
             "pattern": "^[a-f0-9]{64}$"
+          },
+          "fundingReversalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Additional merchant debit reversing the platform-funded discount. Present for platform-funded orders."
           }
         }
       },
@@ -106028,6 +106420,13 @@
           "recordedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "fundingReversalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Additional merchant debit reversing the platform-funded discount. Present for platform-funded orders."
           }
         }
       },
@@ -106218,6 +106617,13 @@
             "format": "int64",
             "minimum": 1,
             "maximum": 9007199254740991
+          },
+          "fundingReversalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Additional merchant debit reversing the platform-funded discount. Present for platform-funded orders."
           }
         }
       },
@@ -106344,6 +106750,13 @@
             "format": "int64",
             "minimum": 1,
             "maximum": 9007199254740991
+          },
+          "fundingReversalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Additional merchant debit reversing the platform-funded discount. Present for platform-funded orders."
           }
         }
       },
@@ -109780,7 +110193,8 @@
           "fundingSource": {
             "type": "string",
             "enum": [
-              "merchant"
+              "merchant",
+              "platform"
             ]
           },
           "currency": {
@@ -123599,6 +124013,210 @@
             "format": "int64",
             "minimum": 0,
             "maximum": 9007199254740991
+          }
+        }
+      },
+      "PlatformOfferInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "code",
+          "title",
+          "discountType",
+          "discountValue",
+          "currency",
+          "minSubtotalMinor",
+          "budgetMinor",
+          "startsAt",
+          "endsAt"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z0-9_-]{3,32}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "discountType": {
+            "type": "string",
+            "enum": [
+              "fixed_minor",
+              "percent_bps"
+            ]
+          },
+          "discountValue": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "minSubtotalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "budgetMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PlatformOfferVersion": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "versionId",
+          "code",
+          "title",
+          "discountType",
+          "discountValue",
+          "currency",
+          "minSubtotalMinor",
+          "budgetMinor",
+          "spentMinor",
+          "startsAt",
+          "endsAt",
+          "state"
+        ],
+        "properties": {
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "discountType": {
+            "type": "string",
+            "enum": [
+              "fixed_minor",
+              "percent_bps"
+            ]
+          },
+          "discountValue": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "minSubtotalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "budgetMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "spentMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "proposed",
+              "consented",
+              "active",
+              "revoked",
+              "owner_changed"
+            ]
+          }
+        }
+      },
+      "PlatformOfferState": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "storeId",
+          "versions"
+        ],
+        "properties": {
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "versions": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/PlatformOfferVersion"
+            }
+          }
+        }
+      },
+      "PlatformOfferAction": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "enable"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PlatformOfferReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "versionId"
+        ],
+        "properties": {
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       }

@@ -23,7 +23,7 @@ function validCouponBase(value: unknown): value is StoreCoupon {
   if (typeof value.minSubtotalMinor !== "number" || !Number.isSafeInteger(value.minSubtotalMinor) || value.minSubtotalMinor < 0) return false;
   if (typeof value.redeemedCount !== "number" || !Number.isSafeInteger(value.redeemedCount) || value.redeemedCount < 0) return false;
   if (value.maxRedemptions !== undefined && value.maxRedemptions !== null && (typeof value.maxRedemptions !== "number" || !Number.isSafeInteger(value.maxRedemptions) || value.maxRedemptions <= 0)) return false;
-  if (value.fundingSource !== "merchant") return false;
+  if ((value.fundingSource !== "merchant" && value.fundingSource !== "platform")) return false;
   if (typeof value.active !== "boolean" || typeof value.firstOrderOnly !== "boolean" || typeof value.customerBound !== "boolean") return false;
   for (const instant of [value.startsAt, value.expiresAt]) {
     if (instant !== undefined && instant !== null &&

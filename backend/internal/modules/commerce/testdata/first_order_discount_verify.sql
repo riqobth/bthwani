@@ -106,4 +106,178 @@ BEGIN
  IF promotions.first_order_eligible(926001,926002,'store') THEN RAISE EXCEPTION 'Completed purchase forgotten'; END IF;
 END;
 $test$;
+-- Platform funding uses the same synthetic store and a new Customer.
+SET session_replication_role=replica;
+INSERT INTO identity.people(id) VALUES (926101);
+INSERT INTO identity.identity_links(provider_subject,person_id)
+VALUES ('00000000-0000-4000-8000-000000926101',926101);
+SET session_replication_role=origin;
+DO $test$
+DECLARE q jsonb; version uuid:='00000000-0000-4000-8000-000000926091'; campaign bigint; ord bigint; step bigint;
+ customer uuid:='00000000-0000-4000-8000-000000926101';
+ merchant uuid:='00000000-0000-4000-8000-000000926002';
+ operator uuid:='00000000-0000-4000-8000-000000926003';
+ req uuid:='00000000-0000-4000-8000-000000926093'; body jsonb; candidate jsonb; expense bigint; merch bigint;
+BEGIN
+ q:=finance.propose_platform_offer(operator,926002,version,'PLAT80','Platform first','fixed_minor',80,'USD',0,80,now()-interval '1 hour',now()+interval '1 day');
+ IF q->>'versionId' IS DISTINCT FROM version::text THEN RAISE EXCEPTION 'proposal failed %',q; END IF;
+ campaign:=(q->>'campaignId')::bigint;
+ IF finance.propose_platform_offer(operator,926002,version,'PLAT80','Changed','fixed_minor',80,'USD',0,80,now()-interval '1 hour',now()+interval '1 day')<>'409'::jsonb
+ THEN RAISE EXCEPTION 'changed proposal replay'; END IF;
+ IF finance.consent_platform_offer(customer,926002,version)<>'404'::jsonb
+ OR finance.propose_platform_offer(customer,926002,gen_random_uuid(),'BAD','Bad','fixed_minor',1,'USD',0,1,now(),now()+interval '1 day')<>'404'::jsonb
+ THEN RAISE EXCEPTION 'unauthorized offer action'; END IF;
+ IF promotions.quantity_checkout_quote(customer,926002,200,'USD','[{"itemId":926002,"quantity":2}]',false)#>'{discount}' IS NOT NULL
+ AND promotions.quantity_checkout_quote(customer,926002,200,'USD','[{"itemId":926002,"quantity":2}]',false)#>>'{discount,code}'='PLAT80'
+ THEN RAISE EXCEPTION 'delivery quote exposed pickup offer'; END IF;
+ IF finance.activate_platform_offer(operator,version,'00000000-0000-4000-8000-000000926092',true)<>'409'::jsonb
+ THEN RAISE EXCEPTION 'activation without consent'; END IF;
+ q:=finance.consent_platform_offer(merchant,926002,version);
+ IF q->>'versionId' IS DISTINCT FROM version::text THEN RAISE EXCEPTION 'consent failed %',q; END IF;
+ q:=finance.activate_platform_offer(operator,version,'00000000-0000-4000-8000-000000926092',true);
+ IF q->>'versionId' IS DISTINCT FROM version::text THEN RAISE EXCEPTION 'activation failed %',q; END IF;
+ UPDATE merchants.store_availability SET pickup_enabled=false WHERE store_id=926002;
+ IF (SELECT promotions.campaign_available(c,now()) FROM promotions.campaigns c WHERE id=campaign)
+ THEN RAISE EXCEPTION 'Pickup-disabled platform offer remained available'; END IF;
+ UPDATE merchants.store_availability SET pickup_enabled=true WHERE store_id=926002;
+ q:=promotions.quantity_checkout_quote(customer,926002,200,'USD','[{"itemId":926002,"quantity":2}]',true);
+ IF q#>>'{discount,code}' IS DISTINCT FROM 'PLAT80' THEN RAISE EXCEPTION 'quote failed %',q; END IF;
+ body:=jsonb_build_object('requestId',req,'storeId',926002,'automaticDiscountReview',
+  jsonb_build_object('campaignId',campaign,'code','PLAT80','discountMinor',80));
+ IF commerce.guard_checkout_attempt(customer,req,body)<>1 THEN RAISE EXCEPTION 'guard failed'; END IF;
+ ord:=commerce.create_order_with_tender(customer,926002,req,ARRAY[926002::bigint],ARRAY[2],
+  'pickup',NULL,NULL,NULL,NULL,NULL,NULL,'PLAT80','wallet',false);
+ IF (SELECT enabled FROM promotions.campaigns WHERE id=campaign) OR (SELECT spent_minor FROM promotions.campaigns WHERE id=campaign)<>80 THEN RAISE EXCEPTION 'budget not exhausted'; END IF;
+ IF ord<=0 OR NOT EXISTS(SELECT FROM finance.platform_offer_allocations WHERE order_id=ord AND amount_minor=80)
+  OR NOT EXISTS(SELECT FROM promotions.order_redemptions WHERE order_id=ord AND first_order_scope='platform')
+ THEN RAISE EXCEPTION 'checkout failed %',ord; END IF;
+ PERFORM commerce.close_checkout_attempt(customer,req);
+ PERFORM set_config('session_replication_role','replica',true);
+ INSERT INTO finance.synthetic_refund_approvers(person_id) VALUES(926003);
+ INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
+ VALUES('00000000-0000-4000-8000-000000926080',926002,'USD',1250,'order_total','platform','wallet','truncate_minor',
+  tstzrange('2020-01-01','2100-01-01','[)'),'synthetic_preview');
+ INSERT INTO finance.agreement_activations(version_id,store_id,currency,effective,activated_by,evidence_ref)
+ VALUES('00000000-0000-4000-8000-000000926080',926002,'USD',tstzrange('2020-01-01','2100-01-01','[)'),926003,
+  '00000000-0000-4000-8000-000000926080');
+ UPDATE finance.order_commission_terms SET source='preview_agreement',
+  agreement_version_id='00000000-0000-4000-8000-000000926080',commission_bps=1250 WHERE order_id=ord;
+ PERFORM set_config('session_replication_role','origin',true);
+ step:=finance.ensure_account('customer',926101,'available','USD');
+ UPDATE finance.accounts SET balance_minor=balance_minor+1000 WHERE id=step;
+ step:=finance.hold_order_payment_fenced(customer,ord,'00000000-0000-4000-8000-000000926094',1,120,'USD');
+ IF step<=0 THEN RAISE EXCEPTION 'hold failed %',step; END IF;
+ IF commerce.transition_store_order(merchant,926002,ord,1,'accept')<>2 THEN RAISE EXCEPTION 'accept failed'; END IF;
+ IF finance.quote_order_item_removal(ord,ARRAY[926002::bigint]) IS NOT NULL
+ THEN RAISE EXCEPTION 'Platform funding allowed unsupported item removal'; END IF;
+ IF commerce.transition_store_order(merchant,926002,ord,2,'mark_ready')<>3
+ OR commerce.transition_store_order(merchant,926002,ord,3,'complete')<>4 THEN RAISE EXCEPTION 'transition failed'; END IF;
+ step:=finance.settle_completed_order(merchant,926002,ord,1250);
+ IF step<=0 OR NOT finance.order_settlement_postings_evidence(ord) THEN RAISE EXCEPTION 'settlement failed %',step; END IF;
+ SELECT id INTO expense FROM finance.accounts WHERE owner_type='platform' AND owner_id=0 AND account_kind='expense' AND currency='USD';
+ SELECT id INTO merch FROM finance.accounts WHERE owner_type='merchant' AND owner_id=926002 AND account_kind='available' AND currency='USD';
+ IF (SELECT balance_minor FROM finance.accounts WHERE id=expense)<>-80
+ OR (SELECT balance_minor FROM finance.accounts WHERE id=merch)<>185 THEN RAISE EXCEPTION 'settlement allocation failed'; END IF;
+ PERFORM commerce.request_after_delivery_review(customer,ord,'wrong_item');
+ PERFORM commerce.ack_after_delivery_review(merchant,926002,ord);
+ PERFORM commerce.record_return_inspection(merchant,926002,ord,926002,'receive',2,NULL);
+ PERFORM commerce.record_return_inspection(merchant,926002,ord,926002,'inspect',NULL,'apparently_intact');
+ q:=finance.return_evidence_snapshot(ord,926002);
+ IF q IS NULL OR finance.attest_return_coupon_evidence(operator,ord,926002,finance.return_evidence_version(q),true)->>'state'<>'recorded'
+ THEN RAISE EXCEPTION 'attestation failed'; END IF;
+ candidate:=finance.inspected_wallet_refund_candidate(ord,926002);
+ IF candidate->>'amountMinor' IS DISTINCT FROM '120' OR candidate->>'fundingReversalMinor' IS DISTINCT FROM '80' THEN RAISE EXCEPTION 'candidate failed %',candidate; END IF;
+ q:=finance.refund_inspected_wallet_order(operator,ord,926002,'00000000-0000-4000-8000-000000926095',
+  candidate->>'evidenceVersion','full_return_verified');
+ IF jsonb_typeof(q)<>'object' OR q->>'fundingReversalMinor' IS DISTINCT FROM '80' THEN RAISE EXCEPTION 'refund failed %',q; END IF;
+ IF (SELECT balance_minor FROM finance.accounts WHERE id=expense)<>0
+ OR (SELECT balance_minor FROM finance.accounts WHERE id=merch)<>0
+ OR promotions.first_order_eligible(926101,926002,'platform')
+ THEN RAISE EXCEPTION 'refund allocation or eligibility failed expense %, merchant %, eligible %',(SELECT balance_minor FROM finance.accounts WHERE id=expense),(SELECT balance_minor FROM finance.accounts WHERE id=merch),promotions.first_order_eligible(926102,926002,'platform'); END IF;
+ q:=finance.refund_inspected_wallet_order(operator,ord,926002,'00000000-0000-4000-8000-000000926095',
+  candidate->>'evidenceVersion','full_return_verified');
+ IF jsonb_typeof(q)<>'object' THEN RAISE EXCEPTION 'refund replay failed %',q; END IF;
+END $test$;
+
+-- Partial platform-funded return uses a separate synthetic Customer.
+SET session_replication_role=replica;
+INSERT INTO identity.people(id) VALUES (926102);
+INSERT INTO identity.identity_links(provider_subject,person_id)
+VALUES ('00000000-0000-4000-8000-000000926102',926102);
+SET session_replication_role=origin;
+DO $test$
+DECLARE q jsonb; version uuid:='00000000-0000-4000-8000-000000926191'; campaign bigint; ord bigint; step bigint;
+ customer uuid:='00000000-0000-4000-8000-000000926102';
+ merchant uuid:='00000000-0000-4000-8000-000000926002';
+ operator uuid:='00000000-0000-4000-8000-000000926003';
+ req uuid:='00000000-0000-4000-8000-000000926193'; body jsonb; candidate jsonb; expense bigint; merch bigint;
+BEGIN
+ q:=finance.propose_platform_offer(operator,926002,version,'PLAT81','Platform first','fixed_minor',80,'USD',0,80,now()-interval '1 hour',now()+interval '1 day');
+ IF q->>'versionId' IS DISTINCT FROM version::text THEN RAISE EXCEPTION 'proposal failed %',q; END IF;
+ campaign:=(q->>'campaignId')::bigint;
+ IF finance.propose_platform_offer(operator,926002,version,'PLAT81','Changed','fixed_minor',80,'USD',0,80,now()-interval '1 hour',now()+interval '1 day')<>'409'::jsonb
+ THEN RAISE EXCEPTION 'changed proposal replay'; END IF;
+ IF finance.consent_platform_offer(customer,926002,version)<>'404'::jsonb
+ OR finance.propose_platform_offer(customer,926002,gen_random_uuid(),'BAD','Bad','fixed_minor',1,'USD',0,1,now(),now()+interval '1 day')<>'404'::jsonb
+ THEN RAISE EXCEPTION 'unauthorized offer action'; END IF;
+ IF promotions.quantity_checkout_quote(customer,926002,200,'USD','[{"itemId":926002,"quantity":2}]',false)#>'{discount}' IS NOT NULL
+ AND promotions.quantity_checkout_quote(customer,926002,200,'USD','[{"itemId":926002,"quantity":2}]',false)#>>'{discount,code}'='PLAT81'
+ THEN RAISE EXCEPTION 'delivery quote exposed pickup offer'; END IF;
+ IF finance.activate_platform_offer(operator,version,'00000000-0000-4000-8000-000000926192',true)<>'409'::jsonb
+ THEN RAISE EXCEPTION 'activation without consent'; END IF;
+ q:=finance.consent_platform_offer(merchant,926002,version);
+ IF q->>'versionId' IS DISTINCT FROM version::text THEN RAISE EXCEPTION 'consent failed %',q; END IF;
+ q:=finance.activate_platform_offer(operator,version,'00000000-0000-4000-8000-000000926192',true);
+ IF q->>'versionId' IS DISTINCT FROM version::text THEN RAISE EXCEPTION 'activation failed %',q; END IF;
+ q:=promotions.quantity_checkout_quote(customer,926002,200,'USD','[{"itemId":926002,"quantity":2}]',true);
+ IF q#>>'{discount,code}' IS DISTINCT FROM 'PLAT81' THEN RAISE EXCEPTION 'quote failed %',q; END IF;
+ body:=jsonb_build_object('requestId',req,'storeId',926002,'automaticDiscountReview',
+  jsonb_build_object('campaignId',campaign,'code','PLAT81','discountMinor',80));
+ IF commerce.guard_checkout_attempt(customer,req,body)<>1 THEN RAISE EXCEPTION 'guard failed'; END IF;
+ ord:=commerce.create_order_with_tender(customer,926002,req,ARRAY[926002::bigint],ARRAY[2],
+  'pickup',NULL,NULL,NULL,NULL,NULL,NULL,'PLAT81','wallet',false);
+ IF (SELECT enabled FROM promotions.campaigns WHERE id=campaign) OR (SELECT spent_minor FROM promotions.campaigns WHERE id=campaign)<>80 THEN RAISE EXCEPTION 'budget not exhausted'; END IF;
+ IF ord<=0 OR NOT EXISTS(SELECT FROM finance.platform_offer_allocations WHERE order_id=ord AND amount_minor=80)
+  OR NOT EXISTS(SELECT FROM promotions.order_redemptions WHERE order_id=ord AND first_order_scope='platform')
+ THEN RAISE EXCEPTION 'checkout failed %',ord; END IF;
+ PERFORM commerce.close_checkout_attempt(customer,req);
+ PERFORM set_config('session_replication_role','replica',true);
+ INSERT INTO finance.synthetic_refund_approvers(person_id) VALUES(926003) ON CONFLICT DO NOTHING;
+ UPDATE finance.order_commission_terms SET source='preview_agreement',
+  agreement_version_id='00000000-0000-4000-8000-000000926080',commission_bps=1250 WHERE order_id=ord;
+ PERFORM set_config('session_replication_role','origin',true);
+ step:=finance.ensure_account('customer',926102,'available','USD');
+ UPDATE finance.accounts SET balance_minor=balance_minor+1000 WHERE id=step;
+ step:=finance.hold_order_payment_fenced(customer,ord,'00000000-0000-4000-8000-000000926194',1,120,'USD');
+ IF step<=0 THEN RAISE EXCEPTION 'hold failed %',step; END IF;
+ IF commerce.transition_store_order(merchant,926002,ord,1,'accept')<>2
+ OR commerce.transition_store_order(merchant,926002,ord,2,'mark_ready')<>3
+ OR commerce.transition_store_order(merchant,926002,ord,3,'complete')<>4 THEN RAISE EXCEPTION 'transition failed'; END IF;
+ step:=finance.settle_completed_order(merchant,926002,ord,1250);
+ IF step<=0 OR NOT finance.order_settlement_postings_evidence(ord) THEN RAISE EXCEPTION 'settlement failed %',step; END IF;
+ SELECT id INTO expense FROM finance.accounts WHERE owner_type='platform' AND owner_id=0 AND account_kind='expense' AND currency='USD';
+ SELECT id INTO merch FROM finance.accounts WHERE owner_type='merchant' AND owner_id=926002 AND account_kind='available' AND currency='USD';
+ IF (SELECT balance_minor FROM finance.accounts WHERE id=expense)<>-80
+ OR (SELECT balance_minor FROM finance.accounts WHERE id=merch)<>185 THEN RAISE EXCEPTION 'settlement allocation failed'; END IF;
+ PERFORM commerce.request_after_delivery_review(customer,ord,'wrong_item');
+ PERFORM commerce.ack_after_delivery_review(merchant,926002,ord);
+ PERFORM commerce.record_return_inspection(merchant,926002,ord,926002,'receive',1,NULL);
+ PERFORM commerce.record_return_inspection(merchant,926002,ord,926002,'inspect',NULL,'apparently_intact');
+ q:=finance.return_evidence_snapshot(ord,926002);
+ IF q IS NULL OR finance.attest_return_coupon_evidence(operator,ord,926002,finance.return_evidence_version(q),true)->>'state'<>'recorded'
+ THEN RAISE EXCEPTION 'attestation failed'; END IF;
+ candidate:=finance.partial_inspected_wallet_refund_candidate(ord,926002);
+ IF candidate->>'amountMinor' IS DISTINCT FROM '60' OR candidate->>'fundingReversalMinor' IS DISTINCT FROM '40' THEN RAISE EXCEPTION 'candidate failed %',candidate; END IF;
+ q:=finance.refund_partial_inspected_wallet_order(operator,ord,926002,'00000000-0000-4000-8000-000000926195',
+  candidate->>'evidenceVersion','partial_return_verified');
+ IF jsonb_typeof(q)<>'object' OR q->>'fundingReversalMinor' IS DISTINCT FROM '40' THEN RAISE EXCEPTION 'refund failed %',q; END IF;
+ IF (SELECT balance_minor FROM finance.accounts WHERE id=expense)<>-40
+ OR (SELECT balance_minor FROM finance.accounts WHERE id=merch)<>92
+ OR promotions.first_order_eligible(926102,926002,'platform')
+ THEN RAISE EXCEPTION 'refund allocation or eligibility failed expense %, merchant %, eligible %',(SELECT balance_minor FROM finance.accounts WHERE id=expense),(SELECT balance_minor FROM finance.accounts WHERE id=merch),promotions.first_order_eligible(926102,926002,'platform'); END IF;
+ q:=finance.refund_partial_inspected_wallet_order(operator,ord,926002,'00000000-0000-4000-8000-000000926195',
+  candidate->>'evidenceVersion','partial_return_verified');
+ IF jsonb_typeof(q)<>'object' THEN RAISE EXCEPTION 'refund replay failed %',q; END IF;
+END $test$;
+
 ROLLBACK;

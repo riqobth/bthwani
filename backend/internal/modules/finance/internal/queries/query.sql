@@ -493,3 +493,17 @@ SELECT finance.claim_gift_credit_invitation(sqlc.arg(subject)::uuid,sqlc.arg(tok
 
 -- name: AdmitGiftInvitationClaim :one
 SELECT finance.admit_gift_invitation_claim(sqlc.arg(subject)::uuid)::jsonb AS result;
+
+-- name: PlatformOfferState :one
+SELECT finance.platform_offer_state(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(operator_view)::boolean)::jsonb AS result;
+
+-- name: ProposePlatformOffer :one
+SELECT finance.propose_platform_offer(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(request_key)::uuid,
+ sqlc.arg(code)::text,sqlc.arg(title)::text,sqlc.arg(kind)::text,sqlc.arg(value)::bigint,sqlc.arg(curr)::text,
+ sqlc.arg(minimum)::bigint,sqlc.arg(cap)::bigint,sqlc.arg(starts)::timestamptz,sqlc.arg(ends)::timestamptz)::jsonb AS result;
+
+-- name: ConsentPlatformOffer :one
+SELECT finance.consent_platform_offer(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(version)::uuid)::jsonb AS result;
+
+-- name: ActPlatformOffer :one
+SELECT finance.activate_platform_offer(sqlc.arg(subject)::uuid,sqlc.arg(version)::uuid,sqlc.arg(request_key)::uuid,sqlc.arg(enable)::boolean)::jsonb AS result;
