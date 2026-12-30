@@ -10,6 +10,22 @@ import {usePublicCampaignFeed,usePublicContentPage} from './usePublicContentFeed
 import {GentlePromoPopup} from './GentlePromoPopup';
 
 type Client=ReturnType<typeof productClient>;
+function CampaignTerms({api,detail}:{api:Client;detail:PublicCampaignDetail}){
+ const ids=[...new Set([...(detail.quantityOffer?.qualifyingItemIds??[]),...(detail.quantityOffer?.rewardItemIds??[])])].sort((a,b)=>a-b);
+ const key=JSON.stringify(ids);
+ const [resolved,setResolved]=useState<{store:number;key:string;names:Record<number,string>}|null>(null);
+ useEffect(()=>{
+  let active=true;
+  const wanted=JSON.parse(key) as number[];
+  if(!wanted.length)return;
+  const batches=Array.from({length:Math.ceil(wanted.length/50)},(_,i)=>wanted.slice(i*50,(i+1)*50));
+  void Promise.all(batches.map(batch=>api.catalogueLookup(detail.storeId,batch))).then(rows=>{
+   if(active)setResolved({store:detail.storeId,key,names:Object.fromEntries(rows.flat().map(item=>[item.id,item.title]))});
+  },()=>{});
+  return ()=>{active=false};
+ },[api,detail.storeId,key]);
+ return <StoreCampaignTerms coupon={detail} itemNames={resolved?.store===detail.storeId&&resolved.key===key?resolved.names:undefined}/>;
+}
 export function useFeaturedCampaigns(api:Client,refresh:number,enabled=true){
  const read=useCallback(()=>enabled?api.featuredCampaigns():Promise.resolve([]),[api,enabled]);
  return usePublicCampaignFeed(read,refresh);
@@ -56,7 +72,7 @@ function CampaignCard({api,c,discovery,onOpen,initialExpanded=false}:{api:Client
     <Button compact variant="ghost" onPress={()=>setAttempt(n=>n+1)}>إعادة محاولة تحديث العرض</Button>
     <Button compact variant="ghost" onPress={()=>{setExpanded(false)}}>إغلاق</Button></Stack>:
    detail?<Stack gap="xs">
-    <StoreCampaignTerms coupon={detail}/>
+    <CampaignTerms api={api} detail={detail}/>
     <Button compact variant="ghost" onPress={()=>setAttempt(n=>n+1)}>تحديث تفاصيل العرض</Button>
     {onOpen?<Button compact onPress={()=>onOpen(c.storeId,c.id)}>زيارة المتجر</Button>:null}
    </Stack>:null):null}

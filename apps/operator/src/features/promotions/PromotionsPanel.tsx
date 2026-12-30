@@ -23,8 +23,9 @@ type Props = {
 };
 
 function formatDiscount(row: OperatorStoreCoupon) {
-  if (row.discountType === "percent_bps") {
-    return `${(row.discountValue / 100).toFixed(row.discountValue % 100 === 0 ? 0 : 2)}%`;
+  if (row.discountType !== "fixed_minor") {
+    const percent = `${(row.discountValue / 100).toFixed(row.discountValue % 100 === 0 ? 0 : 2)}%`;
+    return row.discountType === "buy_x_get_y" ? `${percent} للمكافأة` : percent;
   }
   return formatMoney(row.discountValue, row.currency ?? "YER");
 }

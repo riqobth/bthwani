@@ -11832,6 +11832,7 @@ export interface components {
             /** Format: int64 */
             subtotalMinor: number;
             currency: string;
+            items?: components["schemas"]["QuantityQuoteItem"][];
         };
         PublicDiscount: {
             /** Format: int64 */
@@ -11846,6 +11847,9 @@ export interface components {
             finalSubtotalMinor: number;
             /** @description The Store funds this offer for its first purchase by the Customer. */
             firstOrderOnly?: boolean;
+            quantityOffer?: components["schemas"]["QuantityOffer"];
+            quantityAllocations?: components["schemas"]["QuantityAllocation"][];
+            quantityFingerprint?: string;
         } | null;
         PublicDiscountQuote: {
             discount: components["schemas"]["PublicDiscount"] | (never | null);
@@ -11898,6 +11902,7 @@ export interface components {
             campaignId?: number;
             deliveryThresholdReview?: components["schemas"]["DeliveryThresholdReview"];
             storePolicyRevisions?: components["schemas"]["StorePolicyRevisions"];
+            quantityDiscountFingerprint?: string;
         };
         OrderLineItem: {
             /** @description Opaque catalogue identity and fixed-pack snapshot. Absent for historical lines without captured identity. */
@@ -11971,7 +11976,7 @@ export interface components {
             /** @enum {string} */
             fundingSource: "merchant";
             /** @enum {string} */
-            discountType: "fixed_minor" | "percent_bps";
+            discountType: "fixed_minor" | "percent_bps" | "buy_x_get_y";
             /** Format: int64 */
             discountValue: number;
             /** Format: int64 */
@@ -12411,6 +12416,7 @@ export interface components {
             campaignId?: number;
             deliveryThresholdReview?: components["schemas"]["DeliveryThresholdReview"];
             storePolicyRevisions?: components["schemas"]["StorePolicyRevisions"];
+            quantityDiscountFingerprint?: string;
         };
         CheckoutAttemptClosure: {
             /** Format: uuid */
@@ -13403,7 +13409,7 @@ export interface components {
             code: string;
             title: string;
             /** @enum {string} */
-            discountType: "fixed_minor" | "percent_bps";
+            discountType: "fixed_minor" | "percent_bps" | "buy_x_get_y";
             /** Format: int64 */
             discountValue: number;
             currency?: string | null;
@@ -13429,6 +13435,7 @@ export interface components {
             /** @description The Store funds this offer for its first purchase by the Customer. */
             firstOrderOnly: boolean;
             customerBound: boolean;
+            quantityOffer?: components["schemas"]["QuantityOffer"];
         };
         OperatorStoreCoupon: {
             /** Format: int64 */
@@ -13438,7 +13445,7 @@ export interface components {
             code: string;
             title: string;
             /** @enum {string} */
-            discountType: "fixed_minor" | "percent_bps";
+            discountType: "fixed_minor" | "percent_bps" | "buy_x_get_y";
             /** Format: int64 */
             discountValue: number;
             currency?: string | null;
@@ -13465,12 +13472,13 @@ export interface components {
             /** @description The Store funds this offer for its first purchase by the Customer. */
             firstOrderOnly: boolean;
             customerBound: boolean;
+            quantityOffer?: components["schemas"]["QuantityOffer"];
         };
         CreateStoreCouponInput: {
             code: string;
             title: string;
             /** @enum {string} */
-            discountType: "fixed_minor" | "percent_bps";
+            discountType: "fixed_minor" | "percent_bps" | "buy_x_get_y";
             /** Format: int64 */
             discountValue: number;
             currency?: string | null;
@@ -13492,6 +13500,7 @@ export interface components {
              * @description Required when binding a Customer. Reuse for an unchanged retry.
              */
             requestId?: string;
+            quantityOffer?: components["schemas"]["QuantityOffer"];
         };
         SetStoreCouponScheduleInput: {
             /** Format: int64 */
@@ -13511,6 +13520,7 @@ export interface components {
             /** Format: int64 */
             subtotalMinor: number;
             currency: string;
+            items?: components["schemas"]["QuantityQuoteItem"][];
         };
         CouponValidationResult: {
             valid: boolean;
@@ -13520,7 +13530,7 @@ export interface components {
             /** @enum {string} */
             fundingSource?: "merchant";
             /** @enum {string} */
-            discountType?: "fixed_minor" | "percent_bps";
+            discountType?: "fixed_minor" | "percent_bps" | "buy_x_get_y";
             /** Format: int64 */
             discountValue?: number;
             /** Format: int64 */
@@ -13529,6 +13539,9 @@ export interface components {
             finalSubtotalMinor: number;
             firstOrderOnly?: boolean;
             customerBound?: boolean;
+            quantityOffer?: components["schemas"]["QuantityOffer"];
+            quantityAllocations?: components["schemas"]["QuantityAllocation"][];
+            quantityFingerprint?: string;
         };
         /** @enum {string} */
         ParcelStatus: "requested" | "quoted" | "accepted" | "in_transit" | "exception" | "delivered" | "returned" | "cancelled";
@@ -14520,7 +14533,7 @@ export interface components {
             title: string;
             code: string;
             /** @enum {string} */
-            discountType: "fixed_minor" | "percent_bps";
+            discountType: "fixed_minor" | "percent_bps" | "buy_x_get_y";
             /** Format: int64 */
             discountValue: number;
             currency: string | null;
@@ -14532,6 +14545,7 @@ export interface components {
             endsAt: string;
             /** @description The Store funds this offer for its first purchase by the Customer. */
             firstOrderOnly: boolean;
+            quantityOffer?: components["schemas"]["QuantityOffer"];
         };
         PublicCampaignPage: {
             items: components["schemas"]["PublicCampaignDetail"][];
@@ -15901,7 +15915,7 @@ export interface components {
             fundingSource: "merchant";
             currency: string;
             /** @enum {string} */
-            discountType: "fixed_minor" | "percent_bps";
+            discountType: "fixed_minor" | "percent_bps" | "buy_x_get_y";
             /** Format: int64 */
             discountValue: number;
             /** Format: int64 */
@@ -15916,6 +15930,8 @@ export interface components {
             /** Format: date-time */
             redeemedAt: string;
             lines: components["schemas"]["ReturnCapturedCouponLine"][];
+            quantityAllocations?: components["schemas"]["QuantityAllocation"][];
+            quantityFingerprint?: string;
         };
         ReturnCapturedCouponLine: {
             /** Format: int64 */
@@ -19365,6 +19381,37 @@ export interface components {
             code: string;
             /** Format: date-time */
             expiresAt: string;
+        };
+        QuantityOffer: {
+            /** Format: int32 */
+            buyQuantity: number;
+            /** Format: int32 */
+            rewardQuantity: number;
+            qualifyingItemIds: number[];
+            rewardItemIds: number[];
+        };
+        QuantityQuoteItem: {
+            /** Format: int64 */
+            itemId: number;
+            /** Format: int32 */
+            quantity: number;
+        };
+        QuantityAllocation: {
+            /** Format: int64 */
+            itemId: number;
+            /** Format: int32 */
+            quantity: number;
+            /** Format: int64 */
+            unitPriceMinor: number;
+            identityVersion: string;
+            /** Format: int32 */
+            qualifyingQuantity: number;
+            /** Format: int32 */
+            rewardQuantity: number;
+            /** Format: int64 */
+            unitDiscountMinor: number;
+            /** Format: int64 */
+            discountMinor: number;
         };
     };
     responses: never;

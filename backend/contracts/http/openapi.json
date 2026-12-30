@@ -94056,6 +94056,14 @@
           "currency": {
             "type": "string",
             "pattern": "^[A-Z]{3}$"
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/QuantityQuoteItem"
+            }
           }
         }
       },
@@ -94109,6 +94117,20 @@
           "firstOrderOnly": {
             "type": "boolean",
             "description": "The Store funds this offer for its first purchase by the Customer."
+          },
+          "quantityOffer": {
+            "$ref": "#/components/schemas/QuantityOffer"
+          },
+          "quantityAllocations": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/QuantityAllocation"
+            }
+          },
+          "quantityFingerprint": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
           }
         },
         "nullable": true
@@ -94249,6 +94271,10 @@
           },
           "storePolicyRevisions": {
             "$ref": "#/components/schemas/StorePolicyRevisions"
+          },
+          "quantityDiscountFingerprint": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
           }
         }
       },
@@ -94517,7 +94543,8 @@
             "type": "string",
             "enum": [
               "fixed_minor",
-              "percent_bps"
+              "percent_bps",
+              "buy_x_get_y"
             ]
           },
           "discountValue": {
@@ -96092,6 +96119,10 @@
           },
           "storePolicyRevisions": {
             "$ref": "#/components/schemas/StorePolicyRevisions"
+          },
+          "quantityDiscountFingerprint": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
           }
         }
       },
@@ -100161,7 +100192,8 @@
             "type": "string",
             "enum": [
               "fixed_minor",
-              "percent_bps"
+              "percent_bps",
+              "buy_x_get_y"
             ]
           },
           "discountValue": {
@@ -100231,6 +100263,9 @@
           },
           "customerBound": {
             "type": "boolean"
+          },
+          "quantityOffer": {
+            "$ref": "#/components/schemas/QuantityOffer"
           }
         }
       },
@@ -100282,7 +100317,8 @@
             "type": "string",
             "enum": [
               "fixed_minor",
-              "percent_bps"
+              "percent_bps",
+              "buy_x_get_y"
             ]
           },
           "discountValue": {
@@ -100357,6 +100393,9 @@
           },
           "customerBound": {
             "type": "boolean"
+          },
+          "quantityOffer": {
+            "$ref": "#/components/schemas/QuantityOffer"
           }
         }
       },
@@ -100386,7 +100425,8 @@
             "type": "string",
             "enum": [
               "fixed_minor",
-              "percent_bps"
+              "percent_bps",
+              "buy_x_get_y"
             ]
           },
           "discountValue": {
@@ -100438,6 +100478,9 @@
             "type": "string",
             "format": "uuid",
             "description": "Required when binding a Customer. Reuse for an unchanged retry."
+          },
+          "quantityOffer": {
+            "$ref": "#/components/schemas/QuantityOffer"
           }
         }
       },
@@ -100510,6 +100553,14 @@
           "currency": {
             "type": "string",
             "pattern": "^[A-Z]{3}$"
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/QuantityQuoteItem"
+            }
           }
         }
       },
@@ -100545,7 +100596,8 @@
             "type": "string",
             "enum": [
               "fixed_minor",
-              "percent_bps"
+              "percent_bps",
+              "buy_x_get_y"
             ]
           },
           "discountValue": {
@@ -100569,6 +100621,20 @@
           },
           "customerBound": {
             "type": "boolean"
+          },
+          "quantityOffer": {
+            "$ref": "#/components/schemas/QuantityOffer"
+          },
+          "quantityAllocations": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/QuantityAllocation"
+            }
+          },
+          "quantityFingerprint": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
           }
         }
       },
@@ -104225,7 +104291,8 @@
             "type": "string",
             "enum": [
               "fixed_minor",
-              "percent_bps"
+              "percent_bps",
+              "buy_x_get_y"
             ]
           },
           "discountValue": {
@@ -104254,6 +104321,9 @@
           "firstOrderOnly": {
             "type": "boolean",
             "description": "The Store funds this offer for its first purchase by the Customer."
+          },
+          "quantityOffer": {
+            "$ref": "#/components/schemas/QuantityOffer"
           }
         }
       },
@@ -109721,7 +109791,8 @@
             "type": "string",
             "enum": [
               "fixed_minor",
-              "percent_bps"
+              "percent_bps",
+              "buy_x_get_y"
             ]
           },
           "discountValue": {
@@ -109770,6 +109841,17 @@
             "items": {
               "$ref": "#/components/schemas/ReturnCapturedCouponLine"
             }
+          },
+          "quantityAllocations": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/QuantityAllocation"
+            }
+          },
+          "quantityFingerprint": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
           }
         }
       },
@@ -123385,6 +123467,138 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "QuantityOffer": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "buyQuantity",
+          "rewardQuantity",
+          "qualifyingItemIds",
+          "rewardItemIds"
+        ],
+        "properties": {
+          "buyQuantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "rewardQuantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "qualifyingItemIds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "rewardItemIds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        }
+      },
+      "QuantityQuoteItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "itemId",
+          "quantity"
+        ],
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 10000
+          }
+        }
+      },
+      "QuantityAllocation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "itemId",
+          "quantity",
+          "unitPriceMinor",
+          "identityVersion",
+          "qualifyingQuantity",
+          "rewardQuantity",
+          "unitDiscountMinor",
+          "discountMinor"
+        ],
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "unitPriceMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "identityVersion": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "qualifyingQuantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "rewardQuantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "unitDiscountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "discountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
           }
         }
       }

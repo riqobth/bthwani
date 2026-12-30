@@ -69,7 +69,7 @@ function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}
  return <Animated.View style={{alignSelf:'flex-end',transform:[{scale}]}}><SectionTitle>الإجمالي {currency?formatMoney(total,currency):'—'}</SectionTitle></Animated.View>;
 }
 
-export type CheckoutChoice={automaticDiscountReview?:ReviewedCheckout['automaticDiscountReview'];gift?:ReviewedCheckout['gift'];deliveryThresholdReview?:ReviewedCheckout['deliveryThresholdReview'];items?:ReviewedCheckout['items'];storePolicyRevisions?:StorePolicyRevisions;campaignId?:number;expectedTotalMinor?:number;savedAddressId?:number;handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection;couponCode?:string;paymentMode?:'cash'|'wallet'|'mixed';walletMinor?:number;riskConfirmed?:boolean};
+export type CheckoutChoice={automaticDiscountReview?:ReviewedCheckout['automaticDiscountReview'];quantityDiscountFingerprint?:string;gift?:ReviewedCheckout['gift'];deliveryThresholdReview?:ReviewedCheckout['deliveryThresholdReview'];items?:ReviewedCheckout['items'];storePolicyRevisions?:StorePolicyRevisions;campaignId?:number;expectedTotalMinor?:number;savedAddressId?:number;handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection;couponCode?:string;paymentMode?:'cash'|'wallet'|'mixed';walletMinor?:number;riskConfirmed?:boolean};
 
 function cartItemsCountLabel(count:number){
  if(count===1)return 'صنف واحد';
@@ -131,9 +131,9 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
   cashSelection,setCashSelection}=draft;
  const notes=reviewPreparationNotes(review.items,review.preparationNoteAllowed,draft.noteDraft,draft.noteOwner);
  const noteValues=draft.noteDraft&&draft.noteDraft.owner===draft.noteOwner?draft.noteDraft.values:{};
- const couponScope=`${store.id}:${review.total ?? ''}:${review.currency ?? ''}`;
+ const couponScope=JSON.stringify([store.id,review.total,review.currency,review.items.map(i=>[i.itemId,i.quantity,i.expected.priceMinor,i.expected.catalogIdentityVersion])]);
  const appliedCoupon=couponState?.scope===couponScope?couponState.coupon:null;
- const autoDiscount=usePublicDiscount(api,store.id,review.valid?review.total:null,review.currency,!!api&&!appliedCoupon,scope,discountRevision,session);
+ const autoDiscount=usePublicDiscount(api,store.id,review.valid?review.total:null,review.currency,!!api&&!appliedCoupon,scope,discountRevision,session,review.items.map(i=>({itemId:i.itemId,quantity:i.quantity})));
  const canOrder=acceptsOrders(store);
  const requiresPickup=review.valid&&(appliedCoupon?.finalSubtotalMinor??autoDiscount.quote?.finalSubtotalMinor??review.total)===0;
  const pickupBlocked=requiresPickup&&!store.pickupEnabled;
@@ -221,7 +221,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
   {handoverMethod:'delivery',deliverySource:effectiveSource,...(selectedAddress?{savedAddressId:selectedAddress.id}:{}),deliveryDestination:{serviceAreaId:effectiveAreaId,address:trimmedAddress,recipientName:trimmedRecipient,...(pin?{latitude:pin.latitude,longitude:pin.longitude}:{})}}:
   effectiveMethod==='pickup'?{handoverMethod:'pickup',...(pickupSelection===undefined?{}:{pickupSelection})}:{};
  const baseCheckout:CheckoutChoice={...baseChoice,...(effectiveMethod==='delivery'&&thresholdPolicy&&thresholdPolicy.version>0&&!thresholdBlocked?
-  {deliveryThresholdReview:{version:thresholdPolicy.version,platformVersion:thresholdPolicy.platformVersion}}:{}),...(policies.revisions?{storePolicyRevisions:policies.revisions}:{}),...(payableTotal===null?{}:{expectedTotalMinor:payableTotal}),...(appliedCoupon?{couponCode:appliedCoupon.code}:autoDiscount.quote?{automaticDiscountReview:discountReview(autoDiscount.quote)}:{}),
+  {deliveryThresholdReview:{version:thresholdPolicy.version,platformVersion:thresholdPolicy.platformVersion}}:{}),...(policies.revisions?{storePolicyRevisions:policies.revisions}:{}),...(payableTotal===null?{}:{expectedTotalMinor:payableTotal}),...(appliedCoupon?.quantityFingerprint||autoDiscount.quote?.discount?.quantityFingerprint?{quantityDiscountFingerprint:appliedCoupon?.quantityFingerprint??autoDiscount.quote?.discount?.quantityFingerprint}:{}),...(appliedCoupon?{couponCode:appliedCoupon.code}:autoDiscount.quote?{automaticDiscountReview:discountReview(autoDiscount.quote)}:{}),
   ...(mixedRequired&&selectionScope&&cashSelection===selectionScope&&walletMinor!==null?{paymentMode:'mixed' as const,walletMinor}:
    cashRequired&&selectionScope&&cashSelection===selectionScope?{paymentMode:'cash' as const}:{})};
  const cashSelected=baseCheckout.paymentMode==='cash'||baseCheckout.paymentMode==='mixed';
@@ -321,9 +321,9 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
     <BasketComparison api={api} storeId={store.id} review={review} disabled={busy||locked}/>
     <BudgetPreview key={`${store.id}:${review.currency}`} api={api} storeId={store.id} review={review} disabled={busy||locked} onApply={onApplyBudget}/>
    </Row>:null}
-   {!appliedCoupon&&review.valid?<PublicDiscountNotice review={autoDiscount} currency={review.currency}/>:null}
+   {!appliedCoupon&&review.valid?<PublicDiscountNotice review={autoDiscount} currency={review.currency} itemNames={Object.fromEntries(review.items.map(i=>[i.itemId,i.expected.title]))}/>:null}
    {autoDiscount.quote?.discount&&!appliedCoupon?<Body color="muted">يمكن لرمز خاص تختاره أن يحل محل الخصم التلقائي.</Body>:null}
-   {api&&review.valid&&review.total!==null&&review.total>0&&review.currency?<CouponPreview api={api} session={session} storeId={store.id} subtotalMinor={review.total} currency={review.currency} disabled={busy||locked} onApplied={coupon=>setCouponState(coupon?{scope:couponScope,coupon}:null)}/>:null}
+   {api&&review.valid&&review.total!==null&&review.total>0&&review.currency?<CouponPreview api={api} session={session} storeId={store.id} subtotalMinor={review.total} currency={review.currency} items={review.items.map(i=>({itemId:i.itemId,quantity:i.quantity}))} itemNames={Object.fromEntries(review.items.map(i=>[i.itemId,i.expected.title]))} disabled={busy||locked} onApplied={coupon=>setCouponState(coupon?{scope:couponScope,coupon}:null)}/>:null}
    {!store.acceptingOrders?<Stack gap="xs">
     <Body role="alert" color="warning">المتجر لا يستقبل طلبات جديدة حاليًا.</Body>
     {store.pauseReason?<Body color="muted">{store.pauseReason}</Body>:null}

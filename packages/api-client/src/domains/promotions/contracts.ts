@@ -16,3 +16,5 @@ export type PublicCampaignPage=components['schemas']['PublicCampaignPage'];
 export type FeaturedMarketingCampaign=components['schemas']['FeaturedMarketingCampaign'];
 export type MarketingResults=components['schemas']['MarketingResults'];
 export type MarketingDays=MarketingResults['days'];
+
+export type QuantityOffer=components['schemas']['QuantityOffer'];

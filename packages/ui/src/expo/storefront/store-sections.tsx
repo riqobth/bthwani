@@ -20,12 +20,18 @@ export function StoreCampaignSurface({title,storeName,children}:{title:string;st
   {children}
  </Stack>;
 }
-export function StoreCampaignTerms({coupon}:{coupon:Pick<StoreCoupon,'code'|'discountType'|'discountValue'|'currency'|'minSubtotalMinor'|'firstOrderOnly'>}){
+export function StoreCampaignTerms({coupon,itemNames={}}:{coupon:Pick<StoreCoupon,'code'|'discountType'|'discountValue'|'currency'|'minSubtotalMinor'|'firstOrderOnly'|'quantityOffer'>;itemNames?:Record<number,string>}){
+ const names=(ids:number[])=>ids.map(id=>itemNames[id]??`صنف #${id}`).join('، ');
  return <Stack gap="xs">
   <Body>رمز الكوبون {coupon.code}</Body>
   {coupon.firstOrderOnly?<Body color="muted">لأول طلب من المتجر فقط · تتحقق الأهلية عند مراجعة السلة.</Body>:null}
-  <Body>{coupon.discountType==='percent_bps'?`خصم ${coupon.discountValue/100}٪`:
+  <Body>{coupon.discountType!=='fixed_minor'?`خصم ${coupon.discountValue/100}٪`:
    coupon.currency?`خصم ${formatMoney(coupon.discountValue,coupon.currency)}`:'قيمة الخصم غير متاحة'}</Body>
+  {coupon.quantityOffer?<>
+   <Body>شراء {coupon.quantityOffer.buyQuantity} وحدة مؤهلة يمنح خصمًا على {coupon.quantityOffer.rewardQuantity} وحدة مكافأة.</Body>
+   <Body color="muted">أصناف الشراء · {names(coupon.quantityOffer.qualifyingItemIds)}</Body>
+   <Body color="muted">أصناف المكافأة · {names(coupon.quantityOffer.rewardItemIds)}</Body>
+  </>:null}
   {coupon.minSubtotalMinor>0?<Body color="muted">الحد الأدنى للسلة {coupon.currency?
    formatMoney(coupon.minSubtotalMinor,coupon.currency):`${coupon.minSubtotalMinor} وحدة نقدية صغرى من عملة الطلب`}</Body>:null}
   <Body color="muted">يتحقق الخصم النهائي عند مراجعة السلة وفق شروط الكوبون.</Body>

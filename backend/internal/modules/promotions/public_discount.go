@@ -26,7 +26,7 @@ func (a Promotions) quoteStoreDiscount(w http.ResponseWriter, r *http.Request, i
 		httpapi.WriteError(w, 400)
 		return
 	}
-	fields, ok := httpapi.DecodeStrictObjectFieldsWithOptional(r.Body, 4096, []string{"subtotalMinor", "currency"}, nil)
+	fields, ok := httpapi.DecodeStrictObjectFieldsWithOptional(r.Body, 16384, []string{"subtotalMinor", "currency"}, []string{"items"})
 	if !ok {
 		httpapi.WriteError(w, 400)
 		return
@@ -39,7 +39,36 @@ func (a Promotions) quoteStoreDiscount(w http.ResponseWriter, r *http.Request, i
 	}
 	var raw []byte
 	var err error
-	if subject.Valid {
+	if items, ok := fields["items"]; ok {
+		rows, valid := items.([]any)
+		if !valid || len(rows) < 1 || len(rows) > 50 {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		seen := make(map[int64]bool, len(rows))
+		for _, row := range rows {
+			item, valid := row.(map[string]any)
+			if !valid || len(item) != 2 {
+				httpapi.WriteError(w, 400)
+				return
+			}
+			itemID, idOK := httpapi.ParseStrictInt64(item["itemId"], 1, 9007199254740991)
+			_, quantityOK := httpapi.ParseStrictInt64(item["quantity"], 1, 10000)
+			if !idOK || !quantityOK || seen[itemID] {
+				httpapi.WriteError(w, 400)
+				return
+			}
+			seen[itemID] = true
+		}
+		encoded, marshalErr := json.Marshal(items)
+		if marshalErr != nil {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		raw, err = a.queries.QuantityPublicQuote(r.Context(), queries.QuantityPublicQuoteParams{
+			Subject: subject, StoreID: id, Subtotal: subtotal, Currency: currency, Items: encoded,
+		})
+	} else if subject.Valid {
 		raw, err = a.queries.CustomerDiscountQuote(r.Context(), queries.CustomerDiscountQuoteParams{Subject: subject, StoreID: id, Subtotal: subtotal, Currency: currency})
 	} else {
 		raw, err = a.queries.PublicDiscountQuote(r.Context(), queries.PublicDiscountQuoteParams{StoreID: id, Subtotal: subtotal, Currency: currency})
@@ -54,6 +83,10 @@ func (a Promotions) quoteStoreDiscount(w http.ResponseWriter, r *http.Request, i
 	}
 	if string(raw) == "400" {
 		httpapi.WriteError(w, 400)
+		return
+	}
+	if string(raw) == "409" {
+		httpapi.WriteError(w, 409)
 		return
 	}
 	if string(raw) == "404" {
@@ -73,5 +106,5 @@ func (a Promotions) quoteStoreDiscount(w http.ResponseWriter, r *http.Request, i
 		httpapi.WriteError(w, 503)
 		return
 	}
-	httpapi.WriteJSON(w, 200, quote)
+	httpapi.WriteJSON(w, 200, json.RawMessage(raw))
 }

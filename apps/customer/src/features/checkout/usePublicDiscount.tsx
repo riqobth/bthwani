@@ -8,26 +8,31 @@ export function discountReview(quote:PublicDiscountQuote):AutomaticDiscountRevie
  return d?{campaignId:d.campaignId,code:d.code,discountMinor:d.discountMinor}:{discountMinor:0};
 }
 
-export function usePublicDiscount(api:ReturnType<typeof productClient>|undefined,storeId:number,subtotal:number|null,currency:string|undefined,enabled:boolean,owner?:string,revision=0,session?:Session){
+export function usePublicDiscount(api:ReturnType<typeof productClient>|undefined,storeId:number,subtotal:number|null,currency:string|undefined,enabled:boolean,owner?:string,revision=0,session?:Session,items?:{itemId:number;quantity:number}[]){
  const [attempt,setAttempt]=useState(0);
- const key=api&&enabled&&subtotal!==null&&currency?JSON.stringify([storeId,subtotal,currency,owner,revision,attempt]):null;
+ const itemKey=JSON.stringify(items??[]);
+ const key=api&&enabled&&subtotal!==null&&currency?JSON.stringify([storeId,subtotal,currency,owner,revision,attempt,itemKey]):null;
  const [state,setState]=useState<{key:string;quote?:PublicDiscountQuote;failed?:boolean}>();
  useEffect(()=>{
   if(!key||!api||subtotal===null||!currency)return;
   let active=true;
-  void api.publicStoreDiscountQuote(storeId,subtotal,currency,session).then(
+  void api.publicStoreDiscountQuote(storeId,subtotal,currency,session,JSON.parse(itemKey) as {itemId:number;quantity:number}[]).then(
    quote=>{if(active)setState({key,quote})},()=>{if(active)setState({key,failed:true})});
   return ()=>{active=false};
- },[api,storeId,subtotal,currency,key,session]);
+ },[api,storeId,subtotal,currency,key,session,itemKey]);
  const current=state?.key===key?state:undefined;
  return {quote:current?.quote,failed:!!current?.failed,ready:!key||!!current?.quote,retry:()=>{setState(undefined);setAttempt(n=>n+1)}};
 }
 
-export function PublicDiscountNotice({review,currency}:{review:ReturnType<typeof usePublicDiscount>;currency:string|undefined}){
+export function PublicDiscountNotice({review,currency,itemNames}:{review:ReturnType<typeof usePublicDiscount>;currency:string|undefined;itemNames?:Record<number,string>}){
  if(review.failed)return <Stack gap="xs"><Body role="alert" color="warning">تعذر التحقق من الخصم العام قبل التأكيد.</Body>
   <Button variant="secondary" onPress={review.retry}>إعادة التحقق من الخصم</Button></Stack>;
  if(!review.ready)return <Body role="status" color="muted">جارٍ التحقق من أفضل خصم متاح…</Body>;
  if(!review.quote?.discount||!currency)return null;
  const d=review.quote.discount;
- return <Body role="status">خصم {d.title} · {formatMoney(d.discountMinor,currency)}{d.firstOrderOnly?' · أول طلب من المتجر':''}</Body>;
+ return <Stack gap="xs"><Body role="status">خصم {d.title} · {formatMoney(d.discountMinor,currency)}{d.firstOrderOnly?' · أول طلب من المتجر':''}</Body>
+  {d.quantityAllocations?.filter(a=>a.rewardQuantity>0).map(a=><Body key={a.itemId} color="muted">
+   {itemNames?.[a.itemId]??`صنف ${a.itemId}`} · مكافأة {a.rewardQuantity} · {formatMoney(a.discountMinor,currency)}</Body>)}
+  {d.quantityFingerprint?<Body size="caption" color="muted">عند الإرجاع الجزئي تُحتسب وحدات المكافأة أولًا وفق الخصم المعتمد.</Body>:null}
+ </Stack>;
 }

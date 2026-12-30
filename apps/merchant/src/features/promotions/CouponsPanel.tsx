@@ -1,3 +1,4 @@
+import {QuantityOfferFields} from './QuantityOfferFields';
 import {couponLimitLabel,discountLabel} from './coupon-display';
 import {couponDateAfter,couponDateInstant,couponScheduleLabel,couponScheduleState} from './coupon-schedule';
 import {DraftCouponExperience} from './DraftCouponExperience';
@@ -77,7 +78,8 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
   const creationRequest=useRef<{fingerprint:string;id:string}|null>(null);
   const [code, setCode] = useState('');
   const [title, setTitle] = useState('');
-  const [discountType, setDiscountType] = useState<'percent_bps' | 'fixed_minor'>('percent_bps');
+  const [discountType, setDiscountType] = useState<'percent_bps' | 'fixed_minor' | 'buy_x_get_y'>('percent_bps');
+  const [quantityOffer,setQuantityOffer]=useState({buyQuantity:1,rewardQuantity:1,qualifyingItemIds:[] as number[],rewardItemIds:[] as number[]});
   const [valueInput, setValueInput] = useState('');
   const [currency, setCurrency] = useState('YER');
   const [minSubtotalInput, setMinSubtotalInput] = useState('0');
@@ -88,6 +90,8 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
 
   const resetForm = useCallback(() => {
     setFirstOrderOnly(false);
+    setDiscountType('percent_bps');
+    setQuantityOffer({buyQuantity:1,rewardQuantity:1,qualifyingItemIds:[],rewardItemIds:[]});
     setRecipientCode('');
     creationRequest.current=null;
     setCode('');
@@ -241,7 +245,7 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
     }
   }
 
-  const parsedValue = parseIntegerInput(valueInput, 1, discountType === 'percent_bps' ? 100 : Number.MAX_SAFE_INTEGER);
+  const parsedValue = parseIntegerInput(valueInput, 1, discountType !== 'fixed_minor' ? 100 : Number.MAX_SAFE_INTEGER);
   const parsedMin = parseIntegerInput(minSubtotalInput || '0', 0, Number.MAX_SAFE_INTEGER);
   const parsedMax = maxRedemptionsInput.trim()
       ? parseIntegerInput(maxRedemptionsInput, 1, 1000000)
@@ -267,6 +271,10 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
       setError(discountType === 'percent_bps' ? 'أدخل نسبة خصم من 1 إلى 100.' : 'أدخل قيمة خصم صحيحة.');
       return;
     }
+    if(discountType==='buy_x_get_y'&&(!quantityOffer.buyQuantity||!quantityOffer.rewardQuantity||
+      !quantityOffer.qualifyingItemIds.length||!quantityOffer.rewardItemIds.length)){
+      setError('حدد عدد الوحدات وأصناف الشراء والمكافأة.');return;
+    }
     if (parsedMin === null) {
       setError('الحد الأدنى للطلب غير صالح.');
       return;
@@ -290,7 +298,8 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
     }
     const input:CreateStoreCouponInput={
       code: normCode, title: normTitle, discountType,
-      discountValue: discountType === 'percent_bps' ? parsedValue * 100 : parsedValue,
+      discountValue: discountType !== 'fixed_minor' ? parsedValue * 100 : parsedValue,
+      ...(discountType==='buy_x_get_y'?{quantityOffer}:{}),
       currency: discountType === 'fixed_minor' ? normCurrency : null,
       minSubtotalMinor: parsedMin, maxRedemptions: parsedMax, active: true, startsAt, expiresAt, firstOrderOnly,
     };
@@ -299,7 +308,7 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
       setError('أدخل رمز المستفيد الكامل الذي شاركه العميل.');
       return;
     }
-    if (preview) { setDraftPreview(input); return; }
+    if (preview) { if(discountType!=='buy_x_get_y')setDraftPreview(input); return; }
     if(recipient){
       if(!supportsMerchantRequestId()){setError('تعذّر إنشاء معرّف آمن للطلب على هذا المتصفح.');return;}
       const fingerprint=JSON.stringify([storeId,input,recipient]);
@@ -381,6 +390,8 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
           >
             مبلغ ثابت
           </Button>
+          <Button compact selected={discountType==='buy_x_get_y'} variant={discountType==='buy_x_get_y'?'tonal':'secondary'}
+           disabled={blocked} onPress={()=>setDiscountType('buy_x_get_y')}>اشترِ واحصل على مكافأة</Button>
         </Row>
         <Field label="رمز الكوبون" placeholder="مثال: SAVE10" value={code} onChangeText={setCode} autoCapitalize="characters" maxLength={32} disabled={blocked} />
         <Field label="رمز المستفيد من العميل (اختياري)" value={recipientCode} onChangeText={setRecipientCode}
@@ -391,8 +402,8 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
           <Field
             flex={1}
             minWidth={140}
-            label={discountType === 'percent_bps' ? 'نسبة الخصم (%)' : 'قيمة الخصم (بالوحدة الصغرى)'}
-            placeholder={discountType === 'percent_bps' ? '10' : '500'}
+            label={discountType === 'fixed_minor' ? 'قيمة الخصم (بالوحدة الصغرى)' : 'نسبة خصم المكافأة (%)'}
+            placeholder={discountType === 'fixed_minor' ? '500' : '100'}
             keyboardType="numeric"
             value={valueInput}
             onChangeText={setValueInput}
@@ -402,11 +413,13 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
             <Field flex={1} minWidth={120} label="العملة" placeholder="YER" maxLength={3} value={currency} onChangeText={setCurrency} disabled={blocked} />
           ) : null}
         </Row>
+        {discountType==='buy_x_get_y'?<QuantityOfferFields client={client} session={session} storeId={storeId}
+         value={quantityOffer} onChange={setQuantityOffer} disabled={blocked}/>:null}
         <Row gap="sm" flexWrap="wrap">
           <Field flex={1} minWidth={140} label="الحد الأدنى للطلب" keyboardType="numeric" value={minSubtotalInput} onChangeText={setMinSubtotalInput} disabled={blocked} />
           <Field flex={1} minWidth={140} label="حد الاستخدام (اختياري)" placeholder="غير محدود" keyboardType="numeric" value={maxRedemptionsInput} onChangeText={setMaxRedemptionsInput} disabled={blocked} />
         </Row>
-        {parsedValue!==null&&(fixedCurrency||discountType==='percent_bps')&&(!maxRedemptionsInput.trim()||parsedMax!==null)?<Stack gap="xs">
+        {parsedValue!==null&&(fixedCurrency||discountType!=='fixed_minor')&&(!maxRedemptionsInput.trim()||parsedMax!==null)?<Stack gap="xs">
           <Body>يتحمل المتجر {fixedCurrency?formatMoney(parsedValue,fixedCurrency):parsedValue+'٪'} لكل استخدام مؤهل · {parsedMax==null?'الاستخدام غير محدود':`حتى ${parsedMax} استخدام`}</Body>
           <Body color="muted">{couponLimitLabel(parsedValue,fixedCurrency,parsedMax)}</Body>
           {parsedMin!==null&&parsedMin>0?<Body color="muted">الحد الأدنى {fixedCurrency?formatMoney(parsedMin,fixedCurrency):`${parsedMin} وحدة صغرى من عملة الطلب`}</Body>:null}
@@ -431,7 +444,8 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
             <Button compact variant="secondary" disabled={blocked||!!startDay&&!couponDateInstant(startDay)} onPress={()=>setEndDay(couponDateAfter(7,startDay||undefined)??'')}>التوقف بعد أسبوع</Button>
           </Row>
         </Stack>:null}
-        <Button variant="secondary" disabled={blocked} onPress={() => void handleCreate(true)}>معاينة أثر الكوبون</Button>
+        {discountType!=='buy_x_get_y'?<Button variant="secondary" disabled={blocked} onPress={() => void handleCreate(true)}>معاينة أثر الكوبون</Button>:
+         <Body color="muted">يُطبّق الخصم على أرخص وحدات المكافأة المؤهلة بعد احتساب وحدات الشراء. تُعرض النتيجة للعميل قبل التأكيد.</Body>}
         <Button variant="primary" disabled={blocked} onPress={() => void handleCreate()}>
           إنشاء الكوبون
         </Button>

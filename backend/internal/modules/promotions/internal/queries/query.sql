@@ -165,3 +165,19 @@ SELECT promotions.create_bound_store_coupon(sqlc.arg(subject)::uuid,sqlc.arg(tar
  sqlc.narg(max_redemptions)::integer,sqlc.arg(active)::boolean,sqlc.narg(starts_at)::timestamptz,
  sqlc.narg(expires_at)::timestamptz,sqlc.arg(first_order)::boolean,sqlc.arg(request_id)::uuid,
  sqlc.arg(code_digest)::bytea)::jsonb AS coupon;
+
+-- name: CreateQuantityStoreCoupon :one
+SELECT promotions.create_quantity_store_coupon(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(coupon_code)::text,sqlc.arg(coupon_title)::text,sqlc.arg(reward_bps)::bigint,
+ sqlc.arg(min_sub)::bigint,sqlc.narg(max_red)::integer,sqlc.arg(active)::boolean,
+ sqlc.narg(starts_at)::timestamptz,sqlc.narg(expires_at)::timestamptz,sqlc.arg(first_order)::boolean,
+ sqlc.arg(buy_qty)::integer,sqlc.arg(reward_qty)::integer,sqlc.arg(qualifying)::bigint[],
+ sqlc.arg(rewards)::bigint[],sqlc.narg(request_id)::uuid,sqlc.narg(code_digest)::bytea)::jsonb AS coupon;
+
+-- name: QuantityPublicQuote :one
+SELECT promotions.quantity_public_quote(sqlc.narg(subject)::uuid,sqlc.arg(store_id)::bigint,
+ sqlc.arg(subtotal)::bigint,sqlc.arg(currency)::text,sqlc.arg(items)::jsonb)::jsonb AS result;
+
+-- name: QuantityPrivateQuote :one
+SELECT promotions.quantity_private_quote(sqlc.narg(subject)::uuid,sqlc.arg(store_id)::bigint,
+ sqlc.arg(code)::text,sqlc.arg(subtotal)::bigint,sqlc.arg(currency)::text,sqlc.arg(items)::jsonb)::jsonb AS result;

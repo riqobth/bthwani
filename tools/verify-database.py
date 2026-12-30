@@ -989,6 +989,7 @@ def main():
             sql((ROOT / "backend/internal/modules/commerce/testdata/public_discount_checkout_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/first_order_discount_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/promotions/testdata/customer_bound_coupon_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/promotions/testdata/quantity_offer_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/measured_public_discount_verify.sql").read_text(), "refund_check")
             runpy.run_path(str(ROOT / "tools/verify-public-discount-races.py"))["verify"](sql, "refund_check")
             runpy.run_path(str(ROOT / "tools/verify-first-order-races.py"))["verify"](sql, "refund_check")

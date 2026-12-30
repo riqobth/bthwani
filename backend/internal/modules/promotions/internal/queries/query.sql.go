@@ -97,6 +97,60 @@ func (q *Queries) CreateCampaign(ctx context.Context, arg CreateCampaignParams) 
 	return result, err
 }
 
+const createQuantityStoreCoupon = `-- name: CreateQuantityStoreCoupon :one
+SELECT promotions.create_quantity_store_coupon($1::uuid,$2::bigint,
+ $3::text,$4::text,$5::bigint,
+ $6::bigint,$7::integer,$8::boolean,
+ $9::timestamptz,$10::timestamptz,$11::boolean,
+ $12::integer,$13::integer,$14::bigint[],
+ $15::bigint[],$16::uuid,$17::bytea)::jsonb AS coupon
+`
+
+type CreateQuantityStoreCouponParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	CouponCode  string
+	CouponTitle string
+	RewardBps   int64
+	MinSub      int64
+	MaxRed      pgtype.Int4
+	Active      bool
+	StartsAt    pgtype.Timestamptz
+	ExpiresAt   pgtype.Timestamptz
+	FirstOrder  bool
+	BuyQty      int32
+	RewardQty   int32
+	Qualifying  []int64
+	Rewards     []int64
+	RequestID   pgtype.UUID
+	CodeDigest  []byte
+}
+
+func (q *Queries) CreateQuantityStoreCoupon(ctx context.Context, arg CreateQuantityStoreCouponParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, createQuantityStoreCoupon,
+		arg.Subject,
+		arg.TargetStore,
+		arg.CouponCode,
+		arg.CouponTitle,
+		arg.RewardBps,
+		arg.MinSub,
+		arg.MaxRed,
+		arg.Active,
+		arg.StartsAt,
+		arg.ExpiresAt,
+		arg.FirstOrder,
+		arg.BuyQty,
+		arg.RewardQty,
+		arg.Qualifying,
+		arg.Rewards,
+		arg.RequestID,
+		arg.CodeDigest,
+	)
+	var coupon []byte
+	err := row.Scan(&coupon)
+	return coupon, err
+}
+
 const createStoreCoupon = `-- name: CreateStoreCoupon :one
 SELECT promotions.create_store_coupon_with_eligibility(
     $1::uuid,
@@ -407,6 +461,60 @@ SELECT promotions.public_store_campaigns($1::bigint)::jsonb AS result
 
 func (q *Queries) PublicStoreCampaigns(ctx context.Context, storeID int64) ([]byte, error) {
 	row := q.db.QueryRow(ctx, publicStoreCampaigns, storeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const quantityPrivateQuote = `-- name: QuantityPrivateQuote :one
+SELECT promotions.quantity_private_quote($1::uuid,$2::bigint,
+ $3::text,$4::bigint,$5::text,$6::jsonb)::jsonb AS result
+`
+
+type QuantityPrivateQuoteParams struct {
+	Subject  pgtype.UUID
+	StoreID  int64
+	Code     string
+	Subtotal int64
+	Currency string
+	Items    []byte
+}
+
+func (q *Queries) QuantityPrivateQuote(ctx context.Context, arg QuantityPrivateQuoteParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, quantityPrivateQuote,
+		arg.Subject,
+		arg.StoreID,
+		arg.Code,
+		arg.Subtotal,
+		arg.Currency,
+		arg.Items,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const quantityPublicQuote = `-- name: QuantityPublicQuote :one
+SELECT promotions.quantity_public_quote($1::uuid,$2::bigint,
+ $3::bigint,$4::text,$5::jsonb)::jsonb AS result
+`
+
+type QuantityPublicQuoteParams struct {
+	Subject  pgtype.UUID
+	StoreID  int64
+	Subtotal int64
+	Currency string
+	Items    []byte
+}
+
+func (q *Queries) QuantityPublicQuote(ctx context.Context, arg QuantityPublicQuoteParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, quantityPublicQuote,
+		arg.Subject,
+		arg.StoreID,
+		arg.Subtotal,
+		arg.Currency,
+		arg.Items,
+	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

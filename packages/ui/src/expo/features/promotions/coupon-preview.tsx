@@ -19,6 +19,8 @@ const reasonMessages: Record<string, string> = {
   campaign_unavailable: 'الحملة المرتبطة بهذا الرمز غير متاحة حاليًا.',
   campaign_budget_exhausted: 'بلغت الحملة حد ميزانيتها لهذا الطلب.',
   store_unavailable: 'المتجر غير متاح حاليًا للتحقق من الكوبون.',
+  quantity_not_met:'لم تتحقق كميات الشراء والمكافأة المطلوبة.',
+  item_context_required:'أضف الأصناف المطلوبة إلى السلة للتحقق.',
   invalid_subtotal: 'تعذّر التحقق من قيمة السلة.',
 };
 
@@ -27,6 +29,8 @@ export type AppliedCouponPreview = {
   title: string;
   discountMinor: number;
   finalSubtotalMinor: number;
+  quantityFingerprint?:string;
+  quantityAllocations?:CouponValidationResult['quantityAllocations'];
 };
 
 type Props = {
@@ -37,15 +41,18 @@ type Props = {
   disabled?: boolean;
   initialCode?: string;
   simulation?: boolean;
+  items?:{itemId:number;quantity:number}[];
+  itemNames?:Record<number,string>;
   session?:Session;
   onApplied?: (coupon: AppliedCouponPreview | null) => void;
 };
 
-export function CouponPreview({ api, storeId, subtotalMinor, currency, disabled = false, session, onApplied, initialCode = '', simulation = false }: Props) {
+export function CouponPreview({ api, storeId, subtotalMinor, currency, disabled = false, session, onApplied, items, itemNames, initialCode = '', simulation = false }: Props) {
   const [code, setCode] = useState(initialCode);
   const generation = useRef(0);
   useEffect(() => () => { generation.current++; }, []);
-  const scope = useMemo(() => ({ api, storeId, subtotalMinor, currency, session }), [api, storeId, subtotalMinor, currency, session]);
+  const itemKey=JSON.stringify(items??[]);
+  const scope = useMemo(() => ({ api, storeId, subtotalMinor, currency, session, itemKey }), [api, storeId, subtotalMinor, currency, session, itemKey]);
   const [preview, setPreview] = useState<(
     | { status: 'checking' }
     | { status: 'ready'; result: CouponValidationResult }
@@ -66,6 +73,7 @@ export function CouponPreview({ api, storeId, subtotalMinor, currency, disabled 
         code: trimmed,
         subtotalMinor,
         currency,
+        ...(items?.length?{items}:{}),
       },session);
       if (request !== generation.current) return;
       setPreview(previous => previous === pending ? { status: 'ready', scope, result } : previous);
@@ -75,6 +83,7 @@ export function CouponPreview({ api, storeId, subtotalMinor, currency, disabled 
           title: result.title ?? result.code,
           discountMinor: result.discountMinor,
           finalSubtotalMinor: result.finalSubtotalMinor,
+          quantityFingerprint:result.quantityFingerprint,quantityAllocations:result.quantityAllocations,
         });
       } else {
         onApplied?.(null);
@@ -122,6 +131,9 @@ export function CouponPreview({ api, storeId, subtotalMinor, currency, disabled 
             <Body emphasis="strong" color="success">
               {`كوبون صالح: ${result.title ?? result.code ?? ''}`}
             </Body>
+            {result.quantityAllocations?.filter(a=>a.rewardQuantity>0).map(a=><Body key={a.itemId} color="muted">
+             {itemNames?.[a.itemId]??`صنف ${a.itemId}`} · مكافأة {a.rewardQuantity} · {formatMoney(a.discountMinor,currency)}</Body>)}
+            {result.quantityFingerprint?<Body size="caption" color="muted">عند الإرجاع الجزئي تُحتسب وحدات المكافأة أولًا وفق الخصم المعتمد.</Body>:null}
             {result.firstOrderOnly?<Body color="muted">لأول طلب من المتجر فقط.</Body>:null}
             {result.customerBound?<Body color="muted">هذه القسيمة مخصصة لحسابك.</Body>:null}
             <Body color="success">

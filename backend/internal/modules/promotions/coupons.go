@@ -77,11 +77,12 @@ func (a Promotions) CreateStoreCoupon(w http.ResponseWriter, r *http.Request, id
 		return
 	}
 	if body.DiscountType != httpapi.CreateStoreCouponInputDiscountTypeFixedMinor &&
-		body.DiscountType != httpapi.CreateStoreCouponInputDiscountTypePercentBps {
+		body.DiscountType != httpapi.CreateStoreCouponInputDiscountTypePercentBps && body.DiscountType != httpapi.CreateStoreCouponInputDiscountTypeBuyXGetY {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	if body.DiscountType == httpapi.CreateStoreCouponInputDiscountTypePercentBps && body.DiscountValue > 10000 {
+	if (body.DiscountType != httpapi.CreateStoreCouponInputDiscountTypeFixedMinor && body.DiscountValue > 10000) ||
+		(body.DiscountType == httpapi.CreateStoreCouponInputDiscountTypeBuyXGetY) != (body.QuantityOffer != nil) {
 		httpapi.WriteError(w, 400)
 		return
 	}
@@ -125,6 +126,8 @@ func (a Promotions) CreateStoreCoupon(w http.ResponseWriter, r *http.Request, id
 	}
 	var raw []byte
 	var err error
+	var requestID pgtype.UUID
+	var digest []byte
 	if body.RecipientCode != nil || body.RequestId != nil {
 		if body.RecipientCode == nil || body.RequestId == nil || *body.RequestId == [16]byte{} ||
 			len(*body.RecipientCode) != 64 || strings.ToLower(*body.RecipientCode) != *body.RecipientCode {
@@ -135,13 +138,25 @@ func (a Promotions) CreateStoreCoupon(w http.ResponseWriter, r *http.Request, id
 			httpapi.WriteError(w, 400)
 			return
 		}
-		digest := sha256.Sum256([]byte(*body.RecipientCode))
+		hash := sha256.Sum256([]byte(*body.RecipientCode))
+		digest = hash[:]
+		requestID = pgtype.UUID{Bytes: *body.RequestId, Valid: true}
+	}
+	if q := body.QuantityOffer; q != nil {
+		raw, err = a.queries.CreateQuantityStoreCoupon(r.Context(), queries.CreateQuantityStoreCouponParams{
+			Subject: params.Subject, TargetStore: id, CouponCode: code, CouponTitle: title,
+			RewardBps: body.DiscountValue, MinSub: params.MinSubtotalMinor, MaxRed: maxRed,
+			Active: body.Active, StartsAt: startsAt, ExpiresAt: expiresAt, FirstOrder: params.FirstOrder,
+			BuyQty: q.BuyQuantity, RewardQty: q.RewardQuantity, Qualifying: q.QualifyingItemIds,
+			Rewards: q.RewardItemIds, RequestID: requestID, CodeDigest: digest,
+		})
+	} else if requestID.Valid {
 		raw, err = a.queries.CreateBoundStoreCoupon(r.Context(), queries.CreateBoundStoreCouponParams{
 			Subject: params.Subject, TargetStore: id, CouponCode: code, CouponTitle: title,
 			DiscountType: params.DiscountType, DiscountValue: params.DiscountValue, Currency: currency,
 			MinSubtotalMinor: params.MinSubtotalMinor, MaxRedemptions: maxRed, Active: body.Active,
 			StartsAt: startsAt, ExpiresAt: expiresAt, FirstOrder: params.FirstOrder,
-			RequestID: pgtype.UUID{Bytes: *body.RequestId, Valid: true}, CodeDigest: digest[:],
+			RequestID: requestID, CodeDigest: digest,
 		})
 	} else {
 		raw, err = a.queries.CreateStoreCoupon(r.Context(), params)
@@ -172,6 +187,10 @@ func (a Promotions) CreateStoreCoupon(w http.ResponseWriter, r *http.Request, id
 	var created httpapi.StoreCoupon
 	if json.Unmarshal(raw, &created) != nil {
 		httpapi.WriteError(w, 503)
+		return
+	}
+	if string(created.DiscountType) != string(body.DiscountType) {
+		httpapi.WriteError(w, 409)
 		return
 	}
 	httpapi.WriteJSON(w, 201, created)
@@ -314,7 +333,17 @@ func (a Promotions) validateStoreCoupon(w http.ResponseWriter, r *http.Request, 
 	}
 	var raw []byte
 	var err error
-	if subject.Valid {
+	if body.Items != nil {
+		items, marshalErr := json.Marshal(*body.Items)
+		if marshalErr != nil {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		raw, err = a.queries.QuantityPrivateQuote(r.Context(), queries.QuantityPrivateQuoteParams{
+			Subject: subject, StoreID: id, Code: strings.TrimSpace(body.Code), Subtotal: body.SubtotalMinor,
+			Currency: strings.ToUpper(strings.TrimSpace(body.Currency)), Items: items,
+		})
+	} else if subject.Valid {
 		raw, err = a.queries.CustomerCouponValidation(r.Context(), queries.CustomerCouponValidationParams{
 			Subject: subject, StoreID: id, Code: strings.TrimSpace(body.Code), Subtotal: body.SubtotalMinor, Currency: strings.ToUpper(strings.TrimSpace(body.Currency)),
 		})
@@ -325,6 +354,10 @@ func (a Promotions) validateStoreCoupon(w http.ResponseWriter, r *http.Request, 
 	}
 	if err != nil {
 		httpapi.WriteError(w, 503)
+		return
+	}
+	if string(raw) == "409" {
+		httpapi.WriteError(w, 409)
 		return
 	}
 	if string(raw) == "401" {

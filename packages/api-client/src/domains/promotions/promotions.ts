@@ -1,3 +1,4 @@
+import {validQuantityOffer,validQuantityAllocations} from './quantity-validation';
 import type { ClientContext } from "../../client-context";
 import type {CouponValidationResult,CreateStoreCouponInput,OperatorStoreCoupon,SetStoreCouponStateInput,SetStoreCouponScheduleInput,StoreCoupon,ValidateStoreCouponInput} from './contracts';
 import type {Session} from '../identity/contracts';
@@ -13,9 +14,11 @@ function validCouponBase(value: unknown): value is StoreCoupon {
   if (!storeId(value.id) || !storeId(value.storeId) || !storeId(value.revision)) return false;
   if (typeof value.code !== "string" || value.code.length < 3 || value.code.length > 32) return false;
   if (typeof value.title !== "string" || value.title.length < 1 || value.title.length > 80) return false;
-  if (value.discountType !== "fixed_minor" && value.discountType !== "percent_bps") return false;
+  if (value.discountType !== "fixed_minor" && value.discountType !== "percent_bps" && value.discountType !== "buy_x_get_y") return false;
   if (typeof value.discountValue !== "number" || !Number.isSafeInteger(value.discountValue) || value.discountValue <= 0) return false;
-  if (value.discountType === "percent_bps" && value.discountValue > 10000) return false;
+  if (value.discountType !== "fixed_minor" && value.discountValue > 10000) return false;
+  if (value.discountType === "buy_x_get_y" && !validQuantityOffer(value.quantityOffer)) return false;
+  if (value.discountType !== "buy_x_get_y" && value.quantityOffer !== undefined) return false;
   if (value.discountType === "fixed_minor" && (typeof value.currency !== "string" || !/^[A-Z]{3}$/.test(value.currency))) return false;
   if (typeof value.minSubtotalMinor !== "number" || !Number.isSafeInteger(value.minSubtotalMinor) || value.minSubtotalMinor < 0) return false;
   if (typeof value.redeemedCount !== "number" || !Number.isSafeInteger(value.redeemedCount) || value.redeemedCount < 0) return false;
@@ -52,6 +55,11 @@ function parseValidation(value: unknown): CouponValidationResult {
   }
   if (typeof value.finalSubtotalMinor !== "number" || !Number.isSafeInteger(value.finalSubtotalMinor) || value.finalSubtotalMinor < 0) {
     throw new ServiceError(503);
+  }
+  if(value.quantityFingerprint!==undefined||value.quantityAllocations!==undefined||value.quantityOffer!==undefined){
+    if(typeof value.quantityFingerprint!=='string'||!/^[a-f0-9]{64}$/.test(value.quantityFingerprint)||
+      !validQuantityOffer(value.quantityOffer)||!validQuantityAllocations(value.quantityAllocations)||
+      value.quantityAllocations.reduce((sum,a)=>sum+BigInt(a.discountMinor),0n)!==BigInt(value.discountMinor))throw new ServiceError(503);
   }
   return value as unknown as CouponValidationResult;
 }

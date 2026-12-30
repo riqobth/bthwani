@@ -1,3 +1,4 @@
+import {validQuantityOffer} from './quantity-validation';
 import type {ClientContext} from '../../client-context';
 import type {Session} from '../identity/contracts';
 import type {PublicCampaignDetail,PublicCampaignPage,StoreMarketingCampaign,OperatorMarketingCampaign,FeaturedMarketingCampaign,MarketingResults,MarketingDays,CreateMarketingCampaignInput,SetMarketingCampaignStateInput} from './contracts';
@@ -31,12 +32,13 @@ function featured(v:unknown):FeaturedMarketingCampaign {
 function publicDetail(v:unknown):PublicCampaignDetail {
  if(!record(v)||!storeId(v.id)||!storeId(v.storeId)||typeof v.storeName!=='string'||!v.storeName.length||
   typeof v.title!=='string'||!v.title.length||typeof v.code!=='string'||!/^[A-Z0-9_-]{3,32}$/.test(v.code)||
-  (v.discountType!=='fixed_minor'&&v.discountType!=='percent_bps')||!storeId(v.discountValue)||
+  (v.discountType!=='fixed_minor'&&v.discountType!=='percent_bps'&&v.discountType!=='buy_x_get_y')||!storeId(v.discountValue)||
   (v.discountType==='fixed_minor'?(typeof v.currency!=='string'||!/^[A-Z]{3}$/.test(v.currency)):
    (v.currency!==null||v.discountValue>10000))||
   typeof v.minSubtotalMinor!=='number'||!Number.isSafeInteger(v.minSubtotalMinor)||v.minSubtotalMinor<0||
   !validTime(v.startsAt)||!validTime(v.endsAt)||Date.parse(String(v.endsAt))<=Date.parse(String(v.startsAt))||
-  typeof v.firstOrderOnly!=='boolean'||Object.keys(v).length!==12)throw new ServiceError(503);
+  typeof v.firstOrderOnly!=='boolean'||Object.keys(v).length!==(v.discountType==='buy_x_get_y'?13:12)||
+  (v.discountType==='buy_x_get_y'&&!validQuantityOffer(v.quantityOffer)))throw new ServiceError(503);
  return v as PublicCampaignDetail;
 }
 const amount=(n:unknown):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0;
