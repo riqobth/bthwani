@@ -1,12 +1,15 @@
 import {OrderNotifications} from '@bthwani/ui/order-conversation';
 import {InquiryNotifications} from '@bthwani/ui/store-inquiry';
 import {CustomerStoreOfferNotifications} from './CustomerStoreOfferNotifications';
-import {useEffect,useState} from 'react';
+import {useCallback,useEffect,useState} from 'react';
 import {router} from 'expo-router';
 import {AppState} from 'react-native';
 import {Body,Button,SectionTitle,Stack} from '@bthwani/ui/components';
 import {formatMoney,type OfferAlert,type OfferPriceAlert,type ProductClient,type Session} from '@bthwani/api-client';
 import {CustomerNotificationPreferences} from './CustomerNotificationPreferences';
+import {SupportNotifications} from '../support/SupportNotifications';
+
+const notificationNavigationRevision=()=>0;
 
 type Entry={kind:'availability';alert:OfferAlert}|{kind:'price';alert:OfferPriceAlert};
 function key(entry:Entry){return `${entry.kind}:${entry.alert.itemId}`}
@@ -30,6 +33,8 @@ export function CustomerNotifications({client,session,scope,onOrder}:{client:Pro
  const [failed,setFailed]=useState(false);
  const [writeFailed,setWriteFailed]=useState(false);
  const [pending,setPending]=useState<string|null>(null);
+ const [supportDenied,setSupportDenied]=useState(false);
+ const denySupport=useCallback(()=>setSupportDenied(true),[]);
  const items=snapshot?.scope===scope?snapshot.items:null;
  // biome-ignore lint/correctness/useExhaustiveDependencies: Polling and retry explicitly reload the inbox.
  useEffect(()=>{
@@ -78,6 +83,12 @@ export function CustomerNotifications({client,session,scope,onOrder}:{client:Pro
   <InquiryNotifications client={client} session={session} onOpen={storeId=>router.push({
    pathname:'/store/[id]',params:{id:String(storeId),inquiry:'1',from:'notifications'}
   })}/>
+  <SectionTitle>إشعارات الدعم</SectionTitle>
+  {supportDenied?<><Body role="alert">لم يعد الوصول إلى إشعارات الدعم متاحًا.</Body>
+   <Button variant="secondary" onPress={()=>setSupportDenied(false)}>إعادة التحقق من الوصول</Button></>:
+   <SupportNotifications client={client} session={session} refresh={0} parentBusy={false}
+    navigationRevision={notificationNavigationRevision} onScopeDenied={denySupport}
+    onOpen={id=>{router.push({pathname:'/',params:{support:'1',supportCase:String(id),from:'notifications'}});return true}}/>}
   <CustomerStoreOfferNotifications client={client} session={session}/>
   <SectionTitle>تنبيهات المنتجات</SectionTitle>
   <Body color="muted">تابع عودة المنتجات للتوفر أو انخفاض أسعارها من تفاصيل العرض.</Body>
@@ -93,7 +104,7 @@ export function CustomerNotifications({client,session,scope,onOrder}:{client:Pro
    <Button variant="ghost" disabled={pending!==null} onPress={()=>void cancel(item)}>{item.kind==='price'?'إزالة تنبيه السعر':'إزالة تنبيه التوفر'}</Button>
   </Stack>)}
   <Button variant="secondary" disabled={pending!==null} onPress={refresh}>تحديث التنبيهات</Button>
-  <Button variant="ghost" onPress={()=>router.push({pathname:'/',params:{support:'1',from:'more'}})}>إشعارات الدعم</Button>
+  <Button variant="ghost" onPress={()=>router.push({pathname:'/',params:{support:'1',from:'notifications'}})}>كل حالات الدعم</Button>
   <CustomerNotificationPreferences client={client} session={session}/>
  </Stack>;
 }

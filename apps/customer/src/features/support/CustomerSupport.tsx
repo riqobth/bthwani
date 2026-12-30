@@ -24,26 +24,26 @@ function save<T>(owners:Map<string,Map<string,T>>,session:string,key:string,valu
  if(!entries){entries=new Map();owners.set(session,entries)}
  if(value===null)entries.delete(key);else entries.set(key,value);
 }
-type Props={client:Client;session:Session;personId:number;orderId?:number;rideId?:number;warrantyItemId?:number;productOffer?:{storeId:number;offerId:number}};
+type Props={client:Client;session:Session;personId:number;orderId?:number;rideId?:number;initialCaseId?:number;warrantyItemId?:number;productOffer?:{storeId:number;offerId:number}};
 const PRODUCT_REPORT_SUBJECT='بلاغ عن بيانات المنتج';
 export function CustomerSupport(props:Props){
  const {client,session,orderId,rideId,warrantyItemId,productOffer}=props;
  const scope=client.context(session);
  if(!scope)return <Banner tone="warning" role="alert">تعذّر التحقق من الحساب.</Banner>;
  const owner=`${scope}:${props.personId}`;
- return <ScopedCustomerSupport key={`${owner}:${orderId??'none'}:${rideId??'none'}:${warrantyItemId??'none'}:${productOffer?.offerId??'none'}`} {...props} owner={owner} scope={scope}/>;
+ return <ScopedCustomerSupport key={`${owner}:${orderId??'none'}:${rideId??'none'}:${props.initialCaseId??'none'}:${warrantyItemId??'none'}:${productOffer?.offerId??'none'}`} {...props} owner={owner} scope={scope}/>;
 }
-function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,rideId,warrantyItemId,productOffer}:Props&{owner:string;scope:string}){
+function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,rideId,initialCaseId,warrantyItemId,productOffer}:Props&{owner:string;scope:string}){
  const formatDate=useProductDateTime();
  // The browser session object can outlive a cookie identity switch. Bind all
  // retained state to the person returned by the current account read as well.
  const offerId=productOffer?.offerId,storeId=productOffer?.storeId;
- const viewKey=String(orderId??'none')+':'+String(rideId??'none')+':'+String(warrantyItemId??'none')+':'+String(storeId??'none')+':'+String(offerId??'none');
+ const viewKey=String(orderId??'none')+':'+String(rideId??'none')+':'+String(warrantyItemId??'none')+':'+String(storeId??'none')+':'+String(offerId??'none')+':'+String(initialCaseId??'none');
  const savedView=views.get(owner)?.get(viewKey);
- const [selected,setSelected]=useState<number|undefined>(savedView?.selected);
+ const [selected,setSelected]=useState<number|undefined>(initialCaseId??savedView?.selected);
  const [lookup,setLookup]=useState('');
  const [query,setQuery]=useState('');
- const [creating,setCreating]=useState(savedView?.creating??(warrantyItemId!==undefined||offerId!==undefined||rideId!==undefined));
+ const [creating,setCreating]=useState(initialCaseId!==undefined?false:savedView?.creating??(warrantyItemId!==undefined||offerId!==undefined||rideId!==undefined));
  const [createWarranty,setCreateWarranty]=useState(savedView?.createWarranty??(warrantyItemId!==undefined));
  const autoCreate=useRef(!!orderId&&warrantyItemId===undefined&&!savedView);
  const [list,setList]=useState<SupportCaseList>();
