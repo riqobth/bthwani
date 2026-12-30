@@ -26,13 +26,25 @@ async function login(browser,role){
   assert.equal(areas.status(),200);
   const [area]=await areas.json();
   assert.ok(area?.serviceAreaId,'Prepare the local fare demo first');
-  const created=await customer.context.request.post(customer.origin+'/mobility/rides',{
-   headers:{Origin:customer.origin},data:{requestId:randomUUID(),pickupAreaId:area.serviceAreaId,
+  const stop=process.env.BTHWANI_STOP==='1'?{areaId:area.serviceAreaId,address:'وقفة اختبار الراكب',
+   accessNote:'البوابة الثانية',latitude:15.005,longitude:44.02}:undefined;
+  const request={requestId:randomUUID(),pickupAreaId:area.serviceAreaId,
     pickupAddress:'نقطة اختبار رحلة الراكب',pickupLatitude:15,pickupLongitude:44,
     dropoffAreaId:area.serviceAreaId,dropoffAddress:'وجهة اختبار رحلة الراكب',
-    dropoffLatitude:15.01,dropoffLongitude:44.01,vehicleClass:'economy'}});
+    dropoffLatitude:15.01,dropoffLongitude:44.01,vehicleClass:'economy',intermediateStop:stop};
+  const created=await customer.context.request.post(customer.origin+'/mobility/rides',{
+   headers:{Origin:customer.origin},data:request});
   assert.equal(created.status(),201);
   const id=String((await created.json()).id);
+  if(stop){
+   stage='Stop request recovery';
+   const replay=await customer.context.request.post(customer.origin+'/mobility/rides',{headers:{Origin:customer.origin},data:request});
+   assert.ok(replay.ok());
+   assert.equal(String((await replay.json()).id),id);
+   const conflict=await customer.context.request.post(customer.origin+'/mobility/rides',{
+    headers:{Origin:customer.origin},data:{...request,intermediateStop:{...stop,address:'وقفة مختلفة'}}});
+   assert.equal(conflict.status(),409);
+  }
   await customer.page.goto(customer.origin+'/?rides=1');
   const row=customer.page.getByTestId('customer-ride-'+id);
   await row.waitFor({timeout:60000});
@@ -62,6 +74,7 @@ async function login(browser,role){
   await captain.page.getByRole('button',{name:'الرحلات',exact:true}).click({timeout:60000});
   const offer=captain.page.getByTestId('captain-ride-'+id);
   await offer.getByRole('button',{name:'إرسال عرض الأجرة'}).click({timeout:60000});
+  if(stop)assert.equal(await offer.getByText(stop.address,{exact:false}).count(),0,'Unassigned Captain must not see the stop');
   await offer.getByText('ينتهي',{exact:false}).waitFor({timeout:30000});
   await row.getByText('الأجرة التقديرية',{exact:true}).waitFor({timeout:30000});
   stage='Customer basis';
@@ -81,8 +94,37 @@ async function login(browser,role){
   assert.equal(agreement.status,'assigned');
   assert.equal(agreement.fareApproved,true);
   assert.ok(agreement.fareMinor>0);
+  if(stop)assert.deepEqual(agreement.intermediateStop,stop);
   await row.getByText('تم قبول الرحلة',{exact:true}).waitFor({timeout:30000});
   const displayedFare=(await row.getByText(/^الأجرة:/).textContent()).replace('الأجرة:','').trim();
+  if(stop){
+   stage='Assigned stop and consent';
+   await row.getByText('وقفة وسيطة: '+stop.address).waitFor();
+   await offer.getByText('وقفة وسيطة: '+stop.address).waitFor({timeout:30000});
+   await row.getByRole('button',{name:'مساعدة السلامة للرحلة'}).waitFor();
+   const share=row.getByTestId('tracking-share');
+   await share.getByRole('button',{name:'مراجعة المشاركة'}).click();
+   await share.getByText('الوقفة الوسيطة · '+stop.address).waitFor();
+   let token;
+   await customer.page.route(`**/me/passenger-ride-tracking/${id}`,async route=>{
+    if(route.request().method()==='PUT')token=route.request().postDataJSON().token;
+    return route.continue();
+   });
+   await share.getByRole('button',{name:'الموافقة وإنشاء الرابط'}).click();
+   await share.getByRole('button',{name:'مشاركة الرابط'}).waitFor({timeout:30000});
+   assert.ok(token);
+   const visitor=await browser.newContext({locale:'ar'});
+   try{
+    const publicPage=await visitor.newPage();
+    await publicPage.goto(customer.origin+'/?rideTracking=1#'+token);
+    await publicPage.getByText('الوقفة الوسيطة · '+stop.address).waitFor({timeout:30000});
+    await share.getByRole('button',{name:'إلغاء الرابط'}).click();
+    await share.getByText('أُلغي رابط المشاركة.').waitFor();
+    await publicPage.getByRole('button',{name:'تحديث الحالة'}).click();
+    await publicPage.getByText('الرابط غير صالح أو انتهت صلاحيته أو أُلغي.',{exact:false}).waitFor();
+   }finally{await visitor.close()}
+   await customer.page.unrouteAll({behavior:'wait'});
+  }
 
   for(const [action,label,status] of [
    ['arrive','وصلت لنقطة الانطلاق','arrived'],
@@ -100,6 +142,7 @@ async function login(browser,role){
    assert.equal(ride.fareCurrency,agreement.fareCurrency);
    assert.equal(ride.pickupAddress,agreement.pickupAddress);
    assert.equal(ride.dropoffAddress,agreement.dropoffAddress);
+   if(stop)assert.deepEqual(ride.intermediateStop,stop);
   }
   stage='Customer receipt';
   await row.getByText('إيصال الرحلة',{exact:true}).waitFor({timeout:45000});
@@ -141,11 +184,13 @@ async function login(browser,role){
   const operatorRow=operator.page.locator('tr').filter({has:operator.page.getByText('#'+id,{exact:true})});
   await operatorRow.getByText('مكتملة',{exact:true}).waitFor({timeout:30000});
   await operatorRow.getByText(displayedFare,{exact:true}).waitFor();
+  if(stop)await operatorRow.getByText('الوقفة الوسيطة: '+stop.address).waitFor();
   assert.equal(await operator.page.locator('html').getAttribute('dir'),'rtl');
   await operator.page.addScriptTag({path:axe});
   const operatorViolations=await operator.page.evaluate(async()=>(await window.axe.run(document,{
    runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>v.id));
   assert.deepEqual(operatorViolations,[]);
   console.log('PASS passenger offer, arrival, start, completion, receipt, optional tip recovery and Operator readback, RTL/axe');
+  if(stop)console.log('PASS intermediate stop replay, privacy, assigned route readback, tracking consent and revocation');
  }finally{await browser.close()}
 })().catch(error=>{console.error('Passenger journey browser verification failed at '+stage+': '+error.name+' '+String(error.message).split('\n')[0]);process.exitCode=1});
