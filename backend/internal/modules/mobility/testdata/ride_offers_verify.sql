@@ -5,7 +5,7 @@ DECLARE
  customer uuid:='00000000-0000-4000-8000-000000920001';
  captain uuid:='00000000-0000-4000-8000-000000920002';
  other uuid:='00000000-0000-4000-8000-000000920003';
- ride jsonb; offer jsonb; second jsonb; result jsonb; rid bigint; rev bigint;
+ ride jsonb; offer jsonb; second jsonb; result jsonb; page jsonb; estimate jsonb; rid bigint; rev bigint;
 BEGIN
  PERFORM set_config('session_replication_role','replica',true);
  INSERT INTO identity.people(id) OVERRIDING SYSTEM VALUE VALUES(920001),(920002),(920003);
@@ -29,6 +29,15 @@ BEGIN
   mobility.submit_ride_offer(captain,rid,rev,31000,NULL,NULL,NULL)<>'409'::jsonb THEN
   RAISE EXCEPTION 'Offer replay failed: %, %',offer,second; END IF;
  IF mobility.customer_ride_offers(other,rid) IS NOT NULL THEN RAISE EXCEPTION 'Foreign offers exposed'; END IF;
+ page:=mobility.customer_ride_offers_with_basis(customer,rid);
+ IF mobility.customer_ride_offers_with_basis(other,rid) IS NOT NULL OR
+  page->'offers'->0->'offer' IS DISTINCT FROM offer OR
+  page->'offers'->0->>'minimumFareMinor' IS DISTINCT FROM '80000' OR
+  page->'offers'->0 ? 'estimate' THEN RAISE EXCEPTION 'Missing-pin basis or authorization failed'; END IF;
+ -- A pre-migration offer has no recorded basis. It cannot be selected.
+ UPDATE mobility.ride_fare_offers SET basis_minimum_minor=NULL WHERE id=(second->>'id')::bigint;
+ IF mobility.select_ride_offer(customer,rid,rev,(second->>'id')::bigint)<>'409'::jsonb THEN
+  RAISE EXCEPTION 'An offer without a recorded basis was selected'; END IF;
  result:=mobility.select_ride_offer(customer,rid,rev,(offer->>'id')::bigint);
  IF result->>'status'<>'assigned' OR (result->>'fareMinor')::bigint<>30000 OR
   (result->>'captainPersonId')::bigint<>920002 THEN RAISE EXCEPTION 'Selection failed: %',result; END IF;
@@ -42,6 +51,18 @@ BEGIN
  offer:=mobility.submit_ride_offer(captain,rid,rev,30000,NULL,NULL,NULL);
  IF offer->>'selected'<>'true' OR (SELECT status FROM mobility.rides WHERE id=rid)<>'assigned' THEN
   RAISE EXCEPTION 'Opt-in auto selection failed: %',offer; END IF;
+ ride:=mobility.request_ride(customer,920011,'A',920011,'B','economy',
+  '00000000-0000-4000-8000-000000920014',NULL,15,44,NULL,15.01,44.01);
+ rid:=(ride->>'id')::bigint; rev:=(ride->>'revision')::bigint;
+ offer:=mobility.submit_ride_offer(captain,rid,rev,30000,NULL,NULL,NULL);
+ estimate:=mobility.estimate_ride_fare(15,44,15.01,44.01,'economy');
+ page:=mobility.customer_ride_offers_with_basis(customer,rid);
+ IF page->'offers'->0->'estimate' IS DISTINCT FROM estimate OR
+  page->'offers'->0->'offer' IS DISTINCT FROM offer OR
+  page->'offers'->0 ? 'minimumFareMinor' OR
+  mobility.submit_ride_offer(captain,rid,rev,30000,NULL,NULL,NULL) IS DISTINCT FROM offer OR
+  mobility.customer_ride_offers_with_basis(customer,rid)->'offers'->0->'estimate' IS DISTINCT FROM estimate THEN
+  RAISE EXCEPTION 'Route basis or replay failed'; END IF;
  ride:=mobility.request_ride(customer,920011,'A',920011,'B','economy','00000000-0000-4000-8000-000000920013',NULL,NULL,NULL,NULL,NULL,NULL);
  rid:=(ride->>'id')::bigint; rev:=(ride->>'revision')::bigint;
  result:=mobility.set_ride_auto_ceiling(customer,rid,rev,35000); rev:=(result->>'revision')::bigint;

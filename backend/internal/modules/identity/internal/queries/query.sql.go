@@ -91,6 +91,77 @@ func (q *Queries) GetOperatorMerchant(ctx context.Context, personID int64) (Oper
 	return i, err
 }
 
+const grantStoreSupport = `-- name: GrantStoreSupport :one
+SELECT identity.grant_store_support_access($1::uuid, $2::bigint,
+ $3::bigint, $4::bigint, $5::uuid,
+ $6::integer, $7::text)::jsonb AS result
+`
+
+type GrantStoreSupportParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	TargetCase    int64
+	SupportPerson int64
+	RequestKey    pgtype.UUID
+	TtlSeconds    int32
+	Reason        string
+}
+
+func (q *Queries) GrantStoreSupport(ctx context.Context, arg GrantStoreSupportParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, grantStoreSupport,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetCase,
+		arg.SupportPerson,
+		arg.RequestKey,
+		arg.TtlSeconds,
+		arg.Reason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const grantSupportTemporaryAccess = `-- name: GrantSupportTemporaryAccess :one
+SELECT identity.grant_support_temporary_access(
+    $1::uuid,
+    $2::uuid,
+    $3::bigint,
+    $4::bigint,
+    $5::text,
+    $6::bigint,
+    $7::integer,
+    $8::text
+)::jsonb AS result
+`
+
+type GrantSupportTemporaryAccessParams struct {
+	Subject             pgtype.UUID
+	RequestKey          pgtype.UUID
+	TargetSupportPerson int64
+	TargetPerson        int64
+	TargetScopeKind     string
+	TargetScopeID       int64
+	TtlSeconds          int32
+	GrantReason         string
+}
+
+func (q *Queries) GrantSupportTemporaryAccess(ctx context.Context, arg GrantSupportTemporaryAccessParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, grantSupportTemporaryAccess,
+		arg.Subject,
+		arg.RequestKey,
+		arg.TargetSupportPerson,
+		arg.TargetPerson,
+		arg.TargetScopeKind,
+		arg.TargetScopeID,
+		arg.TtlSeconds,
+		arg.GrantReason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const isActiveOperator = `-- name: IsActiveOperator :one
 SELECT EXISTS(
     SELECT 1 FROM identity.identity_links l
@@ -154,6 +225,33 @@ func (q *Queries) ListOperatorMerchants(ctx context.Context) ([]OperatorsMerchan
 	return items, nil
 }
 
+const listSupportTemporaryAccess = `-- name: ListSupportTemporaryAccess :one
+SELECT identity.list_support_temporary_access($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) ListSupportTemporaryAccess(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listSupportTemporaryAccess, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const readStoreSupport = `-- name: ReadStoreSupport :one
+SELECT identity.read_store_support_access($1::uuid, $2::bigint)::jsonb AS result
+`
+
+type ReadStoreSupportParams struct {
+	Subject    pgtype.UUID
+	TargetCase int64
+}
+
+func (q *Queries) ReadStoreSupport(ctx context.Context, arg ReadStoreSupportParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readStoreSupport, arg.Subject, arg.TargetCase)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const registerPerson = `-- name: RegisterPerson :one
 SELECT identity.register_person($1::uuid)::bigint AS person_id
 `
@@ -163,6 +261,82 @@ func (q *Queries) RegisterPerson(ctx context.Context, subject pgtype.UUID) (int6
 	var person_id int64
 	err := row.Scan(&person_id)
 	return person_id, err
+}
+
+const requestStoreSupport = `-- name: RequestStoreSupport :one
+SELECT identity.request_store_support_access($1::uuid,$2::bigint)
+`
+
+type RequestStoreSupportParams struct {
+	Subject    pgtype.UUID
+	TargetCase int64
+}
+
+func (q *Queries) RequestStoreSupport(ctx context.Context, arg RequestStoreSupportParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, requestStoreSupport, arg.Subject, arg.TargetCase)
+	var request_store_support_access []byte
+	err := row.Scan(&request_store_support_access)
+	return request_store_support_access, err
+}
+
+const revokeStoreSupport = `-- name: RevokeStoreSupport :one
+SELECT identity.revoke_store_support_access($1::uuid, $2::bigint,
+ $3::bigint, $4::bigint, $5::uuid,
+ $6::text)::jsonb AS result
+`
+
+type RevokeStoreSupportParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	GrantID     int64
+	Expected    int64
+	RequestKey  pgtype.UUID
+	Reason      string
+}
+
+func (q *Queries) RevokeStoreSupport(ctx context.Context, arg RevokeStoreSupportParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, revokeStoreSupport,
+		arg.Subject,
+		arg.TargetStore,
+		arg.GrantID,
+		arg.Expected,
+		arg.RequestKey,
+		arg.Reason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const revokeSupportTemporaryAccess = `-- name: RevokeSupportTemporaryAccess :one
+SELECT identity.revoke_support_temporary_access(
+    $1::uuid,
+    $2::bigint,
+    $3::bigint,
+    $4::uuid,
+    $5::text
+)::jsonb AS result
+`
+
+type RevokeSupportTemporaryAccessParams struct {
+	Subject          pgtype.UUID
+	GrantID          int64
+	ExpectedRevision int64
+	RequestKey       pgtype.UUID
+	RevokeReason     string
+}
+
+func (q *Queries) RevokeSupportTemporaryAccess(ctx context.Context, arg RevokeSupportTemporaryAccessParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, revokeSupportTemporaryAccess,
+		arg.Subject,
+		arg.GrantID,
+		arg.ExpectedRevision,
+		arg.RequestKey,
+		arg.RevokeReason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const setCaptainState = `-- name: SetCaptainState :one
@@ -239,6 +413,73 @@ func (q *Queries) StaffRequest(ctx context.Context, arg StaffRequestParams) ([]b
 		arg.Invitation,
 		arg.Body,
 	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const storeSupportCases = `-- name: StoreSupportCases :one
+SELECT identity.store_support_cases($1::uuid, $2::bigint, $3::bigint, $4::bigint)::jsonb AS result
+`
+
+type StoreSupportCasesParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	BeforeRequest pgtype.Int8
+	BeforeGrant   pgtype.Int8
+}
+
+func (q *Queries) StoreSupportCases(ctx context.Context, arg StoreSupportCasesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeSupportCases,
+		arg.Subject,
+		arg.TargetStore,
+		arg.BeforeRequest,
+		arg.BeforeGrant,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const storeSupportHistory = `-- name: StoreSupportHistory :one
+SELECT identity.store_support_read_history($1::uuid,$2::bigint,$3::bigint,$4::bigint)
+`
+
+type StoreSupportHistoryParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	GrantID     int64
+	BeforeID    pgtype.Int8
+}
+
+func (q *Queries) StoreSupportHistory(ctx context.Context, arg StoreSupportHistoryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeSupportHistory,
+		arg.Subject,
+		arg.TargetStore,
+		arg.GrantID,
+		arg.BeforeID,
+	)
+	var store_support_read_history []byte
+	err := row.Scan(&store_support_read_history)
+	return store_support_read_history, err
+}
+
+const verifySupportTemporaryAccess = `-- name: VerifySupportTemporaryAccess :one
+SELECT identity.verify_support_temporary_access(
+    $1::uuid,
+    $2::text,
+    $3::bigint
+)::jsonb AS result
+`
+
+type VerifySupportTemporaryAccessParams struct {
+	Subject         pgtype.UUID
+	TargetScopeKind string
+	TargetScopeID   int64
+}
+
+func (q *Queries) VerifySupportTemporaryAccess(ctx context.Context, arg VerifySupportTemporaryAccessParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, verifySupportTemporaryAccess, arg.Subject, arg.TargetScopeKind, arg.TargetScopeID)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

@@ -437,3 +437,80 @@ SELECT support.read_cod_referral(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigin
 -- name: ReviewCodDiscrepancy :one
 SELECT support.write_cod_referral(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
  sqlc.arg(request_key)::uuid,sqlc.arg(expected)::integer,sqlc.arg(action)::text,sqlc.arg(reason)::text)::jsonb AS result;
+
+-- name: IssueGiftCredit :one
+SELECT finance.issue_gift_credit(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(request_key)::uuid,
+    sqlc.narg(recipient_person_id)::bigint,
+    sqlc.arg(amount_minor)::bigint,
+    sqlc.arg(discount_minor)::bigint,
+    sqlc.arg(currency)::text,
+    sqlc.narg(eligible_store_ids)::bigint[]
+)::jsonb AS result;
+
+-- name: VerifyGiftCreditRecipient :one
+SELECT finance.verify_gift_credit_recipient(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(gift_credit_id)::bigint,
+    sqlc.arg(request_key)::uuid,
+    sqlc.arg(recipient_person_id)::bigint
+)::jsonb AS result;
+
+-- name: RedeemGiftCredit :one
+SELECT finance.redeem_gift_credit(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(gift_credit_id)::bigint,
+    sqlc.arg(request_key)::uuid,
+    sqlc.arg(amount_minor)::bigint,
+    sqlc.narg(store_id)::bigint,
+    sqlc.narg(order_id)::bigint
+)::jsonb AS result;
+
+-- name: CancelGiftCredit :one
+SELECT finance.cancel_gift_credit(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(gift_credit_id)::bigint,
+    sqlc.arg(request_key)::uuid,
+    sqlc.narg(reason)::text
+)::jsonb AS result;
+
+-- name: ReadGiftCredit :one
+SELECT finance.read_gift_credit(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(gift_credit_id)::bigint
+)::jsonb AS result;
+
+-- name: ReadMyGiftCredits :one
+SELECT finance.read_my_gift_credits(sqlc.arg(subject)::uuid,sqlc.narg(before_credit)::bigint)::jsonb AS page;
+
+-- name: IssueGiftCreditInvitation :one
+SELECT finance.issue_gift_credit_invitation(sqlc.arg(subject)::uuid,sqlc.arg(gift)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(token_hash)::text)::jsonb AS result;
+
+-- name: ClaimGiftCreditInvitation :one
+SELECT finance.claim_gift_credit_invitation(sqlc.arg(subject)::uuid,sqlc.arg(token_hash)::text)::jsonb AS result;
+
+-- name: AdmitGiftInvitationClaim :one
+SELECT finance.admit_gift_invitation_claim(sqlc.arg(subject)::uuid)::jsonb AS result;
+
+-- name: PlatformOfferState :one
+SELECT finance.platform_offer_state(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(operator_view)::boolean)::jsonb AS result;
+
+-- name: ProposePlatformOffer :one
+SELECT finance.propose_platform_offer(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(request_key)::uuid,
+ sqlc.arg(code)::text,sqlc.arg(title)::text,sqlc.arg(kind)::text,sqlc.arg(value)::bigint,sqlc.arg(curr)::text,
+ sqlc.arg(minimum)::bigint,sqlc.arg(cap)::bigint,sqlc.arg(starts)::timestamptz,sqlc.arg(ends)::timestamptz)::jsonb AS result;
+
+-- name: ConsentPlatformOffer :one
+SELECT finance.consent_platform_offer(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(version)::uuid)::jsonb AS result;
+
+-- name: ActPlatformOffer :one
+SELECT finance.activate_platform_offer(sqlc.arg(subject)::uuid,sqlc.arg(version)::uuid,sqlc.arg(request_key)::uuid,sqlc.arg(enable)::boolean)::jsonb AS result;
+
+-- name: OperatorSyntheticDeliveryFunding :one
+SELECT finance.operator_synthetic_delivery_budget(sqlc.arg(subject)::uuid);
+
+-- name: SetOperatorSyntheticDeliveryFunding :one
+SELECT finance.set_synthetic_delivery_budget(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid,
+ sqlc.arg(expected)::integer,sqlc.arg(cap)::bigint);

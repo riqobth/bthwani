@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"math/rand/v2"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -46,7 +47,51 @@ func NewFCM(ctx context.Context, project string) (*FCM, error) {
 	return &FCM{endpoint: "https://fcm.googleapis.com/v1/projects/" + project + "/messages:send", client: client}, nil
 }
 
-func (f *FCM) send(ctx context.Context, token string, jobID int64) string {
+type androidDelivery struct {
+	outcome    string
+	retryAfter time.Duration
+	quota      bool
+}
+
+func parseRetryAfter(value string, now time.Time) time.Duration {
+	if seconds, err := strconv.ParseInt(value, 10, 64); err == nil && seconds > 0 {
+		if seconds > 3600 {
+			return 2 * time.Hour
+		}
+		return time.Duration(seconds) * time.Second
+	}
+	if date, err := http.ParseTime(value); err == nil && date.After(now) {
+		return date.Sub(now)
+	}
+	return 0
+}
+
+// Keep retries bounded and spread requests that failed together.
+func androidRetryDelay(attempt int32, requested time.Duration, quota bool) time.Duration {
+	if attempt < 1 {
+		attempt = 1
+	}
+	if attempt > 5 {
+		attempt = 5
+	}
+	base := (15 * time.Second) << (attempt - 1)
+	if quota && base < time.Minute {
+		base = time.Minute
+	}
+	if requested > base {
+		base = requested
+	}
+	if base > time.Hour {
+		return 2 * time.Hour
+	}
+	delay := base + time.Duration(rand.Int64N(int64(base/2)+1))
+	if delay > time.Hour {
+		return time.Hour
+	}
+	return delay
+}
+
+func (f *FCM) send(ctx context.Context, token string, jobID int64) androidDelivery {
 	// No order, person, address or message content is disclosed to the provider.
 	// Android replaces a still-visible notification when a retry uses the same tag.
 	tag := "bthwani-order-" + strconv.FormatInt(jobID, 10)
@@ -56,17 +101,17 @@ func (f *FCM) send(ctx context.Context, token string, jobID int64) string {
 	}})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, f.endpoint, bytes.NewReader(body))
 	if err != nil {
-		return "retry"
+		return androidDelivery{outcome: "retry"}
 	}
 	req.Header.Set("Content-Type", "application/json")
 	res, err := f.client.Do(req)
 	if err != nil {
-		return "retry"
+		return androidDelivery{outcome: "retry"}
 	}
 	defer res.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(res.Body, 16385))
 	if err != nil || len(raw) > 16384 {
-		return "retry"
+		return androidDelivery{outcome: "retry"}
 	}
 	if res.StatusCode >= 200 && res.StatusCode < 300 {
 		var accepted struct {
@@ -75,10 +120,10 @@ func (f *FCM) send(ctx context.Context, token string, jobID int64) string {
 		if json.Unmarshal(raw, &accepted) == nil {
 			parts := strings.Split(accepted.Name, "/")
 			if len(parts) == 4 && parts[0] == "projects" && parts[1] != "" && parts[2] == "messages" && parts[3] != "" {
-				return "sent"
+				return androidDelivery{outcome: "accepted"}
 			}
 		}
-		return "retry"
+		return androidDelivery{outcome: "retry"}
 	}
 	if res.StatusCode == 404 {
 		var response struct {
@@ -91,12 +136,18 @@ func (f *FCM) send(ctx context.Context, token string, jobID int64) string {
 		if json.Unmarshal(raw, &response) == nil {
 			for _, d := range response.Error.Details {
 				if d.ErrorCode == "UNREGISTERED" {
-					return "invalid"
+					return androidDelivery{outcome: "invalid"}
 				}
 			}
 		}
 	}
-	return "retry"
+	if res.StatusCode == http.StatusTooManyRequests || res.StatusCode >= 500 {
+		return androidDelivery{outcome: "retry", retryAfter: parseRetryAfter(res.Header.Get("Retry-After"), time.Now()), quota: res.StatusCode == http.StatusTooManyRequests}
+	}
+	if res.StatusCode >= 300 && res.StatusCode < 500 {
+		return androidDelivery{outcome: "rejected"}
+	}
+	return androidDelivery{outcome: "retry"}
 }
 
 // Run claims durable jobs with leases. Unknown network outcomes may be retried.
@@ -126,7 +177,7 @@ func (a *Notifications) deliverBatch(ctx context.Context, f *FCM) {
 		slog.Warn("push queue claim failed")
 		return
 	}
-	var sent, invalid, retry, finishFailed atomic.Int64
+	var accepted, invalid, rejected, retry, finishFailed atomic.Int64
 	var wg sync.WaitGroup
 	slots := make(chan struct{}, 4)
 	for _, job := range jobs {
@@ -143,35 +194,49 @@ func (a *Notifications) deliverBatch(ctx context.Context, f *FCM) {
 			stop()
 			finishCtx, finishStop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 			defer finishStop()
-			switch outcome {
-			case "sent":
-				sent.Add(1)
+			delay := time.Duration(0)
+			if outcome.outcome == "retry" {
+				delay = androidRetryDelay(job.Attempts, outcome.retryAfter, outcome.quota)
+				if delay > time.Hour {
+					outcome.outcome = "rejected"
+					delay = 0
+				}
+			}
+			switch outcome.outcome {
+			case "accepted":
+				accepted.Add(1)
 			case "invalid":
 				invalid.Add(1)
+			case "rejected":
+				rejected.Add(1)
 			default:
 				retry.Add(1)
 			}
+			finishOutcome := outcome.outcome
+			if finishOutcome == "accepted" {
+				finishOutcome = "sent"
+			}
 			if err := a.queries.FinishAndroid(finishCtx, queries.FinishAndroidParams{
-				Job: job.JobID, Lease: lease, Token: job.Token, Outcome: outcome}); err != nil {
+				Job: job.JobID, Lease: lease, Token: job.Token, Outcome: finishOutcome, DelaySeconds: int32((delay + time.Second - 1) / time.Second)}); err != nil {
 				finishFailed.Add(1)
 			}
 		}(job)
 	}
 	wg.Wait()
-	if retry.Load() > 0 || finishFailed.Load() > 0 {
-		slog.Warn("push delivery incomplete", "accepted", sent.Load(), "invalid", invalid.Load(),
+	if retry.Load() > 0 || rejected.Load() > 0 || finishFailed.Load() > 0 {
+		slog.Warn("push delivery incomplete", "accepted", accepted.Load(), "invalid", invalid.Load(), "rejected", rejected.Load(),
 			"retry", retry.Load(), "finish_failed", finishFailed.Load())
 	}
 }
 
 // Recheck the lease, token and current recipient before disclosing the token
 // to the provider. The provider may still accept a request after revocation.
-func (a *Notifications) dispatchAndroid(ctx context.Context, f *FCM, job queries.ClaimAndroidRow, lease pgtype.UUID) string {
+func (a *Notifications) dispatchAndroid(ctx context.Context, f *FCM, job queries.ClaimAndroidRow, lease pgtype.UUID) androidDelivery {
 	authorized, err := a.queries.AuthorizeAndroid(ctx, queries.AuthorizeAndroidParams{
 		Job: job.JobID, Lease: lease, Token: job.Token,
 	})
 	if err != nil || !authorized {
-		return "retry"
+		return androidDelivery{outcome: "retry"}
 	}
 	return f.send(ctx, job.Token, job.JobID)
 }

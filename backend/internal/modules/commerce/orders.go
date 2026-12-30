@@ -36,6 +36,15 @@ func (a Commerce) readCustomerOrderRows(ctx context.Context, params commercequer
 			address: row.DeliveryAddress, recipientName: row.RecipientName,
 			latitude: row.DeliveryLatitude, longitude: row.DeliveryLongitude,
 		})
+		if row.Gift != nil {
+			var gift httpapi.OrderGift
+			if err := json.Unmarshal(row.Gift, &gift); err != nil ||
+				gift.Message != nil && (*gift.Message == "" || !httpapi.ValidTextField(*gift.Message, 300)) {
+				return nil, errors.New("invalid order gift")
+			}
+			order.Gift = &gift
+			order.GiftReceiptAvailable = &row.GiftReceiptAvailable
+		}
 		if row.ItemRemovalPending {
 			pending := true
 			order.ItemRemovalPending = &pending

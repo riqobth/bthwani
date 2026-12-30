@@ -1,3 +1,5 @@
+import {OrderDeliveryRating} from './OrderDeliveryRating';
+import {OrderProductRatings} from './OrderProductRatings';
 import {OrderSafetyGate} from '@bthwani/ui/order-safety';
 import {OrderPreparationEstimate} from '@bthwani/ui/preparation-estimate';
 import { router } from 'expo-router';
@@ -17,6 +19,7 @@ import {CustomerArrivalNotice} from '@bthwani/ui/delivery-arrival';
 import {LiveDeliveryLocation} from './LiveDeliveryLocation';
 import {DeliveryTrackingShare} from './DeliveryTrackingShare';
 import {shareOrderReceipt} from './share-order-receipt';
+import {GiftReceiptAction} from './GiftReceiptAction';
 import {InspectedRefundReadback} from '@bthwani/ui/inspected-refund';
 import {localSimulation} from '@bthwani/ui/local-simulation';
 import {StorePageContent,storePageLabels} from '@bthwani/ui/store-page-content';
@@ -24,11 +27,12 @@ import {orderReceiptText} from './order-receipt-text';
 
 type Receipt = Order | 'missing' | 'unavailable';
 
-export function openOrderReceipt(id:number,fromBasket=false){
- router.replace({pathname:'/',params:{order:String(id),...(fromBasket?{fromBasket:'1'}:{})}});
+export function openOrderReceipt(id:number,fromBasket=false,fromNotifications=false){
+ router.replace({pathname:'/',params:{order:String(id),...(fromBasket?{fromBasket:'1'}:{}),...(fromNotifications?{fromNotifications:'1'}:{})}});
 }
 
-function OrdersLink({fromBasket=false}:{fromBasket?:boolean}){
+function OrdersLink({fromBasket=false,fromNotifications=false}:{fromBasket?:boolean;fromNotifications?:boolean}){
+ if(fromNotifications)return <Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{account:'1',accountSection:'offerAlerts'}})}>العودة إلى الإشعارات</Button>;
  if(fromBasket)return <Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{cart:'1'}})}>العودة إلى السلال</Button>;
  return <Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{orders:'1'}})}>العودة إلى طلباتي</Button>;
 }
@@ -52,7 +56,7 @@ function ReceiptDownload({order}:{order:Order}){
  </Stack>;
 }
 
-export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,book}:{rawID:unknown;onLogout:()=>void;fromBasket?:boolean;book:CartDraftBook}){
+export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,fromNotifications=false,book}:{rawID:unknown;onLogout:()=>void;fromBasket?:boolean;fromNotifications?:boolean;book:CartDraftBook}){
  const [change,setChange]=useState(0);
  const refreshOrder=useCallback(()=>setChange(n=>n+1),[]);
  const [itemRemovalNotice,setItemRemovalNotice]=useState<ItemRemovalOutcome>();
@@ -73,12 +77,12 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,book}:{raw
 
  if(!Number.isSafeInteger(id))return <Stack padding="lg" gap="md">
   <Banner tone="warning" role="alert">رابط الطلب غير صالح.</Banner>
-  <OrdersLink fromBasket={fromBasket}/>
+  <OrdersLink fromBasket={fromBasket} fromNotifications={fromNotifications}/>
  </Stack>;
 
  return <DeliveryBoard<Receipt> enrollmentRole="customer" title="إيصال الطلب"
   subtitle="ملخص الطلب المسجّل وحالته الحالية."
-  empty="هذا الطلب غير متاح لهذا الحساب." renderWorkspace={()=> <OrdersLink fromBasket={fromBasket}/>}
+  empty="هذا الطلب غير متاح لهذا الحساب." renderWorkspace={()=> <OrdersLink fromBasket={fromBasket} fromNotifications={fromNotifications}/>}
   load={load} onLogout={onLogout}
   render={([entry],_send,busy,commit,reader)=> <Card testID="customer-order-receipt" gap="md">
    {entry==='unavailable'?<Banner tone="warning" role="status">تعذّر تحميل الإيصال. حاول التحديث.</Banner>:
@@ -96,6 +100,7 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,book}:{raw
      {entry.status==='ready'&&entry.deliveryStatus==='picked_up'?
       <CustomerArrivalNotice client={reader.client} session={reader.session} id={entry.id}/>:null}
      <ReceiptDownload order={entry}/>
+     {entry.gift&&entry.giftReceiptAvailable?<GiftReceiptAction key={`${reader.scope}:gift:${entry.id}`} client={reader.client} session={reader.session} id={entry.id}/>:null}
      <ReceiptPolicies order={entry}/>
      {entry.status==='completed'?<Stack gap="xs">
       <Body emphasis="strong">طلب مراجعة الضمان</Body>
@@ -112,7 +117,10 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,book}:{raw
      <OrderConversation client={reader.client} session={reader.session} orderId={entry.id}
       canSend={['pending','accepted','ready'].includes(entry.status)}/>
      <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{supportOrder:String(entry.id)}})}>التواصل مع دعم الطلب</Button>
-     {entry.status==='completed'?<OrderStoreRatingPanel client={reader.client} session={reader.session} id={entry.id}/>:null}
+     {entry.status==='completed'?<OrderProductRatings key={reader.scope+':products:'+entry.id} client={reader.client} session={reader.session} id={entry.id}/>:null}
+     {reader.scope&&entry.status==='completed'&&entry.handoverMethod==='delivery'&&entry.deliveryStatus==='delivered'?
+      <OrderDeliveryRating key={`${reader.scope}:delivery-rating:${entry.id}`} client={reader.client} session={reader.session} id={entry.id}/>:null}
+     {reader.scope&&entry.status==='completed'?<OrderStoreRatingPanel key={`${reader.scope}:store-rating:${entry.id}`} client={reader.client} session={reader.session} id={entry.id}/>:null}
      {entry.status==='completed'?<InspectedRefundReadback readFull={reader.client.customerInspectedWalletRefund} readPartial={reader.client.customerPartialInspectedWalletRefund} session={reader.session} order={entry}/>:null}
      {entry.status==='completed'?<AfterDeliveryPanel order={entry} busy={busy} commit={commit}/>:null}
     </>}

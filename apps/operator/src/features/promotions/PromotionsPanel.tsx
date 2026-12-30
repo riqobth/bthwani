@@ -10,6 +10,9 @@ import {
 } from "@bthwani/api-client";
 import { OperatorIcon } from "../../ui/OperatorIcon";
 import { useOperatorScopedAccess } from "../session/useOperatorScopedAccess";
+import { PlatformLoyaltyProgram } from "./PlatformLoyaltyProgram";
+import { LoyaltyBudgetPanel } from "./LoyaltyBudgetPanel";
+import { LoyaltyReviewsPanel } from "./LoyaltyReviewsPanel";
 
 type Props = {
   client: ReturnType<typeof productClient>;
@@ -20,8 +23,9 @@ type Props = {
 };
 
 function formatDiscount(row: OperatorStoreCoupon) {
-  if (row.discountType === "percent_bps") {
-    return `${(row.discountValue / 100).toFixed(row.discountValue % 100 === 0 ? 0 : 2)}%`;
+  if (row.discountType !== "fixed_minor") {
+    const percent = `${(row.discountValue / 100).toFixed(row.discountValue % 100 === 0 ? 0 : 2)}%`;
+    return row.discountType === "buy_x_get_y" ? `${percent} للمكافأة` : percent;
   }
   return formatMoney(row.discountValue, row.currency ?? "YER");
 }
@@ -69,6 +73,7 @@ export function PromotionsPanel({
         <Space orientation="vertical" size={0}>
           <Typography.Text strong>{row.code}</Typography.Text>
           <Typography.Text type="secondary">{row.title}</Typography.Text>
+          {row.customerBound?<Tag color="processing">مخصص لعميل واحد</Tag>:null}
         </Space>
       ),
     },
@@ -118,6 +123,7 @@ export function PromotionsPanel({
   ];
 
   return (
+    <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
     <Card
       title="كوبونات المتاجر المفعّلة بتمويل التاجر"
       extra={
@@ -159,5 +165,14 @@ export function PromotionsPanel({
         />:null}
       </Space>
     </Card>
+    <PlatformLoyaltyProgram client={client} session={session} />
+    <LoyaltyReviewsPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} />
+    <LoyaltyBudgetPanel
+      client={client}
+      session={session}
+      onUnauthorized={onUnauthorized}
+      onForbidden={onForbidden}
+    />
+    </Space>
   );
 }

@@ -10,7 +10,7 @@ import {searchSupportPage} from './support-page-search';
 import {StorePageContent} from '@bthwani/ui/store-page-content';
 import {useProductDateTime} from '@bthwani/ui/date-time';
 import {orderStatusLabel} from '../orders/order-receipt-text';
-import {readProductReportCheckpoint,saveProductReportCheckpoint,clearProductReportCheckpoint} from './product-report-checkpoint';
+import {readSupportCheckpoint,saveSupportCheckpoint,clearSupportCheckpoint} from '@bthwani/ui/support-request-checkpoint';
 
 type Command={requestId:string;subject:string;body:string;reportVersion?:string};
 type Draft={subject:string;body:string};
@@ -24,26 +24,26 @@ function save<T>(owners:Map<string,Map<string,T>>,session:string,key:string,valu
  if(!entries){entries=new Map();owners.set(session,entries)}
  if(value===null)entries.delete(key);else entries.set(key,value);
 }
-type Props={client:Client;session:Session;personId:number;orderId?:number;rideId?:number;warrantyItemId?:number;productOffer?:{storeId:number;offerId:number}};
+type Props={client:Client;session:Session;personId:number;orderId?:number;rideId?:number;rideSafety?:boolean;initialCaseId?:number;warrantyItemId?:number;productOffer?:{storeId:number;offerId:number}};
 const PRODUCT_REPORT_SUBJECT='بلاغ عن بيانات المنتج';
 export function CustomerSupport(props:Props){
  const {client,session,orderId,rideId,warrantyItemId,productOffer}=props;
  const scope=client.context(session);
  if(!scope)return <Banner tone="warning" role="alert">تعذّر التحقق من الحساب.</Banner>;
  const owner=`${scope}:${props.personId}`;
- return <ScopedCustomerSupport key={`${owner}:${orderId??'none'}:${rideId??'none'}:${warrantyItemId??'none'}:${productOffer?.offerId??'none'}`} {...props} owner={owner} scope={scope}/>;
+ return <ScopedCustomerSupport key={`${owner}:${orderId??'none'}:${rideId??'none'}:${props.rideSafety?'safety':'standard'}:${props.initialCaseId??'none'}:${warrantyItemId??'none'}:${productOffer?.offerId??'none'}`} {...props} owner={owner} scope={scope}/>;
 }
-function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,rideId,warrantyItemId,productOffer}:Props&{owner:string;scope:string}){
+function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,rideId,rideSafety=false,initialCaseId,warrantyItemId,productOffer}:Props&{owner:string;scope:string}){
  const formatDate=useProductDateTime();
  // The browser session object can outlive a cookie identity switch. Bind all
  // retained state to the person returned by the current account read as well.
  const offerId=productOffer?.offerId,storeId=productOffer?.storeId;
- const viewKey=String(orderId??'none')+':'+String(rideId??'none')+':'+String(warrantyItemId??'none')+':'+String(storeId??'none')+':'+String(offerId??'none');
+ const viewKey=String(orderId??'none')+':'+String(rideId??'none')+':'+String(warrantyItemId??'none')+':'+String(storeId??'none')+':'+String(offerId??'none')+':'+String(initialCaseId??'none')+(rideSafety?':safety':'');
  const savedView=views.get(owner)?.get(viewKey);
- const [selected,setSelected]=useState<number|undefined>(savedView?.selected);
+ const [selected,setSelected]=useState<number|undefined>(initialCaseId??savedView?.selected);
  const [lookup,setLookup]=useState('');
  const [query,setQuery]=useState('');
- const [creating,setCreating]=useState(savedView?.creating??(warrantyItemId!==undefined||offerId!==undefined||rideId!==undefined));
+ const [creating,setCreating]=useState(initialCaseId!==undefined?false:savedView?.creating??(warrantyItemId!==undefined||offerId!==undefined||rideId!==undefined));
  const [createWarranty,setCreateWarranty]=useState(savedView?.createWarranty??(warrantyItemId!==undefined));
  const autoCreate=useRef(!!orderId&&warrantyItemId===undefined&&!savedView);
  const [list,setList]=useState<SupportCaseList>();
@@ -73,7 +73,7 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,ride
  const key=draftKey(selected,creating,createWarranty);
  const [command,setCommand]=useState<Command|null>(()=>pending.get(owner)?.get(key)??null);
  const initialDraft=command??drafts.get(owner)?.get(key);
- const [subject,setSubject]=useState(initialDraft?.subject??(offerId!==undefined?PRODUCT_REPORT_SUBJECT:rideId!==undefined?`غرض مفقود في الرحلة #${rideId}`:''));
+ const [subject,setSubject]=useState(initialDraft?.subject??(offerId!==undefined?PRODUCT_REPORT_SUBJECT:rideId!==undefined?(rideSafety?`مساعدة السلامة للرحلة #${rideId}`:`غرض مفقود في الرحلة #${rideId}`):''));
  const [body,setBody]=useState(initialDraft?.body??'');
  function changeDraft(value:Draft){
   setSubject(value.subject);setBody(value.body);
@@ -88,7 +88,7 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,ride
   pending.delete(owner);drafts.delete(owner);views.delete(owner);
   navigation.current++;generation.current++;
   setCommand(null);setSubject('');setBody('');setLookup('');setQuery('');
-  setDetail(undefined);setList(undefined);setCreateOrder(undefined);setCreateOffer(undefined);setNotice('');setError('');setScopeDenied(true);
+  setDetail(undefined);setList(undefined);setCreateOrder(undefined);setCreateOffer(undefined);setCreateRide(undefined);setNotice('');setError('');setScopeDenied(true);
  },[owner]);
  async function retryScope(){
   if(scopeRetryBusy||!active.current)return;
@@ -113,10 +113,10 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,ride
   const saved=pending.get(owner)?.get(next)??null;
   const draft=saved??drafts.get(owner)?.get(next);
   save(views,owner,viewKey,{selected:id,creating:create,createWarranty:warranty});
-  setSelected(id);setCreating(create);setCreateWarranty(warranty);setCommand(saved);setSubject(draft?.subject??(create&&offerId!==undefined?PRODUCT_REPORT_SUBJECT:create&&rideId!==undefined?`غرض مفقود في الرحلة #${rideId}`:''));setBody(draft?.body??'');
-  setCreateOrder(undefined);setCreateOffer(undefined);
+  setSelected(id);setCreating(create);setCreateWarranty(warranty);setCommand(saved);setSubject(draft?.subject??(create&&offerId!==undefined?PRODUCT_REPORT_SUBJECT:create&&rideId!==undefined?(rideSafety?`مساعدة السلامة للرحلة #${rideId}`:`غرض مفقود في الرحلة #${rideId}`):''));setBody(draft?.body??'');
+  setCreateOrder(undefined);setCreateOffer(undefined);setCreateRide(undefined);
   setBefore(undefined);setBack([]);setDetail(undefined);setList(undefined);setError('');setNotice('');setVersion(v=>v+1);
- },[draftKey,owner,viewKey,warrantyItemId,offerId,rideId]);
+ },[draftKey,owner,viewKey,warrantyItemId,offerId,rideId,rideSafety]);
  useLayoutEffect(()=>()=>{navigation.current++},[]);
  useEffect(()=>{
   mounted.current=true;
@@ -136,12 +136,12 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,ride
   async function load(){
    try{
     if(creating&&offerId!==undefined&&storeId!==undefined){
-     const checkpoint=readProductReportCheckpoint(scope,personId,offerId);
+     const checkpoint=readSupportCheckpoint('product-report',scope,personId,offerId);
      if(checkpoint){
       const recovered=await client.productReportByRequest(session,offerId,checkpoint);
       if(!current())return;
       if(recovered){
-       clearProductReportCheckpoint(scope,personId,offerId,checkpoint);
+       clearSupportCheckpoint('product-report',scope,personId,offerId,checkpoint);
        reportRecovery.current=undefined;
        clearPrivate();reset(recovered.id);setNotice('عُثر على البلاغ المسجل وأُحيل إلى مراجعة الكتالوج.');
        return;
@@ -160,8 +160,21 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,ride
      if(prepared.report.storeId!==storeId)throw new ServiceError(404);
      if(current())setCreateOffer({...prepared.report,version:prepared.version});
     }else if(creating&&rideId!==undefined){
+     if(rideSafety){
+      const checkpoint=readSupportCheckpoint('ride-safety',scope,personId,rideId);
+      if(checkpoint){
+       const recovered=await client.rideSupportCaseByRequest(session,rideId,checkpoint);
+       if(!current())return;
+       if(recovered){
+        clearSupportCheckpoint('ride-safety',scope,personId,rideId,checkpoint);
+        clearPrivate();reset(recovered.id);setNotice('عُثر على حالة دعم الرحلة المسجلة.');return;
+       }
+       if(pending.get(owner)?.get(key)){setCreateRide(rideId);return}
+       setNotice('لم تُعثر على حالة مسجلة بعد. أعد إدخال الوصف لإكمال الإرسال.');
+      }
+     }
      const history=await client.customerRideHistory(session,{id:rideId});
-     if(!history.items.some(ride=>ride.id===rideId&&ride.captainPersonId!=null&&['completed','cancelled'].includes(ride.status)))throw new ServiceError(404);
+     if(![...history.active,...history.items].some(ride=>ride.id===rideId&&ride.captainPersonId!=null&&(rideSafety?['assigned','arrived','in_progress','completed','cancelled']:['completed','cancelled']).includes(ride.status)))throw new ServiceError(404);
      if(current())setCreateRide(rideId);
     }else if(creating&&orderId){
      const order=await client.customerOrderByID(session,orderId);
@@ -191,7 +204,7 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,ride
   }
   if(active.current)void load();
   return ()=>{live=false};
- },[client,session,selected,creating,createWarranty,orderId,rideId,warrantyItemId,offerId,storeId,owner,scope,personId,key,before,version,lifecycle,clearPrivate,scopeDenied,denyScope,reset]);
+ },[client,session,selected,creating,createWarranty,orderId,rideId,warrantyItemId,offerId,storeId,owner,scope,personId,key,before,version,lifecycle,clearPrivate,scopeDenied,denyScope,reset,rideSafety]);
  const titleValid=validOrderMessageBody(subject.trim())&&Array.from(subject.trim()).length<=120;
  const bodyValid=validOrderMessageBody(body.trim());
  async function submit(){
@@ -199,11 +212,17 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,ride
   const title=subject.trim(),message=body.trim();
   if(!validOrderMessageBody(message)||creating&&(!validOrderMessageBody(title)||Array.from(title).length>120||(orderId===undefined&&offerId===undefined&&rideId===undefined)))return;
   let reportId:string|undefined;
+  if(creating&&rideSafety&&rideId!==undefined){
+   try{
+    reportId=command?.requestId??readSupportCheckpoint('ride-safety',scope,personId,rideId)??uuid.v4();
+    saveSupportCheckpoint('ride-safety',scope,personId,rideId,reportId);
+   }catch{setNotice('تعذّر حفظ مرجع الاستعادة. أعد قراءة الحالة قبل الإرسال.');return}
+  }
   if(creating&&offerId!==undefined){
    try{
-    const saved=readProductReportCheckpoint(scope,personId,offerId);
+    const saved=readSupportCheckpoint('product-report',scope,personId,offerId);
     reportId=command?.requestId??reportRecovery.current??saved??uuid.v4();
-    saveProductReportCheckpoint(scope,personId,offerId,reportId);
+    saveSupportCheckpoint('product-report',scope,personId,offerId,reportId);
     reportRecovery.current=reportId;
    }catch{setNotice('تعذّر حفظ مرجع الاستعادة. أعد قراءة البلاغ قبل الإرسال.');return}
   }
@@ -217,11 +236,12 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,ride
     if(!intent.reportVersion)throw new ServiceError(400);
     const c=await client.createProductReport(session,offerId,intent.requestId,intent.reportVersion,intent.body);
     if(!current())return;
-    clearProductReportCheckpoint(scope,personId,offerId,intent.requestId);reportRecovery.current=undefined;
+    clearSupportCheckpoint('product-report',scope,personId,offerId,intent.requestId);reportRecovery.current=undefined;
     clearPrivate();reset(c.id);setNotice('سُجّل البلاغ وأُحيل إلى مراجعة الكتالوج.');
    }else if(creating&&rideId!==undefined){
     const c=await client.createRideSupportCase(session,rideId,intent.requestId,intent.subject,intent.body);
     if(!current())return;
+    if(rideSafety)clearSupportCheckpoint('ride-safety',scope,personId,rideId,intent.requestId);
     clearPrivate();reset(c.id);setNotice('سُجّلت حالة دعم الرحلة.');
    }else if(creating&&orderId){
     const c=await client.createSupportCase(session,orderId,intent.requestId,intent.subject,intent.body,createWarranty?warrantyItemId:undefined);
@@ -236,18 +256,31 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,ride
    if(!current())return;
    if(isDefiniteWriteRejection(e)){
     if([401,403].includes(e.status)){denyScope();return}
+    if(creating&&rideSafety&&rideId!==undefined){
+     if(e.status===409){
+      try{
+       const recovered=await client.rideSupportCaseByRequest(session,rideId,intent.requestId);
+       if(!current())return;
+       if(recovered){
+        clearSupportCheckpoint('ride-safety',scope,personId,rideId,intent.requestId);
+        clearPrivate();reset(recovered.id);setNotice('عُثر على حالة دعم الرحلة المسجلة.');return;
+       }
+      }catch{if(current())setNotice('لم يتأكد الإرسال. أعد محاولة الطلب نفسه.');return}
+     }
+     if([400,404].includes(e.status))clearSupportCheckpoint('ride-safety',scope,personId,rideId,intent.requestId);
+    }
     if(creating&&offerId!==undefined&&e.status===409){
      try{
       const recovered=await client.productReportByRequest(session,offerId,intent.requestId);
       if(!current())return;
       if(recovered){
-       clearProductReportCheckpoint(scope,personId,offerId,intent.requestId);reportRecovery.current=undefined;
+       clearSupportCheckpoint('product-report',scope,personId,offerId,intent.requestId);reportRecovery.current=undefined;
        clearPrivate();reset(recovered.id);setNotice('عُثر على البلاغ المسجل وأُحيل إلى مراجعة الكتالوج.');return;
       }
      }catch{if(current())setNotice('لم يتأكد الإرسال. أعد محاولة الطلب نفسه.');return}
     }
     if(creating&&offerId!==undefined&&[400,404].includes(e.status)){
-     clearProductReportCheckpoint(scope,personId,offerId,intent.requestId);reportRecovery.current=undefined;
+     clearSupportCheckpoint('product-report',scope,personId,offerId,intent.requestId);reportRecovery.current=undefined;
     }
     if(e.status===404)clearPrivate();else remember(null);
     if(offerId!==undefined&&e.status===409){refreshView();setNotice('تغيّرت بيانات العرض. راجع البيانات الحالية قبل إعادة الإرسال.');}
@@ -291,7 +324,7 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,ride
   </Card>:!error?<Body role="status" color="muted">جارٍ التحقق من العرض…</Body>:null: null}
   {creating&&rideId!==undefined?createRide!==undefined?<Card gap="xs" padding="sm">
    <Body emphasis="strong">{`حالة دعم للرحلة #${createRide}`}</Body>
-   <Body color="muted">سيطّلع فريق الدعم على مرجع الرحلة ووصفك.</Body>
+   <Body color="muted">{rideSafety?'سيطّلع فريق الدعم على مرجع الرحلة ووصفك. الرد غير فوري ولا يرسل خدمات الطوارئ.':'سيطّلع فريق الدعم على مرجع الرحلة ووصفك.'}</Body>
   </Card>:!error?<Body role="status" color="muted">جارٍ التحقق من الرحلة…</Body>:null: null}
   {creating&&offerId===undefined&&rideId===undefined?createOrder?<Card gap="xs" padding="sm">
    <Body emphasis="strong">حالة دعم للطلب {createOrder.id}</Body>

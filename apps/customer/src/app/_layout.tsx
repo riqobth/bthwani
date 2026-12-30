@@ -12,6 +12,7 @@ import { ThemeProvider, useDesignAppearance, useDesignTheme } from '@bthwani/ui/
 import {CustomerDeviceActionProvider} from '@bthwani/ui/device-action';
 import {DeviceAppearancePreferences} from '@bthwani/ui/device-appearance';
 import Customer from '../features/home/CustomerHome';
+import {isPublicPassengerRideTrackingPage,PublicPassengerRideTrackingPage} from '../features/mobility/PublicPassengerRideTracking';
 import {isPublicDeliveryTrackingPage,PublicDeliveryTrackingPage} from '../features/orders/PublicDeliveryTracking';
 import {CustomerExperience} from '../features/stores/CustomerExperience';
 
@@ -20,13 +21,14 @@ import {CustomerExperience} from '../features/stores/CustomerExperience';
 function AppRoutes() {
   const theme = useDesignTheme();
   const { scheme } = useDesignAppearance();
+  const rideTracking=isPublicPassengerRideTrackingPage();
   const tracking=isPublicDeliveryTrackingPage();
   const recovery=isAccountRecoveryPage();
   const preview=!recovery&&Platform.OS==='web'&&isEmbeddedAppearancePreview();
   return (
     <SafeAreaView role={Platform.OS==='web'?'main':undefined} style={{ flex: 1, backgroundColor: theme.canvas }}>
       <StatusBar barStyle={scheme==='dark'?'light-content':'dark-content'} />
-      {tracking?<PublicDeliveryTrackingPage/>:preview?<CustomerExperience/>:<DeviceAppearancePreferences storageKey="bthwani.customer.color-scheme.v1">
+      {rideTracking?<PublicPassengerRideTrackingPage/>:tracking?<PublicDeliveryTrackingPage/>:preview?<CustomerExperience/>:<DeviceAppearancePreferences storageKey="bthwani.customer.color-scheme.v1">
         {recovery?<AccountRecovery/>:<Customer/>}
       </DeviceAppearancePreferences>}
       {/* The workspace owns the visible screen across Store routes. Keep the

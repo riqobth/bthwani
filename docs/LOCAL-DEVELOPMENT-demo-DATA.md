@@ -58,6 +58,10 @@ Market replay preserves later Store settings and platform publications.
 The bakery also has a pending synthetic platform-funded threshold-exemption
 proposal in Finance. The Store owner can consent and the Operator can activate
 its agreement evidence. This does not activate fees or financial postings.
+The fresh market configures synthetic platform rules for the neighborhood market and Store rules for the bakery. The
+Operator and Merchant can revise or stop their respective rules. Replay
+preserves subsequent revisions. These fictional rates do not establish product defaults.
+Use `./dev live up all --profile development --loyalty-earning-demo` to complete and settle a synthetic bakery order and read its earned points. The scenario requires the active nonoverlapping Store program, saleable stock, and a Captain available for the synthetic delivery. Replay preserves the completed order and later program edits. A conflicting or stopped program is reported for review.
 Reset the owned profile to recreate these initial attachments.
 An existing profile retains its edits and campaign dates. An explicit development
 profile reset recreates the example.
@@ -83,6 +87,50 @@ data remains intact during ordinary refresh and restart. Provide an explicit,
 scoped way to prepare newly needed scenarios in an existing local profile, or
 use an isolated profile or an explicit reset when appropriate. Do not create
 orders on every source save or silently reset a developer's market.
+
+## Synthetic media and deletion
+
+Photos, videos and audio created for local scenarios are disposable synthetic
+data. Use fictional or appropriately licensed assets and keep real customer
+media out of fixtures. Keep reusable scenario source assets separate from
+their records in the local market. Resetting a confirmed owned profile removes
+its local database and generated state. Starting it again recreates only the
+media included in its current scenarios.
+
+During ordinary restarts, preserve media edits and consent just like other
+market data. Do not re-upload or overwrite a developer's changes on replay.
+Use the owning domain's authorized upload and publication operations when
+preparing media scenarios.
+
+Deletion inside the product follows the media owner's rules. For Store
+appearance, removing or replacing a draft image can discard an unused asset.
+Published images remain available for authorized restoration even after they
+are removed from a draft. Removing a public reference does not guarantee
+physical deletion of historical media. Do not assume that inquiry or order
+photos, videos or audio support individual deletion. Apply the relevant
+access and retention rules to those records.
+
+## Additional domain scenarios
+
+The following explicit synthetic scenario files extend the daily market without overwriting edits on replay:
+
+- `infra/dev/demo/gift-credits.sql` (`--gift-credits-demo`): seeds a synthetic gift credit (`250000 YER`, `pending_recipient_verification`) for `person_id=7101` referencing `مخبز التجربة`.
+  To exercise payer confirmation in `tools/verify-gift-credits-browser.cjs`, use
+  `BTHWANI_GIFT_CONFIRM_DEMO=1` and `GIFT_RECIPIENT_ID` for a registered synthetic
+  recipient, such as `7102` in an all-app profile. The payer needs at least
+  1000 minor units of available YER. The check issues an unfunded gift with
+  that recipient preselected, drops the successful confirmation response in
+  the browser, and verifies recovery on retry.
+- `infra/dev/demo/loyalty-budget.sql` (`--loyalty-budget-demo`): seeds a funded campaign budget pool (`demo-seasonal-2026`, `100000 YER`). Use `--loyalty-earning-demo` alongside it to earn points through a settled synthetic order.
+- `infra/dev/demo/external-delivery.sql` (`--external-delivery-demo`): seeds an external delivery fee quote for `مخبز التجربة` owned by `person_id=1` with zero external goods value stored.
+- `infra/dev/demo/support-temp-access.sql` (`--support-temp-access-demo`): seeds an active temporary read-only support access grant issued by `person_id=5` targeting `person_id=7101` (`account` scope, 7200s TTL).
+- `infra/dev/demo/support-conversations.sql` (`--support-conversations-demo`): creates one synthetic Customer order conversation through Support. Replay preserves subsequent replies and resolution. The browser verification opens this case from the all-cases list.
+
+With a fresh local profile prepared using `--support-conversations-demo`, set
+`BTHWANI_SUPPORT_WRITE_DEMO=1` when running
+`tools/verify-support-conversations-browser.cjs` to exercise the Operator reply and
+resolution and verify both in Customer. The write journey consumes the open case.
+Use a fresh disposable profile to repeat it. Without the flag the check is read-only.
 
 ## Schema changes and reset
 
@@ -111,6 +159,11 @@ Use `./dev live up all --profile tip-test --tip-demo` in a fresh isolated profil
 Run `python3 -B infra/dev/verify-market.py` to verify initialization and replay in a disposable PostgreSQL container. This check uses synthetic identities without starting the application or identity provider. Verify affected browser journeys separately.
 
 Use `./dev live up all --profile fare-test --fare-demo` to prepare a requested synthetic ride. The Captain submits an offer in ride history and the Customer selects it or explicitly enables a ceiling for new offers. Replaying the scenario preserves the existing request.
+
+The fare scenario also prepares a separate request with route pins. Submit a
+Captain offer for that request to review the captured distance and fare basis
+before Customer selection. The request without pins demonstrates the disclosed
+minimum-only basis.
 
 
 The daily synthetic bakery enables preparation notes for its first fixed offer
@@ -160,6 +213,17 @@ receipt. The hold remains for Support and financial review. The
 on replay. A conflicting active assignment or changed shift can require a
 fresh isolated profile.
 
+Use `./dev live up all --profile reschedule-test --reschedule-demo` to
+prepare an assigned synthetic delivery with an elapsed, previously coordinated
+proposal. The Store can propose another window, the assigned Captain can
+coordinate it, and the Customer can decide.
+The [scenario](../infra/dev/demo/delivery-reschedule.sql) preserves subsequent
+decisions on replay. Stop any profile occupying the local ports before starting
+another. The [browser check](../tools/verify-delivery-reschedule-browser.cjs)
+uses `ORDER_ID`, `CAPTAIN_COORDINATION=1`, `BTHWANI_SYNTHETIC_STATE` and
+`BTHWANI_AXE_PATH`. Set `EXPECT_EXPIRED_WINDOW=1` on a fresh profile to
+verify elapsed-window status, HTTP rejection and the replacement journey.
+
 The [custody browser verification](../tools/verify-custody-return-browser.cjs)
 uses the same environment variables as the safety browser verification above.
 It requests and confirms the return, including lost-response recovery. Start
@@ -185,6 +249,13 @@ Customer can create, replace, share and revoke its status link from the order
 receipt. The recipient sees the delivery stage and expiry only. Replay preserves
 the order and any subsequent sharing or custody decisions. Reset the isolated
 profile to recreate the initial scenario.
+
+Use `./dev live up all --profile ride-tracking-test --ride-tracking-demo` in
+an isolated profile to prepare an active synthetic passenger ride. The Customer
+can review the planned addresses, explicitly create a temporary link, share it
+and revoke it. The public page shows the ride status and reviewed addresses
+until expiry, revocation or the end of the ride. Replay preserves later changes.
+Reset the isolated profile to recreate the initial journey.
 
 ### Lot expiry notifications
 
@@ -304,3 +375,26 @@ Run `./dev live up merchant --merchant-agreement-demo` to add a synthetic
 agreement awaiting the bakery owner's consent. Open Finance in Merchant.
 Replaying setup preserves the recorded consent. Reset the profile to repeat
 the initial consent journey. The example cannot activate real financial terms.
+
+Use `./dev live up all --profile developer-test --developer-demo` to grant
+synthetic Operator integration permissions for the example Store and create a
+local webhook signing key. The [developer browser check](../tools/verify-developer-integration-browser.cjs)
+uses `BTHWANI_SYNTHETIC_STATE`, `ORDER_ID`, `STORE_ID` and
+`ORDER_REVISION`. Supply an accepted synthetic order belonging to the Store.
+The check marks it ready, verifies scoped access and signed delivery after a
+retry, and revokes the credentials and endpoint it creates. Allow up to 90
+seconds for the retry. Use a fresh isolated profile to repeat the transition.
+
+The [credential lifecycle browser check](../tools/verify-developer-credentials-browser.cjs)
+uses `BTHWANI_SYNTHETIC_STATE` and `STORE_ID` with the same developer profile.
+It verifies concurrent rotation, expiry and recovery after a lost rotation
+response. It revokes only the credentials created by the check.
+
+The [creation recovery browser check](../tools/verify-developer-creation-recovery-browser.cjs)
+uses the same developer profile and `BTHWANI_SYNTHETIC_STATE` and `STORE_ID`.
+It loses credential and webhook creation responses, revokes the identified
+resources, and verifies that a closed request cannot create a late resource.
+
+### Case-bound Store support access
+
+Use `./dev live up all --store-support-access-demo` to prepare a completed synthetic order and a Customer warranty case with captured published Store terms. The Operator opens the case in Support and requests access. The Merchant owner selects the request from Orders, reviews the scope and grants read-only access for a bounded period. The Operator explicitly reads the authorized item projection, and the Merchant can inspect the read history. Revoke from the Merchant workspace and verify the next read is denied. Replaying the scenario preserves the case and owner decisions. Reset the local synthetic profile to repeat from a clean state.

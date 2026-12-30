@@ -109,3 +109,26 @@ SELECT support.resolve_order_safety(sqlc.arg(subject)::uuid,sqlc.arg(target)::bi
 
 -- name: ReadOrderSafety :one
 SELECT support.read_order_safety(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: RideCaseByRequest :one
+SELECT support.ride_case_by_request(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid)::jsonb AS result;
+
+-- name: CreateCaptainRideCase :one
+SELECT support.create_captain_ride_case(sqlc.arg(subject)::uuid,sqlc.arg(ride)::bigint,sqlc.arg(request_key)::uuid,
+ sqlc.arg(title)::text,sqlc.arg(message)::text)::jsonb AS result;
+
+-- name: ListCaptainRideCases :one
+SELECT support.captain_ride_cases(sqlc.arg(subject)::uuid,sqlc.narg(ride)::bigint,sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: ReadCaptainRideCase :one
+SELECT support.read_captain_ride_case(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: ReplyCaptainRideCase :one
+SELECT support.reply_captain_ride_case(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(request_key)::uuid,
+ sqlc.arg(message)::text)::jsonb AS result;
+
+-- name: CaptainRideCaseByRequest :one
+SELECT support.captain_ride_case_by_request(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid)::jsonb AS result;
+
+-- name: CaptainRideReplyByRequest :one
+SELECT support.captain_ride_reply_by_request(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(request_key)::uuid)::jsonb AS result;

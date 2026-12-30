@@ -78,6 +78,7 @@ func (a *Identity) RegisterBrowserRoutes(mux *http.ServeMux, product http.Handle
 		"GET /self-service/registration/browser", "POST /self-service/registration",
 		"GET /self-service/settings/browser", "GET /self-service/settings/flows", "POST /self-service/settings",
 		"GET /self-service/recovery/browser", "GET /self-service/recovery/flows", "POST /self-service/recovery",
+		"GET /self-service/verification/browser", "GET /self-service/verification/flows", "POST /self-service/verification",
 		"GET /self-service/logout/browser", "GET /self-service/logout",
 	} {
 		mux.HandleFunc(route, browserProxy)

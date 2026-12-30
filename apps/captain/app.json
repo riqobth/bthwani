@@ -35,7 +35,7 @@
         "recordAudioAndroid": false
       }],
       ["expo-location", {
-        "locationWhenInUsePermission": "يسمح موقعك بعرض المهمة وتتبع مسارها.",
+        "locationWhenInUsePermission": "يسمح موقعك بعرض المهمة وتتبع مسارها ومشاركة موقعك الحالي اختياريًا للسلامة.",
         "locationAlwaysPermission": "يسمح الموقع أثناء المهمة بتحديث مسار التسليم في الخلفية.",
         "locationAlwaysAndWhenInUsePermission": "يسمح الموقع أثناء المهمة بتحديث مسار التسليم في الخلفية.",
         "motionUsagePermission": false,

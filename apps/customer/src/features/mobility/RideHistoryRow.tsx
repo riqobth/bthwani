@@ -5,6 +5,7 @@ import { RideRating } from './RideRating';
 import { router } from 'expo-router';
 import {CustomerCaptainTip} from '../finance/CustomerCaptainTip';
 import {CustomerRideOffers} from './CustomerRideOffers';
+import {PassengerRideTrackingShare} from './PassengerRideTrackingShare';
 
 export type CancelReview = { id: number; revision: number };
 
@@ -41,7 +42,7 @@ export function RideHistoryRow({
   onUpdated, onDenied, onReviewCancel, onCancelRide,
 }: Props) {
   return (
-    <Stack gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
+    <Stack testID={`customer-ride-${ride.id}`} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
       <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
         <ItemTitle>{`رحلة #${ride.id}`}</ItemTitle>
         <Row gap="xs" flexWrap="wrap">
@@ -74,7 +75,17 @@ export function RideHistoryRow({
         <RideRating ride={ride} client={client} session={session} onUpdated={onUpdated} onDenied={onDenied} />
       ) : null}
       {ride.status==='completed'&&ride.captainPersonId!=null&&ride.fareCurrency?
-        <CustomerCaptainTip key={scope+':ride:'+ride.id} client={client} session={session} scope={scope} kind="ride" id={ride.id}/>:null}
+        <CustomerCaptainTip key={`${scope}:ride:${ride.id}`} client={client} session={session} scope={scope} kind="ride" id={ride.id}/>:null}
+      {['assigned','arrived','in_progress'].includes(ride.status)&&ride.captainPersonId!=null?(
+        <Stack gap="xs">
+          <Body size="caption" color="muted">يمكنك طلب مساعدة عبر الدعم. الرد غير فوري.</Body>
+          <Button compact variant="secondary" onPress={()=>router.push({pathname:'/',params:{supportRide:String(ride.id),rideSafety:'1'}})}>
+            مساعدة السلامة للرحلة
+          </Button>
+        </Stack>
+      ):null}
+      {['assigned','arrived','in_progress'].includes(ride.status)&&ride.captainPersonId!=null?
+        <PassengerRideTrackingShare key={`${scope}:ride-tracking:${ride.id}`} client={client} session={session} ride={ride} disabled={busy}/>:null}
       {(ride.status === 'completed' || ride.status === 'cancelled') && ride.captainPersonId != null ? (
         <Button compact variant="ghost" onPress={() => router.push({pathname:'/',params:{supportRide:String(ride.id)}})}>
           الإبلاغ عن غرض مفقود

@@ -1,0 +1,363 @@
+{
+  "info": {
+    "name": "BTHWANI Captain ride safety support",
+    "description": "Local synthetic assigned ride only. Creates and replays a safety case and reply. Run with reporting disabled.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for(const key of ['apiUrl','identityUrl']){",
+          "  if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get(key)||'')){",
+          "    pm.execution.skipRequest();throw new Error('Loopback origins required');",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Start local login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic Captain",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{loginIdentifier}}\",\"password\":\"{{loginPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('sessionToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bind Captain account",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Account scope present',()=>pm.expect(pm.response.headers.get('X-Merchant-Context')).to.match(/^[a-f0-9]{64}$/));",
+              "pm.collectionVariables.set('accountScope',pm.response.headers.get('X-Merchant-Context'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Find active synthetic ride",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/captain/rides",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "const ride=pm.response.json().find(r=>r.pickupAddress==='نقطة انطلاق التتبع'&&r.status==='in_progress');",
+              "if(!ride){pm.execution.setNextRequest(null);throw Error('Active synthetic ride required');}",
+              "pm.collectionVariables.set('rideId',ride.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create safety case",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/captain/support/cases",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"rideId\":{{rideId}},\"requestId\":\"{{caseRequest}}\",\"subject\":\"Synthetic safety\",\"body\":\"Synthetic safety report\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('caseRequest',pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "const c=pm.response.json();pm.test('Captain report',()=>{pm.expect(c.reporterRole).to.eql('captain');pm.expect(c.rideId).to.eql(Number(pm.collectionVariables.get('rideId')))});",
+              "pm.collectionVariables.set('caseId',c.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay safety case",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/captain/support/cases",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"rideId\":{{rideId}},\"requestId\":\"{{caseRequest}}\",\"subject\":\"Synthetic safety\",\"body\":\"Synthetic safety report\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Same case',()=>pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('caseId'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recover safety case",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/captain/support/cases/requests/{{caseRequest}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Recovered',()=>pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('caseId'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read safety conversation",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/captain/support/cases/{{caseId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Captain message',()=>pm.expect(pm.response.json().items[0].role).to.eql('captain'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reply to safety case",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/captain/support/cases/{{caseId}}/replies",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\": \"{{replyRequest}}\", \"body\": \"Synthetic follow up\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('replyRequest',pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Captain reply',()=>pm.expect(pm.response.json().role).to.eql('captain'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recover safety reply",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/captain/support/cases/{{caseId}}/replies/requests/{{replyRequest}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "X-Merchant-Context",
+            "value": "{{accountScope}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Recovered reply',()=>pm.expect(pm.response.json().body).to.eql('Synthetic follow up'));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

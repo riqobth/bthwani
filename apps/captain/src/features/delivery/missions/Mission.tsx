@@ -1,3 +1,4 @@
+import {CaptainDeliveryReschedule} from './CaptainDeliveryReschedule';
 import {CaptainCustodyReturn} from './CaptainCustodyReturn';
 import {useOrderSafety,OrderSafetyNotice} from '@bthwani/ui/order-safety';
 import {useEffect,useRef,useState} from 'react';
@@ -10,6 +11,7 @@ import Feather from '@expo/vector-icons/Feather';
 import {AssignedVehicleLabel} from '@bthwani/ui/assigned-vehicle';
 import {Badge,Banner,Button,Card,ItemTitle,Body,Row,Stack} from '@bthwani/ui/components';
 import {useDesignTheme} from '@bthwani/ui/theme';
+import {useProductDateTime} from '@bthwani/ui/date-time';
 import {localSimulation} from '@bthwani/ui/local-simulation';
 import {trackingAvailable,useTracking,startTracking,stopTracking} from '../navigation/live-location';
 import {formatMoney,type CaptainTask,type Session,type productClient} from '@bthwani/api-client';
@@ -45,6 +47,7 @@ export function Mission({task,send,busy:externalBusy,seconds,session,client,simu
  const destination=missionDestination(task);
  const directionKey=destination?`${task.orderId}:${task.stage}:${destination}`:undefined;
  const t=useDesignTheme();
+ const formatDate=useProductDateTime();
  const {stage,revision,orderId}=task;
  const safety=useOrderSafety(client,session,orderId,revision,!simulation&&['offered','assigned','authorized','picked_up'].includes(stage));
  const busy=externalBusy||safety.refreshing;
@@ -100,11 +103,13 @@ export function Mission({task,send,busy:externalBusy,seconds,session,client,simu
     {stage==='assigned'?'المرحلة ١ من ٣ · إذن المتجر':stage==='authorized'?'المرحلة ٢ من ٣ · استلام الطلب':'المرحلة ٣ من ٣ · تسليم للعميل'}
    </Body>
   </Row>:null}
+  {task.deliveryWindow?<Body color="muted">موعد التوصيل المعتمد: {formatDate(task.deliveryWindow.start)} – {formatDate(task.deliveryWindow.end)}</Body>:null}
   {task.cashDue?<Body emphasis="strong">المبلغ المطلوب تحصيله عند التسليم · {formatMoney(task.cashDue.amountMinor,task.cashDue.currency)}</Body>:null}
   {stage==='offered'?<Stack background="highlight" radius="medium" padding="md" gap="xs">
    <Body color="onHighlight" emphasis="strong">متبقي للقبول {seconds} ثانية</Body>
    {task.deliveryArea?<Body color="onHighlight">منطقة التوصيل: {task.deliveryArea.cityName} — {task.deliveryArea.serviceAreaName}</Body>:null}
   </Stack>:null}
+  {!simulation&&client&&['assigned','authorized','picked_up'].includes(stage)?<CaptainDeliveryReschedule key={orderId} client={client} session={session} storeId={task.storeId} orderId={orderId} busy={busy}/>:null}
   {stage==='assigned'||stage==='authorized'||stage==='picked_up'?<Stack gap="md">
    {stage!=='picked_up'?<Stack flexDirection="row" gap="sm">
     <Feather name="map-pin" size={22} color={t.action}/>

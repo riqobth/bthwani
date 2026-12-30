@@ -1,0 +1,266 @@
+{
+  "info": {
+    "name": "BTHWANI local gift invitation",
+    "description": "Local synthetic Finance invitation contract. Disable reporting.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for(const key of ['apiUrl','identityUrl']){",
+          "  if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get(key)||'')){",
+          "    pm.execution.skipRequest();throw new Error('Loopback origins required');",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Start local Customer login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>{pm.response.to.have.status(200)});",
+              "if(pm.response.code===200)pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic Customer",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{customerIdentifier}}\",\"password\":\"{{customerPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>{pm.response.to.have.status(200)});",
+              "if(pm.response.code===200)pm.collectionVariables.set('customerToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Issue pending gift",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/finance/gift-credits",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\":\"{{$guid}}\",\"amountMinor\":100,\"discountMinor\":0,\"currency\":\"YER\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('invitationRequestId',pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Gift remains unfunded',()=>{pm.response.to.have.status(201);const g=pm.response.json();pm.expect(g.payerDebited).to.eql(false);pm.collectionVariables.set('giftId',g.id);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Issue invitation",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/finance/gift-credits/{{giftId}}/invitation",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\":\"{{invitationRequestId}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Secret returned once without caching',()=>{pm.response.to.have.status(200);pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');const t=pm.response.json().token;pm.expect(t).to.match(/^[A-Za-z0-9_-]{43}$/);pm.collectionVariables.set('invitationToken',t);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay invitation",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/finance/gift-credits/{{giftId}}/invitation",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"requestId\":\"{{invitationRequestId}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Replay does not disclose a secret',()=>{pm.response.to.have.status(200);pm.expect(pm.response.json().token).to.eql(null);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Payer cannot claim own invitation",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/finance/gift-credit-invitations/claim",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"token\":\"{{invitationToken}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Payer is denied',()=>pm.expect([403,404]).to.include(pm.response.code));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject malformed token",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/finance/gift-credit-invitations/claim",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"token\":\"invalid\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Invalid or unverified claim rejected',()=>pm.expect([400,403]).to.include(pm.response.code));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read back unfunded gift",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/finance/gift-credits/{{giftId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('No debit or recipient before claim',()=>{pm.response.to.have.status(200);const g=pm.response.json();pm.expect(g.payerDebited).to.eql(false);pm.expect(g.recipientPersonId).to.eql(null);});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

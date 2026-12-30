@@ -42,6 +42,8 @@ SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, coales
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.delivery_latitude, o.delivery_longitude, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN sqlc.arg(include_review)::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN sqlc.arg(include_returns)::boolean THEN o.returned_items END::jsonb AS returned_items,
+       (SELECT g.gift FROM commerce.customer_order_gifts g WHERE g.provider_subject=o.provider_subject AND g.order_id=o.id)::jsonb AS gift,
+       coalesce((SELECT g.receipt_available FROM commerce.customer_order_gifts g WHERE g.provider_subject=o.provider_subject AND g.order_id=o.id),false)::boolean AS gift_receipt_available,
        o.item_removal_pending::boolean AS item_removal_pending,
        promotions.order_redemption_for_customer(o.provider_subject, o.id)::jsonb AS applied_coupon,
        finance.order_tender_for_party(o.provider_subject,o.id,NULL)::jsonb AS payment_split,
@@ -51,7 +53,7 @@ CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
         'itemId', item_id, 'title', title, 'unit', unit, 'unitPriceMinor', unit_price_minor,
         'quantity', quantity, 'lineTotalMinor', line_total_minor
-    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END || CASE WHEN measured_quantity IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('measuredQuantity',measured_quantity) END || CASE WHEN preparation_note IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('preparationNote',preparation_note) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
+    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END || CASE WHEN measured_quantity IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('measuredQuantity',measured_quantity) END || CASE WHEN preparation_note IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('preparationNote',preparation_note) END || CASE WHEN catalog_identity_version IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('catalogIdentityVersion',catalog_identity_version) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
     FROM commerce.customer_order_items
     WHERE provider_subject = o.provider_subject AND order_id = o.id
 ) lines
@@ -101,7 +103,7 @@ CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
         'itemId', item_id, 'title', title, 'unit', unit, 'unitPriceMinor', unit_price_minor,
         'quantity', quantity, 'lineTotalMinor', line_total_minor
-    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END || CASE WHEN measured_quantity IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('measuredQuantity',measured_quantity) END || CASE WHEN preparation_note IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('preparationNote',preparation_note) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
+    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END || CASE WHEN measured_quantity IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('measuredQuantity',measured_quantity) END || CASE WHEN preparation_note IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('preparationNote',preparation_note) END || CASE WHEN catalog_identity_version IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('catalogIdentityVersion',catalog_identity_version) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
     FROM commerce.store_order_items
     WHERE provider_subject = o.provider_subject AND order_id = o.id AND store_id = o.store_id
 ) lines
@@ -429,5 +431,35 @@ SELECT commerce.change_delivery_tracking(sqlc.arg(subject)::uuid,sqlc.arg(target
 -- name: ReadPublicDeliveryTracking :one
 SELECT commerce.public_delivery_tracking(sqlc.arg(hash)::text)::jsonb;
 
+-- name: ReadOrderDeliveryReschedule :one
+SELECT commerce.read_order_delivery_reschedule(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.narg(target_store)::bigint)::jsonb AS result;
+
+-- name: ProposeOrderDeliveryReschedule :one
+SELECT commerce.propose_order_delivery_reschedule(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target)::bigint,sqlc.arg(expected)::bigint,sqlc.arg(request_key)::uuid,
+ sqlc.arg(proposed_start)::timestamptz,sqlc.arg(proposed_end)::timestamptz,
+ sqlc.arg(fee_delta_minor)::bigint,sqlc.arg(reason)::text)::jsonb AS result;
+
+-- name: CoordinateOrderDeliveryReschedule :one
+SELECT commerce.coordinate_order_delivery_reschedule(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.narg(target_store)::bigint,sqlc.arg(proposal)::uuid,sqlc.arg(expected)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(confirmed)::boolean,sqlc.narg(note)::text)::jsonb AS result;
+
+-- name: DecideOrderDeliveryReschedule :one
+SELECT commerce.decide_order_delivery_reschedule(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(proposal)::uuid,sqlc.arg(expected)::bigint,sqlc.arg(request_key)::uuid,
+ sqlc.arg(accept)::boolean,sqlc.arg(accept_fee_delta)::boolean)::jsonb AS result;
+
 -- name: CanReadStoreOrders :one
 SELECT (commerce.store_order_projection_subject(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint) IS NOT NULL)::boolean AS allowed;
+
+-- name: ReadIntegrationStoreOrders :one
+SELECT commerce.read_integration_store_orders(sqlc.arg(target_store)::bigint)::jsonb AS result;
+
+-- name: BindOrderGift :one
+SELECT commerce.bind_order_gift(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(reviewed)::jsonb)::bigint AS result;
+
+-- name: GetOperatorOrderCancellationPolicy :one
+SELECT commerce.operator_order_cancellation_policy(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;

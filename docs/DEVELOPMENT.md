@@ -299,6 +299,8 @@ failure handling and verification as applicable. Use small edits and recoverable
 checkpoints throughout. Continue across those checkpoints without treating an
 individual fix, passing test or commit as the end of the session. Do not add
 unapproved scope to meet a completion target or claim closure without evidence.
+Do not impose a fixed time, batch size or issue quota. Reuse valid evidence and
+continue independent ready work while checks or decisions are pending.
 
 Reassess after each outcome or blocker. Stop when the user stops the work, no
 authorized actionable scope remains, or the session cannot continue. Leave a
@@ -428,6 +430,12 @@ Choose the simplest complete solution that satisfies the approved behavior,
 security and data invariants. Do not chase individual symptoms with successive
 patches when a common structural cause is proven. Do not introduce duplicate
 rules, competing write paths, unnecessary abstractions or contradictory behavior.
+Keep code, files and directories at the canonical responsibility owner under
+[Foundation](ARCHITECTURE.md#foundation). For a proven structural defect, replace
+the affected responsibility at that owner and remove the superseded paths as
+part of the verified change. Do not use forced deletion on unverified paths,
+protected data or another writer's work. Preserve necessary generated outputs,
+history and distinct responsibilities under their owning lifecycle.
 When structure prevents a correct solution, rebuild the affected responsibility
 at its canonical owner before adding dependent behavior. Plan the transition
 of valid data and behavior, verify affected consumers and recovery, then remove
@@ -627,6 +635,15 @@ Verify the target is the intended local environment, then reset or recreate it
 as needed without owner approval. Do not add compatibility migrations or code
 solely to preserve discarded test records. When retaining a database, keep its
 applied migration history consistent with the migration stream.
+
+Before applying 00538 to a persistent environment, drain gift-credit writers
+and their in-flight transactions until the updated application is active.
+The migration locks the gift tables and rejects unverifiable event and posting
+history. A lock alone cannot fence a request that has not yet accessed those
+tables. If the check fails, retain the original evidence and reconcile with
+Finance using authorized source records before retrying. Do not infer a debit
+from `payer_debited`. Verify account balances against the ledger separately.
+Disposable local profiles can be reset under the policy above.
 
 When a full migration rebuild is selected and every affected environment can
 be recreated without a persistent consumer of the old history, replace the
@@ -828,6 +845,24 @@ the reason and verify the manual path. Exercise missing or stale evidence, denie
 actions, confirmation and recovery where applicable. Unmet applicable criteria
 or missing evidence block acceptance of the affected journey. A recommendation
 display or passing backend test alone does not establish end-to-end acceptance.
+
+For every admitted journey, verify ordinary completion with AI providers
+unconfigured and unavailable. Include guidance, authorized defaults, actionable
+blockers, result readback and recovery as applicable. For Merchant and Operator
+routine work, exercise a single authorized actor across the relevant workspaces
+and confirm that handoffs preserve context. Keep required separation of duties
+and approvals intact. Record each applicable criterion and evidence in the
+owning issue. Acceptance requires all applicable mandatory criteria, including
+existing journeys when assessed for delivery. Unverified criteria remain open.
+
+For Order Management and Captain opportunity work, verify a waiting delivery
+ from the Operator's prioritized work through area selection, authorized
+ dispatch review, result readback and return to the original context. Compare
+ the same journey's navigation, re-entry and waiting before and after. Verify
+ Captain opportunity aggregates separately from assigned-task tracking.
+ Exercise stale presence, missing area data, denied access and uncertain
+ assignment results. Historical demand cards alone do not establish live
+ coverage. Record applicable evidence in the owning issues.
 
 Assess user effort for every development task before implementation and again
 at acceptance. Identify the intended user outcome and affected journeys. For

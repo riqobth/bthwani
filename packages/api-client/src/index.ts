@@ -1,3 +1,5 @@
+import {publicDiscountOperations} from './domains/promotions/public-discount';
+export type {PublicDiscount,PublicDiscountQuote} from './domains/promotions/public-discount';
 import {staffInvitationOperations} from './domains/identity/staff-invitations';
 export type {StaffRole,StaffInvitation,StaffPolicy,StaffWorkspace,StaffInviteInput,StaffRevokeInput,StaffClaimInput,StaffClaimPreview,StaffInviteResult,StaffPolicyInput} from './domains/identity/staff-invitations';
 import {lotExpiryOperations} from './domains/inventory/lot-expiry';
@@ -16,6 +18,10 @@ import {preparationEstimateOperations} from './domains/merchants/preparation-est
 export {validSaveStorePreparationEstimate,type StorePreparationEstimate,type OrderStorePreparationEstimate,type SaveStorePreparationEstimateInput} from './domains/merchants/preparation-estimate';
 import {businessContactOperations} from './domains/merchants/business-contact';
 export {validSaveStoreBusinessContact,type StoreBusinessContact,type PublicStoreBusinessContact,type SaveStoreBusinessContactInput} from './domains/merchants/business-contact';
+import {platformOfferOperations} from './domains/finance/platform-offer';
+export type {PlatformOfferInput,PlatformOfferState,PlatformOfferVersion} from './domains/finance/platform-offer';
+import {syntheticDeliveryFundingOperations} from './domains/finance/synthetic-delivery-funding';
+export type {SyntheticDeliveryFundingState,SyntheticDeliveryFundingUpdate} from './domains/finance/synthetic-delivery-funding';
 import {deliveryFundingOperations} from './domains/finance/delivery-funding';
 export type {DeliveryFundingVersion,DeliveryFundingState,ProposeDeliveryFundingInput} from './domains/finance/delivery-funding';
 export type {PublicDeliveryBaseFee} from "./domains/geography/geofences";
@@ -24,6 +30,25 @@ import {deliveryThresholdOperations} from "./domains/merchants/delivery-threshol
 export type {DeliveryThresholdReview,PublicStoreDeliveryThresholds,DeliveryThresholdPolicy,PublishDeliveryThresholdPolicyInput,StoreDeliveryThresholds,SaveStoreDeliveryThresholdsInput} from "./domains/merchants/delivery-thresholds";
 import {orderItemRemovalOperations} from "./domains/commerce/order-item-removal";
 export type {OrderItemRemoval,ProposeOrderItemRemovalInput,DecideOrderItemRemovalInput} from "./domains/commerce/order-item-removal";
+import {orderDeliveryRescheduleOperations} from "./domains/commerce/order-delivery-reschedule";
+export type {OrderDeliveryReschedule,ProposeOrderDeliveryRescheduleInput,CoordinateOrderDeliveryRescheduleInput,DecideOrderDeliveryRescheduleInput} from "./domains/commerce/order-delivery-reschedule";
+import {giftCreditOperations} from "./domains/finance/gift-credits";
+export type {GiftCredit,GiftCreditPage,GiftCreditEvent,GiftCreditState,IssueGiftCreditInput,VerifyGiftCreditRecipientInput,RedeemGiftCreditInput,CancelGiftCreditInput} from "./domains/finance/gift-credits";
+import {loyaltyReviewOperations} from "./domains/promotions/loyalty-reviews";
+import {syntheticPrizeWheelOperations} from './domains/promotions/synthetic-prize-wheel';
+import {loyaltyProgramOperations} from "./domains/promotions/loyalty-program";
+export type {LoyaltyProgram,LoyaltyProgramUpdate} from "./domains/promotions/loyalty-program";
+import {loyaltyOperations} from "./domains/promotions/loyalty";
+export type {LoyaltyProgramScope,FundingParty,LoyaltyAccount,LoyaltyAccountPage,CampaignBudgetPool,CampaignBudgetReservation,CampaignBudgetResult,ReserveCampaignBudgetInput,ReleaseCampaignBudgetInput} from "./domains/promotions/loyalty";
+import {externalDeliveryOperations} from "./domains/fulfillment/external-delivery";
+export type {ExternalDelivery,QuoteExternalDeliveryInput,ConfirmExternalDeliveryInput,CancelExternalDeliveryInput} from "./domains/fulfillment/external-delivery";
+import {storeSupportHistoryOperations} from './domains/identity/store-support-history';
+export type {StoreSupportRead,StoreSupportHistory,StoreSupportRequestReceipt} from './domains/identity/store-support-history';
+import {storeSupportOperations} from './domains/identity/store-support';
+export {StoreSupportRequestError} from './domains/identity/store-support';
+export type {StoreSupportGrant,StoreSupportAccessPage,StoreSupportProjection,GrantStoreSupportInput,RevokeStoreSupportInput} from './domains/identity/store-support';
+import {supportTempAccessOperations} from "./domains/identity/support-temp-access";
+export type {SupportTempAccessScopeKind,SupportTempAccessGrant,GrantSupportTempAccessInput,RevokeSupportTempAccessInput} from "./domains/identity/support-temp-access";
 import {orderCancellationOperations} from "./domains/commerce/order-cancellation";
 export type {CancellationPolicy,PublishCancellationPolicyInput,OrderCancellationPreview} from "./domains/commerce/order-cancellation";
 import {orderAttentionOperations} from "./domains/commerce/order-attention";
@@ -82,7 +107,7 @@ import { productCategoryOperations } from "./domains/catalog/product-categories"
 import { catalogueOperations } from "./domains/catalog/catalogue-operations";
 export { validCatalogueOffer } from "./domains/catalog/catalogue-operations";
 import { checkoutOperations } from "./domains/commerce/checkout";
-import { deliveryStudyOperations } from './domains/feasibility/delivery-study';
+import { deliveryStudyOperations } from './domains/promotions/synthetic-delivery';
 import { contentOperations } from "./domains/content/content";
 import {storePageOperations} from "./domains/content/store-pages";
 import {basketComparisonOperations} from './domains/commerce/basket-comparison';
@@ -118,6 +143,7 @@ export type {ParcelPolicy,PublishParcelPolicyInput,ParcelReturnReason} from "./d
 export {parcelReturnAllowed} from "./domains/logistics/parcel-policy";
 import { fulfillmentOperations } from "./domains/fulfillment/fulfillment";
 import { accountRecoveryOperations } from "./domains/identity/account-recovery";
+import { accountVerificationOperations } from "./domains/identity/account-verification";
 export type { RecoveryFlow, RecoverySettings } from "./domains/identity/account-recovery";
 import {orderQualificationOperations} from "./domains/commerce/order-qualification";
 export type {OrderQualification} from "./domains/commerce/order-qualification";
@@ -219,6 +245,7 @@ export function productClient(
     ...discoveryCategoryOperations(context),
     ...ordersOperations(context),
     ...promotionsOperations(context),
+    ...publicDiscountOperations(context),
     ...marketingOperations(context),
     ...messageOperations(context),
     ...inquiryOperations(context),
@@ -240,6 +267,16 @@ export function productClient(
     ...storeCustodyReturnOperations(context),
     ...orderCancellationOperations(context),
     ...orderItemRemovalOperations(context),
+    ...orderDeliveryRescheduleOperations(context),
+    ...giftCreditOperations(context),
+    ...loyaltyOperations(context),
+    ...loyaltyProgramOperations(context),
+    ...syntheticPrizeWheelOperations(context),
+    ...loyaltyReviewOperations(context),
+    ...externalDeliveryOperations(context),
+    ...supportTempAccessOperations(context),
+    ...storeSupportOperations(context),
+    ...storeSupportHistoryOperations(context),
     ...shoppingOperations(context),
     ...shoppingGroupOperations(context),
     ...gtinOperations(context),
@@ -263,7 +300,9 @@ export function productClient(
     ...offerFavoriteOperations(context),
     ...savedShoppingListOperations(context),
     ...financeOperations(context),
+    ...syntheticDeliveryFundingOperations(context),
     ...deliveryFundingOperations(context),
+    ...platformOfferOperations(context),
     ...captainEarningsOperations(context),
     ...captainPayoutOperations(context),
     ...inspectedWalletRefundOperations(context),
@@ -275,6 +314,7 @@ export function productClient(
     ...identityOperations(context),
     ...orderQualificationOperations(context),
     ...accountRecoveryOperations(context),
+    ...accountVerificationOperations(context),
     ...identitySessionOperations(context),
     ...fulfillmentOperations(context),
   };
@@ -322,7 +362,7 @@ export type {CategoryIconAsset,CategoryIconUpload} from './domains/content/contr
 export {storeFulfillment,availableHandover} from './domains/fulfillment/store-fulfillment';
 
 export type {DeliveryStudyPlan,DeliveryStudyOffer,DeliveryStudyStore,DeliveryStudySubscription,DeliveryStudyAction,
- DeliveryStudyScenario,DeliveryStudyScenarioResult} from './domains/feasibility/delivery-study';
+ DeliveryStudyScenario,DeliveryStudyScenarioResult} from './domains/promotions/synthetic-delivery';
 
 export type ProductClient = ReturnType<typeof productClient>;
 
@@ -441,7 +481,7 @@ export type {
   CreateDraftOrderInput,
 } from './domains/commerce/draft-orders';
 
-export type {RideFareOffer,RideFareOffers} from './domains/mobility/ride-offers';
+export type {RideFareOffer,RideFareOffers,CustomerRideOffersWithBasis} from './domains/mobility/ride-offers';
 
 export {
   parseManagedDiscoveryReel,
@@ -475,3 +515,11 @@ export type {OfferComparison} from './domains/discovery/offer-comparison';
 
 export {emptyProductContent,validProductContent,type ProductContent} from './domains/catalog/product-content';
 export type {CodDiscrepancyReview} from './domains/finance/cod-discrepancies';
+
+export type {LoyaltyReview, LoyaltyReviewPage} from "./domains/promotions/loyalty-reviews";
+
+export type {ReviewPhoto,ReviewPhotoTakedownItem,CustomerProductReviewPhotoCommand,ProductReviewPhotoQueueItem,ReviewPhotoCommand,CustomerReviewPhotoCommand,OperatorReviewPhotoCommand,ReviewPhotoQueueItem} from "./domains/discovery/review-photos";
+
+export type {SyntheticPrizeWheelState,SyntheticPrizeWheelBudgetUpdate} from './domains/promotions/synthetic-prize-wheel';
+export type {PassengerRideTrackingState,ChangePassengerRideTracking,PublicPassengerRideTracking} from './domains/mobility/passenger-tracking';
+export type {TrackingShareState} from './validation/tracking-share';

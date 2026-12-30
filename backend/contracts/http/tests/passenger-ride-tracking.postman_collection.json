@@ -1,0 +1,317 @@
+{
+  "info": {
+    "name": "BTHWANI passenger ride tracking",
+    "description": "Local synthetic active ride only. Supply a fresh cryptographically random 32-byte hexadecimal trackingToken. Creates and revokes a link. Run with report events disabled.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for(const key of ['apiUrl','identityUrl']){",
+          "  if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get(key)||'')){",
+          "    pm.execution.skipRequest();throw new Error('Loopback origins required');",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Start local login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic customer",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{loginIdentifier}}\",\"password\":\"{{loginPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('sessionToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bind customer account",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Account scope present',()=>pm.expect(pm.response.headers.get('X-Merchant-Context')).to.match(/^[a-f0-9]{64}$/));",
+              "pm.collectionVariables.set('accountScope',pm.response.headers.get('X-Merchant-Context'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read active synthetic ride",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/mobility/rides/history",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "const ride=pm.response.json().active.find(r=>r.pickupAddress==='نقطة انطلاق التتبع'&&r.status==='in_progress');",
+              "if(!ride){pm.execution.setNextRequest(null);throw Error('Active synthetic ride required');}",
+              "for(const key of ['id','revision','pickupAddress','dropoffAddress'])pm.collectionVariables.set('ride_'+key,ride[key]);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read owned tracking state",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/passenger-ride-tracking/{{ride_id}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('version',pm.response.json().version);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create reviewed ride link",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/me/passenger-ride-tracking/{{ride_id}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{createBody}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const token=pm.variables.get('trackingToken');if(!/^[a-f0-9]{64}$/.test(token||'')){pm.execution.skipRequest();throw Error('Secure local token required');}",
+              "const v=pm.collectionVariables;v.set('createBody',JSON.stringify({action:'create',expectedVersion:Number(v.get('version')),token,rideRevision:Number(v.get('ride_revision')),pickupAddress:v.get('ride_pickupAddress'),dropoffAddress:v.get('ride_dropoffAddress')}));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Active next version',()=>{const v=pm.response.json();pm.expect(v.active).to.eql(true);pm.expect(v.version).to.eql(Number(pm.collectionVariables.get('version'))+1);pm.collectionVariables.set('createdVersion',v.version);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay identical creation",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/me/passenger-ride-tracking/{{ride_id}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{createBody}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Active next version',()=>{const v=pm.response.json();pm.expect(v.active).to.eql(true);pm.expect(v.version).to.eql(Number(pm.collectionVariables.get('version'))+1);pm.collectionVariables.set('createdVersion',v.version);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Anonymous status projection",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/public/passenger-ride-tracking",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"token\":\"{{trackingToken}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Only reviewed route and status',()=>{const v=pm.response.json();pm.expect(Object.keys(v).sort()).to.eql(['dropoffAddress','expiresAt','pickupAddress','status']);pm.expect(v.status).to.be.oneOf(['assigned','arrived','in_progress']);pm.expect(v.pickupAddress).to.eql(pm.collectionVariables.get('ride_pickupAddress'));pm.expect(v.dropoffAddress).to.eql(pm.collectionVariables.get('ride_dropoffAddress'));});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Revoke owned link",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/me/passenger-ride-tracking/{{ride_id}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{sessionToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"expectedVersion\":{{createdVersion}},\"action\":\"revoke\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Revoked',()=>pm.expect(pm.response.json().active).to.eql(false));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Anonymous access after revocation",
+      "request": {
+        "method": "POST",
+        "url": "{{apiUrl}}/public/passenger-ride-tracking",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"token\":\"{{trackingToken}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404',()=>pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

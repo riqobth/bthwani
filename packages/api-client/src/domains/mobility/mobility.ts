@@ -1,5 +1,6 @@
 import { validAccessAndPins } from '../geography/access-location-validation';
 import { rideFareEstimateOperations } from './fare-estimate';
+import {passengerTrackingOperations} from './passenger-tracking';
 import {rideOfferOperations,parseRideFareOffer} from './ride-offers';
 import { parseAssignedVehicle } from '../fulfillment/assigned-vehicle-validation';
 import { parseServiceHistory, validateHistoryQuery, type HistoryQuery } from "../../validation/service-history";
@@ -166,5 +167,6 @@ export function mobilityOperations(context: ClientContext) {
       }),
     ...rideFareEstimateOperations(context),
     ...rideOfferOperations(context,parseRide),
+    ...passengerTrackingOperations(context),
   };
 }

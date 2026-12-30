@@ -9,8 +9,8 @@ function supportOrderMatches(items:readonly {orderId:number|null}[],orderId:numb
  return orderId===undefined||items.every(item=>item.orderId===orderId);
 }
 
-export type SupportCase={id:number;orderId:number|null;rideId?:number;productReport?:ProductReportSnapshot;subject:string;state:'open'|'resolved';createdAt:string;latestMessageId:number;resolution:string|null;warrantyItemId?:number;warrantyPolicyRevision?:number};
-export type SupportMessage={id:number;role:'customer'|'operator';body:string;createdAt:string};
+export type SupportCase={id:number;orderId:number|null;rideId?:number;reporterRole?:'captain';productReport?:ProductReportSnapshot;subject:string;state:'open'|'resolved';createdAt:string;latestMessageId:number;resolution:string|null;warrantyItemId?:number;warrantyPolicyRevision?:number};
+export type SupportMessage={id:number;role:'customer'|'operator'|'captain';body:string;createdAt:string};
 export type SupportNotification={id:number;caseId:number;kind:'reply'|'resolved';createdAt:string};
 export type SupportNotificationHistoryItem=SupportNotification&{read:boolean};
 export type SupportNotificationHistoryPage={items:SupportNotificationHistoryItem[];more:boolean};
@@ -21,14 +21,15 @@ export type SupportNotePage={items:SupportNote[];more:boolean};
 export type SupportCaseList={items:SupportCase[];more:boolean};
 export type SupportCasePage={case:SupportCase;items:SupportMessage[];more:boolean;warrantyPolicy?:StorePage};
 function parseCase(v:unknown):SupportCase{
- if(!record(v)||Object.keys(v).length!==7+Number(v.warrantyItemId!==undefined)*2+Number(v.productReport!==undefined)+Number(v.rideId!==undefined)||!storeId(v.id)||
+ if(!record(v)||Object.keys(v).length!==7+Number(v.reporterRole!==undefined)+Number(v.warrantyItemId!==undefined)*2+Number(v.productReport!==undefined)+Number(v.rideId!==undefined)||!storeId(v.id)||
+  (v.reporterRole!==undefined&&(v.reporterRole!=='captain'||!storeId(v.rideId)))||
   !(storeId(v.orderId)&&v.productReport===undefined&&v.rideId===undefined||
     v.orderId===null&&storeId(v.rideId)&&v.productReport===undefined&&v.warrantyItemId===undefined||
     v.orderId===null&&v.rideId===undefined&&v.productReport!==undefined&&v.warrantyItemId===undefined)||
   !storeId(v.latestMessageId)||(v.state!=='open'&&v.state!=='resolved')||!date(v.createdAt))throw new ServiceError(503);
  if((v.warrantyItemId===undefined)!==(v.warrantyPolicyRevision===undefined)||v.warrantyItemId!==undefined&&(!storeId(v.warrantyItemId)||typeof v.warrantyPolicyRevision!=='number'||!Number.isSafeInteger(v.warrantyPolicyRevision)||v.warrantyPolicyRevision<0))throw new ServiceError(503);
  if(v.state==='open'&&v.resolution!==null)throw new ServiceError(503);
- return {id:v.id,orderId:v.orderId as number|null,...(v.rideId===undefined?{}:{rideId:v.rideId as number}),...(v.productReport===undefined?{}:{productReport:parseProductReportSnapshot(v.productReport)}),...(v.warrantyItemId===undefined?{}:{warrantyItemId:v.warrantyItemId as number,warrantyPolicyRevision:v.warrantyPolicyRevision as number}),subject:trimmedText(v.subject,120,503),state:v.state,createdAt:v.createdAt,latestMessageId:v.latestMessageId,resolution:v.resolution===null?null:trimmedText(v.resolution,1000,503)};
+ return {id:v.id,orderId:v.orderId as number|null,...(v.reporterRole===undefined?{}:{reporterRole:v.reporterRole as 'captain'}),...(v.rideId===undefined?{}:{rideId:v.rideId as number}),...(v.productReport===undefined?{}:{productReport:parseProductReportSnapshot(v.productReport)}),...(v.warrantyItemId===undefined?{}:{warrantyItemId:v.warrantyItemId as number,warrantyPolicyRevision:v.warrantyPolicyRevision as number}),subject:trimmedText(v.subject,120,503),state:v.state,createdAt:v.createdAt,latestMessageId:v.latestMessageId,resolution:v.resolution===null?null:trimmedText(v.resolution,1000,503)};
 }
 function parseEscalation(v:unknown,id:number):SupportEscalation{
  if(!record(v)||Object.keys(v).length!==4||v.caseId!==id||!storeId(v.actorId)||!date(v.createdAt))throw new ServiceError(503);
@@ -43,7 +44,7 @@ function parseNote(v:unknown):SupportNote{
  return {id:v.id,body:trimmedText(v.body,1000,503),createdAt:v.createdAt};
 }
 function parseMessage(v:unknown):SupportMessage{
- if(!record(v)||Object.keys(v).length!==4||!storeId(v.id)||(v.role!=='customer'&&v.role!=='operator')||!date(v.createdAt))throw new ServiceError(503);
+ if(!record(v)||Object.keys(v).length!==4||!storeId(v.id)||(v.role!=='customer'&&v.role!=='operator'&&v.role!=='captain')||!date(v.createdAt))throw new ServiceError(503);
  return {id:v.id,role:v.role,body:trimmedText(v.body,1000,503),createdAt:v.createdAt};
 }
 export function supportOperations({api,writeHeaders,bounded}:ClientContext){
@@ -56,6 +57,57 @@ export function supportOperations({api,writeHeaders,bounded}:ClientContext){
  }
  function key(v:string){if(!isNonNilUuid(v)||v!==v.toLowerCase())throw new ServiceError(400)}
  return {
+  captainRideSupportCases:(s:Session,rideId?:number,before?:number)=>bounded(async signal=>{
+   ids(rideId,before);
+   const r=await api.GET('/captain/support/cases',{signal,headers:writeHeaders(s),params:{query:{...(rideId===undefined?{}:{rideId}),...(before===undefined?{}:{before})}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const result=page(r.data,parseCase,before,c=>c.latestMessageId);
+   if(result.items.some(c=>c.reporterRole!=='captain'||c.rideId===undefined||(rideId!==undefined&&c.rideId!==rideId)))throw new ServiceError(503);
+   return result;
+  }),
+  captainRideSupportCaseByRequest:(s:Session,rideId:number,requestId:string)=>bounded(async signal=>{
+   ids(rideId);key(requestId);
+   const r=await api.GET('/captain/support/cases/requests/{requestId}',{signal,headers:writeHeaders(s),params:{path:{requestId}}});
+   if(r.response.status===404)return null;
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const c=parseCase(r.data);
+   if(c.reporterRole!=='captain'||c.rideId!==rideId)throw new ServiceError(503);
+   return c;
+  }),
+  createCaptainRideSupportCase:(s:Session,rideId:number,requestId:string,subject:string,body:string)=>bounded(async signal=>{
+   ids(rideId);key(requestId);trimmedText(subject,120,400);trimmedText(body,1000,400);
+   const r=await api.POST('/captain/support/cases',{signal,headers:writeHeaders(s),body:{rideId,requestId,subject,body}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const c=parseCase(r.data);
+   if(c.reporterRole!=='captain'||c.rideId!==rideId||c.subject!==subject)throw new ServiceError(503);
+   return c;
+  }),
+  captainRideSupportCase:(s:Session,id:number,before?:number)=>bounded(async signal=>{
+   ids(id,before);
+   const r=await api.GET('/captain/support/cases/{id}',{signal,headers:writeHeaders(s),params:{path:{id},query:before===undefined?{}:{before}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   if(!record(r.data)||Object.keys(r.data).length!==3)throw new ServiceError(503);
+   const c=parseCase(r.data.case),messages=page(r.data,parseMessage,before);
+   if(c.id!==id||c.reporterRole!=='captain'||messages.items.some(m=>m.role==='customer'||m.id>c.latestMessageId))throw new ServiceError(503);
+   return {case:c,...messages};
+  }),
+  captainRideReplyByRequest:(s:Session,id:number,requestId:string)=>bounded(async signal=>{
+   ids(id);key(requestId);
+   const r=await api.GET('/captain/support/cases/{id}/replies/requests/{requestId}',{signal,headers:writeHeaders(s),params:{path:{id,requestId}}});
+   if(r.response.status===404)return null;
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const m=parseMessage(r.data);
+   if(m.role!=='captain')throw new ServiceError(503);
+   return m;
+  }),
+  replyCaptainRideSupportCase:(s:Session,id:number,requestId:string,body:string)=>bounded(async signal=>{
+   ids(id);key(requestId);trimmedText(body,1000,400);
+   const r=await api.POST('/captain/support/cases/{id}/replies',{signal,headers:writeHeaders(s),params:{path:{id}},body:{requestId,body}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const m=parseMessage(r.data);
+   if(m.role!=='captain'||m.body!==body)throw new ServiceError(503);
+   return m;
+  }),
   supportCases:(s:Session,operator=false,before?:number,state?:'all'|'open'|'resolved'|'escalated',orderId?:number)=>bounded(async(signal):Promise<SupportCaseList>=>{
    ids(orderId,before);
    if(state!==undefined&&(!operator||!['all','open','resolved','escalated'].includes(state)))throw new ServiceError(400);
@@ -63,7 +115,7 @@ export function supportOperations({api,writeHeaders,bounded}:ClientContext){
    const r=operator?await api.GET('/operator/support/cases',{signal,headers,params:{query:{...params.query,...(state?{state}:{})}}}):await api.GET('/me/support/cases',{signal,headers,params});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const result=page(r.data,parseCase,before,c=>c.latestMessageId);
-   if(!supportOrderMatches(result.items,orderId))throw new ServiceError(503);
+   if((!operator&&result.items.some(c=>c.reporterRole!==undefined))||!supportOrderMatches(result.items,orderId))throw new ServiceError(503);
    if(state&&state!=='all'&&result.items.some(c=>c.state!==(state==='escalated'?'open':state)))throw new ServiceError(503);
    return result;
   }),
@@ -73,7 +125,7 @@ export function supportOperations({api,writeHeaders,bounded}:ClientContext){
    const r=operator?await api.GET('/operator/support/cases/{id}',{signal,headers,params}):await api.GET('/me/support/cases/{id}',{signal,headers,params});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    if(!record(r.data)||Object.keys(r.data).length!==3+Number(r.data.warrantyPolicy!==undefined))throw new ServiceError(503);
-   const c=parseCase(r.data.case);if(c.id!==id||!supportOrderMatches([c],orderId))throw new ServiceError(503);
+   const c=parseCase(r.data.case);if(c.id!==id||(!operator&&c.reporterRole!==undefined)||!supportOrderMatches([c],orderId))throw new ServiceError(503);
    let policy:StorePage|undefined;
    if(r.data.warrantyPolicy!==undefined){
     const raw=r.data.warrantyPolicy;
@@ -114,6 +166,15 @@ export function supportOperations({api,writeHeaders,bounded}:ClientContext){
    const r=await api.POST('/me/support/cases',{signal,headers:writeHeaders(s),body:{orderId,requestId,subject,body,...(warrantyItemId===undefined?{}:{warrantyItemId})}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const c=parseCase(r.data);if(c.orderId!==orderId||c.subject!==subject||c.warrantyItemId!==warrantyItemId)throw new ServiceError(503);return c;
+  }),
+  rideSupportCaseByRequest:(s:Session,rideId:number,requestId:string)=>bounded(async signal=>{
+   ids(rideId);key(requestId);
+   const r=await api.GET('/me/support/ride-cases/requests/{requestId}',{signal,headers:writeHeaders(s),params:{path:{requestId}}});
+   if(r.response.status===404)return null;
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const c=parseCase(r.data);
+   if(c.rideId!==rideId||c.orderId!==null)throw new ServiceError(503);
+   return c;
   }),
   createRideSupportCase:(s:Session,rideId:number,requestId:string,subject:string,body:string)=>bounded(async(signal)=>{
    ids(rideId);key(requestId);trimmedText(subject,120,400);trimmedText(body,1000,400);

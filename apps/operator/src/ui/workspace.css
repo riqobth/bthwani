@@ -136,7 +136,7 @@
 .operator-nav-pins { padding-bottom: 4px; }
 .operator-header { min-height: 68px; padding: 10px clamp(20px, 3vw, 48px); position: sticky; top: 0; z-index: 4; }
 .operator-global-search { width: min(380px, 100%); }
-.operator-global-search .ant-input-affix-wrapper { border-radius: 10px; }
+.operator-global-search.ant-select { border-radius: 10px; }
 .operator-header-actions .ant-btn { border-radius: 10px; }
 .operator-workspace { width: 100%; max-width: 1600px; margin-inline: auto; padding: 32px clamp(20px, 3vw, 48px) 48px; }
 .operator-page-heading {
@@ -251,22 +251,22 @@
  .operator-heading-wave { width: 32%; opacity: .25; }
  .operator-search-shortcut { display: none; }
 }
-.operator-header .operator-global-search .ant-input-affix-wrapper,
+.operator-header .operator-global-search.ant-select,
 .operator-header .operator-header-actions .ant-btn,
 .operator-header .operator-header-start > .ant-btn {
  background: var(--operator-search-surface);
  color: var(--operator-search-text);
  border-color: var(--operator-search-surface);
 }
-.operator-header .operator-global-search .ant-input,
-.operator-header .operator-global-search .ant-input-prefix { color: var(--operator-search-text); }
-.operator-header .operator-global-search .ant-input::placeholder { color: var(--operator-search-text); opacity: .72; }
+.operator-header .operator-global-search.ant-select,
+.operator-header .operator-global-search .ant-select-prefix { color: var(--operator-search-text); }
+.operator-header .operator-global-search .ant-select-selection-placeholder { color: var(--operator-search-text); opacity: .72; }
 .operator-shell .operator-header .operator-header-actions .ant-btn:hover {
  background: var(--operator-search-surface);
  color: var(--operator-search-text);
  border-color: var(--operator-highlight);
 }
-.operator-header .operator-global-search .ant-input-affix-wrapper {
+.operator-header .operator-global-search.ant-select {
  min-height: 42px;
  border-radius: 14px;
  padding-inline: 14px;

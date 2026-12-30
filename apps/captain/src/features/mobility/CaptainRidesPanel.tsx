@@ -1,5 +1,7 @@
+import {useState} from 'react';
+import {CaptainRideSafety} from '../support/CaptainRideSafety';
 import Feather from '@expo/vector-icons/Feather';
-import {RideRatingAppeal} from '../support/RideRatingAppeal';
+import {RecordedRatingAppeal} from '../support/RecordedRatingAppeal';
 import {CaptainRideFareOffer} from './CaptainRideFareOffer';
 import { DirectionsButton } from '../delivery/navigation/DirectionsButton';
 import { rideDestination } from '../delivery/navigation/transport-directions';
@@ -60,6 +62,7 @@ type Props = {
 
 export function CaptainRidesPanel({rides, busy, commit, client, session}: Props) {
   const theme = useDesignTheme();
+  const [safety,setSafety]=useState<number|undefined>();
   const {selection,refresh}=useAssignmentSelection(client,session,rides);
   const mine = rides.filter(r => r.status === 'assigned' || r.status === 'arrived' || r.status === 'in_progress');
   const openRequests = rides.filter(r => r.status === 'requested');
@@ -79,7 +82,7 @@ export function CaptainRidesPanel({rides, busy, commit, client, session}: Props)
     const step = nextAction[ride.status];
     const destination = rideDestination(ride);
     return (
-      <Stack key={ride.id} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
+      <Stack key={ride.id} testID={`captain-ride-${ride.id}`} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
         <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
           <ItemTitle>{`رحلة #${ride.id}`}</ItemTitle>
           <Row gap="xs" flexWrap="wrap">
@@ -106,12 +109,17 @@ export function CaptainRidesPanel({rides, busy, commit, client, session}: Props)
           <Body emphasis="strong">{`الأجرة: ${formatMoney(ride.fareMinor, ride.fareCurrency)}`}</Body>
         ) : null}
         {ride.status==='completed'&&'rating' in ride&&ride.rating!=null?
-          <RideRatingAppeal key={ride.id+':rating'} rideId={ride.id} score={ride.rating} client={client} session={session}/>:null}
+          <RecordedRatingAppeal key={ride.id+':rating'} kind="ride" id={ride.id} score={ride.rating} client={client} session={session}/>:null}
         {destination ? <DirectionsButton context={`ride:${ride.id}:${ride.status}:${destination}`}
           destination={destination} busy={busy} label={`الاتجاهات إلى ${ride.status === 'assigned' || ride.status === 'arrived' ? 'نقطة الانطلاق' : 'الوجهة'}`} /> : null}
         {ride.status==='requested'&&'offerEstimateMinor' in ride?
           <CaptainRideFareOffer key={ride.id} ride={ride} busy={busy} ready={selectionReady(selection)}
            binding={selection.status==='ready'?selection.binding:undefined} commit={commit} refresh={refresh}/>:null}
+        {ride.status!=='requested'?<Button compact variant="secondary" disabled={busy} onPress={()=>setSafety(ride.id)}>
+          {ride.status==='completed'||ride.status==='cancelled'?'متابعة بلاغ السلامة':'مساعدة السلامة'}
+        </Button>:null}
+        {safety===ride.id?<CaptainRideSafety client={client} session={session} rideId={ride.id}
+          active={mine.some(r=>r.id===ride.id)} onClose={()=>setSafety(undefined)}/>:null}
         {step ? (
           <Button
             compact
@@ -128,6 +136,9 @@ export function CaptainRidesPanel({rides, busy, commit, client, session}: Props)
 
   return (
     <Stack gap="lg" testID="captain-rides-panel">
+      <Button variant="secondary" disabled={busy} onPress={()=>setSafety(0)}>بلاغات السلامة</Button>
+      {safety===0?<CaptainRideSafety client={client} session={session}
+       active={false} onClose={()=>setSafety(undefined)}/>:null}
       <Row gap="md" flexWrap="wrap">
         <MetricTile label="رحلاتي الحالية" value={mine.length} tone={mine.length > 0 ? 'accent' : 'neutral'} />
         <MetricTile label="طلبات متاحة" value={openRequests.length} tone={openRequests.length > 0 ? 'warning' : 'neutral'} />

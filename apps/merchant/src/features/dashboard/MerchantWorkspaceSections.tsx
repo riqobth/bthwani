@@ -26,6 +26,7 @@ import type { CatalogStockRequest } from '../catalog/catalog-list';
 import { CatalogPanel } from '../catalog/CatalogPanel';
 import type { useMerchantCatalog } from '../catalog/useMerchantCatalog';
 import type { StockInspection } from '../inventory/contracts';
+import { StoreSupportPanel } from './StoreSupportPanel';
 import { OrdersPanel } from '../orders/OrdersPanel';
 import type { useMerchantOrders } from '../orders/useMerchantOrders';
 import { MarketingWorkspace } from '../promotions/MarketingWorkspace';
@@ -63,6 +64,7 @@ type Props = {
  session: Session;
  selected: Store;
  section: WorkspaceSection;
+ inquiryRequest?:{id:number;revision:number};
  settingsSection: StoreSettingsSection;
  onChangeSettingsSection: (section: StoreSettingsSection) => void;
  onSetSection: (section: WorkspaceSection) => void;
@@ -86,7 +88,7 @@ type Props = {
  onCloseStock: () => void;
  catalog: CatalogApi;
  orderSummary: OrderSummaryApi;
- orderOps: Pick<OrdersApi, 'orders' | 'orderFilter' | 'orderLookup' | 'orderCutoffs' | 'moreOrders' | 'refreshOrders' | 'acknowledgeReview' | 'recordReturn' | 'transitionStoreOrder' | 'dispatchCaptain'>;
+ orderOps: Pick<OrdersApi, 'orders' | 'orderFilter' | 'orderLookup' | 'conversationLookup' | 'orderCutoffs' | 'moreOrders' | 'refreshOrders' | 'acknowledgeReview' | 'recordReturn' | 'transitionStoreOrder' | 'dispatchCaptain'>;
  onOpenCatalog: (itemId: CatalogStockRequest | null) => Promise<boolean>;
  onClearCatalogAccess: () => void;
  onRefreshOrderStock: () => void;
@@ -109,6 +111,7 @@ export function MerchantWorkspaceSections({
  session,
  selected,
  section,
+ inquiryRequest,
  settingsSection,
  onChangeSettingsSection,
  onSetSection,
@@ -285,8 +288,9 @@ export function MerchantWorkspaceSections({
     )}
    </SectionContent>
    {section==='reviews'&&!logoutPending?<StoreReviewsPanel key={selected.id} client={client} session={session} storeId={selected.id} busy={busy}/>:null}
-   {section==='inquiries'&&!logoutPending?<StoreInquiryInbox client={client} session={session} storeId={selected.id} busy={busy}
+   {section==='inquiries'&&!logoutPending?<StoreInquiryInbox key={`${selected.id}:${inquiryRequest?.revision??0}`} initialThread={inquiryRequest?.id} client={client} session={session} storeId={selected.id} busy={busy}
     onOrder={id=>{onSetSection('orders');void orderOps.refreshOrders(orderOps.orderFilter,[],false,id)}}/>:null}
+   {section==='orders'&&!logoutPending?<StoreSupportPanel key={selected.id} client={client} session={session} storeId={selected.id} blocked={busy}/>:null}
    <SectionContent active={section === 'orders'}>
     <Stack gap="lg">
      {orders ? (
@@ -301,6 +305,7 @@ export function MerchantWorkspaceSections({
        filter={orderOps.orderFilter}
        onFilter={filter => orderOps.refreshOrders(filter, [], false, null)}
        lookup={orderOps.orderLookup}
+       conversationLookup={orderOps.conversationLookup}
        onLookup={id => orderOps.refreshOrders(orderOps.orderFilter, orderOps.orderCutoffs, false, id)}
        onCloseLookup={() => orderOps.refreshOrders(orderOps.orderFilter, orderOps.orderCutoffs, false, null)}
        onNewer={orderOps.orderLookup === null && orderOps.orderCutoffs.length ? () => orderOps.refreshOrders(orderOps.orderFilter, orderOps.orderCutoffs.slice(0, -1), false) : undefined}

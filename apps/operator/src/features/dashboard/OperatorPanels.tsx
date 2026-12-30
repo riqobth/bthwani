@@ -28,12 +28,14 @@ const FleetPanel = lazy(() => import("../fleet/FleetPanel").then(module => ({ de
 const LogisticsPanel = lazy(() => import("../logistics/LogisticsPanel").then(module => ({ default: module.LogisticsPanel })));
 const DeveloperAdminPanel = lazy(() => import("../developer/DeveloperAdminPanel").then(module => ({ default: module.DeveloperAdminPanel })));
 const FeatureFeasibilityPanel = lazy(() => import("../feasibility/FeatureFeasibilityPanel").then(module => ({ default: module.FeatureFeasibilityPanel })));
-const DeliverySubscriptionStudy = lazy(() => import("../feasibility/delivery/DeliverySubscriptionStudy").then(module => ({ default: module.DeliverySubscriptionStudy })));
+const DeliverySubscriptionStudy = lazy(() => import("../promotions/delivery/DeliverySubscriptionStudy").then(module => ({ default: module.DeliverySubscriptionStudy })));
 const GlobalShoppingPanel = lazy(() => import("../shopping/GlobalShoppingPanel").then(module => ({ default: module.GlobalShoppingPanel })));
 const MobilityPanel = lazy(() => import("../mobility/MobilityPanel").then(module => ({ default: module.MobilityPanel })));
 const PasswordPanel = lazy(() => import("../auth/PasswordPanel").then(module => ({ default: module.PasswordPanel })));
 const CaptainAdmissionPanel = lazy(() => import("../captains/CaptainAdmissionPanel").then(module => ({ default: module.CaptainAdmissionPanel })));
 const LedgerOverviewPanel = lazy(() => import("../finance/LedgerOverviewPanel").then(module => ({ default: module.LedgerOverviewPanel })));
+const AccountingPeriodsPanel = lazy(() => import("../finance/AccountingPeriodsPanel").then(module => ({ default: module.AccountingPeriodsPanel })));
+const CaptainAppealsPanel = lazy(() => import("../support/CaptainAppealsPanel").then(module => ({ default: module.CaptainAppealsPanel })));
 const ReturnPaymentEvidencePanel = lazy(() => import("../finance/ReturnPaymentEvidencePanel").then(module => ({ default: module.ReturnPaymentEvidencePanel })));
 const WalletCreditPanel = lazy(() => import("../finance/WalletCreditPanel").then(module => ({ default: module.WalletCreditPanel })));
 const CaptainPayoutReviewPanel = lazy(() => import("../finance/PayoutReviewPanel").then(module => ({ default: module.CaptainPayoutReviewPanel })));
@@ -47,6 +49,7 @@ const MerchantAdmissionPanel = lazy(() => import("../merchants/MerchantAdmission
 const PolicyCenterPanel = lazy(() => import("../policy-center/PolicyCenterPanel").then(module => ({ default: module.PolicyCenterPanel })));
 const ParcelPolicyPanel = lazy(() => import("../logistics/ParcelPolicyPanel").then(module => ({ default: module.ParcelPolicyPanel })));
 const CommissionPolicyPanel = lazy(() => import("../finance/CommissionPolicyPanel").then(module => ({ default: module.CommissionPolicyPanel })));
+const SyntheticDeliveryFundingPanel = lazy(() => import("../finance/SyntheticDeliveryFundingPanel").then(module => ({ default: module.SyntheticDeliveryFundingPanel })));
 const DeliveryFundingPanel = lazy(() => import("../finance/DeliveryFundingPanel").then(module => ({ default: module.DeliveryFundingPanel })));
 const SupportPanel = lazy(() => import("../support/SupportPanel").then(module => ({ default: module.SupportPanel })));
 const StoreReviewModeration = lazy(() => import("../stores/StoreReviewModeration").then(module => ({ default: module.StoreReviewModeration })));
@@ -168,7 +171,7 @@ export function OperatorPanels({
           {key:"discovery-categories",label:"تصنيفات الصفحة الرئيسية",children:<DiscoveryCategoriesPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"marketing-campaigns",label:"حملات المنصة",children:<MarketingPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"marketing-overview",label:"نظرة عامة على التسويق",children:<MarketingOverview client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized}/>},
-          {key:"delivery-subscriptions",label:"اشتراكات التوصيل",children:<DeliverySubscriptionStudy client={client} session={session}/>},
+          {key:"delivery-subscriptions",label:"اشتراكات التوصيل",children:<DeliverySubscriptionStudy client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"order-monitor",label:"متابعة الطلبات",children:activeKey==="order-monitor"&&(sectionView==="order-conditions"||sectionView==="cancellation-conditions")?
             <Space orientation="vertical" size="middle" style={{width:"100%"}}>
               <Link to={operatorDestination("order-monitor")}>العودة إلى متابعة الطلبات</Link>
@@ -188,7 +191,12 @@ export function OperatorPanels({
           {key:"content-banners",label:"لافتات الواجهة",children:<BannersPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"content-reels",label:"ريلز الاكتشاف",children:<ReelsPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"content-reviews",label:"تقييمات المتاجر",children:<StoreReviewModeration client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
-          {key:"support",label:"دعم الطلبات",children:<SupportPanel openViewKey={sectionView==="open"&&activeKey==="support"?sectionNavigationKey:undefined} initialCaseId={supportTarget} client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} onSupportChanged={loadQueue} onOpenOrder={id=>onNavigate('order-monitor',id)}/>},
+          {key:"support",label:"دعم الطلبات",children:activeKey==="support"&&sectionView==="captain-appeals"?
+            <Space orientation="vertical" size="middle" style={{width:"100%"}}>
+              <Link to={operatorDestination("support")}>العودة إلى الدعم</Link>
+              <CaptainAppealsPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+            </Space>:
+            <SupportPanel openViewKey={sectionView==="open"&&activeKey==="support"?sectionNavigationKey:undefined} initialCaseId={supportTarget} client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} onSupportChanged={loadQueue} onOpenOrder={id=>onNavigate('order-monitor',id)}/>},
           {
             key: "stores",
             label: "اعتماد المتاجر",
@@ -333,10 +341,21 @@ export function OperatorPanels({
           {
             key: "ledger",
             label: "دفتر الأستاذ",
-            children: activeKey === "ledger" && sectionView === "delivery-funding" ? (
+            children: activeKey === "ledger" && sectionView === "synthetic-delivery-funding" ? (
+              <Space orientation="vertical" size="middle" style={{width:"100%"}}>
+                <Link to={operatorDestination("ledger", undefined, ledgerStoreId)}>العودة إلى دفتر الأستاذ</Link>
+                <SyntheticDeliveryFundingPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+              </Space>
+            ) : activeKey === "ledger" && sectionView === "delivery-funding" ? (
               <Space orientation="vertical" size="middle" style={{width:"100%"}}>
                 <Link to={operatorDestination("ledger", undefined, ledgerStoreId)}>العودة إلى دفتر الأستاذ</Link>
                 <DeliveryFundingPanel active client={client} session={session}
+                  onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+              </Space>
+            ) : activeKey === "ledger" && sectionView === "accounting-periods" ? (
+              <Space orientation="vertical" size="middle" style={{width:"100%"}}>
+                <Link to={operatorDestination("ledger")}>العودة إلى دفتر الأستاذ</Link>
+                <AccountingPeriodsPanel client={client} session={session}
                   onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
               </Space>
             ) : activeKey === "ledger" && sectionView === "commissions" ? (
@@ -412,7 +431,7 @@ export function OperatorPanels({
           {
             key: "feature-feasibility",
             label: "دراسات الجدوى",
-            children: <FeatureFeasibilityPanel />,
+            children: <FeatureFeasibilityPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>,
           },
           {
             key: "global-shopping",

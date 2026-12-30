@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useState} from 'react';
-import {Alert, Button, Card, Col, Collapse, Row, Select, Space, Tag, Typography} from 'antd';
+import {Alert, Button, Card, Col, Collapse, Input, Row, Select, Space, Tag, Typography} from 'antd';
 import {Link, useSearchParams} from 'react-router';
 import {
   formatMoney, parseIntegerInput, ServiceError,
@@ -219,6 +219,142 @@ function CommissionReference({client, session, refresh, onUnauthorized, onForbid
   </Card>;
 }
 
+function SyntheticDeliveryFundingReference({client, session, refresh, onUnauthorized, onForbidden}: Props & {refresh: number}) {
+  const {handle} = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
+  const read = useMemo(() => () => client.readSyntheticDeliveryFunding(session), [client, session]);
+  const result = usePolicyReadback(read, refresh, handle);
+  return <Card title="ميزانية اشتراكات التوصيل التجريبية" extra={<Tag>المالية</Tag>}>
+    <Space orientation="vertical" size="small" style={{width:'100%'}}>
+      <Typography.Text type="secondary">نطاق القاعدة · رعاية رسوم التوصيل ضمن السوق التجريبي المحلي.</Typography.Text>
+      {result.state !== 'ready' ? <ReadState state={result.state}/> : <>
+        <Typography.Text>الميزانية · {formatMoney(result.value.capMinor, result.value.currency)}</Typography.Text>
+        <Typography.Text>المحجوز والمستهلك · {formatMoney(result.value.reservedMinor, result.value.currency)}</Typography.Text>
+        <Typography.Text type="secondary">الإصدار {result.value.revision}</Typography.Text>
+        <OwnerLink to={operatorDestination('ledger', undefined, undefined, undefined, 'synthetic-delivery-funding')}>
+          فتح إدارة ميزانية اشتراكات التوصيل
+        </OwnerLink>
+      </>}
+    </Space>
+  </Card>;
+}
+
+function CampaignBudgetReference({client,session,refresh,onUnauthorized,onForbidden}:Props&{refresh:number}){
+ const {handle}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
+ const read=useMemo(()=>()=>client.operatorCampaigns(session),[client,session]);
+ const result=usePolicyReadback(read,refresh,handle);
+ const [campaignId,setCampaignId]=useState<number>();
+ const campaigns=result.state==='ready'?result.value.filter(c=>c.budgetCapMinor!==undefined&&c.budgetCurrency):[];
+ const selected=campaigns.find(c=>c.id===campaignId)??campaigns[0];
+ return <Card title="سقف ميزانية الحملات" extra={<Tag>التسويق</Tag>}>
+  <Space orientation="vertical" size="small" style={{width:'100%'}}>
+   <Typography.Text type="secondary">نطاق القاعدة · سقف الحملة الذي يحدده التاجر عند إنشائها.</Typography.Text>
+   {result.state!=='ready'?<ReadState state={result.state}/>:selected&&selected.budgetCurrency&&selected.budgetCapMinor!==undefined?<>
+    <Select aria-label="حملة الميزانية" showSearch optionFilterProp="label" style={{width:'100%'}}
+     value={selected.id} onChange={setCampaignId}
+     options={campaigns.map(c=>({value:c.id,label:c.title+' · '+c.storeName}))}/>
+    <Typography.Text>المصروف · {formatMoney(selected.spentMinor,selected.budgetCurrency)}</Typography.Text>
+    <Typography.Text>السقف · {formatMoney(selected.budgetCapMinor,selected.budgetCurrency)}</Typography.Text>
+    <Tag color={selected.budgetExhaustedAt?'warning':'default'}>
+     {selected.budgetExhaustedAt?'توقفت لاستنفاد الميزانية':selected.enabled?'الحملة مفعّلة':'الحملة موقوفة'}
+    </Tag>
+    <OwnerLink to={operatorDestination('marketing-campaigns',selected.id)}>فتح الحملة في إدارة التسويق</OwnerLink>
+   </>:<>
+    <Typography.Text type="secondary">لا توجد حملات بسقف ميزانية متاح للعرض.</Typography.Text>
+    <OwnerLink to={operatorDestination('marketing-campaigns')}>فتح إدارة الحملات التسويقية</OwnerLink>
+   </>}
+  </Space>
+ </Card>;
+}
+
+function AccountingPeriodsReference({client,session,refresh,onUnauthorized,onForbidden}:Props&{refresh:number}){
+ const {handle}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
+ const read=useMemo(()=>()=>client.operatorAccountingPeriods(session),[client,session]);
+ const result=usePolicyReadback(read,refresh,handle);
+ const latest=result.state==='ready'?result.value[0]:undefined;
+ return <Card title="الفترات المحاسبية والمطابقة" extra={<Tag>المالية</Tag>}>
+  <Space orientation="vertical" size="small" style={{width:'100%'}}>
+   <Typography.Text type="secondary">نطاق القاعدة · قفل الفترات المحاسبية وتسوية القيود في الفترة المفتوحة.</Typography.Text>
+   {result.state!=='ready'?<ReadState state={result.state}/>:<>
+    {latest?<>
+     <Typography.Text>آخر فترة مقفلة · {latest.periodKey}</Typography.Text>
+     <Typography.Text type="secondary">تاريخ القفل · {formatProductDateTime(latest.lockedAt)}</Typography.Text>
+     <Typography.Text type="secondary">الفترات المقفلة · {result.value.length}</Typography.Text>
+    </>:<Typography.Text type="secondary">لا توجد فترات محاسبية مقفلة بعد.</Typography.Text>}
+    <OwnerLink to={operatorDestination('ledger',undefined,undefined,undefined,'accounting-periods')}>
+     فتح إقفال الفترات وقيود التسوية
+    </OwnerLink>
+    <OwnerLink to={operatorDestination('ledger')}>فتح دفتر الأستاذ والمطابقة</OwnerLink>
+   </>}
+  </Space>
+ </Card>;
+}
+
+function DeliveryFundingScope({client,session,refresh,onUnauthorized,onForbidden,storeId,currency}:
+ Props&{refresh:number;storeId:number;currency:string}){
+ const {handle}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
+ const read=useMemo(()=>()=>client.operatorDeliveryFunding(session,storeId,currency),[client,session,storeId,currency]);
+ const result=usePolicyReadback(read,refresh,handle);
+ const current=result.state==='ready'?result.value.versions.find(v=>v.versionId===result.value.currentVersion):undefined;
+ return result.state!=='ready'?<ReadState state={result.state}/>:<>
+  <Typography.Text>{result.value.currentVersion?'اتفاقية مفعّلة':'لا توجد اتفاقية مفعّلة لهذه العملة.'}</Typography.Text>
+  {result.value.currentVersion&&<Typography.Text dir="ltr">{result.value.currentVersion}</Typography.Text>}
+  {current&&<Typography.Text>الممول · {current.sponsor==='platform'?'المنصة':'المتجر'}</Typography.Text>}
+  <OwnerLink to={operatorDestination('ledger',undefined,storeId,undefined,'delivery-funding')+'&currency='+currency}>
+   فتح اتفاقيات تمويل التوصيل لهذا المتجر
+  </OwnerLink>
+ </>;
+}
+
+function DeliveryFundingReference(props:Props&{refresh:number}){
+ const {client,session,refresh,onUnauthorized,onForbidden}=props;
+ const {handle}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
+ const read=useMemo(()=>()=>client.operatorPublishedStores(session),[client,session]);
+ const stores=usePolicyReadback(read,refresh,handle);
+ const [storeId,setStoreId]=useState<number>();
+ const [currency,setCurrency]=useState('YER');
+ const selected=stores.state==='ready'&&stores.value.some(s=>s.id===storeId)?storeId:undefined;
+ return <Card title="اتفاقيات تمويل حدود التوصيل" extra={<Tag>المالية</Tag>}>
+  <Space orientation="vertical" size="small" style={{width:'100%'}}>
+   <Typography.Text type="secondary">نطاق القاعدة · إعفاء حدود التوصيل التجريبي لكل متجر وعملة.</Typography.Text>
+   {stores.state!=='ready'?<ReadState state={stores.state}/>:<>
+    <Select aria-label="متجر اتفاقية التمويل" showSearch allowClear optionFilterProp="label"
+     style={{width:'100%'}} placeholder="اختر متجرًا" value={selected} onChange={setStoreId}
+     options={stores.value.map(s=>({value:s.id,label:`${s.name} · #${s.id}`}))}/>
+    <Input aria-label="عملة اتفاقية التمويل" dir="ltr" maxLength={3} value={currency}
+     onChange={e=>setCurrency(e.target.value.toUpperCase())}/>
+    {!/^[A-Z]{3}$/.test(currency)?<Typography.Text type="warning">أدخل رمز عملة من ثلاثة أحرف.</Typography.Text>:
+     selected!==undefined?<DeliveryFundingScope key={selected+':'+currency} {...props} storeId={selected} currency={currency}/>:null}
+   </>}
+  </Space>
+ </Card>;
+}
+
+function SyntheticDeliveryPlansReference({client, session, refresh, onUnauthorized, onForbidden}: Props & {refresh: number}) {
+  const {handle} = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
+  const read = useMemo(() => async () => {
+    const [plans, stores] = await Promise.all([
+      client.operatorDeliveryStudyPlans(session), client.deliveryStudyStores(session),
+    ]);
+    return {plans: plans.filter(plan => plan.published), stores};
+  }, [client, session]);
+  const result = usePolicyReadback(read, refresh, handle);
+  return <Card title="خطط اشتراكات التوصيل التجريبية" extra={<Tag>التسويق</Tag>}>
+    <Space orientation="vertical" size="small" style={{width:'100%'}}>
+      <Typography.Text type="secondary">نطاق القاعدة · شروط الخطط المنشورة للمتاجر المحددة محليًا.</Typography.Text>
+      {result.state !== 'ready' ? <ReadState state={result.state}/> : <>
+        {result.value.plans.length ? result.value.plans.map(plan => <Space key={plan.id} orientation="vertical" size="small">
+          <Typography.Text strong>{plan.name} · الإصدار {plan.revision}</Typography.Text>
+          <Typography.Text>{formatMoney(plan.price, plan.currency)} · {plan.deliveries} توصيلات · {plan.days} يومًا</Typography.Text>
+          <Typography.Text type="secondary">الحد الأدنى {formatMoney(plan.minimum, plan.currency)}</Typography.Text>
+          <Typography.Text type="secondary">المتاجر · {plan.storeIds.map(id =>
+            result.value.stores.find(store => store.id === id)?.name ?? `#${id}`).join('، ')}</Typography.Text>
+        </Space>) : <Typography.Text type="secondary">لا توجد خطط منشورة.</Typography.Text>}
+        <OwnerLink to={operatorDestination('delivery-subscriptions')}>فتح إدارة اشتراكات التوصيل</OwnerLink>
+      </>}
+    </Space>
+  </Card>;
+}
+
 function VehicleReference({service, label, client, session, refresh, onUnauthorized, onForbidden}:
   Props & {service: VehicleServicePolicyService; label: string; refresh: number}) {
   const {handle} = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
@@ -292,6 +428,9 @@ export function PolicyCenterPanel(props: Props) {
     <Row gutter={[16, 16]}>
       <Col xs={24} xl={12}><AppearanceReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><CommissionReference {...props} refresh={refresh}/></Col>
+      <Col xs={24} xl={12}><SyntheticDeliveryFundingReference {...props} refresh={refresh}/></Col>
+      <Col xs={24} xl={12}><DeliveryFundingReference {...props} refresh={refresh}/></Col>
+      <Col xs={24} xl={12}><SyntheticDeliveryPlansReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><ParcelReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><OrderAttentionReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><StoreStaffReference {...props} refresh={refresh}/></Col>
@@ -311,27 +450,13 @@ export function PolicyCenterPanel(props: Props) {
           </Space>
         </Card>
       </Col>
-      <Col xs={24} xl={12}>
-        <Card title="سقف ميزانية الحملات" extra={<Tag>التسويق</Tag>}>
-          <Space orientation="vertical" size="small" style={{width: '100%'}}>
-            <Typography.Text type="secondary">نطاق القاعدة · سقف الميزانية الكلي وإيقاف الحملة تلقائيًا عند بلوغه.</Typography.Text>
-            <OwnerLink to={operatorDestination('marketing-campaigns')}>فتح إدارة الحملات التسويقية</OwnerLink>
-          </Space>
-        </Card>
-      </Col>
-      <Col xs={24} xl={12}>
-        <Card title="الفترات المحاسبية والمطابقة" extra={<Tag>المالية</Tag>}>
-          <Space orientation="vertical" size="small" style={{width: '100%'}}>
-            <Typography.Text type="secondary">نطاق القاعدة · إقفال الفترات المحاسبية وقيود التسوية ومطابقة مزود الدفع.</Typography.Text>
-            <OwnerLink to={operatorDestination('ledger')}>فتح السجل المحاسبي والفترات</OwnerLink>
-          </Space>
-        </Card>
-      </Col>
+      <Col xs={24} xl={12}><CampaignBudgetReference {...props} refresh={refresh}/></Col>
+      <Col xs={24} xl={12}><AccountingPeriodsReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}>
         <Card title="مراجعة اعتراضات الكباتن" extra={<Tag>الدعم</Tag>}>
           <Space orientation="vertical" size="small" style={{width: '100%'}}>
             <Typography.Text type="secondary">نطاق القاعدة · حفظ القرار الأصلي ومراجعة اعتراضات التقييمات والقرارات.</Typography.Text>
-            <OwnerLink to={operatorDestination('support')}>فتح إدارة الدعم والاعتراضات</OwnerLink>
+            <OwnerLink to={operatorDestination('support',undefined,undefined,undefined,'captain-appeals')}>فتح مراجعة اعتراضات الكباتن</OwnerLink>
           </Space>
         </Card>
       </Col>

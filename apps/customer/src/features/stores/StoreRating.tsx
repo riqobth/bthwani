@@ -27,7 +27,7 @@ export function StoreRatingSummary({client,id,compact=false}:{client:Client;id:n
 export function OrderStoreRatingPanel({client,session,id}:{client:Client;session:Session;id:number}){
  const [rating,setRating]=useState<Awaited<ReturnType<Client['orderStoreRating']>>>();
  const [selected,setSelected]=useState<number>(),[editing,setEditing]=useState(false);
- const [confirm,setConfirm]=useState(false);
+ const [confirm,setConfirm]=useState(false),[photoPending,setPhotoPending]=useState(false);
  const [command,setCommand]=useState<{score:number;revision?:string}>();
  const [error,setError]=useState(''),[version,setVersion]=useState(0),[busy,setBusy]=useState(false);
  const writing=useRef(false);
@@ -52,7 +52,7 @@ export function OrderStoreRatingPanel({client,session,id}:{client:Client;session
    }else setError('لم يتأكد الحفظ. أعد محاولة التقييم نفسه.');
   }finally{writing.current=false;setBusy(false)}
  }
- return <Card gap="sm">
+ return <Card testID="order-store-rating" gap="sm">
   <Body emphasis="strong">تقييم المتجر</Body>
   {error?<Banner tone="warning" role="alert">{error}</Banner>:null}
   {!rating?<Button variant="ghost" onPress={()=>{setError('');setVersion(v=>v+1)}}>إعادة قراءة التقييم</Button>:
@@ -60,11 +60,11 @@ export function OrderStoreRatingPanel({client,session,id}:{client:Client;session
     <Button disabled={busy} onPress={()=>void submit()}>{command?'إعادة محاولة التقييم':'تأكيد التقييم'}</Button>
     {!command?<Button variant="ghost" disabled={busy} onPress={()=>setConfirm(false)}>رجوع</Button>:null}</>:
    rating.score!==null&&!editing?<><Badge tone="success">{'تقييمك المسجّل '+rating.score+' من 5'}</Badge>
-    <Button variant="ghost" onPress={()=>{setSelected(rating.score??undefined);setEditing(true);setError('')}}>تعديل التقييم</Button></>:
+    <Button variant="ghost" disabled={photoPending} onPress={()=>{setSelected(rating.score??undefined);setEditing(true);setError('')}}>تعديل التقييم</Button></>:
    <><Body>اختر تقييمًا من 1 إلى 5.</Body>
     <Stack gap="xs">{[1,2,3,4,5].map(n=><Button key={n} selected={selected===n} variant={selected===n?'primary':'secondary'} onPress={()=>setSelected(n)}>{n} من 5</Button>)}</Stack>
     <Button disabled={selected===undefined||selected===rating.score||busy} onPress={()=>setConfirm(true)}>مراجعة التقييم</Button>
     {editing?<Button variant="ghost" onPress={()=>{setEditing(false);setSelected(undefined)}}>إلغاء التعديل</Button>:null}</>}
-  {rating?.score!=null&&!editing?<CustomerReviewPanel key={id+':'+rating.revision} client={client} session={session} id={id}/>:null}
+  {rating?.score!=null&&!editing?<CustomerReviewPanel key={id+':'+rating.revision} client={client} session={session} id={id} onPendingChange={setPhotoPending}/>:null}
  </Card>;
 }

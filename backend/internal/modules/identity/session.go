@@ -20,13 +20,36 @@ type session struct {
 	Active    bool      `json:"active"`
 	ExpiresAt time.Time `json:"expires_at"`
 	Identity  struct {
-		ID    string `json:"id"`
-		State string `json:"state"`
+		ID     string `json:"id"`
+		State  string `json:"state"`
+		Traits struct {
+			Email string `json:"email"`
+		} `json:"traits"`
+		VerifiableAddresses []struct {
+			Value    string `json:"value"`
+			Via      string `json:"via"`
+			Status   string `json:"status"`
+			Verified bool   `json:"verified"`
+		} `json:"verifiable_addresses"`
 	} `json:"identity"`
+}
+
+func (s session) hasVerifiedEmail() bool {
+	for _, address := range s.Identity.VerifiableAddresses {
+		if s.Identity.Traits.Email != "" && address.Value == s.Identity.Traits.Email &&
+			address.Via == "email" && address.Status == "completed" && address.Verified {
+			return true
+		}
+	}
+	return false
 }
 
 // RequireSubject validates the provider session, not product-role admission.
 func (a Identity) RequireSubject(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
+	return a.requireSubject(w, r, false)
+}
+
+func (a Identity) requireSubject(w http.ResponseWriter, r *http.Request, verified bool) (uuid.UUID, bool) {
 	tokens := r.Header.Values("X-Session-Token")
 	cookies := r.CookiesNamed("ory_kratos_session")
 	validNative := len(tokens) == 1 && len(cookies) == 0 && len(tokens[0]) > 0 && len(tokens[0]) <= 4096 && !strings.ContainsAny(tokens[0], ", \t")
@@ -71,6 +94,10 @@ func (a Identity) RequireSubject(w http.ResponseWriter, r *http.Request) (uuid.U
 		httpapi.WriteError(w, 401)
 		return uuid.Nil, false
 	}
+	if verified && !s.hasVerifiedEmail() {
+		httpapi.WriteError(w, 403)
+		return uuid.Nil, false
+	}
 	// Scope the client’s in-memory retry to this validated identity. This
 	// value is never used to establish identity or grant permissions.
 	scope := fmt.Sprintf("%x", sha256.Sum256([]byte("merchant-draft:"+id.String())))
@@ -108,6 +135,18 @@ func (a Identity) RequireLinkedPersonID(w http.ResponseWriter, r *http.Request, 
 // RequireLinkedSubject verifies a session and person linkage, not Store ownership or another role.
 func (a Identity) RequireLinkedSubject(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 	subject, ok := a.RequireSubject(w, r)
+	if !ok {
+		return uuid.Nil, false
+	}
+	if _, linked := a.RequireLinkedPersonID(w, r, subject); !linked {
+		return uuid.Nil, false
+	}
+	return subject, true
+}
+
+// RequireVerifiedLinkedSubject additionally requires current provider verification.
+func (a Identity) RequireVerifiedLinkedSubject(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
+	subject, ok := a.requireSubject(w, r, true)
 	if !ok {
 		return uuid.Nil, false
 	}

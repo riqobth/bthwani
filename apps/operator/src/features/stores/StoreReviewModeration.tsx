@@ -1,3 +1,4 @@
+import {ReviewPhotoQueue} from '../reviews/ReviewPhotoQueue';
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Input,Space,Typography} from 'antd';
 import {isDefiniteWriteRejection, ServiceError,validDraftText,type OperatorStoreReview,type OperatorStoreReviewReport,type productClient,type Session} from '@bthwani/api-client';
@@ -8,14 +9,15 @@ type Decision='published'|'rejected';
 type Props={client:Client;session:Session;onUnauthorized:()=>void;onForbidden:()=>void};
 export function StoreReviewModeration({client,session,onUnauthorized,onForbidden}:Props){
  const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
- const [mode,setMode]=useState<'pending'|'published'|'reports'>('pending');
+ const [mode,setMode]=useState<'pending'|'published'|'reports'|'photos'|'productPhotos'|'takedowns'>('pending');
  const [page,setPage]=useState<{items:OperatorStoreReview[];more:boolean}>();
  const [before,setBefore]=useState<number>(),[back,setBack]=useState<(number|undefined)[]>([]);
  const [version,setVersion]=useState(0),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const [photoPending,setPhotoPending]=useState(false);
  const seq=useRef(0);
  useEffect(()=>{
   void version;const n=++seq.current;setPage(undefined);setError('');
-  if(mode==='reports')return ()=>{seq.current++};
+  if(mode==='reports'||mode==='photos'||mode==='productPhotos'||mode==='takedowns')return ()=>{seq.current++};
   void (mode==='pending'?client.operatorStoreReviews(session,before):client.publishedOperatorStoreReviews(session,before)).then(p=>{if(seq.current===n)setPage(p)}).catch(e=>{
    if(seq.current!==n)return;
    if(e instanceof ServiceError&&(e.status===401||e.status===403)){
@@ -28,21 +30,25 @@ export function StoreReviewModeration({client,session,onUnauthorized,onForbidden
  },[client,session,before,version,mode,handleScopedError]);
  return <Card title="تقييمات المتاجر"><Space orientation="vertical" style={{width:'100%'}}>
   <Space wrap>
-   <Button type={mode==='pending'?'primary':'default'} onClick={()=>{setMode('pending');setBefore(undefined);setBack([])}}>بانتظار القرار</Button>
-   <Button type={mode==='published'?'primary':'default'} onClick={()=>{setMode('published');setBefore(undefined);setBack([])}}>المراجعات المنشورة</Button>
-   <Button type={mode==='reports'?'primary':'default'} onClick={()=>{setMode('reports');setBefore(undefined);setBack([])}}>بلاغات المتاجر</Button>
-   <Button onClick={()=>setVersion(v=>v+1)}>تحديث المراجعات</Button>
+   <Button disabled={photoPending} type={mode==='pending'?'primary':'default'} onClick={()=>{setMode('pending');setBefore(undefined);setBack([])}}>بانتظار القرار</Button>
+   <Button disabled={photoPending} type={mode==='published'?'primary':'default'} onClick={()=>{setMode('published');setBefore(undefined);setBack([])}}>المراجعات المنشورة</Button>
+   <Button disabled={photoPending} type={mode==='reports'?'primary':'default'} onClick={()=>{setMode('reports');setBefore(undefined);setBack([])}}>بلاغات المتاجر</Button>
+   <Button disabled={photoPending} type={mode==='photos'?'primary':'default'} onClick={()=>{setMode('photos');setBefore(undefined);setBack([])}}>صور مراجعات المتاجر</Button>
+   <Button disabled={photoPending} type={mode==='productPhotos'?'primary':'default'} onClick={()=>{setMode('productPhotos');setBefore(undefined);setBack([])}}>صور تقييمات المنتجات</Button>
+   <Button disabled={photoPending} type={mode==='takedowns'?'primary':'default'} onClick={()=>{setMode('takedowns');setBefore(undefined);setBack([])}}>إزالة الصور المنشورة</Button>
+   <Button disabled={photoPending} onClick={()=>setVersion(v=>v+1)}>تحديث المراجعات</Button>
   </Space>
+  {mode==='photos'||mode==='productPhotos'||mode==='takedowns'?<ReviewPhotoQueue key={mode} kind={mode==='photos'?'store':mode==='productPhotos'?'product':'takedown'} refresh={version} client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} onPendingChange={setPhotoPending}/>:null}
   {mode==='reports'?<ReportQueue client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} version={version}/>:null}
   {error?<Alert type="error" title={error}/>:null}
   {notice?<Typography.Text role="status">{notice}</Typography.Text>:null}
-  {page?.items.length===0?<Typography.Text>{mode==='pending'?'لا توجد مراجعات بانتظار القرار.':'لا توجد مراجعات منشورة.'}</Typography.Text>:null}
-  {mode==='published'?page?.items.map(v=><ReviewRemoval key={v.id} review={v} client={client} session={session} onDone={()=>{setNotice('أزيلت المراجعة.');setVersion(n=>n+1)}} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>):page?.items.map(v=><ReviewDecision key={v.id} review={v} client={client} session={session}
-   onDone={()=>{setNotice('سُجّل قرار المراجعة.');setVersion(n=>n+1)}} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>)}
-  <Space>
+  {(mode==='pending'||mode==='published')&&page?.items.length===0?<Typography.Text>{mode==='pending'?'لا توجد مراجعات بانتظار القرار.':'لا توجد مراجعات منشورة.'}</Typography.Text>:null}
+  {mode==='published'?page?.items.map(v=><ReviewRemoval key={v.id} review={v} client={client} session={session} onDone={()=>{setNotice('أزيلت المراجعة.');setVersion(n=>n+1)}} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>):mode==='pending'?page?.items.map(v=><ReviewDecision key={v.id} review={v} client={client} session={session}
+   onDone={()=>{setNotice('سُجّل قرار المراجعة.');setVersion(n=>n+1)}} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>):null}
+  {mode==='pending'||mode==='published'?<Space>
    {back.length?<Button onClick={()=>{setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>الأحدث</Button>:null}
    {page?.more?<Button onClick={()=>{setBack(v=>[...v,before]);setBefore(page.items.at(-1)?.id)}}>الأقدم</Button>:null}
-  </Space>
+  </Space>:null}
  </Space></Card>;
 }
 function ReviewDecision({review,client,session,onDone,onUnauthorized,onForbidden}:Props & {review:OperatorStoreReview;onDone:()=>void}){

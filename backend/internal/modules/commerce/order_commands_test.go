@@ -1,6 +1,7 @@
 package commerce
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -30,6 +31,27 @@ func TestReviewedOrderRejectsChangedPayableTotal(t *testing.T) {
 	order.StoreId = 3
 	if matchesOffers(input, order) {
 		t.Fatal("changed store accepted")
+	}
+}
+
+func TestReviewedOrderRejectsChangedCatalogueIdentity(t *testing.T) {
+	version := strings.Repeat("a", 64)
+	changed := strings.Repeat("b", 64)
+	input := httpapi.CreateOrderInput{StoreId: 1, ExpectedTotalMinor: 100,
+		Items: []httpapi.OrderItemInput{{ItemId: 2, Quantity: 1, Expected: httpapi.ExpectedOffer{
+			Title: "Item", Unit: "unit", Currency: "USD", PriceMinor: 100, CatalogIdentityVersion: &version}}}}
+	order := httpapi.Order{StoreId: 1, Currency: "USD", TotalMinor: 100,
+		Items: []httpapi.OrderLineItem{{ItemId: 2, Quantity: 1, Title: "Item", Unit: "unit", UnitPriceMinor: 100, CatalogIdentityVersion: &version}}}
+	if !matchesOffers(input, order) {
+		t.Fatal("matching identity rejected")
+	}
+	order.Items[0].CatalogIdentityVersion = &changed
+	if matchesOffers(input, order) {
+		t.Fatal("changed identity accepted")
+	}
+	order.Items[0].CatalogIdentityVersion = nil
+	if matchesOffers(input, order) {
+		t.Fatal("missing identity accepted")
 	}
 }
 
@@ -141,5 +163,68 @@ func TestDecodeStorePolicyRevisions(t *testing.T) {
 		if _, _, _, ok := decodeCreateOrder(strings.NewReader(base + `,"storePolicyRevisions":` + value + `}`)); ok {
 			t.Fatalf("invalid revisions accepted: %s", value)
 		}
+	}
+}
+
+func TestGiftCheckoutAndReplay(t *testing.T) {
+	base := `{"requestId":"00000000-0000-4000-8000-000000000001","storeId":1,"expectedTotalMinor":100,"items":[{"itemId":2,"quantity":1,"expected":{"title":"Item","unit":"unit","currency":"USD","priceMinor":100}}],"gift":%s}`
+	for _, gift := range []string{`{}`, `{"message":"كل عام وأنت بخير"}`} {
+		if parsed, _, _, ok := decodeCreateOrder(strings.NewReader(fmt.Sprintf(base, gift))); !ok || parsed.Gift == nil {
+			t.Fatalf("valid gift rejected or discarded: %s", gift)
+		}
+	}
+	for _, gift := range []string{`null`, `{"message":""}`, `{"message":" leading"}`, `{"message":"a\nb"}`, `{"other":true}`, `{"message":"a","other":true}`} {
+		if _, _, _, ok := decodeCreateOrder(strings.NewReader(fmt.Sprintf(base, gift))); ok {
+			t.Fatalf("invalid gift accepted: %s", gift)
+		}
+	}
+	message := "Happy birthday"
+	input := httpapi.CreateOrderInput{StoreId: 1, ExpectedTotalMinor: 100, Gift: &httpapi.OrderGift{Message: &message},
+		Items: []httpapi.OrderItemInput{{ItemId: 2, Quantity: 1, Expected: httpapi.ExpectedOffer{Title: "Item", Unit: "unit", Currency: "USD", PriceMinor: 100}}}}
+	order := httpapi.Order{StoreId: 1, Currency: "USD", TotalMinor: 100, Gift: &httpapi.OrderGift{Message: &message},
+		Items: []httpapi.OrderLineItem{{ItemId: 2, Quantity: 1, Title: "Item", Unit: "unit", UnitPriceMinor: 100, LineTotalMinor: 100}}}
+	if !matchesOffers(input, order) {
+		t.Fatal("matching gift rejected")
+	}
+	order.Gift = nil
+	if matchesOffers(input, order) {
+		t.Fatal("missing gift accepted")
+	}
+	order.Gift = &httpapi.OrderGift{}
+	if matchesOffers(input, order) {
+		t.Fatal("removed message accepted")
+	}
+}
+
+func TestAutomaticDiscountRequiresExactReview(t *testing.T) {
+	base := `{"requestId":"00000000-0000-4000-8000-000000000001","storeId":1,"expectedTotalMinor":140,"automaticDiscountReview":{"campaignId":7,"code":"AUTO60","discountMinor":60},"items":[{"itemId":2,"quantity":2,"expected":{"title":"Item","unit":"unit","currency":"USD","priceMinor":100}}]}`
+	input, _, _, ok := decodeCreateOrder(strings.NewReader(base))
+	if !ok || !validReviewedCheckout(input) || input.AutomaticDiscountReview == nil {
+		t.Fatal("valid automatic review rejected")
+	}
+	for _, body := range []string{
+		strings.Replace(base, `"discountMinor":60`, `"discountMinor":0`, 1),
+		strings.Replace(base, `"code":"AUTO60"`, `"code":"auto60"`, 1),
+		strings.Replace(base, `"storeId":1`, `"storeId":1,"couponCode":"PRIVATE"`, 1),
+		strings.Replace(base, `"campaignId":7,`, "", 1),
+	} {
+		if _, _, _, valid := decodeCreateOrder(strings.NewReader(body)); valid {
+			t.Fatal("invalid automatic review accepted")
+		}
+	}
+	input.ExpectedTotalMinor = 141
+	if validReviewedCheckout(input) {
+		t.Fatal("changed discount total accepted")
+	}
+	input.ExpectedTotalMinor = 140
+	order := httpapi.Order{StoreId: 1, Currency: "USD", TotalMinor: 140,
+		AppliedCoupon: &httpapi.AppliedOrderCoupon{Code: "AUTO60", DiscountMinor: 60},
+		Items:         []httpapi.OrderLineItem{{ItemId: 2, Quantity: 2, Title: "Item", Unit: "unit", UnitPriceMinor: 100, LineTotalMinor: 200}}}
+	if !matchesOffers(input, order) {
+		t.Fatal("matching automatic discount rejected")
+	}
+	order.AppliedCoupon.DiscountMinor = 59
+	if matchesOffers(input, order) {
+		t.Fatal("changed automatic discount accepted")
 	}
 }

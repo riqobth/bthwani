@@ -1,6 +1,6 @@
 import type {OperatorOrderMonitorFilters} from '@bthwani/api-client';
 
-export type OperatorSectionView='published'|'active'|'joining'|'unsettled'|'open'|'shopping-evidence'|'expired-offers'|'unassigned-deliveries'|'service-conditions'|'order-conditions'|'cancellation-conditions'|'commissions'|'delivery-threshold-policy'|'delivery-funding'|'staff-policy';
+export type OperatorSectionView='published'|'active'|'joining'|'unsettled'|'open'|'shopping-evidence'|'expired-offers'|'unassigned-deliveries'|'service-conditions'|'order-conditions'|'cancellation-conditions'|'commissions'|'delivery-threshold-policy'|'synthetic-delivery-funding'|'delivery-funding'|'staff-policy'|'accounting-periods'|'captain-appeals';
 
 export function operatorDestination(
  key:string,targetId?:number,storeId?:number,
@@ -11,7 +11,8 @@ export function operatorDestination(
  if(key==='logistics'&&view==='service-conditions')return '/logistics?view=service-conditions';
  if(key==='order-monitor'&&view==='cancellation-conditions')return '/order-monitor?view=cancellation-conditions';
  if(key==='order-monitor'&&view==='order-conditions')return '/order-monitor?view=order-conditions';
- if(key==='ledger'&&(view==='commissions'||view==='delivery-funding')){
+ if(key==='support'&&view==='captain-appeals')return '/support?view=captain-appeals';
+ if(key==='ledger'&&(view==='commissions'||view==='delivery-funding'||view==='synthetic-delivery-funding'||view==='accounting-periods')){
   const query=new URLSearchParams({view,...(storeId!==undefined?{storeId:String(storeId)}:{})});
   return `/ledger?${query}`;
  }

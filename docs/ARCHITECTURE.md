@@ -416,11 +416,10 @@ without acquiring write authority over the underlying records.
 | `mobility` | Passenger ride booking, matching, fare decisions, trip state and ratings. |
 | `shopping` | Assisted global-shopping requests, quotes, purchase evidence and hub receipt. Fulfillment owns distribution groups and individual custody; Finance owns settlement. |
 | `finance` | Agreements, wallets, ledger postings, holds, payment allocations, cash coverage and collection, refunds, settlement and payout. It owns the financial effects of the other domains' events. |
-| `promotions` | Coupon and campaign eligibility, funding, redemption and reversal, plus shared loyalty program rules and points. Finance owns resulting monetary postings. |
+| `promotions` | Coupon and campaign eligibility, funding, redemption and reversal, shared loyalty program rules and points, and synthetic delivery subscription benefit eligibility and usage. Finance owns resulting monetary postings. |
 | `content` | Platform banners, category icons, placement and their rights-recorded media. Product and Store media remain with their owners. |
 | `appearance` | Application and Store visual settings, drafts, review, publication and restoration. |
-| `discovery` | Authorized discovery preferences and favorites. Catalogue and Merchants remain the owners of offer and Store facts. |
-| `feasibility` | Local synthetic studies with no production payments, fulfillment or entitlements. The delivery study shares its plan and lifecycle through the product contract. |
+| `discovery` | Authorized discovery preferences, favorites and purchase-bound Store and Product ratings and reviews. Catalogue and Merchants remain the owners of offer and Store facts. Commerce captures historical Product identity at order creation. |
 | `notifications` | Notification delivery, device registration and preferences. Commerce owns order conversation content. |
 | `support` | Scoped support cases, investigation, escalation and resolution. Financial and custody changes remain with their owners. |
 | `developer` | Integration credentials, webhook configuration, delivery attempts and authorized diagnostics. Domain owners produce the underlying events. |
@@ -449,6 +448,24 @@ claim. Confirmation binds to the current claim and verifies the applicable walle
 and cash postings before recording earnings. Repeated confirmation preserves the
 same ledger entry. Disposable development rebuilds do not retain a separate
 pre-installation pay reconciliation workflow.
+
+Gift credit funding and redemption require ledger postings linked to the
+corresponding events. Migration 00538 checks the ordered event history and
+the accounts, currency and amounts of linked postings before upgrading.
+Unverifiable historical credits require documented financial reconciliation.
+The migration never creates balancing entries from a credit's recorded state.
+Account balance reconciliation remains a separate Finance responsibility.
+Issuing a gift creates a pending record without posting to the ledger.
+Finance records the original recipient selection for exact issuance retries.
+Pre-upgrade gifts whose original selection cannot be recovered from history
+remain accessible by gift ID.
+Gift invitations use a one-time secret, stored only as a hash. The recipient
+claims it through a currently verified provider session. Finance binds the
+provider subject to the linked person and checks that link under lock at
+funding. A preselected recipient must match the claimant. Only the payer can
+confirm the pending gift and debit the wallet. Claiming creates no hold or
+ledger posting. The local Kratos profile verifies synthetic email addresses.
+The product's verified-phone identity requirement remains owned by Identity.
 
 The Go `inventory` module (`backend/internal/modules/inventory`) owns Store stock, locations, counts, lots, transfers, expiry review, stock receipts, order stock review, bundle availability previews, and prepacked bundle assembly, backed by its own `sqlc` queries against the `inventory` SQL schema. Inventory also owns Store-scoped supplier records and purchase orders used for internal tracking. Record actual receipts against stock once and track the remaining quantities. Supplier communication, negotiation and settlement are outside scope. Verify the existing paths under #24. The Go `catalog` module (`backend/internal/modules/catalog`) owns product identities, variants, GTINs, images, search, proposals, Store Offers, and bundle recipes/publication against the `catalog` SQL schema. Fleet vehicle and inspection operations currently live in Fulfillment. Personal Captain maintenance reminders are scoped to the authenticated Captain in Fulfillment. They have no Operator workflow or dispatch authority. Inspection records are observations tied to the submitted vehicle revision, not roadworthiness or dispatch authorization. Communication projections currently include Commerce order messages. Allocate further communication or fleet responsibilities by their actual lifecycle and permissions before extracting modules.
 
@@ -503,6 +520,24 @@ scoped Operator access and audit review actions at the owners. Operations
 summary links to the same authorized review queue. Order Management retains
 daily order actions, and the Policy Center links to applicable domain rules.
 Define privacy, retention and abuse controls before public intake activation.
+
+For order work, the Operator composes authorized Commerce, Fulfillment,
+Support and Finance reads with the selected order or area. Carry that context
+to the owning workspace and preserve the return selection. Reuse owner
+operations for permitted inline actions and revalidate authority and state
+at execution. Independent reads must identify their freshness and failures
+without presenting missing data as zero. Recover uncertain writes through
+the owning operation before retrying.
+
+Keep historical Commerce demand aggregates distinct from current Fulfillment
+availability and dispatch state. An operational area projection may combine
+authorized aggregates with their observation times. Count only eligible,
+available Captains with sufficiently fresh presence under the applicable
+policy. The Captain opportunity projection must use privacy-preserving
+aggregates and exclude individual locations. Task-phase access controls
+continue to govern precise locations. Analytics can define measures from
+owner facts without acquiring assignment or policy authority.
+
 Merchant Business Management consumes Store-scoped Captain membership
 operations. It cannot approve platform standing, grant Identity roles or
 access the platform joining queue. A Store invitation and acceptance retain
@@ -631,11 +666,34 @@ Expose editing and experiments from the relevant Operator or Merchant workspace 
 
 Use local synthetic state or authorized read-only evaluation for previews. Multi-step simulations must isolate persistence and external effects. Recheck permissions, current data and revisions at commitment. Offer comparison, reset and accessible reordering where useful, with bounded element types and domain validation. Do not promise exact predictions for external or future events. Routine changes may save directly where the owner permits it.
 
-The local delivery-subscription feasibility study lives in
-`backend/internal/modules/feasibility/delivery`. Its shared plan and lifecycle serve the
-Operator, Merchant and Customer study views through the canonical OpenAPI
-contract. Scenario evaluation uses the same lifecycle and never activates payment
-or fulfillment. Study state resets when the local API restarts.
+Local synthetic delivery plans and customer consent are owned by Promotions.
+Published plan revisions use explicit synthetic YER minor units. Accepted terms,
+scheduled cancellations and command
+receipts are durable and immutable. Customer subscriptions retain their accepted
+revision through the term. Operator scenario evaluation uses the same plan
+versions and an isolated, non-persistent lifecycle. Local market initialization
+seeds actual published marketplace Stores and preserves subsequent edits.
+Commercial billing and fulfillment remain subject to owner approval. Checkout
+integration requires separately verified Finance funding and Commerce evidence.
+Finance owns the local synthetic platform sponsorship budget, its immutable
+revisions, per-order reservations and releases. Only the local market seeds the
+budget. Operators can revise its cap without reducing it below committed
+funding. The existing Store threshold funding agreement remains separate.
+Commerce must capture the reviewed fee and Promotions must record eligible
+usage before sponsorship is activated for checkout.
+
+The local prize wheel uses Promotions for durable campaign and draw evidence.
+Local market initialization seeds its virtual point budget without replacing
+existing draws. Awards use the shared loyalty tables with a separate
+`synthetic_platform` scope. Ordinary loyalty reads and redemption exclude that
+scope. The local API requires explicit synthetic mode and does not post money.
+Customer readback recovers the original draw, and the Operator sees aggregate
+capacity without participant identities. Operator budget changes append immutable
+revisions and serialize with draws on the campaign row. Requests retain their
+identity for safe replay, and a budget cannot fall below committed awards.
+Historical draw snapshots and configured odds remain valid after a reduction.
+Commercial activation remains subject
+to owner approval.
 
 ## Data, contracts and integrity
 
@@ -734,7 +792,7 @@ Keep provider-specific adapters at the owner of the external responsibility, wit
 
 Use structured diagnostic events and correlation across affected components, excluding or minimizing secrets and personal, financial and location data. Measure latency, throughput, resource use, errors/retries, cost and capacity against actual journey requirements and representative data. Profile bottlenecks and optimize queries/indexes and work at owners before adding caches, queues, replicas, processes or services; qualify consistency, failure and restore effects. Use OpenTelemetry or equivalent instrumentation when useful, not a monitoring stack for its own sake. Define measurable operational/recovery objectives (including acceptable data loss and recovery time for admitted persistent data) at actual scope, not invented targets.
 
-Operator development administration is the authorized surface for integration management. Evaluate API credentials, webhook configuration and delivery, event and request diagnostics, and socket visibility against actual integration needs. Credential authority, event production and delivery remain with their owning backend domains. Enforce scoped authorization and audit, minimize sensitive diagnostics and protect secrets. A separate developer engine is unnecessary. The Fleetbase reference and acceptance work are tracked in [#89](https://github.com/riqobth/bthwani/issues/89).
+Operator development administration is the authorized surface for integration management. Evaluate API credentials, webhook configuration and delivery, event and request diagnostics, and socket visibility against actual integration needs. Credential authority, event production and delivery remain with their owning backend domains. Enforce scoped authorization and audit, minimize sensitive diagnostics and protect secrets. Store order integrations use a verified `orders:read` credential bound to a canonical `store:<id>` scope. Commerce owns the bounded, minimal order projection and emits `order.created` and `order.status_changed` snapshots in the order transaction. Developer owns scoped endpoint selection, signed delivery, retry and diagnostics. Credential rotation replaces the active key atomically, preserving scope and expiry. The previous key stops authenticating immediately. Management changes record immutable, secret-free actor, scope, resource and revision evidence. Event identifiers remain stable across retries. Delivery leases are claimed one at a time. An expired lease records an unknown outcome and consumes an attempt before a bounded retry. Revocation invalidates pending claims and dispatch rechecks endpoint authority. A request already authorized and in flight can still reach its destination after revocation. Receivers must deduplicate by event identifier. Credential and endpoint lists use scoped keyset pagination. Rotation stores the replacement link for targeted recovery. Credential and webhook creation use a caller-generated request identifier. Authorized recovery resolves the exact resource or closes an absent request with a durable tombstone, preventing a late creation from taking effect. The integration projection excludes customer and payment details. A credential's scope is checked against its active authority on each read. A separate developer engine is unnecessary. The Fleetbase reference and acceptance work are tracked in [#89](https://github.com/riqobth/bthwani/issues/89).
 
 ## Reference-driven adoption
 
@@ -917,6 +975,13 @@ publication and authorization checks. Evaluate bounded database search before
 expanding catalogue size; the current handler loads the Store's items before
 ranking them.
 No shared AI service or duplicate business authority is required.
+
+Core intelligence must have no runtime dependency on a model, provider
+credential, model quota or assistant session. Domain rules, authorized reads,
+guidance, routine automation and recovery must remain available with providers
+unconfigured or unavailable. Keep optional assistance outside the critical
+path. A failure of assistance must leave the ordinary task usable. Verify this
+boundary through the affected application and owner contracts.
 
 For forecasting or optimization, define the owner, objective, constraints and data provenance. Compare forecasts against a simple baseline on time-separated data, report uncertainty and monitor drift where applicable. A recommendation cannot commit stock, money or rights.
 

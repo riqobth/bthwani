@@ -65,7 +65,10 @@ function Workspace({ client, session, scope, onUnauthorized, onForbidden }: Prop
   const [params, setParams] = useSearchParams();
   const target = parseIntegerInput(params.get('storeId') ?? '', 1, Number.MAX_SAFE_INTEGER) ?? undefined;
   const [stores, setStores] = useState<{ id: number; name: string }[]>();
-  const [currency, setCurrency] = useState('YER');
+  const [currency, setCurrency] = useState(() => {
+    const requested = params.get('currency') ?? '';
+    return /^[A-Z]{3}$/.test(requested) ? requested : 'YER';
+  });
   const [state, setState] = useState<FundingState>();
   const [pending, setPending] = useState<Command[] | null>(null);
   const [review, setReview] = useState<Command | null>(null);

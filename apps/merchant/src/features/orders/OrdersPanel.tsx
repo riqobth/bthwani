@@ -2,6 +2,7 @@ import {OrderSafetyGate} from '@bthwani/ui/order-safety';
 import {OrderPreparationEstimate} from '@bthwani/ui/preparation-estimate';
 import {CancellationReview} from './CancellationReview';
 import {StoreOrderItemRemoval} from './StoreOrderItemRemoval';
+import {StoreOrderDeliveryReschedule} from './StoreOrderDeliveryReschedule';
 import {orderPackLabel} from '@bthwani/ui/shared/order-measurement';
 import {ReturnInspectionPanel} from './ReturnInspectionPanel';
 import {StoreCustodyReturn} from './StoreCustodyReturn';
@@ -10,6 +11,7 @@ import type {CaptainDispatchIntent} from './dispatch-recovery';
 import {BthwaniCaptainPicker} from './BthwaniCaptainPicker';
 import {OrderExportPanel} from './OrderExportPanel';
 import {DraftOrdersPanel} from './DraftOrdersPanel';
+import {ExternalDeliveryPanel} from './ExternalDeliveryPanel';
 import {OrderStockReview} from './OrderStockReview';
 import {merchantOrderGuidance} from './order-priority';
 import {StoreOrderAttentionPanel} from './StoreOrderAttentionPanel';
@@ -26,9 +28,13 @@ type Props = {
  client:Client;
  session:Session;
  storeId:number;
+ storeName?:string;
+ storeCity?:string;
+ storeAddress?:string;
  orders: Order[] | null;
  filter:OrderPageFilter;
  lookup:number|null;
+ conversationLookup:number|null;
  onLookup:(id:number)=>void;
  onCloseLookup:()=>void;
  onFilter:(value:OrderPageFilter)=>void;
@@ -65,7 +71,7 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
  delivered: 'أكّد العميل استلام الطلب'
 };
 
-export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onLookup, onCloseLookup, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, attentionRevision, attentionActive, onDispatchCaptain, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
+export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAddress,orders, filter, lookup, conversationLookup, onLookup, onCloseLookup, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, attentionRevision, attentionActive, onDispatchCaptain, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
  const theme=useDesignTheme();
  const filters=[['all','كل طلبات المتجر'],['active','طلبات قيد التنفيذ'],['pending','بانتظار القبول'],['past','طلبات المتجر السابقة'],['follow_up','تحتاج متابعة']] as const;
  const [lookupText,setLookupText]=useState('');
@@ -154,8 +160,8 @@ export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onL
        </Body>
        {line.preparationNote?<Body color="muted">ملاحظة تحضير الصنف · {line.preparationNote}</Body>:null}</Stack>
       ))}
-      <OrderConversation client={client} session={session} orderId={order.id} storeId={order.storeId}
-       canSend={['pending','accepted','ready'].includes(order.status)}/>
+      <OrderConversation key={order.id+':'+String(conversationLookup===order.id)} client={client} session={session} orderId={order.id} storeId={order.storeId}
+       initialOpen={conversationLookup===order.id} canSend={['pending','accepted','ready'].includes(order.status)}/>
       <OrderSafetyGate client={client} session={session} id={order.id} revision={order.revision}
        enabled={['pending','accepted','ready'].includes(order.status)}
        whenHeld={order.status==='pending'?(decision?.action==='reject'?<CancellationReview key={storeId+':'+order.id+':'+order.revision}
@@ -164,7 +170,8 @@ export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onL
         <Button disabled={busy} onPress={()=>ask(order,'reject')}>مراجعة رفض الطلب</Button>):null}>
       {['pending','accepted','ready'].includes(order.status)?
        <OrderStockReview client={client} session={session} order={order} busy={busy} snapshot={orders} onTransition={onTransition}/>:null}
-      <StoreOrderItemRemoval key={storeId+':'+order.id+':'+client.context(session)} client={client} session={session} order={order} busy={busy} onChanged={onRefresh}/>
+      {order.appliedCoupon?.fundingSource!=='platform'?<StoreOrderItemRemoval key={storeId+':'+order.id+':'+client.context(session)} client={client} session={session} order={order} busy={busy} onChanged={onRefresh}/>:null}
+      <StoreOrderDeliveryReschedule key={'reschedule:'+storeId+':'+order.id+':'+client.context(session)} client={client} session={session} order={order} busy={busy} onChanged={onRefresh}/>
       {decision?.action==='reject' ? <CancellationReview key={storeId+':'+order.id+':'+order.revision} client={client} session={session} storeId={storeId} order={order} busy={busy}
        onBack={()=>setConfirmation(undefined)} onConfirm={()=>{setConfirmation(undefined);onTransition(order.id,{action:'reject',revision:decision.revision})}}/> : decision ? (
        <Stack gap="sm">
@@ -261,6 +268,7 @@ export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onL
    </Row>:null}
    <OrderExportPanel client={client} session={session} storeId={storeId} busy={busy}/>
    <DraftOrdersPanel client={client} session={session} storeId={storeId} disabled={busy}/>
+   <ExternalDeliveryPanel client={client} session={session} storeId={storeId} storeName={storeName ?? ''} storeCity={storeCity} storeAddress={storeAddress}/>
   </Stack>
  );
 }

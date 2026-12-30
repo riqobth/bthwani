@@ -1,0 +1,382 @@
+import { useRef, useState } from "react";
+import {
+  Alert,
+  Button,
+  Card,
+  Descriptions,
+  Divider,
+  Input,
+  InputNumber,
+  Select,
+  Space,
+  Tag,
+  Typography,
+} from "antd";
+import {
+  ServiceError,
+  formatMoney,
+  type CampaignBudgetResult,
+  type FundingParty,
+  type LoyaltyAccount,
+  type LoyaltyProgramScope,
+  type ProductClient,
+  type Session,
+} from "@bthwani/api-client";
+import { useOperatorScopedAccess } from "../session/useOperatorScopedAccess";
+
+type Props = {
+  client: ProductClient;
+  session: Session;
+  onUnauthorized: () => void;
+  onForbidden: () => void;
+};
+
+const scopeOptions: { value: LoyaltyProgramScope; label: string }[] = [
+  { value: "platform", label: "المنصة (platform)" },
+  { value: "store", label: "متجر محدد (store)" },
+];
+
+const fundingOptions: { value: FundingParty; label: string }[] = [
+  { value: "platform", label: "تمويل المنصة" },
+  { value: "store", label: "تمويل المتجر" },
+  { value: "shared", label: "تمويل مشترك" },
+];
+
+const fundingLabels: Record<FundingParty, string> = {
+  platform: "المنصة",
+  store: "المتجر",
+  shared: "مشترك",
+};
+
+function newRequestId() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID().toLowerCase();
+  }
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = Math.floor(Math.random() * 16);
+    return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+
+function errorMessage(err: unknown, notFoundText: string, conflictText: string) {
+  if (err instanceof ServiceError) {
+    if (err.status === 400) return "تحقق من صحة المدخلات (النطاق، المعرّفات، والقيم الصحيحة).";
+    if (err.status === 403) return "لا تتوفر صلاحية لتنفيذ هذه العملية.";
+    if (err.status === 404) return notFoundText;
+    if (err.status === 409) return conflictText;
+  }
+  return "تعذر إتمام الطلب حاليًا. أعد المحاولة.";
+}
+
+export function LoyaltyBudgetPanel({
+  client,
+  session,
+  onUnauthorized,
+  onForbidden,
+}: Props) {
+  const { handle: handleScopedError } = useOperatorScopedAccess(
+    client,
+    session,
+    onUnauthorized,
+    onForbidden,
+  );
+
+  // Loyalty adjustment target
+  const [scope, setScope] = useState<LoyaltyProgramScope>("platform");
+  const [personId, setPersonId] = useState<number | null>(null);
+  const [storeId, setStoreId] = useState<number | null>(null);
+  const [lookup, setLookup] = useState<{ key: string; session: Session; account?: LoyaltyAccount; error?: string }>();
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const lookupKey = JSON.stringify([scope, personId, scope === "store" ? storeId : null]);
+  const currentLookup = lookup?.key === lookupKey && lookup.session === session ? lookup : undefined;
+
+
+  // Campaign budget state (reserve / release)
+  const [budgetAction, setBudgetAction] = useState<"reserve" | "release">("reserve");
+  const [campaignKey, setCampaignKey] = useState("demo-seasonal-2026");
+  const [budgetOrderId, setBudgetOrderId] = useState<number | null>(1);
+  const [amountMinor, setAmountMinor] = useState<number | null>(1000);
+  const [budgetFunding, setBudgetFunding] = useState<FundingParty>("platform");
+  const [budgetResult, setBudgetResult] = useState<CampaignBudgetResult | null>(null);
+  const [budgetLoading, setBudgetLoading] = useState(false);
+  const [budgetError, setBudgetError] = useState<string | null>(null);
+  const budgetReqRef = useRef<{ signature: string; id: string } | null>(null);
+
+  function getStableRequestId(
+    ref: { current: { signature: string; id: string } | null },
+    signature: string,
+  ) {
+    if (ref.current?.signature === signature) return ref.current.id;
+    const id = newRequestId();
+    ref.current = { signature, id };
+    return id;
+  }
+
+  async function lookupAccount() {
+    if (!personId || !Number.isSafeInteger(personId) || personId < 1) return;
+    if (scope === "store" && (!storeId || !Number.isSafeInteger(storeId) || storeId < 1)) return;
+    setLookup(undefined);
+    setLookupLoading(true);
+    try {
+      const account = await client.readOperatorLoyaltyAccount(session, {
+        programScope: scope,
+        personId,
+        ...(scope === "store" && storeId ? { storeId } : {}),
+      });
+      setLookup({ key: lookupKey, session, account });
+    } catch (err) {
+      if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+        handleScopedError(err);
+      }
+      setLookup({
+        key: lookupKey,
+        session,
+        error: errorMessage(err, "لا يوجد حساب نقاط لهذا الشخص في هذا النطاق.", "تعذّرت قراءة الحساب."),
+      });
+    } finally {
+      setLookupLoading(false);
+    }
+  }
+
+  async function submitBudgetMutation() {
+    setBudgetError(null);
+    setBudgetResult(null);
+    const trimmedKey = campaignKey.trim();
+    if (!trimmedKey || trimmedKey.length > 128) {
+      setBudgetError("أدخل مفتاح حملة صالحًا (1 إلى 128 حرفًا).");
+      return;
+    }
+    if (!budgetOrderId || !Number.isSafeInteger(budgetOrderId) || budgetOrderId < 1) {
+      setBudgetError("أدخل معرّف طلب صحيحًا.");
+      return;
+    }
+    if (!amountMinor || !Number.isSafeInteger(amountMinor) || amountMinor < 1) {
+      setBudgetError("أدخل مبلغًا صحيحًا موجبًا بالوحدة الصغرى.");
+      return;
+    }
+
+    const sig = JSON.stringify([budgetAction, trimmedKey, budgetOrderId, amountMinor, budgetFunding]);
+    const requestId = getStableRequestId(budgetReqRef, sig);
+
+    setBudgetLoading(true);
+    try {
+      const payload = {
+        requestId,
+        campaignKey: trimmedKey,
+        orderId: budgetOrderId,
+        amountMinor,
+        fundingParty: budgetFunding,
+      };
+      const result =
+        budgetAction === "reserve"
+          ? await client.reserveCampaignBudget(session, payload)
+          : await client.releaseCampaignBudget(session, payload);
+      budgetReqRef.current = null;
+      setBudgetResult(result);
+    } catch (err) {
+      if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+        handleScopedError(err);
+      }
+      setBudgetError(
+        errorMessage(
+          err,
+          "لم يتم العثور على مخصص ميزانية لهذه الحملة.",
+          "تجاوز حد الميزانية المتاحة للحملة أو تعارض مع معرّف الطلب.",
+        ),
+      );
+    } finally {
+      setBudgetLoading(false);
+    }
+  }
+
+  const remainingMinor = budgetResult
+    ? budgetResult.pool.budgetLimitMinor - budgetResult.pool.reservedMinor
+    : null;
+
+  return (
+    <Card title="نقاط الولاء وسقوف ميزانية الحملات">
+      <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
+        <Alert
+          type="info"
+          showIcon
+          title="نقاط الولاء أعداد صحيحة منفصلة عن الرصيد النقدي. تتم حماية ميزانية الحملات بحجز وتحرير مقيدين لمنع التجاوز."
+        />
+
+        <Typography.Title level={5} style={{ margin: 0 }}>
+          استعلام نقاط الولاء
+        </Typography.Title>
+        <Space wrap align="end">
+          <div>
+            <Typography.Text type="secondary" style={{ display: "block", marginBottom: 4 }}>
+              نطاق البرنامج
+            </Typography.Text>
+            <Select
+              aria-label="نطاق البرنامج"
+              value={scope}
+              options={scopeOptions}
+              style={{ width: 200 }}
+              onChange={setScope}
+            />
+          </div>
+          <div>
+            <Typography.Text type="secondary" style={{ display: "block", marginBottom: 4 }}>
+              معرّف الشخص
+            </Typography.Text>
+            <InputNumber
+              aria-label="معرّف الشخص"
+              min={1}
+              precision={0}
+              value={personId}
+              style={{ width: 150 }}
+              onChange={(v) => setPersonId(typeof v === "number" ? v : null)}
+            />
+          </div>
+          {scope === "store" ? (
+            <div>
+              <Typography.Text type="secondary" style={{ display: "block", marginBottom: 4 }}>
+                معرّف المتجر
+              </Typography.Text>
+              <InputNumber
+                aria-label="معرّف المتجر"
+                min={1}
+                precision={0}
+                value={storeId}
+                style={{ width: 150 }}
+                onChange={(v) => setStoreId(typeof v === "number" ? v : null)}
+              />
+            </div>
+          ) : null}
+          <Button
+            loading={lookupLoading}
+            disabled={!personId || (scope === "store" && !storeId)}
+            onClick={() => void lookupAccount()}
+          >
+            استعلام عن رصيد النقاط
+          </Button>
+        </Space>
+
+        {currentLookup?.error ? <Alert type="warning" showIcon title={currentLookup.error} /> : null}
+        {currentLookup?.account ? (
+          <Descriptions bordered size="small" column={2}>
+            <Descriptions.Item label="الرصيد الحالي">
+              <Typography.Text strong>{currentLookup.account.pointsBalance} نقطة</Typography.Text>{" "}
+              <Tag color="processing">منفصلة عن النقد</Tag>
+            </Descriptions.Item>
+            <Descriptions.Item label="المراجعة">#{currentLookup.account.revision}</Descriptions.Item>
+            <Descriptions.Item label="النطاق">
+              {currentLookup.account.programScope === "platform"
+                ? "المنصة"
+                : `المتجر #${currentLookup.account.storeId}`}
+            </Descriptions.Item>
+            <Descriptions.Item label="معرّف الحساب">#{currentLookup.account.id}</Descriptions.Item>
+          </Descriptions>
+        ) : null}
+
+        <Divider style={{ margin: "8px 0" }} />
+
+        <Typography.Title level={5} style={{ margin: 0 }}>
+          حجز وتحرير ميزانية الحملة
+        </Typography.Title>
+        <Space wrap align="end">
+          <div>
+            <Typography.Text type="secondary" style={{ display: "block", marginBottom: 4 }}>
+              الإجراء
+            </Typography.Text>
+            <Select
+              aria-label="إجراء الميزانية"
+              value={budgetAction}
+              options={[
+                { value: "reserve", label: "حجز ميزانية (reserve)" },
+                { value: "release", label: "تحرير ميزانية (release)" },
+              ]}
+              style={{ width: 190 }}
+              onChange={(v) => setBudgetAction(v)}
+            />
+          </div>
+          <div>
+            <Typography.Text type="secondary" style={{ display: "block", marginBottom: 4 }}>
+              مفتاح الحملة
+            </Typography.Text>
+            <Input
+              aria-label="مفتاح الحملة"
+              value={campaignKey}
+              style={{ width: 210 }}
+              onChange={(e) => setCampaignKey(e.target.value)}
+            />
+          </div>
+          <div>
+            <Typography.Text type="secondary" style={{ display: "block", marginBottom: 4 }}>
+              معرّف الطلب
+            </Typography.Text>
+            <InputNumber
+              aria-label="معرّف الطلب للميزانية"
+              min={1}
+              precision={0}
+              value={budgetOrderId}
+              style={{ width: 130 }}
+              onChange={(v) => setBudgetOrderId(typeof v === "number" ? v : null)}
+            />
+          </div>
+          <div>
+            <Typography.Text type="secondary" style={{ display: "block", marginBottom: 4 }}>
+              المبلغ (وحدة صغرى)
+            </Typography.Text>
+            <InputNumber
+              aria-label="مبلغ الميزانية بالوحدة الصغرى"
+              min={1}
+              precision={0}
+              value={amountMinor}
+              style={{ width: 150 }}
+              onChange={(v) => setAmountMinor(typeof v === "number" ? v : null)}
+            />
+          </div>
+          <div>
+            <Typography.Text type="secondary" style={{ display: "block", marginBottom: 4 }}>
+              جهة التمويل
+            </Typography.Text>
+            <Select
+              aria-label="جهة تمويل الحملة"
+              value={budgetFunding}
+              options={fundingOptions}
+              style={{ width: 150 }}
+              onChange={(v) => setBudgetFunding(v)}
+            />
+          </div>
+          <Button
+            type="primary"
+            loading={budgetLoading}
+            onClick={() => void submitBudgetMutation()}
+          >
+            {budgetAction === "reserve" ? "حجز المبلغ" : "تحرير المبلغ"}
+          </Button>
+        </Space>
+
+        {budgetError ? <Alert type="error" showIcon title={budgetError} /> : null}
+
+        {budgetResult && remainingMinor !== null ? (
+          <Descriptions bordered size="small" column={2}>
+            <Descriptions.Item label="الحملة">
+              <Typography.Text strong>{budgetResult.pool.campaignKey}</Typography.Text>{" "}
+              {budgetResult.replayed ? <Tag color="warning">طلب معاد</Tag> : <Tag color="success">جديد</Tag>}
+            </Descriptions.Item>
+            <Descriptions.Item label="المراجعة">#{budgetResult.pool.revision}</Descriptions.Item>
+            <Descriptions.Item label="السقف الكلي">
+              {formatMoney(budgetResult.pool.budgetLimitMinor, budgetResult.pool.currency)}
+            </Descriptions.Item>
+            <Descriptions.Item label="المحجوز">
+              {formatMoney(budgetResult.pool.reservedMinor, budgetResult.pool.currency)}
+            </Descriptions.Item>
+            <Descriptions.Item label="المتبقي المتاح">
+              <Typography.Text strong type={remainingMinor === 0 ? "danger" : "success"}>
+                {formatMoney(remainingMinor, budgetResult.pool.currency)}
+              </Typography.Text>
+            </Descriptions.Item>
+            <Descriptions.Item label="جهة التمويل">
+              {fundingLabels[budgetResult.pool.fundingParty]}
+            </Descriptions.Item>
+          </Descriptions>
+        ) : null}
+      </Space>
+    </Card>
+  );
+}

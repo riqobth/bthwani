@@ -46,3 +46,50 @@ SELECT discovery.review_report_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id
 
 -- name: ResolveReviewReport :one
 SELECT discovery.resolve_review_report(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(note)::text)::jsonb AS result;
+
+-- name: OrderProductRatings :one
+SELECT discovery.order_product_ratings(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.narg(product)::bigint,sqlc.narg(desired)::integer,sqlc.narg(expected)::bigint)::jsonb AS result;
+
+-- name: OfferProductRating :one
+SELECT discovery.offer_product_rating(sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: OrderDeliveryRating :one
+SELECT discovery.order_delivery_rating(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.narg(desired)::integer,sqlc.narg(expected)::bigint)::jsonb AS result;
+
+-- name: CaptainDeliveryRating :one
+SELECT discovery.captain_delivery_rating(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: ReviewPhoto :one
+SELECT discovery.review_photo(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(mode)::text,
+ sqlc.arg(action)::text,sqlc.narg(request)::uuid,sqlc.narg(expected)::bigint,sqlc.narg(text_revision)::bigint,
+ sqlc.narg(content)::bytea,sqlc.narg(note)::text)::jsonb AS result;
+
+-- name: ReviewPhotoImage :one
+SELECT discovery.review_photo_image(sqlc.narg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(mode)::text,
+ sqlc.arg(kind)::text,sqlc.narg(expected)::bigint)::bytea AS result;
+
+-- name: ReviewPhotoQueue :one
+SELECT discovery.review_photo_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: ProductReviewPhoto :one
+SELECT discovery.product_review_photo(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.narg(product)::bigint,
+ sqlc.arg(mode)::text,sqlc.arg(action)::text,sqlc.narg(request)::uuid,sqlc.narg(expected)::bigint,
+ sqlc.narg(text_revision)::bigint,sqlc.narg(content)::bytea,sqlc.narg(note)::text,sqlc.narg(consent)::boolean)::jsonb AS result;
+
+-- name: ProductReviewPhotoImage :one
+SELECT discovery.product_review_photo_image(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.narg(product)::bigint,
+ sqlc.arg(mode)::text,sqlc.arg(kind)::text,sqlc.narg(expected)::bigint)::bytea AS result;
+
+-- name: ProductReviewPhotoQueue :one
+SELECT discovery.product_review_photo_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: PublicProductReviewPhotos :one
+SELECT discovery.public_product_review_photos(sqlc.arg(offer)::bigint,sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: PublicProductReviewPhotoImage :one
+SELECT discovery.public_product_review_photo_image(sqlc.arg(offer)::bigint,sqlc.arg(target)::bigint)::bytea AS result;
+
+-- name: ReviewPhotoTakedowns :one
+SELECT discovery.review_photo_takedowns(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS result;

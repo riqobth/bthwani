@@ -10,6 +10,7 @@ import { EnrollmentPanel, performEnrollment, readAccount, type AccountState, typ
 import { PushDeviceRegistration, unlinkPushDevice } from '@bthwani/ui/push-devices';
 import { ForegroundAlertMonitor } from '@bthwani/ui/foreground-alerts';
 import { OrderNotifications, clearOrderConversationDrafts } from '@bthwani/ui/order-conversation';
+import {InquiryNotifications} from '@bthwani/ui/store-inquiry';
 import { LotExpiryNotifications } from '../inventory/LotExpiryNotifications';
 import { ReorderNotifications } from '@bthwani/ui/reorder-notifications';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -32,6 +33,7 @@ import { useStoreDraft, type DraftIntent } from '../stores/settings/useStoreDraf
 import { useStoreOperations, type ProfileEdit } from '../stores/useStoreOperations';
 import { MerchantAccountModals } from './MerchantAccountModals';
 import { MerchantHeader } from './MerchantHeader';
+import {useMerchantNotifications} from './useMerchantNotifications';
 import { StaffWorkspace } from '../staff/StaffWorkspace';
 import {readWorkspaceAccess,type WorkspaceAccess} from '../staff/workspace-access';
 import { StoreInvitationInbox } from '../staff/StoreInvitationInbox';
@@ -147,6 +149,10 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  const [stores, setStores] = useState<Store[]>([]);
  const [account, setAccount] = useState<AccountState>(undefined);
  const [selected, setSelected] = useState<Store | null>(null);
+ const [inquiryRequest,setInquiryRequest]=useState<{storeId:number;id:number;revision:number}>();
+ // biome-ignore lint/correctness/useExhaustiveDependencies: A pending thread belongs to the selected Store and session.
+ useEffect(()=>{setInquiryRequest(undefined)},[selected?.id,session]);
+ const hasNotifications=useMerchantNotifications(client,session,selected&&access.get(selected.id)==='owner'?selected.id:undefined);
  const [activeServiceAreas, setActiveServiceAreas] = useState<ActiveServiceArea[] | null>(null);
  const [workspaceIncomplete, setWorkspaceIncomplete] = useState(false);
  const [items, setItems] = useState<CatalogItem[] | null>(null);
@@ -192,6 +198,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  rawSectionRef.current = rawSection;
  const setSection = useCallback((next: WorkspaceSection) => {
   if (next !== 'catalog') setCatalogStockRequest(null);
+  if (next !== 'inquiries') setInquiryRequest(undefined);
   if ((next === 'overview' && rawSectionRef.current === undefined) || rawSectionRef.current === next) return;
   router.setParams({section: next === 'overview' ? undefined : next});
  }, []);
@@ -444,7 +451,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
 
  const header = session && !logoutPending ? (
   <MerchantHeader
-   wide={wide} stores={stores} selected={selected} busy={busy}
+   wide={wide} stores={stores} selected={selected} busy={busy} hasNotifications={hasNotifications}
    onSelect={id => {setWalletScope(undefined); switchStore(id);}}
    onManage={() => {setWalletScope(undefined); switchStore(0);}}
    onSecurity={() => setSecurityOpen(true)} onPersonalAppearance={() => setPersonalOpen(true)}
@@ -452,7 +459,13 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
    onPayout={account?.merchantState === 'active' && (!selected?[...access.values()].includes('owner'):access.get(selected.id)==='owner') && client ? () => void openWallet('payout') : undefined}
    onRefresh={refresh} onLogout={logout}
    notifications={selected && access.get(selected.id)==='owner' && client ? close => <>
-    <OrderNotifications client={client} session={session} storeId={selected.id} busy={busy} onOpen={id => {close(); setSection('orders'); void orderOps.refreshOrders(orderOps.orderFilter, [], false, id);}} />
+    <OrderNotifications client={client} session={session} storeId={selected.id} busy={busy}
+     onOpen={id=>{close();setSection('orders');void orderOps.refreshOrders('all',[],false,id)}}
+     onMessageOpen={id=>{close();setSection('orders');void orderOps.refreshOrders('all',[],false,id,true)}} />
+    <InquiryNotifications client={client} session={session} storeId={selected.id} busy={busy} onOpen={(storeId,id)=>{
+     if(storeId!==selected.id)return;
+     setInquiryRequest(previous=>({storeId,id,revision:(previous?.revision??0)+1}));close();setSection('inquiries');
+    }}/>
     <LotExpiryNotifications key={selected.id} client={client} session={session} storeId={selected.id} busy={busy}
      onOpen={alert=>{close();void openCatalog({itemId:alert.itemId,stockId:alert.stockId,measured:alert.measured})}}/>
     <ReorderNotifications key={selected.id} client={client} session={session} storeId={selected.id} busy={busy}
@@ -501,6 +514,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
            ) : selected ? (
             <MerchantWorkspaceSections
              client={client} session={session} selected={selected} section={section}
+             inquiryRequest={inquiryRequest?.storeId===selected.id?inquiryRequest:undefined}
              settingsSection={settingsSection} onChangeSettingsSection={setSettingsSection} onSetSection={setSection}
              wide={wide} busy={busy} logoutPending={logoutPending} workspaceIncomplete={workspaceIncomplete}
              onReloadWorkspace={() => void detail(selected.id, true)}

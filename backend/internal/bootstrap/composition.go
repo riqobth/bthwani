@@ -10,7 +10,6 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/modules/content"
 	"github.com/riqobth/bthwani/backend/internal/modules/developer"
 	"github.com/riqobth/bthwani/backend/internal/modules/discovery"
-	"github.com/riqobth/bthwani/backend/internal/modules/feasibility/delivery"
 	"github.com/riqobth/bthwani/backend/internal/modules/finance"
 	"github.com/riqobth/bthwani/backend/internal/modules/fulfillment"
 	"github.com/riqobth/bthwani/backend/internal/modules/geography"
@@ -46,7 +45,6 @@ type api struct {
 	*shopping.Shopping
 	*support.Support
 	*discovery.Discovery
-	*delivery.Study
 }
 
 var _ httpapi.ServerInterface = api{}
@@ -54,14 +52,14 @@ var _ httpapi.ServerInterface = api{}
 func newAPI(db *pgxpool.Pool, identityURL string, client *http.Client) api {
 	i := identity.New(db, identityURL, client)
 	m := merchants.New(db, i.RequireSubject, i.RequireOperator, i.RequirePersonID, i.RequireLinkedPersonID)
+	c := commerce.New(db, i.RequireLinkedSubject, i.RequireOperator, m.OwnsStore)
 	return api{Appearance: appearance.New(db, i.RequireSubject, i.RequireOperator), Identity: i, Notifications: notifications.New(db, i.RequireLinkedSubject), Merchants: m, Support: support.New(db, i.RequireLinkedSubject, i.RequireOperator), Discovery: discovery.New(db, i.RequireLinkedSubject, i.RequireOperator),
-		Study:       delivery.New(i),
 		Catalog:     catalog.New(db, i.RequireLinkedSubject, m.OwnsStore, m.IsPublishedStore),
 		Inventory:   inventory.New(db, i.RequireLinkedSubject),
-		Commerce:    commerce.New(db, i.RequireLinkedSubject, i.RequireOperator, m.OwnsStore),
+		Commerce:    c,
 		Content:     content.New(db, i.RequireOperator, i.RequireLinkedSubject),
-		Developer:   developer.New(db, i.RequireOperator),
-		Finance:     finance.New(db, i.RequireLinkedSubject, i.RequireOperator),
+		Developer:   developer.New(db, i.RequireOperator).WithOrderReader(c),
+		Finance:     finance.New(db, i.RequireLinkedSubject, i.RequireVerifiedLinkedSubject, i.RequireOperator),
 		Fulfillment: fulfillment.New(db, i.RequireSubject, i.RequireLinkedSubject, i.RequireOperator, m.OwnsStore),
 		Geography:   geography.New(db, i.RequireOperator, i.RequireLinkedSubject),
 		Logistics:   logistics.New(db, i.RequireLinkedSubject, i.RequireOperator),

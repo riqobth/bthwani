@@ -161,14 +161,15 @@ func (q *Queries) FanoutStoreOffer(ctx context.Context, itemID int64) (bool, err
 }
 
 const finishAndroid = `-- name: FinishAndroid :exec
-SELECT notifications.finish_android($1::bigint,$2::uuid,$3::text,$4::text)
+SELECT notifications.finish_android($1::bigint,$2::uuid,$3::text,$4::text,$5::integer)
 `
 
 type FinishAndroidParams struct {
-	Job     int64
-	Lease   pgtype.UUID
-	Token   string
-	Outcome string
+	Job          int64
+	Lease        pgtype.UUID
+	Token        string
+	Outcome      string
+	DelaySeconds int32
 }
 
 func (q *Queries) FinishAndroid(ctx context.Context, arg FinishAndroidParams) error {
@@ -177,6 +178,7 @@ func (q *Queries) FinishAndroid(ctx context.Context, arg FinishAndroidParams) er
 		arg.Lease,
 		arg.Token,
 		arg.Outcome,
+		arg.DelaySeconds,
 	)
 	return err
 }

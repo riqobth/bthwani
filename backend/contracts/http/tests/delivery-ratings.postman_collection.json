@@ -1,0 +1,278 @@
+{
+  "info": {
+    "name": "BTHWANI Delivery rating",
+    "description": "Local synthetic delivery rating, revision replay and Captain privacy. Disable reporting.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "for(const key of ['apiUrl','identityUrl']){",
+          "  if(!/^http:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(pm.variables.get(key)||'')){",
+          "    pm.execution.skipRequest();throw new Error('Loopback origins required');",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Reject anonymous product rating read",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/order-product-ratings/{{orderId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Authentication required',()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Start local Customer login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>{pm.response.to.have.status(200)});",
+              "if(pm.response.code===200)pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic Customer",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{customerIdentifier}}\",\"password\":\"{{customerPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>{pm.response.to.have.status(200)});",
+              "if(pm.response.code===200)pm.collectionVariables.set('customerToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read Customer rating",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/order-delivery-ratings/{{orderId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Eligible delivery',()=>{pm.response.to.have.status(200);const v=pm.response.json();pm.expect(v.eligible).to.eql(true);pm.expect(v.orderId).to.eql(Number(pm.variables.get('orderId')))});",
+              "if(pm.response.code===200){const v=pm.response.json();pm.collectionVariables.set('revision',v.revision);pm.collectionVariables.set('score',v.score===5?4:5)}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Edit rating",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/me/order-delivery-ratings/{{orderId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"score\":{{score}},\"revision\":\"{{revision}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Saved rating',()=>{pm.response.to.have.status(200);const v=pm.response.json();pm.expect(v.score).to.eql(Number(pm.variables.get('score')));pm.expect(v.revision).to.eql(String(BigInt(pm.variables.get('revision'))+1n))});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay same edit",
+      "request": {
+        "method": "PUT",
+        "url": "{{apiUrl}}/me/order-delivery-ratings/{{orderId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{customerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"score\":{{score}},\"revision\":\"{{revision}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Saved rating',()=>{pm.response.to.have.status(200);const v=pm.response.json();pm.expect(v.score).to.eql(Number(pm.variables.get('score')));pm.expect(v.revision).to.eql(String(BigInt(pm.variables.get('revision'))+1n))});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Start local Captain login",
+      "request": {
+        "method": "GET",
+        "url": "{{identityUrl}}/self-service/login/api",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('flowId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticate synthetic Captain",
+      "request": {
+        "method": "POST",
+        "url": "{{identityUrl}}/self-service/login?flow={{flowId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"method\":\"password\",\"identifier\":\"{{captainIdentifier}}\",\"password\":\"{{captainPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "if(pm.response.code===200)pm.collectionVariables.set('captainToken',pm.response.json().session_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject Captain access to Customer rating",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/me/order-delivery-ratings/{{orderId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{captainToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Owner required',()=>pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read Captain score",
+      "request": {
+        "method": "GET",
+        "url": "{{apiUrl}}/captain/delivery-ratings/{{orderId}}",
+        "header": [
+          {
+            "key": "X-Session-Token",
+            "value": "{{captainToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Captain score only',()=>{pm.response.to.have.status(200);const v=pm.response.json();pm.expect(Object.keys(v).sort()).to.eql(['orderId','score']);pm.expect(v.score).to.eql(Number(pm.variables.get('score')))});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

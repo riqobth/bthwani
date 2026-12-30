@@ -72,3 +72,16 @@ SELECT mobility.select_ride_offer(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigi
 -- name: SubmitCaptainRideOffer :one
 SELECT mobility.submit_ride_offer(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(expected)::bigint,
  sqlc.arg(amount)::bigint,sqlc.narg(vehicle)::bigint,sqlc.narg(selection)::bigint,sqlc.narg(identity_rev)::bigint)::jsonb AS result;
+
+-- name: ReadCustomerRideTracking :one
+SELECT mobility.read_ride_tracking(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb;
+
+-- name: ChangeCustomerRideTracking :one
+SELECT mobility.change_ride_tracking(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(expected)::bigint,
+ sqlc.narg(hash)::text,sqlc.narg(reviewed_revision)::bigint,sqlc.narg(pickup)::text,sqlc.narg(dropoff)::text)::jsonb;
+
+-- name: ReadPublicRideTracking :one
+SELECT mobility.public_ride_tracking(sqlc.arg(hash)::text)::jsonb;
+
+-- name: ListCustomerRideOffersWithBasis :one
+SELECT mobility.customer_ride_offers_with_basis(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;

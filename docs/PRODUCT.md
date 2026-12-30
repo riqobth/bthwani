@@ -554,6 +554,33 @@ auto-assignment for Captains with stale location presence while notifying them.
 Show an aggregated Demand Heatmap by area and time inside the Operator console
 without exposing individual Customer locations.
 
+Order Management is the Operator's daily workspace for Store orders. Show
+actionable exceptions with their recorded reasons, applicable deadlines and
+permitted next actions, alongside the ordinary order list. Let the Operator
+open the affected order or area directly and return with the previous filters
+and selection intact. Show related dispatch, support and finance context only
+when relevant and authorized. Routine actions may be presented in the order
+workspace through the owning domain's existing operation. Specialized work
+opens its owner workspace with the order context carried forward.
+
+Provide an operational map of current waiting delivery demand and eligible
+available Captain coverage by area, with data freshness and a route to the
+matching work. Keep historical demand by area and time distinguishable from
+current operational pressure. Captain opportunity views show approximate,
+aggregated opportunities and may show aggregate coverage where privacy and
+reliable data permit. They never reveal individual Customers or other
+Captains' locations. Precise task information is released only to authorized
+participants for the applicable task phase. Opportunity estimates do not
+guarantee assignment or income.
+
+Prioritize interventions using recorded impact, deadlines and the applicable
+domain rules. Explain the reason and offer only actions available in the
+current context. If data is missing or stale, identify the limitation and
+retain a manual path. Show the confirmed result of an intervention or its
+pending/unknown status with recovery of the original operation. Automatic
+dispatch remains the default. No conversational assistant is required for
+these journeys.
+
 - Store delivery can be free, fixed, distance/zone based or conditionally free within allowed settings. Platform delivery cost, the customer-facing fee and Captain earnings are distinct. Agreements identify who funds any difference. Support platform tariffs and quoted tasks with explicit acceptance. Use the same published Store for all eligible channels, and keep channel attribution unknown when it cannot be established. Market enrollment does not automatically select a fee model.
 
 - If a destination change is requested after pickup, review it when safe and eligible. Recalculate the platform tariff by distance or review the special quote, as applicable. Show any change to customer fees, funding and Captain earnings to the authorized parties and obtain required acceptance before applying it. Preserve custody and the accepted terms. If the change is declined, keep the original destination when safe and feasible, or use the exception or return process.
@@ -1027,6 +1054,22 @@ A chatbot, visual redesign or model integration alone cannot satisfy it. Judge
 the outcome by successful task completion, avoidable effort, accuracy and
 recovery in the actual journey. Apply the requirement to existing journeys when
 reviewing or changing them. Record wider gaps as unaccepted until verified.
+
+The owner requires core operational intelligence for every admitted journey
+across Customer, Merchant, Captain and Operator. Ordinary end-to-end work must
+remain usable with all AI providers and assistants disabled, unconfigured or
+unavailable. Use domain facts and explicit rules to guide the next step, explain
+blockers, reuse authorized context and recover interrupted work. Do not require
+users to prompt an assistant to discover or complete ordinary tasks.
+
+Design Merchant and Operator workspaces so one authorized person can discover
+and complete the routine work within their granted responsibilities. Surface
+pending work, reasons, permitted actions and links to specialized work with
+context preserved. Staffing assumptions never grant additional permissions or
+waive required approvals, financial controls, custody or privacy safeguards.
+Automate routine steps only where the owning domain permits them. Show the
+result and recovery path. Apply the same guidance principle to the other roles
+in a form appropriate to their tasks and safety.
 
 - Bounded company and Store employee administration: employment history, jobs/departments, optional attendance, documents, scoped Store access and Captain affiliation where needed; employment alone grants no Operator, financial or dispatch authority. No speculative general payroll/ERP replacement. Support admitted workforce, fleet and warehouse capabilities.
 - Operational bells notify the relevant parties at the appropriate stage of an order. At verified arrival, notify the customer according to address preferences and show a countdown to the Captain and authorized staff. Remind within configured limits, then alert operations to contact the customer through the platform if there is no response. Timer expiry alone does not cancel or charge. Platform Captains do not receive the customer's personal phone number. Opportunity maps show aggregated store areas or broad approximate passenger demand without identifying homes.

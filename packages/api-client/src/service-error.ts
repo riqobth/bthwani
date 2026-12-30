@@ -1,5 +1,5 @@
 export class ServiceError extends Error {
- constructor(public readonly status:number) { super('request failed'); }
+ constructor(public readonly status:number, public readonly giftRequestFenced = false) { super('request failed'); }
 }
 
 // These responses reject the current write. Network errors and other statuses

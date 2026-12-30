@@ -35,4 +35,44 @@ BEGIN
  IF detail#>>'{case,rideId}' IS DISTINCT FROM ride::text THEN RAISE EXCEPTION 'Operator lost ride reference'; END IF;
 END;
 $test$;
+RESET ROLE;
+SET LOCAL session_replication_role=replica;
+UPDATE mobility.rides SET status='in_progress',captain_person_id=916010
+ WHERE id=current_setting('bthwani.test_ride')::bigint;
+SET LOCAL session_replication_role=origin;
+SET LOCAL ROLE scope_runtime;
+DO $active$
+DECLARE
+ passenger uuid := '00000000-0000-4000-8000-000000916002';
+ other_person uuid := '00000000-0000-4000-8000-000000902001';
+ ride bigint := current_setting('bthwani.test_ride')::bigint;
+ created jsonb; request uuid := '00000000-0000-4000-8000-000000916021';
+BEGIN
+ created:=support.create_ride_case(passenger,ride,request,'Safety help','Please help');
+ IF (created->>'rideId')::bigint IS DISTINCT FROM ride OR created ? 'captainPhone' OR created ? 'pickupAddress'
+ THEN RAISE EXCEPTION 'Active safety case failed or exposed private data'; END IF;
+ IF support.create_ride_case(other_person,ride,gen_random_uuid(),'Safety help','Please help')<>'404'::jsonb
+ THEN RAISE EXCEPTION 'Another customer opened active ride help'; END IF;
+ IF support.ride_case_by_request(passenger,request) IS DISTINCT FROM created OR
+    support.ride_case_by_request(other_person,request)<>'404'::jsonb OR
+    support.ride_case_by_request(passenger,'00000000-0000-0000-0000-000000000000')<>'400'::jsonb
+ THEN RAISE EXCEPTION 'Ride case recovery was not scoped'; END IF;
+END;
+$active$;
+RESET ROLE;
+SET LOCAL session_replication_role=replica;
+UPDATE mobility.rides SET status='cancelled',captain_person_id=NULL
+ WHERE id=current_setting('bthwani.test_ride')::bigint;
+SET LOCAL session_replication_role=origin;
+SET LOCAL ROLE scope_runtime;
+DO $unassigned$
+BEGIN
+ IF support.ride_case_by_request('00000000-0000-4000-8000-000000916002',
+  '00000000-0000-4000-8000-000000916021')->>'subject' IS DISTINCT FROM 'Safety help'
+ THEN RAISE EXCEPTION 'Recorded case unavailable after unassignment'; END IF;
+ IF support.create_ride_case('00000000-0000-4000-8000-000000916002',
+  current_setting('bthwani.test_ride')::bigint,gen_random_uuid(),'Safety help','Please help')<>'404'::jsonb
+ THEN RAISE EXCEPTION 'Unassigned ride accepted help'; END IF;
+END;
+$unassigned$;
 ROLLBACK;

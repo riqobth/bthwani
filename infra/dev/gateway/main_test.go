@@ -32,6 +32,8 @@ func TestPagesAndAPIUseTheirOwners(t *testing.T) {
 		{http.MethodPost, "/orders", "application/json", "API"},
 		{http.MethodPost, "/identity/staff-invitations/preview", "application/json", "API"},
 		{http.MethodPost, "/identity/staff-invitations/claim", "application/json", "API"},
+		{http.MethodPost, "/finance/gift-credit-invitations/claim", "application/json", "API"},
+		{http.MethodPost, "/finance/gift-credits/12/invitation", "application/json", "API"},
 		{http.MethodGet, "/draft-orders/example", "text/html", "customer UI"},
 		{http.MethodGet, "/draft-orders/example", "application/json", "API"},
 	} {

@@ -111,6 +111,40 @@ BEGIN
  IF (resumed->>'enabled')::boolean IS DISTINCT FROM true OR resumed ? 'budgetExhaustedAt' THEN
   RAISE EXCEPTION 'Explicit resume failed: %', resumed;
  END IF;
+
+ -- A campaign's code cannot bypass its publication state through manual entry.
+ PERFORM promotions.update_store_campaign(owner_sub,902002,camp_id,(resumed->>'revision')::bigint,false,false);
+ resumed:=promotions.validate_store_coupon(902002,'BUDGET50',400,'YER');
+ IF resumed->>'valid' IS DISTINCT FROM 'false' OR resumed->>'reason' IS DISTINCT FROM 'public_automatic' THEN
+  RAISE EXCEPTION 'Disabled campaign preview remained usable: %',resumed;
+ END IF;
+ rejected_resume:=false;
+ BEGIN
+  PERFORM promotions.redeem_order_coupon(902002,'BUDGET50',907102);
+ EXCEPTION WHEN serialization_failure THEN rejected_resume:=true;
+ END;
+ IF NOT rejected_resume OR EXISTS(SELECT FROM promotions.order_redemptions WHERE order_id=907102) THEN
+  RAISE EXCEPTION 'Disabled campaign code bypassed publication';
+ END IF;
+ UPDATE promotions.campaigns SET enabled=true,starts_at=clock_timestamp()-interval '2 days',
+  ends_at=clock_timestamp()-interval '1 day' WHERE id=camp_id;
+ rejected_resume:=false;
+ BEGIN
+  PERFORM promotions.redeem_order_coupon(902002,'BUDGET50',907102);
+ EXCEPTION WHEN serialization_failure THEN rejected_resume:=true;
+ END;
+ IF NOT rejected_resume THEN RAISE EXCEPTION 'Expired campaign code was accepted'; END IF;
+ UPDATE promotions.campaigns SET starts_at=clock_timestamp()+interval '1 day',
+  ends_at=clock_timestamp()+interval '3 days' WHERE id=camp_id;
+ SELECT * INTO row_after FROM promotions.campaigns WHERE id=camp_id;
+ IF promotions.campaign_available(row_after,clock_timestamp()) IS DISTINCT FROM false
+  OR promotions.campaign_available(row_after,clock_timestamp()+interval '2 days') IS DISTINCT FROM true
+  OR EXISTS(SELECT FROM promotions.public_campaigns WHERE id=camp_id)
+ THEN RAISE EXCEPTION 'Campaign time boundary was not evaluated at the requested time'; END IF;
+ resumed:=promotions.validate_store_coupon(902002,'BUDGET60',400,'YER');
+ IF resumed->>'valid' IS DISTINCT FROM 'true' OR promotions.redeem_order_coupon(902002,'BUDGET60',907102) IS DISTINCT FROM 60 THEN
+  RAISE EXCEPTION 'Independent private coupon was affected: %',resumed;
+ END IF;
 END;
 $test$;
 ROLLBACK;

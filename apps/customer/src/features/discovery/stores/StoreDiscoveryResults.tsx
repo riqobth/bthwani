@@ -195,7 +195,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
       onChangeText={value=>{if(value.trim())setBarcodeOpen(false);onQuery(value)}}/>}
     </View>
    </View>
-   <View style={{flexDirection:'row',borderBottomWidth:1,borderBottomColor:t.border}}>
+   <View accessibilityRole="tablist" style={{flexDirection:'row',borderBottomWidth:1,borderBottomColor:t.border}}>
     <Pressable accessibilityRole="tab" accessibilityLabel="المتاجر" accessibilityState={{selected:!productSearchOpen&&!filtersOpen}}
      onPress={()=>{if(filtersOpen)onToggleFilters();if(productSearchOpen)returnToStoreSearch()}}
      style={{flex:1,alignItems:'center',paddingVertical:8,borderBottomWidth:2,borderBottomColor:!productSearchOpen&&!filtersOpen?t.accent:'transparent'}}>
@@ -333,7 +333,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
    <Button compact variant="ghost" onPress={onClearFilters}>إلغاء التصفية</Button>
   </Row>:null}
   <Stack gap="sm">
-   <View style={{flexDirection:'row',borderBottomWidth:1,borderBottomColor:t.border}}>
+   <View accessibilityRole="tablist" style={{flexDirection:'row',borderBottomWidth:1,borderBottomColor:t.border}}>
     {([
      ['all','الكل',!favoriteOnly&&order==='original',()=>{setFavoritePrompt(false);onFavoriteOnly(false);onOrder('original')}],
      ['nearby','الأقرب',!favoriteOnly&&order==='nearby',()=>{setFavoritePrompt(false);onFavoriteOnly(false);if(!nearby)setNearbyOpen(true);else onOrder('nearby')}],

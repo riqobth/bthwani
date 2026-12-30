@@ -18,11 +18,13 @@ export function updateDraft(drafts:CartDrafts,owner:string|undefined,id:number,u
  return {owner,stores:{...drafts.stores,[id]:update(drafts.stores[id]??{})}};
 }
 
-const expectedOffer=(offer:Offer):Expected=>({title:offer.title,unit:offer.unit,priceMinor:offer.priceMinor,currency:offer.currency});
+const expectedOffer=(offer:Offer):Expected=>({title:offer.title,unit:offer.unit,priceMinor:offer.priceMinor,currency:offer.currency,
+ ...(offer.catalogIdentityVersion?{catalogIdentityVersion:offer.catalogIdentityVersion}:{})});
 export function draftQuantity(line:DraftLine){return parseIntegerInput(line.raw,0,10000)}
 export function sameOffer(line:DraftLine,offer:Offer){
  const e=line.expected;
- return e.title===offer.title&&e.unit===offer.unit&&e.priceMinor===offer.priceMinor&&e.currency===offer.currency;
+ return e.title===offer.title&&e.unit===offer.unit&&e.priceMinor===offer.priceMinor&&e.currency===offer.currency&&
+  (e.catalogIdentityVersion===undefined||e.catalogIdentityVersion===offer.catalogIdentityVersion);
 }
 export function editLine(cart:Cart,offer:Offer,raw:string):Cart{
  const previous=cart[offer.id];
@@ -42,7 +44,7 @@ export function retireReviewedCart(cart:Cart,items:ReviewedCheckout['items']):Ca
   const item=items.find(entry=>entry.itemId===line.itemId);
   return item&&draftQuantity(line)===item.quantity&&line.expected.title===item.expected.title&&
    line.expected.unit===item.expected.unit&&line.expected.priceMinor===item.expected.priceMinor&&
-   line.expected.currency===item.expected.currency;
+   line.expected.currency===item.expected.currency&&(line.expected.catalogIdentityVersion===undefined||line.expected.catalogIdentityVersion===item.expected.catalogIdentityVersion);
  }))return cart;
  return {};
 }
@@ -65,7 +67,7 @@ export function reviewCart(cart:Cart,offers:Offer[]){
   if(!sameOffer(line,offer)){errors[line.itemId]='changed';continue}
   if(qty===null||qty<1||(offer.purchaseLimit!==undefined&&qty>offer.purchaseLimit)){errors[line.itemId]='quantity';continue}
   if(offer.preparationNoteAllowed&&offer.preparationNoteIdentityVersion)preparationNoteAllowed.set(line.itemId,offer.preparationNoteIdentityVersion);
-  items.push({itemId:line.itemId,quantity:qty,expected:line.expected});
+  items.push({itemId:line.itemId,quantity:qty,expected:{...line.expected,...(offer.catalogIdentityVersion?{catalogIdentityVersion:offer.catalogIdentityVersion}:{})}});
  }
  const currency=items[0]?.expected.currency;
  const mixed=items.some(i=>i.expected.currency!==currency);

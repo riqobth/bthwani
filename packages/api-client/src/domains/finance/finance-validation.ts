@@ -164,9 +164,9 @@ export function parseReturnEvidenceAttestation(value:unknown):ReturnEvidenceAtte
 }
 
 function validateReturnCapturedCoupon(value:unknown,item:Record<string,unknown>):void{
- if(!record(value)||Object.keys(value).length!==15||!storeId(value.orderId)||value.orderId!==item.orderId||
+ if(!record(value)||Object.keys(value).length!==(value.discountType==='buy_x_get_y'?17:15)||!storeId(value.orderId)||value.orderId!==item.orderId||
   !storeId(value.storeId)||value.storeId!==item.storeId||!storeId(value.couponId)||
-  typeof value.code!=='string'||!/^[A-Z0-9_-]{3,32}$/.test(value.code)||value.fundingSource!=='merchant'||
+  typeof value.code!=='string'||!/^[A-Z0-9_-]{3,32}$/.test(value.code)||(value.fundingSource!=='merchant'&&value.fundingSource!=='platform')||
   typeof value.redeemedAt!=='string'||!Number.isFinite(Date.parse(value.redeemedAt))||
   value.currency!==item.currency||!storeId(value.discountValue)||!storeId(value.lineCount)||value.lineCount>50||
   !Array.isArray(value.lines)||value.lines.length!==value.lineCount||
@@ -193,7 +193,22 @@ function validateReturnCapturedCoupon(value:unknown,item:Record<string,unknown>)
  let calculated:bigint;
  if(value.discountType==='fixed_minor')calculated=discountValue;
  else if(value.discountType==='percent_bps'&&discountValue<=10000n)calculated=subtotal*discountValue/10000n;
- else throw new ServiceError(503);
+ else if(value.discountType==='buy_x_get_y'&&discountValue<=10000n){
+  if(typeof value.quantityFingerprint!=='string'||!/^[a-f0-9]{64}$/.test(value.quantityFingerprint)||
+   !Array.isArray(value.quantityAllocations)||!value.quantityAllocations.length||value.quantityAllocations.length>50)throw new ServiceError(503);
+  calculated=0n;let last=0;
+  for(const a of value.quantityAllocations){
+   if(!record(a)||!storeId(a.itemId)||a.itemId<=last||!storeId(a.quantity)||a.quantity>10000||
+    !nonnegativeMinor(a.unitPriceMinor)||!nonnegativeMinor(a.qualifyingQuantity)||!nonnegativeMinor(a.rewardQuantity)||
+    a.qualifyingQuantity+a.rewardQuantity>a.quantity||typeof a.identityVersion!=='string'||!/^[a-f0-9]{64}$/.test(a.identityVersion)||
+    !nonnegativeMinor(a.unitDiscountMinor)||!nonnegativeMinor(a.discountMinor)||
+    BigInt(a.unitDiscountMinor)!==BigInt(a.unitPriceMinor)*discountValue/10000n||
+    BigInt(a.discountMinor)!==BigInt(a.unitDiscountMinor)*BigInt(a.rewardQuantity))throw new ServiceError(503);
+   const line=value.lines.find(l=>record(l)&&l.itemId===a.itemId);
+   if(!record(line)||line.quantity!==a.quantity||line.unitPriceMinor!==a.unitPriceMinor)throw new ServiceError(503);
+   calculated+=BigInt(a.discountMinor);last=a.itemId;
+  }
+ } else throw new ServiceError(503);
  if(calculated>subtotal)calculated=subtotal;
  if(BigInt(value.discountMinor)!==calculated||subtotal-calculated!==BigInt(value.finalTotalMinor))throw new ServiceError(503);
 }

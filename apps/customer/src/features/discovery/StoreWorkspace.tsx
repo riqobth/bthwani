@@ -342,6 +342,7 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
  function returnToDiscovery(){
   if(fromProductSearch&&router.canGoBack())router.back();
   else if(from==='discovery'&&openedDiscoveryStore===Number(shop)&&router.canGoBack())router.back();
+  else if(from==='notifications')router.replace({pathname:'/',params:{account:'1',accountSection:'offerAlerts'}});
   else if(from==='offer-alerts')router.replace({pathname:'/',params:{account:'1',accountSection:'offerAlerts'}});
   else if(from==='saved-carts')router.canGoBack()?router.back():router.replace({pathname:'/',params:{cart:'1'}});
   else if(from==='discovery')router.replace({pathname:'/',params:{browse:'1'}});
@@ -349,7 +350,7 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
   else if(from==='campaigns')router.replace({pathname:'/',params:{campaigns:'1',...(cursor?{campaignCursor:String(cursor)}:{})}});
   else router.replace('/');
  }
- const storeBackLabel=from==='offer-alerts'?'العودة إلى تنبيهات المنتجات':from==='saved-carts'?'العودة إلى سلاتي':fromProductSearch?'العودة إلى نتائج المنتجات':from==='discovery'?'العودة إلى المتاجر':from==='banner-offers'?'العودة إلى اللافتات':from==='campaigns'?'العودة إلى العروض':currentReview?'العودة إلى مراجعة السلال':'كل المتاجر';
+ const storeBackLabel=from==='notifications'?'العودة إلى الإشعارات':from==='offer-alerts'?'العودة إلى تنبيهات المنتجات':from==='saved-carts'?'العودة إلى سلاتي':fromProductSearch?'العودة إلى نتائج المنتجات':from==='discovery'?'العودة إلى المتاجر':from==='banner-offers'?'العودة إلى اللافتات':from==='campaigns'?'العودة إلى العروض':currentReview?'العودة إلى مراجعة السلال':'كل المتاجر';
  function continueReview(id:number){
   setReviewFlow(value=>value&&value.owner===scope?{...value,selectedStore:id}:value);
   openCanonicalStore(id);
@@ -496,7 +497,7 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
     {missingCart&&failedLookup?<Stack gap="sm"><Body role="alert">تعذر تحديث منتجات السلة.</Body><Button onPress={()=>{setLookup(undefined);setLookupAttempt(n=>n+1)}}>إعادة تحديث السلة</Button></Stack>:null}
     <RelatedStoresPanel key={`related-${detail.store.id}-${scope??'guest'}`} api={api} session={session} scope={scope}
      storeId={detail.store.id} origin={visibleNearby} onOrigin={selectNearby} onOpen={openStore}/>
-    <StoreExperience onBack={returnToDiscovery} backLabel={storeBackLabel} onRefresh={()=>setRefresh(n=>n+1)} refreshDisabled={busy||loading} onRefreshSavedAddresses={onRetryCheckoutRead} sharedId={sharedId} sharedCampaignId={sharedCampaignId} initialMeasuredItem={measuredId} initialInquiryOpen={openInquiry==='1'} initialInvoiceOpen={cartPage==='1'} initialPickup={pickupPage==='1'} initialQuantity={gtin&&/^[0-9]{14}$/.test(gtin)&&requestedQuantity&&/^[1-9][0-9]{0,4}$/.test(requestedQuantity)&&Number(requestedQuantity)<=10000?Number(requestedQuantity):undefined} initialQuery={gtin&&/^[0-9]{14}$/.test(gtin)?gtin:undefined} api={api} session={session} scope={scope} key={`${String(owner??'guest')}:${detail.store.id}:${sharedId??''}:${sharedCampaignId??''}:${gtin??''}:${requestedQuantity??''}:${measuredItem??''}:${openInquiry??''}:${pickupPage??''}`} ratingControl={<StoreRatingSummary compact client={api} id={detail.store.id}/>} favoriteControl={<Stack gap="sm"><FavoriteButton compact key={`${scope??'guest'}:${detail.store.id}`} client={api} session={session} id={detail.store.id} onSignIn={()=>router.push({pathname:'/',params:{account:'1'}})}/>
+    <StoreExperience discountRevision={refresh} onBack={returnToDiscovery} backLabel={storeBackLabel} onRefresh={()=>setRefresh(n=>n+1)} refreshDisabled={busy||loading} onRefreshSavedAddresses={onRetryCheckoutRead} sharedId={sharedId} sharedCampaignId={sharedCampaignId} initialMeasuredItem={measuredId} initialInquiryOpen={openInquiry==='1'} initialInvoiceOpen={cartPage==='1'} initialPickup={pickupPage==='1'} initialQuantity={gtin&&/^[0-9]{14}$/.test(gtin)&&requestedQuantity&&/^[1-9][0-9]{0,4}$/.test(requestedQuantity)&&Number(requestedQuantity)<=10000?Number(requestedQuantity):undefined} initialQuery={gtin&&/^[0-9]{14}$/.test(gtin)?gtin:undefined} api={api} session={session} scope={scope} key={`${String(owner??'guest')}:${detail.store.id}:${sharedId??''}:${sharedCampaignId??''}:${gtin??''}:${requestedQuantity??''}:${measuredItem??''}:${openInquiry??''}:${pickupPage??''}`} ratingControl={<StoreRatingSummary compact client={api} id={detail.store.id}/>} favoriteControl={<Stack gap="sm"><FavoriteButton compact key={`${scope??'guest'}:${detail.store.id}`} client={api} session={session} id={detail.store.id} onSignIn={()=>router.push({pathname:'/',params:{account:'1'}})}/>
      <StoreOfferFollowControl key={`${scope??'guest'}:${detail.store.id}:follow`} client={api} session={session} storeId={detail.store.id}/></Stack>} store={detail.store} offers={detail.offers} complete={detail.complete} onNextPage={nextCataloguePage} onRequestAll={requestAll} cart={cart} review={review}
     policies={policies} busy={busy||loading||missingCart||checkingStore} locked={!draftReady||missingCart} canCheckout={canCheckout} signedIn={!!scope} savedAddresses={savedAddresses} onChange={change}
     onAddBundle={bundle=>{
@@ -521,14 +522,14 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
      },true);
      return applied&&saved;
     }}
-    onMeasuredRecovery={(offer,measurement,pickup,requestId,policies,preparationNote)=>{
+    onMeasuredRecovery={(offer,measurement,pickup,requestId,policies,preparationNote,discount,finalSubtotalMinor)=>{
      if(!scope)return;
-     setMeasuredRecovery({scope,body:measuredCheckoutBody(detail.store.id,offer,measurement,pickup,requestId,policies,preparationNote)});
+     setMeasuredRecovery({scope,body:measuredCheckoutBody(detail.store.id,offer,measurement,pickup,requestId,policies,preparationNote,discount,finalSubtotalMinor)});
      showRecovery(requestId);
     }}
-    onMeasuredCheckout={(offer,measurement,pickup,requestId,policies,preparationNote)=>{
+    onMeasuredCheckout={(offer,measurement,pickup,requestId,policies,preparationNote,discount,finalSubtotalMinor)=>{
      if(loading||checkingStore||busy||!scope||!canCheckout||!detail.store.pickupEnabled||!acceptsOrders(detail.store))return false;
-     reserve(measuredCheckoutBody(detail.store.id,offer,measurement,pickup,requestId,policies,preparationNote));
+     reserve(measuredCheckoutBody(detail.store.id,offer,measurement,pickup,requestId,policies,preparationNote,discount,finalSubtotalMinor));
      return true;
     }}
     onCheckout={choice=>{if(!loading&&!checkingStore&&!missingCart&&review.valid&&choice.expectedTotalMinor!==undefined&&acceptsOrders(detail.store))reserve({storeId:detail.store.id,requestId:uuid.v4(),items:review.items,...choice,expectedTotalMinor:choice.expectedTotalMinor})}}/>

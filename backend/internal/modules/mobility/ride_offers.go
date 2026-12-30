@@ -2,6 +2,7 @@ package mobility
 
 import (
 	"encoding/json"
+	"math"
 	"net/http"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -65,6 +66,53 @@ func validRideFareOffers(o httpapi.RideFareOffers, id int64) bool {
 	return true
 }
 
+func validCustomerRideOffersWithBasis(page httpapi.CustomerRideOffersWithBasis, id int64) bool {
+	offers := make([]httpapi.RideFareOffer, 0, len(page.Offers))
+	if page.Offers == nil {
+		return false
+	}
+	for _, entry := range page.Offers {
+		o := entry.Offer
+		if o.CeilingMinor%2 != 0 || entry.Estimate != nil && entry.MinimumFareMinor != nil {
+			return false
+		}
+		if e := entry.Estimate; e != nil {
+			distance := float64(e.DistanceKm)
+			if !e.IsEstimate || !validVehicleClass(string(e.VehicleClass)) || e.Currency != o.Currency ||
+				math.IsNaN(distance) || math.IsInf(distance, 0) || distance < 0 ||
+				e.BaseFareMinor < 0 || e.PerKmRateMinor < 0 || e.DistanceFareMinor < 0 ||
+				e.MinimumFareMinor < 0 || e.EstimatedTotalMinor != o.CeilingMinor/2 ||
+				e.BasisSummary == "" || e.Disclaimer == "" {
+				return false
+			}
+		}
+		if entry.MinimumFareMinor != nil && *entry.MinimumFareMinor != o.CeilingMinor/2 {
+			return false
+		}
+		offers = append(offers, o)
+	}
+	return validRideFareOffers(httpapi.RideFareOffers{
+		Revision: page.Revision, AutoCeilingMinor: page.AutoCeilingMinor, Offers: offers,
+	}, id)
+}
+
+func (a Mobility) ListCustomerRideOffersWithBasis(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) || len(r.URL.Query()) != 0 {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.ListCustomerRideOffersWithBasis(r.Context(), queries.ListCustomerRideOffersWithBasisParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Target: id,
+	})
+	writeOfferResult(w, raw, err, func(page httpapi.CustomerRideOffersWithBasis) bool {
+		return validCustomerRideOffersWithBasis(page, id)
+	})
+}
+
 func (a Mobility) ListCustomerRideOffers(w http.ResponseWriter, r *http.Request, id int64) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
@@ -88,7 +136,7 @@ func (a Mobility) SetCustomerRideAutoFare(w http.ResponseWriter, r *http.Request
 		httpapi.WriteError(w, 400)
 		return
 	}
-	fields, ok := httpapi.DecodeObjectFields(r.Body, 1024, "revision", "ceilingMinor")
+	fields, ok := httpapi.DecodeNullableObjectFields(r.Body, 1024, []string{"ceilingMinor"}, "revision", "ceilingMinor")
 	revision, valid := httpapi.ParseStrictInt64(fields["revision"], 1, 9007199254740991)
 	var ceiling pgtype.Int8
 	if fields["ceilingMinor"] != nil {

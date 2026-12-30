@@ -11,9 +11,12 @@ export function parseOffer(value:unknown):Offer{
  if(!record(value)||!storeId(value.id)||!storeId(value.storeId)||
   !nonnegativeMinor(value.priceMinor)||typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency))
   throw new ServiceError(503);
+ const hasCatalogIdentity=Object.hasOwn(value,'catalogIdentityVersion');
+ if(hasCatalogIdentity&&(typeof value.catalogIdentityVersion!=='string'||value.catalogIdentityVersion.length!==64||!/^[a-f0-9]{64}$/.test(value.catalogIdentityVersion)))throw new ServiceError(503);
  const base={id:value.id,storeId:value.storeId,title:trimmedText(value.title,120,503),
   unit:trimmedText(value.unit,40,503),priceMinor:value.priceMinor,currency:value.currency,
-  ...parsePickupBranches(value.centralPickup,value.pickupBranchIds)};
+  ...parsePickupBranches(value.centralPickup,value.pickupBranchIds),
+  ...(hasCatalogIdentity?{catalogIdentityVersion:value.catalogIdentityVersion as string}:{})};
  const hasOptions=Object.hasOwn(value,'hasOptions');
  if(hasOptions&&typeof value.hasOptions!=='boolean')throw new ServiceError(503);
  const hasLabel=Object.hasOwn(value,'optionLabel'),hasProduct=Object.hasOwn(value,'productTitle');
@@ -47,7 +50,7 @@ export function parseOffer(value:unknown):Offer{
  if(hasHours!==Object.hasOwn(value,'orderingHoursOpen')||(hasHours&&typeof value.orderingHoursOpen!=='boolean')||(hasHours&&!isValidWeeklyHours(value.orderingHours)))throw new ServiceError(503);
  const content=parseProductContent(value.content);
  const offer={...base,...(content?{content}:{}),...(hasPreparation?{preparationNoteAllowed:true as const,preparationNoteIdentityVersion:value.preparationNoteIdentityVersion as string}:{}),...(hasHours&&isValidWeeklyHours(value.orderingHours)?{orderingHours:value.orderingHours,orderingHoursOpen:value.orderingHoursOpen as boolean}:{}),...(hasLimit?{purchaseLimit:value.purchaseLimit as number}:{}),...identity,...(hasOptions?{hasOptions:value.hasOptions as boolean}:{}),...(category?{category}:{}),...(comparisonPrice?{comparisonPrice}:{})};
- const extras=Number(content!==undefined)+2*Number(hasPreparation)+Number(hasCategory)+Number(hasComparison)+Number(hasOptions)+Number(hasLimit)+2*Number(hasHours)+2*Number(hasLabel);
+ const extras=Number(content!==undefined)+2*Number(hasPreparation)+Number(hasCategory)+Number(hasComparison)+Number(hasOptions)+Number(hasLimit)+2*Number(hasHours)+2*Number(hasLabel)+Number(hasCatalogIdentity);
  if(Object.keys(value).length!==8+extras)throw new ServiceError(503);
  return offer;
 }

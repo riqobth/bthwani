@@ -1,9 +1,18 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Platform, View } from "react-native";
+import * as SecureStore from "expo-secure-store";
 import type { FeaturedMarketingCampaign } from "@bthwani/api-client";
 import { Body, Button, Row, Stack } from "@bthwani/ui/components";
 import { useDesignTheme } from "@bthwani/ui/theme";
-import { dismissGentlePromo, pickGentlePromo } from "./gentle-promo-state";
+import { configureGentlePromoStorage, dismissGentlePromo, markGentlePromoShown, pickGentlePromo } from "./gentle-promo-state";
+
+if (Platform.OS !== "web") {
+  const options = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
+  configureGentlePromoStorage({
+    read: key => SecureStore.getItem(key, options),
+    write: (key, value) => SecureStore.setItem(key, value, options),
+  });
+}
 
 /**
  * Decision #290: Calm, non-blocking promotional popup tied strictly to managed
@@ -20,29 +29,33 @@ export function GentlePromoPopup({
   onOpen?: (storeId: number, campaignId: number) => void;
 }) {
   const theme = useDesignTheme();
-  const [dismissTick, setDismissTick] = useState(0);
-  void dismissTick;
-  const active = pickGentlePromo(campaigns);
+  const [activeId, setActiveId] = useState<number | null>(() => pickGentlePromo(campaigns)?.id ?? null);
+  const active = campaigns.find(campaign => campaign.id === activeId);
+  const endsAt = active?.endsAt;
+  useEffect(() => {
+    if (activeId === null || !endsAt) return;
+    markGentlePromoShown();
+    const timer = setTimeout(() => setActiveId(null), Math.max(0, Math.min(Date.parse(endsAt) - Date.now(), 2147483647)));
+    return () => clearTimeout(timer);
+  }, [activeId, endsAt]);
   if (!active) return null;
+  if (Date.parse(active.endsAt) <= Date.now()) return null;
 
   const close = () => {
     dismissGentlePromo(active.id);
-    setDismissTick((n) => n + 1);
+    setActiveId(null);
   };
 
   return (
     <View
       testID="gentle-promo-popup"
-      accessible
-      accessibilityRole="summary"
-      accessibilityLabel={`عرض ترويجي: ${active.title} من ${active.storeName}`}
+      {...(Platform.OS === "web" ? { role: "region" as const, accessibilityLabel: "العرض الترويجي" } : {})}
       style={{
         backgroundColor: theme.tint,
         borderWidth: 1,
         borderColor: theme.border,
         borderRadius: 12,
         padding: 12,
-        ...(Platform.OS === "web" ? ({ role: "region" } as Record<string, string>) : {}),
       }}
     >
       <Stack gap="xs">
@@ -60,7 +73,7 @@ export function GentlePromoPopup({
               variant="tonal"
               onPress={() => {
                 dismissGentlePromo(active.id);
-                setDismissTick((n) => n + 1);
+                setActiveId(null);
                 onOpen(active.storeId, active.id);
               }}
             >

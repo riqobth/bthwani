@@ -1,5 +1,6 @@
 import { controlMetrics,layout,spacing } from '@bthwani/design-system';
-import { Alert,Badge,Button,Card,Grid,Layout,Space,Spin,Typography,theme,Drawer,AutoComplete,Input,Tooltip,type InputRef } from 'antd';
+import { Alert,Badge,Button,Card,Grid,Layout,Space,Spin,Typography,theme,Drawer,AutoComplete,Tooltip } from 'antd';
+import type { ComponentRef } from 'react';
 import {useEffect,useRef,useState} from 'react';
 import {useOperatorPwa} from '../features/pwa/useOperatorPwa';
 import {useLocation,useNavigate} from 'react-router';
@@ -47,7 +48,7 @@ export function App() {
   const [searchRevision,setSearchRevision]=useState(0);
   const [drawer,setDrawer]=useState(false);
   const [search,setSearch]=useState("");
-  const searchInput=useRef<InputRef>(null);
+  const searchInput=useRef<ComponentRef<typeof AutoComplete>>(null);
   const shortcut=typeof navigator!=='undefined'&&/Mac|iPhone|iPad/.test(navigator.platform)?'⌘ K':'Ctrl K';
   const {client,session,authState,submissions,openSupportCount,openSupportMore,supportCountReady,loadingQueue,queueReadState,bannerError,loggingOut,loadQueue,handleLogout,onUnauthorized,onForbidden}=useOperatorSession();
   const searching=search.trim().length>=2;
@@ -149,7 +150,11 @@ export function App() {
        <Layout.Header className="operator-header" style={{borderBottom:`1px solid ${token.colorBorderSecondary}`}}>
         <div className="operator-header-start">
          {!screens.lg?<Button style={{minWidth:controlMetrics.compactHeight,minHeight:controlMetrics.compactHeight}} aria-label="فتح القائمة" icon={<OperatorIcon name="menu"/>} onClick={()=>setDrawer(true)}/>:null}
-         <AutoComplete className="operator-global-search" value={search} onChange={setSearch}
+         <AutoComplete ref={searchInput} className="operator-global-search" value={search} onChange={setSearch}
+          placeholder="بحث في اللوحة" aria-keyshortcuts="Control+K Meta+K"
+          aria-label="البحث في الأقسام والمتاجر والحملات وحالات الدعم"
+          prefix={<OperatorIcon name="search" size={18}/>}
+          suffix={<span className="operator-search-shortcut" aria-hidden="true"><kbd>{shortcut}</kbd></span>}
           options={[
            ...(searchId!==null?[{value:"case:"+searchId,label:"فتح حالة الدعم #"+searchId}]:[]),
            ...(searchId!==null?[{value:"order:"+searchId,label:"فتح الطلب #"+searchId}]:[]),
@@ -165,12 +170,7 @@ export function App() {
            else if(value.startsWith('section:'))navigate(value.slice(8));
            else if(value.startsWith('campaign:'))navigate('marketing-campaigns',Number(value.slice(9)));
            else {const store=submissions.find(s=>'store:'+s.id===value);if(store)navigate('stores',store.id)}
-          }}>
-          <Input ref={searchInput} prefix={<OperatorIcon name="search" size={18}/>}
-           suffix={<span className="operator-search-shortcut" aria-hidden="true"><kbd>{shortcut}</kbd></span>}
-           placeholder="بحث في اللوحة" aria-keyshortcuts="Control+K Meta+K"
-           aria-label="البحث في الأقسام والمتاجر والحملات وحالات الدعم"/>
-         </AutoComplete>
+          }}/>
          {searching&&(campaignRead==='loading'||queueReadState==='loading')?<Typography.Text role="status" type="secondary">جارٍ تحميل نتائج البحث…</Typography.Text>:null}
          {searching&&(campaignRead==='denied'||queueReadState==='denied')?<Typography.Text role="status" type="warning">بعض نتائج البحث غير متاحة لهذا الحساب.</Typography.Text>:null}
          {searching&&(campaignRead==='error'||queueReadState==='error')?<Space role="status" size="small">
@@ -205,7 +205,7 @@ export function App() {
         </div>
        </Layout.Content>
       </Layout>
-      <Drawer title="القائمة" width="min(340px, 90vw)" placement="right" open={drawer} onClose={()=>setDrawer(false)} styles={{body:{padding:0}}}>{navigation}</Drawer>
+      <Drawer title="القائمة" size="min(340px, 90vw)" placement="right" open={drawer} onClose={()=>setDrawer(false)} styles={{body:{padding:0}}}>{navigation}</Drawer>
     </Layout>
   );
 }

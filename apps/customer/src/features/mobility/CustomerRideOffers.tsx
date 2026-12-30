@@ -1,13 +1,14 @@
 import {useEffect,useRef,useState} from 'react';
 import {useDeviceActionVerification} from '@bthwani/ui/device-action';
-import {formatMoney,parseMoneyInput,ServiceError,type ProductClient,type Ride,type RideFareOffers,type Session} from '@bthwani/api-client';
+import {formatMoney,parseMoneyInput,ServiceError,type ProductClient,type Ride,type CustomerRideOffersWithBasis,type Session} from '@bthwani/api-client';
 import {Banner,Body,Button,Field,Stack} from '@bthwani/ui/components';
+import {RideFareEstimateBreakdown} from './RideFareEstimateBreakdown';
 
 export function CustomerRideOffers({ride,client,session,onUpdated,busy}:{
  ride:Ride;client:ProductClient;session:Session;onUpdated:(ride:Ride)=>void;busy:boolean;
 }){
  const verify=useDeviceActionVerification();
- const [data,setData]=useState<RideFareOffers>();
+ const [data,setData]=useState<CustomerRideOffersWithBasis>();
  const [amount,setAmount]=useState('');
  const [editing,setEditing]=useState(false);
  const [working,setWorking]=useState(false);
@@ -19,10 +20,10 @@ export function CustomerRideOffers({ride,client,session,onUpdated,busy}:{
   async function load(){
    const current=++generation.current;
    try{
-    const result=await client.customerRideOffers(session,ride.id);
+    const result=await client.customerRideOffersWithBasis(session,ride.id);
     if(active&&current===generation.current&&!sending.current)setData(result);
    }catch{
-    if(active&&current===generation.current&&!sending.current)setMessage('تعذّر تحديث عروض الأجرة. ستتم إعادة المحاولة.');
+    if(active&&current===generation.current&&!sending.current){setData(undefined);setMessage('تعذّر تحديث عروض الأجرة. ستتم إعادة المحاولة.');}
    }
   }
   void load();
@@ -31,12 +32,12 @@ export function CustomerRideOffers({ride,client,session,onUpdated,busy}:{
  },[client,session,ride.id]);
  async function recover(){
   try{
-   const [offers,page]=await Promise.all([client.customerRideOffers(session,ride.id),client.customerRideHistory(session,{id:ride.id})]);
+   const [offers,page]=await Promise.all([client.customerRideOffersWithBasis(session,ride.id),client.customerRideHistory(session,{id:ride.id})]);
    setData(offers);
    const current=[...page.active,...page.items].find(item=>item.id===ride.id);
    if(current)onUpdated(current);
    return current;
-  }catch{return undefined;}
+  }catch{setData(undefined);return undefined;}
  }
  async function choose(offerId:number){
   if(!data||sending.current)return;
@@ -55,9 +56,13 @@ export function CustomerRideOffers({ride,client,session,onUpdated,busy}:{
   sending.current=true;generation.current++;setWorking(true);setMessage('');
   try{
    if(ceiling!==null&&!await verify()){setMessage('لم يكتمل تحقق الجهاز. لم يُفعّل القبول التلقائي.');return;}
-   setData(await client.setRideAutoFare(session,ride.id,data.revision,ceiling));
+   const confirmed=await client.setRideAutoFare(session,ride.id,data.revision,ceiling);
+   setData({revision:confirmed.revision,autoCeilingMinor:confirmed.autoCeilingMinor,offers:[]});
    setEditing(false);setAmount('');
-   await recover();
+   if(!await recover()){
+    setData({revision:confirmed.revision,autoCeilingMinor:confirmed.autoCeilingMinor,offers:[]});
+    setMessage('حُفظ إعداد القبول التلقائي. تعذّر تحديث العروض، وستتم إعادة المحاولة.');
+   }
   }catch(error){
    await recover();
    setMessage(error instanceof ServiceError&&error.status===409?'تغيّرت الرحلة. راجع الحالة المحدّثة.':'تعذّر تأكيد إعداد القبول التلقائي. راجع الحالة المحدّثة.');
@@ -68,10 +73,13 @@ export function CustomerRideOffers({ride,client,session,onUpdated,busy}:{
   <Body emphasis="strong">عروض أجرة الكباتن</Body>
   {!data?<Body color="muted">جارٍ تحميل العروض…</Body>:<>
    {!data.offers.length?<Body color="muted">لا توجد عروض سارية الآن. ستظهر العروض المؤهلة هنا.</Body>:null}
-   {data.offers.map(offer=><Stack key={offer.id} gap="xs" padding="sm" background="tint" radius="medium">
-    <Body>كابتن #{offer.captainId} · {formatMoney(offer.amountMinor,offer.currency)}</Body>
+   {data.offers.map(({offer,estimate,minimumFareMinor})=><Stack key={offer.id} gap="xs" padding="sm" background="tint" radius="medium">
+    <Body emphasis="strong">عرض كابتن #{offer.captainId} · {formatMoney(offer.amountMinor,offer.currency)}</Body>
+    {estimate?<RideFareEstimateBreakdown estimate={estimate} forOffer/>:
+     minimumFareMinor!==undefined?<Body color="muted">لا تتوفر نقاط المسار لحساب المسافة. أساس السقف هو الحد الأدنى {formatMoney(minimumFareMinor,offer.currency)}. عند الاختيار تعتمد مبلغ عرض الكابتن.</Body>:
+     <Body color="warning">أساس العرض غير متاح. اطلب عرضًا جديدًا.</Body>}
     <Body color="muted">سقف العرض {formatMoney(offer.ceilingMinor,offer.currency)} · ينتهي {new Date(offer.expiresAt).toLocaleTimeString('ar')}</Body>
-    <Button disabled={busy||working||Date.parse(offer.expiresAt)<=Date.now()} onPress={()=>void choose(offer.id)}>اختيار هذا العرض</Button>
+    <Button disabled={busy||working||(!estimate&&minimumFareMinor===undefined)||Date.parse(offer.expiresAt)<=Date.now()} onPress={()=>void choose(offer.id)}>اختيار هذا العرض</Button>
    </Stack>)}
    {data.autoCeilingMinor!==null?<Stack gap="xs">
     <Body>القبول التلقائي للعروض الجديدة حتى {formatMoney(data.autoCeilingMinor,'YER')}</Body>

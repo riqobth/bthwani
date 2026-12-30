@@ -1,16 +1,17 @@
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {AppState} from 'react-native';
-import type {ProductClient as Client,Session} from '@bthwani/api-client';
+import {ServiceError,type ProductClient as Client,type Session} from '@bthwani/api-client';
 import {useProductDateTime} from '../../date-time/provider';
 import {Badge,Banner,Body,Button,Card,EmptyState,Row,Skeleton,Stack} from '../../components/primitives';
 import {useNotificationRead} from '../notifications/useNotificationRead';
 
 type Props={
- client:Client;session:Session;storeId?:number;onOpen:(id:number)=>void;onAttentionOpen?:(id:number)=>void;busy?:boolean;
+ client:Client;session:Session;storeId?:number;onOpen:(id:number)=>void;onMessageOpen?:(id:number)=>void;onAttentionOpen?:(id:number)=>void;busy?:boolean;
 };
 export function OrderNotifications(props:Props){
  const formatDate=useProductDateTime();
- return <Stack gap="sm"><OrderAttentionNotifications {...props}/><UnreadOrderNotifications {...props}/><NotificationHistory {...props} formatDate={formatDate}/></Stack>;
+ const messageProps={...props,onOpen:props.onMessageOpen??props.onOpen};
+ return <Stack gap="sm"><OrderAttentionNotifications {...props}/><UnreadOrderNotifications {...messageProps}/><NotificationHistory {...messageProps} formatDate={formatDate}/></Stack>;
 }
 
 function OrderAttentionNotifications({client,session,storeId,onOpen,onAttentionOpen,busy=false}:Props){
@@ -41,15 +42,19 @@ function OrderAttentionNotifications({client,session,storeId,onOpen,onAttentionO
  const page=result?.kind==='ready'?result.value:undefined;
  async function openOrder(item:NonNullable<typeof page>['items'][number]){
   if(busy||writing.current||!active.current)return;
-  if(item.read){(onAttentionOpen??onOpen)(item.orderId);return}
   const current=epoch.current;
   writing.current=true;setOpening(true);setError('');
   try{
-   if(storeId===undefined)await client.readCustomerOrderAttentionNotification(session,item.id);
-   else await client.readMerchantOrderAttentionNotification(session,storeId,item.id);
-   if(active.current&&current===epoch.current){setVersion(n=>n+1);(onAttentionOpen??onOpen)(item.orderId)}
-  }catch{
-   if(active.current&&current===epoch.current)setError('تعذّر تأكيد قراءة الإشعار. أعد المحاولة لفتح الطلب.');
+   const receipt=storeId===undefined?await client.readCustomerOrderAttentionNotification(session,item.id)
+    :await client.readMerchantOrderAttentionNotification(session,storeId,item.id);
+   if(receipt.orderId!==item.orderId)throw new Error('Order mismatch');
+   if(active.current&&current===epoch.current){setVersion(n=>n+1);(onAttentionOpen??onOpen)(receipt.orderId)}
+  }catch(error){
+   if(active.current&&current===epoch.current){
+    if(error instanceof ServiceError&&[401,403,404].includes(error.status)){
+     setVersion(n=>n+1);setError('لم يعد إشعار المتابعة متاحًا لهذا الحساب أو الطلب. حدّث السجل للتحقق.');
+    }else setError('تعذّر تأكيد قراءة الإشعار. أعد المحاولة لفتح الطلب.');
+   }
   }finally{
    if(current===epoch.current){writing.current=false;setOpening(false)}
   }

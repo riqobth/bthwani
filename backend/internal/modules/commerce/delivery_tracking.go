@@ -1,8 +1,6 @@
 package commerce
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"net/http"
 
@@ -10,20 +8,6 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/modules/commerce/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
-
-// The raw bearer token is never passed to SQL or included in an HTTP URL.
-func deliveryTrackingHash(value any) (string, bool) {
-	s, ok := value.(string)
-	if !ok || len(s) != 64 {
-		return "", false
-	}
-	raw, err := hex.DecodeString(s)
-	if err != nil || hex.EncodeToString(raw) != s {
-		return "", false
-	}
-	digest := sha256.Sum256([]byte(s))
-	return hex.EncodeToString(digest[:]), true
-}
 
 func writeDeliveryTrackingState(w http.ResponseWriter, raw []byte, err error) {
 	writeSafetyResult(w, raw, err, 3, func(v httpapi.DeliveryTrackingState) bool {
@@ -69,7 +53,7 @@ func (a Commerce) ChangeCustomerDeliveryTracking(w http.ResponseWriter, r *http.
 	var hash pgtype.Text
 	switch action {
 	case "create":
-		h, validToken := deliveryTrackingHash(fields["token"])
+		h, validToken := httpapi.BearerTokenHash(fields["token"])
 		if !validToken {
 			httpapi.WriteError(w, 400)
 			return
@@ -102,7 +86,7 @@ func (a Commerce) ReadPublicDeliveryTracking(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	fields, ok := httpapi.DecodeObjectFields(r.Body, 1024, "token")
-	hash, valid := deliveryTrackingHash(fields["token"])
+	hash, valid := httpapi.BearerTokenHash(fields["token"])
 	if !ok || !valid {
 		httpapi.WriteError(w, 400)
 		return

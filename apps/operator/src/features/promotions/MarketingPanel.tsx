@@ -3,6 +3,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Empty,Popconfirm,Segmented,Space,Table,Tag,Typography} from 'antd';
 import {OperatorIcon} from '../../ui/OperatorIcon';
 import {ServiceError,formatMoney,type MarketingDays,type MarketingResults,type OperatorMarketingCampaign,type Session,type productClient} from '@bthwani/api-client';
+import {PlatformOffersPanel} from './PlatformOffersPanel';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;onUnauthorized:()=>void;onForbidden:()=>void};
@@ -72,7 +73,7 @@ export function MarketingPanel({client,session,onUnauthorized,onForbidden,result
    if(currentGeneration===generation.current)await load();
   }finally{lock.current=false;setSaving(false)}
  }
- return <Card className={resultsOnly?'operator-marketing-results':undefined} title={resultsOnly?'أداء الحملات':'حملات المنصة'}>
+ return <>{!resultsOnly?<PlatformOffersPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:null}<Card className={resultsOnly?'operator-marketing-results':undefined} title={resultsOnly?'أداء الحملات':'حملات المنصة'}>
   <Space orientation="vertical" size="middle" style={{width:'100%'}}>
    {resultsOnly?<div className="operator-results-toolbar">
     <div>
@@ -115,6 +116,11 @@ export function MarketingPanel({client,session,onUnauthorized,onForbidden,result
     locale={{emptyText:<Empty description="لا توجد حملات"/>}} columns={[
      {title:'الحملة',dataIndex:'title'},{title:'المتجر',dataIndex:'storeName'},
      {title:'الفترة',render:(_,r)=>[r.startsAt,r.endsAt].map(t=>new Intl.DateTimeFormat('ar',{timeZone:'Asia/Aden',dateStyle:'medium'}).format(new Date(t))).join(' – ')},
+     {title:'ميزانية الحملة',render:(_,r)=>r.budgetCapMinor!==undefined&&r.budgetCurrency?
+      <div className="operator-result-cell">
+       <Typography.Text>{formatMoney(r.spentMinor,r.budgetCurrency)} من {formatMoney(r.budgetCapMinor,r.budgetCurrency)}</Typography.Text>
+       {r.budgetExhaustedAt?<Typography.Text type="warning">توقفت لاستنفاد الميزانية</Typography.Text>:null}
+      </div>:<Typography.Text type="secondary">بلا سقف محدد</Typography.Text>},
      {title:'الحالة',render:(_,r)=><Tag color={r.featured?'success':'default'}>{r.eligibleNow?(r.featured?'مميزة':'مؤهلة الآن'):r.platformOptIn?(r.featured?'مميزة مؤقتًا خارج العرض':'غير مؤهلة الآن'):'للمتجر فقط'}</Tag>},
      {title:'الظهور',render:(_,r)=><Popconfirm title={r.featured?'إزالة التمييز؟':'تمييز الحملة في المنصة؟'} okText="تأكيد" cancelText="إلغاء" onConfirm={()=>feature(r)}>
       <Button disabled={saving||!r.platformOptIn&&!r.featured}>{r.featured?'إزالة التمييز':'تمييز الحملة'}</Button>
@@ -122,5 +128,5 @@ export function MarketingPanel({client,session,onUnauthorized,onForbidden,result
     ]}/>)}
    <Button aria-label={resultsOnly?'تحديث نتائج التسويق':'تحديث حملات المنصة'} loading={loading} disabled={saving} onClick={()=>void load()}>تحديث</Button>
   </Space>
- </Card>;
+ </Card></>;
 }

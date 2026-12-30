@@ -32,6 +32,29 @@ func (q *Queries) AcknowledgeProviderReconciliationDiscrepancy(ctx context.Conte
 	return result, err
 }
 
+const actPlatformOffer = `-- name: ActPlatformOffer :one
+SELECT finance.activate_platform_offer($1::uuid,$2::uuid,$3::uuid,$4::boolean)::jsonb AS result
+`
+
+type ActPlatformOfferParams struct {
+	Subject    pgtype.UUID
+	Version    pgtype.UUID
+	RequestKey pgtype.UUID
+	Enable     bool
+}
+
+func (q *Queries) ActPlatformOffer(ctx context.Context, arg ActPlatformOfferParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, actPlatformOffer,
+		arg.Subject,
+		arg.Version,
+		arg.RequestKey,
+		arg.Enable,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const activateDeliveryFunding = `-- name: ActivateDeliveryFunding :one
 SELECT finance.activate_delivery_funding($1::uuid,$2::uuid,$3::uuid)::jsonb AS result
 `
@@ -44,6 +67,17 @@ type ActivateDeliveryFundingParams struct {
 
 func (q *Queries) ActivateDeliveryFunding(ctx context.Context, arg ActivateDeliveryFundingParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, activateDeliveryFunding, arg.Subject, arg.Version, arg.RequestKey)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const admitGiftInvitationClaim = `-- name: AdmitGiftInvitationClaim :one
+SELECT finance.admit_gift_invitation_claim($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) AdmitGiftInvitationClaim(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, admitGiftInvitationClaim, subject)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -218,6 +252,34 @@ func (q *Queries) CancelCaptainSyntheticPayout(ctx context.Context, arg CancelCa
 	return receipt, err
 }
 
+const cancelGiftCredit = `-- name: CancelGiftCredit :one
+SELECT finance.cancel_gift_credit(
+    $1::uuid,
+    $2::bigint,
+    $3::uuid,
+    $4::text
+)::jsonb AS result
+`
+
+type CancelGiftCreditParams struct {
+	Subject      pgtype.UUID
+	GiftCreditID int64
+	RequestKey   pgtype.UUID
+	Reason       pgtype.Text
+}
+
+func (q *Queries) CancelGiftCredit(ctx context.Context, arg CancelGiftCreditParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, cancelGiftCredit,
+		arg.Subject,
+		arg.GiftCreditID,
+		arg.RequestKey,
+		arg.Reason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const cancelMerchantSyntheticPayout = `-- name: CancelMerchantSyntheticPayout :one
 SELECT finance.cancel_merchant_synthetic_payout($1::uuid,$2::uuid)::jsonb AS receipt
 `
@@ -315,6 +377,22 @@ func (q *Queries) CaptainSyntheticWalletChanges(ctx context.Context, subject pgt
 	return receipts, err
 }
 
+const claimGiftCreditInvitation = `-- name: ClaimGiftCreditInvitation :one
+SELECT finance.claim_gift_credit_invitation($1::uuid,$2::text)::jsonb AS result
+`
+
+type ClaimGiftCreditInvitationParams struct {
+	Subject   pgtype.UUID
+	TokenHash string
+}
+
+func (q *Queries) ClaimGiftCreditInvitation(ctx context.Context, arg ClaimGiftCreditInvitationParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, claimGiftCreditInvitation, arg.Subject, arg.TokenHash)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const consentDeliveryFunding = `-- name: ConsentDeliveryFunding :one
 SELECT finance.consent_delivery_funding($1::uuid,$2::bigint,$3::uuid)::jsonb AS result
 `
@@ -347,6 +425,23 @@ func (q *Queries) ConsentMerchantAgreementVersion(ctx context.Context, arg Conse
 	var evidence_ref pgtype.UUID
 	err := row.Scan(&evidence_ref)
 	return evidence_ref, err
+}
+
+const consentPlatformOffer = `-- name: ConsentPlatformOffer :one
+SELECT finance.consent_platform_offer($1::uuid,$2::bigint,$3::uuid)::jsonb AS result
+`
+
+type ConsentPlatformOfferParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Version     pgtype.UUID
+}
+
+func (q *Queries) ConsentPlatformOffer(ctx context.Context, arg ConsentPlatformOfferParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, consentPlatformOffer, arg.Subject, arg.TargetStore, arg.Version)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const createServiceSubscription = `-- name: CreateServiceSubscription :one
@@ -638,6 +733,67 @@ func (q *Queries) HoldOrderPaymentFenced(ctx context.Context, arg HoldOrderPayme
 	var entry_id int64
 	err := row.Scan(&entry_id)
 	return entry_id, err
+}
+
+const issueGiftCredit = `-- name: IssueGiftCredit :one
+SELECT finance.issue_gift_credit(
+    $1::uuid,
+    $2::uuid,
+    $3::bigint,
+    $4::bigint,
+    $5::bigint,
+    $6::text,
+    $7::bigint[]
+)::jsonb AS result
+`
+
+type IssueGiftCreditParams struct {
+	Subject           pgtype.UUID
+	RequestKey        pgtype.UUID
+	RecipientPersonID pgtype.Int8
+	AmountMinor       int64
+	DiscountMinor     int64
+	Currency          string
+	EligibleStoreIds  []int64
+}
+
+func (q *Queries) IssueGiftCredit(ctx context.Context, arg IssueGiftCreditParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, issueGiftCredit,
+		arg.Subject,
+		arg.RequestKey,
+		arg.RecipientPersonID,
+		arg.AmountMinor,
+		arg.DiscountMinor,
+		arg.Currency,
+		arg.EligibleStoreIds,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const issueGiftCreditInvitation = `-- name: IssueGiftCreditInvitation :one
+SELECT finance.issue_gift_credit_invitation($1::uuid,$2::bigint,
+ $3::uuid,$4::text)::jsonb AS result
+`
+
+type IssueGiftCreditInvitationParams struct {
+	Subject    pgtype.UUID
+	Gift       int64
+	RequestKey pgtype.UUID
+	TokenHash  string
+}
+
+func (q *Queries) IssueGiftCreditInvitation(ctx context.Context, arg IssueGiftCreditInvitationParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, issueGiftCreditInvitation,
+		arg.Subject,
+		arg.Gift,
+		arg.RequestKey,
+		arg.TokenHash,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const listAccountingPeriods = `-- name: ListAccountingPeriods :one
@@ -1345,6 +1501,17 @@ func (q *Queries) OperatorMerchantSyntheticWalletChange(ctx context.Context, arg
 	return receipt, err
 }
 
+const operatorSyntheticDeliveryFunding = `-- name: OperatorSyntheticDeliveryFunding :one
+SELECT finance.operator_synthetic_delivery_budget($1::uuid)
+`
+
+func (q *Queries) OperatorSyntheticDeliveryFunding(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorSyntheticDeliveryFunding, subject)
+	var operator_synthetic_delivery_budget []byte
+	err := row.Scan(&operator_synthetic_delivery_budget)
+	return operator_synthetic_delivery_budget, err
+}
+
 const operatorSyntheticPayout = `-- name: OperatorSyntheticPayout :one
 SELECT finance.operator_synthetic_payout($1::uuid,$2::uuid)::jsonb AS receipt
 `
@@ -1407,6 +1574,23 @@ type OwnerDeliveryFundingParams struct {
 
 func (q *Queries) OwnerDeliveryFunding(ctx context.Context, arg OwnerDeliveryFundingParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, ownerDeliveryFunding, arg.Subject, arg.TargetStore, arg.Curr)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const platformOfferState = `-- name: PlatformOfferState :one
+SELECT finance.platform_offer_state($1::uuid,$2::bigint,$3::boolean)::jsonb AS result
+`
+
+type PlatformOfferStateParams struct {
+	Subject      pgtype.UUID
+	TargetStore  int64
+	OperatorView bool
+}
+
+func (q *Queries) PlatformOfferState(ctx context.Context, arg PlatformOfferStateParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, platformOfferState, arg.Subject, arg.TargetStore, arg.OperatorView)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -1488,6 +1672,47 @@ func (q *Queries) ProposeDeliveryFunding(ctx context.Context, arg ProposeDeliver
 	return result, err
 }
 
+const proposePlatformOffer = `-- name: ProposePlatformOffer :one
+SELECT finance.propose_platform_offer($1::uuid,$2::bigint,$3::uuid,
+ $4::text,$5::text,$6::text,$7::bigint,$8::text,
+ $9::bigint,$10::bigint,$11::timestamptz,$12::timestamptz)::jsonb AS result
+`
+
+type ProposePlatformOfferParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	RequestKey  pgtype.UUID
+	Code        string
+	Title       string
+	Kind        string
+	Value       int64
+	Curr        string
+	Minimum     int64
+	Cap         int64
+	Starts      pgtype.Timestamptz
+	Ends        pgtype.Timestamptz
+}
+
+func (q *Queries) ProposePlatformOffer(ctx context.Context, arg ProposePlatformOfferParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, proposePlatformOffer,
+		arg.Subject,
+		arg.TargetStore,
+		arg.RequestKey,
+		arg.Code,
+		arg.Title,
+		arg.Kind,
+		arg.Value,
+		arg.Curr,
+		arg.Minimum,
+		arg.Cap,
+		arg.Starts,
+		arg.Ends,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readActiveOrderPayment = `-- name: ReadActiveOrderPayment :one
 SELECT finance.read_active_order_payment($1::uuid, $2::bigint,
  $3::uuid)::bigint AS entry_id
@@ -1522,6 +1747,25 @@ func (q *Queries) ReadCaptainCodDiscrepancy(ctx context.Context, arg ReadCaptain
 	return result, err
 }
 
+const readGiftCredit = `-- name: ReadGiftCredit :one
+SELECT finance.read_gift_credit(
+    $1::uuid,
+    $2::bigint
+)::jsonb AS result
+`
+
+type ReadGiftCreditParams struct {
+	Subject      pgtype.UUID
+	GiftCreditID int64
+}
+
+func (q *Queries) ReadGiftCredit(ctx context.Context, arg ReadGiftCreditParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readGiftCredit, arg.Subject, arg.GiftCreditID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readInspectedWalletRefund = `-- name: ReadInspectedWalletRefund :one
 SELECT finance.read_inspected_wallet_refund($1::uuid,$2::bigint,
  $3::bigint)::jsonb AS receipt
@@ -1538,6 +1782,22 @@ func (q *Queries) ReadInspectedWalletRefund(ctx context.Context, arg ReadInspect
 	var receipt []byte
 	err := row.Scan(&receipt)
 	return receipt, err
+}
+
+const readMyGiftCredits = `-- name: ReadMyGiftCredits :one
+SELECT finance.read_my_gift_credits($1::uuid,$2::bigint)::jsonb AS page
+`
+
+type ReadMyGiftCreditsParams struct {
+	Subject      pgtype.UUID
+	BeforeCredit pgtype.Int8
+}
+
+func (q *Queries) ReadMyGiftCredits(ctx context.Context, arg ReadMyGiftCreditsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readMyGiftCredits, arg.Subject, arg.BeforeCredit)
+	var page []byte
+	err := row.Scan(&page)
+	return page, err
 }
 
 const readOrderPaymentAttempt = `-- name: ReadOrderPaymentAttempt :one
@@ -1693,6 +1953,40 @@ func (q *Queries) RecordCodCollectionActual(ctx context.Context, arg RecordCodCo
 		arg.TargetOrder,
 		arg.RequestKey,
 		arg.Net,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const redeemGiftCredit = `-- name: RedeemGiftCredit :one
+SELECT finance.redeem_gift_credit(
+    $1::uuid,
+    $2::bigint,
+    $3::uuid,
+    $4::bigint,
+    $5::bigint,
+    $6::bigint
+)::jsonb AS result
+`
+
+type RedeemGiftCreditParams struct {
+	Subject      pgtype.UUID
+	GiftCreditID int64
+	RequestKey   pgtype.UUID
+	AmountMinor  int64
+	StoreID      pgtype.Int8
+	OrderID      pgtype.Int8
+}
+
+func (q *Queries) RedeemGiftCredit(ctx context.Context, arg RedeemGiftCreditParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, redeemGiftCredit,
+		arg.Subject,
+		arg.GiftCreditID,
+		arg.RequestKey,
+		arg.AmountMinor,
+		arg.StoreID,
+		arg.OrderID,
 	)
 	var result []byte
 	err := row.Scan(&result)
@@ -2134,6 +2428,30 @@ func (q *Queries) RunProviderReconciliation(ctx context.Context, arg RunProvider
 	return result, err
 }
 
+const setOperatorSyntheticDeliveryFunding = `-- name: SetOperatorSyntheticDeliveryFunding :one
+SELECT finance.set_synthetic_delivery_budget($1::uuid,$2::uuid,
+ $3::integer,$4::bigint)
+`
+
+type SetOperatorSyntheticDeliveryFundingParams struct {
+	Subject    pgtype.UUID
+	RequestKey pgtype.UUID
+	Expected   int32
+	Cap        int64
+}
+
+func (q *Queries) SetOperatorSyntheticDeliveryFunding(ctx context.Context, arg SetOperatorSyntheticDeliveryFundingParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, setOperatorSyntheticDeliveryFunding,
+		arg.Subject,
+		arg.RequestKey,
+		arg.Expected,
+		arg.Cap,
+	)
+	var set_synthetic_delivery_budget []byte
+	err := row.Scan(&set_synthetic_delivery_budget)
+	return set_synthetic_delivery_budget, err
+}
+
 const setStoreCommissionPolicy = `-- name: SetStoreCommissionPolicy :one
 SELECT finance.set_store_commission_policy($1::uuid,$2::bigint,
  $3::integer,$4::bigint,$5::uuid)::jsonb AS receipt
@@ -2271,4 +2589,32 @@ func (q *Queries) SyntheticPayoutDispatch(ctx context.Context, arg SyntheticPayo
 	var dispatch []byte
 	err := row.Scan(&dispatch)
 	return dispatch, err
+}
+
+const verifyGiftCreditRecipient = `-- name: VerifyGiftCreditRecipient :one
+SELECT finance.verify_gift_credit_recipient(
+    $1::uuid,
+    $2::bigint,
+    $3::uuid,
+    $4::bigint
+)::jsonb AS result
+`
+
+type VerifyGiftCreditRecipientParams struct {
+	Subject           pgtype.UUID
+	GiftCreditID      int64
+	RequestKey        pgtype.UUID
+	RecipientPersonID int64
+}
+
+func (q *Queries) VerifyGiftCreditRecipient(ctx context.Context, arg VerifyGiftCreditRecipientParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, verifyGiftCreditRecipient,
+		arg.Subject,
+		arg.GiftCreditID,
+		arg.RequestKey,
+		arg.RecipientPersonID,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }

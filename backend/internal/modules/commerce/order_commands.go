@@ -40,6 +40,9 @@ func matchesStorePolicies(input *httpapi.StorePolicyRevisions, pages *[]httpapi.
 }
 
 func matchesOffers(input httpapi.CreateOrderInput, order httpapi.Order) bool {
+	if !reflect.DeepEqual(input.Gift, order.Gift) {
+		return false
+	}
 	if !matchesStorePolicies(input.StorePolicyRevisions, order.StorePolicies) {
 		return false
 	}
@@ -83,7 +86,16 @@ func matchesOffers(input httpapi.CreateOrderInput, order httpapi.Order) bool {
 		!reflect.DeepEqual(order.DeliveryDestination.Longitude, input.DeliveryDestination.Longitude)) {
 		return false
 	}
-	if (input.CouponCode == nil) != (order.AppliedCoupon == nil) ||
+	if review := input.AutomaticDiscountReview; review != nil {
+		if review.DiscountMinor == 0 {
+			if order.AppliedCoupon != nil {
+				return false
+			}
+		} else if order.AppliedCoupon == nil || review.Code == nil ||
+			order.AppliedCoupon.Code != *review.Code || order.AppliedCoupon.DiscountMinor != review.DiscountMinor {
+			return false
+		}
+	} else if (input.CouponCode == nil) != (order.AppliedCoupon == nil) ||
 		(input.CouponCode != nil && strings.ToUpper(strings.TrimSpace(*input.CouponCode)) != order.AppliedCoupon.Code) {
 		return false
 	}
@@ -98,6 +110,9 @@ func matchesOffers(input httpapi.CreateOrderInput, order httpapi.Order) bool {
 		}
 		e := item.Expected
 		if e.Currency != order.Currency || e.PriceMinor != line.UnitPriceMinor || e.Title != line.Title || e.Unit != line.Unit {
+			return false
+		}
+		if e.CatalogIdentityVersion != nil && (line.CatalogIdentityVersion == nil || *e.CatalogIdentityVersion != *line.CatalogIdentityVersion) {
 			return false
 		}
 		if !reflect.DeepEqual(item.MeasuredQuantity, line.MeasuredQuantity) {
@@ -197,6 +212,9 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	if input.CouponCode != nil {
 		couponCode = pgtype.Text{String: strings.ToUpper(strings.TrimSpace(*input.CouponCode)), Valid: true}
 	}
+	if input.AutomaticDiscountReview != nil && input.AutomaticDiscountReview.Code != nil {
+		couponCode = pgtype.Text{String: *input.AutomaticDiscountReview.Code, Valid: true}
+	}
 	tender := "wallet"
 	if input.PaymentMode != nil {
 		tender = string(*input.PaymentMode)
@@ -279,6 +297,23 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 			if bound == -4 {
 				status = 403
 			} else if bound == -2 {
+				status = 400
+			}
+			httpapi.WriteError(w, status)
+			return
+		}
+		giftBound, giftErr := a.queries.BindOrderGift(r.Context(), commercequeries.BindOrderGiftParams{
+			Subject: subj, TargetOrder: orderID, RequestKey: pgtype.UUID{Bytes: input.RequestId, Valid: true}, Reviewed: reviewed,
+		})
+		if giftErr != nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		if giftBound != 1 {
+			status := 409
+			if giftBound == -4 {
+				status = 403
+			} else if giftBound == -2 {
 				status = 400
 			}
 			httpapi.WriteError(w, status)

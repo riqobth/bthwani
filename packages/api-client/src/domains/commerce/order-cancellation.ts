@@ -8,6 +8,7 @@ type Schemas=components['schemas'];
 export type CancellationPolicy=Schemas['CancellationPolicy'];
 export type PublishCancellationPolicyInput=Schemas['PublishCancellationPolicyInput'];
 export type OrderCancellationPreview=Schemas['OrderCancellationPreview'];
+export type OrderCancellationPolicySnapshot=Schemas['OrderCancellationPolicySnapshot'];
 const fields=['customerPending','customerAccepted','customerReady','merchantRejectPending'] as const;
 const invalid=():never=>{throw new ServiceError(503)};
 const choices=(v:Record<string,unknown>)=>fields.every(k=>typeof v[k]==='boolean');
@@ -30,6 +31,14 @@ function preview(v:unknown,id:number):OrderCancellationPreview{
 function checkId(id:number){if(!storeId(id))throw new ServiceError(400)}
 export function orderCancellationOperations({api,headers,writeHeaders,bounded}:ClientContext){
  return {
+  operatorOrderCancellationPolicy:(s:Session,id:number)=>bounded(async signal=>{
+   checkId(id);
+   const r=await api.GET('/operator/orders/{id}/cancellation-policy',{signal,headers:headers(s),params:{path:{id}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const v:unknown=r.data;
+   if(!record(v)||Object.keys(v).length!==2||v.orderId!==id)return invalid();
+   return {orderId:id,policy:policy(v.policy)} satisfies OrderCancellationPolicySnapshot;
+  }),
   operatorCancellationPolicy:(s:Session)=>bounded(async signal=>{
    const r=await api.GET('/operator/commerce/cancellation-policy',{signal,headers:headers(s)});
    if(!r.response.ok)throw new ServiceError(r.response.status);return policy(r.data);

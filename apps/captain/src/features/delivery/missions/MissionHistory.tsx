@@ -1,3 +1,4 @@
+import {MissionDeliveryRating} from './MissionDeliveryRating';
 import {useEffect,useState} from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import type {CaptainMissionHistoryPage,productClient,Session} from '@bthwani/api-client';
@@ -47,6 +48,7 @@ export function MissionHistory({client,session,initialPage}:{client:ReturnType<t
     <Body emphasis="strong">طلب رقم {item.orderId} · متجر رقم {item.storeId}</Body>
    </Row>
    <Body color="muted">اكتمل في {formatDate(item.completedAt)}</Body>
+   <MissionDeliveryRating client={client} session={session} id={item.orderId}/>
   </Card>)}
   <Stack flexDirection="row" flexWrap="wrap" gap="sm">
    {cursors.length?<Button variant="secondary" disabled={loading} onPress={()=>{setQuery('');setCursors(v=>v.slice(0,-1))}}>الصفحة الأحدث</Button>:null}

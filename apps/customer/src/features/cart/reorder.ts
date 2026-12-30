@@ -2,7 +2,7 @@ import {parseIntegerInput,type Offer,type Order} from '@bthwani/api-client';
 import {draftQuantity,sameOffer,type Cart} from './cart';
 import {addSharedOffers,type SharedOffer} from './shared-list-cart';
 
-export type ReorderRow={line:Order['items'][number];offer?:Offer;state:'available'|'changed'|'unavailable'};
+export type ReorderRow={line:Order['items'][number];offer?:Offer;state:'available'|'changed'|'unverified'|'unavailable'};
 export function suggestReorderQuantity(row:ReorderRow,cart:Cart){
  const offer=row.offer;
  if(!offer)return 0;
@@ -10,15 +10,16 @@ export function suggestReorderQuantity(row:ReorderRow,cart:Cart){
  if(current&&!sameOffer(current,offer))return 0;
  const quantity=current?draftQuantity(current):0;
  if(quantity===null)return 0;
- return Math.max(0,Math.min(row.line.quantity,10000-quantity));
+ return Math.max(0,Math.min(row.line.quantity,10000-quantity,(offer.purchaseLimit??10000)-quantity));
 }
 export function reorderRows(order:Order,offers:Offer[]):ReorderRow[]{
  const byId=new Map(offers.filter(o=>o.storeId===order.storeId).map(o=>[o.id,o]));
  return order.items.map(line=>{
   if(line.measuredQuantity)return {line,state:'unavailable'};
   const offer=byId.get(line.itemId);
-  if(!offer)return {line,state:'unavailable'};
-  const changed=line.title!==offer.title||line.unit!==offer.unit||line.unitPriceMinor!==offer.priceMinor||order.currency!==offer.currency;
+  if(!offer||!offer.catalogIdentityVersion||offer.orderingHoursOpen===false)return {line,state:'unavailable'};
+  if(!line.catalogIdentityVersion)return {line,offer,state:'unverified'};
+  const changed=line.catalogIdentityVersion!==offer.catalogIdentityVersion||line.title!==offer.title||line.unit!==offer.unit||line.unitPriceMinor!==offer.priceMinor||order.currency!==offer.currency;
   return {line,offer,state:changed?'changed':'available'};
  });
 }

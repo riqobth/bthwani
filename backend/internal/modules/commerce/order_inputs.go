@@ -13,6 +13,18 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
+func validCatalogIdentityVersion(version string) bool {
+	if len(version) != 64 {
+		return false
+	}
+	for _, c := range version {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
+}
+
 func validCouponCodeSyntax(code string) bool {
 	if len(code) < 3 || len(code) > 32 {
 		return false
@@ -30,7 +42,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	var out httpapi.CreateOrderInput
 	fields, ok := httpapi.DecodeStrictObjectFieldsWithOptional(body, 65536,
 		[]string{"requestId", "storeId", "items", "expectedTotalMinor"},
-		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "centralPickup", "couponCode", "paymentMode", "walletMinor", "riskConfirmed", "savedAddressId", "campaignId", "storePolicyRevisions", "draftToken", "deliveryThresholdReview"})
+		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "centralPickup", "couponCode", "paymentMode", "walletMinor", "riskConfirmed", "savedAddressId", "campaignId", "storePolicyRevisions", "draftToken", "deliveryThresholdReview", "gift", "automaticDiscountReview", "quantityDiscountFingerprint"})
 	if !ok {
 		return out, nil, nil, false
 	}
@@ -40,6 +52,23 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	rawItems, okI := fields["items"].([]any)
 	if !okR || !validRequest || !okS || !okI || len(rawItems) < 1 || len(rawItems) > 50 {
 		return out, nil, nil, false
+	}
+	if raw, found := fields["gift"]; found {
+		gift, ok := raw.(map[string]any)
+		if !ok || len(gift) > 1 {
+			return out, nil, nil, false
+		}
+		parsed := httpapi.OrderGift{}
+		if value, present := gift["message"]; present {
+			message, valid := value.(string)
+			if !valid || message == "" || !httpapi.ValidTextField(message, 300) {
+				return out, nil, nil, false
+			}
+			parsed.Message = &message
+		} else if len(gift) != 0 {
+			return out, nil, nil, false
+		}
+		out.Gift = &parsed
 	}
 	if raw, found := fields["draftToken"]; found {
 		token, valid := raw.(string)
@@ -66,6 +95,39 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 			*dest = value
 		}
 		out.StorePolicyRevisions = &revisions
+	}
+	if raw, found := fields["quantityDiscountFingerprint"]; found {
+		value, valid := raw.(string)
+		if !valid || len(value) != 64 {
+			return out, nil, nil, false
+		}
+		for _, c := range value {
+			if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+				return out, nil, nil, false
+			}
+		}
+		out.QuantityDiscountFingerprint = &value
+	}
+	if raw, found := fields["automaticDiscountReview"]; found {
+		values, ok := raw.(map[string]any)
+		discount, valid := httpapi.ParseStrictInt64(values["discountMinor"], 0, 9007199254740991)
+		if !ok || !valid {
+			return out, nil, nil, false
+		}
+		review := httpapi.AutomaticDiscountReview{DiscountMinor: discount}
+		if discount == 0 {
+			if len(values) != 1 {
+				return out, nil, nil, false
+			}
+		} else {
+			id, idOK := httpapi.ParseStrictInt64(values["campaignId"], 1, 9007199254740991)
+			code, codeOK := values["code"].(string)
+			if len(values) != 3 || !idOK || !codeOK || !validCouponCodeSyntax(code) || strings.ToUpper(code) != code {
+				return out, nil, nil, false
+			}
+			review.CampaignId, review.Code = &id, &code
+		}
+		out.AutomaticDiscountReview = &review
 	}
 	if raw, found := fields["campaignId"]; found {
 		id, valid := httpapi.ParseStrictInt64(raw, 1, 9007199254740991)
@@ -206,7 +268,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	if couponRaw, hasCoupon := fields["couponCode"]; hasCoupon {
 		rawCode, okC := couponRaw.(string)
 		norm := strings.ToUpper(strings.TrimSpace(rawCode))
-		if !okC || !validCouponCodeSyntax(norm) {
+		if !okC || !validCouponCodeSyntax(norm) || out.AutomaticDiscountReview != nil {
 			return out, nil, nil, false
 		}
 		out.CouponCode = &norm
@@ -231,7 +293,8 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 			return out, nil, nil, false
 		}
 		e, ok := obj["expected"].(map[string]any)
-		if !ok || len(e) != 4 {
+		_, hasIdentity := e["catalogIdentityVersion"]
+		if !ok || (len(e) != 4 && !(len(e) == 5 && hasIdentity)) {
 			return out, nil, nil, false
 		}
 		title, _ := e["title"].(string)
@@ -242,6 +305,13 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 			return out, nil, nil, false
 		}
 		expected := httpapi.ExpectedOffer{Title: title, Unit: unit, Currency: currency, PriceMinor: price}
+		if raw, present := e["catalogIdentityVersion"]; present {
+			version, valid := raw.(string)
+			if !valid || !validCatalogIdentityVersion(version) {
+				return out, nil, nil, false
+			}
+			expected.CatalogIdentityVersion = &version
+		}
 		itemID, okID := httpapi.ParseStrictInt64(obj["itemId"], 1, 9007199254740991)
 		qty, okQ := httpapi.ParseStrictInt32(obj["quantity"], 1, 10000)
 		if !okID || !okQ {
@@ -291,24 +361,27 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	}
 
 	return httpapi.CreateOrderInput{
-		DeliveryThresholdReview: out.DeliveryThresholdReview,
-		ExpectedTotalMinor:      out.ExpectedTotalMinor,
-		StorePolicyRevisions:    out.StorePolicyRevisions,
-		CampaignId:              out.CampaignId,
-		RequestId:               reqID,
-		DraftToken:              out.DraftToken,
-		SavedAddressId:          out.SavedAddressId,
-		StoreId:                 storeID,
-		Items:                   items,
-		PaymentMode:             out.PaymentMode,
-		WalletMinor:             out.WalletMinor,
-		RiskConfirmed:           out.RiskConfirmed,
-		HandoverMethod:          out.HandoverMethod,
-		DeliverySource:          out.DeliverySource,
-		DeliveryDestination:     out.DeliveryDestination,
-		PickupSelection:         out.PickupSelection,
-		CentralPickup:           out.CentralPickup,
-		CouponCode:              out.CouponCode,
+		AutomaticDiscountReview:     out.AutomaticDiscountReview,
+		QuantityDiscountFingerprint: out.QuantityDiscountFingerprint,
+		Gift:                        out.Gift,
+		DeliveryThresholdReview:     out.DeliveryThresholdReview,
+		ExpectedTotalMinor:          out.ExpectedTotalMinor,
+		StorePolicyRevisions:        out.StorePolicyRevisions,
+		CampaignId:                  out.CampaignId,
+		RequestId:                   reqID,
+		DraftToken:                  out.DraftToken,
+		SavedAddressId:              out.SavedAddressId,
+		StoreId:                     storeID,
+		Items:                       items,
+		PaymentMode:                 out.PaymentMode,
+		WalletMinor:                 out.WalletMinor,
+		RiskConfirmed:               out.RiskConfirmed,
+		HandoverMethod:              out.HandoverMethod,
+		DeliverySource:              out.DeliverySource,
+		DeliveryDestination:         out.DeliveryDestination,
+		PickupSelection:             out.PickupSelection,
+		CentralPickup:               out.CentralPickup,
+		CouponCode:                  out.CouponCode,
 	}, itemIDs, quantities, true
 }
 

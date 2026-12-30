@@ -4,8 +4,8 @@ import {Image} from 'expo-image';
 import {useEvent} from 'expo';
 import {useVideoPlayer,VideoView} from 'expo-video';
 import {Body,Button,Stack} from '../../components/primitives';
-import {pickConversationVisual,type ConversationVisual} from './visual-file';
-import {visualSource} from './visual-source';
+import {pickConversationVisual,type ConversationVisual} from '../media/visual-file';
+import {visualSource} from '../media/visual-source';
 
 export function VisualPicker({disabled,onReady,onBusy}:{disabled:boolean;onReady:(visual:ConversationVisual)=>void;onBusy:(busy:boolean)=>void}){
  const [busy,setBusy]=useState(false);

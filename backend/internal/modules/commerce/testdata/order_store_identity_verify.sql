@@ -26,6 +26,7 @@ DECLARE
  owner_subject uuid:='00000000-0000-4000-8000-000000902002';
  request_key uuid:='00000000-0000-4000-8000-000000902050';
  first_order bigint; second_order bigint; account_id bigint; held bigint;
+ owner_order bigint; owner_account bigint;
 BEGIN
  first_order:=commerce.create_order_with_tender(customer,902002,request_key,ARRAY[902002::bigint],
   ARRAY[1],'pickup',NULL,NULL,NULL,NULL,NULL,NULL,NULL,'wallet',false);
@@ -60,5 +61,26 @@ BEGIN
   NOT EXISTS(SELECT FROM commerce.order_items WHERE order_id=second_order AND item_id=902004 AND
     stock_id='00000000-0000-4000-8000-000000902043' AND unit_price_minor=275) THEN
   RAISE EXCEPTION 'Independent Store order snapshots were not preserved'; END IF;
+ -- A Store owner can also purchase as an ordinary Customer.
+ owner_account:=finance.ensure_account('customer',902002,'available','USD');
+ UPDATE finance.accounts SET balance_minor=balance_minor+500 WHERE id=owner_account;
+ owner_order:=commerce.create_order_with_tender(owner_subject,902002,
+  '00000000-0000-4000-8000-000000902056',ARRAY[902002::bigint],ARRAY[1],
+  'pickup',NULL,NULL,NULL,NULL,NULL,NULL,NULL,'wallet',false);
+ IF owner_order IS NULL OR owner_order<=0 THEN RAISE EXCEPTION 'Owner checkout failed: %',owner_order; END IF;
+ held:=finance.hold_order_payment_fenced(owner_subject,owner_order,
+  '00000000-0000-4000-8000-000000902057',1,100,'USD');
+ IF held IS NULL OR held<=0 THEN RAISE EXCEPTION 'Owner payment failed: %',held; END IF;
+ IF commerce.transition_store_order(owner_subject,902002,owner_order,1,'accept') IS DISTINCT FROM 2 THEN
+  RAISE EXCEPTION 'Owner Store acceptance failed'; END IF;
+ IF commerce.create_order_with_tender(owner_subject,902002,'00000000-0000-4000-8000-000000902056',
+  ARRAY[902002::bigint],ARRAY[1],'pickup',NULL,NULL,NULL,NULL,NULL,NULL,NULL,'wallet',false) IS DISTINCT FROM owner_order THEN
+  RAISE EXCEPTION 'Owner checkout replay failed'; END IF;
+ IF finance.hold_order_payment_fenced(owner_subject,owner_order,'00000000-0000-4000-8000-000000902057',1,100,'USD') IS DISTINCT FROM held THEN
+  RAISE EXCEPTION 'Owner payment replay failed'; END IF;
+ IF (SELECT balance_minor FROM finance.accounts WHERE id=owner_account) IS DISTINCT FROM 400 OR
+  NOT EXISTS(SELECT FROM commerce.orders WHERE id=owner_order AND customer_person_id=902002
+   AND store_id=902002 AND status='accepted' AND total_minor=100) THEN
+  RAISE EXCEPTION 'Owner order or balance incorrect'; END IF;
 END $$;
 ROLLBACK;

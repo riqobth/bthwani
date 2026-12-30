@@ -30,3 +30,17 @@ test('scopes Customer and Operator lists and rejects cross-order responses',asyn
  await assert.rejects(()=>operations.supportCases(session,false,undefined,undefined,0));
  await assert.rejects(()=>operations.supportCases(session,false,undefined,'open',7));
 });
+test('scopes Captain cases and rejects Captain reports on customer routes',async()=>{
+ const ride={...item,orderId:null,rideId:12,reporterRole:'captain'};
+ let data={items:[ride],more:false};
+ const operations=supportOperations({
+  api:{GET:async()=>({response:{ok:true},data})},
+  writeHeaders:()=>({}),bounded:run=>run(new AbortController().signal)
+ });
+ assert.deepEqual(await operations.captainRideSupportCases({},12),data);
+ await assert.rejects(()=>operations.captainRideSupportCases({},13));
+ await assert.rejects(()=>operations.supportCases({}));
+ data={case:ride,items:[{id:2,role:'captain',body:'Help',createdAt:item.createdAt}],more:false};
+ assert.equal((await operations.captainRideSupportCase({},1)).items[0].role,'captain');
+ await assert.rejects(()=>operations.supportCase({},1));
+});

@@ -54,14 +54,16 @@ export function SupportNotifications({client,session,onOpen,refresh,parentBusy,n
     }
     return;
    }
-   if(!currentOpen()||!onOpen(caseId))return;
-   const opened=navigationRevision();
+   if(!currentOpen())return;
    try{await client.readSupportNotification(session,id)}
-   catch(error){if(active.current&&current===epoch.current&&opened===navigationRevision()){
-    if(notificationReadFailure(error instanceof ServiceError?error.status:undefined)==='scope-denied')onScopeDenied();
-    else setReadError('تعذّر تأكيد قراءة الإشعار. حدّث الإشعارات للتحقق.');
-   }}
-   finally{if(active.current&&current===epoch.current&&opened===navigationRevision())setVersion(v=>v+1)}
+   catch(error){
+    if(currentOpen()){
+     if(notificationReadFailure(error instanceof ServiceError?error.status:undefined)==='scope-denied')onScopeDenied();
+     else{setReadError('تعذّر تأكيد قراءة الإشعار. حدّث الإشعارات للتحقق.');setVersion(v=>v+1)}
+    }
+    return;
+   }
+   if(currentOpen()&&onOpen(caseId))setVersion(v=>v+1);
   }
   finally{if(writing.current===operation){writing.current=null;if(active.current)setBusy(false)}}
  }

@@ -34,6 +34,39 @@ func (q *Queries) AddNote(ctx context.Context, arg AddNoteParams) ([]byte, error
 	return result, err
 }
 
+const captainRideCaseByRequest = `-- name: CaptainRideCaseByRequest :one
+SELECT support.captain_ride_case_by_request($1::uuid,$2::uuid)::jsonb AS result
+`
+
+type CaptainRideCaseByRequestParams struct {
+	Subject    pgtype.UUID
+	RequestKey pgtype.UUID
+}
+
+func (q *Queries) CaptainRideCaseByRequest(ctx context.Context, arg CaptainRideCaseByRequestParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, captainRideCaseByRequest, arg.Subject, arg.RequestKey)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const captainRideReplyByRequest = `-- name: CaptainRideReplyByRequest :one
+SELECT support.captain_ride_reply_by_request($1::uuid,$2::bigint,$3::uuid)::jsonb AS result
+`
+
+type CaptainRideReplyByRequestParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	RequestKey pgtype.UUID
+}
+
+func (q *Queries) CaptainRideReplyByRequest(ctx context.Context, arg CaptainRideReplyByRequestParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, captainRideReplyByRequest, arg.Subject, arg.Target, arg.RequestKey)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const contactDeliveryArrival = `-- name: ContactDeliveryArrival :one
 SELECT support.contact_delivery_arrival($1::uuid,$2::bigint,
  $3::uuid,$4::text)::jsonb AS result
@@ -51,6 +84,32 @@ func (q *Queries) ContactDeliveryArrival(ctx context.Context, arg ContactDeliver
 		arg.Subject,
 		arg.Target,
 		arg.RequestID,
+		arg.Message,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const createCaptainRideCase = `-- name: CreateCaptainRideCase :one
+SELECT support.create_captain_ride_case($1::uuid,$2::bigint,$3::uuid,
+ $4::text,$5::text)::jsonb AS result
+`
+
+type CreateCaptainRideCaseParams struct {
+	Subject    pgtype.UUID
+	Ride       int64
+	RequestKey pgtype.UUID
+	Title      string
+	Message    string
+}
+
+func (q *Queries) CreateCaptainRideCase(ctx context.Context, arg CreateCaptainRideCaseParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, createCaptainRideCase,
+		arg.Subject,
+		arg.Ride,
+		arg.RequestKey,
+		arg.Title,
 		arg.Message,
 	)
 	var result []byte
@@ -172,6 +231,23 @@ type ListCaptainAppealsParams struct {
 
 func (q *Queries) ListCaptainAppeals(ctx context.Context, arg ListCaptainAppealsParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, listCaptainAppeals, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const listCaptainRideCases = `-- name: ListCaptainRideCases :one
+SELECT support.captain_ride_cases($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
+`
+
+type ListCaptainRideCasesParams struct {
+	Subject  pgtype.UUID
+	Ride     pgtype.Int8
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) ListCaptainRideCases(ctx context.Context, arg ListCaptainRideCasesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listCaptainRideCases, arg.Subject, arg.Ride, arg.BeforeID)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -367,6 +443,23 @@ func (q *Queries) ProductReportByRequest(ctx context.Context, arg ProductReportB
 	return result, err
 }
 
+const readCaptainRideCase = `-- name: ReadCaptainRideCase :one
+SELECT support.read_captain_ride_case($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
+`
+
+type ReadCaptainRideCaseParams struct {
+	Subject  pgtype.UUID
+	Target   int64
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) ReadCaptainRideCase(ctx context.Context, arg ReadCaptainRideCaseParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readCaptainRideCase, arg.Subject, arg.Target, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readCase = `-- name: ReadCase :one
 SELECT support.read_case($1::uuid,$2::boolean,$3::bigint,$4::bigint)::jsonb AS result
 `
@@ -488,6 +581,30 @@ func (q *Queries) ReadResponsibility(ctx context.Context, arg ReadResponsibility
 	return result, err
 }
 
+const replyCaptainRideCase = `-- name: ReplyCaptainRideCase :one
+SELECT support.reply_captain_ride_case($1::uuid,$2::bigint,$3::uuid,
+ $4::text)::jsonb AS result
+`
+
+type ReplyCaptainRideCaseParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	RequestKey pgtype.UUID
+	Message    string
+}
+
+func (q *Queries) ReplyCaptainRideCase(ctx context.Context, arg ReplyCaptainRideCaseParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, replyCaptainRideCase,
+		arg.Subject,
+		arg.Target,
+		arg.RequestKey,
+		arg.Message,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const replyCase = `-- name: ReplyCase :one
 SELECT support.reply($1::uuid,$2::boolean,$3::bigint,
  $4::uuid,$5::text)::jsonb AS result
@@ -590,6 +707,22 @@ type ResponsibilityQueueParams struct {
 
 func (q *Queries) ResponsibilityQueue(ctx context.Context, arg ResponsibilityQueueParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, responsibilityQueue, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const rideCaseByRequest = `-- name: RideCaseByRequest :one
+SELECT support.ride_case_by_request($1::uuid,$2::uuid)::jsonb AS result
+`
+
+type RideCaseByRequestParams struct {
+	Subject    pgtype.UUID
+	RequestKey pgtype.UUID
+}
+
+func (q *Queries) RideCaseByRequest(ctx context.Context, arg RideCaseByRequestParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, rideCaseByRequest, arg.Subject, arg.RequestKey)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

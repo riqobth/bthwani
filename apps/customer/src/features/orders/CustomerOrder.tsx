@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type {ProductClient,Session,OrderCancellationPreview} from '@bthwani/api-client';
 import {CancellationReview} from './CancellationReview';
 import {CustomerItemRemoval} from './CustomerItemRemoval';
+import {CustomerDeliveryReschedule} from './CustomerDeliveryReschedule';
 import type {ItemRemovalOutcome} from './ItemRemovalNotice';
 import {AssignedVehicleLabel} from '@bthwani/ui/assigned-vehicle';
 import {OrderSafetyGate} from '@bthwani/ui/order-safety';
@@ -74,6 +75,7 @@ export function CustomerOrder({client,session,order,send,busy,actionPending,onAc
   {stage==='offered'||stage==='expired'?<Button disabled={busy} onPress={()=>send(id,{action:'withdraw',revision})}>سحب طلب التوصيل</Button>:null}
   <OrderSafetyGate client={client} session={session} id={id} revision={revision} enabled={['pending','accepted','ready'].includes(order.status)}>
   {!confirm?<CustomerItemRemoval key={client.context(session)+':'+order.id} client={client} session={session} order={order} busy={busy||actionPending} onChanged={onChanged} onRefresh={onRefresh}/>:null}
+  {!confirm?<CustomerDeliveryReschedule key={'reschedule:'+client.context(session)+':'+order.id} client={client} session={session} order={order} busy={busy||actionPending} onChanged={onRefresh} onRefresh={onRefresh}/>:null}
   {!confirm&&order.paymentStatus==='unpaid'&&(!order.paymentSplit||order.paymentSplit.state==='unpaid')&&order.totalMinor>0&&['pending','accepted','ready'].includes(order.status)?
    <Button disabled={busy||actionPending} onPress={()=>setConfirm('pay')}>الدفع بالمحفظة</Button>:null}
   {confirm==='pay'&&!actionPending?<Stack gap="sm">

@@ -61,6 +61,20 @@ def main():
             sql(delivery)
             sql(staff_policy)
             sql(market)
+            sql((ROOT / "infra/dev/demo/loyalty-programs.sql").read_text())
+            support_demo = (ROOT / "infra/dev/demo/store-support-access.sql").read_text()
+            support_check = """DO $$ DECLARE owner_id uuid; op_id uuid; c bigint; g jsonb; BEGIN
+              SELECT provider_subject INTO STRICT owner_id FROM identity.identity_links WHERE person_id=1;
+              SELECT provider_subject INTO STRICT op_id FROM identity.identity_links WHERE person_id=5;
+              SELECT id INTO STRICT c FROM support.cases WHERE request_id='00000000-0000-4000-8000-00000000d0a2';
+              IF identity.read_store_support_access(op_id,c) IS DISTINCT FROM '403'::jsonb THEN RAISE EXCEPTION 'Missing consent guard'; END IF;
+              g:=identity.grant_store_support_access(owner_id,(SELECT store_id FROM commerce.orders WHERE id=(SELECT order_id FROM support.cases WHERE id=c)),c,5,gen_random_uuid(),300,'Synthetic review');
+              IF g->>'state' IS DISTINCT FROM 'active' OR identity.read_store_support_access(op_id,c)->>'caseId' IS DISTINCT FROM c::text
+              THEN RAISE EXCEPTION 'Synthetic support grant failed: %',g; END IF;
+              IF identity.revoke_store_support_access(owner_id,(SELECT scope_id FROM identity.support_temporary_grants WHERE id=(g->>'id')::bigint),(g->>'id')::bigint,1,gen_random_uuid(),'Finished')->>'state' IS DISTINCT FROM 'revoked'
+              OR identity.read_store_support_access(op_id,c) IS DISTINCT FROM '403'::jsonb THEN RAISE EXCEPTION 'Synthetic support revoke failed'; END IF;
+            END $$;"""
+            sql("BEGIN;" + support_demo + support_check + support_demo + "ROLLBACK;")
             def snapshot():
                 return json.loads(sql("""SELECT json_build_object(
                   'stores',(SELECT count(*) FROM merchants.stores),
@@ -188,7 +202,7 @@ def main():
             before = snapshot()
             balance = sql("""SELECT coalesce(sum(balance_minor),0) FROM finance.accounts
               WHERE owner_type='customer' AND owner_id=7101 AND account_kind='available';""")
-            if balance != "8900":
+            if balance != "9010":
                 raise AssertionError(f"Unexpected available customer balance: {balance}")
             if before["stores"] != 4 or before["published"] != 3 or before["products"] != 5 or before["orders"] != 3:
                 raise AssertionError(f"Unexpected initial market: {before}")
@@ -440,11 +454,51 @@ def main():
               state:=merchants.save_store_preparation_estimate('{merchant}',s,gen_random_uuid(),1,35);
               IF state->>'revision' IS DISTINCT FROM '2' THEN RAISE EXCEPTION 'Preparation edit failed'; END IF;
             END $$;""")
+            earning_demo = (ROOT / "infra/dev/demo/loyalty-earning.sql").read_text()
+            refunded_review = (ROOT / "backend/internal/modules/discovery/testdata/refunded_delivery_review_verify.sql").read_text()
+            # A newer approved wallet must receive the new transfer, and replay
+            # must preserve that original transfer even if the wallet changes.
+            wallet_fixture = """SET LOCAL session_replication_role=replica;
+              INSERT INTO finance.synthetic_wallet_bindings(provider,wallet_ref,role,person_id)
+                VALUES('synthetic-a','00000000-0000-4000-8000-00000000d0e2','customer',7101);
+              INSERT INTO finance.synthetic_wallet_versions(role,person_id,provider,version,wallet_ref,request_id)
+                VALUES('customer',7101,'synthetic-a',1,'00000000-0000-4000-8000-00000000d0e2',gen_random_uuid());
+              SET LOCAL session_replication_role=origin;"""
+            wallet_change = """SET LOCAL session_replication_role=replica;
+              INSERT INTO finance.synthetic_wallet_bindings(provider,wallet_ref,role,person_id)
+                VALUES('synthetic-a','00000000-0000-4000-8000-00000000d0e3','customer',7101);
+              INSERT INTO finance.synthetic_wallet_versions(role,person_id,provider,version,wallet_ref,request_id)
+                VALUES('customer',7101,'synthetic-a',2,'00000000-0000-4000-8000-00000000d0e3',gen_random_uuid());
+              SET LOCAL session_replication_role=origin;"""
+            sql("BEGIN;" + wallet_fixture + earning_demo + wallet_change + earning_demo + """DO $$ BEGIN
+              IF (SELECT count(*) FROM promotions.completed_loyalty_earnings e
+                JOIN commerce.orders o ON o.id=e.order_id
+                WHERE o.request_id='00000000-0000-4000-8000-00000000d0b0'
+                  AND e.outcome='earned' AND e.points>0) <> 1
+              THEN RAISE EXCEPTION 'Synthetic loyalty earning did not replay exactly once'; END IF;
+              IF NOT EXISTS(SELECT FROM finance.synthetic_topups WHERE provider='synthetic-a'
+                AND transfer_ref='00000000-0000-4000-8000-00000000d0b4'
+                AND wallet_ref='00000000-0000-4000-8000-00000000d0e2')
+              THEN RAISE EXCEPTION 'Synthetic loyalty top-up used a retired wallet'; END IF;
+            END $$;""" + refunded_review + "ROLLBACK;")
+            if sql("""SELECT count(*) FROM promotions.loyalty_program_revisions WHERE active
+              AND currency='YER' AND revision=1;""") != "2":
+                raise AssertionError("Synthetic loyalty programs missing")
+            sql(f"""DO $$ DECLARE s bigint; p jsonb; BEGIN
+              SELECT store_id INTO STRICT s FROM merchants.store_drafts WHERE original_name='مخبز التجربة';
+              p:=promotions.write_loyalty_program('{merchant}',gen_random_uuid(),'store',s,1,false,'YER',1,1000,ARRAY[s],'store');
+              IF p->>'revision' <> '2' THEN RAISE EXCEPTION 'Loyalty stop failed'; END IF;
+            END $$;""")
             intake = (ROOT / "infra/dev/demo/store-order-intake.sql").read_text().replace("@operator", str(operator))
             sql(intake)
             sql(delivery)
             sql(staff_policy)
             sql(market)
+            sql((ROOT / "infra/dev/demo/loyalty-programs.sql").read_text())
+            if sql("""SELECT NOT active AND revision=2 FROM promotions.loyalty_program_revisions
+              WHERE program_scope='store' AND store_id=(SELECT store_id FROM merchants.store_drafts
+                WHERE original_name='مخبز التجربة') ORDER BY revision DESC LIMIT 1;""") != "t":
+                raise AssertionError("Market replay overwrote loyalty program edits")
             sql(intake)
             if sql("""SELECT NOT accepting_orders FROM merchants.published_stores
               WHERE id=(SELECT store_id FROM merchants.store_drafts WHERE original_name='مخبز التجربة');""") != "t":
@@ -533,6 +587,7 @@ def main():
             END $$;""")
             sql(staff_policy)
             sql(market)
+            sql((ROOT / "infra/dev/demo/loyalty-programs.sql").read_text())
             if sql("""SELECT count(*) FROM merchants.store_business_members WHERE store_id=
               (SELECT store_id FROM merchants.store_drafts WHERE original_name='مخبز التجربة');""") != "0":
                 raise AssertionError("Replay restored an explicitly removed Store association")

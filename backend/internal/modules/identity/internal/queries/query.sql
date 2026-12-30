@@ -48,3 +48,54 @@ SELECT identity.staff_request(sqlc.arg(subject)::uuid,sqlc.arg(operation)::text,
 
 -- name: GetLinkedPersonID :one
 SELECT person_id FROM identity.identity_links WHERE provider_subject = sqlc.arg(provider_subject)::uuid;
+
+-- name: GrantSupportTemporaryAccess :one
+SELECT identity.grant_support_temporary_access(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(request_key)::uuid,
+    sqlc.arg(target_support_person)::bigint,
+    sqlc.arg(target_person)::bigint,
+    sqlc.arg(target_scope_kind)::text,
+    sqlc.arg(target_scope_id)::bigint,
+    sqlc.arg(ttl_seconds)::integer,
+    sqlc.arg(grant_reason)::text
+)::jsonb AS result;
+
+-- name: RevokeSupportTemporaryAccess :one
+SELECT identity.revoke_support_temporary_access(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(grant_id)::bigint,
+    sqlc.arg(expected_revision)::bigint,
+    sqlc.arg(request_key)::uuid,
+    sqlc.arg(revoke_reason)::text
+)::jsonb AS result;
+
+-- name: VerifySupportTemporaryAccess :one
+SELECT identity.verify_support_temporary_access(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(target_scope_kind)::text,
+    sqlc.arg(target_scope_id)::bigint
+)::jsonb AS result;
+
+-- name: ListSupportTemporaryAccess :one
+SELECT identity.list_support_temporary_access(sqlc.arg(subject)::uuid)::jsonb AS result;
+-- name: StoreSupportCases :one
+SELECT identity.store_support_cases(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint, sqlc.narg(before_request)::bigint, sqlc.narg(before_grant)::bigint)::jsonb AS result;
+
+-- name: GrantStoreSupport :one
+SELECT identity.grant_store_support_access(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_case)::bigint, sqlc.arg(support_person)::bigint, sqlc.arg(request_key)::uuid,
+ sqlc.arg(ttl_seconds)::integer, sqlc.arg(reason)::text)::jsonb AS result;
+
+-- name: RevokeStoreSupport :one
+SELECT identity.revoke_store_support_access(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
+ sqlc.arg(grant_id)::bigint, sqlc.arg(expected)::bigint, sqlc.arg(request_key)::uuid,
+ sqlc.arg(reason)::text)::jsonb AS result;
+
+-- name: ReadStoreSupport :one
+SELECT identity.read_store_support_access(sqlc.arg(subject)::uuid, sqlc.arg(target_case)::bigint)::jsonb AS result;
+-- name: RequestStoreSupport :one
+SELECT identity.request_store_support_access(sqlc.arg(subject)::uuid,sqlc.arg(target_case)::bigint);
+
+-- name: StoreSupportHistory :one
+SELECT identity.store_support_read_history(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(grant_id)::bigint,sqlc.narg(before_id)::bigint);

@@ -60,6 +60,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "check:unit": "node --experimental-transform-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/features/support/captain-safety-location.test.mjs",
     "build:web": "expo export --platform web --source-maps external --output-dir dist"
   }
 }

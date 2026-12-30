@@ -188,10 +188,105 @@ def main():
               INSERT INTO catalog.offer_creation_receipts(offer_id,variant_id,unit,price_minor,currency,stock_qty,available)
                SELECT n,990000,'unit',100,'USD',10,false FROM generate_series(990001,990002) n;
               COMMIT;""")
-            migrate(expected=len(versions)-291)
+            migrate(537, expected=537-291)
+            # A legacy active gift has no ledger evidence. The real migration
+            # must fail atomically before the database can advance to 538.
+            sql("""BEGIN; SET LOCAL session_replication_role=replica;
+              INSERT INTO identity.people(id) VALUES (990021),(990022);
+              INSERT INTO finance.gift_credits
+                (id,request_id,payer_person_id,recipient_person_id,recipient_verified,amount_minor,
+                 remaining_minor,currency,payer_debited,state) OVERRIDING SYSTEM VALUE
+                VALUES (990021,'00000000-0000-4000-8000-000000990021',990021,990022,true,100,100,'YER',true,'active');
+              INSERT INTO finance.gift_credit_events
+                (gift_credit_id,request_id,event_kind,actor_person_id,amount_minor,remaining_after_minor)
+                VALUES (990021,'00000000-0000-4000-8000-000000990021','issued_active',990021,100,100);
+              COMMIT;""")
+            rejected = subprocess.run([executor, str(MIGRATIONS), "up"], env=env, capture_output=True, text=True, timeout=110)
+            if rejected.returncode == 0 or "reconcile before upgrading" not in rejected.stderr:
+                raise RuntimeError("Legacy gift migration was not rejected: " + rejected.stderr)
+            if sql("SELECT to_regprocedure('finance.assert_gift_credit_ledger_continuity()') IS NULL;") != "t":
+                raise RuntimeError("Failed gift migration left its function behind")
+            sql("""BEGIN; SET LOCAL session_replication_role=replica;
+              DELETE FROM finance.gift_credit_events WHERE gift_credit_id=990021;
+              DELETE FROM finance.gift_credits WHERE id=990021;
+              DELETE FROM identity.people WHERE id IN (990021,990022); COMMIT;""")
+            migrate(539, expected=2)
+            sql("""BEGIN; SET LOCAL session_replication_role=replica;
+              INSERT INTO identity.people(id) VALUES (990023);
+              INSERT INTO identity.identity_links(provider_subject,person_id)
+                VALUES ('00000000-0000-4000-8000-000000990023',990023);
+              SELECT promotions.earn_loyalty_points(
+                '00000000-0000-4000-8000-000000990024','platform',NULL,990023,12,'platform',NULL);
+              COMMIT;""")
+            gift_checks = runpy.run_path(str(ROOT / "tools/verify-gift-recipient-races.py"))
+            def migrate_review_photos():
+                migrate(569, expected=569-539)
+                # Seed the former Store photo owner before moving its data and receipts.
+                fixture = (ROOT / "backend/internal/modules/discovery/testdata/store_review_photos_verify.sql").read_text()
+                seed = fixture.split("DO $$", 1)[0].replace(
+                    "INSERT INTO discovery.review_photo_subjects(store_review_id) VALUES(944006);\n", "")
+                sql(seed + """
+                  SELECT discovery.review_photo('00000000-0000-4000-8000-000000944001',944005,'customer','upload',
+                    '00000000-0000-4000-8000-000000944099',0,1,decode('ffd8ff000102030405060708090a0b0c','hex'),NULL);
+                  COMMIT;""")
+                migrate(expected=len(versions)-569)
+                replay = sql("""
+                  SELECT discovery.review_photo('00000000-0000-4000-8000-000000944001',944005,'customer','upload',
+                    '00000000-0000-4000-8000-000000944099',0,1,decode('ffd8ff000102030405060708090a0b0c','hex'),NULL)->>'revision';
+                """)
+                if replay != "1" or sql("""SELECT count(*) FROM discovery.review_photo_receipts r
+                    JOIN discovery.review_photo_subjects s ON s.id=r.subject_id
+                    WHERE s.store_review_id=944006 AND r.request_id='00000000-0000-4000-8000-000000944099';""") != "1":
+                    raise RuntimeError("Store photo migration lost the original receipt")
+                sql("""BEGIN; SET LOCAL session_replication_role=replica;
+                  DELETE FROM discovery.review_photo_receipts WHERE subject_id IN
+                    (SELECT id FROM discovery.review_photo_subjects WHERE store_review_id=944006);
+                  DELETE FROM discovery.review_photos WHERE subject_id IN
+                    (SELECT id FROM discovery.review_photo_subjects WHERE store_review_id=944006);
+                  DELETE FROM discovery.review_photo_subjects WHERE store_review_id=944006;
+                  DELETE FROM discovery.store_reviews WHERE id=944006;
+                  DELETE FROM discovery.store_ratings WHERE order_id=944005;
+                  DELETE FROM commerce.orders WHERE id=944005;
+                  DELETE FROM merchants.stores WHERE id=944004;
+                  DELETE FROM operators.operators WHERE person_id=944003;
+                  DELETE FROM identity.identity_links WHERE person_id IN (944001,944002,944003);
+                  DELETE FROM identity.people WHERE id IN (944001,944002,944003); COMMIT;""")
+                print("PASS Store review photo migration preserves authorized receipt replay")
+
+            gift_checks["verify_upgrade"](sql, migrate_review_photos)
+            if sql("""SELECT promotions.read_loyalty_account(
+                        '00000000-0000-4000-8000-000000990023','platform',NULL,NULL)->>'pointsBalance' = '12'
+                        AND EXISTS (SELECT FROM promotions.loyalty_entries
+                         WHERE request_id='00000000-0000-4000-8000-000000990024' AND points_delta=12);""") != "t":
+                raise RuntimeError("Loyalty activation failed to preserve balance and entry")
+            # The internal primitive remains race-safe; runtime access is separately denied.
+            redeem = """SELECT promotions.redeem_loyalty_points(
+                    '00000000-0000-4000-8000-000000990023','00000000-0000-4000-8000-000000990025',
+                    'platform',NULL,990023,3,'platform',NULL);"""
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                start = Barrier(2, timeout=10)
+
+                def redeem_once():
+                    start.wait()
+                    return json.loads(sql(redeem))
+
+                outcomes = [pool.submit(redeem_once) for _ in range(2)]
+                first, second = [outcome.result() for outcome in outcomes]
+            if (first["replayed"] == second["replayed"]
+                    or first["entry"] != second["entry"]
+                    or first["account"]["pointsBalance"] != 9
+                    or second["account"]["pointsBalance"] != 9):
+                raise RuntimeError("Concurrent loyalty retries did not return one durable redemption")
+            gift_checks["verify"](sql, "stores")
+            sql("CREATE DATABASE store_support_race TEMPLATE stores;")
+            try:
+                runpy.run_path(str(ROOT / "tools/verify-store-support-races.py"))["verify"](sql, "store_support_race")
+            finally:
+                sql("DROP DATABASE store_support_race;")
             runpy.run_path(str(ROOT / "tools/verify-order-cancellation-races.py"))["verify"](sql, "stores")
             runpy.run_path(str(ROOT / "tools/verify-order-item-removal-races.py"))["verify"](sql, "stores")
             runpy.run_path(str(ROOT / "tools/verify-preparation-note-races.py"))["verify"](sql, "stores")
+            runpy.run_path(str(ROOT / "tools/verify-order-gift-races.py"))["verify"](sql, "stores")
             runpy.run_path(str(ROOT / "tools/verify-delivery-threshold-races.py"))["verify"](sql, "stores")
             runpy.run_path(str(ROOT / "tools/verify-delivery-funding-races.py"))["verify"](sql, "stores")
             runpy.run_path(str(ROOT / "tools/verify-store-business-contact-races.py"))["verify"](sql, "stores")
@@ -446,6 +541,29 @@ def main():
             sql((ROOT / "backend/internal/modules/finance/testdata/order_item_removal_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/effective_item_refund_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/promotions/testdata/order_item_removal_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/delivery_reschedule_verify.sql").read_text(), "refund_check")
+            gift_fixture = (FINANCE_TESTS / "prepare_gift_recipient.sql").read_text() + "\n"
+            sql(gift_fixture + (FINANCE_TESTS / "gift_credits_verify.sql").read_text(), "refund_check")
+            sql(gift_fixture + (FINANCE_TESTS / "gift_credit_continuity_verify.sql").read_text(), "refund_check")
+            sql((FINANCE_TESTS / "gift_credit_page_verify.sql").read_text(), "refund_check")
+            sql((FINANCE_TESTS / "gift_invitation_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/promotions/testdata/loyalty_budget_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/promotions/testdata/loyalty_program_verify.sql").read_text(), "refund_check")
+            sql("CREATE DATABASE loyalty_earning_check TEMPLATE stores;")
+            try:
+                sql((ROOT / "backend/internal/modules/promotions/testdata/loyalty_earning_verify.sql").read_text(), "loyalty_earning_check")
+                runpy.run_path(str(ROOT / "tools/verify-loyalty-races.py"))["verify"](sql, container, "loyalty_earning_check")
+            finally:
+                sql("DROP DATABASE loyalty_earning_check;")
+            sql((ROOT / "backend/internal/modules/fulfillment/testdata/external_delivery_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/identity/testdata/support_temp_access_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/identity/testdata/store_support_access_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/identity/testdata/store_support_request_fencing_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/identity/testdata/store_support_read_history_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/integration_orders_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/developer/testdata/credential_rotation_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/developer/testdata/delivery_leases_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/developer/testdata/creation_requests_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/delivery_tracking_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/order_attention_verify.sql").read_text(), "refund_check")
             attention_fixture = (ROOT / "backend/internal/modules/notifications/testdata/order_attention_verify.sql").read_text()
@@ -458,6 +576,7 @@ def main():
             sql((ROOT / "backend/internal/modules/catalog/testdata/offer_complements_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/public_store_offers_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/discovery/testdata/shopping_lists_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/notifications/testdata/android_retry_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/notifications/testdata/offer_alerts_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/notifications/testdata/offer_price_alerts_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/notifications/testdata/store_offer_marketing_verify.sql").read_text(), "refund_check")
@@ -465,6 +584,8 @@ def main():
             sql((ROOT / "backend/internal/modules/commerce/testdata/store_policy_snapshot_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/manual_acceptance_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/order_store_identity_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/order_catalog_identity_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/order_gift_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/store_inquiries_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/store_conversations_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/store_inquiry_attachments_verify.sql").read_text(), "refund_check")
@@ -866,6 +987,21 @@ def main():
             sql((ROOT / "backend/internal/modules/inventory/testdata/confirmed_transfer_advice_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/inventory/testdata/shipment_discrepancies_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/promotions/testdata/campaign_budget_cap_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/public_discount_checkout_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/first_order_discount_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/promotions/testdata/synthetic_prize_wheel_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/promotions/testdata/synthetic_delivery_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/finance/testdata/synthetic_delivery_funding_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/finance/testdata/policy_ownership_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/promotions/testdata/customer_bound_coupon_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/promotions/testdata/quantity_offer_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/measured_public_discount_verify.sql").read_text(), "refund_check")
+            runpy.run_path(str(ROOT / "tools/verify-public-discount-races.py"))["verify"](sql, "refund_check")
+            runpy.run_path(str(ROOT / "tools/verify-first-order-races.py"))["verify"](sql, "refund_check")
+            runpy.run_path(str(ROOT / "tools/verify-prize-wheel-races.py"))["verify"](sql, "refund_check")
+            runpy.run_path(str(ROOT / "tools/verify-delivery-subscription-races.py"))["verify"](sql, "refund_check")
+            runpy.run_path(str(ROOT / "tools/verify-synthetic-delivery-funding-races.py"))["verify"](sql, "refund_check")
+            runpy.run_path(str(ROOT / "tools/verify-bound-coupon-races.py"))["verify"](sql, "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/accounting_periods_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/demand_heatmap_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/peak_multi_assignment_verify.sql").read_text(), "refund_check")
@@ -874,6 +1010,12 @@ def main():
             sql((ROOT / "backend/internal/modules/finance/testdata/cod_discrepancy_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/discovery/testdata/store_review_revisions_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/discovery/testdata/store_rating_edit_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/discovery/testdata/product_ratings_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/discovery/testdata/store_review_photos_verify.sql").read_text(), "refund_check")
+            runpy.run_path(str(ROOT / "tools/verify-product-rating-races.py"))["verify"](sql, "refund_check")
+            runpy.run_path(str(ROOT / "tools/verify-delivery-rating-races.py"))["verify"](sql, "refund_check")
+            runpy.run_path(str(ROOT / "tools/verify-review-photo-races.py"))["verify"](sql, "refund_check")
+            runpy.run_path(str(ROOT / "tools/verify-product-photo-races.py"))["verify"](sql, "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/draft_orders_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/subscription_entitlements_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/store_subscription_billing_verify.sql").read_text(), "refund_check")
@@ -897,7 +1039,12 @@ def main():
             ride_count = sql("SELECT count(*) FROM mobility.rides WHERE customer_person_id = 916002 AND request_id = '00000000-0000-4000-8000-000000916004';", "refund_check")
             if ride_results[0] != ride_results[1] or ride_count != "1":
                 raise RuntimeError("Concurrent ride submission did not resolve to one ride")
+            sql((ROOT / "backend/internal/modules/mobility/testdata/passenger_tracking_verify.sql").read_text(), "refund_check")
+            runpy.run_path(str(ROOT / "tools/verify-passenger-tracking-races.py"))["verify"](sql, "refund_check")
             sql((ROOT / "backend/internal/modules/support/testdata/passenger_ride_case_verify.sql").read_text(), "refund_check")
+            runpy.run_path(str(ROOT / "tools/verify-passenger-ride-case-races.py"))["verify"](sql, "refund_check")
+            sql((ROOT / "backend/internal/modules/support/testdata/captain_ride_safety_verify.sql").read_text(), "refund_check")
+            runpy.run_path(str(ROOT / "tools/verify-captain-ride-safety-races.py"))["verify"](sql, "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_shift_assignment_verify.sql").read_text(), "refund_check")
 
             # Competing retries must produce one balanced tip, including across connections.
@@ -2103,6 +2250,8 @@ def main():
             sql((ROOT / "backend/internal/modules/support/testdata/responsibility_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/support/testdata/captain_appeals_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/support/testdata/recorded_ride_rating_appeal_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/support/testdata/recorded_delivery_rating_appeal_verify.sql").read_text(), "refund_check")
+            runpy.run_path(str(ROOT / "tools/verify-delivery-appeal-races.py"))["verify"](sql, "refund_check")
             sql((ROOT / "backend/internal/modules/mobility/testdata/ride_offers_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/catalog/testdata/smart_collections_verify.sql").read_text(), "refund_check")
 

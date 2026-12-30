@@ -4,9 +4,11 @@ import {isTimestamp,record,storeId,validCurrencyCode} from '../../validation/pri
 import type {ClientContext} from '../../client-context';
 import type {Session} from '../identity/contracts';
 import type {Ride} from './contracts';
+import {parseRideFareEstimate} from './fare-estimate';
 
 export type RideFareOffer=components['schemas']['RideFareOffer'];
 export type RideFareOffers=components['schemas']['RideFareOffers'];
+export type CustomerRideOffersWithBasis=components['schemas']['CustomerRideOffersWithBasis'];
 const invalid=():never=>{throw new ServiceError(503)};
 export function parseRideFareOffer(v:unknown,rideId:number):RideFareOffer{
  if(!record(v)||Array.isArray(v)||Object.keys(v).length!==8||!storeId(v.id)||v.rideId!==rideId||
@@ -21,8 +23,29 @@ function parseOffers(v:unknown,id:number):RideFareOffers{
  if(new Set(offers.map(o=>o.id)).size!==offers.length||new Set(offers.map(o=>o.captainId)).size!==offers.length)return invalid();
  return {...v,offers} as RideFareOffers;
 }
+function parseOffersWithBasis(v:unknown,id:number):CustomerRideOffersWithBasis{
+ if(!record(v)||Array.isArray(v)||Object.keys(v).length!==3||!Array.isArray(v.offers))return invalid();
+ const entries=v.offers.map(entry=>{
+  if(!record(entry)||Array.isArray(entry)||Object.keys(entry).some(k=>!['offer','estimate','minimumFareMinor'].includes(k))||
+   (entry.estimate!==undefined&&entry.minimumFareMinor!==undefined))return invalid();
+  const offer=parseRideFareOffer(entry.offer,id);
+  const estimate=entry.estimate===undefined?undefined:parseRideFareEstimate(entry.estimate);
+  const minimum=entry.minimumFareMinor;
+  if(offer.ceilingMinor%2!==0||(estimate&&(estimate.currency!==offer.currency||estimate.estimatedTotalMinor!==offer.ceilingMinor/2))||
+   (minimum!==undefined&&(!storeId(minimum)||minimum!==offer.ceilingMinor/2)))return invalid();
+  return {offer,...(estimate?{estimate}:{}),...(minimum!==undefined?{minimumFareMinor:minimum as number}:{})};
+ });
+ parseOffers({...v,offers:entries.map(e=>e.offer)},id);
+ return {...v,offers:entries} as CustomerRideOffersWithBasis;
+}
 export function rideOfferOperations({api,headers,writeHeaders,bounded}:ClientContext,parseRide:(v:unknown)=>Ride){
  return {
+  customerRideOffersWithBasis:(s:Session,id:number)=>bounded(async signal=>{
+   if(!storeId(id))throw new ServiceError(400);
+   const r=await api.GET('/mobility/ride-offers/{id}/basis',{signal,cache:'no-store',headers:headers(s),params:{path:{id}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseOffersWithBasis(r.data,id);
+  }),
   customerRideOffers:(s:Session,id:number)=>bounded(async signal=>{
    if(!storeId(id))throw new ServiceError(400);
    const r=await api.GET('/mobility/ride-offers/{id}',{signal,headers:headers(s),params:{path:{id}}});

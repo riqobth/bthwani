@@ -6,6 +6,7 @@ SELECT order_id, store_id, stage, revision, coalesce(handoff_code, '')::text AS 
        coalesce(pickup_store_name, '')::text AS pickup_store_name,
        coalesce(pickup_city, '')::text AS pickup_city,
        coalesce(pickup_address, '')::text AS pickup_address,
+       delivery_window_start, delivery_window_end,
        coalesce(custody_return_available,false)::boolean AS custody_return_available,
        targeted, vehicle_binding::jsonb AS vehicle_binding, assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN delivery_latitude IS NOT NULL AND delivery_longitude IS NOT NULL
          THEN jsonb_build_object('latitude',delivery_latitude,'longitude',delivery_longitude) END::jsonb AS delivery_pin, finance.captain_order_cash_due($1,order_id)::jsonb AS cash_due
@@ -227,4 +228,46 @@ SELECT fulfillment.expand_dispatch_radius(
     sqlc.arg(base_radius_meters)::integer,
     sqlc.arg(step_meters)::integer,
     sqlc.arg(max_radius_meters)::integer
+)::jsonb AS result;
+
+-- name: QuoteExternalDelivery :one
+SELECT fulfillment.quote_external_delivery(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(request_id)::uuid,
+    sqlc.arg(store_id)::bigint,
+    sqlc.arg(pickup_store_name)::text,
+    sqlc.arg(pickup_city)::text,
+    sqlc.arg(pickup_address)::text,
+    sqlc.arg(recipient_name)::text,
+    sqlc.arg(recipient_phone)::text,
+    sqlc.arg(dropoff_address)::text,
+    sqlc.narg(dropoff_lat)::double precision,
+    sqlc.narg(dropoff_lng)::double precision,
+    sqlc.arg(distance_meters)::integer,
+    sqlc.arg(currency)::text
+)::jsonb AS result;
+
+-- name: ConfirmExternalDelivery :one
+SELECT fulfillment.confirm_external_delivery(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(id)::bigint,
+    sqlc.arg(store_id)::bigint,
+    sqlc.arg(expected_revision)::bigint,
+    sqlc.arg(consent_confirmed)::boolean
+)::jsonb AS result;
+
+-- name: CancelExternalDelivery :one
+SELECT fulfillment.cancel_external_delivery(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(id)::bigint,
+    sqlc.arg(store_id)::bigint,
+    sqlc.arg(expected_revision)::bigint,
+    sqlc.narg(reason)::text
+)::jsonb AS result;
+
+-- name: ReadExternalDelivery :one
+SELECT fulfillment.read_external_delivery(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(id)::bigint,
+    sqlc.arg(store_id)::bigint
 )::jsonb AS result;

@@ -19,7 +19,8 @@ export function validInspectedWalletRefundInput(v:unknown):v is InspectedWalletR
  return object(v)&&Object.keys(v).length===3&&uuid(v.requestId)&&version(v.version)&&v.reason==='full_return_verified';
 }
 export function parseInspectedWalletRefund(v:unknown,orderId:number,itemId:number):InspectedWalletRefund{
- if(!object(v)||(v.status!=='eligible'&&v.status!=='recorded')||Object.keys(v).length!==(v.status==='eligible'?12:16)||
+ if(!object(v)||(v.status!=='eligible'&&v.status!=='recorded')||Object.keys(v).length!==(v.status==='eligible'?12:16)+(v.fundingReversalMinor!==undefined?1:0)||
+  (v.fundingReversalMinor!==undefined&&!nonnegativeMinor(v.fundingReversalMinor))||
   v.orderId!==orderId||v.itemId!==itemId||!storeId(v.orderId)||!storeId(v.itemId)||!validCurrencyCode(v.currency)||
   !storeId(v.amountMinor)||v.walletMinor!==v.amountMinor||v.cashMinor!==0||
   !nonnegativeMinor(v.merchantMinor)||!nonnegativeMinor(v.platformMinor)||v.merchantMinor+v.platformMinor!==v.amountMinor||

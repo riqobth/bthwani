@@ -62,6 +62,12 @@ func GenerateCredential(scopes []string) (token string, cred Credential, err err
 		}
 	}
 
+	token, cred, err = generateCredentialSecret()
+	cred.Scopes = clean
+	return token, cred, err
+}
+
+func generateCredentialSecret() (token string, cred Credential, err error) {
 	raw := make([]byte, SecretBytes)
 	if _, err := rand.Read(raw); err != nil {
 		return "", Credential{}, err
@@ -72,7 +78,6 @@ func GenerateCredential(scopes []string) (token string, cred Credential, err err
 	return token, Credential{
 		KeyPrefix:  prefix,
 		SecretHash: HashSecret(token),
-		Scopes:     clean,
 	}, nil
 }
 

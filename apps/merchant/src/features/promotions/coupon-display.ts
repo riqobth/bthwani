@@ -1,9 +1,9 @@
 import {formatMoney,type StoreCoupon} from '@bthwani/api-client';
 
 export function discountLabel(coupon:StoreCoupon){
- if(coupon.discountType==='percent_bps'){
+ if(coupon.discountType!=='fixed_minor'){
   const pct=coupon.discountValue/100;
-  return `${pct.toFixed(coupon.discountValue%100===0?0:2)}%`;
+  return `${pct.toFixed(coupon.discountValue%100===0?0:2)}%`+(coupon.quantityOffer?' للمكافأة':'');
  }
  return formatMoney(coupon.discountValue,coupon.currency??'YER');
 }
