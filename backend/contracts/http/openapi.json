@@ -5,6 +5,146 @@
     "version": "0.2.0"
   },
   "paths": {
+      "/promotions/loyalty/my-accounts": {
+        "get": {
+          "operationId": "ReadMyLoyaltyAccounts",
+          "parameters": [
+            {
+              "name": "beforeId",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Current Customer loyalty balances",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/LoyaltyAccountPage"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid cursor",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Service unavailable",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/promotions/loyalty/reviews": {
+        "get": {
+          "operationId": "ReadLoyaltyReviewPage",
+          "parameters": [
+            {
+              "name": "beforeOrderId",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Unresolved loyalty reviews",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/LoyaltyReviewPage"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid cursor",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Service unavailable",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/operator/support/cases/{id}/store-access/request": {
         "post": {
           "operationId": "RequestStoreSupportAccess",
@@ -82791,277 +82931,6 @@
         }
       }
     },
-    "/promotions/loyalty/earn": {
-      "post": {
-        "operationId": "EarnLoyaltyPoints",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EarnLoyaltyPointsInput"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Idempotent replay of earned points",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LoyaltyMutationResult"
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "Loyalty points earned",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LoyaltyMutationResult"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/promotions/loyalty/redeem": {
-      "post": {
-        "operationId": "RedeemLoyaltyPoints",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RedeemLoyaltyPointsInput"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Loyalty points redeemed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LoyaltyMutationResult"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/promotions/loyalty/reverse": {
-      "post": {
-        "operationId": "ReverseLoyaltyPoints",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReverseLoyaltyPointsInput"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Loyalty points reversed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LoyaltyMutationResult"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/promotions/campaigns/budget/reserve": {
       "post": {
         "operationId": "ReserveCampaignBudget",
@@ -83975,6 +83844,136 @@
   },
   "components": {
     "schemas": {
+        "LoyaltyAccountPage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "accounts",
+            "nextBeforeId"
+          ],
+          "properties": {
+            "accounts": {
+              "type": "array",
+              "maxItems": 100,
+              "items": {
+                "$ref": "#/components/schemas/LoyaltyAccount"
+              }
+            },
+            "nextBeforeId": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "nullable": true
+            }
+          }
+        },
+        "LoyaltyReview": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "orderId",
+            "storeId",
+            "currency",
+            "goodsSubtotalMinor",
+            "discountMinor",
+            "candidateRevisionIds",
+            "reasons",
+            "shortfallPoints",
+            "reviewCount"
+          ],
+          "properties": {
+            "orderId": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "storeId": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "currency": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$"
+            },
+            "goodsSubtotalMinor": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "discountMinor": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "candidateRevisionIds": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "maxItems": 2
+            },
+            "reasons": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "overlap_review",
+                  "currency_review",
+                  "range_review",
+                  "shortfall_review",
+                  "evidence_review"
+                ]
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "shortfallPoints": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "reviewCount": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        "LoyaltyReviewPage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "items",
+            "nextBeforeOrderId"
+          ],
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/LoyaltyReview"
+              },
+              "maxItems": 100
+            },
+            "nextBeforeOrderId": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "nullable": true
+            }
+          }
+        },
         "StoreSupportHistory": {
           "type": "object",
           "additionalProperties": false,
@@ -117374,233 +117373,6 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
-          }
-        }
-      },
-      "LoyaltyEntry": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "id",
-          "requestId",
-          "accountId",
-          "entryKind",
-          "pointsDelta",
-          "fundingParty",
-          "orderId",
-          "createdAt"
-        ],
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "requestId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "accountId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "entryKind": {
-            "type": "string",
-            "enum": [
-              "earn",
-              "redeem",
-              "reverse"
-            ]
-          },
-          "pointsDelta": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "fundingParty": {
-            "$ref": "#/components/schemas/FundingParty"
-          },
-          "orderId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991,
-            "nullable": true
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "LoyaltyMutationResult": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "account",
-          "entry",
-          "replayed"
-        ],
-        "properties": {
-          "account": {
-            "$ref": "#/components/schemas/LoyaltyAccount"
-          },
-          "entry": {
-            "$ref": "#/components/schemas/LoyaltyEntry"
-          },
-          "replayed": {
-            "type": "boolean"
-          }
-        }
-      },
-      "EarnLoyaltyPointsInput": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "requestId",
-          "programScope",
-          "personId",
-          "points",
-          "fundingParty"
-        ],
-        "properties": {
-          "requestId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "programScope": {
-            "$ref": "#/components/schemas/LoyaltyProgramScope"
-          },
-          "storeId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991,
-            "nullable": true
-          },
-          "personId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "points": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "fundingParty": {
-            "$ref": "#/components/schemas/FundingParty"
-          },
-          "orderId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991,
-            "nullable": true
-          }
-        }
-      },
-      "RedeemLoyaltyPointsInput": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "requestId",
-          "programScope",
-          "personId",
-          "points",
-          "fundingParty"
-        ],
-        "properties": {
-          "requestId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "programScope": {
-            "$ref": "#/components/schemas/LoyaltyProgramScope"
-          },
-          "storeId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991,
-            "nullable": true
-          },
-          "personId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "points": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "fundingParty": {
-            "$ref": "#/components/schemas/FundingParty"
-          },
-          "orderId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991,
-            "nullable": true
-          }
-        }
-      },
-      "ReverseLoyaltyPointsInput": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "requestId",
-          "programScope",
-          "personId",
-          "pointsDelta",
-          "fundingParty"
-        ],
-        "properties": {
-          "requestId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "programScope": {
-            "$ref": "#/components/schemas/LoyaltyProgramScope"
-          },
-          "storeId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991,
-            "nullable": true
-          },
-          "personId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "pointsDelta": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "fundingParty": {
-            "$ref": "#/components/schemas/FundingParty"
-          },
-          "orderId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991,
-            "nullable": true
           }
         }
       },

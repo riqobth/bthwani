@@ -28,10 +28,11 @@ import {orderDeliveryRescheduleOperations} from "./domains/commerce/order-delive
 export type {OrderDeliveryReschedule,ProposeOrderDeliveryRescheduleInput,CoordinateOrderDeliveryRescheduleInput,DecideOrderDeliveryRescheduleInput} from "./domains/commerce/order-delivery-reschedule";
 import {giftCreditOperations} from "./domains/finance/gift-credits";
 export type {GiftCredit,GiftCreditEvent,GiftCreditState,IssueGiftCreditInput,VerifyGiftCreditRecipientInput,RedeemGiftCreditInput,CancelGiftCreditInput} from "./domains/finance/gift-credits";
+import {loyaltyReviewOperations} from "./domains/promotions/loyalty-reviews";
 import {loyaltyProgramOperations} from "./domains/promotions/loyalty-program";
 export type {LoyaltyProgram,LoyaltyProgramUpdate} from "./domains/promotions/loyalty-program";
 import {loyaltyOperations} from "./domains/promotions/loyalty";
-export type {LoyaltyProgramScope,FundingParty,LoyaltyAccount,LoyaltyEntry,LoyaltyMutationResult,CampaignBudgetPool,CampaignBudgetReservation,CampaignBudgetResult,EarnLoyaltyPointsInput,RedeemLoyaltyPointsInput,ReverseLoyaltyPointsInput,ReserveCampaignBudgetInput,ReleaseCampaignBudgetInput} from "./domains/promotions/loyalty";
+export type {LoyaltyProgramScope,FundingParty,LoyaltyAccount,LoyaltyAccountPage,CampaignBudgetPool,CampaignBudgetReservation,CampaignBudgetResult,ReserveCampaignBudgetInput,ReleaseCampaignBudgetInput} from "./domains/promotions/loyalty";
 import {externalDeliveryOperations} from "./domains/fulfillment/external-delivery";
 export type {ExternalDelivery,QuoteExternalDeliveryInput,ConfirmExternalDeliveryInput,CancelExternalDeliveryInput} from "./domains/fulfillment/external-delivery";
 import {storeSupportHistoryOperations} from './domains/identity/store-support-history';
@@ -261,6 +262,7 @@ export function productClient(
     ...giftCreditOperations(context),
     ...loyaltyOperations(context),
     ...loyaltyProgramOperations(context),
+    ...loyaltyReviewOperations(context),
     ...externalDeliveryOperations(context),
     ...supportTempAccessOperations(context),
     ...storeSupportOperations(context),
@@ -500,3 +502,5 @@ export type {OfferComparison} from './domains/discovery/offer-comparison';
 
 export {emptyProductContent,validProductContent,type ProductContent} from './domains/catalog/product-content';
 export type {CodDiscrepancyReview} from './domains/finance/cod-discrepancies';
+
+export type {LoyaltyReview, LoyaltyReviewPage} from "./domains/promotions/loyalty-reviews";

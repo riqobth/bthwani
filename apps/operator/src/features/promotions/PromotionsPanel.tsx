@@ -12,6 +12,7 @@ import { OperatorIcon } from "../../ui/OperatorIcon";
 import { useOperatorScopedAccess } from "../session/useOperatorScopedAccess";
 import { PlatformLoyaltyProgram } from "./PlatformLoyaltyProgram";
 import { LoyaltyBudgetPanel } from "./LoyaltyBudgetPanel";
+import { LoyaltyReviewsPanel } from "./LoyaltyReviewsPanel";
 
 type Props = {
   client: ReturnType<typeof productClient>;
@@ -163,6 +164,7 @@ export function PromotionsPanel({
       </Space>
     </Card>
     <PlatformLoyaltyProgram client={client} session={session} />
+    <LoyaltyReviewsPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} />
     <LoyaltyBudgetPanel
       client={client}
       session={session}

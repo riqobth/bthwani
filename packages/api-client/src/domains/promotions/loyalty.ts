@@ -16,14 +16,10 @@ type Schemas = components['schemas'];
 export type LoyaltyProgramScope = Schemas['LoyaltyProgramScope'];
 export type FundingParty = Schemas['FundingParty'];
 export type LoyaltyAccount = Schemas['LoyaltyAccount'];
-export type LoyaltyEntry = Schemas['LoyaltyEntry'];
-export type LoyaltyMutationResult = Schemas['LoyaltyMutationResult'];
+export type LoyaltyAccountPage = Schemas['LoyaltyAccountPage'];
 export type CampaignBudgetPool = Schemas['CampaignBudgetPool'];
 export type CampaignBudgetReservation = Schemas['CampaignBudgetReservation'];
 export type CampaignBudgetResult = Schemas['CampaignBudgetResult'];
-export type EarnLoyaltyPointsInput = Schemas['EarnLoyaltyPointsInput'];
-export type RedeemLoyaltyPointsInput = Schemas['RedeemLoyaltyPointsInput'];
-export type ReverseLoyaltyPointsInput = Schemas['ReverseLoyaltyPointsInput'];
 export type ReserveCampaignBudgetInput = Schemas['CampaignBudgetMutationInput'];
 export type ReleaseCampaignBudgetInput = Schemas['CampaignBudgetMutationInput'];
 
@@ -32,8 +28,6 @@ const invalid = (): never => {
 };
 
 const uuid = (v: unknown): v is string => isNonNilUuid(v) && v === v.toLowerCase();
-const signedNonZeroInt = (v: unknown): v is number =>
-  typeof v === 'number' && Number.isSafeInteger(v) && v !== 0;
 
 function validScope(scope: unknown, targetStoreId: unknown): scope is LoyaltyProgramScope {
   if (scope === 'platform') return targetStoreId === undefined || targetStoreId === null;
@@ -55,10 +49,6 @@ function validCampaignKey(v: unknown): v is string {
   );
 }
 
-function validOptionalId(v: unknown): v is number | null | undefined {
-  return v === undefined || v === null || storeId(v);
-}
-
 function parseAccount(v: unknown): LoyaltyAccount {
   if (
     !record(v) ||
@@ -77,38 +67,21 @@ function parseAccount(v: unknown): LoyaltyAccount {
   return v as LoyaltyAccount;
 }
 
-function parseEntry(v: unknown): LoyaltyEntry {
-  if (
-    !record(v) ||
-    Object.keys(v).length !== 8 ||
-    !storeId(v.id) ||
-    !uuid(v.requestId) ||
-    !storeId(v.accountId) ||
-    !['earn', 'redeem', 'reverse'].includes(String(v.entryKind)) ||
-    !signedNonZeroInt(v.pointsDelta) ||
-    (v.entryKind === 'earn' && v.pointsDelta <= 0) ||
-    (v.entryKind === 'redeem' && v.pointsDelta >= 0) ||
-    !validFundingParty(v.fundingParty) ||
-    !(v.orderId === null || storeId(v.orderId)) ||
-    !isTimestamp(v.createdAt)
-  ) {
-    return invalid();
+function parseAccountPage(v: unknown, beforeId?: number): LoyaltyAccountPage {
+  if (!record(v) || Object.keys(v).length !== 2 || !Array.isArray(v.accounts) ||
+      v.accounts.length > 100 || (v.nextBeforeId !== null && !storeId(v.nextBeforeId))) return invalid();
+  const accounts = v.accounts.map(parseAccount);
+  const scopes = new Set<string>();
+  let previous = beforeId;
+  const person = accounts[0]?.personId;
+  for (const account of accounts) {
+    const scope = `${account.programScope}:${account.storeId ?? 0}`;
+    if (account.personId !== person || (previous !== undefined && account.id >= previous) || scopes.has(scope)) return invalid();
+    previous = account.id;
+    scopes.add(scope);
   }
-  return v as LoyaltyEntry;
-}
-
-function parseMutationResult(v: unknown): LoyaltyMutationResult {
-  if (
-    !record(v) ||
-    Object.keys(v).length !== 3 ||
-    typeof v.replayed !== 'boolean'
-  ) {
-    return invalid();
-  }
-  const account = parseAccount(v.account);
-  const entry = parseEntry(v.entry);
-  if (entry.accountId !== account.id) return invalid();
-  return { account, entry, replayed: v.replayed };
+  if (v.nextBeforeId !== null && (accounts.length !== 100 || v.nextBeforeId !== previous)) return invalid();
+  return { accounts, nextBeforeId: v.nextBeforeId as number | null };
 }
 
 function parsePool(v: unknown): CampaignBudgetPool {
@@ -167,19 +140,6 @@ function parseBudgetResult(v: unknown): CampaignBudgetResult {
   return { pool, reservation, replayed: v.replayed };
 }
 
-function checkLoyaltyBase(b: unknown): asserts b is Record<string, unknown> {
-  if (
-    !record(b) ||
-    !uuid(b.requestId) ||
-    !validScope(b.programScope, b.storeId) ||
-    !storeId(b.personId) ||
-    !validFundingParty(b.fundingParty) ||
-    !validOptionalId(b.orderId)
-  ) {
-    throw new ServiceError(400);
-  }
-}
-
 function checkBudgetInput(b: unknown): asserts b is ReserveCampaignBudgetInput {
   if (
     !record(b) ||
@@ -210,32 +170,6 @@ function verifyAccountMatchesQuery(
   }
 }
 
-function verifyMutationMatches(
-  res: LoyaltyMutationResult,
-  b: {
-    requestId: string;
-    programScope: LoyaltyProgramScope;
-    storeId?: number | null;
-    personId: number;
-    fundingParty: FundingParty;
-    orderId?: number | null;
-  },
-  expectedKind: LoyaltyEntry['entryKind'],
-  expectedDelta: number,
-) {
-  verifyAccountMatchesQuery(res.account, b.programScope, b.personId, b.storeId);
-  const expectedOrderId = b.orderId ?? null;
-  if (
-    res.entry.requestId !== b.requestId ||
-    res.entry.entryKind !== expectedKind ||
-    res.entry.pointsDelta !== expectedDelta ||
-    res.entry.fundingParty !== b.fundingParty ||
-    res.entry.orderId !== expectedOrderId
-  ) {
-    return invalid();
-  }
-}
-
 function verifyBudgetMatches(
   res: CampaignBudgetResult,
   b: ReserveCampaignBudgetInput,
@@ -255,6 +189,18 @@ function verifyBudgetMatches(
 
 export function loyaltyOperations({ api, writeHeaders, bounded }: ClientContext) {
   return {
+    readMyLoyaltyAccounts: (s: Session, beforeId?: number) =>
+      bounded(async (signal) => {
+        if (beforeId !== undefined && !storeId(beforeId)) throw new ServiceError(400);
+        const r = await api.GET('/promotions/loyalty/my-accounts', {
+          signal,
+          headers: writeHeaders(s),
+          params: { query: { beforeId } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseAccountPage(r.data, beforeId);
+      }),
+
     readOperatorLoyaltyAccount: (
       s: Session,
       query: { programScope: LoyaltyProgramScope; personId: number; storeId?: number },
@@ -300,51 +246,6 @@ export function loyaltyOperations({ api, writeHeaders, bounded }: ClientContext)
         const account = parseAccount(r.data);
         verifyAccountMatchesQuery(account, query.programScope, query.personId, query.storeId);
         return account;
-      }),
-
-    earnLoyaltyPoints: (s: Session, b: EarnLoyaltyPointsInput) =>
-      bounded(async (signal) => {
-        checkLoyaltyBase(b);
-        if (!storeId(b.points)) throw new ServiceError(400);
-        const r = await api.POST('/promotions/loyalty/earn', {
-          signal,
-          headers: writeHeaders(s),
-          body: b,
-        });
-        if (!r.response.ok) throw new ServiceError(r.response.status);
-        const result = parseMutationResult(r.data);
-        verifyMutationMatches(result, b, 'earn', b.points);
-        return result;
-      }),
-
-    redeemLoyaltyPoints: (s: Session, b: RedeemLoyaltyPointsInput) =>
-      bounded(async (signal) => {
-        checkLoyaltyBase(b);
-        if (!storeId(b.points)) throw new ServiceError(400);
-        const r = await api.POST('/promotions/loyalty/redeem', {
-          signal,
-          headers: writeHeaders(s),
-          body: b,
-        });
-        if (!r.response.ok) throw new ServiceError(r.response.status);
-        const result = parseMutationResult(r.data);
-        verifyMutationMatches(result, b, 'redeem', -b.points);
-        return result;
-      }),
-
-    reverseLoyaltyPoints: (s: Session, b: ReverseLoyaltyPointsInput) =>
-      bounded(async (signal) => {
-        checkLoyaltyBase(b);
-        if (!signedNonZeroInt(b.pointsDelta)) throw new ServiceError(400);
-        const r = await api.POST('/promotions/loyalty/reverse', {
-          signal,
-          headers: writeHeaders(s),
-          body: b,
-        });
-        if (!r.response.ok) throw new ServiceError(r.response.status);
-        const result = parseMutationResult(r.data);
-        verifyMutationMatches(result, b, 'reverse', b.pointsDelta);
-        return result;
       }),
 
     reserveCampaignBudget: (s: Session, b: ReserveCampaignBudgetInput) =>

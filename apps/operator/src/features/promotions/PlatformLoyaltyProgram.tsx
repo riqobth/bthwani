@@ -69,7 +69,7 @@ export function PlatformLoyaltyProgram({client,session}: Props) {
   }
   return <Card title="قواعد ولاء المنصة">
     <Space direction="vertical" size="middle" style={{width:'100%'}}>
-      <Typography.Text>تموّل المنصة قواعدها. احتساب نقاط الطلبات غير متصل بعد.</Typography.Text>
+      <Typography.Text>تموّل المنصة نقاط المنتجات المؤهلة بعد الخصم عند اكتمال الطلب وتسويته.</Typography.Text>
       {pending && !busy && <Button onClick={()=>void submit(pending)}>إعادة محاولة الحفظ نفسه</Button>}
       {message && <Alert type="info" title={message}/>}
       {program === undefined && message && <Button onClick={()=>setReload(n=>n+1)}>إعادة تحميل البرنامج</Button>}

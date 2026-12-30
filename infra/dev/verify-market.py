@@ -454,6 +454,33 @@ def main():
               state:=merchants.save_store_preparation_estimate('{merchant}',s,gen_random_uuid(),1,35);
               IF state->>'revision' IS DISTINCT FROM '2' THEN RAISE EXCEPTION 'Preparation edit failed'; END IF;
             END $$;""")
+            earning_demo = (ROOT / "infra/dev/demo/loyalty-earning.sql").read_text()
+            refunded_review = (ROOT / "backend/internal/modules/discovery/testdata/refunded_delivery_review_verify.sql").read_text()
+            # A newer approved wallet must receive the new transfer, and replay
+            # must preserve that original transfer even if the wallet changes.
+            wallet_fixture = """SET LOCAL session_replication_role=replica;
+              INSERT INTO finance.synthetic_wallet_bindings(provider,wallet_ref,role,person_id)
+                VALUES('synthetic-a','00000000-0000-4000-8000-00000000d0e2','customer',7101);
+              INSERT INTO finance.synthetic_wallet_versions(role,person_id,provider,version,wallet_ref,request_id)
+                VALUES('customer',7101,'synthetic-a',1,'00000000-0000-4000-8000-00000000d0e2',gen_random_uuid());
+              SET LOCAL session_replication_role=origin;"""
+            wallet_change = """SET LOCAL session_replication_role=replica;
+              INSERT INTO finance.synthetic_wallet_bindings(provider,wallet_ref,role,person_id)
+                VALUES('synthetic-a','00000000-0000-4000-8000-00000000d0e3','customer',7101);
+              INSERT INTO finance.synthetic_wallet_versions(role,person_id,provider,version,wallet_ref,request_id)
+                VALUES('customer',7101,'synthetic-a',2,'00000000-0000-4000-8000-00000000d0e3',gen_random_uuid());
+              SET LOCAL session_replication_role=origin;"""
+            sql("BEGIN;" + wallet_fixture + earning_demo + wallet_change + earning_demo + """DO $$ BEGIN
+              IF (SELECT count(*) FROM promotions.completed_loyalty_earnings e
+                JOIN commerce.orders o ON o.id=e.order_id
+                WHERE o.request_id='00000000-0000-4000-8000-00000000d0b0'
+                  AND e.outcome='earned' AND e.points>0) <> 1
+              THEN RAISE EXCEPTION 'Synthetic loyalty earning did not replay exactly once'; END IF;
+              IF NOT EXISTS(SELECT FROM finance.synthetic_topups WHERE provider='synthetic-a'
+                AND transfer_ref='00000000-0000-4000-8000-00000000d0b4'
+                AND wallet_ref='00000000-0000-4000-8000-00000000d0e2')
+              THEN RAISE EXCEPTION 'Synthetic loyalty top-up used a retired wallet'; END IF;
+            END $$;""" + refunded_review + "ROLLBACK;")
             if sql("""SELECT count(*) FROM promotions.loyalty_program_revisions WHERE active
               AND currency='YER' AND revision=1;""") != "2":
                 raise AssertionError("Synthetic loyalty programs missing")

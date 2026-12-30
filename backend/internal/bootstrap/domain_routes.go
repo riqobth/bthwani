@@ -36,18 +36,6 @@ func (a api) ReadLoyaltyAccount(w http.ResponseWriter, r *http.Request, _ httpap
 	a.Promotions.LoyaltyHandler().GetLoyaltyAccount(w, r)
 }
 
-func (a api) EarnLoyaltyPoints(w http.ResponseWriter, r *http.Request) {
-	a.Promotions.LoyaltyHandler().EarnLoyaltyPoints(w, r)
-}
-
-func (a api) RedeemLoyaltyPoints(w http.ResponseWriter, r *http.Request) {
-	a.Promotions.LoyaltyHandler().RedeemLoyaltyPoints(w, r)
-}
-
-func (a api) ReverseLoyaltyPoints(w http.ResponseWriter, r *http.Request) {
-	a.Promotions.LoyaltyHandler().ReverseLoyaltyPoints(w, r)
-}
-
 func (a api) ReserveCampaignBudget(w http.ResponseWriter, r *http.Request) {
 	a.Promotions.LoyaltyHandler().ReserveCampaignBudget(w, r)
 }
@@ -90,6 +78,12 @@ func (a api) RevokeSupportTempAccess(w http.ResponseWriter, r *http.Request, _ i
 	a.Identity.SupportTempAccessHandler().HandleRevoke(w, r)
 }
 
+func (a api) ReadMyLoyaltyAccounts(w http.ResponseWriter, r *http.Request, _ httpapi.ReadMyLoyaltyAccountsParams) {
+	a.Promotions.ReadMyLoyaltyAccounts(w, r)
+}
+func (a api) ReadLoyaltyReviewPage(w http.ResponseWriter, r *http.Request, _ httpapi.ReadLoyaltyReviewPageParams) {
+	a.Promotions.ReadLoyaltyReviewPage(w, r)
+}
 func (a api) ReadPlatformLoyaltyProgram(w http.ResponseWriter, r *http.Request) {
 	a.Promotions.ReadPlatformLoyaltyProgram(w, r)
 }

@@ -65,7 +65,7 @@ export function MerchantLoyaltyProgram({client, session, storeId, disabled}: Pro
   }
   return <Card><Stack gap="md">
     <Title>قواعد ولاء المتجر</Title>
-    <Body>يموّل المتجر قواعده ويحفظ الإيقاف النقاط القائمة. احتساب نقاط الطلبات غير متصل بعد.</Body>
+    <Body>يموّل المتجر نقاط المنتجات المؤهلة بعد الخصم عند اكتمال الطلب وتسويته. يحفظ الإيقاف النقاط القائمة.</Body>
     {pending && !busy ? <Button onPress={()=>void submit(pending)}>إعادة محاولة الحفظ نفسه</Button> : null}
     {message ? <Banner tone="info">{message}</Banner> : null}
     {program === undefined && message ? <Button variant="secondary" onPress={()=>setReload(n=>n+1)}>إعادة تحميل البرنامج</Button> : null}

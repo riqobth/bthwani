@@ -225,8 +225,8 @@ def main():
                         AND EXISTS (SELECT FROM promotions.loyalty_entries
                          WHERE request_id='00000000-0000-4000-8000-000000990024' AND points_delta=12);""") != "t":
                 raise RuntimeError("Loyalty activation failed to preserve balance and entry")
-            redeem = """SET ROLE scope_runtime;
-                SELECT promotions.redeem_loyalty_points(
+            # The internal primitive remains race-safe; runtime access is separately denied.
+            redeem = """SELECT promotions.redeem_loyalty_points(
                     '00000000-0000-4000-8000-000000990023','00000000-0000-4000-8000-000000990025',
                     'platform',NULL,990023,3,'platform',NULL);"""
             with ThreadPoolExecutor(max_workers=2) as pool:
@@ -511,6 +511,12 @@ def main():
             sql((FINANCE_TESTS / "gift_credit_continuity_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/promotions/testdata/loyalty_budget_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/promotions/testdata/loyalty_program_verify.sql").read_text(), "refund_check")
+            sql("CREATE DATABASE loyalty_earning_check TEMPLATE stores;")
+            try:
+                sql((ROOT / "backend/internal/modules/promotions/testdata/loyalty_earning_verify.sql").read_text(), "loyalty_earning_check")
+                runpy.run_path(str(ROOT / "tools/verify-loyalty-races.py"))["verify"](sql, container, "loyalty_earning_check")
+            finally:
+                sql("DROP DATABASE loyalty_earning_check;")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/external_delivery_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/identity/testdata/support_temp_access_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/identity/testdata/store_support_access_verify.sql").read_text(), "refund_check")

@@ -96,40 +96,6 @@ SELECT promotions.read_loyalty_account(
     sqlc.narg(person_id)::bigint
 )::jsonb AS account;
 
--- name: EarnLoyaltyPoints :one
-SELECT promotions.earn_loyalty_points(
-    sqlc.arg(request_id)::uuid,
-    sqlc.arg(program_scope)::text,
-    sqlc.narg(store_id)::bigint,
-    sqlc.arg(person_id)::bigint,
-    sqlc.arg(points)::bigint,
-    sqlc.arg(funding_party)::text,
-    sqlc.narg(order_id)::bigint
-)::jsonb AS result;
-
--- name: RedeemLoyaltyPoints :one
-SELECT promotions.redeem_loyalty_points(
-    sqlc.arg(subject)::uuid,
-    sqlc.arg(request_id)::uuid,
-    sqlc.arg(program_scope)::text,
-    sqlc.narg(store_id)::bigint,
-    sqlc.arg(person_id)::bigint,
-    sqlc.arg(points)::bigint,
-    sqlc.arg(funding_party)::text,
-    sqlc.narg(order_id)::bigint
-)::jsonb AS result;
-
--- name: ReverseLoyaltyPoints :one
-SELECT promotions.reverse_loyalty_points(
-    sqlc.arg(request_id)::uuid,
-    sqlc.arg(program_scope)::text,
-    sqlc.narg(store_id)::bigint,
-    sqlc.arg(person_id)::bigint,
-    sqlc.arg(points_delta)::bigint,
-    sqlc.arg(funding_party)::text,
-    sqlc.narg(order_id)::bigint
-)::jsonb AS result;
-
 -- name: ReserveCampaignBudget :one
 SELECT promotions.reserve_campaign_budget(
     sqlc.arg(request_id)::uuid,
@@ -166,3 +132,9 @@ SELECT promotions.write_loyalty_program(
     sqlc.arg(points_per_unit)::bigint, sqlc.arg(eligible_minor_per_unit)::bigint,
     sqlc.arg(eligible_store_ids)::bigint[], sqlc.arg(funding_party)::text
 )::jsonb AS program;
+
+-- name: ReadLoyaltyReviewPage :one
+SELECT promotions.read_loyalty_review_page(sqlc.arg(subject)::uuid,sqlc.narg(before_order)::bigint)::jsonb AS result;
+
+-- name: ReadMyLoyaltyAccounts :one
+SELECT promotions.read_my_loyalty_accounts(sqlc.arg(subject)::uuid,sqlc.narg(before_account)::bigint)::jsonb AS result;

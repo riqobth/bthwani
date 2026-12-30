@@ -24,10 +24,6 @@ const (
 	fundingPartyStore    = "store"
 	fundingPartyShared   = "shared"
 
-	loyaltyEntryEarn    = "earn"
-	loyaltyEntryRedeem  = "redeem"
-	loyaltyEntryReverse = "reverse"
-
 	budgetActionReserve = "reserve"
 	budgetActionRelease = "release"
 
@@ -51,23 +47,6 @@ type LoyaltyAccount struct {
 	Revision      int64     `json:"revision"`
 	CreatedAt     time.Time `json:"createdAt"`
 	UpdatedAt     time.Time `json:"updatedAt"`
-}
-
-type LoyaltyEntry struct {
-	ID           int64     `json:"id"`
-	RequestID    uuid.UUID `json:"requestId"`
-	AccountID    int64     `json:"accountId"`
-	EntryKind    string    `json:"entryKind"`
-	PointsDelta  int64     `json:"pointsDelta"`
-	FundingParty string    `json:"fundingParty"`
-	OrderID      *int64    `json:"orderId"`
-	CreatedAt    time.Time `json:"createdAt"`
-}
-
-type LoyaltyMutationResult struct {
-	Account  LoyaltyAccount `json:"account"`
-	Entry    LoyaltyEntry   `json:"entry"`
-	Replayed bool           `json:"replayed"`
 }
 
 type CampaignBudgetPool struct {
@@ -98,37 +77,6 @@ type CampaignBudgetResult struct {
 	Replayed    bool                      `json:"replayed"`
 }
 
-type EarnLoyaltyPointsInput struct {
-	RequestID    uuid.UUID `json:"requestId"`
-	ProgramScope string    `json:"programScope"`
-	StoreID      *int64    `json:"storeId,omitempty"`
-	PersonID     int64     `json:"personId"`
-	Points       int64     `json:"points"`
-	FundingParty string    `json:"fundingParty"`
-	OrderID      *int64    `json:"orderId,omitempty"`
-}
-
-type RedeemLoyaltyPointsInput struct {
-	Subject      uuid.UUID
-	RequestID    uuid.UUID `json:"requestId"`
-	ProgramScope string    `json:"programScope"`
-	StoreID      *int64    `json:"storeId,omitempty"`
-	PersonID     int64     `json:"personId"`
-	Points       int64     `json:"points"`
-	FundingParty string    `json:"fundingParty"`
-	OrderID      *int64    `json:"orderId,omitempty"`
-}
-
-type ReverseLoyaltyPointsInput struct {
-	RequestID    uuid.UUID `json:"requestId"`
-	ProgramScope string    `json:"programScope"`
-	StoreID      *int64    `json:"storeId,omitempty"`
-	PersonID     int64     `json:"personId"`
-	PointsDelta  int64     `json:"pointsDelta"`
-	FundingParty string    `json:"fundingParty"`
-	OrderID      *int64    `json:"orderId,omitempty"`
-}
-
 type ReserveCampaignBudgetInput struct {
 	RequestID    uuid.UUID `json:"requestId"`
 	CampaignKey  string    `json:"campaignKey"`
@@ -149,9 +97,6 @@ type ReleaseCampaignBudgetInput struct {
 type LoyaltyStore interface {
 	ReadOperatorLoyaltyAccount(ctx context.Context, subject uuid.UUID, programScope string, storeID *int64, personID int64) (LoyaltyAccount, error)
 	ReadLoyaltyAccount(ctx context.Context, subject uuid.UUID, programScope string, storeID, personID *int64) (LoyaltyAccount, error)
-	EarnLoyaltyPoints(ctx context.Context, in EarnLoyaltyPointsInput) (LoyaltyMutationResult, error)
-	RedeemLoyaltyPoints(ctx context.Context, in RedeemLoyaltyPointsInput) (LoyaltyMutationResult, error)
-	ReverseLoyaltyPoints(ctx context.Context, in ReverseLoyaltyPointsInput) (LoyaltyMutationResult, error)
 	ReserveCampaignBudget(ctx context.Context, in ReserveCampaignBudgetInput) (CampaignBudgetResult, error)
 	ReleaseCampaignBudget(ctx context.Context, in ReleaseCampaignBudgetInput) (CampaignBudgetResult, error)
 }
@@ -238,67 +183,6 @@ func (s sqlLoyaltyStore) ReadLoyaltyAccount(ctx context.Context, subject uuid.UU
 	return out, nil
 }
 
-func (s sqlLoyaltyStore) EarnLoyaltyPoints(ctx context.Context, in EarnLoyaltyPointsInput) (LoyaltyMutationResult, error) {
-	raw, err := s.queries.EarnLoyaltyPoints(ctx, queries.EarnLoyaltyPointsParams{
-		RequestID:    pgtype.UUID{Bytes: in.RequestID, Valid: true},
-		ProgramScope: in.ProgramScope,
-		StoreID:      loyaltyOptInt8(in.StoreID),
-		PersonID:     in.PersonID,
-		Points:       in.Points,
-		FundingParty: in.FundingParty,
-		OrderID:      loyaltyOptInt8(in.OrderID),
-	})
-	if err != nil {
-		return LoyaltyMutationResult{}, decodeLoyaltyPGError(err)
-	}
-	var out LoyaltyMutationResult
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return LoyaltyMutationResult{}, err
-	}
-	return out, nil
-}
-
-func (s sqlLoyaltyStore) RedeemLoyaltyPoints(ctx context.Context, in RedeemLoyaltyPointsInput) (LoyaltyMutationResult, error) {
-	raw, err := s.queries.RedeemLoyaltyPoints(ctx, queries.RedeemLoyaltyPointsParams{
-		Subject:      pgtype.UUID{Bytes: in.Subject, Valid: true},
-		RequestID:    pgtype.UUID{Bytes: in.RequestID, Valid: true},
-		ProgramScope: in.ProgramScope,
-		StoreID:      loyaltyOptInt8(in.StoreID),
-		PersonID:     in.PersonID,
-		Points:       in.Points,
-		FundingParty: in.FundingParty,
-		OrderID:      loyaltyOptInt8(in.OrderID),
-	})
-	if err != nil {
-		return LoyaltyMutationResult{}, decodeLoyaltyPGError(err)
-	}
-	var out LoyaltyMutationResult
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return LoyaltyMutationResult{}, err
-	}
-	return out, nil
-}
-
-func (s sqlLoyaltyStore) ReverseLoyaltyPoints(ctx context.Context, in ReverseLoyaltyPointsInput) (LoyaltyMutationResult, error) {
-	raw, err := s.queries.ReverseLoyaltyPoints(ctx, queries.ReverseLoyaltyPointsParams{
-		RequestID:    pgtype.UUID{Bytes: in.RequestID, Valid: true},
-		ProgramScope: in.ProgramScope,
-		StoreID:      loyaltyOptInt8(in.StoreID),
-		PersonID:     in.PersonID,
-		PointsDelta:  in.PointsDelta,
-		FundingParty: in.FundingParty,
-		OrderID:      loyaltyOptInt8(in.OrderID),
-	})
-	if err != nil {
-		return LoyaltyMutationResult{}, decodeLoyaltyPGError(err)
-	}
-	var out LoyaltyMutationResult
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return LoyaltyMutationResult{}, err
-	}
-	return out, nil
-}
-
 func (s sqlLoyaltyStore) ReserveCampaignBudget(ctx context.Context, in ReserveCampaignBudgetInput) (CampaignBudgetResult, error) {
 	raw, err := s.queries.ReserveCampaignBudget(ctx, queries.ReserveCampaignBudgetParams{
 		RequestID:    pgtype.UUID{Bytes: in.RequestID, Valid: true},
@@ -361,9 +245,6 @@ func (h *LoyaltyHandler) RegisterRoutes(mux *http.ServeMux) {
 	}
 	mux.HandleFunc("GET /promotions/loyalty/account", h.GetLoyaltyAccount)
 	mux.HandleFunc("GET /promotions/loyalty/operator-account", h.GetOperatorLoyaltyAccount)
-	mux.HandleFunc("POST /promotions/loyalty/earn", h.EarnLoyaltyPoints)
-	mux.HandleFunc("POST /promotions/loyalty/redeem", h.RedeemLoyaltyPoints)
-	mux.HandleFunc("POST /promotions/loyalty/reverse", h.ReverseLoyaltyPoints)
 	mux.HandleFunc("POST /promotions/campaigns/budget/reserve", h.ReserveCampaignBudget)
 	mux.HandleFunc("POST /promotions/campaigns/budget/release", h.ReleaseCampaignBudget)
 }
@@ -472,34 +353,6 @@ func parseOptionalPositiveID(fields map[string]any, name string) (*int64, bool) 
 	return &id, true
 }
 
-func parseLoyaltyBaseFields(fields map[string]any) (uuid.UUID, string, *int64, int64, string, *int64, bool) {
-	reqID, ok := httpapi.ParseCanonicalUUID(fields["requestId"])
-	if !ok {
-		return uuid.Nil, "", nil, 0, "", nil, false
-	}
-	scope, ok := fields["programScope"].(string)
-	if !ok {
-		return uuid.Nil, "", nil, 0, "", nil, false
-	}
-	storeID, ok := parseOptionalPositiveID(fields, "storeId")
-	if !ok || !validProgramScope(scope, storeID) {
-		return uuid.Nil, "", nil, 0, "", nil, false
-	}
-	personID, ok := httpapi.ParseStrictInt64(fields["personId"], 1, 9007199254740991)
-	if !ok {
-		return uuid.Nil, "", nil, 0, "", nil, false
-	}
-	fundingParty, ok := fields["fundingParty"].(string)
-	if !ok || !validFundingParty(fundingParty) {
-		return uuid.Nil, "", nil, 0, "", nil, false
-	}
-	orderID, ok := parseOptionalPositiveID(fields, "orderId")
-	if !ok {
-		return uuid.Nil, "", nil, 0, "", nil, false
-	}
-	return reqID, scope, storeID, personID, fundingParty, orderID, true
-}
-
 func parseBudgetFields(fields map[string]any) (uuid.UUID, string, int64, int64, string, bool) {
 	reqID, ok := httpapi.ParseCanonicalUUID(fields["requestId"])
 	if !ok {
@@ -597,123 +450,6 @@ func (h *LoyaltyHandler) GetLoyaltyAccount(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	httpapi.WriteJSON(w, http.StatusOK, account)
-}
-
-func (h *LoyaltyHandler) EarnLoyaltyPoints(w http.ResponseWriter, r *http.Request) {
-	if !h.requireOp(w, r) || !h.requireStore(w) {
-		return
-	}
-	fields, ok := decodeLoyaltyJSON(w, r,
-		[]string{"requestId", "programScope", "personId", "points", "fundingParty"},
-		[]string{"storeId", "orderId"},
-	)
-	if !ok {
-		return
-	}
-	reqID, scope, storeID, personID, fundingParty, orderID, ok := parseLoyaltyBaseFields(fields)
-	if !ok {
-		httpapi.WriteError(w, http.StatusBadRequest)
-		return
-	}
-	points, ok := httpapi.ParseStrictInt64(fields["points"], 1, 9007199254740991)
-	if !ok {
-		httpapi.WriteError(w, http.StatusBadRequest)
-		return
-	}
-	result, err := h.store.EarnLoyaltyPoints(r.Context(), EarnLoyaltyPointsInput{
-		RequestID:    reqID,
-		ProgramScope: scope,
-		StoreID:      storeID,
-		PersonID:     personID,
-		Points:       points,
-		FundingParty: fundingParty,
-		OrderID:      orderID,
-	})
-	if err != nil {
-		writeLoyaltyError(w, err)
-		return
-	}
-	status := http.StatusCreated
-	if result.Replayed {
-		status = http.StatusOK
-	}
-	httpapi.WriteJSON(w, status, result)
-}
-
-func (h *LoyaltyHandler) RedeemLoyaltyPoints(w http.ResponseWriter, r *http.Request) {
-	subject, ok := h.requireSubject(w, r)
-	if !ok || !h.requireStore(w) {
-		return
-	}
-	fields, ok := decodeLoyaltyJSON(w, r,
-		[]string{"requestId", "programScope", "personId", "points", "fundingParty"},
-		[]string{"storeId", "orderId"},
-	)
-	if !ok {
-		return
-	}
-	reqID, scope, storeID, personID, fundingParty, orderID, ok := parseLoyaltyBaseFields(fields)
-	if !ok {
-		httpapi.WriteError(w, http.StatusBadRequest)
-		return
-	}
-	points, ok := httpapi.ParseStrictInt64(fields["points"], 1, 9007199254740991)
-	if !ok {
-		httpapi.WriteError(w, http.StatusBadRequest)
-		return
-	}
-	result, err := h.store.RedeemLoyaltyPoints(r.Context(), RedeemLoyaltyPointsInput{
-		Subject:      subject,
-		RequestID:    reqID,
-		ProgramScope: scope,
-		StoreID:      storeID,
-		PersonID:     personID,
-		Points:       points,
-		FundingParty: fundingParty,
-		OrderID:      orderID,
-	})
-	if err != nil {
-		writeLoyaltyError(w, err)
-		return
-	}
-	httpapi.WriteJSON(w, http.StatusOK, result)
-}
-
-func (h *LoyaltyHandler) ReverseLoyaltyPoints(w http.ResponseWriter, r *http.Request) {
-	if !h.requireOp(w, r) || !h.requireStore(w) {
-		return
-	}
-	fields, ok := decodeLoyaltyJSON(w, r,
-		[]string{"requestId", "programScope", "personId", "pointsDelta", "fundingParty"},
-		[]string{"storeId", "orderId"},
-	)
-	if !ok {
-		return
-	}
-	reqID, scope, storeID, personID, fundingParty, orderID, ok := parseLoyaltyBaseFields(fields)
-	if !ok {
-		httpapi.WriteError(w, http.StatusBadRequest)
-		return
-	}
-	delta, ok := httpapi.ParseStrictInt64(fields["pointsDelta"], -9007199254740991, 9007199254740991)
-	if !ok || delta == 0 {
-		httpapi.WriteError(w, http.StatusBadRequest)
-		return
-	}
-	result, err := h.store.ReverseLoyaltyPoints(r.Context(), ReverseLoyaltyPointsInput{
-		RequestID:    reqID,
-		ProgramScope: scope,
-		StoreID:      storeID,
-		PersonID:     personID,
-		PointsDelta:  delta,
-		FundingParty: fundingParty,
-		OrderID:      orderID,
-	})
-	if err != nil {
-		writeLoyaltyError(w, err)
-		return
-	}
-	httpapi.WriteJSON(w, http.StatusOK, result)
 }
 
 func (h *LoyaltyHandler) ReserveCampaignBudget(w http.ResponseWriter, r *http.Request) {

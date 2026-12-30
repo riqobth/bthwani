@@ -99,43 +99,6 @@ func (q *Queries) CreateStoreCoupon(ctx context.Context, arg CreateStoreCouponPa
 	return coupon, err
 }
 
-const earnLoyaltyPoints = `-- name: EarnLoyaltyPoints :one
-SELECT promotions.earn_loyalty_points(
-    $1::uuid,
-    $2::text,
-    $3::bigint,
-    $4::bigint,
-    $5::bigint,
-    $6::text,
-    $7::bigint
-)::jsonb AS result
-`
-
-type EarnLoyaltyPointsParams struct {
-	RequestID    pgtype.UUID
-	ProgramScope string
-	StoreID      pgtype.Int8
-	PersonID     int64
-	Points       int64
-	FundingParty string
-	OrderID      pgtype.Int8
-}
-
-func (q *Queries) EarnLoyaltyPoints(ctx context.Context, arg EarnLoyaltyPointsParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, earnLoyaltyPoints,
-		arg.RequestID,
-		arg.ProgramScope,
-		arg.StoreID,
-		arg.PersonID,
-		arg.Points,
-		arg.FundingParty,
-		arg.OrderID,
-	)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
 const featureCampaign = `-- name: FeatureCampaign :one
 SELECT promotions.feature_campaign($1::uuid,$2::bigint,
     $3::bigint,$4::boolean)::jsonb AS result
@@ -356,6 +319,38 @@ func (q *Queries) ReadLoyaltyProgram(ctx context.Context, arg ReadLoyaltyProgram
 	return program, err
 }
 
+const readLoyaltyReviewPage = `-- name: ReadLoyaltyReviewPage :one
+SELECT promotions.read_loyalty_review_page($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ReadLoyaltyReviewPageParams struct {
+	Subject     pgtype.UUID
+	BeforeOrder pgtype.Int8
+}
+
+func (q *Queries) ReadLoyaltyReviewPage(ctx context.Context, arg ReadLoyaltyReviewPageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readLoyaltyReviewPage, arg.Subject, arg.BeforeOrder)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const readMyLoyaltyAccounts = `-- name: ReadMyLoyaltyAccounts :one
+SELECT promotions.read_my_loyalty_accounts($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ReadMyLoyaltyAccountsParams struct {
+	Subject       pgtype.UUID
+	BeforeAccount pgtype.Int8
+}
+
+func (q *Queries) ReadMyLoyaltyAccounts(ctx context.Context, arg ReadMyLoyaltyAccountsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readMyLoyaltyAccounts, arg.Subject, arg.BeforeAccount)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readOperatorLoyaltyAccount = `-- name: ReadOperatorLoyaltyAccount :one
 SELECT promotions.read_operator_loyalty_account(
     $1::uuid,
@@ -382,46 +377,6 @@ func (q *Queries) ReadOperatorLoyaltyAccount(ctx context.Context, arg ReadOperat
 	var account []byte
 	err := row.Scan(&account)
 	return account, err
-}
-
-const redeemLoyaltyPoints = `-- name: RedeemLoyaltyPoints :one
-SELECT promotions.redeem_loyalty_points(
-    $1::uuid,
-    $2::uuid,
-    $3::text,
-    $4::bigint,
-    $5::bigint,
-    $6::bigint,
-    $7::text,
-    $8::bigint
-)::jsonb AS result
-`
-
-type RedeemLoyaltyPointsParams struct {
-	Subject      pgtype.UUID
-	RequestID    pgtype.UUID
-	ProgramScope string
-	StoreID      pgtype.Int8
-	PersonID     int64
-	Points       int64
-	FundingParty string
-	OrderID      pgtype.Int8
-}
-
-func (q *Queries) RedeemLoyaltyPoints(ctx context.Context, arg RedeemLoyaltyPointsParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, redeemLoyaltyPoints,
-		arg.Subject,
-		arg.RequestID,
-		arg.ProgramScope,
-		arg.StoreID,
-		arg.PersonID,
-		arg.Points,
-		arg.FundingParty,
-		arg.OrderID,
-	)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
 }
 
 const releaseCampaignBudget = `-- name: ReleaseCampaignBudget :one
@@ -480,43 +435,6 @@ func (q *Queries) ReserveCampaignBudget(ctx context.Context, arg ReserveCampaign
 		arg.OrderID,
 		arg.AmountMinor,
 		arg.FundingParty,
-	)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
-const reverseLoyaltyPoints = `-- name: ReverseLoyaltyPoints :one
-SELECT promotions.reverse_loyalty_points(
-    $1::uuid,
-    $2::text,
-    $3::bigint,
-    $4::bigint,
-    $5::bigint,
-    $6::text,
-    $7::bigint
-)::jsonb AS result
-`
-
-type ReverseLoyaltyPointsParams struct {
-	RequestID    pgtype.UUID
-	ProgramScope string
-	StoreID      pgtype.Int8
-	PersonID     int64
-	PointsDelta  int64
-	FundingParty string
-	OrderID      pgtype.Int8
-}
-
-func (q *Queries) ReverseLoyaltyPoints(ctx context.Context, arg ReverseLoyaltyPointsParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, reverseLoyaltyPoints,
-		arg.RequestID,
-		arg.ProgramScope,
-		arg.StoreID,
-		arg.PersonID,
-		arg.PointsDelta,
-		arg.FundingParty,
-		arg.OrderID,
 	)
 	var result []byte
 	err := row.Scan(&result)

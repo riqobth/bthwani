@@ -5,7 +5,7 @@ import { registerHooks } from 'node:module';
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if ((specifier.startsWith('./') || specifier.startsWith('../')) && !/\.(ts|mjs|js)$/.test(specifier)) {
-      return nextResolve(specifier + '.ts', context);
+      return nextResolve(`${specifier}.ts`, context);
     }
     return nextResolve(specifier, context);
   },
@@ -32,21 +32,6 @@ const storeAccount = {
   id: 11,
   programScope: 'store',
   storeId: 42,
-};
-
-const earnResult = {
-  account: platformAccount,
-  entry: {
-    id: 100,
-    requestId: reqId,
-    accountId: 10,
-    entryKind: 'earn',
-    pointsDelta: 50,
-    fundingParty: 'platform',
-    orderId: null,
-    createdAt: now,
-  },
-  replayed: false,
 };
 
 const pool = {
@@ -142,63 +127,6 @@ test('rejects malformed loyalty account responses', async () => {
   }
 });
 
-test('validates earn, redeem, and reverse loyalty mutations', async () => {
-  const earnInput = {
-    requestId: reqId,
-    programScope: 'platform',
-    personId: 7101,
-    points: 50,
-    fundingParty: 'platform',
-  };
-  assert.deepEqual(await fixture(earnResult, 201).ops.earnLoyaltyPoints({}, earnInput), earnResult);
-  assert.deepEqual(
-    await fixture({ ...earnResult, replayed: true }, 200).ops.earnLoyaltyPoints({}, earnInput),
-    { ...earnResult, replayed: true },
-  );
-  await assert.rejects(fixture(earnResult).ops.earnLoyaltyPoints({}, { ...earnInput, points: 0 }), { status: 400 });
-  await assert.rejects(fixture(earnResult).ops.earnLoyaltyPoints({}, { ...earnInput, points: 1.5 }), { status: 400 });
-  await assert.rejects(fixture(earnResult).ops.earnLoyaltyPoints({}, { ...earnInput, fundingParty: 'unknown' }), { status: 400 });
-  await assert.rejects(
-    fixture({ ...earnResult, entry: { ...earnResult.entry, pointsDelta: 25 } }).ops.earnLoyaltyPoints({}, earnInput),
-    { status: 503 },
-  );
-
-  const redeemRes = {
-    account: { ...platformAccount, pointsBalance: 200, revision: 3 },
-    entry: { ...earnResult.entry, entryKind: 'redeem', pointsDelta: -50 },
-    replayed: false,
-  };
-  assert.deepEqual(await fixture(redeemRes).ops.redeemLoyaltyPoints({}, earnInput), redeemRes);
-  await assert.rejects(fixture({}, 409).ops.redeemLoyaltyPoints({}, earnInput), { status: 409 });
-  await assert.rejects(
-    fixture({ ...redeemRes, entry: { ...redeemRes.entry, pointsDelta: 50 } }).ops.redeemLoyaltyPoints({}, earnInput),
-    { status: 503 },
-  );
-
-  const reverseInput = {
-    requestId: reqId,
-    programScope: 'platform',
-    personId: 7101,
-    pointsDelta: -30,
-    fundingParty: 'shared',
-    orderId: 501,
-  };
-  const reverseRes = {
-    account: { ...platformAccount, pointsBalance: 220, revision: 3 },
-    entry: { ...earnResult.entry, entryKind: 'reverse', pointsDelta: -30, fundingParty: 'shared', orderId: 501 },
-    replayed: false,
-  };
-  assert.deepEqual(await fixture(reverseRes).ops.reverseLoyaltyPoints({}, reverseInput), reverseRes);
-  await assert.rejects(
-    fixture(reverseRes).ops.reverseLoyaltyPoints({}, { ...reverseInput, pointsDelta: 0 }),
-    { status: 400 },
-  );
-  await assert.rejects(
-    fixture({ ...reverseRes, entry: { ...reverseRes.entry, pointsDelta: 30 } }).ops.reverseLoyaltyPoints({}, reverseInput),
-    { status: 503 },
-  );
-});
-
 test('validates campaign budget reserve and release fencing', async () => {
   const input = {
     requestId: reqId,
@@ -234,4 +162,27 @@ test('validates campaign budget reserve and release fencing', async () => {
     fixture({ ...releaseRes, pool: { ...pool, fundingParty: 'store' } }).ops.releaseCampaignBudget({}, input),
     { status: 503 },
   );
+});
+
+test('lists only one person’s distinct loyalty scopes with descending cursors', async () => {
+  const page = { accounts: [storeAccount, platformAccount], nextBeforeId: null };
+  const f = fixture(page);
+  assert.deepEqual(await f.ops.readMyLoyaltyAccounts({}, 12), page);
+  assert.equal(f.calls[0][0], '/promotions/loyalty/my-accounts');
+  assert.equal(f.calls[0][1].params.query.beforeId, 12);
+  await assert.rejects(f.ops.readMyLoyaltyAccounts({}, 0), { status: 400 });
+  for (const accounts of [
+    [platformAccount, storeAccount],
+    [storeAccount, { ...platformAccount, personId: 7102 }],
+    [storeAccount, { ...storeAccount, id: 9 }],
+    [{ ...storeAccount, pointsBalance: -1 }],
+  ]) {
+    await assert.rejects(fixture({ accounts, nextBeforeId: null }).ops.readMyLoyaltyAccounts({}), { status: 503 });
+  }
+  await assert.rejects(fixture({ ...page, nextBeforeId: 10 }).ops.readMyLoyaltyAccounts({}), { status: 503 });
+  const accounts = Array.from({ length: 100 }, (_, i) => ({ ...storeAccount, id: 200 - i, storeId: 1000 + i }));
+  const full = { accounts, nextBeforeId: 101 };
+  assert.deepEqual(await fixture(full).ops.readMyLoyaltyAccounts({}, 201), full);
+  await assert.rejects(fixture({ ...full, nextBeforeId: 102 }).ops.readMyLoyaltyAccounts({}), { status: 503 });
+  await assert.rejects(fixture(null, 401).ops.readMyLoyaltyAccounts({}), { status: 401 });
 });

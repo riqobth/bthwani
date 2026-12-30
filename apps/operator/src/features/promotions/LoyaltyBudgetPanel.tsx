@@ -18,7 +18,6 @@ import {
   type CampaignBudgetResult,
   type FundingParty,
   type LoyaltyAccount,
-  type LoyaltyMutationResult,
   type LoyaltyProgramScope,
   type ProductClient,
   type Session,
@@ -92,16 +91,6 @@ export function LoyaltyBudgetPanel({
   const currentLookup = lookup?.key === lookupKey && lookup.session === session ? lookup : undefined;
 
 
-  // Loyalty mutation state (earn / reverse)
-  const [loyaltyMode, setLoyaltyMode] = useState<"earn" | "reverse">("earn");
-  const [pointsValue, setPointsValue] = useState<number | null>(50);
-  const [loyaltyFunding, setLoyaltyFunding] = useState<FundingParty>("platform");
-  const [loyaltyOrderId, setLoyaltyOrderId] = useState<number | null>(null);
-  const [loyaltyResult, setLoyaltyResult] = useState<LoyaltyMutationResult | null>(null);
-  const [loyaltyLoading, setLoyaltyLoading] = useState(false);
-  const [loyaltyError, setLoyaltyError] = useState<string | null>(null);
-  const loyaltyReqRef = useRef<{ signature: string; id: string } | null>(null);
-
   // Campaign budget state (reserve / release)
   const [budgetAction, setBudgetAction] = useState<"reserve" | "release">("reserve");
   const [campaignKey, setCampaignKey] = useState("demo-seasonal-2026");
@@ -146,74 +135,6 @@ export function LoyaltyBudgetPanel({
       });
     } finally {
       setLookupLoading(false);
-    }
-  }
-
-  async function submitLoyaltyMutation() {
-    setLoyaltyError(null);
-    setLoyaltyResult(null);
-    if (!personId || !Number.isSafeInteger(personId) || personId < 1) {
-      setLoyaltyError("أدخل معرّف شخص صحيحًا.");
-      return;
-    }
-    if (scope === "store" && (!storeId || !Number.isSafeInteger(storeId) || storeId < 1)) {
-      setLoyaltyError("معرّف المتجر مطلوب عند اختيار نطاق المتجر.");
-      return;
-    }
-    if (
-      pointsValue === null ||
-      !Number.isSafeInteger(pointsValue) ||
-      pointsValue === 0 ||
-      (loyaltyMode === "earn" && pointsValue < 1)
-    ) {
-      setLoyaltyError(
-        loyaltyMode === "earn"
-          ? "أدخل عدد نقاط صحيحًا موجبًا لإضافة الرصيد."
-          : "أدخل فرق نقاط صحيحًا غير صفري للعكس.",
-      );
-      return;
-    }
-
-    const sig = JSON.stringify([
-      loyaltyMode,
-      scope,
-      scope === "store" ? storeId : null,
-      personId,
-      pointsValue,
-      loyaltyFunding,
-      loyaltyOrderId,
-    ]);
-    const requestId = getStableRequestId(loyaltyReqRef, sig);
-
-    setLoyaltyLoading(true);
-    try {
-      const base = {
-        requestId,
-        programScope: scope,
-        ...(scope === "store" && storeId ? { storeId } : {}),
-        personId,
-        fundingParty: loyaltyFunding,
-        ...(loyaltyOrderId && loyaltyOrderId > 0 ? { orderId: loyaltyOrderId } : {}),
-      };
-      const result =
-        loyaltyMode === "earn"
-          ? await client.earnLoyaltyPoints(session, { ...base, points: pointsValue })
-          : await client.reverseLoyaltyPoints(session, { ...base, pointsDelta: pointsValue });
-      loyaltyReqRef.current = null;
-      setLoyaltyResult(result);
-    } catch (err) {
-      if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
-        handleScopedError(err);
-      }
-      setLoyaltyError(
-        errorMessage(
-          err,
-          "الحساب غير موجود لتنفيذ العكس في هذا النطاق.",
-          "الرصيد غير كافٍ أو يوجد تعارض مع معرّف الطلب.",
-        ),
-      );
-    } finally {
-      setLoyaltyLoading(false);
     }
   }
 
@@ -282,7 +203,7 @@ export function LoyaltyBudgetPanel({
         />
 
         <Typography.Title level={5} style={{ margin: 0 }}>
-          تعديل نقاط الولاء
+          استعلام نقاط الولاء
         </Typography.Title>
         <Space wrap align="end">
           <div>
@@ -349,84 +270,6 @@ export function LoyaltyBudgetPanel({
             </Descriptions.Item>
             <Descriptions.Item label="معرّف الحساب">#{currentLookup.account.id}</Descriptions.Item>
           </Descriptions>
-        ) : null}
-
-        <Space wrap align="end">
-          <div>
-            <Typography.Text type="secondary" style={{ display: "block", marginBottom: 4 }}>
-              نوع الحركة
-            </Typography.Text>
-            <Select
-              aria-label="نوع حركة النقاط"
-              value={loyaltyMode}
-              options={[
-                { value: "earn", label: "إضافة نقاط (earn)" },
-                { value: "reverse", label: "عكس نقاط (reverse)" },
-              ]}
-              style={{ width: 190 }}
-              onChange={(v) => setLoyaltyMode(v)}
-            />
-          </div>
-          <div>
-            <Typography.Text type="secondary" style={{ display: "block", marginBottom: 4 }}>
-              {loyaltyMode === "earn" ? "عدد النقاط" : "فرق النقاط (+/-)"}
-            </Typography.Text>
-            <InputNumber
-              aria-label="عدد النقاط"
-              precision={0}
-              min={loyaltyMode === "earn" ? 1 : undefined}
-              value={pointsValue}
-              style={{ width: 140 }}
-              onChange={(v) => setPointsValue(typeof v === "number" ? v : null)}
-            />
-          </div>
-          <div>
-            <Typography.Text type="secondary" style={{ display: "block", marginBottom: 4 }}>
-              جهة التمويل
-            </Typography.Text>
-            <Select
-              aria-label="جهة تمويل النقاط"
-              value={loyaltyFunding}
-              options={fundingOptions}
-              style={{ width: 150 }}
-              onChange={(v) => setLoyaltyFunding(v)}
-            />
-          </div>
-          <div>
-            <Typography.Text type="secondary" style={{ display: "block", marginBottom: 4 }}>
-              معرّف الطلب (اختياري)
-            </Typography.Text>
-            <InputNumber
-              aria-label="معرّف الطلب للنقاط"
-              min={1}
-              precision={0}
-              value={loyaltyOrderId}
-              style={{ width: 150 }}
-              onChange={(v) => setLoyaltyOrderId(typeof v === "number" ? v : null)}
-            />
-          </div>
-          <Button
-            type="primary"
-            loading={loyaltyLoading}
-            onClick={() => void submitLoyaltyMutation()}
-          >
-            {loyaltyMode === "earn" ? "تنفيذ الإضافة" : "تنفيذ العكس"}
-          </Button>
-        </Space>
-
-        {loyaltyError ? <Alert type="error" showIcon title={loyaltyError} /> : null}
-
-        {loyaltyResult ? (
-          <Alert
-            type="success"
-            showIcon
-            title={`تمت الحركة بنجاح — الرصيد الجديد: ${loyaltyResult.account.pointsBalance} نقطة (مراجعة #${loyaltyResult.account.revision})`}
-            description={
-              loyaltyResult.replayed
-                ? "تمت إعادة عرض نتيجة طلب سابق بنفس المعرّف دون تكرار القيد."
-                : `تم تسجيل القيد #${loyaltyResult.entry.id} (${loyaltyResult.entry.pointsDelta > 0 ? `+${loyaltyResult.entry.pointsDelta}` : loyaltyResult.entry.pointsDelta} نقطة) بتمويل ${fundingLabels[loyaltyResult.entry.fundingParty]}.`
-            }
-          />
         ) : null}
 
         <Divider style={{ margin: "8px 0" }} />

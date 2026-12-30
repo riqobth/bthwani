@@ -58,10 +58,10 @@ Market replay preserves later Store settings and platform publications.
 The bakery also has a pending synthetic platform-funded threshold-exemption
 proposal in Finance. The Store owner can consent and the Operator can activate
 its agreement evidence. This does not activate fees or financial postings.
-The fresh market configures synthetic platform and bakery loyalty rules. The
+The fresh market configures synthetic platform rules for the neighborhood market and Store rules for the bakery. The
 Operator and Merchant can revise or stop their respective rules. Replay
 preserves subsequent revisions. These fictional rates do not establish product defaults.
-Order earning is not connected yet.
+Use `./dev live up all --profile development --loyalty-earning-demo` to complete and settle a synthetic bakery order and read its earned points. The scenario requires the active nonoverlapping Store program, saleable stock, and a Captain available for the synthetic delivery. Replay preserves the completed order and later program edits. A conflicting or stopped program is reported for review.
 Reset the owned profile to recreate these initial attachments.
 An existing profile retains its edits and campaign dates. An explicit development
 profile reset recreates the example.
@@ -121,7 +121,7 @@ The following explicit synthetic scenario files extend the daily market without 
   1000 minor units of available YER. The check issues an unfunded gift with
   that recipient preselected, drops the successful confirmation response in
   the browser, and verifies recovery on retry.
-- `infra/dev/demo/loyalty-budget.sql` (`--loyalty-budget-demo`): seeds a platform loyalty balance (`250` integer points) for the signed-in synthetic Customer and a funded campaign budget pool (`demo-seasonal-2026`, `100000 YER`).
+- `infra/dev/demo/loyalty-budget.sql` (`--loyalty-budget-demo`): seeds a funded campaign budget pool (`demo-seasonal-2026`, `100000 YER`). Use `--loyalty-earning-demo` alongside it to earn points through a settled synthetic order.
 - `infra/dev/demo/external-delivery.sql` (`--external-delivery-demo`): seeds an external delivery fee quote for `مخبز التجربة` owned by `person_id=1` with zero external goods value stored.
 - `infra/dev/demo/support-temp-access.sql` (`--support-temp-access-demo`): seeds an active temporary read-only support access grant issued by `person_id=5` targeting `person_id=7101` (`account` scope, 7200s TTL).
 - `infra/dev/demo/support-conversations.sql` (`--support-conversations-demo`): creates one synthetic Customer order conversation through Support. Replay preserves subsequent replies and resolution. The browser verification opens this case from the all-cases list.
