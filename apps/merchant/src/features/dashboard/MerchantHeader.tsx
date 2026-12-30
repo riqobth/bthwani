@@ -11,8 +11,8 @@ import {BrandSignature} from '@bthwani/ui/brand-signature';
 import {searchStores} from '../stores/store-search';
 
 type Menu='stores'|'notifications'|'account'|null;
-export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSecurity,onWallet,onPayout,onPersonalAppearance,onRefresh,onLogout,notifications}:{
- wide:boolean;stores:readonly Store[];selected:Store|null;busy:boolean;onSelect:(id:number)=>void;onManage:()=>void;
+export function MerchantHeader({wide,stores,selected,busy,hasNotifications=false,onSelect,onManage,onSecurity,onWallet,onPayout,onPersonalAppearance,onRefresh,onLogout,notifications}:{
+ wide:boolean;stores:readonly Store[];selected:Store|null;busy:boolean;hasNotifications?:boolean;onSelect:(id:number)=>void;onManage:()=>void;
  onSecurity:()=>void;onWallet?:()=>void;onPayout?:()=>void;onPersonalAppearance:()=>void;onRefresh:()=>void;onLogout:()=>void;notifications?:(close:()=>void)=>ReactNode;
 }){
  const t=useDesignTheme();
@@ -45,9 +45,10 @@ export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSe
  const toggle=(next:Menu)=>{setMenu(current=>current===next?null:next);setQuery('')};
  const iconButton=(name:'bell'|'user',label:string,target:'notifications'|'account')=><Pressable accessibilityRole="button"
   ref={target==='notifications'?notificationsTrigger:accountTrigger} aria-expanded={menu===target}
-  accessibilityLabel={label} accessibilityState={{expanded:menu===target}} onPress={()=>toggle(target)}
+  accessibilityLabel={target==='notifications'&&hasNotifications?'الإشعارات، توجد إشعارات جديدة':label} accessibilityState={{expanded:menu===target}} onPress={()=>toggle(target)}
   style={{width:controlMetrics.minWidth,height:controlMetrics.compactHeight,borderRadius:radii.pill,alignItems:'center',justifyContent:'center',backgroundColor:menu===target?t.tint:t.surface}}>
   <Feather name={name} size={20} color={t.text}/>
+  {target==='notifications'&&hasNotifications?<View style={{position:'absolute',top:0,end:0,width:10,height:10,borderRadius:5,backgroundColor:t.accent}}/>:null}
  </Pressable>;
  const panel=menu&&menu!=='account'?<View ref={panelRef} testID="merchant-header-menu" {...(Platform.OS==='web'?{tabIndex:-1 as const}:{})} style={[
   {backgroundColor:t.elevated,borderColor:t.border,borderWidth:1,borderRadius:radii.control,padding:spacing.md,gap:spacing.sm},

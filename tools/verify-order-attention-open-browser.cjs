@@ -22,7 +22,7 @@ const {chromium,login,audit}=require('./browser-synthetic-session.cjs');
     return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({items:available?[notice]:[],more:false})});
    });
    await page.goto(role==='customer'?origin+'/?orders=1':origin);
-   if(role==='merchant')await page.getByRole('button',{name:'الإشعارات',exact:true}).first().click({timeout:60000});
+   if(role==='merchant')await page.getByRole('button',{name:/^الإشعارات(?:[، (]|$)/}).first().click({timeout:60000});
    const panel=page.getByTestId('order-attention-notifications');
    await panel.getByRole('button',{name:'سجل إشعارات متابعة الطلبات'}).click({timeout:60000});
    const item=panel.getByRole('button',{name:/طلب رقم 4/});

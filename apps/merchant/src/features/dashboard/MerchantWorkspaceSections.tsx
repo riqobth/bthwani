@@ -64,6 +64,7 @@ type Props = {
  session: Session;
  selected: Store;
  section: WorkspaceSection;
+ inquiryRequest?:{id:number;revision:number};
  settingsSection: StoreSettingsSection;
  onChangeSettingsSection: (section: StoreSettingsSection) => void;
  onSetSection: (section: WorkspaceSection) => void;
@@ -110,6 +111,7 @@ export function MerchantWorkspaceSections({
  session,
  selected,
  section,
+ inquiryRequest,
  settingsSection,
  onChangeSettingsSection,
  onSetSection,
@@ -286,7 +288,7 @@ export function MerchantWorkspaceSections({
     )}
    </SectionContent>
    {section==='reviews'&&!logoutPending?<StoreReviewsPanel key={selected.id} client={client} session={session} storeId={selected.id} busy={busy}/>:null}
-   {section==='inquiries'&&!logoutPending?<StoreInquiryInbox client={client} session={session} storeId={selected.id} busy={busy}
+   {section==='inquiries'&&!logoutPending?<StoreInquiryInbox key={`${selected.id}:${inquiryRequest?.revision??0}`} initialThread={inquiryRequest?.id} client={client} session={session} storeId={selected.id} busy={busy}
     onOrder={id=>{onSetSection('orders');void orderOps.refreshOrders(orderOps.orderFilter,[],false,id)}}/>:null}
    {section==='orders'&&!logoutPending?<StoreSupportPanel key={selected.id} client={client} session={session} storeId={selected.id} blocked={busy}/>:null}
    <SectionContent active={section === 'orders'}>

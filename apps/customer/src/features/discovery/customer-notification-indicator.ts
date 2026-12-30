@@ -1,19 +1,16 @@
 import type {ProductClient,Session} from '@bthwani/api-client';
+import {hasUnreadNotification} from '@bthwani/ui/notification-unread';
 import {readOfferAlertUnread} from './offer-alert-unread.ts';
 
 type Client=Pick<ProductClient,'offerAlerts'|'offerPriceAlerts'|'storeOfferInbox'|
  'listCustomerOrderAttentionNotifications'|'inquiryNotifications'|'supportNotifications'|'messageNotifications'>;
 
 async function unreadPage<T extends {id:number;read:boolean}>(read:(before?:number)=>Promise<{items:T[];more:boolean}>){
- let before:number|undefined;
- for(;;){
-  const page=await read(before);
-  if(page.items.some(item=>!item.read))return true;
-  if(!page.more)return false;
-  const next=page.items.at(-1)?.id;
-  if(next===undefined||before!==undefined&&next>=before)throw new Error('Invalid notification cursor');
-  before=next;
- }
+ return hasUnreadNotification<number>(async before=>{
+  const page=await read(before),next=page.more?page.items.at(-1)?.id:undefined;
+  if(page.more&&(next===undefined||before!==undefined&&next>=before))throw new Error('Invalid notification cursor');
+  return {items:page.items,next:next??null};
+ });
 }
 
 export async function readCustomerNotificationIndicator(client:Client,session:Session){

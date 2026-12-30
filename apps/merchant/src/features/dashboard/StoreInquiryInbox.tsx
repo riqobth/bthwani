@@ -5,15 +5,15 @@ import {Body,Button,Card,Row,Stack,SectionTitle} from '@bthwani/ui/components';
 import {StoreInquiry,InquiryNotifications} from '@bthwani/ui/store-inquiry';
 import {useProductDateTime} from '@bthwani/ui/date-time';
 
-export function StoreInquiryInbox({client,session,storeId,onOrder,busy}:{client:ProductClient;session:Session;storeId:number;onOrder:(id:number)=>void;busy:boolean}){
+export function StoreInquiryInbox({client,session,storeId,onOrder,busy,initialThread}:{client:ProductClient;session:Session;storeId:number;onOrder:(id:number)=>void;busy:boolean;initialThread?:number}){
  const scope=client.context(session);
  if(!scope)return null;
- return <Inbox key={[scope,storeId].join(':')} client={client} session={session} storeId={storeId} onOrder={onOrder} busy={busy}/>;
+ return <Inbox key={[scope,storeId,initialThread??'none'].join(':')} client={client} session={session} storeId={storeId} onOrder={onOrder} busy={busy} initialThread={initialThread}/>;
 }
 
-function Inbox({client,session,storeId,onOrder,busy}:{client:ProductClient;session:Session;storeId:number;onOrder:(id:number)=>void;busy:boolean}){
+function Inbox({client,session,storeId,onOrder,busy,initialThread}:{client:ProductClient;session:Session;storeId:number;onOrder:(id:number)=>void;busy:boolean;initialThread?:number}){
  const date=useProductDateTime();
- const [thread,setThread]=useState<number>();
+ const [thread,setThread]=useState<number|undefined>(initialThread);
  const [before,setBefore]=useState<number>();
  const [back,setBack]=useState<(number|undefined)[]>([]);
  const [page,setPage]=useState<StoreConversations>();
