@@ -791,6 +791,22 @@ func (q *Queries) SetStoreCouponSchedule(ctx context.Context, arg SetStoreCoupon
 	return coupon, err
 }
 
+const spinSyntheticPrizeWheel = `-- name: SpinSyntheticPrizeWheel :one
+SELECT promotions.spin_synthetic_wheel($1::uuid,$2::integer)
+`
+
+type SpinSyntheticPrizeWheelParams struct {
+	Subject pgtype.UUID
+	Roll    int32
+}
+
+func (q *Queries) SpinSyntheticPrizeWheel(ctx context.Context, arg SpinSyntheticPrizeWheelParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, spinSyntheticPrizeWheel, arg.Subject, arg.Roll)
+	var spin_synthetic_wheel []byte
+	err := row.Scan(&spin_synthetic_wheel)
+	return spin_synthetic_wheel, err
+}
+
 const storeCampaignResults = `-- name: StoreCampaignResults :one
 SELECT promotions.campaign_results($1::uuid,$2::bigint,$3::integer)::jsonb AS result
 `
@@ -822,6 +838,22 @@ func (q *Queries) StoreCampaigns(ctx context.Context, arg StoreCampaignsParams) 
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
+}
+
+const syntheticPrizeWheelState = `-- name: SyntheticPrizeWheelState :one
+SELECT promotions.synthetic_wheel_state($1::uuid,$2::boolean)
+`
+
+type SyntheticPrizeWheelStateParams struct {
+	Subject      pgtype.UUID
+	OperatorView bool
+}
+
+func (q *Queries) SyntheticPrizeWheelState(ctx context.Context, arg SyntheticPrizeWheelStateParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, syntheticPrizeWheelState, arg.Subject, arg.OperatorView)
+	var synthetic_wheel_state []byte
+	err := row.Scan(&synthetic_wheel_state)
+	return synthetic_wheel_state, err
 }
 
 const updateStoreCampaign = `-- name: UpdateStoreCampaign :one

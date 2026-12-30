@@ -1,29 +1,11 @@
 package delivery
 
 import (
-	"crypto/rand"
-	"math/big"
 	"net/http"
 	"slices"
 
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
-
-const (
-	wheelMaxPrizeUnits = int32(300)
-	wheelRollSpace     = int64(10000)
-)
-
-func drawSyntheticWheelPrize(roll int64) int32 {
-	switch {
-	case roll < 7000:
-		return 0
-	case roll < 9500:
-		return 100
-	default:
-		return wheelMaxPrizeUnits
-	}
-}
 
 func (s *Study) PreviewDeliveryStudyOrderFee(w http.ResponseWriter, r *http.Request) {
 	person, ok := s.identity.RequirePersonID(w, r)
@@ -145,38 +127,6 @@ func (s *Study) PreviewDeliveryStudyOrderFee(w http.ResponseWriter, r *http.Requ
 		NetFeeMinor:                 0,
 		RemainingDeliveries:         remaining,
 		Reason:                      nil,
-		SyntheticOnly:               true,
-		CommercialActivationPending: true,
-	})
-}
-
-func (s *Study) SpinDeliveryStudyWheel(w http.ResponseWriter, r *http.Request) {
-	person, ok := s.identity.RequirePersonID(w, r)
-	if !ok {
-		return
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if _, already := s.wheelDraws[person]; already {
-		httpapi.WriteError(w, 409)
-		return
-	}
-	// Check the largest possible prize before drawing so remaining budget never biases odds.
-	if s.wheelBudget-s.wheelSpent < wheelMaxPrizeUnits {
-		httpapi.WriteError(w, 409)
-		return
-	}
-	n, err := rand.Int(rand.Reader, big.NewInt(wheelRollSpace))
-	if err != nil {
-		httpapi.WriteError(w, 503)
-		return
-	}
-	prize := drawSyntheticWheelPrize(n.Int64())
-	s.wheelSpent += prize
-	s.wheelDraws[person] = prize
-	httpapi.WriteJSON(w, 200, httpapi.DeliveryStudyWheelSpinResult{
-		PrizeUnits:                  prize,
-		RemainingBudgetUnits:        s.wheelBudget - s.wheelSpent,
 		SyntheticOnly:               true,
 		CommercialActivationPending: true,
 	})

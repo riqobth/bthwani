@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import type {ProductClient,Session} from '@bthwani/api-client';
 import {useNavigate} from 'react-router';
 import {Alert,Button,Radio,Space} from 'antd';
 import {grid} from './StudyFields';
@@ -6,7 +7,7 @@ import {WheelStudy} from './prize-wheel/WheelStudy';
 import {ClassifiedStudy} from './classified-listings/ClassifiedStudy';
 import {IntelligenceStudy} from './intelligence/IntelligenceStudy';
 
-export function FeatureFeasibilityPanel() {
+export function FeatureFeasibilityPanel({client,session}:{client:ProductClient;session:Session}) {
   const navigate=useNavigate();
   const [study, setStudy] = useState<'wheel' | 'classified' | 'intelligence'>('wheel');
   return <section aria-label="دراسات الجدوى"><Space orientation="vertical" size="middle" style={{ width: '100%' }}>
@@ -20,7 +21,7 @@ export function FeatureFeasibilityPanel() {
       </div>
     </Radio.Group>
     <Button onClick={()=>navigate('/delivery-subscriptions')}>فتح اشتراكات التوصيل في التسويق</Button>
-    <div hidden={study !== 'wheel'}><WheelStudy /></div>
+    <div hidden={study !== 'wheel'}><WheelStudy client={client} session={session}/></div>
     <div hidden={study !== 'classified'}><ClassifiedStudy /></div>
     <div hidden={study !== 'intelligence'}><IntelligenceStudy /></div>
   </Space></section>;

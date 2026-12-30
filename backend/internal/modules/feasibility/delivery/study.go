@@ -26,9 +26,6 @@ type Study struct {
 	identity      Identity
 	plans         []httpapi.DeliveryStudyPlan
 	subscriptions map[int64]subscription
-	wheelBudget   int32
-	wheelSpent    int32
-	wheelDraws    map[int64]int32
 	now           func() time.Time
 }
 
@@ -47,7 +44,7 @@ func New(identity Identity) *Study {
 		{Id: "basic", Name: "الباقة الأساسية", Price: 1200, Deliveries: 4, Days: 30, Minimum: 0, Fee: 400, Cost: 250, StoreIds: slices.Clone(stores), Published: true, Revision: 1},
 		{Id: "plus", Name: "باقة بلس", Price: 1800, Deliveries: 6, Days: 30, Minimum: 2000, Fee: 400, Cost: 250, StoreIds: slices.Clone(stores), Published: true, Revision: 1},
 		{Id: "gold", Name: "الباقة الذهبية", Price: 3000, Deliveries: 12, Days: 90, Minimum: 2000, Fee: 400, Cost: 250, StoreIds: slices.Clone(stores), Published: true, Revision: 1},
-	}, subscriptions: make(map[int64]subscription), wheelBudget: 3000, wheelDraws: make(map[int64]int32), now: func() time.Time { return time.Now().UTC() }}
+	}, subscriptions: make(map[int64]subscription), now: func() time.Time { return time.Now().UTC() }}
 }
 
 func decode[T any](w http.ResponseWriter, r *http.Request, required []string) (T, bool) {

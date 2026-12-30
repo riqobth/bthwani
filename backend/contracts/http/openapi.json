@@ -88780,6 +88780,106 @@
           }
         }
       }
+    },
+    "/development/delivery-study/wheel": {
+      "get": {
+        "operationId": "GetSyntheticPrizeWheel",
+        "tags": [
+          "Development"
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already spun or synthetic budget exhausted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Synthetic wheel state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyntheticPrizeWheelState"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/operator/development/prize-wheel": {
+      "get": {
+        "operationId": "GetOperatorSyntheticPrizeWheel",
+        "tags": [
+          "Development"
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already spun or synthetic budget exhausted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Synthetic wheel state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyntheticPrizeWheelState"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -124217,6 +124317,60 @@
           "versionId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "SyntheticPrizeWheelState": {
+        "type": "object",
+        "required": [
+          "budgetPoints",
+          "awardedPoints",
+          "remainingPoints",
+          "odds"
+        ],
+        "properties": {
+          "budgetPoints": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "awardedPoints": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "remainingPoints": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "odds": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "required": [
+                "points",
+                "chancesBps"
+              ],
+              "properties": {
+                "points": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                },
+                "chancesBps": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 1,
+                  "maximum": 10000
+                }
+              }
+            }
+          },
+          "result": {
+            "$ref": "#/components/schemas/DeliveryStudyWheelSpinResult"
           }
         }
       }

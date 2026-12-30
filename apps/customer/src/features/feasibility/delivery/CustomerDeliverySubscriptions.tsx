@@ -3,6 +3,7 @@ import {ServiceError} from '@bthwani/api-client';
 import type {DeliveryStudyOffer,DeliveryStudyStore,DeliveryStudySubscription,ProductClient,Session} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,SectionTitle,Stack} from '@bthwani/ui/components';
 import {router} from 'expo-router';
+import {CustomerSyntheticPrizeWheel} from './CustomerSyntheticPrizeWheel';
 
 export function CustomerDeliverySubscriptions({client,session}:{client:ProductClient;session?:Session}){
  const [plans,setPlans]=useState<DeliveryStudyOffer[]|null>(null);
@@ -12,8 +13,6 @@ export function CustomerDeliverySubscriptions({client,session}:{client:ProductCl
  const [consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [feePreview,setFeePreview]=useState<{covered:boolean;netFeeMinor:number;discountMinor:number;remainingDeliveries:number;reason:string|null;consumed?:boolean}|null>(null);
  const [trialOrderSeq,setTrialOrderSeq]=useState(1);
- const [wheelResult,setWheelResult]=useState<{prizeUnits:number;remainingBudgetUnits:number}|null>(null);
- const [wheelNote,setWheelNote]=useState('');
  const load=useCallback(async()=>{
   if(!session)return;
   const [p,s,locations]=await Promise.all([client.deliveryStudyPlans(session),client.deliveryStudySubscription(session),client.deliveryStudyStores(session)]);
@@ -73,19 +72,7 @@ export function CustomerDeliverySubscriptions({client,session}:{client:ProductCl
         :(feePreview.reason??'غير مشمول في التجربة.')}
       </Banner>:null}
      </Stack>:null}
-     <Stack gap="sm" padding="md" radius="control" borderWidth={1} borderColor="border">
-      <SectionTitle>عجلة الجوائز التجريبية</SectionTitle>
-      <Body color="muted">إعدادات التطوير المحلي الافتراضية: ميزانية 3000 وحدة · الجوائز (0 / 100 / 300 وحدة) · سحب واحد مجاني لكل مستخدم دون أي أثر مالي حقيقي.</Body>
-      <Button variant="secondary" disabled={busy||wheelResult!==null} onPress={()=>{
-       setBusy(true);setWheelNote('');
-       void client.spinDeliveryStudyWheel(session)
-        .then(res=>setWheelResult(res))
-        .catch(e=>setWheelNote(e instanceof ServiceError&&e.status===409?'تمت المشاركة مسبقًا أو انتهت ميزانية التجربة.':'تعذر إجراء السحب التجريبي.'))
-        .finally(()=>setBusy(false));
-      }}>تدوير عجلة الجوائز التجريبية</Button>
-      {wheelResult?<Banner tone="info" role="status">{`النتيجة التجريبية: ${wheelResult.prizeUnits} وحدة · المتبقي من الميزانية الافتراضية ${wheelResult.remainingBudgetUnits}`}</Banner>:null}
-      {wheelNote?<Banner tone="warning" role="alert">{wheelNote}</Banner>:null}
-     </Stack>
+     <CustomerSyntheticPrizeWheel key={client.context(session)} client={client} session={session}/>
      {plans===null&&!error?<Body color="muted">جارٍ تحميل الباقات…</Body>:null}
      {plans?.length===0?<Body color="muted">لا توجد باقات تجريبية منشورة حاليًا.</Body>:null}
      {plans?.map(p=><Stack key={p.id} gap="sm" padding="md" radius="control" borderWidth={1} borderColor="border">

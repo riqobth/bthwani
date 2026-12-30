@@ -412,7 +412,7 @@ export function OperatorPanels({
           {
             key: "feature-feasibility",
             label: "دراسات الجدوى",
-            children: <FeatureFeasibilityPanel />,
+            children: <FeatureFeasibilityPanel client={client} session={session}/>,
           },
           {
             key: "global-shopping",

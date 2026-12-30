@@ -33,6 +33,7 @@ export type {OrderDeliveryReschedule,ProposeOrderDeliveryRescheduleInput,Coordin
 import {giftCreditOperations} from "./domains/finance/gift-credits";
 export type {GiftCredit,GiftCreditPage,GiftCreditEvent,GiftCreditState,IssueGiftCreditInput,VerifyGiftCreditRecipientInput,RedeemGiftCreditInput,CancelGiftCreditInput} from "./domains/finance/gift-credits";
 import {loyaltyReviewOperations} from "./domains/promotions/loyalty-reviews";
+import {syntheticPrizeWheelOperations} from './domains/promotions/synthetic-prize-wheel';
 import {loyaltyProgramOperations} from "./domains/promotions/loyalty-program";
 export type {LoyaltyProgram,LoyaltyProgramUpdate} from "./domains/promotions/loyalty-program";
 import {loyaltyOperations} from "./domains/promotions/loyalty";
@@ -268,6 +269,7 @@ export function productClient(
     ...giftCreditOperations(context),
     ...loyaltyOperations(context),
     ...loyaltyProgramOperations(context),
+    ...syntheticPrizeWheelOperations(context),
     ...loyaltyReviewOperations(context),
     ...externalDeliveryOperations(context),
     ...supportTempAccessOperations(context),
@@ -514,3 +516,5 @@ export type {CodDiscrepancyReview} from './domains/finance/cod-discrepancies';
 export type {LoyaltyReview, LoyaltyReviewPage} from "./domains/promotions/loyalty-reviews";
 
 export type {ReviewPhoto,ReviewPhotoTakedownItem,CustomerProductReviewPhotoCommand,ProductReviewPhotoQueueItem,ReviewPhotoCommand,CustomerReviewPhotoCommand,OperatorReviewPhotoCommand,ReviewPhotoQueueItem} from "./domains/discovery/review-photos";
+
+export type {SyntheticPrizeWheelState} from './domains/promotions/synthetic-prize-wheel';

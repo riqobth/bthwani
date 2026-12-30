@@ -671,7 +671,16 @@ The local delivery-subscription feasibility study lives in
 `backend/internal/modules/feasibility/delivery`. Its shared plan and lifecycle serve the
 Operator, Merchant and Customer study views through the canonical OpenAPI
 contract. Scenario evaluation uses the same lifecycle and never activates payment
-or fulfillment. Study state resets when the local API restarts.
+or fulfillment. Subscription study state resets when the local API restarts.
+
+The local prize wheel uses Promotions for durable campaign and draw evidence.
+Local market initialization seeds its virtual point budget without replacing
+existing draws. Awards use the shared loyalty tables with a separate
+`synthetic_platform` scope. Ordinary loyalty reads and redemption exclude that
+scope. The local API requires explicit synthetic mode and does not post money.
+Customer readback recovers the original draw, and the Operator sees aggregate
+capacity without participant identities. Commercial activation remains subject
+to owner approval.
 
 ## Data, contracts and integrity
 

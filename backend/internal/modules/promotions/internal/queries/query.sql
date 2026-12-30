@@ -185,3 +185,9 @@ SELECT promotions.quantity_private_quote(sqlc.narg(subject)::uuid,sqlc.arg(store
 -- name: QuantityCheckoutQuote :one
 SELECT promotions.quantity_checkout_quote(sqlc.narg(subject)::uuid,sqlc.arg(store_id)::bigint,
  sqlc.arg(subtotal)::bigint,sqlc.arg(currency)::text,sqlc.arg(items)::jsonb,sqlc.arg(allow_platform)::boolean)::jsonb AS result;
+
+-- name: SyntheticPrizeWheelState :one
+SELECT promotions.synthetic_wheel_state(sqlc.arg(subject)::uuid,sqlc.arg(operator_view)::boolean);
+
+-- name: SpinSyntheticPrizeWheel :one
+SELECT promotions.spin_synthetic_wheel(sqlc.arg(subject)::uuid,sqlc.arg(roll)::integer);

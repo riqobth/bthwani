@@ -127,7 +127,7 @@ export function deliveryStudyOperations({api, headers, writeHeaders, bounded}: C
    });
    if (!r.response.ok) throw new ServiceError(r.response.status);
    const data = r.data;
-   if (!data || data.syntheticOnly !== true || data.commercialActivationPending !== true) {
+   if (data?.syntheticOnly !== true || data.commercialActivationPending !== true) {
     throw new ServiceError(503);
    }
    return data;
@@ -139,7 +139,8 @@ export function deliveryStudyOperations({api, headers, writeHeaders, bounded}: C
    });
    if (!r.response.ok) throw new ServiceError(r.response.status);
    const data = r.data;
-   if (!data || data.syntheticOnly !== true || data.commercialActivationPending !== true) {
+   if (data?.syntheticOnly !== true || data.commercialActivationPending !== true ||
+    !number(data.prizeUnits,0,1000000) || !number(data.remainingBudgetUnits,0,1000000)) {
     throw new ServiceError(503);
    }
    return data;
