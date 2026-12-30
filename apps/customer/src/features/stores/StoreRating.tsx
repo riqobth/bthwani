@@ -52,7 +52,7 @@ export function OrderStoreRatingPanel({client,session,id}:{client:Client;session
    }else setError('لم يتأكد الحفظ. أعد محاولة التقييم نفسه.');
   }finally{writing.current=false;setBusy(false)}
  }
- return <Card gap="sm">
+ return <Card testID="order-store-rating" gap="sm">
   <Body emphasis="strong">تقييم المتجر</Body>
   {error?<Banner tone="warning" role="alert">{error}</Banner>:null}
   {!rating?<Button variant="ghost" onPress={()=>{setError('');setVersion(v=>v+1)}}>إعادة قراءة التقييم</Button>:

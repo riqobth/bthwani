@@ -26,9 +26,9 @@ function readWebFile(file:Blob):Promise<string>{
 }
 
 // The system picker grants access to the selected item only. Selection never sends it.
-export async function pickConversationVisual():Promise<ConversationVisual|null>{
+async function pickVisual(imagesOnly:boolean):Promise<ConversationVisual|null>{
  const result=await ImagePicker.launchImageLibraryAsync({
-  mediaTypes:['images','videos'],allowsMultipleSelection:false,allowsEditing:false,exif:false,base64:false,quality:0.8
+  mediaTypes:imagesOnly?['images']:['images','videos'],allowsMultipleSelection:false,allowsEditing:false,exif:false,base64:false,quality:0.8
  });
  if(result.canceled)return null;
  const asset=result.assets[0];
@@ -52,4 +52,12 @@ export async function pickConversationVisual():Promise<ConversationVisual|null>{
  } finally {
   if(!asset.file)cleanPickedVisual(asset.uri);
  }
+}
+
+export function pickConversationVisual(){return pickVisual(false)}
+export type ReviewImage={mediaType:'image/jpeg'|'image/png';base64:string};
+export async function pickReviewImage():Promise<ReviewImage|null>{
+ const visual=await pickVisual(true);
+ if(visual?.mediaType==='video/mp4')throw new Error('image format');
+ return visual?{mediaType:visual.mediaType,base64:visual.base64}:null;
 }

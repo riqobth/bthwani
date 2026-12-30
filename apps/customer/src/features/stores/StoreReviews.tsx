@@ -1,3 +1,5 @@
+import {ReviewPhotoEditor} from './ReviewPhotoEditor';
+import {MediaImage} from '@bthwani/ui/media';
 import {useEffect,useRef,useState} from 'react';
 import {isDefiniteWriteRejection, type CustomerStoreReview,type PublicStoreReview,type Session,validDraftText} from '@bthwani/api-client';
 import {Banner,Body,Button,EmptyState,Field,SkeletonCard,Stack} from '@bthwani/ui/components';
@@ -24,6 +26,7 @@ export function StoreReviewList({client,id}:{client:Client;id:number}){
    page.items.map(v=><Stack key={v.id} gap="xs" padding="sm" background="surface" radius="card">
     <Body emphasis="strong">{v.score} من 5 · {date(v.publishedAt)}</Body><Body>{v.body}</Body>
     {v.reply?<Body>{`رد المتجر: ${v.reply}`}</Body>:null}
+    {v.hasPhoto?<PublicReviewPhoto client={client} id={v.id}/>:null}
    </Stack>)}
    {back.length?<Button variant="ghost" onPress={()=>{setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>المراجعات الأحدث</Button>:null}
    {page?.more?<Button variant="ghost" onPress={()=>{setBack(v=>[...v,before]);setBefore(page.items.at(-1)?.id)}}>المراجعات الأقدم</Button>:null}
@@ -81,6 +84,7 @@ export function CustomerReviewPanel({client,session,id}:{client:Client;session:S
       onDone={v=>setReview(v)} onRefresh={()=>setVersion(n=>n+1)}/>:null}
     </>:null}
    </>}
+  {review&&['pending','published','rejected'].includes(review.state)?<ReviewPhotoEditor key={id+':'+review.revision} client={client} session={session} id={id} allowUpload={review.state!=='rejected'}/>:null}
  </Stack>;
 }
 
@@ -103,5 +107,19 @@ function ReviewWithdrawal({client,session,id,revision,onDone,onRefresh}:{
    <Button disabled={busy} onPress={()=>void withdraw()}>{uncertain?'إعادة محاولة السحب':'تأكيد سحب المراجعة'}</Button>
    {!uncertain?<Button variant="ghost" disabled={busy} onPress={()=>setConfirm(false)}>رجوع</Button>:null}</>:
    <Button variant="ghost" onPress={()=>setConfirm(true)}>سحب المراجعة</Button>}
+ </Stack>;
+}
+
+function PublicReviewPhoto({client,id}:{client:Client;id:number}){
+ const [image,setImage]=useState<string>(),[busy,setBusy]=useState(false),[error,setError]=useState(false);
+ async function open(){
+  if(busy)return;setBusy(true);setError(false);
+  try{setImage(await client.reviewPhotoImage(undefined,'public',id,'published'))}
+  catch{setError(true)}finally{setBusy(false)}
+ }
+ return <Stack gap="xs">
+  {image?<><MediaImage base64={image} label="صورة مرفقة بالمراجعة"/><Button variant="ghost" onPress={()=>setImage(undefined)}>إغلاق الصورة</Button></>:
+   <Button variant="ghost" disabled={busy} onPress={()=>void open()}>عرض صورة المراجعة</Button>}
+  {error?<Body role="alert">تعذّر عرض الصورة.</Body>:null}
  </Stack>;
 }

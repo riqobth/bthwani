@@ -315,6 +315,81 @@ func (q *Queries) ReviewLifecycle(ctx context.Context, arg ReviewLifecycleParams
 	return result, err
 }
 
+const reviewPhoto = `-- name: ReviewPhoto :one
+SELECT discovery.review_photo($1::uuid,$2::bigint,$3::text,
+ $4::text,$5::uuid,$6::bigint,$7::bigint,
+ $8::bytea,$9::text)::jsonb AS result
+`
+
+type ReviewPhotoParams struct {
+	Subject      pgtype.UUID
+	Target       int64
+	Mode         string
+	Action       string
+	Request      pgtype.UUID
+	Expected     pgtype.Int8
+	TextRevision pgtype.Int8
+	Content      []byte
+	Note         pgtype.Text
+}
+
+func (q *Queries) ReviewPhoto(ctx context.Context, arg ReviewPhotoParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, reviewPhoto,
+		arg.Subject,
+		arg.Target,
+		arg.Mode,
+		arg.Action,
+		arg.Request,
+		arg.Expected,
+		arg.TextRevision,
+		arg.Content,
+		arg.Note,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const reviewPhotoImage = `-- name: ReviewPhotoImage :one
+SELECT discovery.review_photo_image($1::uuid,$2::bigint,$3::text,
+ $4::text)::bytea AS result
+`
+
+type ReviewPhotoImageParams struct {
+	Subject pgtype.UUID
+	Target  int64
+	Mode    string
+	Kind    string
+}
+
+func (q *Queries) ReviewPhotoImage(ctx context.Context, arg ReviewPhotoImageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, reviewPhotoImage,
+		arg.Subject,
+		arg.Target,
+		arg.Mode,
+		arg.Kind,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const reviewPhotoQueue = `-- name: ReviewPhotoQueue :one
+SELECT discovery.review_photo_queue($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ReviewPhotoQueueParams struct {
+	Subject  pgtype.UUID
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) ReviewPhotoQueue(ctx context.Context, arg ReviewPhotoQueueParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, reviewPhotoQueue, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const reviewQueue = `-- name: ReviewQueue :one
 SELECT discovery.review_queue($1::uuid,$2::bigint)::jsonb AS result
 `

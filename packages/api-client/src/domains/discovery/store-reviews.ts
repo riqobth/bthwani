@@ -5,8 +5,9 @@ import {isTimestamp as date,record,storeId,trimmedText} from '../../validation/p
 
 export type CustomerStoreReview={orderId:number;state:'none'|'pending'|'published'|'rejected'|'withdrawn'|'removed';body:string|null;revision:string|null};
 export type OperatorStoreReview={id:number;orderId:number;storeId:number;score:number;body:string;state:'pending'|'published'|'rejected'|'withdrawn'|'removed';createdAt:string;revision:string;report?:string|null};
-export type PublicStoreReview={id:number;score:number;body:string;publishedAt:string;reply:string|null};
-export type MerchantStoreReview=PublicStoreReview&{revision:string;reported:boolean};
+type ReviewContent={id:number;score:number;body:string;publishedAt:string;reply:string|null};
+export type PublicStoreReview=ReviewContent&{hasPhoto:boolean};
+export type MerchantStoreReview=ReviewContent&{revision:string;reported:boolean};
 export type OperatorStoreReviewReport={id:number;reviewId:number;storeId:number;score:number;body:string;report:string;createdAt:string;resolution:string|null;resolvedAt:string|null};
 type Page<T>={items:T[];more:boolean};
 function report(v:unknown):OperatorStoreReviewReport{
@@ -30,14 +31,18 @@ function operator(v:unknown):OperatorStoreReview{
   state:v.state as OperatorStoreReview['state'],createdAt:v.createdAt,revision:v.revision,
   ...('report' in v?{report:v.report===null?null:trimmedText(v.report,500,503)}:{})};
 }
-function published(v:unknown):PublicStoreReview{
+function content(v:unknown):ReviewContent{
  if(!record(v)||Object.keys(v).length!==5||!storeId(v.id)||!score(v.score)||!date(v.publishedAt))throw new ServiceError(503);
  return {id:v.id,score:v.score,body:trimmedText(v.body,500,503),publishedAt:v.publishedAt,reply:v.reply===null?null:trimmedText(v.reply,500,503)};
+}
+function published(v:unknown):PublicStoreReview{
+ if(!record(v)||Object.keys(v).length!==6||typeof v.hasPhoto!=='boolean')throw new ServiceError(503);
+ const {hasPhoto,...rest}=v;return {...content(rest),hasPhoto};
 }
 function merchant(v:unknown):MerchantStoreReview{
  if(!record(v)||Object.keys(v).length!==7||!revision(v.revision)||typeof v.reported!=='boolean')throw new ServiceError(503);
  const {revision:rev,reported,...rest}=v;
- return {...published(rest),revision:rev,reported};
+ return {...content(rest),revision:rev,reported};
 }
 function page<T extends {id:number}>(v:unknown,parse:(v:unknown)=>T,before?:number):Page<T>{
  if(!record(v)||Object.keys(v).length!==2||!Array.isArray(v.items)||v.items.length>20||typeof v.more!=='boolean'||

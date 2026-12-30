@@ -1,3 +1,4 @@
+import {reviewPhotoOperations} from './review-photos';
 import {deliveryRatingOperations} from './delivery-ratings';
 import {productRatingOperations} from './product-ratings';
 import {parseOfferComparison} from './offer-comparison';
@@ -62,6 +63,7 @@ export function discoveryOperations(context: ClientContext) {
     return offers;
   }
   return {
+    ...reviewPhotoOperations(context),
     ...productRatingOperations(context),
     ...deliveryRatingOperations(context),
     offerComparison:(store:number,item:number)=>bounded(async(signal)=>{

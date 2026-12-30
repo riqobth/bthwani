@@ -119,7 +119,7 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,book}:{raw
      {entry.status==='completed'?<OrderProductRatings key={reader.scope+':products:'+entry.id} client={reader.client} session={reader.session} id={entry.id}/>:null}
      {reader.scope&&entry.status==='completed'&&entry.handoverMethod==='delivery'&&entry.deliveryStatus==='delivered'?
       <OrderDeliveryRating key={`${reader.scope}:delivery-rating:${entry.id}`} client={reader.client} session={reader.session} id={entry.id}/>:null}
-     {entry.status==='completed'?<OrderStoreRatingPanel client={reader.client} session={reader.session} id={entry.id}/>:null}
+     {reader.scope&&entry.status==='completed'?<OrderStoreRatingPanel key={`${reader.scope}:store-rating:${entry.id}`} client={reader.client} session={reader.session} id={entry.id}/>:null}
      {entry.status==='completed'?<InspectedRefundReadback readFull={reader.client.customerInspectedWalletRefund} readPartial={reader.client.customerPartialInspectedWalletRefund} session={reader.session} order={entry}/>:null}
      {entry.status==='completed'?<AfterDeliveryPanel order={entry} busy={busy} commit={commit}/>:null}
     </>}

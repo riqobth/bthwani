@@ -60,3 +60,15 @@ SELECT discovery.order_delivery_rating(sqlc.arg(subject)::uuid,sqlc.arg(target):
 
 -- name: CaptainDeliveryRating :one
 SELECT discovery.captain_delivery_rating(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: ReviewPhoto :one
+SELECT discovery.review_photo(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(mode)::text,
+ sqlc.arg(action)::text,sqlc.narg(request)::uuid,sqlc.narg(expected)::bigint,sqlc.narg(text_revision)::bigint,
+ sqlc.narg(content)::bytea,sqlc.narg(note)::text)::jsonb AS result;
+
+-- name: ReviewPhotoImage :one
+SELECT discovery.review_photo_image(sqlc.narg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(mode)::text,
+ sqlc.arg(kind)::text)::bytea AS result;
+
+-- name: ReviewPhotoQueue :one
+SELECT discovery.review_photo_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS result;
