@@ -83,6 +83,7 @@
     "./store-page-content": "./src/expo/storefront/store-page-content.tsx",
     "./store-sections": "./src/expo/storefront/store-sections.tsx",
     "./location-pin-picker": "./src/expo/features/location-pin/LocationPinPicker.tsx",
+    "./device-position-types": "./src/expo/features/location-pin/device-position-types.ts",
     "./device-position": "./src/expo/features/location-pin/DevicePositionButton.tsx",
     "./local-simulation": "./src/expo/development/local-simulation.ts",
     "./shared/account-recovery": "./src/shared/identity/use-account-recovery.ts",

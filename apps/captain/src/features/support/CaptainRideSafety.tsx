@@ -3,6 +3,7 @@ import {uuid} from 'expo';
 import {isDefiniteWriteRejection,validOrderMessageBody,type ProductClient,type Session,type SupportCase,type SupportCasePage} from '@bthwani/api-client';
 import {Badge,Banner,Body,Button,Card,Field,ItemTitle,Row,Stack} from '@bthwani/ui/components';
 import {readSupportCheckpoint,saveSupportCheckpoint,clearSupportCheckpoint} from '@bthwani/ui/support-request-checkpoint';
+import {CaptainSafetyLocation} from './CaptainSafetyLocation';
 import {useProductDateTime} from '@bthwani/ui/date-time';
 
 type Props={client:ProductClient;session:Session;rideId?:number;active:boolean;onClose:()=>void};
@@ -146,6 +147,7 @@ function SafetyWorkspace({client,session,rideId,active,onClose,scope}:Props&{sco
    <Button compact variant="ghost" disabled={busy} onPress={onClose}>إغلاق</Button>
   </Row>
   <Body color="muted">يراجع فريق الدعم البلاغات. عند وجود خطر فوري تواصل مع خدمات الطوارئ المحلية عندما يكون ذلك آمنًا.</Body>
+  {rideId!==undefined&&active?<CaptainSafetyLocation/>:null}
   {notice?<Banner tone="success" role="status">{notice}</Banner>:null}
   {error?<Banner tone="warning" role="alert">{error}<Button compact variant="ghost" onPress={()=>setVersion(v=>v+1)}>تحديث</Button></Banner>:null}
   {!ready&&!detail&&!list&&!error?<Body role="status">جارٍ تحميل البلاغات…</Body>:null}

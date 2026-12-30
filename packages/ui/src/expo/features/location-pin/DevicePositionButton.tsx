@@ -2,10 +2,11 @@ import {useEffect,useRef,useState} from 'react';
 import {isStoreDiscoveryPoint,type StoreDiscoveryPoint} from '@bthwani/api-client';
 import {Body,Button,Stack} from '../../components/primitives';
 import {requestDevicePosition} from './device-position';
+import {freshDevicePosition,type DevicePositionSnapshot} from './device-position-types';
 import {localSimulation} from '../../development/local-simulation';
 
 export function DevicePositionButton({disabled,onLocation,label='استخدام موقع الجهاز'}:{
- disabled?:boolean;onLocation:(point:StoreDiscoveryPoint)=>void;label?:string;
+ disabled?:boolean;onLocation:(point:StoreDiscoveryPoint,snapshot:DevicePositionSnapshot)=>void;label?:string;
 }){
  const generation=useRef(0),running=useRef(false);
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
@@ -15,10 +16,10 @@ export function DevicePositionButton({disabled,onLocation,label='استخدام 
   const current=++generation.current;
   running.current=true;setBusy(true);setMessage('');
   try{
-   const point=await requestDevicePosition();
+   const snapshot=await requestDevicePosition();
    if(current!==generation.current)return;
-   if(point===null)setMessage('لم يُسمح باستخدام الموقع. يمكنك المتابعة دون تحديده.');
-   else if(isStoreDiscoveryPoint(point))onLocation(point);
+   if(snapshot===null)setMessage('لم يُسمح باستخدام الموقع. يمكنك المتابعة دون تحديده.');
+   else if(isStoreDiscoveryPoint(snapshot.point)&&freshDevicePosition(snapshot,Date.now()))onLocation(snapshot.point,snapshot);
    else setMessage('تعذّر تحديد موقع صالح. أعد المحاولة.');
   }catch{
    if(current===generation.current)setMessage('تعذّر تحديد الموقع. أعد المحاولة أو استخدم خيارًا آخر.');

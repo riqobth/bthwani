@@ -1,9 +1,9 @@
 import * as Location from 'expo-location';
-import type {StoreDiscoveryPoint} from '@bthwani/api-client';
 import {localSimulation,syntheticLocation} from '../../development/local-simulation';
+import type {DevicePositionSnapshot} from './device-position-types';
 
-export async function requestDevicePosition():Promise<StoreDiscoveryPoint|null>{
- if(localSimulation)return syntheticLocation;
+export async function requestDevicePosition():Promise<DevicePositionSnapshot|null>{
+ if(localSimulation)return {point:syntheticLocation,timestamp:Date.now(),accuracy:null};
  const permission=await Location.requestForegroundPermissionsAsync();
  if(!permission.granted)return null;
  let timer:ReturnType<typeof setTimeout>|undefined;
@@ -12,6 +12,7 @@ export async function requestDevicePosition():Promise<StoreDiscoveryPoint|null>{
    Location.getCurrentPositionAsync({accuracy:Location.Accuracy.Balanced}),
    new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error('timeout')),12000)}),
   ]);
-  return {latitude:position.coords.latitude,longitude:position.coords.longitude};
+  return {point:{latitude:position.coords.latitude,longitude:position.coords.longitude},
+   timestamp:position.timestamp,accuracy:position.coords.accuracy};
  }finally{if(timer)clearTimeout(timer)}
 }
