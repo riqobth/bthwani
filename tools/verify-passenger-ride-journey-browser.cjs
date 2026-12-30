@@ -1,6 +1,7 @@
-// Run once against the requested route-pinned ride from --fare-demo.
+// Verify the immediate passenger journey against the route-pinned ride from --fare-demo.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
+const {randomUUID}=require('node:crypto');
 const path=require('node:path');
 const {chromium}=require(process.env.BTHWANI_PLAYWRIGHT_MODULE||path.join(process.cwd(),'.git/bthwani-browser-tools/node_modules/playwright-core'));
 const state=process.env.BTHWANI_SYNTHETIC_STATE,axe=process.env.BTHWANI_AXE_PATH,port=process.env.BTHWANI_PORT||'60279';
@@ -21,10 +22,20 @@ async function login(browser,role){
  const browser=await chromium.launch({channel:'chrome',args:['--no-sandbox','--no-proxy-server']});
  try{
   const customer=await login(browser,'customer');
+  const areas=await customer.context.request.get(customer.origin+'/public/service-areas');
+  assert.equal(areas.status(),200);
+  const [area]=await areas.json();
+  assert.ok(area?.serviceAreaId,'Prepare the local fare demo first');
+  const created=await customer.context.request.post(customer.origin+'/mobility/rides',{
+   headers:{Origin:customer.origin},data:{requestId:randomUUID(),pickupAreaId:area.serviceAreaId,
+    pickupAddress:'نقطة اختبار رحلة الراكب',pickupLatitude:15,pickupLongitude:44,
+    dropoffAreaId:area.serviceAreaId,dropoffAddress:'وجهة اختبار رحلة الراكب',
+    dropoffLatitude:15.01,dropoffLongitude:44.01,vehicleClass:'economy'}});
+  assert.equal(created.status(),201);
+  const id=String((await created.json()).id);
   await customer.page.goto(customer.origin+'/?rides=1');
-  const row=customer.page.locator('[data-testid^="customer-ride-"]').filter({hasText:'نقطة أساس الأجرة'});
+  const row=customer.page.getByTestId('customer-ride-'+id);
   await row.waitFor({timeout:60000});
-  const id=(await row.getAttribute('data-testid')).replace('customer-ride-','');
   stage='automatic acceptance form';
   let failRefresh=false;
   await customer.page.route(`**/mobility/ride-offers/${id}/auto`,async route=>{
@@ -61,8 +72,51 @@ async function login(browser,role){
    runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>v.id),id);
   assert.deepEqual(violations,[]);
   assert.equal(await customer.page.locator('html').getAttribute('dir'),'rtl');
+  stage='Customer selection';
+  const selectionResponse=customer.page.waitForResponse(r=>new URL(r.url()).pathname===`/mobility/ride-offers/${id}/select`&&r.request().method()==='POST');
   await row.getByRole('button',{name:'اختيار هذا العرض'}).click();
+  const selected=await selectionResponse;
+  assert.equal(selected.status(),200);
+  const agreement=await selected.json();
+  assert.equal(agreement.status,'assigned');
+  assert.equal(agreement.fareApproved,true);
+  assert.ok(agreement.fareMinor>0);
   await row.getByText('تم قبول الرحلة',{exact:true}).waitFor({timeout:30000});
-  console.log('PASS automatic acceptance recovery, Captain offer, captured fare basis, Customer selection, RTL/axe');
+  const displayedFare=(await row.getByText(/^الأجرة:/).textContent()).replace('الأجرة:','').trim();
+
+  for(const [action,label,status] of [
+   ['arrive','وصلت لنقطة الانطلاق','arrived'],
+   ['start','بدء الرحلة','in_progress'],
+   ['complete','إكمال الرحلة','completed'],
+  ]){
+   stage=action;
+   const response=captain.page.waitForResponse(r=>new URL(r.url()).pathname===`/captain/rides/${id}/transition`&&r.request().method()==='POST');
+   await offer.getByRole('button',{name:label,exact:true}).click({timeout:30000});
+   const result=await response;
+   assert.equal(result.status(),200);
+   const ride=await result.json();
+   assert.equal(ride.status,status);
+   assert.equal(ride.fareMinor,agreement.fareMinor);
+   assert.equal(ride.fareCurrency,agreement.fareCurrency);
+   assert.equal(ride.pickupAddress,agreement.pickupAddress);
+   assert.equal(ride.dropoffAddress,agreement.dropoffAddress);
+  }
+  stage='Customer receipt';
+  await row.getByText('إيصال الرحلة',{exact:true}).waitFor({timeout:45000});
+  const receipt=await row.getByText('الأجرة النهائية:',{exact:false}).textContent();
+  assert.ok(receipt.includes(displayedFare),'Receipt must show the accepted fare');
+  await row.getByText('لا يثبت هذا الإيصال تحصيل الدفع.',{exact:true}).waitFor();
+  stage='Operator completion';
+  const operator=await login(browser,'operator');
+  await operator.page.goto(operator.origin+'/#/mobility');
+  const operatorRow=operator.page.locator('tr').filter({has:operator.page.getByText('#'+id,{exact:true})});
+  await operatorRow.getByText('مكتملة',{exact:true}).waitFor({timeout:30000});
+  await operatorRow.getByText(displayedFare,{exact:true}).waitFor();
+  assert.equal(await operator.page.locator('html').getAttribute('dir'),'rtl');
+  await operator.page.addScriptTag({path:axe});
+  const operatorViolations=await operator.page.evaluate(async()=>(await window.axe.run(document,{
+   runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>v.id));
+  assert.deepEqual(operatorViolations,[]);
+  console.log('PASS passenger offer, arrival, start, completion, receipt and Operator readback, RTL/axe');
  }finally{await browser.close()}
-})().catch(error=>{console.error('Fare basis browser verification failed at '+stage+': '+error.name+' '+String(error.message).split('\n')[0]);process.exitCode=1});
+})().catch(error=>{console.error('Passenger journey browser verification failed at '+stage+': '+error.name+' '+String(error.message).split('\n')[0]);process.exitCode=1});
