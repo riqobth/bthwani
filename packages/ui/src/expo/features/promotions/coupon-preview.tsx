@@ -14,6 +14,8 @@ const reasonMessages: Record<string, string> = {
   limit_reached: 'تم بلوغ الحد الأقصى لاستخدام هذا الكوبون.',
   currency_mismatch: 'عملة الكوبون لا تطابق عملة السلة.',
   min_subtotal_not_met: 'قيمة السلة أقل من الحد الأدنى المطلوب للكوبون.',
+  campaign_unavailable: 'الحملة المرتبطة بهذا الرمز غير متاحة حاليًا.',
+  campaign_budget_exhausted: 'بلغت الحملة حد ميزانيتها لهذا الطلب.',
   store_unavailable: 'المتجر غير متاح حاليًا للتحقق من الكوبون.',
   invalid_subtotal: 'تعذّر التحقق من قيمة السلة.',
 };
