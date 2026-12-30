@@ -266,6 +266,29 @@ function CampaignBudgetReference({client,session,refresh,onUnauthorized,onForbid
  </Card>;
 }
 
+function AccountingPeriodsReference({client,session,refresh,onUnauthorized,onForbidden}:Props&{refresh:number}){
+ const {handle}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
+ const read=useMemo(()=>()=>client.operatorAccountingPeriods(session),[client,session]);
+ const result=usePolicyReadback(read,refresh,handle);
+ const latest=result.state==='ready'?result.value[0]:undefined;
+ return <Card title="الفترات المحاسبية والمطابقة" extra={<Tag>المالية</Tag>}>
+  <Space orientation="vertical" size="small" style={{width:'100%'}}>
+   <Typography.Text type="secondary">نطاق القاعدة · قفل الفترات المحاسبية وتسوية القيود في الفترة المفتوحة.</Typography.Text>
+   {result.state!=='ready'?<ReadState state={result.state}/>:<>
+    {latest?<>
+     <Typography.Text>آخر فترة مقفلة · {latest.periodKey}</Typography.Text>
+     <Typography.Text type="secondary">تاريخ القفل · {formatProductDateTime(latest.lockedAt)}</Typography.Text>
+     <Typography.Text type="secondary">الفترات المقفلة · {result.value.length}</Typography.Text>
+    </>:<Typography.Text type="secondary">لا توجد فترات محاسبية مقفلة بعد.</Typography.Text>}
+    <OwnerLink to={operatorDestination('ledger',undefined,undefined,undefined,'accounting-periods')}>
+     فتح إقفال الفترات وقيود التسوية
+    </OwnerLink>
+    <OwnerLink to={operatorDestination('ledger')}>فتح دفتر الأستاذ والمطابقة</OwnerLink>
+   </>}
+  </Space>
+ </Card>;
+}
+
 function DeliveryFundingScope({client,session,refresh,onUnauthorized,onForbidden,storeId,currency}:
  Props&{refresh:number;storeId:number;currency:string}){
  const {handle}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
@@ -428,14 +451,7 @@ export function PolicyCenterPanel(props: Props) {
         </Card>
       </Col>
       <Col xs={24} xl={12}><CampaignBudgetReference {...props} refresh={refresh}/></Col>
-      <Col xs={24} xl={12}>
-        <Card title="الفترات المحاسبية والمطابقة" extra={<Tag>المالية</Tag>}>
-          <Space orientation="vertical" size="small" style={{width: '100%'}}>
-            <Typography.Text type="secondary">نطاق القاعدة · إقفال الفترات المحاسبية وقيود التسوية ومطابقة مزود الدفع.</Typography.Text>
-            <OwnerLink to={operatorDestination('ledger')}>فتح السجل المحاسبي والفترات</OwnerLink>
-          </Space>
-        </Card>
-      </Col>
+      <Col xs={24} xl={12}><AccountingPeriodsReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}>
         <Card title="مراجعة اعتراضات الكباتن" extra={<Tag>الدعم</Tag>}>
           <Space orientation="vertical" size="small" style={{width: '100%'}}>

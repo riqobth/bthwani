@@ -34,6 +34,7 @@ const MobilityPanel = lazy(() => import("../mobility/MobilityPanel").then(module
 const PasswordPanel = lazy(() => import("../auth/PasswordPanel").then(module => ({ default: module.PasswordPanel })));
 const CaptainAdmissionPanel = lazy(() => import("../captains/CaptainAdmissionPanel").then(module => ({ default: module.CaptainAdmissionPanel })));
 const LedgerOverviewPanel = lazy(() => import("../finance/LedgerOverviewPanel").then(module => ({ default: module.LedgerOverviewPanel })));
+const AccountingPeriodsPanel = lazy(() => import("../finance/AccountingPeriodsPanel").then(module => ({ default: module.AccountingPeriodsPanel })));
 const ReturnPaymentEvidencePanel = lazy(() => import("../finance/ReturnPaymentEvidencePanel").then(module => ({ default: module.ReturnPaymentEvidencePanel })));
 const WalletCreditPanel = lazy(() => import("../finance/WalletCreditPanel").then(module => ({ default: module.WalletCreditPanel })));
 const CaptainPayoutReviewPanel = lazy(() => import("../finance/PayoutReviewPanel").then(module => ({ default: module.CaptainPayoutReviewPanel })));
@@ -343,6 +344,12 @@ export function OperatorPanels({
               <Space orientation="vertical" size="middle" style={{width:"100%"}}>
                 <Link to={operatorDestination("ledger", undefined, ledgerStoreId)}>العودة إلى دفتر الأستاذ</Link>
                 <DeliveryFundingPanel active client={client} session={session}
+                  onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+              </Space>
+            ) : activeKey === "ledger" && sectionView === "accounting-periods" ? (
+              <Space orientation="vertical" size="middle" style={{width:"100%"}}>
+                <Link to={operatorDestination("ledger")}>العودة إلى دفتر الأستاذ</Link>
+                <AccountingPeriodsPanel client={client} session={session}
                   onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
               </Space>
             ) : activeKey === "ledger" && sectionView === "commissions" ? (
