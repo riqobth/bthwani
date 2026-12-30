@@ -154,12 +154,15 @@ function attachListeners(page) {
     pageErrors: [],
     httpErrors: [],
     expectedMissingJourney: false,
+    policyDenials: null,
   };
   page.on('console', (msg) => {
     if (msg.type() === 'error') {
       const location = msg.location().url;
       if (collector.expectedMissingJourney && isMissingJourneyUrl(location) &&
           msg.text().includes('404 (Not Found)')) return;
+      if (collector.policyDenials && isScopedPolicyUrl(location) &&
+          msg.text().includes('403 (Forbidden)')) return;
       collector.consoleErrors.push(msg.text());
     }
   });
@@ -173,11 +176,26 @@ function attachListeners(page) {
       collector.expectedMissingJourney = true;
       return;
     }
+    if (collector.policyDenials && status === 403 && res.request().method() === 'GET' && isScopedPolicyUrl(url)) {
+      collector.policyDenials.add(new URL(url).pathname);
+      return;
+    }
     if (status >= 400) {
       collector.httpErrors.push({ status, url });
     }
   });
   return collector;
+}
+
+function isScopedPolicyUrl(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.hostname === 'operator.localhost' && !parsed.search &&
+      (parsed.pathname === '/operator/captain-pay-policies' ||
+       /^\/operator\/fleet\/vehicle-service-policies\/(ride|store|shopping|parcel)$/.test(parsed.pathname));
+  } catch {
+    return false;
+  }
 }
 
 function isMissingJourneyUrl(url) {
@@ -245,7 +263,19 @@ async function runScreen(page, collector, label, url, options = {}) {
       },
     }));
     results.push(await runScreen(operator.page, operatorCollector, 'Operator: finance', `${operator.origin}/#/ledger`));
-    results.push(await runScreen(operator.page, operatorCollector, 'Operator: policy-center', `${operator.origin}/#/policies`));
+    operatorCollector.policyDenials = new Set();
+    results.push(await runScreen(operator.page, operatorCollector, 'Operator: policy-center', `${operator.origin}/#/policies`, {
+      afterLoad: async page => {
+        await page.getByRole('button', {name:'تحديث السياسات'}).waitFor();
+        const denied = operatorCollector.policyDenials.size;
+        if (denied) {
+          const messages = await page.getByText('لا تتوفر صلاحية عرض هذه القاعدة.').count();
+          assert.ok(messages >= denied, 'Each denied policy must show its access state');
+          console.log(`PASS scoped policy denial states: ${denied}`);
+        }
+      },
+    }));
+    operatorCollector.policyDenials = null;
 
     let hasFailure = false;
     for (const r of results) {

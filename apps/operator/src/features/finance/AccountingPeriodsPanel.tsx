@@ -295,7 +295,7 @@ export function AccountingPeriodsPanel({
       title="إقفال الفترات المحاسبية وقيود التسوية"
       extra={<Button size="small" onClick={() => void load()} loading={loading}>تحديث</Button>}
     >
-      <Space direction="vertical" size="middle" style={{ width: "100%" }}>
+      <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
         <Typography.Text type="secondary">
           قفل الفترة يمنع نهائيًا إضافة أو تعديل أو حذف القيود داخلها. تتم التصحيحات فقط بقيد تسوية متوازن في الفترة المفتوحة مرتبط بالقيد الأصلي.
         </Typography.Text>
