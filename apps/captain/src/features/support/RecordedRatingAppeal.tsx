@@ -3,25 +3,25 @@ import {uuid} from 'expo';
 import {ServiceError,type productClient,type Session} from '@bthwani/api-client';
 import {Banner,Body,Button,Field,Stack} from '@bthwani/ui/components';
 
-export function RideRatingAppeal({rideId,score,client,session}:{
- rideId:number;score:number;client:ReturnType<typeof productClient>;session:Session;
+export function RecordedRatingAppeal({kind,id,score,client,session}:{
+ kind:'ride'|'delivery';id:number;score:number;client:ReturnType<typeof productClient>;session:Session;
 }){
  const [open,setOpen]=useState(false);
  const [reason,setReason]=useState('');
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState('');
  const [submitted,setSubmitted]=useState(false);
- const attempt=useRef<{requestId:string;reason:string}|undefined>(undefined);
+ const attempt=useRef<{requestId:string;reason:string;original:string}|undefined>(undefined);
  const sending=useRef(false);
- const original=`تقييم الرحلة #${rideId}: ${score}/5`;
+ const original=`تقييم ${kind==='ride'?'الرحلة':'التوصيل'} #${id}: ${score}/5`;
  async function submit(){
   if(sending.current||!reason.trim())return;
-  const request=attempt.current??{requestId:uuid.v4(),reason:reason.trim()};
+  const request=attempt.current??{requestId:uuid.v4(),reason:reason.trim(),original};
   attempt.current=request;sending.current=true;setBusy(true);setMessage('');
   try{
    const appeal=await client.submitCaptainAppeal(session,{
-    requestId:request.requestId,targetType:'rating',targetRef:`ride-rating:${rideId}`,
-    originalDecision:original,reason:request.reason,
+    requestId:request.requestId,targetType:'rating',targetRef:`${kind}-rating:${id}`,
+    originalDecision:request.original,reason:request.reason,
    });
    setSubmitted(true);setMessage(`تم تسجيل الاعتراض #${appeal.id}.`);attempt.current=undefined;
   }catch(error){
@@ -34,7 +34,7 @@ export function RideRatingAppeal({rideId,score,client,session}:{
   }finally{sending.current=false;setBusy(false);}
  }
  return <Stack gap="xs">
-  <Body color="muted">{original}</Body>
+  <Body color="muted">{attempt.current?.original??original}</Body>
   {!open&&!submitted?<Button compact variant="ghost" onPress={()=>setOpen(true)}>الاعتراض على التقييم</Button>:null}
   {open&&!submitted?<Stack gap="xs">
    <Field label="سبب الاعتراض" value={reason} maxLength={1000} disabled={busy||!!attempt.current} onChangeText={setReason}/>
