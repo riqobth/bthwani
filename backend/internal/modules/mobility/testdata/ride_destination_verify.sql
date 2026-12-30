@@ -65,16 +65,7 @@ BEGIN
   IS DISTINCT FROM r.id THEN RAISE EXCEPTION 'Original submission did not recover after destination change'; END IF;
  BEGIN
   PERFORM mobility.request_ride(passenger,936011,'Pickup',936011,'New destination','economy',
-   '00000000-0000-4000-8000-000000936004',NULL,15,44,NULL,lat,lng,936011,'Stop',NULL,15.005,44.005);
-  RAISE EXCEPTION 'Amended destination accepted as original request';
- EXCEPTION WHEN unique_violation THEN NULL; END;
-
- IF (mobility.request_ride(passenger,936011,'Pickup',936011,'Original destination','economy',
-  '00000000-0000-4000-8000-000000936004',NULL,15,44,NULL,15.01,44.01,936011,'Stop',NULL,15.005,44.005)->>'id')::bigint
-  IS DISTINCT FROM r.id THEN RAISE EXCEPTION 'Original submission did not recover after destination change'; END IF;
- BEGIN
-  PERFORM mobility.request_ride(passenger,936011,'Pickup',936011,'New destination','economy',
-   '00000000-0000-4000-8000-000000936004',NULL,15,44,NULL,lat,lng,936011,'Stop',NULL,15.005,44.005);
+   '00000000-0000-4000-8000-000000936004',NULL,15,44,NULL,lat+0.001,lng,936011,'Stop',NULL,15.005,44.005);
   RAISE EXCEPTION 'Amended destination accepted as original request';
  EXCEPTION WHEN unique_violation THEN NULL; END;
  BEGIN

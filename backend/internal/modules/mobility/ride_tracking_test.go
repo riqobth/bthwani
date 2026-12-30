@@ -99,3 +99,40 @@ func TestRideTrackingRequiresAuthentication(t *testing.T) {
 		}
 	}
 }
+
+func TestRideCoordinatesAtRequestBoundary(t *testing.T) {
+	app := Mobility{queries: queries.New(unavailableRideDB{}), requireLinkedSubject: func(http.ResponseWriter, *http.Request) (uuid.UUID, bool) {
+		return uuid.MustParse("11111111-1111-4111-8111-111111111111"), true
+	}}
+	const ride = `{"requestId":"22222222-2222-4222-8222-222222222222","pickupAreaId":1,"dropoffAreaId":2,"pickupAddress":"A","dropoffAddress":"B","vehicleClass":"economy","pickupLatitude":0,"pickupLongitude":0,"dropoffLatitude":0,"dropoffLongitude":0,"intermediateStop":{"areaId":3,"address":"C"%s}}`
+	const destination = `{"action":"request","id":"33333333-3333-4333-8333-333333333333","revision":1,"destination":{"areaId":3,"address":"C"%s}}`
+	for _, endpoint := range []struct {
+		name string
+		body string
+		call func(http.ResponseWriter, *http.Request)
+	}{
+		{"stop", ride, app.RequestRide},
+		{"destination", destination, func(w http.ResponseWriter, r *http.Request) { app.ChangeRideDestination(w, r, 1) }},
+	} {
+		for _, coordinates := range []struct {
+			fields string
+			status int
+		}{
+			{"", 400},
+			{`,"latitude":null,"longitude":null`, 400},
+			{`,"latitude":0,"longitude":null`, 400},
+			{`,"latitude":0,"longitude":0`, 503},
+		} {
+			t.Run(endpoint.name+coordinates.fields, func(t *testing.T) {
+				body := strings.Replace(endpoint.body, "%s", coordinates.fields, 1)
+				r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
+				r.Header.Set("Content-Type", "application/json")
+				w := httptest.NewRecorder()
+				endpoint.call(w, r)
+				if w.Code != coordinates.status {
+					t.Fatalf("status %d, want %d for %s", w.Code, coordinates.status, body)
+				}
+			})
+		}
+	}
+}
