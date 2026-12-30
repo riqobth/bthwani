@@ -789,7 +789,21 @@ Read applicable skill guidance and qualify executable parts before use. Treat ex
 
 ### Shared engineering skills
 
-Discover shared skills under `~/.agents/skills` and resolve symlinks to read their bundled resources. On the Linux development host, tool installations and shared skill snapshots live under `~/.local/share/bthwani/toolchain`. Spec Kit and Graphify installations are available through `~/.local/bin`. The shared skill snapshots are independent of the Codex plugin cache. The `spec-kit` and `security-review` skills provide local guidance for the CLI and security review. A host may need a new session to discover skills. Hosts without shared skill discovery can use the same `SKILL.md` files and their relative resources through their supported skill mechanism.
+The BTHWANI toolchain is shared across agents and model providers. On the Linux development host, use `~/.local/share/bthwani/toolchain/` as the installation root for locally owned tools and skill snapshots. The `shared-local-skills-v1/skills/` directory owns the locally maintained shared snapshots, including UI/UX Pro Max, Brand, Design System, Impeccable, Unslop, Expo and Graphify guidance. The directory version identifies the local layout, not an upstream release.
+
+| Location | Responsibility |
+| --- | --- |
+| `~/.local/share/bthwani/toolchain/` | Physical installations and locally owned shared snapshots. Keep bundled resources with each skill. |
+| `~/.agents/skills/` | Cross-tool discovery links to the owning installation. Codex and compatible agents can discover skills here. |
+| `~/.gemini/config/skills/` | Antigravity discovery links to the same owners where required by the installed host. |
+| `~/.local/bin/` | Shell entry points such as `specify`, `graphify` and `k6`. |
+| `packages/design-system/` | BTHWANI product design source, maintained in the repository. |
+
+Keep one physical copy per locally owned skill. Resolve links with `readlink -f` and verify the target `SKILL.md` and its resources. Use each host's supported discovery mechanism when it cannot read the shared directory. Some hosts require a new session to discover changes. Verify actual discovery in the affected host before claiming host integration.
+
+Vendor-managed installations, including agent plugin caches and package-manager-owned packages, remain under their managers. Link to them where supported and avoid moving their files or editing their caches. Record exceptions when a host requires a separate installation. Local skill adapters such as `spec-kit` and `security-review` provide guidance for their tools.
+
+When updating a local installation, qualify the version and resources, verify links and command execution, and retain a recoverable previous target until verification succeeds. Update discovery links to the qualified target and remove superseded local copies after checking consumers. Never make a particular agent, model provider or private tool installation a product runtime prerequisite. Product instructions and acceptance remain owned by this repository.
 
 Assess responsibilities for every task and apply the applicable guidance throughout implementation and verification. Use Spec Kit for material engineering changes as described above, reusing approved decisions and evidence. Run Graphify when native navigation cannot adequately explain source relationships. EGM is mandatory for fresh design review of significant architectural or cross-domain risks. Apply 100x Engineer to every material coding change and Superpowers to every coding task, selecting the relevant skills for debugging, test-driven work, planning and verification. Apply Ponytail to every coding task during design, implementation and review. Reuse approved specifications and evidence.
 
