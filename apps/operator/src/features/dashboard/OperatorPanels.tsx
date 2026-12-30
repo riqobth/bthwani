@@ -47,6 +47,7 @@ const MerchantAdmissionPanel = lazy(() => import("../merchants/MerchantAdmission
 const PolicyCenterPanel = lazy(() => import("../policy-center/PolicyCenterPanel").then(module => ({ default: module.PolicyCenterPanel })));
 const ParcelPolicyPanel = lazy(() => import("../logistics/ParcelPolicyPanel").then(module => ({ default: module.ParcelPolicyPanel })));
 const CommissionPolicyPanel = lazy(() => import("../finance/CommissionPolicyPanel").then(module => ({ default: module.CommissionPolicyPanel })));
+const SyntheticDeliveryFundingPanel = lazy(() => import("../finance/SyntheticDeliveryFundingPanel").then(module => ({ default: module.SyntheticDeliveryFundingPanel })));
 const DeliveryFundingPanel = lazy(() => import("../finance/DeliveryFundingPanel").then(module => ({ default: module.DeliveryFundingPanel })));
 const SupportPanel = lazy(() => import("../support/SupportPanel").then(module => ({ default: module.SupportPanel })));
 const StoreReviewModeration = lazy(() => import("../stores/StoreReviewModeration").then(module => ({ default: module.StoreReviewModeration })));
@@ -333,7 +334,12 @@ export function OperatorPanels({
           {
             key: "ledger",
             label: "دفتر الأستاذ",
-            children: activeKey === "ledger" && sectionView === "delivery-funding" ? (
+            children: activeKey === "ledger" && sectionView === "synthetic-delivery-funding" ? (
+              <Space orientation="vertical" size="middle" style={{width:"100%"}}>
+                <Link to={operatorDestination("ledger", undefined, ledgerStoreId)}>العودة إلى دفتر الأستاذ</Link>
+                <SyntheticDeliveryFundingPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+              </Space>
+            ) : activeKey === "ledger" && sectionView === "delivery-funding" ? (
               <Space orientation="vertical" size="middle" style={{width:"100%"}}>
                 <Link to={operatorDestination("ledger", undefined, ledgerStoreId)}>العودة إلى دفتر الأستاذ</Link>
                 <DeliveryFundingPanel active client={client} session={session}

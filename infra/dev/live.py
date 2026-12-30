@@ -538,6 +538,7 @@ def ensure_shared(selected_roles):
     if market_enabled:
         execute_seed_sql(Path("infra/dev/demo/prize-wheel.sql").read_text())
         execute_seed_sql(Path("infra/dev/demo/delivery-subscriptions.sql").read_text())
+        execute_seed_sql(Path("infra/dev/demo/delivery-funding.sql").read_text())
     if args.order_safety_demo:
         execute_seed_sql(Path("infra/dev/demo/order-safety.sql").read_text())
     if args.reschedule_demo:

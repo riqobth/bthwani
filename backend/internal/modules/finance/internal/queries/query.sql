@@ -507,3 +507,10 @@ SELECT finance.consent_platform_offer(sqlc.arg(subject)::uuid,sqlc.arg(target_st
 
 -- name: ActPlatformOffer :one
 SELECT finance.activate_platform_offer(sqlc.arg(subject)::uuid,sqlc.arg(version)::uuid,sqlc.arg(request_key)::uuid,sqlc.arg(enable)::boolean)::jsonb AS result;
+
+-- name: OperatorSyntheticDeliveryFunding :one
+SELECT finance.operator_synthetic_delivery_budget(sqlc.arg(subject)::uuid);
+
+-- name: SetOperatorSyntheticDeliveryFunding :one
+SELECT finance.set_synthetic_delivery_budget(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid,
+ sqlc.arg(expected)::integer,sqlc.arg(cap)::bigint);

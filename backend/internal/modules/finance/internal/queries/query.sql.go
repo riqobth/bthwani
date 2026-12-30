@@ -1501,6 +1501,17 @@ func (q *Queries) OperatorMerchantSyntheticWalletChange(ctx context.Context, arg
 	return receipt, err
 }
 
+const operatorSyntheticDeliveryFunding = `-- name: OperatorSyntheticDeliveryFunding :one
+SELECT finance.operator_synthetic_delivery_budget($1::uuid)
+`
+
+func (q *Queries) OperatorSyntheticDeliveryFunding(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorSyntheticDeliveryFunding, subject)
+	var operator_synthetic_delivery_budget []byte
+	err := row.Scan(&operator_synthetic_delivery_budget)
+	return operator_synthetic_delivery_budget, err
+}
+
 const operatorSyntheticPayout = `-- name: OperatorSyntheticPayout :one
 SELECT finance.operator_synthetic_payout($1::uuid,$2::uuid)::jsonb AS receipt
 `
@@ -2415,6 +2426,30 @@ func (q *Queries) RunProviderReconciliation(ctx context.Context, arg RunProvider
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
+}
+
+const setOperatorSyntheticDeliveryFunding = `-- name: SetOperatorSyntheticDeliveryFunding :one
+SELECT finance.set_synthetic_delivery_budget($1::uuid,$2::uuid,
+ $3::integer,$4::bigint)
+`
+
+type SetOperatorSyntheticDeliveryFundingParams struct {
+	Subject    pgtype.UUID
+	RequestKey pgtype.UUID
+	Expected   int32
+	Cap        int64
+}
+
+func (q *Queries) SetOperatorSyntheticDeliveryFunding(ctx context.Context, arg SetOperatorSyntheticDeliveryFundingParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, setOperatorSyntheticDeliveryFunding,
+		arg.Subject,
+		arg.RequestKey,
+		arg.Expected,
+		arg.Cap,
+	)
+	var set_synthetic_delivery_budget []byte
+	err := row.Scan(&set_synthetic_delivery_budget)
+	return set_synthetic_delivery_budget, err
 }
 
 const setStoreCommissionPolicy = `-- name: SetStoreCommissionPolicy :one

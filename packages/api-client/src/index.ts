@@ -20,6 +20,8 @@ import {businessContactOperations} from './domains/merchants/business-contact';
 export {validSaveStoreBusinessContact,type StoreBusinessContact,type PublicStoreBusinessContact,type SaveStoreBusinessContactInput} from './domains/merchants/business-contact';
 import {platformOfferOperations} from './domains/finance/platform-offer';
 export type {PlatformOfferInput,PlatformOfferState,PlatformOfferVersion} from './domains/finance/platform-offer';
+import {syntheticDeliveryFundingOperations} from './domains/finance/synthetic-delivery-funding';
+export type {SyntheticDeliveryFundingState,SyntheticDeliveryFundingUpdate} from './domains/finance/synthetic-delivery-funding';
 import {deliveryFundingOperations} from './domains/finance/delivery-funding';
 export type {DeliveryFundingVersion,DeliveryFundingState,ProposeDeliveryFundingInput} from './domains/finance/delivery-funding';
 export type {PublicDeliveryBaseFee} from "./domains/geography/geofences";
@@ -298,6 +300,7 @@ export function productClient(
     ...offerFavoriteOperations(context),
     ...savedShoppingListOperations(context),
     ...financeOperations(context),
+    ...syntheticDeliveryFundingOperations(context),
     ...deliveryFundingOperations(context),
     ...platformOfferOperations(context),
     ...captainEarningsOperations(context),

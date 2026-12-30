@@ -675,6 +675,12 @@ versions and an isolated, non-persistent lifecycle. Local market initialization
 seeds actual published marketplace Stores and preserves subsequent edits.
 Commercial billing and fulfillment remain subject to owner approval. Checkout
 integration requires separately verified Finance funding and Commerce evidence.
+Finance owns the local synthetic platform sponsorship budget, its immutable
+revisions, per-order reservations and releases. Only the local market seeds the
+budget. Operators can revise its cap without reducing it below committed
+funding. The existing Store threshold funding agreement remains separate.
+Commerce must capture the reviewed fee and Promotions must record eligible
+usage before sponsorship is activated for checkout.
 
 The local prize wheel uses Promotions for durable campaign and draw evidence.
 Local market initialization seeds its virtual point budget without replacing

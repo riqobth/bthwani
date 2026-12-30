@@ -273,6 +273,7 @@ export function LedgerOverviewPanel({
       <Link to={operatorDestination('ledger', undefined, storeId, undefined, 'commissions')}>
         إدارة عمولات المتاجر
       </Link>
+      <Link to={operatorDestination('ledger', undefined, storeId, undefined, 'synthetic-delivery-funding')}>ميزانية اشتراكات التوصيل التجريبية</Link>
       <Link to={operatorDestination('ledger', undefined, storeId, undefined, 'delivery-funding')}>
         اتفاقيات تمويل التوصيل التجريبية
       </Link>
