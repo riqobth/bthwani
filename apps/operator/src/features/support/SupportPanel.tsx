@@ -174,7 +174,7 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
     <MessageValidation value={explanation}/>
     <Popconfirm title="حل الحالة وإيقاف الردود؟" onConfirm={()=>void resolve()}><Button disabled={busy||locked||!validOrderMessageBody(explanation.trim())}>{resolutionLocked?'إعادة محاولة الحل':'حل الحالة'}</Button></Popconfirm></>:null}
   </>:!error?'جارٍ التحميل…':null:
-  <><OrderSafetyQueue client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} onOpenOrder={onOpenOrder}/><OrderAttentionQueue client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} onOpenOrder={onOpenOrder}/><ResponsibilityQueue client={client} session={session} onOpenCase={select} onUnauthorized={onUnauthorized}/><CaptainAppealsPanel client={client} session={session} onUnauthorized={onUnauthorized}/>
+  <><OrderSafetyQueue client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} onOpenOrder={onOpenOrder}/><OrderAttentionQueue client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} onOpenOrder={onOpenOrder}/><ResponsibilityQueue client={client} session={session} onOpenCase={select} onUnauthorized={onUnauthorized}/><CaptainAppealsPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
   {list?visibleCases?.length?<div className="operator-case-list">
    <div className="operator-case-head"><span>الحالة</span><span>الطلب</span><span>الإجراء</span></div>
    {visibleCases.map(c=><div className="operator-case-row" key={c.id}>

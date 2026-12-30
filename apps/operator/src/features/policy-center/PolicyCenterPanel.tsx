@@ -456,7 +456,7 @@ export function PolicyCenterPanel(props: Props) {
         <Card title="مراجعة اعتراضات الكباتن" extra={<Tag>الدعم</Tag>}>
           <Space orientation="vertical" size="small" style={{width: '100%'}}>
             <Typography.Text type="secondary">نطاق القاعدة · حفظ القرار الأصلي ومراجعة اعتراضات التقييمات والقرارات.</Typography.Text>
-            <OwnerLink to={operatorDestination('support')}>فتح إدارة الدعم والاعتراضات</OwnerLink>
+            <OwnerLink to={operatorDestination('support',undefined,undefined,undefined,'captain-appeals')}>فتح مراجعة اعتراضات الكباتن</OwnerLink>
           </Space>
         </Card>
       </Col>

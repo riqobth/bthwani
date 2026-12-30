@@ -9,6 +9,7 @@ import {
   type productClient,
   type Session,
 } from "@bthwani/api-client";
+import {useOperatorScopedAccess} from "../session/useOperatorScopedAccess";
 
 const STATE_LABELS: Record<CaptainAppealState, string> = {
   submitted: "مُرسل",
@@ -28,12 +29,15 @@ export function CaptainAppealsPanel({
   client,
   session,
   onUnauthorized,
+  onForbidden,
 }: {
   client: ReturnType<typeof productClient>;
   session: Session;
   onUnauthorized: () => void;
+  onForbidden: () => void;
 }) {
-  const [page, setPage] = useState<CaptainAppealPage | null>();
+  const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
+  const [page, setPage] = useState<CaptainAppealPage>();
   const [stateFilter, setStateFilter] = useState<CaptainAppealState | undefined>();
   const [version, setVersion] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -57,7 +61,9 @@ export function CaptainAppealsPanel({
       .catch((e) => {
         if (!live) return;
         if (e instanceof ServiceError && e.status === 403) {
-          setPage(null);
+          setPage(undefined);
+          handleScopedError(e);
+          setError("لا تتوفر صلاحية عرض اعتراضات الكباتن.");
           return;
         }
         if (e instanceof ServiceError && e.status === 401) {
@@ -70,7 +76,7 @@ export function CaptainAppealsPanel({
       live = false;
       readGeneration.current++;
     };
-  }, [client, session, stateFilter, version, onUnauthorized]);
+  }, [client, session, stateFilter, version, onUnauthorized, handleScopedError]);
 
   async function loadMore() {
     const before = page?.items.at(-1)?.id;
@@ -118,8 +124,6 @@ export function CaptainAppealsPanel({
       setBusyId(undefined);
     }
   }
-
-  if (page === null) return null;
 
   return (
     <section aria-label="اعتراضات الكباتن">

@@ -35,6 +35,7 @@ const PasswordPanel = lazy(() => import("../auth/PasswordPanel").then(module => 
 const CaptainAdmissionPanel = lazy(() => import("../captains/CaptainAdmissionPanel").then(module => ({ default: module.CaptainAdmissionPanel })));
 const LedgerOverviewPanel = lazy(() => import("../finance/LedgerOverviewPanel").then(module => ({ default: module.LedgerOverviewPanel })));
 const AccountingPeriodsPanel = lazy(() => import("../finance/AccountingPeriodsPanel").then(module => ({ default: module.AccountingPeriodsPanel })));
+const CaptainAppealsPanel = lazy(() => import("../support/CaptainAppealsPanel").then(module => ({ default: module.CaptainAppealsPanel })));
 const ReturnPaymentEvidencePanel = lazy(() => import("../finance/ReturnPaymentEvidencePanel").then(module => ({ default: module.ReturnPaymentEvidencePanel })));
 const WalletCreditPanel = lazy(() => import("../finance/WalletCreditPanel").then(module => ({ default: module.WalletCreditPanel })));
 const CaptainPayoutReviewPanel = lazy(() => import("../finance/PayoutReviewPanel").then(module => ({ default: module.CaptainPayoutReviewPanel })));
@@ -190,7 +191,12 @@ export function OperatorPanels({
           {key:"content-banners",label:"لافتات الواجهة",children:<BannersPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"content-reels",label:"ريلز الاكتشاف",children:<ReelsPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"content-reviews",label:"تقييمات المتاجر",children:<StoreReviewModeration client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
-          {key:"support",label:"دعم الطلبات",children:<SupportPanel openViewKey={sectionView==="open"&&activeKey==="support"?sectionNavigationKey:undefined} initialCaseId={supportTarget} client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} onSupportChanged={loadQueue} onOpenOrder={id=>onNavigate('order-monitor',id)}/>},
+          {key:"support",label:"دعم الطلبات",children:activeKey==="support"&&sectionView==="captain-appeals"?
+            <Space orientation="vertical" size="middle" style={{width:"100%"}}>
+              <Link to={operatorDestination("support")}>العودة إلى الدعم</Link>
+              <CaptainAppealsPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+            </Space>:
+            <SupportPanel openViewKey={sectionView==="open"&&activeKey==="support"?sectionNavigationKey:undefined} initialCaseId={supportTarget} client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} onSupportChanged={loadQueue} onOpenOrder={id=>onNavigate('order-monitor',id)}/>},
           {
             key: "stores",
             label: "اعتماد المتاجر",
