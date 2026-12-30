@@ -58,16 +58,16 @@ function PhotoDecision({item,client,session,onError,onDone,kind,takedown,disable
    else setError('لم يتأكد القرار. أعد محاولة القرار نفسه.')}
   finally{writing.current=false;setBusy(false)}
  }
- return <Card size="small" title={item.label}><Space orientation="vertical" style={{width:'100%'}}>
+ return <Card size="small" title={item.label} data-testid={'review-photo-'+kind+'-'+item.reviewId}><Space orientation="vertical" style={{width:'100%'}}>
   <Typography.Text>{item.body}</Typography.Text>
   {image?<img alt={takedown?"صورة المراجعة المنشورة":"صورة المراجعة المعلقة"} src={'data:image/jpeg;base64,'+image} style={{maxWidth:'100%',maxHeight:240,objectFit:'contain'}}/>:
    <Button disabled={busy} onClick={()=>void preview()}>عرض الصورة للمراجعة</Button>}
   {image?<><label htmlFor={'photo-note-'+item.reviewId}>سبب القرار الداخلي</label>
    <Input id={'photo-note-'+item.reviewId} value={note} disabled={busy||!!intent} onChange={e=>setNote(e.target.value)}/>
-   {intent?<Button disabled={busy} onClick={()=>void decide(intent.action)}>إعادة محاولة القرار</Button>:
-    takedown?<Button danger disabled={busy||!valid} onClick={()=>void decide('remove')}>إزالة الصورة المنشورة</Button>:
-     <Space><Button type="primary" disabled={busy||!valid} onClick={()=>void decide('approve')}>نشر الصورة</Button>
-      <Button danger disabled={busy||!valid} onClick={()=>void decide('reject')}>رفض الصورة</Button></Space>}</>:null}
+   {intent?<Button disabled={busy||disabled} onClick={()=>void decide(intent.action)}>إعادة محاولة القرار</Button>:
+    takedown?<Button danger disabled={busy||disabled||!valid} onClick={()=>void decide('remove')}>إزالة الصورة المنشورة</Button>:
+     <Space><Button type="primary" disabled={busy||disabled||!valid} onClick={()=>void decide('approve')}>نشر الصورة</Button>
+      <Button danger disabled={busy||disabled||!valid} onClick={()=>void decide('reject')}>رفض الصورة</Button></Space>}</>:null}
   {error?<Typography.Text role="alert">{error}</Typography.Text>:null}
  </Space></Card>;
 }

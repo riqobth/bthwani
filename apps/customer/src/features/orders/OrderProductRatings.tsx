@@ -53,13 +53,13 @@ export function OrderProductRatings({client,session,id}:{client:Client;session:S
      </Button>
     </>}
     {item.score&&active!==item.productId?<ProductPhotoPanel key={id+':'+item.productId+':'+item.revision}
-     client={client} session={session} id={id} productId={item.productId} onPendingChange={pending=>photoPending(item.productId,pending)}/>:null}
+     client={client} session={session} id={id} productId={item.productId} disabled={active!==undefined||busy} onPendingChange={pending=>photoPending(item.productId,pending)}/>:null}
    </Stack>)}
  </Card>;
 }
 
-function ProductPhotoPanel({client,session,id,productId,onPendingChange}:{client:Client;session:Session;id:number;productId:number;onPendingChange:(pending:boolean)=>void}){
+function ProductPhotoPanel({client,session,id,productId,disabled,onPendingChange}:{client:Client;session:Session;id:number;productId:number;disabled:boolean;onPendingChange:(pending:boolean)=>void}){
  const [open,setOpen]=useState(false);
- return open?<ReviewPhotoEditor client={client} session={session} id={id} productId={productId} allowUpload onPendingChange={onPendingChange}/>:
-  <Button variant="ghost" onPress={()=>setOpen(true)}>إدارة صورة التقييم</Button>;
+ return open?<ReviewPhotoEditor client={client} session={session} id={id} productId={productId} allowUpload disabled={disabled} onPendingChange={onPendingChange}/>:
+  <Button variant="ghost" disabled={disabled} onPress={()=>setOpen(true)}>إدارة صورة التقييم</Button>;
 }

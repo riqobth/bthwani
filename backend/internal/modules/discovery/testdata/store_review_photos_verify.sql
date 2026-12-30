@@ -81,6 +81,8 @@ BEGIN
   OR discovery.review_photo_image(NULL,944006,'public','published',NULL) IS NOT NULL
  THEN RAISE EXCEPTION 'Operator store photo takedown failed %',v; END IF;
  v:=discovery.review_photo(c,944005,'customer','upload',gen_random_uuid(),12,6,img,NULL);
+ IF v->>'revision' IS DISTINCT FROM '13' OR v->>'candidate' IS DISTINCT FROM 'true'
+ THEN RAISE EXCEPTION 'Upload before withdrawal failed: %',v; END IF;
  v:=discovery.review_lifecycle(c,944005,NULL,6,'withdraw',NULL);
  IF v->>'state' IS DISTINCT FROM 'withdrawn' OR discovery.review_photo_image(c,944005,'customer','candidate',NULL) IS NOT NULL
  OR discovery.review_photo_image(op,944006,'operator','candidate',NULL) IS NOT NULL

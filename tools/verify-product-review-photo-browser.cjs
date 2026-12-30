@@ -63,7 +63,7 @@ async function audit(page,locator){
   const meta=await(await c.context.request.get(c.origin+'/me/orders/'+id+'/products/'+product.productId+'/review-photo')).json();
   const op=await o.context.newPage();await op.goto(o.origin+'/#/content-reviews');
   await op.getByRole('button',{name:'صور تقييمات المنتجات'}).click({timeout:60000});
-  const card=op.locator('.ant-card').filter({hasText:product.title.split(' · ')[0]}).last();await card.waitFor();
+  const card=op.getByTestId('review-photo-product-'+meta.reviewId);await card.waitFor();
   await card.getByRole('button',{name:'عرض الصورة للمراجعة'}).click();
   await card.getByAltText('صورة المراجعة المعلقة').waitFor();await audit(op,card);
   await card.getByLabel('سبب القرار الداخلي').fill('صورة تجريبية مقبولة');
@@ -85,7 +85,7 @@ async function audit(page,locator){
   assert.equal(await publicPage.locator('html').getAttribute('dir'),'rtl');await audit(publicPage,published);
   await publicPage.close();
   await op.getByRole('button',{name:'إزالة الصور المنشورة'}).click();
-  const removal=op.locator('.ant-card').filter({hasText:product.title.split(' · ')[0]}).last();
+  const removal=op.getByTestId('review-photo-product-'+meta.reviewId);
   await removal.getByRole('button',{name:'عرض الصورة للمراجعة'}).click();
   await removal.getByAltText('صورة المراجعة المنشورة').waitFor();
   await removal.getByLabel('سبب القرار الداخلي').fill('إزالة تجريبية وفق السياسة');
