@@ -111,6 +111,9 @@ access and retention rules to those records.
 The following explicit synthetic scenario files extend the daily market without overwriting edits on replay:
 
 - `infra/dev/demo/gift-credits.sql` (`--gift-credits-demo`): seeds a synthetic gift credit (`250000 YER`, `pending_recipient_verification`) for `person_id=7101` referencing `مخبز التجربة`.
+  To exercise payer confirmation in `tools/verify-gift-credits-browser.cjs`, use
+  `BTHWANI_GIFT_CONFIRM_DEMO=1` and `GIFT_RECIPIENT_ID` for a registered synthetic
+  recipient. The payer needs at least 1000 minor units of available YER.
 - `infra/dev/demo/loyalty-budget.sql` (`--loyalty-budget-demo`): seeds a platform loyalty balance (`250` integer points) for `person_id=7101` and a funded campaign budget pool (`demo-seasonal-2026`, `100000 YER`).
 - `infra/dev/demo/external-delivery.sql` (`--external-delivery-demo`): seeds an external delivery fee quote for `مخبز التجربة` owned by `person_id=1` with zero external goods value stored.
 - `infra/dev/demo/support-temp-access.sql` (`--support-temp-access-demo`): seeds an active temporary read-only support access grant issued by `person_id=5` targeting `person_id=7101` (`account` scope, 7200s TTL).

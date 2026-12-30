@@ -211,6 +211,7 @@ def main():
               DELETE FROM finance.gift_credits WHERE id=990021;
               DELETE FROM identity.people WHERE id IN (990021,990022); COMMIT;""")
             migrate(expected=len(versions)-537)
+            runpy.run_path(str(ROOT / "tools/verify-gift-recipient-races.py"))["verify"](sql, "stores")
             runpy.run_path(str(ROOT / "tools/verify-order-cancellation-races.py"))["verify"](sql, "stores")
             runpy.run_path(str(ROOT / "tools/verify-order-item-removal-races.py"))["verify"](sql, "stores")
             runpy.run_path(str(ROOT / "tools/verify-preparation-note-races.py"))["verify"](sql, "stores")

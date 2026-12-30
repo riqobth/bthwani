@@ -2,7 +2,7 @@
 -- All changes are rolled back after verification.
 BEGIN;
 SET LOCAL session_replication_role = replica;
-INSERT INTO identity.people(id) VALUES (938001), (938002), (938003), (938004);
+INSERT INTO identity.people(id) VALUES (938001), (938002), (938003), (938004), (938005);
 INSERT INTO identity.identity_links(provider_subject, person_id) VALUES
   ('00000000-0000-4000-8000-000000938001', 938001),
   ('00000000-0000-4000-8000-000000938002', 938002),
@@ -47,6 +47,9 @@ DECLARE
   clearing_bal bigint;
   unbalanced_cnt int;
   linked_cnt int;
+  preselected_id bigint;
+  before_entries bigint;
+  before_balance bigint;
 BEGIN
   -- Decision #135: reject general discounts on gift-credit purchase.
   IF finance.issue_gift_credit(payer, k_discount, 938002, true, 10000, 100, 'YER', NULL) <> '400'::jsonb THEN
@@ -85,6 +88,25 @@ BEGIN
     RAISE EXCEPTION 'Unauthorized actor was allowed to access pending gift credit';
   END IF;
 
+  SELECT count(*) INTO before_entries FROM finance.journal_entries;
+  SELECT balance_minor INTO before_balance FROM finance.accounts WHERE id = 9380010;
+  IF finance.issue_gift_credit(payer, k_discount, 938005, true, 100, 0, 'YER', NULL) <> '409'::jsonb
+     OR finance.verify_gift_credit_recipient(payer, gc_id, k_verify, 938005) <> '409'::jsonb
+     OR finance.verify_gift_credit_recipient(recipient, gc_id, k_verify, 938002) <> '403'::jsonb
+     OR finance.verify_gift_credit_recipient(op, gc_id, k_verify, 938002) <> '403'::jsonb THEN
+    RAISE EXCEPTION 'Unlinked recipient or nonpayer activation was accepted';
+  END IF;
+  IF (SELECT count(*) FROM finance.journal_entries) <> before_entries
+     OR (SELECT balance_minor FROM finance.accounts WHERE id = 9380010) <> before_balance THEN
+    RAISE EXCEPTION 'Rejected activation changed financial evidence';
+  END IF;
+  pending_doc := finance.issue_gift_credit(payer, '00000000-0000-4000-8000-000000938111', 938002, false, 100, 0, 'YER', NULL);
+  preselected_id := (pending_doc->>'id')::bigint;
+  IF finance.verify_gift_credit_recipient(payer, preselected_id, k_verify, 938003) <> '409'::jsonb
+     OR finance.issue_gift_credit(payer, '00000000-0000-4000-8000-000000938111', 938002, true, 100, 0, 'YER', NULL) <> '409'::jsonb THEN
+    RAISE EXCEPTION 'Recipient substitution or changed issue intent was accepted';
+  END IF;
+
   -- Verify recipient activates gift credit and debits payer.
   active_doc := finance.verify_gift_credit_recipient(payer, gc_id, k_verify, 938002);
   IF active_doc->>'state' IS DISTINCT FROM 'active'
@@ -93,6 +115,10 @@ BEGIN
      OR (active_doc->>'payerDebited')::boolean IS DISTINCT FROM true
      OR (active_doc->>'revision')::bigint IS DISTINCT FROM 2 THEN
     RAISE EXCEPTION 'Recipient verification failed: %', active_doc;
+  END IF;
+  IF finance.verify_gift_credit_recipient(payer, gc_id, k_verify, 938002) IS DISTINCT FROM active_doc
+     OR finance.verify_gift_credit_recipient(payer, gc_id, k_verify, 938003) <> '409'::jsonb THEN
+    RAISE EXCEPTION 'Activation replay changed its recipient or result';
   END IF;
 
   -- Payer and outsider cannot redeem; ineligible store rejected with 409.

@@ -456,6 +456,11 @@ the accounts, currency and amounts of linked postings before upgrading.
 Unverifiable historical credits require documented financial reconciliation.
 The migration never creates balancing entries from a credit's recorded state.
 Account balance reconciliation remains a separate Finance responsibility.
+Gift funding requires a registered recipient identity link locked through the
+debit. Only the payer can confirm a pending gift, and an already selected
+recipient cannot be replaced during confirmation. The identity link establishes
+registration. Invitation delivery and recipient verification remain separate
+parts of the approved journey.
 
 The Go `inventory` module (`backend/internal/modules/inventory`) owns Store stock, locations, counts, lots, transfers, expiry review, stock receipts, order stock review, bundle availability previews, and prepacked bundle assembly, backed by its own `sqlc` queries against the `inventory` SQL schema. Inventory also owns Store-scoped supplier records and purchase orders used for internal tracking. Record actual receipts against stock once and track the remaining quantities. Supplier communication, negotiation and settlement are outside scope. Verify the existing paths under #24. The Go `catalog` module (`backend/internal/modules/catalog`) owns product identities, variants, GTINs, images, search, proposals, Store Offers, and bundle recipes/publication against the `catalog` SQL schema. Fleet vehicle and inspection operations currently live in Fulfillment. Personal Captain maintenance reminders are scoped to the authenticated Captain in Fulfillment. They have no Operator workflow or dispatch authority. Inspection records are observations tied to the submitted vehicle revision, not roadworthiness or dispatch authorization. Communication projections currently include Commerce order messages. Allocate further communication or fleet responsibilities by their actual lifecycle and permissions before extracting modules.
 

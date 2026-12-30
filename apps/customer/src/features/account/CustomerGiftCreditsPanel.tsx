@@ -76,7 +76,7 @@ const stateLabels: Record<GiftCreditState, string> = {
   active: "نشط وجاهز للاستخدام",
   partially_redeemed: "مُستخدم جزئيًا",
   fully_redeemed: "مُستخدم بالكامل",
-  cancelled: "ملغى وتم استرداد المبلغ بالكامل للمشتري",
+  cancelled: "ملغى",
   exceptional_review: "قيد مراجعة استثنائية لدى الدعم والمالية",
 };
 
@@ -113,7 +113,6 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
   const [amountInput, setAmountInput] = useState("10000");
   const [currency, setCurrency] = useState("YER");
   const [recipientInput, setRecipientInput] = useState("");
-  const [recipientVerified, setRecipientVerified] = useState(false);
 
   const [verifyRecipientInput, setVerifyRecipientInput] = useState("");
   const [redeemAmountInput, setRedeemAmountInput] = useState("");
@@ -183,9 +182,9 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
           discountMinor: 0,
           currency: code,
           recipientPersonId,
-          recipientVerified: recipientPersonId ? recipientVerified : false,
+          recipientVerified: false,
         }),
-      "تم إصدار رصيد الهدية بنجاح.",
+      "أُنشئت الهدية بانتظار تأكيد المستلم والدفع.",
       "تعذّر إصدار رصيد الهدية. أعد المحاولة.",
     );
   }
@@ -205,7 +204,7 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
 
   function handleVerifyRecipient() {
     if (!credit) return;
-    const recipientPersonId = parsePositiveInt(verifyRecipientInput);
+    const recipientPersonId = credit.recipientPersonId ?? parsePositiveInt(verifyRecipientInput);
     if (!recipientPersonId) {
       setError("أدخل معرّف مستلم صالحًا لتوثيق الرصيد.");
       return;
@@ -248,7 +247,9 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
           requestId: makeRequestId(),
           reason,
         }),
-      credit.remainingMinor === credit.amountMinor
+      credit.state === "pending_recipient_verification"
+        ? "أُلغيت الهدية دون خصم أي مبلغ."
+        : credit.remainingMinor === credit.amountMinor
         ? "تم إلغاء الرصيد غير المستخدم وإعادته بالكامل للمشتري."
         : "تم فتح مراجعة استثنائية لدى الدعم والمالية للرصيد المتبقي.",
       "تعذّر إلغاء رصيد الهدية. أعد المحاولة.",
@@ -295,17 +296,8 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
           onChangeText={(v) => {
             clearFeedback();
             setRecipientInput(v);
-            if (!v.trim()) setRecipientVerified(false);
           }}
         />
-        {recipientInput.trim() ? (
-          <Button
-            selected={recipientVerified}
-            onPress={() => setRecipientVerified((prev) => !prev)}
-          >
-            {recipientVerified ? "المستلم موثّق — يُفعّل الرصيد فورًا" : "تأكيد توثيق المستلم عند الإصدار"}
-          </Button>
-        ) : null}
         <Button variant="primary" disabled={busy || !amountInput.trim()} onPress={handleIssue}>
           {busy ? "جارٍ التنفيذ…" : "إصدار رصيد الهدية"}
         </Button>
@@ -358,7 +350,7 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
 
           {credit.state === "pending_recipient_verification" ? (
             <Stack gap="xs">
-              <Field
+              {credit.recipientPersonId === null ? <Field
                 label="معرّف المستلم للتوثيق"
                 value={verifyRecipientInput}
                 keyboardType="number-pad"
@@ -366,13 +358,16 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
                   clearFeedback();
                   setVerifyRecipientInput(v);
                 }}
-              />
+              /> : null}
+              <Body color="muted">
+                بعد تسجيل المستلم، يؤكد المشتري خصم {formatMoney(credit.amountMinor, credit.currency)} من رصيده.
+              </Body>
               <Button
                 variant="primary"
-                disabled={busy || !verifyRecipientInput.trim()}
+                disabled={busy || (credit.recipientPersonId === null && !verifyRecipientInput.trim())}
                 onPress={handleVerifyRecipient}
               >
-                توثيق المستلم وتفعيل الرصيد
+                تأكيد الدفع وتفعيل الهدية
               </Button>
             </Stack>
           ) : null}
@@ -401,7 +396,9 @@ export function CustomerGiftCreditsPanel({ client, session }: Props) {
           {canCancel ? (
             <Stack gap="xs">
               <Body color="muted">
-                {credit.remainingMinor === credit.amountMinor
+                {credit.state === "pending_recipient_verification"
+                  ? "إلغاء الهدية المعلقة لا يخصم أو يسترد أي مبلغ."
+                  : credit.remainingMinor === credit.amountMinor
                   ? "إلغاء الرصيد غير المستخدم يُعيد المبلغ كاملًا للمشتري الأصلي."
                   : "إلغاء الرصيد المستخدم جزئيًا يُحال لمراجعة استثنائية لدى الدعم والمالية دون استرداد تلقائي."}
               </Body>

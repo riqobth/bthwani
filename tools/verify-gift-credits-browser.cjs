@@ -64,9 +64,26 @@ async function audit(page) {
       await customer.page.getByRole('button', { name: 'عرض رصيد الهدية' }).click();
       await customer.page.getByText(`رصيد هدية #${process.env.GIFT_CREDIT_ID}`).waitFor({ timeout: 30000 });
     } else {
-      await customer.page.getByLabel('قيمة الهدية (الوحدة الصغرى)').fill('15000');
+      await customer.page.getByLabel('قيمة الهدية (الوحدة الصغرى)').fill(
+        process.env.BTHWANI_GIFT_CONFIRM_DEMO === '1' ? '1000' : '15000',
+      );
       await customer.page.getByRole('button', { name: 'إصدار رصيد الهدية' }).click();
-      await customer.page.getByText('تم إصدار رصيد الهدية بنجاح.').waitFor({ timeout: 30000 });
+      await customer.page.getByText('أُنشئت الهدية بانتظار تأكيد المستلم والدفع.').waitFor({ timeout: 30000 });
+      if (process.env.BTHWANI_GIFT_CONFIRM_DEMO === '1') {
+        const recipient = process.env.GIFT_RECIPIENT_ID;
+        assert.match(recipient || '', /^[1-9][0-9]*$/, 'Provide a registered synthetic recipient ID');
+        await customer.page.getByLabel('معرّف المستلم للتوثيق').fill(recipient);
+        const [response] = await Promise.all([
+          customer.page.waitForResponse((r) => /\/finance\/gift-credits\/\d+\/verify-recipient$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST'),
+          customer.page.getByRole('button', { name: 'تأكيد الدفع وتفعيل الهدية' }).click(),
+        ]);
+        assert.ok(response.ok(), 'Payer confirmation must succeed');
+        const gift = await response.json();
+        assert.equal(gift.state, 'active');
+        assert.equal(gift.payerDebited, true);
+        assert.equal(gift.recipientPersonId, Number(recipient));
+        await customer.page.getByText('نشط وجاهز للاستخدام').waitFor();
+      }
     }
 
     await customer.page.getByText('بدون انتهاء تلقائي').waitFor({ timeout: 10000 });
