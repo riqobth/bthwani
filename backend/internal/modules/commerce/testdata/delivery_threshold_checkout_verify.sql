@@ -90,6 +90,22 @@ BEGIN
   OR (SELECT redeemed_count FROM promotions.coupons WHERE id=926002)<>0 THEN
   RAISE EXCEPTION 'Discounted minimum did not roll back: %',result; END IF;
  PERFORM commerce.close_checkout_attempt(customer,req);
+ -- A coupon can move a basket below the free threshold. Equality qualifies.
+ FOR n IN 4..5 LOOP
+  req:=('00000000-0000-4000-8000-'||lpad((926040+n)::text,12,'0'))::uuid;
+  body:=jsonb_build_object('requestId',req,'storeId',926002,'couponCode','FREE','deliveryThresholdReview',review);
+  PERFORM commerce.save_checkout_attempt(customer,req,body);
+  result:=commerce.create_order_with_tender(customer,926002,req,ARRAY[926002::bigint],ARRAY[n],
+   'delivery',926002,'Address','Recipient','store',NULL,NULL,'FREE','wallet',false);
+  IF result<=0 OR NOT EXISTS(SELECT FROM commerce.order_delivery_threshold_evidence
+   WHERE order_id=result AND qualifying_minor=n*100-100 AND free_threshold_minor=400
+    AND free_threshold_met=(n=5))
+  THEN RAISE EXCEPTION 'Discounted free threshold failed for %: %',n,result; END IF;
+  IF commerce.create_order_with_tender(customer,926002,req,ARRAY[926002::bigint],ARRAY[n],
+   'delivery',926002,'Address','Recipient','store',NULL,NULL,'FREE','wallet',false) IS DISTINCT FROM result
+  THEN RAISE EXCEPTION 'Discounted threshold replay failed for %',n; END IF;
+  PERFORM commerce.close_checkout_attempt(customer,req);
+ END LOOP;
  -- A new platform revision invalidates a review, while a committed order replays.
  p:=merchants.publish_delivery_threshold_policy(op,'00000000-0000-4000-8000-000000926023',
   (review->>'platformVersion')::bigint,false,true);
