@@ -5,10 +5,10 @@ const empty=async()=>({items:[],more:false});
 const fail=()=>{throw new Error('unavailable')};
 const client=()=>({
  offerAlerts:async()=>[],offerPriceAlerts:async()=>[],storeOfferInbox:async()=>({unreadCount:0}),
- listCustomerOrderAttentionNotifications:empty,inquiryNotifications:empty,supportNotifications:empty,messageNotifications:empty,
+ listCustomerOrderAttentionNotifications:empty,inquiryNotifications:empty,supportNotifications:empty,messageNotifications:empty,basketReminderHistory:empty,
 });
 test('includes each operational source and preserves offer counts',async()=>{
- for(const name of ['listCustomerOrderAttentionNotifications','inquiryNotifications','supportNotifications','messageNotifications']){
+ for(const name of ['listCustomerOrderAttentionNotifications','inquiryNotifications','supportNotifications','messageNotifications','basketReminderHistory']){
   const api=client();
   api[name]=async()=>({items:[{id:1,read:false}],more:false});
   assert.deepEqual(await readCustomerNotificationIndicator(api,{}),{offerCount:0,operational:true});

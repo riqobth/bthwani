@@ -5,9 +5,10 @@ import {useCallback,useEffect,useState} from 'react';
 import {router} from 'expo-router';
 import {AppState} from 'react-native';
 import {Body,Button,SectionTitle,Stack} from '@bthwani/ui/components';
-import {formatMoney,type OfferAlert,type OfferPriceAlert,type ProductClient,type Session} from '@bthwani/api-client';
+import {formatMoney,type OfferAlert,type OfferPriceAlert,type BasketReminderItem,type ProductClient,type Session} from '@bthwani/api-client';
 import {CustomerNotificationPreferences} from './CustomerNotificationPreferences';
 import {SupportNotifications} from '../support/SupportNotifications';
+import {BasketReminderHistory} from '../notifications/BasketReminderHistory';
 
 const notificationNavigationRevision=()=>0;
 
@@ -27,7 +28,7 @@ function summary(item:Entry){
  return item.alert.notified?(item.alert.read?'تمت قراءة التنبيه':'عاد العرض للتوفر'):'تنبيه التوفر مفعّل';
 }
 
-export function CustomerNotifications({client,session,scope,onOrder}:{client:ProductClient;session:Session;scope:string;onOrder:(id:number)=>void}){
+export function CustomerNotifications({client,session,scope,onOrder,onBasket}:{client:ProductClient;session:Session;scope:string;onOrder:(id:number)=>void;onBasket:(items:BasketReminderItem[],id:number)=>void}){
  const [snapshot,setSnapshot]=useState<{scope:string;items:Entry[]}|null>(null);
  const [attempt,setAttempt]=useState(0);
  const [failed,setFailed]=useState(false);
@@ -89,6 +90,8 @@ export function CustomerNotifications({client,session,scope,onOrder}:{client:Pro
    <SupportNotifications client={client} session={session} refresh={0} parentBusy={false}
     navigationRevision={notificationNavigationRevision} onScopeDenied={denySupport}
     onOpen={id=>{router.push({pathname:'/',params:{support:'1',supportCase:String(id),from:'notifications'}});return true}}/>}
+  <SectionTitle>تذكيرات السلة</SectionTitle>
+  <BasketReminderHistory client={client} session={session} embedded onOpen={onBasket}/>
   <CustomerStoreOfferNotifications client={client} session={session}/>
   <SectionTitle>تنبيهات المنتجات</SectionTitle>
   <Body color="muted">تابع عودة المنتجات للتوفر أو انخفاض أسعارها من تفاصيل العرض.</Body>

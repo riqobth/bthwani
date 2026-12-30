@@ -5,14 +5,15 @@ import {Badge,Body,Button,Card,EmptyState,Row,Skeleton,Stack} from '@bthwani/ui/
 import {useProductDateTime} from '@bthwani/ui/date-time';
 import {useNotificationRead} from '@bthwani/ui/notification-read';
 
-type Props={client:ProductClient;session:Session;onOpen:(items:BasketReminderItem[],id:number)=>void;busy?:boolean;refresh?:number};
+type Props={client:ProductClient;session:Session;onOpen:(items:BasketReminderItem[],id:number)=>void;busy?:boolean;refresh?:number;embedded?:boolean};
 export function BasketReminderHistory(props:Props){
  const identity=props.client.context(props.session);
  return identity?<History key={identity} {...props}/>:null;
 }
-function History({client,session,onOpen,busy=false,refresh=0}:Props){
+function History({client,session,onOpen,busy=false,refresh=0,embedded=false}:Props){
  const date=useProductDateTime();
- const [open,setOpen]=useState(false);
+ const [expanded,setOpen]=useState(false);
+ const open=embedded||expanded;
  const [before,setBefore]=useState<number>();
  const [back,setBack]=useState<(number|undefined)[]>([]);
  const [revision,setRevision]=useState(0);
@@ -51,9 +52,9 @@ function History({client,session,onOpen,busy=false,refresh=0}:Props){
   setOpen(v=>!v);setBefore(undefined);setBack([]);setRevision(n=>n+1);
  }
  return <Card padding="md" gap="sm" testID="basket-reminder-history">
-  <Button variant="ghost" expanded={open} disabled={busy||writing} onPress={toggle}>
+  {!embedded?<Button variant="ghost" expanded={open} disabled={busy||writing} onPress={toggle}>
    {open?'إغلاق سجل تذكيرات السلة':'سجل تذكيرات السلة'}
-  </Button>
+  </Button>:null}
   {open?<Stack gap="sm">
    {error?<Body role="alert">{error}</Body>:null}
    {result?.kind==='unavailable'?<Body role="alert">{result.denied?'لم يعد السجل متاحًا لهذا الحساب.':'تعذّر تحميل سجل التذكيرات.'}</Body>:

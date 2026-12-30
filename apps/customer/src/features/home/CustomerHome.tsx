@@ -96,7 +96,7 @@ async function loadCustomer(
 }
 export default function Customer() {
   const draftBook = useCartDraftBook();
-  const [basketRestore,setBasketRestore]=useState<{scope:string;items:BasketReminderItem[]}|null>(null);
+  const [basketRestore,setBasketRestore]=useState<{scope:string;items:BasketReminderItem[];fromNotifications?:boolean}|null>(null);
   const [browsingLocation,setBrowsingLocation]=useState<BrowsingLocation|null>(null);
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
   const [orderPages, setOrderPages] = useState<{scope:string; cursors:number[]}|null>(null);
@@ -182,7 +182,7 @@ export default function Customer() {
         onOpen={items=>{if(scope){setBasketRestore({scope,items});router.replace({pathname:'/',params:{basketReminderRestore:'1'}})}}}/>
        {basketReminderRestore==='1'&&basketRestore&&basketRestore.scope===scope&&scope?
         <BasketReminderRestore key={scope} client={api} scope={scope} book={draftBook} items={basketRestore.items} busy={busy}
-         onClose={()=>{setBasketRestore(null);router.replace({pathname:'/',params:{cart:'1'}})}}/>:
+         onClose={()=>{setBasketRestore(null);router.replace({pathname:'/',params:basketRestore.fromNotifications?{account:'1',accountSection:'offerAlerts'}:{cart:'1'}})}}/>:
        showOrders||showSubscriptions||account==='1'||parcels!==undefined||rides!==undefined?null:(
         <StoreWorkspace
           page={page}
@@ -223,7 +223,8 @@ export default function Customer() {
           })}
           onReceipt={openOrderReceipt} send={send} busy={busy} book={draftBook} scope={reader.scope}
           onReminderOpen={items=>{setBasketRestore({scope:reader.scope??'',items});router.replace({pathname:'/',params:{basketReminderRestore:'1'}})}}/><OrderQualificationPanel key={'qualification:'+reader.scope} client={reader.client} session={reader.session}/></Stack>:null):
-        accountPanel==='offerAlerts'?(reader.scope?<CustomerNotifications key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope} onOrder={id=>openOrderReceipt(id,false,true)}/>:null):
+        accountPanel==='offerAlerts'?(reader.scope?<CustomerNotifications key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope} onOrder={id=>openOrderReceipt(id,false,true)}
+         onBasket={items=>{setBasketRestore({scope:reader.scope!,items,fromNotifications:true});router.replace({pathname:'/',params:{basketReminderRestore:'1'}})}}/>:null):
         account!=='1'?null:!accountPanel?(
           <CustomerAccountLinks onOpen={openAccountDestination} appearanceContent={<AccountAppearanceRow/>}/>
         ):(
