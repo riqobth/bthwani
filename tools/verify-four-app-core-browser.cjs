@@ -225,7 +225,7 @@ async function runScreen(page, collector, label, url, options = {}) {
     const captainCollector = attachListeners(captain.page, null);
     results.push(await runScreen(captain.page, captainCollector, 'Captain: missions/availability/shifts', `${captain.origin}/`));
 
-    // 4. Operator: /#/geography, /#/finance, /#/policy-center
+    // 4. Operator: /#/geography, /#/ledger, /#/policies
     const operator = await login(browser, 'operator');
     contexts.push(operator.context);
     const operatorCollector = attachListeners(operator.page, null);
@@ -244,8 +244,8 @@ async function runScreen(page, collector, label, url, options = {}) {
         await waitForPageReady(page);
       },
     }));
-    results.push(await runScreen(operator.page, operatorCollector, 'Operator: finance', `${operator.origin}/#/finance`));
-    results.push(await runScreen(operator.page, operatorCollector, 'Operator: policy-center', `${operator.origin}/#/policy-center`));
+    results.push(await runScreen(operator.page, operatorCollector, 'Operator: finance', `${operator.origin}/#/ledger`));
+    results.push(await runScreen(operator.page, operatorCollector, 'Operator: policy-center', `${operator.origin}/#/policies`));
 
     let hasFailure = false;
     for (const r of results) {

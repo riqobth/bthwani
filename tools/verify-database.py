@@ -991,6 +991,7 @@ def main():
             sql((ROOT / "backend/internal/modules/promotions/testdata/synthetic_prize_wheel_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/promotions/testdata/synthetic_delivery_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/synthetic_delivery_funding_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/finance/testdata/policy_ownership_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/promotions/testdata/customer_bound_coupon_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/promotions/testdata/quantity_offer_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/measured_public_discount_verify.sql").read_text(), "refund_check")
