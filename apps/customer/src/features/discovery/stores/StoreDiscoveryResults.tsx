@@ -190,7 +190,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
     <View style={{flex:1}}>
      {productSearchOpen?<SearchField key="products" accessibilityLabel="البحث عن منتج في جميع المتاجر"
       placeholder="ابحث عن منتج..." value={productSearch.term} clearLabel="مسح البحث عن المنتجات"
-      onChangeText={productSearch.change}/>:<SearchField key="stores" accessibilityLabel="البحث في المتاجر"
+      onChangeText={productSearch.change} onSubmitEditing={value=>{if(!busy)productSearch.submit(value)}}/>:<SearchField key="stores" accessibilityLabel="البحث في المتاجر"
       placeholder="ابحث عن متجر..." value={query}
       onChangeText={value=>{if(value.trim())setBarcodeOpen(false);onQuery(value)}}/>}
     </View>
@@ -240,7 +240,8 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
    <Body color="muted">سجّل الدخول لعرض متاجرك المفضلة.</Body>
    <Button compact variant="secondary" onPress={()=>router.replace({pathname:'/',params:{account:'1'}})}>تسجيل الدخول</Button>
   </Stack>:null}
-  {productSearchOpen?<DiscoveryProductSearch api={api} search={productSearch} stores={allStores} busy={busy} onOpen={onOpenProduct}/>:null}
+  {productSearchOpen&&!barcodeOpen?<DiscoveryProductSearch api={api} search={productSearch} stores={allStores} busy={busy}
+   onOpen={onOpenProduct} onBarcode={searchMode?()=>setBarcodeOpen(true):undefined}/>:null}
   {searchMode&&!barcodeOpen&&!productSearchOpen?<Button compact touchTarget variant="ghost" onPress={()=>setBarcodeOpen(true)}>البحث بالباركود</Button>:null}
   {barcodeOpen?<Stack gap="sm"><Button compact touchTarget variant="ghost" onPress={()=>setBarcodeOpen(false)}>العودة إلى البحث</Button>
    <DiscoveryBarcode api={api} stores={allStores} onOpen={onOpen} onOpenMeasured={(storeId,itemId)=>onOpenProduct(storeId,itemId,true)} busy={busy}/></Stack>:null}

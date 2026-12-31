@@ -3,7 +3,7 @@ import {discoveryOfferDetails} from './discovery-offer';
 import {ProductThumbnail,useSearchProductImages} from './SearchProductImages';
 import {useRef,useState} from 'react';
 import type {DiscoveryOffer,PublishedStore,productClient} from '@bthwani/api-client';
-import {Banner,Body,Button,Card,EmptyState,ItemTitle,Row,Stack} from '@bthwani/ui/components';
+import {Banner,Body,Button,EmptyState,ItemTitle,Row,Stack} from '@bthwani/ui/components';
 import {useDesignTheme} from '@bthwani/ui/theme';
 import Feather from '@expo/vector-icons/Feather';
 import {router} from 'expo-router';
@@ -36,18 +36,24 @@ export function useDiscoveryProductSearch(api:ReturnType<typeof productClient>){
    if(current===generation.current)setPage({status:'error',offset:nextOffset,previous});
   }
  }
+ function submit(value=term){
+  if(page?.status==='loading')return;
+  const same=value===term;
+  void run(page?.status==='error'&&same?page.offset:0,same?category?.id??null:null,value);
+ }
  function openCategory(id:number,name:string){
   setTerm('');setCategory({id,name});void run(0,id);
  }
- return {term,category,page,valid,change,run,openCategory};
+ return {term,category,page,valid,change,run,submit,openCategory};
 }
 
-export function DiscoveryProductSearch({api,search,stores,busy,onOpen}:{
+export function DiscoveryProductSearch({api,search,stores,busy,onOpen,onBarcode}:{
  api:ReturnType<typeof productClient>;
  search:ReturnType<typeof useDiscoveryProductSearch>;
  stores:PublishedStore[];
  busy:boolean;
  onOpen:(storeId:number,itemId:number,measured:boolean)=>void;
+ onBarcode?:()=>void;
 }){
  const theme=useDesignTheme();
  const [selected,setSelected]=useState<ComparisonSelection[]>([]);
@@ -63,11 +69,11 @@ export function DiscoveryProductSearch({api,search,stores,busy,onOpen}:{
  const offset=displayed?.offset??0;
  const storeById=new Map(stores.map(store=>[store.id,store]));
 
- return <Card testID="discovery-product-search" padding="md" gap="md">
+ return <Stack testID="discovery-product-search" gap="md">
   {category?<Row gap="sm" alignItems="center"><Body emphasis="strong">{category.name}</Body>
    <Button compact variant="ghost" onPress={()=>change('')}>مسح التصنيف</Button></Row>:null}
   <Row gap="sm" flexWrap="wrap">
-   <Button compact variant="primary" disabled={busy||loading||!valid} onPress={()=>void run(page?.status==='error'?offset:0)}>
+   <Button compact variant="primary" disabled={busy||loading||!valid} onPress={()=>search.submit()}>
     {loading?'جارٍ البحث…':'بحث في كل المتاجر'}
    </Button>
   </Row>
@@ -78,7 +84,8 @@ export function DiscoveryProductSearch({api,search,stores,busy,onOpen}:{
   </Banner>:null}
   {page?.status==='ready'&&!results.length?<Stack gap="sm"><EmptyState align="center" icon={<Feather name="search" size={22} color={theme.accent}/>}
    title={offset>0?'لا توجد نتائج إضافية.':'لا توجد منتجات مطابقة في المتاجر المشاركة.'}
-   description={offset>0?undefined:'جرّب كلمة أخرى أو ابحث بالباركود.'}/>
+   description={offset>0?undefined:onBarcode?'جرّب كلمة أخرى أو ابحث بالباركود.':'جرّب كلمة أخرى.'}/>
+   {offset===0&&onBarcode?<Button variant="tonal" onPress={onBarcode}>البحث بالباركود</Button>:null}
    {offset===0?<Stack gap="xs">
     <Body color="muted">تحتاج توصيل غرض تملكه؟ يمكنك إنشاء طلب مستقل في وصل لي.</Body>
     <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{parcels:'1'}})}>فتح وصل لي</Button>
@@ -118,5 +125,5 @@ export function DiscoveryProductSearch({api,search,stores,busy,onOpen}:{
     {results.length===24&&offset+24<=1000?<Button compact variant="secondary" disabled={loading||busy} onPress={()=>void run(offset+24)}>النتائج التالية</Button>:null}
   </Row>:null}
   {results.length===24&&offset+24>1000?<Body color="muted">للوصول إلى نتائج أدق، أضف كلمة إلى البحث.</Body>:null}
- </Card>;
+ </Stack>;
 }

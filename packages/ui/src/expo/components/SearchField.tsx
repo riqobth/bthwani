@@ -11,12 +11,13 @@ type SearchFieldProps={
  placeholder?:string;
  value:string;
  onChangeText:(value:string)=>void;
+ onSubmitEditing?:(value:string)=>void;
  disabled?:boolean;
  keyboardType?:KeyboardTypeOptions;
  clearLabel?:string;
 };
 
-export function SearchField({label,accessibilityLabel,placeholder,value,onChangeText,disabled=false,keyboardType,clearLabel='مسح البحث'}:SearchFieldProps){
+export function SearchField({label,accessibilityLabel,placeholder,value,onChangeText,onSubmitEditing,disabled=false,keyboardType,clearLabel='مسح البحث'}:SearchFieldProps){
  const theme=useDesignTheme(),{scheme}=useDesignAppearance(),typography=useDesignTypography();
  const [focused,setFocused]=useState(false);
  const inputRef=useRef<TextInputRef>(null);
@@ -35,7 +36,7 @@ export function SearchField({label,accessibilityLabel,placeholder,value,onChange
    <View style={{flex:1,minWidth:0}}>
     <Host matchContents={{vertical:true}} style={{width:'100%'}} ignoreSafeArea="all"
      colorScheme={scheme} seedColor={theme.accent} layoutDirection="rightToLeft">
-     <TextInput ref={inputRef} value={text} onChangeText={onChangeText} placeholder={placeholder}
+     <TextInput ref={inputRef} value={text} onChangeText={onChangeText} onSubmitEditing={onSubmitEditing} placeholder={placeholder}
       accessibilityLabel={accessibilityLabel??label} editable={!disabled} keyboardType={keyboardType}
       returnKeyType="search" placeholderTextColor={theme.muted} cursorColor={theme.focus}
       textAlign={Platform.OS==='ios'?'left':'right'}
