@@ -62,6 +62,7 @@
     "./address-location": "./src/expo/features/address-location/AddressLocation.tsx",
     "./feedback": "./src/expo/features/feedback/confirmation.ts",
     "./dev-session": "./src/expo/development/dev-session.ts",
+    "./shared/dev-session-config": "./src/shared/dev-session-config.ts",
     "./media": "./src/expo/features/media/index.ts",
     "./order-conversation": "./src/expo/features/order-conversation/index.ts",
     "./order-safety": "./src/expo/features/order-safety/index.ts",

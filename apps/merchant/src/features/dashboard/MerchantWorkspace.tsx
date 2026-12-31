@@ -5,7 +5,7 @@ import { useDesignAppearance } from '@bthwani/ui/theme';
 import { productClient as merchantClient, ServiceError, type ActiveServiceArea, type CatalogItem, type Session, type Store } from '@bthwani/api-client';
 import { layout } from '@bthwani/design-system';
 import { Banner, Body, Button, Field, Loading, Row, SectionTitle, Stack, Title } from '@bthwani/ui/components';
-import { nativeDevelopmentCredentials,nativeDevelopmentSession,useNativeDevelopmentAutoLogin } from '@bthwani/ui/dev-session';
+import { developmentLoginCredentials,nativeDevelopmentSession,useDevelopmentAutoLogin } from '@bthwani/ui/dev-session';
 import { EnrollmentPanel, performEnrollment, readAccount, type AccountState, type EnrollmentAction } from '@bthwani/ui/enrollment';
 import { PushDeviceRegistration, unlinkPushDevice } from '@bthwani/ui/push-devices';
 import { ForegroundAlertMonitor } from '@bthwani/ui/foreground-alerts';
@@ -124,7 +124,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
    throw e;
   }
  }, [isWeb]);
- const automaticCredentials=useMemo(()=>nativeDevelopmentCredentials('merchant'),[]);
+ const automaticCredentials=useMemo(()=>developmentLoginCredentials('merchant'),[]);
  const [password, setPassword] = useState('');
  const [session, setSession] = useState<Session | null>(initial);
  const [personalOpen, setPersonalOpen] = useState(false);
@@ -346,8 +346,6 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
 
  const rememberAutomaticSession=useCallback((signedIn:Session)=>{remember(signedIn);setSession(signedIn)},[remember]);
  const automaticLoginFailure=useCallback(()=>setError('تعذّر تسجيل الدخول بالحساب التجريبي. تحقّق من اتصال بيئة التطوير.'),[]);
- useNativeDevelopmentAutoLogin('merchant',client,session,!isWeb&&!retryLogout&&!automaticLoginAttempt.current,
-  rememberAutomaticSession,setBusy,automaticLoginFailure);
 
  async function loadAccount(s: Session) {
   if (!client) return;
@@ -364,6 +362,14 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
    if (current()) await restoreWork(s, rows);
   } catch (error) {if (current()) throw error;}
  }
+ const acceptAutomaticSession=async(signedIn:Session)=>{
+  rememberAutomaticSession(signedIn);
+  setIdentifier('');
+  try{await loadAccount(signedIn)}catch{setError('تعذّر تحميل بيانات الحساب التجريبي.')}
+ };
+ useDevelopmentAutoLogin('merchant',client,session,!retryLogout&&!automaticLoginAttempt.current&&(!isWeb||restoreState==='done'),
+  acceptAutomaticSession,setBusy,automaticLoginFailure);
+
  async function signIn(register = false) {
   if (!client || busy) return;
   setBusy(true); setError(''); clearData(); setAccount(undefined); finance.clearWallets(); setQuery('');

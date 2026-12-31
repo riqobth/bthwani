@@ -176,7 +176,8 @@ def open_apps(selected_roles):
     if not selected_roles:
         return
     if not (env.get("DISPLAY") or env.get("WAYLAND_DISPLAY")):
-        print("Browser not opened: no graphical desktop session is available.")
+        print("Web apps are ready at the listed URLs and will sign in with local synthetic accounts when opened.")
+        print("Browser window not opened because this session has no graphical desktop.")
         return
     browser_module = root / ".git/bthwani-browser-tools/node_modules/playwright-core"
     node = env.get("BTHWANI_NODE")
@@ -788,9 +789,14 @@ def up(selected_roles):
             app_dir = root / "apps" / role
             ui_bin = app_dir / "node_modules/.bin" / ("vite" if role == "operator" else "expo")
             if role == "operator":
+                credentials = (state / "operator.txt").read_text().splitlines()
+                if len(credentials) != 2 or not all(credentials):
+                    raise SystemExit("Invalid local synthetic operator account file.")
                 did_launch = start(role, app_dir,
                                    [ui_bin, "--host", "127.0.0.1", "--port", str(app_config["ui_port"]), "--strictPort"],
-                                   {"PATH": common["PATH"]}, wait_ready=False)
+                                   {"PATH": common["PATH"], "VITE_BTHWANI_DEV_LOGIN_ROLE": "operator",
+                                    "VITE_BTHWANI_DEV_LOGIN_EMAIL": credentials[0],
+                                    "VITE_BTHWANI_DEV_LOGIN_PASSWORD": credentials[1]}, wait_ready=False)
             else:
                 credentials = (state / (role + ".txt")).read_text().splitlines()
                 if len(credentials) != 2 or not all(credentials):

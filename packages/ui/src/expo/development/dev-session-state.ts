@@ -1,5 +1,4 @@
 import { nativeSessionFromToken, type Session } from '@bthwani/api-client';
-import { nativeDevelopmentScope } from './dev-session-config';
 
 type NativeSession=Extract<Session,{mode:'native'}>;
 type Slot={read:()=>string|null;write:(value:string)=>void};
