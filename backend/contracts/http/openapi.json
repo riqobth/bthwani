@@ -95788,6 +95788,676 @@
           }
         }
       }
+    },
+    "/me/accounting/summary": {
+      "get": {
+        "operationId": "getMyAccountingSummary",
+        "parameters": [
+          {
+            "name": "currency",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountingBookSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/me/accounting/entries": {
+      "get": {
+        "operationId": "listMyAccountingEntries",
+        "parameters": [
+          {
+            "name": "currency",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountingEntryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postMyAccountingEntry",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountingPostEntryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountingEntry"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/me/accounting/entries/{id}/reverse": {
+      "post": {
+        "operationId": "reverseMyAccountingEntry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountingReverseEntryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountingEntry"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/me/accounting/parties": {
+      "post": {
+        "operationId": "createMyAccountingParty",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountingCreatePartyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountingParty"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/me/accounting/cashboxes": {
+      "post": {
+        "operationId": "createMyAccountingCashbox",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountingCreateCashboxRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountingCashbox"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/operator/company/accounting/summary": {
+      "get": {
+        "operationId": "getCompanyAccountingSummary",
+        "parameters": [
+          {
+            "name": "currency",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountingBookSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/operator/company/accounting/entries": {
+      "get": {
+        "operationId": "listCompanyAccountingEntries",
+        "parameters": [
+          {
+            "name": "currency",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountingEntryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postCompanyAccountingEntry",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountingPostEntryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountingEntry"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/operator/company/accounting/entries/{id}/reverse": {
+      "post": {
+        "operationId": "reverseCompanyAccountingEntry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountingReverseEntryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountingEntry"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/operator/company/accounting/parties": {
+      "post": {
+        "operationId": "createCompanyAccountingParty",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountingCreatePartyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountingParty"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/operator/company/accounting/cashboxes": {
+      "post": {
+        "operationId": "createCompanyAccountingCashbox",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountingCreateCashboxRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountingCashbox"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/operator/company/accounting/employees/{id}/wages": {
+      "get": {
+        "operationId": "getCompanyEmployeeWageSummary",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountingEmployeeWageSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -134554,6 +135224,549 @@
           "id": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "AccountingParty": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "phone",
+          "notes",
+          "revision"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "supplier",
+              "employee",
+              "other"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "employeeId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "notes": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          }
+        }
+      },
+      "AccountingCashbox": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "currency",
+          "openingBalanceMinor",
+          "openingBalanceKnown"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "bank",
+              "other"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "openingBalanceMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "openingBalanceKnown": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AccountingCurrencyTotals": {
+        "type": "object",
+        "required": [
+          "currency",
+          "salesMinor",
+          "receiptsMinor",
+          "billsMinor",
+          "expensesMinor",
+          "paymentsMinor",
+          "advancesMinor",
+          "wageAccrualsMinor",
+          "transfersMinor",
+          "netPeriodMinor"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "salesMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "receiptsMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "billsMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "expensesMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "paymentsMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "advancesMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "wageAccrualsMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "transfersMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "netPeriodMinor": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AccountingBookSummary": {
+        "type": "object",
+        "required": [
+          "bookId",
+          "scope",
+          "name",
+          "baseCurrency",
+          "totalsByCurrency",
+          "missingOpeningBalances",
+          "parties",
+          "cashboxes"
+        ],
+        "properties": {
+          "bookId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "merchant_private",
+              "company"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "baseCurrency": {
+            "type": "string"
+          },
+          "periodKey": {
+            "type": "string",
+            "nullable": true
+          },
+          "totalsByCurrency": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingCurrencyTotals"
+            }
+          },
+          "missingOpeningBalances": {
+            "type": "integer"
+          },
+          "parties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingParty"
+            }
+          },
+          "cashboxes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingCashbox"
+            }
+          }
+        }
+      },
+      "AccountingEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "bookId",
+          "entryKind",
+          "direction",
+          "periodKey",
+          "entryDate",
+          "amountMinor",
+          "currency",
+          "description",
+          "referenceCode",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bookId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "entryKind": {
+            "type": "string",
+            "enum": [
+              "sale_invoice",
+              "supplier_bill",
+              "receipt",
+              "payment",
+              "expense",
+              "wage_accrual",
+              "wage_payment",
+              "advance",
+              "opening_balance",
+              "transfer",
+              "reversal"
+            ]
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "debit",
+              "credit"
+            ]
+          },
+          "partyId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "partyName": {
+            "type": "string",
+            "nullable": true
+          },
+          "cashboxId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "cashboxName": {
+            "type": "string",
+            "nullable": true
+          },
+          "employeeId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "periodKey": {
+            "type": "string"
+          },
+          "entryDate": {
+            "type": "string"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "referenceCode": {
+            "type": "string"
+          },
+          "reversesEntryId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "reversedByEntryId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        }
+      },
+      "AccountingEntryPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "offset",
+          "hasMore"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingEntry"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AccountingCreatePartyRequest": {
+        "type": "object",
+        "required": [
+          "commandId",
+          "kind",
+          "name"
+        ],
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "supplier",
+              "employee",
+              "other"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "phone": {
+            "type": "string"
+          },
+          "employeeId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "AccountingCreateCashboxRequest": {
+        "type": "object",
+        "required": [
+          "commandId",
+          "name",
+          "kind",
+          "currency"
+        ],
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "bank",
+              "other"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "openingBalanceMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "openingBalanceKnown": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AccountingPostEntryRequest": {
+        "type": "object",
+        "required": [
+          "commandId",
+          "entryKind",
+          "direction",
+          "entryDate",
+          "amountMinor",
+          "currency"
+        ],
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entryKind": {
+            "type": "string",
+            "enum": [
+              "sale_invoice",
+              "supplier_bill",
+              "receipt",
+              "payment",
+              "expense",
+              "wage_accrual",
+              "wage_payment",
+              "advance",
+              "opening_balance",
+              "transfer"
+            ]
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "debit",
+              "credit"
+            ]
+          },
+          "partyId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "cashboxId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "employeeId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "entryDate": {
+            "type": "string"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "currency": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "referenceCode": {
+            "type": "string",
+            "maxLength": 100
+          }
+        }
+      },
+      "AccountingReverseEntryRequest": {
+        "type": "object",
+        "required": [
+          "commandId"
+        ],
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "AccountingEmployeeWageCurrency": {
+        "type": "object",
+        "required": [
+          "currency",
+          "accruedMinor",
+          "paidMinor",
+          "advancesMinor"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "accruedMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "paidMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "advancesMinor": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AccountingEmployeeWageSummary": {
+        "type": "object",
+        "required": [
+          "employeeId",
+          "byCurrency"
+        ],
+        "properties": {
+          "employeeId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "periodKey": {
+            "type": "string",
+            "nullable": true
+          },
+          "byCurrency": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingEmployeeWageCurrency"
+            }
           }
         }
       }

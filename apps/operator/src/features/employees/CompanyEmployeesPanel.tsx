@@ -1,5 +1,7 @@
 import {
   ServiceError,
+  formatMoney,
+  type AccountingEmployeeWageSummary,
   type Session,
   type WorkforceDocumentKind,
   type WorkforceEmployee,
@@ -60,6 +62,7 @@ export function CompanyEmployeesPanel({
   const [statusFilter, setStatusFilter] = useState<WorkforceEmploymentStatus | undefined>();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<WorkforceEmployee | null>(null);
+  const [wageSummary, setWageSummary] = useState<AccountingEmployeeWageSummary | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<WorkforceEmployee | null>(null);
   const [endOpen, setEndOpen] = useState(false);
@@ -115,9 +118,17 @@ export function CompanyEmployeesPanel({
   const openDetail = useCallback(
     async (id: number) => {
       setError(null);
+      setWageSummary(null);
       try {
-        const detail = await client.getCompanyEmployee(session, id);
+        const [detail, wages] = await Promise.all([
+          client.getCompanyEmployee(session, id),
+          client.getCompanyEmployeeWageSummary(session, id, {
+            currency: "YER",
+            period: new Date().toISOString().slice(0, 7),
+          }).catch(() => null),
+        ]);
         setSelected(detail);
+        setWageSummary(wages);
       } catch (err) {
         handleFailure(err, "تعذر تحميل تفاصيل الموظف.");
       }
@@ -386,10 +397,25 @@ export function CompanyEmployeesPanel({
                 ))}
               </Space>
             </div>
-            <Alert
-              type="warning"
-              message="ملخص الأجر والدفعات والسلف سيُعرض هنا من وحدة «المالية الداخلية» (#109) عند تفعيلها للمخولين."
-            />
+            {wageSummary && wageSummary.byCurrency.length > 0 ? (
+              <Alert
+                type="success"
+                showIcon
+                message={`ملخص الأجر والدفعات والسلف (${wageSummary.periodKey ?? "كل الفترات"}) — من «المالية الداخلية» (#109)`}
+                description={wageSummary.byCurrency
+                  .map(
+                    (c) =>
+                      `${c.currency}: مستحق ${formatMoney(c.accruedMinor, c.currency)} | مدفوع ${formatMoney(c.paidMinor, c.currency)} | سلف ${formatMoney(c.advancesMinor, c.currency)}`,
+                  )
+                  .join(" — ")}
+              />
+            ) : (
+              <Alert
+                type="info"
+                showIcon
+                message="لا توجد قيود أجور أو سلف مسجلة لهذا الموظف في الفترة الحالية."
+              />
+            )}
           </Space>
         </Card>
       ) : null}

@@ -58,6 +58,7 @@ const PublishedStoreDirectory = lazy(() => import("../stores/PublishedStoreDirec
 const StoreReviewQueue = lazy(() => import("../stores/StoreReviewQueue").then(module => ({ default: module.StoreReviewQueue })));
 const ClassifiedsModerationPanel = lazy(() => import("../classifieds/ClassifiedsModerationPanel").then(module => ({ default: module.ClassifiedsModerationPanel })));
 const CompanyEmployeesPanel = lazy(() => import("../employees/CompanyEmployeesPanel").then(module => ({ default: module.CompanyEmployeesPanel })));
+const CompanyAccountingPanel = lazy(() => import("../company-finance/CompanyAccountingPanel").then(module => ({ default: module.CompanyAccountingPanel })));
 
 // A failed workspace download can occur after deployment or a connection
 // interruption. Keep navigation available and offer an explicit reload.
@@ -118,6 +119,7 @@ export const sectionDescriptions: Record<string,string> = {
   "global-shopping":"إدارة طلبات الشراء من المواقع العالمية بشكل منفصل عن «وصل لي».",
   classifieds:"مراجعة إعلانات السوق المفتوح الشخصية والبلاغات دون عرض أرقام التواصل.",
   "company-employees":"إدارة سجل موظفي شركة بثواني والمناوبات والمستندات بمعزل عن حسابات الدخول والصلاحيات.",
+  "company-accounting":"دفتر المالية الداخلية للشركة (فواتير الموردين والمصروفات والأجور والسلف) بمعزل عن دفاتر التجار الخاصة.",
 };
 type Props = {
   client: ReturnType<typeof productClient>;
@@ -452,6 +454,11 @@ export function OperatorPanels({
             key: "company-employees",
             label: "الموظفون",
             children: <CompanyEmployeesPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>,
+          },
+          {
+            key: "company-accounting",
+            label: "المالية الداخلية",
+            children: <CompanyAccountingPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>,
           },
         ].map(item=>({...item,children:
           <div style={{display:"flex",flexDirection:"column",gap:16,minWidth:0}}>

@@ -122,6 +122,9 @@ export type { ClassifiedListingFilters } from './domains/classifieds/classifieds
 import { workforceOperations } from './domains/workforce/workforce';
 export type * from './domains/workforce/contracts';
 export type { WorkforceEmployeeFilters } from './domains/workforce/workforce';
+import { accountingOperations } from './domains/accounting/accounting';
+export type * from './domains/accounting/contracts';
+export type { AccountingQuery } from './domains/accounting/accounting';
 import { favoriteOperations } from "./domains/discovery/favorites";
 import {savedShoppingListOperations} from './domains/discovery/shopping-lists';
 export type {ShoppingListItem,SavedShoppingList,ShoppingLists} from './domains/discovery/shopping-lists';
@@ -307,6 +310,7 @@ export function productClient(
     ...reservationOperations(context),
     ...classifiedOperations(context),
     ...workforceOperations(context),
+    ...accountingOperations(context),
     ...basketComparisonOperations(context),
     ...favoriteOperations(context),
     ...offerFavoriteOperations(context),

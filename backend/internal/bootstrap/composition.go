@@ -8,6 +8,7 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/modules/catalog"
 	"github.com/riqobth/bthwani/backend/internal/modules/classifieds"
 	"github.com/riqobth/bthwani/backend/internal/modules/workforce"
+	"github.com/riqobth/bthwani/backend/internal/modules/accounting"
 	"github.com/riqobth/bthwani/backend/internal/modules/commerce"
 	"github.com/riqobth/bthwani/backend/internal/modules/content"
 	"github.com/riqobth/bthwani/backend/internal/modules/developer"
@@ -37,6 +38,7 @@ type api struct {
 	*catalog.Catalog
 	*classifieds.Classifieds
 	*workforce.Workforce
+	*accounting.Accounting
 	*inventory.Inventory
 	*commerce.Commerce
 	*content.Content
@@ -63,6 +65,7 @@ func newAPI(db *pgxpool.Pool, identityURL string, client *http.Client) api {
 		Catalog:     catalog.New(db, i.RequireLinkedSubject, m.OwnsStore, m.IsPublishedStore),
 		Classifieds: classifieds.New(db, i.RequireLinkedSubject, i.RequireOperator),
 		Workforce: workforce.New(db, i.RequireLinkedSubject, i.RequireOperator),
+		Accounting: accounting.New(db, i.RequireLinkedSubject, i.RequireOperator),
 		Inventory:   inventory.New(db, i.RequireLinkedSubject),
 		Commerce:    c,
 		Content:     content.New(db, i.RequireOperator, i.RequireLinkedSubject),

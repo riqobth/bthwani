@@ -32,6 +32,7 @@ import type { useMerchantOrders } from '../orders/useMerchantOrders';
 import { MarketingWorkspace } from '../promotions/MarketingWorkspace';
 import { StoreStaffPanel } from '../staff/StoreStaffPanel';
 import { StoreEmployeesPanel } from '../employees/StoreEmployeesPanel';
+import { MerchantPrivateBookPanel } from '../accounting/MerchantPrivateBookPanel';
 import { AvailabilityRecovery } from '../stores/availability/AvailabilityRecovery';
 import type { BranchSave } from '../stores/locations/BranchesPanel';
 import { StoreSettingsPanel } from '../stores/settings/StoreSettingsPanel';
@@ -393,6 +394,11 @@ export function MerchantWorkspaceSections({
      client={client}
      session={session}
      storeId={selected.id}
+     active={section === 'finance' && !logoutPending}
+    />
+    <MerchantPrivateBookPanel
+     client={client}
+     session={session}
      active={section === 'finance' && !logoutPending}
     />
     </FinancePanel>

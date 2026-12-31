@@ -24,6 +24,7 @@ export const navigationGroups=[
  {key:'reports',label:'التقارير',items:[['analytics','التحليلات','analytics']]},
  {key:'company',label:'إدارة الشركة',items:[
   ['company-employees','الموظفون','captains'],
+  ['company-accounting','المالية الداخلية','ledger'],
  ]},
  {key:'platform',label:'إدارة المنصة',items:[
   ['discovery-categories','تصنيفات الصفحة الرئيسية','overview'],['geography','المدن ومناطق الخدمة','geography'],['policies','مركز السياسات','security'],['appearance','محرر المظهر','stores'],['developer','إدارة المطورين','security'],
