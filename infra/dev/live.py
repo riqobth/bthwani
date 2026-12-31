@@ -32,6 +32,7 @@ from lifecycle import (
     wait_database_ready,
 )
 from synthetic_accounts import provision_accounts
+from demo_media import with_market_media_assets
 
 root = Path.cwd()
 base_state = Path.home() / ".local/state/bthwani" / hashlib.sha256(bytes(root)).hexdigest()[:12]
@@ -564,7 +565,8 @@ def ensure_shared(selected_roles):
     if initialize_market or args.staff_policy_demo:
         execute_seed_sql(Path("infra/dev/demo/staff-policy.sql").read_text())
     if initialize_market:
-        execute_seed_sql(Path("infra/dev/demo/market.sql").read_text())
+        market_sql = Path("infra/dev/demo/market.sql").read_text()
+        execute_seed_sql(with_market_media_assets(market_sql, root))
         execute_seed_sql(Path("infra/dev/demo/loyalty-programs.sql").read_text())
     if market_enabled:
         execute_seed_sql(Path("infra/dev/demo/prize-wheel.sql").read_text())

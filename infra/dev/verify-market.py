@@ -11,6 +11,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from docker_tests import disposable_postgres
 from synthetic_accounts import provision_accounts
+from demo_media import with_market_media_assets
 
 ROOT = Path(__file__).resolve().parents[2]
 IMAGE = "postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
@@ -56,7 +57,7 @@ def main():
             delivery = (ROOT / "infra/dev/demo/delivery.sql").read_text()
             for role, subject in subjects.items():
                 delivery = delivery.replace("@" + role, str(subject))
-            market = (ROOT / "infra/dev/demo/market.sql").read_text()
+            market = with_market_media_assets((ROOT / "infra/dev/demo/market.sql").read_text(), ROOT)
             staff_policy = (ROOT / "infra/dev/demo/staff-policy.sql").read_text()
             sql(delivery)
             sql(staff_policy)

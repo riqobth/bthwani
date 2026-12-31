@@ -9,6 +9,10 @@ DECLARE
     city_id bigint;
     area_id bigint;
     receipt jsonb;
+category_name text;
+category_destination text;
+category_icon text;
+category_order integer;
     consent_revision bigint;
     indexing_revision bigint;
     first_shop bigint;
@@ -75,20 +79,53 @@ BEGIN
     SELECT l.provider_subject INTO STRICT reviewer FROM identity.identity_links l
       JOIN operators.operators o ON o.person_id=l.person_id AND o.state='active' WHERE l.person_id=5;
     SELECT id INTO category_id FROM merchants.discovery_categories
-      WHERE name_ar='متاجر البقالة التجريبية' AND destination='stores' AND active;
+      WHERE name_ar='المقاضي والبقالة التجريبية' AND destination='stores' AND active;
     IF category_id IS NULL THEN
         receipt := merchants.manage_discovery_category(reviewer,0,gen_random_uuid(),NULL,
-          jsonb_build_object('nameAr','متاجر البقالة التجريبية','destination','stores',
-            'icon','grid','sortOrder',20,'active',true));
+          jsonb_build_object('nameAr','المقاضي والبقالة التجريبية','destination','stores',
+            'icon','groceries','sortOrder',20,'active',true));
         IF jsonb_typeof(receipt) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'Market category failed'; END IF;
         category_id := (receipt->>'id')::bigint;
     END IF;
+    FOR category_name,category_destination,category_icon,category_order IN
+      SELECT * FROM (VALUES
+        ('المطاعم التجريبية','stores','restaurant',10),
+        ('المقاضي والبقالة التجريبية','stores','groceries',20),
+        ('المخابز التجريبية','stores','bakery',30),
+        ('المقاهي التجريبية','stores','restaurant',40),
+        ('الأجهزة الإلكترونية التجريبية','stores','electronics',50),
+        ('وصل لي','parcels','parcel',900),
+        ('التسوق من المواقع العالمية','shopping','shopping-bag',910)
+      ) AS categories(name_ar,destination,icon,sort_order)
+    LOOP
+      IF NOT EXISTS(SELECT FROM merchants.discovery_categories c
+        WHERE c.name_ar=category_name AND c.destination=category_destination AND c.active) THEN
+        receipt:=merchants.manage_discovery_category(reviewer,0,gen_random_uuid(),NULL,
+          jsonb_build_object('nameAr',category_name,'destination',category_destination,
+            'icon',category_icon,'sortOrder',category_order,'active',true));
+        IF jsonb_typeof(receipt) IS DISTINCT FROM 'object' THEN
+          RAISE EXCEPTION 'Market discovery category % failed',category_name;
+        END IF;
+      END IF;
+    END LOOP;
     shop := merchants.create_draft(merchant,'00000000-0000-4000-8000-00000000d002','سوق الحي التجريبي');
     IF shop <= 0 OR merchants.save_categorized_draft(merchant,shop,1,'سوق الحي التجريبي',
       'مدينة تجريبية','شارع السوق التجريبي',category_id,'submitted') <> 2
     THEN RAISE EXCEPTION 'Market store creation failed'; END IF;
     IF merchants.review_submission(reviewer,shop,2,'publish','') <> 3
     THEN RAISE EXCEPTION 'Market publication failed'; END IF;
+    receipt:=merchants.change_store_media(merchant,shop,false,0,'upload',
+      '{"kind":"logo","alt":"شعار سوق الحي التجريبي","rightsConfirmed":true,"rightsReference":"BTHWANI generated local synthetic demo image"}'::jsonb,
+      decode('__BTHWANI_DEMO_STORE_LOGO_BASE64__','base64'),NULL);
+    IF receipt->>'revision' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'Market Store logo upload failed'; END IF;
+    receipt:=merchants.change_store_media(merchant,shop,false,1,'upload',
+      '{"kind":"cover","alt":"صورة متجر سوق الحي التجريبي","rightsConfirmed":true,"rightsReference":"BTHWANI generated local synthetic demo image"}'::jsonb,
+      decode('__BTHWANI_DEMO_STORE_COVER_BASE64__','base64'),NULL);
+    IF receipt->>'revision' IS DISTINCT FROM '2' THEN RAISE EXCEPTION 'Market Store cover upload failed'; END IF;
+    receipt:=merchants.change_store_media(merchant,shop,false,2,'submit',NULL,NULL,NULL);
+    IF receipt->>'revision' IS DISTINCT FROM '3' THEN RAISE EXCEPTION 'Market Store media submission failed'; END IF;
+    receipt:=merchants.change_store_media(reviewer,shop,true,3,'publish',NULL,NULL,NULL);
+    IF receipt->>'revision' IS DISTINCT FROM '4' THEN RAISE EXCEPTION 'Market Store media publication failed'; END IF;
     SELECT id INTO product_category FROM catalog.product_categories WHERE name_ar='ألبان تجريبية' AND active;
     IF product_category IS NULL THEN
         receipt := catalog.manage_product_category(reviewer,'create',0,gen_random_uuid(),NULL,
@@ -346,7 +383,7 @@ BEGIN
  SELECT l.provider_subject INTO STRICT reviewer FROM identity.identity_links l
  JOIN operators.operators o ON o.person_id=l.person_id AND o.state='active' WHERE l.person_id=5;
  SELECT id INTO STRICT category_id FROM merchants.discovery_categories
- WHERE name_ar='متاجر البقالة التجريبية' AND active;
+ WHERE name_ar='المقاضي والبقالة التجريبية' AND active;
  shop:=merchants.create_draft(merchant,'00000000-0000-4000-8000-00000000d031','ورشة التواصل التجريبية');
  IF shop<=0 OR merchants.save_categorized_draft(merchant,shop,1,'ورشة التواصل التجريبية',
   'مدينة تجريبية','شارع الورشة التجريبي',category_id,'submitted')<>2

@@ -1,0 +1,64 @@
+// Verify Store-first discovery and distinct shopping-service routes on the local market.
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {chromium}=require(process.env.BTHWANI_PLAYWRIGHT_MODULE||path.join(process.cwd(),'.git/bthwani-browser-tools/node_modules/playwright-core'));
+const origin='http://customer.localhost:'+(process.env.BTHWANI_PORT||'60279');
+const apiOrigin='http://127.0.0.1:'+(process.env.BTHWANI_API_PORT||'60282');
+const state=process.env.BTHWANI_SYNTHETIC_STATE;
+const axe=process.env.BTHWANI_AXE_PATH;
+if(!axe||!state)throw Error('Provide BTHWANI_AXE_PATH and BTHWANI_SYNTHETIC_STATE');
+(async()=>{
+ const browser=await chromium.launch({channel:'chrome',args:['--no-sandbox','--no-proxy-server']});
+ try{
+  const context=await browser.newContext({locale:'ar',viewport:{width:1440,height:1000},reducedMotion:'reduce'});
+  const [identifier,password]=fs.readFileSync(path.join(state,'customer.txt'),'utf8').trim().split('\n');
+  const flow=await (await context.request.get(origin+'/self-service/login/browser',{headers:{Accept:'application/json'}})).json();
+  const csrf_token=flow.ui.nodes.find(node=>node.attributes.name==='csrf_token').attributes.value;
+  const login=await context.request.post(origin+'/self-service/login?flow='+encodeURIComponent(flow.id),{
+   headers:{Accept:'application/json',Origin:origin,Referer:origin+'/'},data:{method:'password',identifier,password,csrf_token},maxRedirects:0});
+  assert.ok(login.ok()||login.status()===303);
+  const page=await context.newPage();page.setDefaultTimeout(60000);
+  const mediaResponses=[];
+  page.on('response',response=>{if(response.url().includes('/store-media/'))mediaResponses.push(response.status())});
+  const publicCategoriesResponse=await context.request.get(apiOrigin+'/discovery-categories');
+  assert.ok(publicCategoriesResponse.ok());
+  const publicCategories=await publicCategoriesResponse.json();
+  assert.ok(publicCategories.some(category=>category.nameAr==='وصل لي'&&category.destination==='parcels'));
+  assert.ok(publicCategories.some(category=>category.nameAr==='التسوق من المواقع العالمية'&&category.destination==='shopping'));
+  assert.ok(publicCategories.every(category=>category.destination!=='reservations'));
+  await page.goto(origin);await page.getByRole('button',{name:'وصل لي',exact:true}).waitFor();
+  await page.getByRole('button',{name:'التسوق من المواقع العالمية',exact:true}).waitFor();
+  await page.getByText('متجر قريب: سوق الحي التجريبي',{exact:true}).waitFor();
+  const store=page.getByRole('button',{name:/^فتح سوق الحي التجريبي$/}).first();
+  await store.waitFor();
+  assert.equal(await page.locator('html').getAttribute('dir'),'rtl');
+  assert.equal(await page.getByText('استكشف الأقسام والمنتجات').count(),0);
+  assert.ok(mediaResponses.includes(200),`Expected published Store media to load, got ${mediaResponses.join(',')}`);
+  await page.screenshot({path:'/tmp/bthwani-customer-store-discovery-desktop.png',fullPage:true});
+  await page.setViewportSize({width:390,height:844});
+  await page.screenshot({path:'/tmp/bthwani-customer-store-discovery-mobile.png',fullPage:true});
+  await page.addScriptTag({path:axe});
+  const violations=await page.evaluate(async()=>(await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>v.id));
+  assert.deepEqual(violations,[]);
+  await page.getByRole('button',{name:'عرض المتجر',exact:true}).click();
+  await page.getByText('حليب',{exact:true}).waitFor();
+  const customerInteractions=1;
+  await page.goto(origin);
+  await page.getByRole('button',{name:'وصل لي',exact:true}).click();
+  await page.waitForURL(url=>url.searchParams.get('parcels')==='1');
+  await page.getByTestId('customer-parcels-panel').waitFor();
+  await page.goto(origin);
+  await page.getByRole('button',{name:'التسوق من المواقع العالمية',exact:true}).click();
+  await page.waitForURL(url=>url.searchParams.get('shopping')==='1');
+  await page.getByTestId('global-shopping-form').waitFor();
+  const mediaFailureContext=await browser.newContext({locale:'ar',viewport:{width:390,height:844}});
+  await mediaFailureContext.route('**/store-media/public/**',route=>route.fulfill({status:503,contentType:'application/json',body:'{}'}));
+  const mediaFailurePage=await mediaFailureContext.newPage();mediaFailurePage.setDefaultTimeout(60000);
+  await mediaFailurePage.goto(origin);
+  await mediaFailurePage.getByRole('button',{name:/^فتح سوق الحي التجريبي$/}).first().waitFor();
+  assert.equal(await mediaFailurePage.getByRole('button',{name:'عرض المتجر',exact:true}).count(),0);
+  await mediaFailureContext.close();
+  console.log(`PASS Store-first home, published Store media route, parcel and global-shopping routes, RTL and axe; ${customerInteractions} click from contextual banner to Store`);
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e.message);process.exitCode=1});

@@ -54,6 +54,14 @@ BEGIN
     IF jsonb_typeof(store_category) IS DISTINCT FROM 'object' THEN
         RAISE EXCEPTION 'Store discovery category creation failed';
     END IF;
+    IF EXISTS (SELECT FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS item
+        WHERE item->>'destination'='reservations')
+       OR NOT EXISTS (SELECT FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS item
+        WHERE item->>'id'=store_category->>'id')
+       OR NOT EXISTS (SELECT FROM jsonb_array_elements(merchants.discovery_category_page(actor,true)) AS item
+        WHERE item->>'id'=reservation_category->>'id') THEN
+        RAISE EXCEPTION 'Public Store and delivery categories were not separated from Operator reservation categories';
+    END IF;
     INSERT INTO identity.people(id) VALUES(904010);
     INSERT INTO merchants.merchants(id,person_id,state) VALUES(904010,904010,'active');
     INSERT INTO merchants.stores(id,name) VALUES(904010,'متجر اختبار الحجز');

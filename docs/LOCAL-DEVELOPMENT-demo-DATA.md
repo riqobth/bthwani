@@ -69,9 +69,10 @@ profile reset recreates the example.
 ## Discovery and reservation category data
 
 Seed a small, representative taxonomy for the daily market. Use clear Arabic
-names that describe a type of business or booking, without test labels or the
-name of a particular Store. Organize discovery examples into main categories
-and child categories where the main category groups several types of business.
+names that describe the business or booking type. The approved local examples
+may use «التجريبية» in their names. Organize discovery examples into main
+categories and child categories only when the current domain contract supports
+that hierarchy.
 For example, «مقاضي وبقالة» contains «سوبرماركت»، «محلات الخضروات والفواكه»،
 «محلات اللحوم»، «محلات الدواجن»، «محلات الأسماك»، «محلات البهارات» and
 «مخابز». «مطاعم»، «مقاهي» and «أجهزة إلكترونية» are other main-category
@@ -97,6 +98,13 @@ The current Store discovery categories are flat. Parent and child discovery
 categories require an approved domain contract and application support before
 these examples can be seeded as a hierarchy. Until then, keep the hierarchy
 as the intended scenario design and do not simulate it with concatenated names.
+The public Customer discovery category list includes active Store categories
+and distinct service destinations such as «وصل لي» and global-site shopping.
+Reservation destinations remain available to authorized Operator category
+management and are omitted from the public shopping row. Store-specific demo
+logo and cover media belong to the Store media workflow. Keep generated
+fixtures under `infra/dev/demo/media/` and initialize them through the existing
+Merchant upload and Operator publication operations.
 
 Keep Store discovery, reservation discovery and Product categories distinct.
 Assign shopping categories to Stores selling products and booking categories
