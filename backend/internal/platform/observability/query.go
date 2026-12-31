@@ -14,6 +14,7 @@ import (
 
 type queryStartKey struct{}
 type jobKey struct{}
+type jobMetricsKey struct{}
 type queryTiming struct {
 	start time.Time
 	span  trace.Span
@@ -30,10 +31,14 @@ const (
 )
 
 // WithJob adds a bounded attribution to database work performed by a runner.
-func WithJob(ctx context.Context, job Job) context.Context {
+func WithJob(ctx context.Context, job Job, metrics *Metrics) context.Context {
 	switch job {
 	case OfferAlerts, StoreMarketing, OrderAttention, ProviderReconciliation, WebhookDelivery:
-		return context.WithValue(ctx, jobKey{}, job)
+		ctx = context.WithValue(ctx, jobKey{}, job)
+		if metrics != nil {
+			ctx = context.WithValue(ctx, jobMetricsKey{}, metrics)
+		}
+		return ctx
 	default:
 		return ctx
 	}
@@ -75,4 +80,28 @@ func (h *Metrics) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, data pgx.Trace
 		timing.span.End()
 	}
 	h.queryDuration.Record(ctx, time.Since(timing.start).Seconds(), metric.WithAttributes(labels...))
+}
+
+// StartJob measures a work unit. Call the returned function with its result.
+// Idle polls are not work units. No payload or identifiers are recorded.
+func StartJob(ctx context.Context) func(error) {
+	metrics, _ := ctx.Value(jobMetricsKey{}).(*Metrics)
+	job, _ := ctx.Value(jobKey{}).(Job)
+	if metrics == nil || job == "" {
+		return func(error) {}
+	}
+	start := time.Now()
+	return func(err error) {
+		outcome := "success"
+		switch {
+		case errors.Is(err, context.DeadlineExceeded):
+			outcome = "timeout"
+		case errors.Is(err, context.Canceled):
+			outcome = "cancelled"
+		case err != nil:
+			outcome = "error"
+		}
+		metrics.jobDuration.Record(ctx, time.Since(start).Seconds(), metric.WithAttributes(
+			attribute.String("job", string(job)), attribute.String("outcome", outcome)))
+	}
 }

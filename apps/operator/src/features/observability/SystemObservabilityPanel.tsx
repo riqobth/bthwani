@@ -135,6 +135,7 @@ export function SystemObservabilityPanel({client,session,active,onUnauthorized,o
   const requestPlot = plot(p=>[rate(p.requests,p.from,p.to),rate(p.errors,p.from,p.to)]);
   const latencyPlot = plot(p=>[p.p95Millis]);
   const dbPlot = plot(p=>[rate(p.queries,p.from,p.to),rate(p.jobQueries,p.from,p.to)]);
+  const jobPlot = plot(p=>[rate(p.jobs,p.from,p.to),rate(p.jobErrors,p.from,p.to)]);
   const spark = (data:PlotPoint[],index:number) => data.map(p=>p.partial ? null : p.values[index] ?? null);
   const sortedRoutes = [...(report?.routes ?? [])].filter(r=>comparison!=="errors" || r.errors>0).sort((a,b)=>{
     if (comparison==="errors") return b.errors/b.count-a.errors/a.count || b.count-a.count;
@@ -232,6 +233,10 @@ export function SystemObservabilityPanel({client,session,active,onUnauthorized,o
             unit="المعدل في الثانية" label="مخطط زمني لاستعلامات قاعدة البيانات والمهام" onDetails={()=>show("database")}/>
         </Panel>
       </div>
+      <Panel title="تنفيذ المهام الخلفية" subtitle="محاولات التنفيذ المكتملة في الثانية. تسليم Webhook يُقاس على مستوى الدفعة، وتُستثنى دورات الانتظار الفارغة.">
+        <LinePlot points={jobPlot} series={[{name:"محاولات التنفيذ / ثانية",color:colors.info},{name:"المحاولات غير الناجحة / ثانية",color:colors.error,dashed:true}]}
+          unit="المعدل في الثانية" label="مخطط زمني لتنفيذ المهام وأخطائها" onDetails={()=>show("database")}/>
+      </Panel>
       <details className="system-details" ref={timelineRef} open={open.timeline}
         onToggle={e=>{const value=e.currentTarget.open;setOpen(p=>p.timeline===value ? p : {...p,timeline:value});}}>
         <summary>بيانات العينات الزمنية</summary>
@@ -242,6 +247,8 @@ export function SystemObservabilityPanel({client,session,active,onUnauthorized,o
             {title:"زمن P95",render:(_,p)=>milliseconds(p.p95Millis)},
             {title:"الاستعلامات",dataIndex:"queries"},{title:"استعلامات المهام",dataIndex:"jobQueries"},
             {title:"أخطاء الاستعلامات",dataIndex:"queryErrors"},{title:"زمن الاستعلام P95",render:(_,p)=>milliseconds(p.queryP95Millis)},
+            {title:"محاولات المهام",dataIndex:"jobs"},{title:"أخطاء المهام",dataIndex:"jobErrors"},
+            {title:"زمن المهام P95",render:(_,p)=>milliseconds(p.jobP95Millis)},
             {title:"الحالة",render:(_,p)=>p.partial ? "غير مكتملة" : "مكتملة"},
           ]}/>
       </details>
@@ -281,6 +288,13 @@ export function SystemObservabilityPanel({client,session,active,onUnauthorized,o
           <span>إجمالي الانتظار <strong>{report.poolWaitMillis===null ? "غير متاح" : `${formatNumber(report.poolWaitMillis)} مللي ثانية`}</strong></span>
           <span>انتظارات ألغيت <strong>{report.poolCancelled ?? "غير متاح"}</strong></span>
         </div>
+        <h3>تنفيذ المهام حسب النتيجة</h3>
+        <Table<SystemRow> size="small" pagination={false} dataSource={report.jobs} rowKey={r=>`${r.job}:${r.outcome}`}
+          locale={{emptyText:"لا توجد محاولات تنفيذ مسجلة في الفترة"}} scroll={{x:450}} columns={[
+            {title:"المهمة",render:(_,r)=>jobs[r.job] ?? "غير متاح"},
+            {title:"النتيجة",render:(_,r)=>outcomes[r.outcome] ?? "غير متاح"},
+            {title:"العدد",dataIndex:"count"},{title:"زمن P95",render:(_,r)=>milliseconds(r.p95Millis)},
+          ]}/>
         <h3>استعلامات قاعدة البيانات والمهام</h3>
         <Table<SystemRow> size="small" pagination={false} dataSource={report.queries} rowKey={r=>`${r.job}:${r.outcome}`}
           locale={{emptyText:"لا توجد عمليات مسجلة في الفترة"}} scroll={{x:450}} columns={[

@@ -90,23 +90,23 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 	webhookDeliveryDone := make(chan struct{})
 	go func() {
 		defer close(providerReconciliationDone)
-		finance.RunDailyProviderReconciliation(observability.WithJob(alertsCtx, observability.ProviderReconciliation), db)
+		finance.RunDailyProviderReconciliation(observability.WithJob(alertsCtx, observability.ProviderReconciliation, diagnostics), db)
 	}()
 	go func() {
 		defer close(orderAttentionDone)
-		runOrderAttentionReconciliation(observability.WithJob(alertsCtx, observability.OrderAttention), db)
+		runOrderAttentionReconciliation(observability.WithJob(alertsCtx, observability.OrderAttention, diagnostics), db)
 	}()
 	go func() {
 		defer close(alertsDone)
-		a.Notifications.RunOfferAlertReconciliation(observability.WithJob(alertsCtx, observability.OfferAlerts))
+		a.Notifications.RunOfferAlertReconciliation(observability.WithJob(alertsCtx, observability.OfferAlerts, diagnostics))
 	}()
 	go func() {
 		defer close(marketingDone)
-		a.Notifications.RunStoreOfferMarketing(observability.WithJob(alertsCtx, observability.StoreMarketing))
+		a.Notifications.RunStoreOfferMarketing(observability.WithJob(alertsCtx, observability.StoreMarketing, diagnostics))
 	}()
 	go func() {
 		defer close(webhookDeliveryDone)
-		a.Developer.RunDeliveryRunner(observability.WithJob(alertsCtx, observability.WebhookDelivery), 2*time.Second)
+		a.Developer.RunDeliveryRunner(observability.WithJob(alertsCtx, observability.WebhookDelivery, diagnostics), 2*time.Second)
 	}()
 	defer func() {
 		stopAlerts()

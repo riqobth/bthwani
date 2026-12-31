@@ -21886,6 +21886,7 @@ export interface components {
             p95Millis: number | null;
             timeline: components["schemas"]["OperatorSystemInterval"][];
             routes: components["schemas"]["OperatorSystemRouteSummary"][];
+            jobs: components["schemas"]["OperatorSystemRow"][];
         };
         OperatorSystemTraceSample: {
             /** Format: date-time */
@@ -21937,6 +21938,12 @@ export interface components {
             queryErrors: number;
             /** Format: double */
             queryP95Millis: number | null;
+            /** Format: int64 */
+            jobs: number;
+            /** Format: int64 */
+            jobErrors: number;
+            /** Format: double */
+            jobP95Millis: number | null;
         };
         OperatorSystemRouteSummary: {
             method: string;

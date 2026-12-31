@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/riqobth/bthwani/backend/internal/platform/observability"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -31,7 +33,9 @@ func runDailyProviderReconciliation(ctx context.Context, run func(context.Contex
 	for ctx.Err() == nil {
 		now := time.Now()
 		runCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		finish := observability.StartJob(runCtx)
 		err := run(runCtx, now)
+		finish(err)
 		cancel()
 		if ctx.Err() != nil {
 			return

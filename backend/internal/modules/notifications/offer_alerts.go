@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riqobth/bthwani/backend/internal/modules/notifications/internal/queries"
+	"github.com/riqobth/bthwani/backend/internal/platform/observability"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -121,7 +122,9 @@ func (a *Notifications) RunOfferAlertReconciliation(ctx context.Context) {
 				for _, item := range items {
 					cursor = item
 					itemCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+					finish := observability.StartJob(itemCtx)
 					err := a.queries.ReconcileOfferAlert(itemCtx, item)
+					finish(err)
 					cancel()
 					if err != nil && ctx.Err() == nil {
 						slog.Warn("offer alert reconciliation failed", "item_id", item)
@@ -139,7 +142,9 @@ func (a *Notifications) RunOfferAlertReconciliation(ctx context.Context) {
 		}
 		for _, event := range events {
 			eventCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			finish := observability.StartJob(eventCtx)
 			processed, err := a.queries.ProcessOfferAlertEvent(eventCtx, event)
+			finish(err)
 			cancel()
 			if err != nil {
 				retryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)

@@ -19,13 +19,15 @@ const validInterval = (v:unknown):v is SystemInterval => record(v) &&
  isTimestamp(v.from) && isTimestamp(v.to) && Date.parse(v.to)>Date.parse(v.from) &&
  typeof v.partial==='boolean' && count(v.requests) && count(v.errors) && v.errors<=v.requests &&
  nullableDuration(v.p95Millis) && count(v.queries) && count(v.jobQueries) && v.jobQueries<=v.queries &&
- count(v.queryErrors) && v.queryErrors<=v.queries && nullableDuration(v.queryP95Millis);
+ count(v.queryErrors) && v.queryErrors<=v.queries && nullableDuration(v.queryP95Millis) &&
+ count(v.jobs) && count(v.jobErrors) && v.jobErrors<=v.jobs && nullableDuration(v.jobP95Millis);
 const validRoute = (v:unknown):v is SystemRoute => record(v) &&
  typeof v.method==='string' && v.method.length<=20 && typeof v.route==='string' && v.route.length<=300 &&
  count(v.count) && count(v.errors) && v.errors<=v.count && nullableDuration(v.p95Millis);
 const validTrace = (v:unknown):v is SystemTrace => record(v) && isTimestamp(v.at) &&
  typeof v.route==='string' && v.route.length<=300 && typeof v.method==='string' &&
  count(v.status) && duration(v.millis) && count(v.queries) && duration(v.queryMillis) && count(v.queryErrors);
+const jobNames = ['offer_alerts','store_marketing','order_attention','provider_reconciliation','webhook_delivery'];
 const families = ['commerce','finance','catalog','transport','identity','other'];
 const waits = ['Lock','IO','LWLock','Client','Timeout','Other'];
 const validRow = (v:unknown):v is SystemRow => record(v) &&
@@ -58,6 +60,8 @@ export function systemObservabilityOperations({api,headers,bounded}:ClientContex
     !(p.poolWaitMillis===null || (typeof p.poolWaitMillis==='number' && Number.isFinite(p.poolWaitMillis) && p.poolWaitMillis>=0)) ||
     !Array.isArray(p.http) || p.http.length>100 || !p.http.every(validRow) ||
     !Array.isArray(p.queries) || p.queries.length>100 || !p.queries.every(validRow) ||
+    !Array.isArray(p.jobs) || p.jobs.length>20 || !p.jobs.every(x=>validRow(x) && jobNames.includes(x.job) &&
+      ['success','error','timeout','cancelled'].includes(x.outcome)) ||
     !record(p.pool) || !Object.entries(p.pool).every(([k,v])=>['used','idle','constructing','limit'].includes(k)&&count(v)))
     throw new ServiceError(503);
    return p as SystemReport;

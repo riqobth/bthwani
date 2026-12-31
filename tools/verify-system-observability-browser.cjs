@@ -18,7 +18,7 @@ const {chromium,login,audit} = require("./browser-synthetic-session.cjs");
   assert.equal(response.status(),200);
   assert.equal(response.headers()["cache-control"],"no-store");
   const report = await response.json();
-  assert.ok(Array.isArray(report.http) && Array.isArray(report.queries));
+  assert.ok(Array.isArray(report.http) && Array.isArray(report.queries) && Array.isArray(report.jobs));
   assert.ok(Object.hasOwn(report.pool,"limit"));
   for (let batch=0;batch<40;batch++) {
    const reads=await Promise.all(Array.from({length:10},()=>context.request.get(`${origin}/public/cities`)));
@@ -33,6 +33,15 @@ const {chromium,login,audit} = require("./browser-synthetic-session.cjs");
   assert.ok(collected.p95Millis!==null);
   assert.ok(collected.http.some(row=>row.route==="/operator/system/observability"));
   assert.ok(collected.queries.some(row=>row.job));
+  const day = await (await context.request.get(`${origin}/operator/system/observability?minutes=1440`)).json();
+  assert.ok(day.jobs.some(row=>row.job==="provider_reconciliation" && row.count>0),"Expected real startup job execution");
+  assert.ok(day.timeline.some(point=>point.jobs>0),"Expected job execution in the timeline");
+  const jobHeading = page.getByRole("heading",{name:"تنفيذ المهام الخلفية"});
+  await jobHeading.waitFor();
+  if(process.env.BTHWANI_DASHBOARD_CAPTURE_DIR) {
+   const path=require("node:path");
+   await jobHeading.locator("../../..").screenshot({path:path.join(process.env.BTHWANI_DASHBOARD_CAPTURE_DIR,"dashboard-jobs.png")});
+  }
   assert.equal(typeof collected.poolWaitMillis,"number");
   assert.equal(typeof collected.poolWaitCount,"number");
   assert.equal(typeof collected.poolCancelled,"number");
@@ -58,7 +67,9 @@ const {chromium,login,audit} = require("./browser-synthetic-session.cjs");
   await page.getByRole("button",{name:"عرض جميع الحالات"}).click();
   await page.getByRole("button",{name:"عرض البيانات"}).last().click();
   assert.equal(await page.getByText("عمليات قاعدة البيانات والمهام",{exact:true}).count(),1);
-  await page.getByText("عمليات قاعدة البيانات والمهام",{exact:true}).click();
+  const databaseDetails = page.locator("details").filter({has:page.getByText("عمليات قاعدة البيانات والمهام",{exact:true})});
+  if (!(await databaseDetails.evaluate(el=>el.open))) await page.getByText("عمليات قاعدة البيانات والمهام",{exact:true}).click();
+  await page.getByRole("heading",{name:"تنفيذ المهام حسب النتيجة"}).waitFor();
   await page.getByRole("button",{name:"عرض",exact:true}).first().click();
   await page.getByText("عينات الطلبات التي تشمل هذا المسار",{exact:true}).waitFor();
   await audit(page,page.locator(".system-dashboard"));

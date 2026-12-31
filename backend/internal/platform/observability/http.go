@@ -22,6 +22,7 @@ type Metrics struct {
 	requests      metric.Int64Counter
 	duration      metric.Float64Histogram
 	queryDuration metric.Float64Histogram
+	jobDuration   metric.Float64Histogram
 	pool          metric.Registration
 	traces        *traceStore
 	traceProvider *sdktrace.TracerProvider
@@ -39,6 +40,7 @@ func New() (*Metrics, error) {
 	provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader), sdkmetric.WithView(
 		sdkmetric.NewView(sdkmetric.Instrument{Name: "http.server.request.duration"}, stream),
 		sdkmetric.NewView(sdkmetric.Instrument{Name: "db.query.duration"}, stream),
+		sdkmetric.NewView(sdkmetric.Instrument{Name: "job.execution.duration"}, stream),
 	), sdkmetric.WithCardinalityLimit(256))
 	meter := provider.Meter("bthwani.platform.http")
 	requests, err := meter.Int64Counter("http.server.requests")
@@ -53,9 +55,13 @@ func New() (*Metrics, error) {
 	if err != nil {
 		return nil, err
 	}
+	jobDuration, err := provider.Meter("bthwani.platform.jobs").Float64Histogram("job.execution.duration", metric.WithUnit("s"))
+	if err != nil {
+		return nil, err
+	}
 	traces := &traceStore{pending: make(map[trace.TraceID]*pendingTrace)}
 	traceProvider := sdktrace.NewTracerProvider(sdktrace.WithSampler(sdktrace.AlwaysSample()), sdktrace.WithSpanProcessor(traces))
-	return &Metrics{provider: provider, reader: reader, requests: requests, duration: duration, queryDuration: queryDuration,
+	return &Metrics{provider: provider, reader: reader, requests: requests, duration: duration, queryDuration: queryDuration, jobDuration: jobDuration,
 		traces: traces, traceProvider: traceProvider, tracer: traceProvider.Tracer("bthwani.platform"), traceRate: traceSampleRate}, nil
 }
 

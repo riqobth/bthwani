@@ -136653,7 +136653,8 @@
           "clientErrors",
           "p95Millis",
           "timeline",
-          "routes"
+          "routes",
+          "jobs"
         ],
         "properties": {
           "from": {
@@ -136773,6 +136774,12 @@
             "items": {
               "$ref": "#/components/schemas/OperatorSystemRouteSummary"
             }
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorSystemRow"
+            }
           }
         }
       },
@@ -136890,7 +136897,10 @@
           "queries",
           "jobQueries",
           "queryErrors",
-          "queryP95Millis"
+          "queryP95Millis",
+          "jobs",
+          "jobErrors",
+          "jobP95Millis"
         ],
         "properties": {
           "from": {
@@ -136936,6 +136946,22 @@
             "minimum": 0
           },
           "queryP95Millis": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "nullable": true
+          },
+          "jobs": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "jobErrors": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "jobP95Millis": {
             "type": "number",
             "format": "double",
             "minimum": 0,

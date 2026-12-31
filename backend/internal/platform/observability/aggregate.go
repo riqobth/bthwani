@@ -17,6 +17,9 @@ type Interval struct {
 	JobQueries     uint64    `json:"jobQueries"`
 	QueryErrors    uint64    `json:"queryErrors"`
 	QueryP95Millis *float64  `json:"queryP95Millis"`
+	Jobs           uint64    `json:"jobs"`
+	JobErrors      uint64    `json:"jobErrors"`
+	JobP95Millis   *float64  `json:"jobP95Millis"`
 }
 
 type routeKey struct{ method, route string }
@@ -86,7 +89,7 @@ func percentile95(h histogram) *float64 {
 func interval(before, after sample, maxGap time.Duration) Interval {
 	point := Interval{From: before.at, To: after.at, Partial: before.partial || after.partial ||
 		after.at.Sub(before.at) > maxGap || !after.at.After(before.at)}
-	var http, queries histogram
+	var http, queries, jobs histogram
 	for key := range before.series {
 		if _, ok := after.series[key]; !ok {
 			point.Partial = true
@@ -113,6 +116,14 @@ func interval(before, after sample, maxGap time.Duration) Interval {
 			if !mergeHistogram(&http, delta) {
 				point.Partial = true
 			}
+		} else if key.kind == "job.execution.duration" {
+			point.Jobs += delta.count
+			if key.outcome != "success" {
+				point.JobErrors += delta.count
+			}
+			if !mergeHistogram(&jobs, delta) {
+				point.Partial = true
+			}
 		} else if key.kind == "db.query.duration" {
 			point.Queries += delta.count
 			if key.job != "" {
@@ -128,5 +139,6 @@ func interval(before, after sample, maxGap time.Duration) Interval {
 	}
 	point.P95Millis = percentile95(http)
 	point.QueryP95Millis = percentile95(queries)
+	point.JobP95Millis = percentile95(jobs)
 	return point
 }
