@@ -526,27 +526,26 @@ export function CustomerClassifiedsContent({
               placeholder="مثال: هاتف، سيارة، أثاث"
             />
             {categories.length ? (
-              <Row gap="xs" flexWrap="wrap">
-                <Button
-                  variant={
-                    selectedCategory === undefined ? "primary" : "secondary"
-                  }
-                  onPress={() => setSelectedCategory(undefined)}
-                >
-                  كل التصنيفات
-                </Button>
-                {categories.slice(0, 8).map((c) => (
-                  <Button
-                    key={c.id}
-                    variant={
-                      selectedCategory === c.id ? "primary" : "secondary"
-                    }
-                    onPress={() => setSelectedCategory(c.id)}
-                  >
-                    {c.nameAr}
+              <Stack gap="xs">
+                <Row gap="xs" flexWrap="wrap">
+                  {categories.slice(0, 8).map((c) => (
+                    <Button
+                      key={c.id}
+                      variant={
+                        selectedCategory === c.id ? "primary" : "secondary"
+                      }
+                      onPress={() => setSelectedCategory(selectedCategory === c.id ? undefined : c.id)}
+                    >
+                      {c.nameAr}
+                    </Button>
+                  ))}
+                </Row>
+                {selectedCategory !== undefined ? (
+                  <Button variant="ghost" onPress={() => setSelectedCategory(undefined)}>
+                    مسح التصنيف
                   </Button>
-                ))}
-              </Row>
+                ) : null}
+              </Stack>
             ) : null}
             {cities.length ? (
               <Row gap="xs" flexWrap="wrap">
