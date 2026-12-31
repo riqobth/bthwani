@@ -73,6 +73,27 @@ const {chromium,login,audit} = require("./browser-synthetic-session.cjs");
   await page.setViewportSize({width:800,height:900});
   await audit(page,page.locator(".system-dashboard"));
   assert.ok(await page.locator(".system-dashboard").evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Dashboard overflows horizontally");
+  const reportUrl = "**/operator/system/observability?*";
+  await page.route(reportUrl,route=>route.fulfill({status:503,json:{}}));
+  await page.getByRole("button",{name:"تحديث القياسات"}).click();
+  await page.getByText("تعذر تحميل القياسات",{exact:true}).waitFor();
+  await page.unroute(reportUrl);
+  await page.getByRole("button",{name:"تحديث القياسات"}).click();
+  await page.getByRole("heading",{name:"حركة الطلبات والأخطاء"}).waitFor();
+  await page.route(reportUrl,route=>route.fulfill({status:403,json:{}}));
+  await page.getByRole("button",{name:"تحديث القياسات"}).click();
+  await page.getByText("لا تملك صلاحية مراقبة النظام",{exact:true}).waitFor();
+  await page.unroute(reportUrl);
+  await page.route(reportUrl,route=>route.fulfill({status:200,json:{
+    ...collected,from:collected.to,partial:true,stale:true,requests:0,errors:0,clientErrors:0,p95Millis:null,
+    timeline:[],routes:[],http:[],queries:[],traces:[],statements:[],databaseWaits:[],postgresState:"unavailable"
+  }}));
+  await page.getByRole("button",{name:"تحديث القياسات"}).click();
+  await page.getByText("القياسات قديمة أو تعذر جمعها مؤخرًا",{exact:true}).waitFor();
+  await page.getByText("لا توجد عينات مكتملة كافية للرسم بعد.").first().waitFor();
+  await page.unroute(reportUrl);
+  await page.getByRole("button",{name:"تحديث القياسات"}).click();
+  await page.getByRole("heading",{name:"حركة الطلبات والأخطاء"}).waitFor();
   await context.close();
   console.log("PASS Operator system observability, protected API, periods, RTL and axe");
  } finally { await browser.close(); }
