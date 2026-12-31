@@ -187,7 +187,7 @@ func (q *Queries) PublicOfferDetail(ctx context.Context, offerID int64) ([]byte,
 const publicOfferPage = `-- name: PublicOfferPage :one
 SELECT reservations.public_offer_page(
  $1::bigint,$2::bigint,$3::text,
- $4::text,$5::text)::jsonb AS result
+ $4::text,$5::text,$6::text)::jsonb AS result
 `
 
 type PublicOfferPageParams struct {
@@ -196,6 +196,7 @@ type PublicOfferPageParams struct {
 	City       pgtype.Text
 	Mode       pgtype.Text
 	Currency   pgtype.Text
+	Query      pgtype.Text
 }
 
 func (q *Queries) PublicOfferPage(ctx context.Context, arg PublicOfferPageParams) ([]byte, error) {
@@ -205,6 +206,7 @@ func (q *Queries) PublicOfferPage(ctx context.Context, arg PublicOfferPageParams
 		arg.City,
 		arg.Mode,
 		arg.Currency,
+		arg.Query,
 	)
 	var result []byte
 	err := row.Scan(&result)

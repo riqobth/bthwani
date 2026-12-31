@@ -5,6 +5,7 @@ DECLARE
     merchant uuid;
     reviewer uuid;
     store_category bigint;
+    reservation_root_category bigint;
     stay_category bigint;
     photo_category bigint;
     chalet_store bigint;
@@ -16,6 +17,7 @@ DECLARE
     category_result jsonb;
     offer_result jsonb;
     -- Deterministic request IDs
+    reservation_root_cmd uuid := '00000000-0000-4000-8000-00000000d5ab';
     stay_cat_cmd uuid := '00000000-0000-4000-8000-00000000d5a1';
     chalet_store_cmd uuid := '00000000-0000-4000-8000-00000000d5a2';
     chalet_offer_cmd uuid := '00000000-0000-4000-8000-00000000d5a3';
@@ -31,7 +33,22 @@ BEGIN
     SELECT l.provider_subject INTO STRICT reviewer FROM identity.identity_links l
       JOIN operators.operators o ON o.person_id=l.person_id AND o.state='active' WHERE l.person_id=5;
 
-    -- 1. Reservation categories: stays & photography
+    -- 1. Reservation hierarchy: one main category with bookable children
+    SELECT (receipt->>'id')::bigint INTO reservation_root_category
+    FROM merchants.discovery_category_creations WHERE request_id=reservation_root_cmd;
+    IF reservation_root_category IS NULL THEN
+        SELECT id INTO reservation_root_category FROM merchants.discovery_categories
+        WHERE name_ar='الخدمات التجريبية للحجوزات' AND destination='reservations' AND parent_id IS NULL AND active
+        ORDER BY id LIMIT 1;
+    END IF;
+    IF reservation_root_category IS NULL THEN
+        category_result := merchants.manage_discovery_category(reviewer,0,reservation_root_cmd,NULL,
+          jsonb_build_object('nameAr','الخدمات التجريبية للحجوزات','destination','reservations',
+            'icon','home','sortOrder',88,'active',true,'parentId',NULL));
+        IF jsonb_typeof(category_result) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'Synthetic reservation parent category failed'; END IF;
+        reservation_root_category := (category_result->>'id')::bigint;
+    END IF;
+
     SELECT (receipt->>'id')::bigint INTO stay_category
     FROM merchants.discovery_category_creations WHERE request_id=stay_cat_cmd;
     IF stay_category IS NULL THEN
@@ -42,7 +59,7 @@ BEGIN
     IF stay_category IS NULL THEN
         category_result := merchants.manage_discovery_category(reviewer,0,stay_cat_cmd,NULL,
           jsonb_build_object('nameAr','أماكن الإقامة التجريبية','destination','reservations',
-            'icon','home','sortOrder',90,'active',true));
+            'icon','home','sortOrder',90,'active',true,'parentId',reservation_root_category));
         IF jsonb_typeof(category_result) IS DISTINCT FROM 'object' THEN
             RAISE EXCEPTION 'Synthetic stay reservation category failed';
         END IF;
@@ -59,7 +76,7 @@ BEGIN
     IF photo_category IS NULL THEN
         category_result := merchants.manage_discovery_category(reviewer,0,photo_cat_cmd,NULL,
           jsonb_build_object('nameAr','التصوير والمواعيد التجريبية','destination','reservations',
-            'icon','camera','sortOrder',91,'active',true));
+            'icon','camera','sortOrder',91,'active',true,'parentId',reservation_root_category));
         IF jsonb_typeof(category_result) IS DISTINCT FROM 'object' THEN
             RAISE EXCEPTION 'Synthetic photography reservation category failed';
         END IF;

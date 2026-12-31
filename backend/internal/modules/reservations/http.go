@@ -89,7 +89,8 @@ func (a Reservations) ListPublicReservationOffers(w http.ResponseWriter, r *http
 	}
 	if after < 0 || after > 9007199254740991 || params.CategoryId != nil && !httpapi.ValidSafeID(*params.CategoryId) ||
 		params.City != nil && (!httpapi.ValidTextField(*params.City, 100) || strings.TrimSpace(*params.City) == "") ||
-		params.Currency != nil && !httpapi.ValidCurrencyCodeSyntax(*params.Currency) || params.Mode != nil && !params.Mode.Valid() {
+		params.Currency != nil && !httpapi.ValidCurrencyCodeSyntax(*params.Currency) || params.Mode != nil && !params.Mode.Valid() ||
+		params.Query != nil && (!httpapi.ValidTextField(*params.Query, 100) || strings.TrimSpace(*params.Query) == "") {
 		httpapi.WriteError(w, 400)
 		return
 	}
@@ -106,26 +107,40 @@ func (a Reservations) ListPublicReservationOffers(w http.ResponseWriter, r *http
 	if params.Currency != nil {
 		arg.Currency = pgtype.Text{String: *params.Currency, Valid: true}
 	}
+	if params.Query != nil {
+		arg.Query = pgtype.Text{String: *params.Query, Valid: true}
+	}
 	raw, err := a.queries.PublicOfferPage(r.Context(), arg)
 	if err != nil || !json.Valid(raw) {
 		httpapi.WriteError(w, 503)
 		return
 	}
-	var rows []struct {
-		ID int64 `json:"id"`
-	}
-	if json.Unmarshal(raw, &rows) != nil || len(rows) > 24 {
+	var rows []json.RawMessage
+	if json.Unmarshal(raw, &rows) != nil || len(rows) > 25 {
 		httpapi.WriteError(w, 503)
 		return
 	}
-	next := after
-	if len(rows) > 0 {
-		next = rows[len(rows)-1].ID
+	next := int64(0)
+	if len(rows) == 25 {
+		var last struct {
+			ID int64 `json:"id"`
+		}
+		if json.Unmarshal(rows[23], &last) != nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		next = last.ID
+		rows = rows[:24]
+	}
+	items, err := json.Marshal(rows)
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
 	}
 	httpapi.WriteJSON(w, 200, struct {
 		Items     json.RawMessage `json:"items"`
 		NextAfter int64           `json:"nextAfter"`
-	}{Items: raw, NextAfter: next})
+	}{Items: items, NextAfter: next})
 }
 
 func (a Reservations) GetPublicReservationOffer(w http.ResponseWriter, r *http.Request, id int64) {

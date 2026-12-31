@@ -7,6 +7,7 @@ import {
   ServiceError,
   type CustomerReservation,
   type CreateReservationInput,
+  type DiscoveryCategory,
   type ProductClient,
   type ReservationAvailabilityQuery,
   type ReservationOffer,
@@ -139,6 +140,13 @@ export function CustomerReservationsContent({
   session?: Session;
 }) {
   const [offers, setOffers] = useState<ReservationOffer[] | null>(null);
+  const [categories, setCategories] = useState<DiscoveryCategory[] | null>(null);
+  const [categoryError, setCategoryError] = useState(false);
+  const [categoryId, setCategoryId] = useState<number | null>(null);
+  const [offerSearch, setOfferSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const [offerNextAfter, setOfferNextAfter] = useState(0);
+  const [offerLoadingMore, setOfferLoadingMore] = useState(false);
   const [reservations, setReservations] = useState<
     CustomerReservation[] | null
   >(null);
@@ -155,20 +163,47 @@ export function CustomerReservationsContent({
   const [cancelId, setCancelId] = useState<number | null>(null);
   const pendingCommand = useRef<CreateReservationInput | null>(null);
   const generation = useRef(0);
+  const offerGeneration = useRef(0);
+  const offerFilter = useRef<{ categoryId: number | null; query: string }>({ categoryId: null, query: "" });
 
   const refresh = useCallback(async () => {
     const current = ++generation.current;
     setError("");
     setReservationsReadFailed(false);
-    const [offerResult, reservationResult] = await Promise.allSettled([
-        client.publicReservationOffers(),
+    const selectedFilter = offerFilter.current;
+    const offerRequest = ++offerGeneration.current;
+    setOffers(null);
+    const [offerResult, reservationResult, categoryResult] = await Promise.allSettled([
+      client.publicReservationOffers({ ...(selectedFilter.categoryId !== null ? { categoryId: selectedFilter.categoryId } : {}), ...(selectedFilter.query ? { query: selectedFilter.query } : {}) }),
       session ? client.customerReservations(session, 0) : Promise.resolve({ items: [], nextAfter: 0 }),
+      client.publicDiscoveryCategories(),
     ]);
     if (current !== generation.current) return;
-    if (offerResult.status === "fulfilled") {
-      setOffers(offerResult.value.items);
-    } else {
-      setOffers((previous) => previous ?? []);
+    if (offerRequest === offerGeneration.current) {
+      if (offerResult.status === "fulfilled") {
+        setOffers(offerResult.value.items);
+        setOfferNextAfter(offerResult.value.nextAfter);
+      } else {
+        setOffers([]);
+        setError("تعذر تحميل العروض. أعد المحاولة أو استخدم البحث مجددًا.");
+      }
+      if (categoryResult.status === "fulfilled") {
+        setCategories(categoryResult.value);
+        setCategoryError(false);
+        if (selectedFilter.categoryId !== null && !categoryResult.value.some((row) => row.id === selectedFilter.categoryId && row.active && (row.parentId === null || categoryResult.value.some((parent) => parent.id === row.parentId && parent.active)))) {
+          offerFilter.current = { categoryId: null, query: selectedFilter.query };
+          setCategoryId(null);
+          setError("تغير التصنيف المختار. أُعيدت القائمة إلى جميع العروض.");
+          const fallback = await client.publicReservationOffers(selectedFilter.query ? { query: selectedFilter.query } : {});
+          if (offerRequest === offerGeneration.current) {
+            setOffers(fallback.items);
+            setOfferNextAfter(fallback.nextAfter);
+          }
+        }
+      } else {
+        setCategories([]);
+        setCategoryError(true);
+      }
     }
     if (reservationResult.status === "fulfilled") {
       setReservations(reservationResult.value.items);
@@ -178,12 +213,8 @@ export function CustomerReservationsContent({
     } else {
       setReservationsReadFailed(true);
     }
-    if (offerResult.status === "rejected" && reservationResult.status === "rejected") {
-      setError("تعذر تحميل العروض وحجوزاتك. أعد المحاولة.");
-    } else if (offerResult.status === "rejected") {
-      setError("تعذر تحميل العروض. أعد المحاولة.");
-    } else if (reservationResult.status === "rejected") {
-      setError("تعذر تحميل حجوزاتك. أعد المحاولة.");
+    if (reservationResult.status === "rejected") {
+      setError(offerResult.status === "rejected" ? "تعذر تحميل العروض وحجوزاتك. أعد المحاولة." : "تعذر تحميل حجوزاتك. أعد المحاولة.");
     }
   }, [client, session]);
 
@@ -193,6 +224,40 @@ export function CustomerReservationsContent({
       generation.current += 1;
     };
   }, [refresh]);
+
+  async function applyOfferFilter(nextCategoryId: number | null, nextQuery: string) {
+    offerFilter.current = { categoryId: nextCategoryId, query: nextQuery.trim() };
+    setCategoryId(nextCategoryId);
+    setAppliedSearch(nextQuery.trim());
+    setOffers(null);
+    setOfferNextAfter(0);
+    const request = ++offerGeneration.current;
+    setError("");
+    try {
+      const page = await client.publicReservationOffers({ ...(nextCategoryId !== null ? { categoryId: nextCategoryId } : {}), ...(nextQuery.trim() ? { query: nextQuery.trim() } : {}) });
+      if (request !== offerGeneration.current) return;
+      setOffers(page.items);
+      setOfferNextAfter(page.nextAfter);
+    } catch {
+      if (request === offerGeneration.current) { setOffers([]); setError("تعذر تحميل نتائج العروض. أعد المحاولة."); }
+    }
+  }
+
+  async function loadMoreOffers() {
+    if (offerLoadingMore || offerNextAfter === 0) return;
+    const request = offerGeneration.current;
+    setOfferLoadingMore(true);
+    try {
+      const page = await client.publicReservationOffers({ after: offerNextAfter, ...(offerFilter.current.categoryId !== null ? { categoryId: offerFilter.current.categoryId } : {}), ...(offerFilter.current.query ? { query: offerFilter.current.query } : {}) });
+      if (request !== offerGeneration.current) return;
+      setOffers((current) => [...(current ?? []), ...page.items]);
+      setOfferNextAfter(page.nextAfter);
+    } catch {
+      if (request === offerGeneration.current) setError("تعذر تحميل المزيد من العروض. أعد المحاولة.");
+    } finally {
+      setOfferLoadingMore(false);
+    }
+  }
 
   async function loadMoreReservations() {
     if (!session || loadingMore || nextAfter <= loadedOffset) return;
@@ -361,6 +426,7 @@ export function CustomerReservationsContent({
   }
 
   const selectedFormLocked = busy || pendingCommand.current !== null;
+  const activeParentId = categoryId === null ? null : categories?.find((row) => row.id === categoryId)?.parentId ?? categoryId;
   const orderedReservations =
     reservations === null
       ? null
@@ -379,124 +445,6 @@ export function CustomerReservationsContent({
       </Stack>
       {notice ? <Banner tone="success">{notice}</Banner> : null}
       {error ? <Banner tone="warning">{error}</Banner> : null}
-
-      {session ? (
-        <Stack gap="md">
-          <SectionTitle>حجوزاتي</SectionTitle>
-          {orderedReservations === null ? (
-            reservationsReadFailed ? null : (
-              <Body color="muted">جارٍ تحميل حجوزاتك…</Body>
-            )
-          ) : orderedReservations.length === 0 ? (
-            <Body color="muted">لا توجد لديك حجوزات بعد.</Body>
-          ) : (
-            orderedReservations.map((reservation) => (
-              <Card
-                key={reservation.id}
-                testID={`customer-reservation-${reservation.id}`}
-                padding="md"
-                gap="sm"
-              >
-                <Row
-                  alignItems="center"
-                  justifyContent="space-between"
-                  gap="sm"
-                >
-                  <Stack gap="xxs" flex={1}>
-                    <ItemTitle>
-                      {reservation.offerTitle} · {reservation.storeName}
-                    </ItemTitle>
-                    <Body color="muted">
-                      {reservation.mode === "date_range" ? "إقامة" : "موعد"} ·{" "}
-                      {formatRange(
-                        reservation.startsAtUtc,
-                        reservation.endsAtUtc,
-                        reservation.storeTimeZone,
-                        reservation.mode === "date_range",
-                      )}
-                    </Body>
-                  </Stack>
-                  <Badge
-                    tone={
-                      reservation.state === "confirmed"
-                        ? "success"
-                        : reservation.state === "requested"
-                          ? "warning"
-                          : "neutral"
-                    }
-                  >
-                    {reservationStatus(reservation.state)}
-                  </Badge>
-                </Row>
-                <Body>
-                  {formatMoney(reservation.totalMinor, reservation.currency)} ·{" "}
-                  {reservation.quantity}{" "}
-                  {reservation.quantity === 1 ? "وحدة" : "وحدات"}
-                </Body>
-                {reservation.state === "requested" ||
-                reservation.state === "confirmed" ? (
-                  cancelId === reservation.id ? (
-                    <Row gap="sm">
-                      <Button
-                        variant="danger"
-                        disabled={busy}
-                        onPress={() =>
-                          void cancelReservation(
-                            reservation.id,
-                            reservation.revision,
-                          )
-                        }
-                      >
-                        تأكيد الإلغاء
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        disabled={busy}
-                        onPress={() => setCancelId(null)}
-                      >
-                        رجوع
-                      </Button>
-                    </Row>
-                  ) : (
-                    <Button
-                      variant="ghost"
-                      disabled={busy}
-                      onPress={() => setCancelId(reservation.id)}
-                    >
-                      إلغاء{" "}
-                      {reservation.state === "requested" ? "الطلب" : "الحجز"}
-                    </Button>
-                  )
-                ) : null}
-              </Card>
-            ))
-          )}
-          {nextAfter > loadedOffset ? (
-            <Button
-              variant="secondary"
-              disabled={busy || loadingMore}
-              onPress={() => void loadMoreReservations()}
-            >
-              {loadingMore ? "جارٍ التحميل…" : "عرض المزيد من الحجوزات"}
-            </Button>
-          ) : null}
-        </Stack>
-      ) : (
-        <Banner tone="info">
-          <Body>
-            يمكنك استعراض العروض دون تسجيل الدخول. يلزم تسجيل الدخول قبل إرسال
-            طلب الحجز.
-          </Body>
-          <Button
-            variant="secondary"
-            onPress={() =>
-              router.push({ pathname: "/", params: { account: "1" } })
-            }
-          >
-            فتح الحساب
-          </Button>
-        </Banner>
-      )}
 
       {selected ? (
         <Card padding="lg" gap="md">
@@ -619,12 +567,34 @@ export function CustomerReservationsContent({
       ) : (
         <Stack gap="md">
           <SectionTitle>العروض المتاحة</SectionTitle>
+          <Stack gap="sm">
+            <Field label="ابحث داخل عروض الحجوزات" value={offerSearch} onChangeText={setOfferSearch} autoCapitalize="none" returnKeyType="search" onSubmitEditing={() => void applyOfferFilter(categoryId, offerSearch)} />
+            <Row gap="sm" alignItems="center">
+              <Button variant="secondary" disabled={offers === null} onPress={() => void applyOfferFilter(categoryId, offerSearch)}>بحث</Button>
+              {appliedSearch || categoryId !== null ? <Button variant="ghost" disabled={offers === null} onPress={() => { setOfferSearch(""); void applyOfferFilter(null, ""); }}>مسح البحث والتصنيف</Button> : null}
+            </Row>
+            <Body color="muted" role="status">{categoryId === null ? "كل العروض" : `التصنيف المختار: ${categories?.find((row) => row.id === categoryId)?.nameAr ?? "تصنيف"}`}{appliedSearch ? ` · البحث: ${appliedSearch}` : ""}</Body>
+            {categories && !categoryError ? <>
+              <Row gap="xs" flexWrap="wrap">
+                {categories.filter((row) => row.destination === "reservations" && row.parentId === null && row.active).map((row) => (
+                  <Button key={row.id} variant={activeParentId === row.id ? "primary" : "secondary"} selected={activeParentId === row.id} onPress={() => void applyOfferFilter(categoryId === row.id ? null : row.id, appliedSearch)}>{row.nameAr}</Button>
+                ))}
+              </Row>
+              {activeParentId !== null && categories.some((row) => row.parentId === activeParentId && row.active) ? (
+                <Row gap="xs" flexWrap="wrap">
+                  {categories.filter((row) => row.parentId === activeParentId && row.active).map((row) => (
+                    <Button key={row.id} variant={categoryId === row.id ? "primary" : "secondary"} selected={categoryId === row.id} onPress={() => void applyOfferFilter(categoryId === row.id ? activeParentId : row.id, appliedSearch)}>{row.nameAr}</Button>
+                  ))}
+                </Row>
+              ) : null}
+            </> : categoryError ? <Body color="muted">تعذر تحميل التصنيفات. يمكنك متابعة البحث في جميع العروض.</Body> : null}
+          </Stack>
           {offers === null ? (
-            <Body color="muted">جارٍ تحميل العروض…</Body>
+            <Body color="muted" role="status">جارٍ تحميل العروض…</Body>
           ) : offers.length === 0 ? (
             <EmptyState
-              title="لا توجد عروض منشورة حاليًا"
-              description="تحقق لاحقًا من العروض المتاحة في مدينتك."
+              title={categoryId !== null || appliedSearch ? "لا توجد عروض مطابقة" : "لا توجد عروض منشورة حاليًا"}
+              description={categoryId !== null || appliedSearch ? "جرّب فئة أخرى أو امسح البحث لعرض جميع العروض." : "تحقق لاحقًا من العروض المتاحة في مدينتك."}
             />
           ) : (
             offers.map((offer) => (
@@ -663,15 +633,128 @@ export function CustomerReservationsContent({
               </Card>
             ))
           )}
-          <Button
-            variant="ghost"
-            disabled={busy}
-            onPress={() => void refresh()}
-          >
-            تحديث العروض والحجوزات
-          </Button>
+          {offerNextAfter > 0 ? <Button variant="secondary" disabled={offerLoadingMore || offers === null} onPress={() => void loadMoreOffers()}>{offerLoadingMore ? "جارٍ تحميل المزيد…" : "عرض مزيد من العروض"}</Button> : null}
+          <Button variant="ghost" disabled={busy || offers === null} onPress={() => void refresh()}>تحديث العروض والحجوزات</Button>
         </Stack>
       )}
+      {session ? (
+        <Stack gap="md">
+          <SectionTitle>حجوزاتي</SectionTitle>
+          {orderedReservations === null ? (
+            reservationsReadFailed ? null : (
+              <Body color="muted">جارٍ تحميل حجوزاتك…</Body>
+            )
+          ) : orderedReservations.length === 0 ? (
+            <Body color="muted">لا توجد لديك حجوزات بعد.</Body>
+          ) : (
+            orderedReservations.map((reservation) => (
+              <Card
+                key={reservation.id}
+                testID={`customer-reservation-${reservation.id}`}
+                padding="md"
+                gap="sm"
+              >
+                <Row
+                  alignItems="center"
+                  justifyContent="space-between"
+                  gap="sm"
+                >
+                  <Stack gap="xxs" flex={1}>
+                    <ItemTitle>
+                      {reservation.offerTitle} · {reservation.storeName}
+                    </ItemTitle>
+                    <Body color="muted">
+                      {reservation.mode === "date_range" ? "إقامة" : "موعد"} ·{" "}
+                      {formatRange(
+                        reservation.startsAtUtc,
+                        reservation.endsAtUtc,
+                        reservation.storeTimeZone,
+                        reservation.mode === "date_range",
+                      )}
+                    </Body>
+                  </Stack>
+                  <Badge
+                    tone={
+                      reservation.state === "confirmed"
+                        ? "success"
+                        : reservation.state === "requested"
+                          ? "warning"
+                          : "neutral"
+                    }
+                  >
+                    {reservationStatus(reservation.state)}
+                  </Badge>
+                </Row>
+                <Body>
+                  {formatMoney(reservation.totalMinor, reservation.currency)} ·{" "}
+                  {reservation.quantity}{" "}
+                  {reservation.quantity === 1 ? "وحدة" : "وحدات"}
+                </Body>
+                {reservation.state === "requested" ||
+                reservation.state === "confirmed" ? (
+                  cancelId === reservation.id ? (
+                    <Row gap="sm">
+                      <Button
+                        variant="danger"
+                        disabled={busy}
+                        onPress={() =>
+                          void cancelReservation(
+                            reservation.id,
+                            reservation.revision,
+                          )
+                        }
+                      >
+                        تأكيد الإلغاء
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        disabled={busy}
+                        onPress={() => setCancelId(null)}
+                      >
+                        رجوع
+                      </Button>
+                    </Row>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      disabled={busy}
+                      onPress={() => setCancelId(reservation.id)}
+                    >
+                      إلغاء{" "}
+                      {reservation.state === "requested" ? "الطلب" : "الحجز"}
+                    </Button>
+                  )
+                ) : null}
+              </Card>
+            ))
+          )}
+          {nextAfter > loadedOffset ? (
+            <Button
+              variant="secondary"
+              disabled={busy || loadingMore}
+              onPress={() => void loadMoreReservations()}
+            >
+              {loadingMore ? "جارٍ التحميل…" : "عرض المزيد من الحجوزات"}
+            </Button>
+          ) : null}
+        </Stack>
+      ) : (
+        <Banner tone="info">
+          <Body>
+            يمكنك استعراض العروض دون تسجيل الدخول. يلزم تسجيل الدخول قبل إرسال
+            طلب الحجز.
+          </Body>
+          <Button
+            variant="secondary"
+            onPress={() =>
+              router.push({ pathname: "/", params: { account: "1" } })
+            }
+          >
+            فتح الحساب
+          </Button>
+        </Banner>
+      )}
+
     </Stack>
   );
 }

@@ -11,9 +11,10 @@ INSERT INTO merchants.store_owners(store_id,merchant_id) VALUES (900000000001,90
 INSERT INTO identity.store_access_grants(person_id,store_id) VALUES (900000000001,900000000001);
 INSERT INTO merchants.store_drafts(store_id,request_id,original_name,city,address,stage,published_at)
 VALUES (900000000001,'00000000-0000-4000-8000-000000987601','Synthetic reservation Store','صنعاء','عنوان تجريبي','published',clock_timestamp());
-INSERT INTO merchants.discovery_categories(id,name_ar,destination,icon,sort_order,active) OVERRIDING SYSTEM VALUE
-VALUES (900000000010,'حجوزات اختبار','reservations','tag',9900,true);
-INSERT INTO merchants.store_reservation_categories(store_id,category_id) VALUES (900000000001,900000000010);
+INSERT INTO merchants.discovery_categories(id,name_ar,destination,icon,sort_order,active,parent_id) OVERRIDING SYSTEM VALUE
+VALUES (900000000010,'خدمات الإقامة','reservations','tag',9900,true,NULL),
+ (900000000011,'الإقامة','reservations','home',9901,true,900000000010);
+INSERT INTO merchants.store_reservation_categories(store_id,category_id) VALUES (900000000001,900000000011);
 
 SET ROLE scope_runtime;
 DO $test$
@@ -21,7 +22,7 @@ DECLARE
  owner_subject uuid:='00000000-0000-4000-8000-000000987601';
  customer_subject uuid:='00000000-0000-4000-8000-000000987602';
  other_subject uuid:='00000000-0000-4000-8000-000000987603';
- store_key bigint:=900000000001; category_key bigint:=900000000010;
+ store_key bigint:=900000000001; category_key bigint:=900000000011;
  offer_command uuid:=gen_random_uuid(); offer_body jsonb; offer_result jsonb; offer_id bigint;
  first_command uuid:=gen_random_uuid(); second_command uuid:=gen_random_uuid(); third_command uuid:=gen_random_uuid();
  first_body jsonb; second_body jsonb; third_body jsonb;
@@ -48,9 +49,19 @@ BEGIN
  IF reservations.create_offer(other_subject,store_key,offer_command,offer_body) IS NOT NULL THEN
   RAISE EXCEPTION 'Unauthorized Store created an offer';
  END IF;
- IF position('contactPhone' IN reservations.public_offer_detail(offer_id)::text)>0 OR
-    jsonb_array_length(reservations.public_offer_page(0,NULL,NULL,NULL,NULL))<>1 THEN
-  RAISE EXCEPTION 'Public offer exposed contact data or was missing';
+ IF position('contactPhone' IN reservations.public_offer_detail(offer_id)::text)>0 THEN
+  RAISE EXCEPTION 'Public offer detail exposed contact data';
+ END IF;
+ IF NOT EXISTS(SELECT FROM jsonb_array_elements(reservations.public_offer_page(0,NULL,NULL,NULL,NULL,NULL)) x WHERE (x->>'id')::bigint=offer_id) THEN
+  RAISE EXCEPTION 'Public offer was missing';
+ END IF;
+ IF jsonb_array_length(reservations.public_offer_page(0,900000000010,NULL,NULL,NULL,NULL))<>1 OR
+    jsonb_array_length(reservations.public_offer_page(0,900000000011,NULL,NULL,NULL,NULL))<>1 THEN
+  RAISE EXCEPTION 'Parent/child category filters did not return eligible offer rows';
+ END IF;
+ IF jsonb_array_length(reservations.public_offer_page(0,NULL,NULL,NULL,NULL,'إقامة اختبار'))<>1 OR
+    jsonb_array_length(reservations.public_offer_page(0,NULL,NULL,NULL,NULL,'لا يوجد'))<>0 THEN
+  RAISE EXCEPTION 'Direct reservation offer search returned incorrect rows';
  END IF;
 
  first_body:=jsonb_build_object('requestId',first_command,'offerId',offer_id,'expectedOfferRevision','1','mode','date_range',
@@ -181,7 +192,7 @@ DECLARE
  owner_subject uuid:='00000000-0000-4000-8000-000000987601';
  customer_subject uuid:='00000000-0000-4000-8000-000000987602';
  other_subject uuid:='00000000-0000-4000-8000-000000987603';
- store_key bigint:=900000000001; category_key bigint:=900000000010;
+ store_key bigint:=900000000001; category_key bigint:=900000000011;
  past_offer_id bigint; past_availability jsonb; past_create jsonb; past_req_id bigint;
  past_body jsonb; past_cmd uuid:=gen_random_uuid();
  attention jsonb; ws jsonb; cp jsonb;
@@ -282,16 +293,18 @@ END;
 $extra$;
 
 UPDATE merchants.discovery_categories SET active=false WHERE id=900000000010;
-SET ROLE scope_runtime;
+RESET ROLE;
 DO $inactive$
-DECLARE public_rows jsonb; private_workspace jsonb;
+DECLARE public_rows jsonb; private_workspace jsonb; offer_key bigint;
 BEGIN
- public_rows:=reservations.public_offer_page(0,NULL,NULL,NULL,NULL);
+ public_rows:=reservations.public_offer_page(0,NULL,NULL,NULL,NULL,NULL);
+ SELECT id INTO offer_key FROM reservations.offers WHERE store_id=900000000001;
  private_workspace:=reservations.store_workspace('00000000-0000-4000-8000-000000987601',900000000001,0);
- IF public_rows<>'[]'::jsonb OR reservations.store_is_eligible(900000000001) OR private_workspace->>'eligible'<>'false' THEN
+ IF EXISTS(SELECT FROM jsonb_array_elements(public_rows) x WHERE (x->>'id')::bigint=offer_key) OR
+    reservations.store_is_eligible(900000000001) OR private_workspace->>'eligible'<>'false' OR
+    reservations.public_offer_detail(offer_key) IS NOT NULL THEN
   RAISE EXCEPTION 'Inactive booking category remained eligible or public';
  END IF;
 END;
 $inactive$;
-RESET ROLE;
 ROLLBACK;

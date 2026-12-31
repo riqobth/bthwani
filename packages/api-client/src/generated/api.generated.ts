@@ -18321,6 +18321,8 @@ export interface components {
             active: boolean;
             revision: string;
             destination: components["schemas"]["DiscoveryDestination"];
+            /** Format: int64 */
+            parentId: number | null;
         };
         DiscoveryCategoryCreate: {
             /** Format: uuid */
@@ -18330,6 +18332,8 @@ export interface components {
             sortOrder: number;
             active: boolean;
             destination: components["schemas"]["DiscoveryDestination"];
+            /** Format: int64 */
+            parentId: number | null;
         };
         DiscoveryCategoryUpdate: {
             revision: string;
@@ -18338,6 +18342,8 @@ export interface components {
             sortOrder: number;
             active: boolean;
             destination: components["schemas"]["DiscoveryDestination"];
+            /** Format: int64 */
+            parentId: number | null;
         };
         DiscoveryCategoryPage: components["schemas"]["DiscoveryCategory"][];
         StoreCategoryAssignment: {
@@ -79594,6 +79600,7 @@ export interface operations {
                 city?: string;
                 mode?: "date_range" | "appointment";
                 currency?: string;
+                query?: string;
             };
             header?: never;
             path?: never;

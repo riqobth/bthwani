@@ -13,6 +13,7 @@ DECLARE
     created jsonb;
     updated jsonb;
     reservation_category jsonb;
+    reservation_child jsonb;
     store_category jsonb;
     assigned jsonb;
     cleared jsonb;
@@ -48,19 +49,37 @@ BEGIN
        OR reservation_category->>'destination' IS DISTINCT FROM 'reservations' THEN
         RAISE EXCEPTION 'Reservation discovery category creation failed';
     END IF;
+    reservation_child := merchants.manage_discovery_category(actor,0,
+        '00000000-0000-4000-8000-000000904005',NULL,
+        jsonb_build_object('nameAr','إقامة تجريبية','destination','reservations','icon','home','sortOrder',22,'active',true,
+            'parentId',(reservation_category->>'id')::bigint));
+    IF jsonb_typeof(reservation_child) IS DISTINCT FROM 'object'
+       OR reservation_child->>'parentId' IS DISTINCT FROM reservation_category->>'id' THEN
+        RAISE EXCEPTION 'Reservation child category creation failed';
+    END IF;
+    IF merchants.manage_discovery_category(actor,0,'00000000-0000-4000-8000-000000904006',NULL,
+       jsonb_build_object('nameAr','nested','destination','reservations','icon','home','sortOrder',23,'active',true,
+           'parentId',(reservation_child->>'id')::bigint)) <> '400'::jsonb OR
+       merchants.manage_discovery_category(actor,0,'00000000-0000-4000-8000-000000904007',NULL,
+       jsonb_build_object('nameAr','cross destination','destination','stores','icon','grid','sortOrder',24,'active',true,
+           'parentId',(reservation_category->>'id')::bigint)) <> '400'::jsonb THEN
+        RAISE EXCEPTION 'Invalid nested or cross-destination category parent was accepted';
+    END IF;
     store_category := merchants.manage_discovery_category(actor,0,
         '00000000-0000-4000-8000-000000904004',NULL,
         '{"nameAr":"متاجر تجريبية","destination":"stores","icon":"grid","sortOrder":21,"active":true}');
     IF jsonb_typeof(store_category) IS DISTINCT FROM 'object' THEN
         RAISE EXCEPTION 'Store discovery category creation failed';
     END IF;
-    IF EXISTS (SELECT FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS item
-        WHERE item->>'destination'='reservations')
-       OR NOT EXISTS (SELECT FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS item
+    IF NOT EXISTS (SELECT FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS item
         WHERE item->>'id'=store_category->>'id')
-       OR NOT EXISTS (SELECT FROM jsonb_array_elements(merchants.discovery_category_page(actor,true)) AS item
-        WHERE item->>'id'=reservation_category->>'id') THEN
-        RAISE EXCEPTION 'Public Store and delivery categories were not separated from Operator reservation categories';
+       OR NOT EXISTS (SELECT FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS item
+        WHERE item->>'id'=reservation_category->>'id')
+       OR NOT EXISTS (SELECT FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS item
+        WHERE item->>'id'=reservation_child->>'id' AND item->>'parentId'=reservation_category->>'id')
+       OR EXISTS (SELECT FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS item
+        WHERE item->>'id'=created->>'id') THEN
+        RAISE EXCEPTION 'Public discovery did not expose only active categories with valid parentage';
     END IF;
     INSERT INTO identity.people(id) VALUES(904010);
     INSERT INTO merchants.merchants(id,person_id,state) VALUES(904010,904010,'active');

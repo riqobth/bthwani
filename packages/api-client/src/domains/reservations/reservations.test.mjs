@@ -17,6 +17,18 @@ test('reservation offer detail parser checks one shared date-range offer shape',
  assert.throws(()=>parseReservationOfferDetail({...baseOffer,capacity:0}),ServiceError);
 });
 
+test('reservation offer query forwards category and direct search before pagination',async()=>{
+ let request;
+ const operations=reservationOperations(context({GET:async(path,options)=>{
+  assert.equal(path,'/reservations/offers');request=options.params.query;
+  return {response:{ok:true},data:{items:[{...baseOffer,description:undefined}],nextAfter:0}};
+ }}));
+ const page=await operations.publicReservationOffers({categoryId:3,query:'شاليه'});
+ assert.equal(request.categoryId,3);assert.equal(request.query,'شاليه');
+ assert.equal(page.items.length,1);assert.equal(page.nextAfter,0);
+ await assert.rejects(()=>operations.publicReservationOffers({query:' '.repeat(101)}),{status:400});
+});
+
 test('availability and reservation parsers retain Store time zone and consent-bound contact',()=>{
  const availability={available:true,remaining:2,capacity:2,startsAtUtc:'2026-12-31T00:00:00Z',endsAtUtc:'2027-01-01T00:00:00Z',storeTimeZone:'Asia/Aden',availabilityRevision:'1'};
  assert.equal(parseReservationAvailability(availability).storeTimeZone,'Asia/Aden');

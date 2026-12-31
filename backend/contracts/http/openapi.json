@@ -91595,6 +91595,16 @@
               "type": "string",
               "pattern": "^[A-Z]{3}$"
             }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
           }
         ],
         "responses": {
@@ -122724,7 +122734,8 @@
           "sortOrder",
           "active",
           "revision",
-          "destination"
+          "destination",
+          "parentId"
         ],
         "properties": {
           "id": {
@@ -122755,6 +122766,13 @@
           },
           "destination": {
             "$ref": "#/components/schemas/DiscoveryDestination"
+          },
+          "parentId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
           }
         }
       },
@@ -122767,7 +122785,8 @@
           "icon",
           "sortOrder",
           "active",
-          "destination"
+          "destination",
+          "parentId"
         ],
         "properties": {
           "requestId": {
@@ -122792,6 +122811,13 @@
           },
           "destination": {
             "$ref": "#/components/schemas/DiscoveryDestination"
+          },
+          "parentId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
           }
         }
       },
@@ -122804,7 +122830,8 @@
           "icon",
           "sortOrder",
           "active",
-          "destination"
+          "destination",
+          "parentId"
         ],
         "properties": {
           "revision": {
@@ -122829,6 +122856,13 @@
           },
           "destination": {
             "$ref": "#/components/schemas/DiscoveryDestination"
+          },
+          "parentId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
           }
         }
       },

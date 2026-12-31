@@ -67,7 +67,7 @@ func (a Merchants) manageDiscoveryCategory(w http.ResponseWriter, r *http.Reques
 	if target != 0 {
 		key = "revision"
 	}
-	f, ok := httpapi.DecodeObjectFields(r.Body, 4096, key, "nameAr", "destination", "icon", "sortOrder", "active")
+	f, ok := httpapi.DecodeObjectFields(r.Body, 4096, key, "nameAr", "destination", "icon", "sortOrder", "active", "parentId")
 	name, n := f["nameAr"].(string)
 	icon, i := f["icon"].(string)
 	destination, d := f["destination"].(string)
@@ -75,6 +75,15 @@ func (a Merchants) manageDiscoveryCategory(w http.ResponseWriter, r *http.Reques
 	_, pos := httpapi.ParseStrictInt64(f["sortOrder"], 0, 10000)
 	var request pgtype.UUID
 	var expected pgtype.Int8
+	var parent any
+	if value, exists := f["parentId"]; exists && value != nil {
+		id, valid := httpapi.ParseStrictInt64(value, 1, 9007199254740991)
+		if !valid {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		parent = id
+	}
 	if target == 0 {
 		text, t := f["requestId"].(string)
 		id, validID := httpapi.ParseCanonicalUUID(text)
@@ -96,7 +105,7 @@ func (a Merchants) manageDiscoveryCategory(w http.ResponseWriter, r *http.Reques
 		httpapi.WriteError(w, 400)
 		return
 	}
-	payload, err := json.Marshal(map[string]any{"nameAr": name, "destination": destination, "icon": icon, "sortOrder": f["sortOrder"], "active": active})
+	payload, err := json.Marshal(map[string]any{"nameAr": name, "destination": destination, "icon": icon, "sortOrder": f["sortOrder"], "active": active, "parentId": parent})
 	if err != nil {
 		httpapi.WriteError(w, 400)
 		return

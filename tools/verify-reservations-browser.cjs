@@ -170,6 +170,41 @@ async function setOperatorReservationEligibility(operator, storeName, enabled) {
     const shoppingOnlyStore = stores.find((item) => item.name === "مخبز التجربة");
     assert.ok(shoppingOnlyStore, "The shopping-only bakery demo Store was not prepared");
 
+    stage = "Guest reservation category discovery and direct search";
+    const guestContext = await browser.newContext({ locale: "ar", viewport: { width: 390, height: 844 } });
+    const guestPage = await guestContext.newPage();
+    await guestPage.goto(`http://customer.localhost:${port}/?reservations=1`);
+    await guestPage.getByRole("button", { name: "الخدمات التجريبية للحجوزات", exact: true }).waitFor({ timeout: 30_000 });
+    assert.equal(await guestPage.locator("html").getAttribute("dir"), "rtl");
+    const parentCategory = guestPage.getByRole("button", { name: "الخدمات التجريبية للحجوزات", exact: true });
+    await parentCategory.focus();
+    await guestPage.keyboard.press("Enter");
+    await guestPage.getByRole("button", { name: "أماكن الإقامة التجريبية", exact: true }).waitFor();
+    await guestPage.getByRole("button", { name: "أماكن الإقامة التجريبية", exact: true }).click();
+    const guestOffers = guestPage.locator('[data-testid^="customer-reservation-offer-"]');
+    await guestOffers.first().waitFor();
+    assert.ok(await guestOffers.count() >= 3, "A reservation child category must show its eligible demo offers");
+    assert.equal(await guestPage.getByRole("heading", { name: "جلسة تصوير تجريبية", exact: true }).count(), 0);
+    await checkAxe(guestPage, "body");
+    assert.equal(await guestPage.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, "RTL category rail must not overflow horizontally");
+    await captureStep(guestPage, "customer-mobile-reservation-category.png");
+    await guestPage.getByRole("button", { name: "مسح البحث والتصنيف", exact: true }).click();
+    await guestPage.getByLabel("ابحث داخل عروض الحجوزات").fill("جلسة تصوير تجريبية");
+    const searchButton = guestPage.getByRole("button", { name: "بحث", exact: true });
+    await searchButton.focus();
+    await guestPage.keyboard.press("Enter");
+    await guestPage.getByRole("heading", { name: "جلسة تصوير تجريبية", exact: true }).waitFor();
+    assert.equal(await guestOffers.count(), 1, "Direct reservation search must run without a category selection");
+    assert.equal(await guestPage.getByRole("heading", { name: "إقامة تجريبية في شاليه صنعاء", exact: true }).count(), 0);
+    await guestPage.setViewportSize({ width: 1280, height: 900 });
+    assert.equal(await guestPage.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, "Wide RTL Customer discovery must not overflow horizontally");
+    await checkAxe(guestPage, "body");
+    await captureStep(guestPage, "customer-guest-reservation-search.png");
+    await guestPage.getByRole("button", { name: "عرض التفاصيل والحجز", exact: true }).click();
+    await guestPage.getByRole("button", { name: "إرسال طلب الحجز", exact: true }).click();
+    await guestPage.getByText("سجّل الدخول من إدارة الحساب لإرسال طلب الحجز.", { exact: true }).waitFor();
+    await guestContext.close();
+
     let workspace = await merchantReservations(merchant, store.id);
     if (!workspace.eligible) {
       stage = "Operator enabling reservation eligibility";
@@ -189,7 +224,11 @@ async function setOperatorReservationEligibility(operator, storeName, enabled) {
       `**/merchant/stores/${bookingOnlyStore.id}/reservations**`;
     await merchant.page.route(reservationWorkspacePattern, async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 750));
-      await route.continue();
+      try {
+        await route.continue();
+      } catch (error) {
+        if (!/already handled/i.test(String(error))) throw error;
+      }
     });
     await merchant.page
       .getByRole("button", { name: "تغيير المتجر" })

@@ -17,6 +17,7 @@ export type ReservationOfferFilters = {
   city?: string;
   mode?: 'date_range' | 'appointment';
   currency?: string;
+  query?: string;
 };
 export type ReservationAvailabilityQuery = {
   mode: 'date_range' | 'appointment';
@@ -93,7 +94,8 @@ export function reservationOperations(context: ClientContext) {
       if (!Number.isSafeInteger(after) || after < 0 || filters.categoryId !== undefined && !storeId(filters.categoryId) ||
           filters.city !== undefined && (!reservationInputRules.text(filters.city, 100) || !filters.city) ||
           filters.mode !== undefined && !reservationInputRules.mode(filters.mode) ||
-          filters.currency !== undefined && !validCurrencyCode(filters.currency)) throw new ServiceError(400);
+          filters.currency !== undefined && !validCurrencyCode(filters.currency) ||
+          filters.query !== undefined && (!reservationInputRules.text(filters.query, 100) || !filters.query)) throw new ServiceError(400);
       const r = await api.GET('/reservations/offers', { signal, cache: 'no-store', params: { query: filters } });
       if (!r.response.ok) throw new ServiceError(r.response.status);
       if (!r.data || !Array.isArray(r.data.items) || r.data.items.length > 24 || !Number.isSafeInteger(r.data.nextAfter) || r.data.nextAfter < 0) throw new ServiceError(503);
@@ -103,7 +105,7 @@ export function reservationOperations(context: ClientContext) {
         if (item.id <= lastId) throw new ServiceError(503);
         lastId = item.id;
       }
-      if (items.length && r.data.nextAfter !== lastId) throw new ServiceError(503);
+      if (r.data.nextAfter !== 0 && (!items.length || r.data.nextAfter !== lastId)) throw new ServiceError(503);
       return { items, nextAfter: r.data.nextAfter };
     }),
     publicReservationOffer: (id: number) => bounded(async signal => {

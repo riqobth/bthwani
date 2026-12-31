@@ -231,6 +231,7 @@ export default function Customer() {
       subtitle={showOrders?'تابع الطلبات واستلم الإيصالات وتواصل بشأنها.':showSubscriptions?'تفاصيل الباقات والعروض عند تفعيلها.':market!==undefined?'إعلانات شخصية مباشرة بين المستخدمين دون دفع أو توصيل عبر المنصة.':reservations!==undefined?'اختر العرض والموعد وأرسل طلبك للتاجر. لا يوجد دفع عند الإرسال.':'اختر منتجاتك وتابع طلبك حتى الاستلام.'}
       empty="لا توجد طلبات بعد."
       renderWorkspace={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session, retryRead) => <>
+       {reservations!==undefined?<CustomerReservationsContent key={scope??'guest'} client={api} session={session}/>:null}
        {currentCustomerService==='shopping'?<VerifiedBasketReminder client={api} session={session} scope={scope} owner={draftOwner} canEdit={canEditDraft} book={draftBook}
         onOpen={items=>{if(scope){setBasketRestore({scope,items});router.replace({pathname:'/',params:{basketReminderRestore:'1'}})}}}/>:null}
        {currentCustomerService==='shopping'&&basketReminderRestore==='1'&&basketRestore&&basketRestore.scope===scope&&scope?
@@ -260,7 +261,7 @@ export default function Customer() {
       load={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||market!==undefined||reservations!==undefined||(account==='1'&&accountPanel!=='addresses'&&accountPanel!=='wallet'&&accountPanel!=='offerAlerts')?loadVerifiedWorkspace:loadCustomer}
       onLogout={onLogout}
       render={(rows, send, busy, commit, reader) =>
-        market!==undefined?<CustomerClassifiedsContent key={reader.scope??'guest'} client={reader.client} session={reader.scope?reader.session:undefined}/>:reservations!==undefined?<CustomerReservationsContent key={reader.scope??'guest'} client={reader.client} session={reader.scope?reader.session:undefined}/>:showSubscriptions?<CustomerDeliverySubscriptions key={reader.scope??"guest"} client={reader.client} session={reader.scope?reader.session:undefined} scope={reader.scope}/>:parcels!==undefined||rides!==undefined?(
+        market!==undefined?<CustomerClassifiedsContent key={reader.scope??'guest'} client={reader.client} session={reader.scope?reader.session:undefined}/>:reservations!==undefined?null:showSubscriptions?<CustomerDeliverySubscriptions key={reader.scope??"guest"} client={reader.client} session={reader.scope?reader.session:undefined} scope={reader.scope}/>:parcels!==undefined||rides!==undefined?(
           <Stack gap="lg">
             <SectionTitle>{parcels!==undefined?'وصل لي':'نقل الركاب'}</SectionTitle>
             <Button variant="ghost" onPress={()=>router.replace(from==='more'?{pathname:'/',params:{account:'1'}}:'/')}>{from==='more'?'العودة إلى إدارة الحساب':'العودة إلى المتاجر'}</Button>

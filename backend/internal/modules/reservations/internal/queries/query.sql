@@ -1,7 +1,7 @@
 -- name: PublicOfferPage :one
 SELECT reservations.public_offer_page(
  sqlc.arg(after_id)::bigint,sqlc.narg(category_id)::bigint,sqlc.narg(city)::text,
- sqlc.narg(mode)::text,sqlc.narg(currency)::text)::jsonb AS result;
+ sqlc.narg(mode)::text,sqlc.narg(currency)::text,sqlc.narg(query)::text)::jsonb AS result;
 
 -- name: PublicOfferDetail :one
 SELECT reservations.public_offer_detail(sqlc.arg(offer_id)::bigint)::jsonb AS result;

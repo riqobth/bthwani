@@ -94,15 +94,14 @@ For bookings, show eligible places and their bookable offers, with the dates
 and terms supplied by the reservation domain. Avoid requiring customers to
 visit every level to reach a Store, product or booking.
 
-The current Store discovery categories are flat. Parent and child discovery
-categories require an approved domain contract and application support before
-these examples can be seeded as a hierarchy. Until then, keep the hierarchy
-as the intended scenario design and do not simulate it with concatenated names.
-The public Customer discovery category list includes active Store categories
-and distinct service destinations such as «وصل لي» and global-site shopping.
-Reservation destinations remain available to authorized Operator category
-management and are omitted from the public shopping row. Store-specific demo
-logo and cover media belong to the Store media workflow. Keep generated
+The synthetic reservation setup seeds «الخدمات التجريبية للحجوزات» with
+child categories for stays and photography through the canonical Operator
+category operation. The public Customer category contract returns active
+reservation categories and their parent IDs. Parent selection includes
+eligible offers assigned directly to the parent or its active children.
+The public category list also retains active Store categories and distinct
+service destinations such as «وصل لي» and global-site shopping. Store-specific
+demo logo and cover media belong to the Store media workflow. Keep generated
 fixtures under `infra/dev/demo/media/` and initialize them through the existing
 Merchant upload and Operator publication operations.
 The local synthetic Operator account also receives the sourcing, hub-receipt

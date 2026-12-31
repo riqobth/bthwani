@@ -7,7 +7,7 @@ import {CategoryIconField} from '../../ui/CategoryIconField';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 const destinationLabels={stores:'المتاجر',parcels:'وصل لي',rides:'نقل الركاب',shopping:'الشراء من المواقع العالمية',reservations:'العروض والحجوزات'};
-type Fields={nameAr:string;destination:DiscoveryDestination;icon:DiscoveryCategoryIcon;sortOrder:number;active:boolean};
+type Fields={nameAr:string;destination:DiscoveryDestination;icon:DiscoveryCategoryIcon;sortOrder:number;active:boolean;parentId:number|null};
 export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbidden}:{
  client:ReturnType<typeof productClient>;session:Session;onUnauthorized:()=>void;onForbidden:()=>void;
 }){
@@ -59,7 +59,7 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
  function edit(row:DiscoveryCategory|'new'){
   setError('');setEditor(row);form.resetFields();iconChosen.current=false;
   const nextOrder=Math.min(10000,Math.max(-100,...categories.map(c=>c.sortOrder))+100);
-  form.setFieldsValue(row==='new'?(pending.current??{nameAr:'',destination:'stores',icon:'grid',sortOrder:nextOrder,active:true}):row);
+  form.setFieldsValue(row==='new'?(pending.current??{nameAr:'',destination:'stores',icon:'grid',sortOrder:nextOrder,active:true,parentId:null}):row);
  }
  async function save(){
   if(!editor||lock.current)return;
@@ -67,7 +67,7 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
   try{fields=editor==='new'&&pending.current?pending.current:await form.validateFields()}catch{return}
   lock.current=true;setBusy(true);setError('');
   try{
-   const body={nameAr:fields.nameAr.trim(),destination:fields.destination,icon:fields.icon,sortOrder:fields.sortOrder,active:editor==='new'?true:fields.active};
+   const body={nameAr:fields.nameAr.trim(),destination:fields.destination,icon:fields.icon,sortOrder:fields.sortOrder,active:editor==='new'?true:fields.active,parentId:fields.destination==='reservations'?fields.parentId:null};
    if(editor==='new'){
     if(!pending.current)pending.current={...body,requestId:crypto.randomUUID()};
     await client.createOperatorDiscoveryCategory(session,pending.current);pending.current=null;
@@ -84,7 +84,7 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
   const row=result?.cats.find(c=>c.id===editor.id);
   if(!row)return;
   const fields=form.getFieldsValue();
-  if(row.nameAr===fields.nameAr.trim()&&row.destination===fields.destination&&row.icon===fields.icon&&row.sortOrder===fields.sortOrder&&row.active===fields.active){
+  if(row.nameAr===fields.nameAr.trim()&&row.destination===fields.destination&&row.icon===fields.icon&&row.sortOrder===fields.sortOrder&&row.active===fields.active&&row.parentId===fields.parentId){
    setEditor(null);setNotice('تم تأكيد التصنيف المحفوظ.');
   }else {setEditor(row);setNotice('تم تحديث النسخة الحالية. راجع التعديل قبل الحفظ.')}
  }
@@ -142,7 +142,7 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
   lock.current=true;setBusy(true);setError('');setNotice('');
   try{
    await client.updateOperatorDiscoveryCategory(session,row.id,{nameAr:row.nameAr,destination:row.destination,
-    icon:row.icon,sortOrder:row.sortOrder,active:!row.active,revision:row.revision});
+    icon:row.icon,sortOrder:row.sortOrder,active:!row.active,revision:row.revision,parentId:row.parentId});
    await load(cursors.at(-1)??0);setNotice(row.active?'تم إخفاء التصنيف.':'تم إظهار التصنيف.');
   }catch(e){
    await load(cursors.at(-1)??0);
@@ -213,6 +213,7 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
    {error?<Alert type="warning" title={error} showIcon/>:null}
    <Form name="operatorDiscoveryCategory" form={form} layout="vertical" disabled={!!pending.current} onValuesChange={(changed,values)=>{
     if(editor!=='new')return;
+    if(changed.destination!==undefined&&values.destination!=='reservations')form.setFieldValue('parentId',null);
     if(changed.icon!==undefined)iconChosen.current=true;
     if(!iconChosen.current&&(changed.nameAr!==undefined||changed.destination!==undefined)){
      form.setFieldValue('icon',suggestDiscoveryIcon(values.nameAr??'',values.destination??'stores'));
@@ -225,6 +226,7 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
       disabled={busy||!!pending.current} onError={report}/></Form.Item>
     <Form.Item name="sortOrder" label="ترتيب الظهور" rules={[{required:true,type:'number',min:0,max:10000}]}><InputNumber precision={0}/></Form.Item>
     {editor!=='new'?<Form.Item name="active" label="نشط" valuePropName="checked"><Switch/></Form.Item>:null}
+    <Form.Item noStyle shouldUpdate={(before,after)=>before.destination!==after.destination||before.parentId!==after.parentId}>{({getFieldValue})=>getFieldValue('destination')==='reservations'?<Form.Item name="parentId" label="الفئة الرئيسية" extra="اتركه فارغًا للفئة الرئيسية أو للفئة التي تفتح عروضها مباشرة."><Select allowClear placeholder="بدون فئة رئيسية" options={categories.filter(c=>c.destination==='reservations'&&c.parentId===null&&c.active&&c.id!==(editor==='new'?undefined:editor?.id)).map(c=>({value:c.id,label:c.nameAr}))}/></Form.Item>:null}</Form.Item>
    </Form>
   </Modal>
   <Modal open={!!assignment} title={assignment?'تصنيف '+assignment.name:'تصنيف المتجر'}

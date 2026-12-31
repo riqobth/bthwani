@@ -8,11 +8,11 @@ import {isNonNilUuid,record,storeId} from '../../validation/primitives';
 const revision=(v:unknown):v is string=>typeof v==='string'&&/^[1-9][0-9]{0,17}$/.test(v);
 const reservationAssignmentRevision=(v:unknown):v is string=>typeof v==='string'&&/^(0|[1-9][0-9]{0,15})$/.test(v)&&Number.isSafeInteger(Number(v));
 const maxDiscoveryCategories=101;
-function fields(v:unknown):v is Pick<DiscoveryCategory,'nameAr'|'destination'|'icon'|'sortOrder'|'active'>{
+function fields(v:unknown):v is Pick<DiscoveryCategory,'nameAr'|'destination'|'icon'|'sortOrder'|'active'|'parentId'>{
  return record(v)&&typeof v.nameAr==='string'&&v.nameAr.trim()===v.nameAr&&
   [...v.nameAr].length>=1&&[...v.nameAr].length<=80&&!/[\p{Cc}]/u.test(v.nameAr)&&
   (v.destination==='stores'||v.destination==='parcels'||v.destination==='rides'||v.destination==='shopping'||v.destination==='reservations')&&isDiscoveryCategoryIcon(v.icon)&&Number.isSafeInteger(v.sortOrder)&&Number(v.sortOrder)>=0&&
-  Number(v.sortOrder)<=10000&&typeof v.active==='boolean';
+  Number(v.sortOrder)<=10000&&typeof v.active==='boolean'&&(v.parentId===null||storeId(v.parentId));
 }
 function category(v:unknown):DiscoveryCategory{
  if(!record(v)||!storeId(v.id)||!revision(v.revision)||!fields(v))throw new ServiceError(503);
@@ -22,11 +22,12 @@ function page(v:unknown){
  if(!Array.isArray(v)||v.length>maxDiscoveryCategories)throw new ServiceError(503);
  const rows=v.map(category);
  if(new Set(rows.map(x=>x.id)).size!==rows.length||
-  rows.some((x,i)=>{const prev=rows[i-1];return prev!==undefined&&(x.sortOrder<prev.sortOrder||(x.sortOrder===prev.sortOrder&&x.id<=prev.id));}))throw new ServiceError(503);
+  rows.some((x,i)=>{const prev=rows[i-1];return prev!==undefined&&(x.sortOrder<prev.sortOrder||(x.sortOrder===prev.sortOrder&&x.id<=prev.id));})||
+  rows.some(x=>x.parentId!==null&&(!rows.some(p=>p.id===x.parentId&&p.destination==='reservations'&&p.parentId===null)||x.destination!=='reservations')))throw new ServiceError(503);
  return rows;
 }
-function same(a:DiscoveryCategory,b:Pick<DiscoveryCategory,'nameAr'|'destination'|'icon'|'sortOrder'|'active'>){
- return a.nameAr===b.nameAr&&a.destination===b.destination&&a.icon===b.icon&&a.sortOrder===b.sortOrder&&a.active===b.active;
+function same(a:DiscoveryCategory,b:Pick<DiscoveryCategory,'nameAr'|'destination'|'icon'|'sortOrder'|'active'|'parentId'>){
+ return a.nameAr===b.nameAr&&a.destination===b.destination&&a.icon===b.icon&&a.sortOrder===b.sortOrder&&a.active===b.active&&a.parentId===b.parentId;
 }
 export function discoveryCategoryOperations({api,headers,writeHeaders,bounded}:ClientContext){
  return {

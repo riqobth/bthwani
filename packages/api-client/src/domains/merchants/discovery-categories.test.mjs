@@ -27,12 +27,22 @@ test('reads reservation category assignments with independent zero revision',asy
 });
 
 test('creates the new destination through the existing category contract',async()=>{
- const input={requestId:'00000000-0000-4000-8000-000000000101',nameAr:'العروض والحجوزات',destination:'reservations',icon:'tag',sortOrder:600,active:true};
+ const input={requestId:'00000000-0000-4000-8000-000000000101',nameAr:'العروض والحجوزات',destination:'reservations',icon:'tag',sortOrder:600,active:true,parentId:null};
  const result={...input,id:6,revision:'1'};
  const f=fixture(result);
  assert.deepEqual(await f.ops.createOperatorDiscoveryCategory({},input),result);
  assert.equal(f.calls[0][1],'/operator/discovery-categories');
  assert.deepEqual(f.calls[0][2].body,input);
+});
+
+
+test('category parser preserves only a reservation root as a valid parent',async()=>{
+ const parent={id:6,nameAr:'الحجوزات',destination:'reservations',icon:'tag',sortOrder:1,active:true,revision:'1',parentId:null};
+ const child={...parent,id:7,nameAr:'إقامة',parentId:6};
+ const f=fixture([parent,child]);
+ assert.deepEqual(await f.ops.publicDiscoveryCategories(),[parent,child]);
+ const invalid=fixture([parent,{...child,parentId:7}]);
+ await assert.rejects(invalid.ops.publicDiscoveryCategories(),{status:503});
 });
 
 test('assigns or clears a reservation category without changing Store category contract',async()=>{
