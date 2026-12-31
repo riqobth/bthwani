@@ -3,7 +3,7 @@ import { Image, Pressable, ScrollView, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { spacing } from '@bthwani/design-system';
 import type { PublicDiscoveryReel, productClient } from '@bthwani/api-client';
-import { Badge, Body, Card, Row, SectionTitle, Stack } from '@bthwani/ui/components';
+import { Badge, Body, Button, Card, Row, SectionTitle, Stack } from '@bthwani/ui/components';
 import { useDesignTheme } from '@bthwani/ui/theme';
 import { ReelViewerModal } from './ReelViewerModal';
 
@@ -12,28 +12,44 @@ type Api = ReturnType<typeof productClient>;
 interface DiscoveryReelsRailProps {
   api: Api;
   onOpenStore: (storeId: number, itemId?: number) => void;
+  onOpenReservationOffer: (storeId: number, offerId: number) => void;
 }
 
-export function DiscoveryReelsRail({ api, onOpenStore }: DiscoveryReelsRailProps) {
+export function DiscoveryReelsRail({ api, onOpenStore, onOpenReservationOffer }: DiscoveryReelsRailProps) {
   const theme = useDesignTheme();
   const [reels, setReels] = useState<PublicDiscoveryReel[]>([]);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [feedState, setFeedState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [reload, setReload] = useState(0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload intentionally retries this request effect
   useEffect(() => {
     let live = true;
+    setFeedState('loading');
     void api.listPublishedReels(20).then(
       (rows) => {
-        if (live) setReels(rows);
+        if (live) {
+          setReels(rows);
+          setFeedState('ready');
+        }
       },
       () => {
-        if (live) setReels([]);
+        if (live) {
+          setReels([]);
+          setFeedState('error');
+        }
       },
     );
     return () => {
       live = false;
     };
-  }, [api]);
+  }, [api, reload]);
 
+  if (feedState === 'loading') return <Body role="status" color="muted">جارٍ تحميل ريلز الاكتشاف...</Body>;
+  if (feedState === 'error') return <Stack gap="sm">
+    <Body role="alert" color="warning">تعذر تحميل ريلز الاكتشاف. يمكنك إعادة المحاولة أو متابعة تصفح المتاجر.</Body>
+    <Button compact variant="secondary" onPress={() => setReload(value => value + 1)}>إعادة تحميل الريلز</Button>
+  </Stack>;
   if (!reels.length) return null;
 
   return (
@@ -97,7 +113,8 @@ export function DiscoveryReelsRail({ api, onOpenStore }: DiscoveryReelsRailProps
           onClose={() => setActiveIndex(null)}
           onOpenDestination={(reel) => {
             setActiveIndex(null);
-            if (reel.targetType === 'offer') onOpenStore(reel.storeId, reel.targetId);
+            if (reel.targetType === 'reservation_offer') onOpenReservationOffer(reel.storeId, reel.targetId);
+            else if (reel.targetType === 'offer') onOpenStore(reel.storeId, reel.targetId);
             else onOpenStore(reel.storeId);
           }}
         />

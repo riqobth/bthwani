@@ -43,6 +43,7 @@ const samplePublic = {
 
 test("parsePublicDiscoveryReel validates digests and enums", () => {
   assert.equal(parsePublicDiscoveryReel(samplePublic).id, 1);
+  assert.equal(parsePublicDiscoveryReel({ ...samplePublic, targetType: "reservation_offer" }).targetType, "reservation_offer");
   assert.throws(() => parsePublicDiscoveryReel({ ...samplePublic, videoSha256: "bad" }));
   assert.throws(() => parsePublicDiscoveryReel({ ...samplePublic, targetType: "invalid" }));
 });
@@ -58,6 +59,7 @@ test("parseManagedDiscoveryReel requires review metadata", () => {
     reviewNote: null,
     revision: 1,
     destinationEligible: true,
+    reservationOfferTitle: null,
   };
   assert.equal(parseManagedDiscoveryReel(managed).destinationEligible, true);
   assert.throws(() => parseManagedDiscoveryReel({ ...managed, revision: 0 }));

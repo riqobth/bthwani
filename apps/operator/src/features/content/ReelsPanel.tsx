@@ -41,6 +41,7 @@ const targetLabels: Record<DiscoveryReelTargetType, string> = {
   store: 'متجر',
   product: 'منتج',
   offer: 'عرض',
+  reservation_offer: 'عرض حجز',
 };
 
 const filterOptions: { label: string; value: 'all' | DiscoveryReelStatus }[] = [
@@ -127,6 +128,9 @@ export function ReelsPanel({
   const [storeId, setStoreId] = useState<number | null>(null);
   const [targetType, setTargetType] = useState<DiscoveryReelTargetType>('store');
   const [targetId, setTargetId] = useState<number | null>(null);
+  const [reservationTarget, setReservationTarget] = useState<{ storeId: number; offerId: number; title: string; storeName: string } | null>(null);
+  const [resolvingReservationTarget, setResolvingReservationTarget] = useState(false);
+  const [reservationTargetError, setReservationTargetError] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [videoBase64, setVideoBase64] = useState('');
@@ -257,7 +261,9 @@ export function ReelsPanel({
 
   async function handleCreate() {
     const current = capture();
-    if (readingVideo || readingCover || !storeId || !targetId || !videoBase64 || !title.trim() || !rightsReference.trim() || !rightsConfirmed) {
+    const reservationTargetReady = targetType !== 'reservation_offer' ||
+      reservationTarget?.storeId === storeId && reservationTarget.offerId === targetId;
+    if (readingVideo || readingCover || !storeId || !targetId || !videoBase64 || !title.trim() || !rightsReference.trim() || !rightsConfirmed || !reservationTargetReady) {
       setNotice({ type: 'error', text: 'أكمل الحقول المطلوبة وأرفق فيديو MP4 وأكّد الحقوق.' });
       return;
     }
@@ -333,6 +339,31 @@ export function ReelsPanel({
     }
   }
 
+  async function resolveReservationTarget() {
+    if (!storeId || !targetId) {
+      setReservationTarget(null);
+      setReservationTargetError('أدخل رقم المتجر ورقم عرض الحجز أولًا.');
+      return;
+    }
+    setResolvingReservationTarget(true);
+    setReservationTarget(null);
+    setReservationTargetError('');
+    try {
+      const offer = await client.publicReservationOffer(targetId);
+      if (offer.storeId !== storeId) {
+        setReservationTargetError('العرض تابع لمتجر آخر. تحقق من المتجر والعرض المحددين.');
+        return;
+      }
+      setReservationTarget({ storeId, offerId: offer.id, title: offer.title, storeName: offer.storeName });
+    } catch (err) {
+      setReservationTargetError(err instanceof ServiceError && err.status === 404
+        ? 'عرض الحجز غير متاح حاليًا.'
+        : 'تعذر التحقق من عرض الحجز. أعد المحاولة.');
+    } finally {
+      setResolvingReservationTarget(false);
+    }
+  }
+
   async function handleReview(
     reel: ManagedDiscoveryReel,
     action: 'publish' | 'reject' | 'take_down' | 'update_placement',
@@ -380,7 +411,9 @@ export function ReelsPanel({
         <Space orientation="vertical" size={2}>
           <Typography.Text>{r.storeName || `متجر #${r.storeId}`}</Typography.Text>
           <Space size={4}>
-            <Tag>{targetLabels[r.targetType]} #{r.targetId}</Tag>
+            <Tag>{targetLabels[r.targetType]} {r.targetType === 'reservation_offer'
+              ? (r.reservationOfferTitle || `#${r.targetId}`)
+              : `#${r.targetId}`}</Tag>
             <Tag color={r.destinationEligible ? 'success' : 'error'}>
               {r.destinationEligible ? 'وجهة مؤهلة' : 'وجهة غير مؤهلة'}
             </Tag>
@@ -463,21 +496,27 @@ export function ReelsPanel({
               </Popconfirm>
             </Space>} /> : null}
           <Space wrap>
-            <InputNumber aria-label="رقم المتجر" placeholder="رقم المتجر" min={1} value={storeId} onChange={(v) => { setStoreId(v); if (targetType === 'store') setTargetId(v); }} />
+            <InputNumber aria-label="رقم المتجر" placeholder="رقم المتجر" min={1} value={storeId} onChange={(v) => { setStoreId(v); if (targetType === 'store') setTargetId(v); setReservationTarget(null); setReservationTargetError(''); }} />
             <Select<DiscoveryReelTargetType>
               aria-label="نوع الوجهة"
               style={{ width: 140 }}
               value={targetType}
-              onChange={(v) => { setTargetType(v); if (v === 'store' && storeId) setTargetId(storeId); }}
+              onChange={(v) => { setTargetType(v); if (v === 'store' && storeId) setTargetId(storeId); setReservationTarget(null); setReservationTargetError(''); }}
               options={[
                 { value: 'store', label: 'متجر' },
                 { value: 'product', label: 'منتج' },
                 { value: 'offer', label: 'عرض' },
+                { value: 'reservation_offer', label: 'عرض حجز' },
               ]}
             />
-            <InputNumber aria-label="رقم الوجهة" placeholder="رقم الوجهة" min={1} value={targetId} onChange={setTargetId} />
+            <InputNumber aria-label={targetType === 'reservation_offer' ? 'رقم عرض الحجز' : 'رقم الوجهة'} placeholder={targetType === 'reservation_offer' ? 'رقم عرض الحجز' : 'رقم الوجهة'} min={1} value={targetId} onChange={(v) => { setTargetId(v); setReservationTarget(null); setReservationTargetError(''); }} />
             <InputNumber aria-label="الترتيب" placeholder="الترتيب" min={0} max={10000} value={sortOrder} onChange={(v) => setSortOrder(v ?? 100)} />
           </Space>
+          {targetType === 'reservation_offer' ? <Space orientation="vertical" size={4}>
+            <Button loading={resolvingReservationTarget} onClick={() => void resolveReservationTarget()}>تحقق من عرض الحجز والمتجر</Button>
+            {reservationTarget ? <Typography.Text role="status">{reservationTarget.title} · {reservationTarget.storeName} · متجر #{reservationTarget.storeId}</Typography.Text> : null}
+            {reservationTargetError ? <Typography.Text role="alert" type="danger">{reservationTargetError}</Typography.Text> : null}
+          </Space> : null}
           <Input aria-label="عنوان الريل" placeholder="عنوان الريل" maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} />
           <Input aria-label="وصف مختصر" placeholder="وصف مختصر (اختياري)" maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} />
           <Input aria-label="مرجع حقوق الوسائط" placeholder="مرجع حقوق الوسائط" maxLength={200} value={rightsReference} onChange={(e) => setRightsReference(e.target.value)} />
@@ -504,7 +543,7 @@ export function ReelsPanel({
           <Space wrap>
             <Switch aria-label="تأكيد الحقوق" checked={rightsConfirmed} onChange={setRightsConfirmed} checkedChildren="الحقوق مؤكدة" unCheckedChildren="تأكيد الحقوق" />
             <Switch aria-label="النشر الفوري" checked={publishNow} onChange={setPublishNow} checkedChildren="نشر فورًا" unCheckedChildren="حفظ كمسودة" />
-            <Button type="primary" loading={creating || readingVideo || readingCover} disabled={readingVideo || readingCover} onClick={() => void handleCreate()}>
+            <Button type="primary" loading={creating || readingVideo || readingCover} disabled={readingVideo || readingCover || resolvingReservationTarget || targetType === 'reservation_offer' && (reservationTarget?.storeId !== storeId || reservationTarget.offerId !== targetId)} onClick={() => void handleCreate()}>
               حفظ الريل
             </Button>
           </Space>

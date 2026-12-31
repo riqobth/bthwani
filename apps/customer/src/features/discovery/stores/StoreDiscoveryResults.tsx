@@ -266,7 +266,8 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
    rows={filters.serviceAreaId!==undefined||filters.cityId!==undefined
     ?campaigns.filter(c=>stores.some(store=>store.id===c.storeId)):campaigns}
    discovery onOpen={onOpenCampaign}/>:null}
-  {!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen?<DiscoveryReelsRail api={api} onOpenStore={(storeId)=>onOpen(storeId)}/>:null}
+  {!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen?<DiscoveryReelsRail api={api} onOpenStore={(storeId)=>onOpen(storeId)}
+   onOpenReservationOffer={(storeId,offerId)=>router.replace({pathname:'/',params:{reservations:'1',reservationStoreId:String(storeId),reservationOfferId:String(offerId)}})}/>:null}
   {filtersOpen?<Stack gap="sm">
    <Body emphasis="strong">تصفية حسب الخدمة</Body>
    <Row gap="sm" flexWrap="wrap">

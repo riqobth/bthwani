@@ -15,7 +15,8 @@ export type ReviewOperatorReelInput = components["schemas"]["ReviewOperatorReelB
 export type SubmitStoreReelInput = components["schemas"]["SubmitStoreReelBody"];
 
 const origins = new Set<string>(["operator", "merchant"]);
-const targetTypes = new Set<string>(["store", "product", "offer"]);
+const targetTypes = new Set<string>(["store", "product", "offer", "reservation_offer"]);
+const merchantTargetTypes = new Set<string>(["store", "product", "offer"]);
 const statuses = new Set<string>(["draft", "pending_review", "published", "rejected", "taken_down"]);
 const reviewActions = new Set<string>(["publish", "reject", "take_down", "update_placement"]);
 const hexSha = /^[0-9a-f]{64}$/;
@@ -57,7 +58,8 @@ export function parseManagedDiscoveryReel(value: unknown): ManagedDiscoveryReel 
     (value.reviewedAt !== null && typeof value.reviewedAt !== "string") ||
     (value.reviewNote !== null && typeof value.reviewNote !== "string") ||
     typeof value.revision !== "number" || !Number.isInteger(value.revision) || value.revision < 1 ||
-    typeof value.destinationEligible !== "boolean"
+    typeof value.destinationEligible !== "boolean" ||
+    (value.reservationOfferTitle !== null && typeof value.reservationOfferTitle !== "string")
   ) {
     throw new ServiceError(503);
   }
@@ -141,7 +143,7 @@ export function reelOperations(context: ClientContext) {
       }),
     submitStoreReel: (s: Session, id: number, body: SubmitStoreReelInput) =>
       bounded(async (signal) => {
-        if (!storeId(id) || !targetTypes.has(body.targetType) || !storeId(body.targetId) || !body.rightsConfirmed) {
+        if (!storeId(id) || !merchantTargetTypes.has(body.targetType) || !storeId(body.targetId) || !body.rightsConfirmed) {
           throw new ServiceError(400);
         }
         const r = await api.POST("/stores/{id}/reels", {

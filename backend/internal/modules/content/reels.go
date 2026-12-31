@@ -37,6 +37,10 @@ func validReelText(raw string, minLen, maxLen int) (string, bool) {
 }
 
 func validReelTargetType(v string) bool {
+	return v == "store" || v == "product" || v == "offer" || v == "reservation_offer"
+}
+
+func validMerchantReelTargetType(v string) bool {
 	return v == "store" || v == "product" || v == "offer"
 }
 
@@ -473,7 +477,7 @@ func (a Content) SubmitStoreReel(w http.ResponseWriter, r *http.Request, id int6
 	rawRights, okR := fields["rightsReference"].(string)
 	rights, validRights := validReelText(rawRights, 2, 200)
 	rightsConfirmed, okRC := fields["rightsConfirmed"].(bool)
-	if !okID || !okTT || !validReelTargetType(targetType) || !okTID ||
+	if !okID || !okTT || !validMerchantReelTargetType(targetType) || !okTID ||
 		(targetType == "store" && targetID != id) ||
 		!okTitle || !validTitle || !okVid || !okR || !validRights || !okRC || !rightsConfirmed {
 		httpapi.WriteError(w, 400)

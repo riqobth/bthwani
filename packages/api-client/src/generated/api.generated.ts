@@ -19561,7 +19561,7 @@ export interface components {
         /** @enum {string} */
         DiscoveryReelOrigin: "operator" | "merchant";
         /** @enum {string} */
-        DiscoveryReelTargetType: "store" | "product" | "offer";
+        DiscoveryReelTargetType: "store" | "product" | "offer" | "reservation_offer";
         /** @enum {string} */
         DiscoveryReelStatus: "draft" | "pending_review" | "published" | "rejected" | "taken_down";
         /** @enum {string} */
@@ -19630,6 +19630,7 @@ export interface components {
             reviewNote: string | null;
             revision: number;
             destinationEligible: boolean;
+            reservationOfferTitle: string | null;
         };
         CreateOperatorReelBody: {
             /** Format: uuid */
@@ -19665,7 +19666,7 @@ export interface components {
         SubmitStoreReelBody: {
             /** Format: uuid */
             requestId: string;
-            targetType: components["schemas"]["DiscoveryReelTargetType"];
+            targetType: components["schemas"]["StoreReelTargetType"];
             /** Format: int64 */
             targetId: number;
             title: string;
@@ -22004,6 +22005,8 @@ export interface components {
             /** Format: int64 */
             offerId?: number;
         };
+        /** @enum {string} */
+        StoreReelTargetType: "store" | "product" | "offer";
     };
     responses: never;
     parameters: never;

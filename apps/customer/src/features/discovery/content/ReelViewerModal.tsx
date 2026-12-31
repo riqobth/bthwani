@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Platform, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { spacing } from '@bthwani/design-system';
 import type { PublicDiscoveryReel } from '@bthwani/api-client';
 import { Badge, Banner, Body, Button, Card, Row, Stack, Title } from '@bthwani/ui/components';
 import { useDesignTheme } from '@bthwani/ui/theme';
+import { NativeReelPlayer } from './NativeReelPlayer';
 
 interface ReelViewerModalProps {
   reels: PublicDiscoveryReel[];
@@ -19,6 +21,7 @@ const targetActionLabels: Record<PublicDiscoveryReel['targetType'], string> = {
   store: 'فتح المتجر',
   product: 'عرض المنتج',
   offer: 'عرض العرض',
+  reservation_offer: 'تفاصيل عرض الحجز',
 };
 
 export function ReelViewerModal({
@@ -31,6 +34,7 @@ export function ReelViewerModal({
   onOpenDestination,
 }: ReelViewerModalProps) {
   const theme = useDesignTheme();
+  const reduceMotion = useReducedMotion();
   const [mediaErrorKey, setMediaErrorKey] = useState<string | null>(null);
   const touchStartY = useRef<number | null>(null);
   const reel = reels[index];
@@ -42,8 +46,12 @@ export function ReelViewerModal({
     if (Platform.OS !== 'web' || !reel) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
-      else if (event.key === 'ArrowDown' && index < reels.length - 1) onIndexChange(index + 1);
-      else if (event.key === 'ArrowUp' && index > 0) onIndexChange(index - 1);
+      else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        const target = event.target;
+        if (target instanceof HTMLElement && target.closest('button,input,select,textarea,video,[contenteditable="true"],[role="slider"]')) return;
+        if (event.key === 'ArrowDown' && index < reels.length - 1) onIndexChange(index + 1);
+        else if (event.key === 'ArrowUp' && index > 0) onIndexChange(index - 1);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -57,7 +65,7 @@ export function ReelViewerModal({
   const poster = reel.coverSha256 ? coverUrl(reel.id, reel.coverSha256) : undefined;
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={onClose}>
       <View
         style={{
           flex: 1,
@@ -98,6 +106,7 @@ export function ReelViewerModal({
               alignItems: 'center',
             }}>
             {Platform.OS === 'web' && !mediaError ? (
+              // biome-ignore lint/a11y/useMediaCaption: uploaded Reel captions are not available in the current content contract
               <video
                 key={reelKey ?? undefined}
                 src={src}
@@ -108,8 +117,9 @@ export function ReelViewerModal({
                 aria-label={reel.title}
                 onError={() => setMediaErrorKey(reelKey)}
                 style={{ width: '100%', height: '100%', objectFit: 'cover', background: theme.canvas }}>
-                <track kind="captions" />
               </video>
+            ) : Platform.OS !== 'web' ? (
+              <NativeReelPlayer key={reelKey ?? undefined} source={src} title={reel.title} />
             ) : (
               <Stack padding="md" gap="sm" alignItems="center">
                 <Banner tone="warning">

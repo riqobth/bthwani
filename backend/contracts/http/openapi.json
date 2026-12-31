@@ -127841,7 +127841,8 @@
         "enum": [
           "store",
           "product",
-          "offer"
+          "offer",
+          "reservation_offer"
         ]
       },
       "DiscoveryReelStatus": {
@@ -127990,7 +127991,8 @@
           "reviewedAt",
           "reviewNote",
           "revision",
-          "destinationEligible"
+          "destinationEligible",
+          "reservationOfferTitle"
         ],
         "properties": {
           "id": {
@@ -128102,6 +128104,10 @@
           },
           "destinationEligible": {
             "type": "boolean"
+          },
+          "reservationOfferTitle": {
+            "type": "string",
+            "nullable": true
           }
         }
       },
@@ -128235,7 +128241,7 @@
             "format": "uuid"
           },
           "targetType": {
-            "$ref": "#/components/schemas/DiscoveryReelTargetType"
+            "$ref": "#/components/schemas/StoreReelTargetType"
           },
           "targetId": {
             "type": "integer",
@@ -137237,6 +137243,14 @@
             "maximum": 9007199254740991
           }
         }
+      },
+      "StoreReelTargetType": {
+        "type": "string",
+        "enum": [
+          "store",
+          "product",
+          "offer"
+        ]
       }
     },
     "securitySchemes": {
