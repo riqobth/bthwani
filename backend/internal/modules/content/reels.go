@@ -142,7 +142,21 @@ func (a Content) ListPublishedReels(w http.ResponseWriter, r *http.Request, para
 		}
 		limit = int32(*params.Limit)
 	}
-	raw, err := a.queries.ListPublishedReels(r.Context(), limit)
+	if len(params.TargetTypes) == 0 {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	targetTypes := make([]string, 0, len(params.TargetTypes))
+	seen := make(map[httpapi.DiscoveryReelTargetType]bool, len(params.TargetTypes))
+	for _, targetType := range params.TargetTypes {
+		if !targetType.Valid() || seen[targetType] {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		seen[targetType] = true
+		targetTypes = append(targetTypes, string(targetType))
+	}
+	raw, err := a.queries.ListPublishedReels(r.Context(), queries.ListPublishedReelsParams{TargetTypes: targetTypes, LimitCount: limit})
 	writeReelJSON[[]httpapi.PublicDiscoveryReel](w, raw, err)
 }
 

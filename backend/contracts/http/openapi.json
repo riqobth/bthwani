@@ -74050,11 +74050,26 @@
               "maximum": 50,
               "default": 20
             }
+          },
+          {
+            "name": "targetTypes",
+            "in": "query",
+            "required": true,
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/components/schemas/DiscoveryReelTargetType"
+              }
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Published eligible Discovery Reels",
+            "description": "Published eligible Discovery Reels for the requested target types",
             "content": {
               "application/json": {
                 "schema": {
@@ -74067,7 +74082,7 @@
             }
           },
           "400": {
-            "description": "Invalid limit"
+            "description": "Invalid target types or limit"
           },
           "503": {
             "description": "Service unavailable"

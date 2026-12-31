@@ -75,10 +75,11 @@ export function reelOperations(context: ClientContext) {
       `${apiUrl}/content/reels/${id}/cover/${digest}`,
     operatorReelVideoUrl: (id: number, digest: string) =>
       `${apiUrl}/operator/content/reels/${id}/video/${digest}`,
-    listPublishedReels: (limit = 20) =>
+    listPublishedReels: (requestedTargetTypes: DiscoveryReelTargetType[], limit = 20) =>
       bounded(async (signal) => {
-        if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new ServiceError(400);
-        const r = await api.GET("/content/reels", { signal, params: { query: { limit } } });
+        if (!Number.isInteger(limit) || limit < 1 || limit > 50 || !requestedTargetTypes.length ||
+          new Set(requestedTargetTypes).size !== requestedTargetTypes.length || requestedTargetTypes.some((type) => !targetTypes.has(type))) throw new ServiceError(400);
+        const r = await api.GET("/content/reels", { signal, params: { query: { limit, targetTypes: requestedTargetTypes } } });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         if (!Array.isArray(r.data)) throw new ServiceError(503);
         return r.data.map(parsePublicDiscoveryReel);

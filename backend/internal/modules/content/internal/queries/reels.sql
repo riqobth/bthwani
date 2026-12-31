@@ -1,5 +1,5 @@
 -- name: ListPublishedReels :one
-SELECT content.list_published_reels(sqlc.arg(limit_count)::integer)::jsonb AS result;
+SELECT content.list_published_reels(sqlc.arg(target_types)::text[],sqlc.arg(limit_count)::integer)::jsonb AS result;
 
 -- name: GetPublishedReelMedia :one
 SELECT content.get_published_reel_media(

@@ -33,11 +33,16 @@ func (q *Queries) GetPublishedReelMedia(ctx context.Context, arg GetPublishedRee
 }
 
 const listPublishedReels = `-- name: ListPublishedReels :one
-SELECT content.list_published_reels($1::integer)::jsonb AS result
+SELECT content.list_published_reels($1::text[],$2::integer)::jsonb AS result
 `
 
-func (q *Queries) ListPublishedReels(ctx context.Context, limitCount int32) ([]byte, error) {
-	row := q.db.QueryRow(ctx, listPublishedReels, limitCount)
+type ListPublishedReelsParams struct {
+	TargetTypes []string
+	LimitCount  int32
+}
+
+func (q *Queries) ListPublishedReels(ctx context.Context, arg ListPublishedReelsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listPublishedReels, arg.TargetTypes, arg.LimitCount)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

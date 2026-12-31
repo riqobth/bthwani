@@ -16,6 +16,7 @@ import {
   type MerchandisingBanner,
 } from "@bthwani/api-client";
 import { DiscoveryBannerRail } from "../discovery/content/DiscoveryBannerRail";
+import { DiscoveryReelsRail } from "../discovery/content/DiscoveryReelsRail";
 import {
   Banner,
   Badge,
@@ -39,6 +40,7 @@ type Form = {
   phone: string;
   consent: boolean;
 };
+const reservationReelTargets = ["reservation_offer"] as const;
 const emptyForm = (): Form => ({
   startDate: "",
   endDate: "",
@@ -204,9 +206,10 @@ export function CustomerReservationsContent({
         setError("تعذر تحميل العروض. أعد المحاولة أو استخدم البحث مجددًا.");
       }
       if (categoryResult.status === "fulfilled") {
-        setCategories(categoryResult.value);
+        const reservationCategories = categoryResult.value.filter((row) => row.destination === "reservations");
+        setCategories(reservationCategories);
         setCategoryError(false);
-        if (selectedFilter.categoryId !== null && !categoryResult.value.some((row) => row.id === selectedFilter.categoryId && row.active && (row.parentId === null || categoryResult.value.some((parent) => parent.id === row.parentId && parent.active)))) {
+        if (selectedFilter.categoryId !== null && !reservationCategories.some((row) => row.id === selectedFilter.categoryId && row.active && (row.parentId === null || reservationCategories.some((parent) => parent.id === row.parentId && parent.active)))) {
           offerFilter.current = { categoryId: null, query: selectedFilter.query };
           setCategoryId(null);
           setError("تغير التصنيف المختار. أُعيدت القائمة إلى جميع العروض.");
@@ -702,6 +705,9 @@ export function CustomerReservationsContent({
               </Card>
             ))
           )}
+          {!selected&&!openingBannerOffer?<DiscoveryReelsRail api={client} targetTypes={reservationReelTargets}
+            onOpenStore={(storeId,offerId)=>offerId?void openReservationBannerOffer(storeId,offerId):router.replace({pathname:'/',params:{reservations:'1'}})}
+            onOpenReservationOffer={(storeId,offerId)=>void openReservationBannerOffer(storeId,offerId)}/>:null}
           {offerNextAfter > 0 ? <Button variant="secondary" disabled={offerLoadingMore || offers === null} onPress={() => void loadMoreOffers()}>{offerLoadingMore ? "جارٍ تحميل المزيد…" : "عرض مزيد من العروض"}</Button> : null}
           <Button variant="ghost" disabled={busy || offers === null} onPress={() => void refresh()}>تحديث العروض والحجوزات</Button>
         </Stack>

@@ -68505,8 +68505,9 @@ export interface operations {
     };
     ListPublishedReels: {
         parameters: {
-            query?: {
+            query: {
                 limit?: number;
+                targetTypes: components["schemas"]["DiscoveryReelTargetType"][];
             };
             header?: never;
             path?: never;
@@ -68514,7 +68515,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Published eligible Discovery Reels */
+            /** @description Published eligible Discovery Reels for the requested target types */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -68523,7 +68524,7 @@ export interface operations {
                     "application/json": components["schemas"]["PublicDiscoveryReel"][];
                 };
             };
-            /** @description Invalid limit */
+            /** @description Invalid target types or limit */
             400: {
                 headers: {
                     [name: string]: unknown;

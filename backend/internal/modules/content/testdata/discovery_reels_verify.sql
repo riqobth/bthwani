@@ -26,6 +26,7 @@ DECLARE
     v_reservation_offer_command uuid := '44444444-4444-4444-8444-444444444406';
     v_reservation_reel_id bigint;
     v_reservation_draft_reel_id bigint;
+    v_bulk_reel_index integer;
     v_pause_command uuid := '44444444-4444-4444-8444-444444444409';
     v_pause_result jsonb;
 BEGIN
@@ -81,7 +82,7 @@ BEGIN
     END IF;
 
     -- Public list includes the published reel.
-    v_res := content.list_published_reels(20);
+    v_res := content.list_published_reels(ARRAY['store','product','offer','reservation_offer'],20);
     IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_res) e WHERE (e->>'id')::bigint = v_op_reel_id) THEN
         RAISE EXCEPTION 'expected public reels to include %', v_op_reel_id;
     END IF;
@@ -135,7 +136,7 @@ BEGIN
         RAISE EXCEPTION 'expected invalid cursor rejection';
     END IF;
 
-    IF EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(20)) e WHERE (e->>'id')::bigint = v_merch_reel_id) THEN
+    IF EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(ARRAY['store','product','offer','reservation_offer'],20)) e WHERE (e->>'id')::bigint = v_merch_reel_id) THEN
         RAISE EXCEPTION 'pending_review merchant reel must not be public';
     END IF;
 
@@ -158,7 +159,7 @@ BEGIN
     IF (v_res->>'status') IS DISTINCT FROM 'taken_down' THEN
         RAISE EXCEPTION 'expected taken_down status: %', v_res;
     END IF;
-    IF EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(20)) e WHERE (e->>'id')::bigint = v_op_reel_id) THEN
+    IF EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(ARRAY['store','product','offer','reservation_offer'],20)) e WHERE (e->>'id')::bigint = v_op_reel_id) THEN
         RAISE EXCEPTION 'taken_down reel must not appear publicly';
     END IF;
     IF content.get_published_reel_media(v_op_reel_id, 'video', v_sha) IS NOT NULL THEN
@@ -203,7 +204,7 @@ BEGIN
         RAISE EXCEPTION 'reservation Reel draft creation failed: %', v_res;
     END IF;
     v_reservation_draft_reel_id := (v_res->>'id')::bigint;
-    IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(20)) e
+    IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(ARRAY['store','product','offer','reservation_offer'],20)) e
         WHERE (e->>'id')::bigint = v_reservation_reel_id AND e->>'targetType' = 'reservation_offer' AND
               (e->>'storeId')::bigint = v_store_id AND (e->>'targetId')::bigint = v_reservation_offer_id) THEN
         RAISE EXCEPTION 'public Reel omitted exact reservation pair';
@@ -224,7 +225,7 @@ BEGIN
     IF v_pause_result->>'state' IS DISTINCT FROM 'paused' THEN
         RAISE EXCEPTION 'reservation offer pause failed: %', v_pause_result;
     END IF;
-    IF EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(20)) e WHERE (e->>'id')::bigint = v_reservation_reel_id) OR
+    IF EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(ARRAY['store','product','offer','reservation_offer'],20)) e WHERE (e->>'id')::bigint = v_reservation_reel_id) OR
        content.get_published_reel_media(v_reservation_reel_id, 'video', v_sha) IS NOT NULL THEN
         RAISE EXCEPTION 'ineligible reservation Reel remained publicly available';
     END IF;
@@ -239,7 +240,19 @@ BEGIN
     IF v_pause_result->>'state' IS DISTINCT FROM 'published' THEN
         RAISE EXCEPTION 'reservation offer restoration failed: %', v_pause_result;
     END IF;
-    IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(20)) e WHERE (e->>'id')::bigint = v_reservation_reel_id) OR
+    FOR v_bulk_reel_index IN 1..21 LOOP
+        v_res := content.operator_create_reel(v_op_subject,
+            ('55555555-5555-4555-8555-' || lpad(v_bulk_reel_index::text, 12, '0'))::uuid,
+            v_store_id, 'store', v_store_id, 'ريل متجر إضافي ' || v_bulk_reel_index, NULL,
+            v_mp4, v_sha, NULL, NULL, 'platform-rights-bulk', true, 0, NULL, NULL, true);
+        IF v_res->>'status' IS DISTINCT FROM 'published' THEN
+            RAISE EXCEPTION 'bulk non-reservation Reel % failed: %', v_bulk_reel_index, v_res;
+        END IF;
+    END LOOP;
+    IF EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(ARRAY['store','product','offer'],20)) e WHERE (e->>'id')::bigint = v_reservation_reel_id) OR
+       NOT EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(ARRAY['reservation_offer'],20)) e WHERE (e->>'id')::bigint = v_reservation_reel_id) OR
+       NOT EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(ARRAY['reservation_offer'],1)) e WHERE (e->>'id')::bigint = v_reservation_reel_id) OR
+       NOT EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(ARRAY['store','product','offer','reservation_offer'],20)) e WHERE (e->>'id')::bigint = v_reservation_reel_id) OR
        content.get_published_reel_media(v_reservation_reel_id, 'video', v_sha) IS DISTINCT FROM v_mp4 THEN
         RAISE EXCEPTION 'restored reservation Reel did not return to public feed and media';
     END IF;

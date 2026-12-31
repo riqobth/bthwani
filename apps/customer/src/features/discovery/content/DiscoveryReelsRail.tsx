@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { spacing } from '@bthwani/design-system';
-import type { PublicDiscoveryReel, productClient } from '@bthwani/api-client';
+import type { DiscoveryReelTargetType, PublicDiscoveryReel, productClient } from '@bthwani/api-client';
 import { Badge, Body, Button, Card, Row, SectionTitle, Stack } from '@bthwani/ui/components';
 import { useDesignTheme } from '@bthwani/ui/theme';
 import { ReelViewerModal } from './ReelViewerModal';
@@ -13,9 +13,10 @@ interface DiscoveryReelsRailProps {
   api: Api;
   onOpenStore: (storeId: number, itemId?: number) => void;
   onOpenReservationOffer: (storeId: number, offerId: number) => void;
+  targetTypes: readonly DiscoveryReelTargetType[];
 }
 
-export function DiscoveryReelsRail({ api, onOpenStore, onOpenReservationOffer }: DiscoveryReelsRailProps) {
+export function DiscoveryReelsRail({ api, onOpenStore, onOpenReservationOffer, targetTypes }: DiscoveryReelsRailProps) {
   const theme = useDesignTheme();
   const [reels, setReels] = useState<PublicDiscoveryReel[]>([]);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
@@ -26,7 +27,7 @@ export function DiscoveryReelsRail({ api, onOpenStore, onOpenReservationOffer }:
   useEffect(() => {
     let live = true;
     setFeedState('loading');
-    void api.listPublishedReels(20).then(
+    void api.listPublishedReels([...targetTypes], 20).then(
       (rows) => {
         if (live) {
           setReels(rows);
@@ -43,7 +44,7 @@ export function DiscoveryReelsRail({ api, onOpenStore, onOpenReservationOffer }:
     return () => {
       live = false;
     };
-  }, [api, reload]);
+  }, [api, reload, targetTypes]);
 
   if (feedState === 'loading') return <Body role="status" color="muted">جارٍ تحميل ريلز الاكتشاف...</Body>;
   if (feedState === 'error') return <Stack gap="sm">

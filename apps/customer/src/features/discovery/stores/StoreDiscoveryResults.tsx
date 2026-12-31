@@ -25,6 +25,7 @@ import {NearbyLocationPicker} from '../locations/NearbyLocationPicker';
 import {distanceLabel,straightLineKm,type NearbyOrigin} from '../locations/nearby-stores';
 import {cityHoursToday} from '../../stores/metadata/city-hours-today';
 import {DiscoveryHero} from '../DiscoveryHero';
+const storeReelTargets=['store','product','offer'] as const;
 
 function StoreCover({uri,alt,onPress,disabled}:{uri:string;alt:string;onPress:()=>void;disabled:boolean}){
  const t=useDesignTheme();
@@ -127,7 +128,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
  },[api]);
  useEffect(()=>{
   let live=true;
-  void api.publicDiscoveryCategories().then(items=>{if(live)setDiscoveryCategoryRead({api,attempt:discoveryCategoryAttempt,items})},
+  void api.publicDiscoveryCategories().then(items=>{if(live)setDiscoveryCategoryRead({api,attempt:discoveryCategoryAttempt,items:items.filter(item=>item.destination!=='reservations')})},
    ()=>{if(live)setDiscoveryCategoryRead({api,attempt:discoveryCategoryAttempt,items:null})});
   return ()=>{live=false};
  },[api,discoveryCategoryAttempt]);
@@ -266,7 +267,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
    rows={filters.serviceAreaId!==undefined||filters.cityId!==undefined
     ?campaigns.filter(c=>stores.some(store=>store.id===c.storeId)):campaigns}
    discovery onOpen={onOpenCampaign}/>:null}
-  {!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen?<DiscoveryReelsRail api={api} onOpenStore={(storeId)=>onOpen(storeId)}
+  {!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen?<DiscoveryReelsRail api={api} targetTypes={storeReelTargets} onOpenStore={(storeId)=>onOpen(storeId)}
    onOpenReservationOffer={(storeId,offerId)=>router.replace({pathname:'/',params:{reservations:'1',reservationStoreId:String(storeId),reservationOfferId:String(offerId)}})}/>:null}
   {filtersOpen?<Stack gap="sm">
    <Body emphasis="strong">تصفية حسب الخدمة</Body>
