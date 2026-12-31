@@ -8,7 +8,7 @@ Session,
 WalletBalance,
 } from "@bthwani/api-client";
 import { formatMoney,ServiceError } from "@bthwani/api-client";
-import { Body,Button,SectionTitle,Stack } from "@bthwani/ui/components";
+import { Body,Button,Row,SectionTitle,Stack } from "@bthwani/ui/components";
 import { DeliveryBoard,partialBoardRead,type Client } from "@bthwani/ui/delivery-board";
 import { router,useGlobalSearchParams,usePathname } from "expo-router";
 import { useEffect,useRef,useState } from "react";
@@ -226,10 +226,11 @@ export default function Customer() {
     <CustomerCartDockProvider><DeliveryBoard<Account|null> showAccountSecurity={accountPanel==='security'} showLogout={!accountPanel}
       showRefresh={!showSubscriptions&&(page!=='account'||accountPanel==='addresses'||accountPanel==='wallet')}
       workspaceNotices={(client,session)=><CustomerArrivalInbox key={client.context(session)} client={client} session={session} onOpen={openOrderReceipt}/>}
-      workspaceHeader={(client,session,scope)=>storeRoute||searchMode?null:<CustomerBrowsingHeader client={client} session={session} scope={scope} page={page} cartCount={cartCount}
+      workspaceHeader={(client,session,scope)=>storeRoute||searchMode||rides!==undefined?null:<CustomerBrowsingHeader client={client} session={session} scope={scope} page={page} cartCount={cartCount}
        currentService={currentCustomerService} onSelectService={selectCustomerService}
        location={browsingLocation} onChange={setBrowsingLocation} accountSectionOpen={!!accountPanel}/>}
       floatingFooter={!storeRoute}
+      workspaceFullscreen={rides!==undefined}
       workspaceFooter={<><CustomerCartDock/>{storeRoute?null:<CustomerMobileNavigation page={page} cartCount={cartCount}/>}</>}
       workspacePage={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||market!==undefined||reservations!==undefined||!!accountPanel} workspaceAccount={account==='1'&&(!accountPanel||accountPanel==='security')}
       enrollmentRole="customer"
@@ -268,13 +269,15 @@ export default function Customer() {
       load={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||market!==undefined||reservations!==undefined||(account==='1'&&accountPanel!=='addresses'&&accountPanel!=='wallet'&&accountPanel!=='offerAlerts')?loadVerifiedWorkspace:loadCustomer}
       onLogout={onLogout}
       render={(rows, send, busy, commit, reader) =>
-        market!==undefined?<CustomerClassifiedsContent key={reader.scope??'guest'} client={reader.client} session={reader.scope?reader.session:undefined}/>:reservations!==undefined?null:showSubscriptions?<CustomerDeliverySubscriptions key={reader.scope??"guest"} client={reader.client} session={reader.scope?reader.session:undefined} scope={reader.scope}/>:parcels!==undefined||rides!==undefined?(
-          <Stack gap="lg">
-            <SectionTitle>{parcels!==undefined?'وصل لي':'نقل الركاب'}</SectionTitle>
-            <Button variant="ghost" onPress={()=>from==='more'?router.replace({pathname:'/',params:{account:'1'}}):selectCustomerService('shopping')}>{from==='more'?'العودة إلى إدارة الحساب':'العودة إلى المتاجر'}</Button>
-            {reader.scope?(parcels!==undefined?
-              <ParcelsContent key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope}/>:
-              <RidesContent key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope}/>):null}
+        market!==undefined?<CustomerClassifiedsContent key={reader.scope??'guest'} client={reader.client} session={reader.scope?reader.session:undefined}/>:reservations!==undefined?null:showSubscriptions?<CustomerDeliverySubscriptions key={reader.scope??"guest"} client={reader.client} session={reader.scope?reader.session:undefined} scope={reader.scope}/>:rides!==undefined?(
+          reader.scope?<RidesContent key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope}/>:null
+        ):parcels!==undefined?(
+          <Stack gap="md">
+            <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
+              <SectionTitle>وصل لي</SectionTitle>
+              <Button compact variant="ghost" onPress={()=>from==='more'?router.replace({pathname:'/',params:{account:'1'}}):selectCustomerService('shopping')}>{from==='more'?'إدارة الحساب':'المتاجر'}</Button>
+            </Row>
+            {reader.scope?<ParcelsContent key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope}/>:null}
           </Stack>
         ):showOrders?(reader.scope?<Stack gap="md"><CustomerOrders key={reader.scope} client={reader.client} session={reader.session} filter={orderFilter} onFilter={setOrderFilter}
           cursors={orderPages?.scope===reader.scope?orderPages.cursors:[]}

@@ -78,7 +78,7 @@ export function Button({children,onPress,disabled=false,selected,expanded,varian
     borderRadius:controlMetrics.radius,paddingVertical:Platform.OS==='web'?spacing.sm:compact?spacing.xs:controlMetrics.paddingVertical,paddingHorizontal:compact?spacing.sm:controlMetrics.paddingHorizontal,
     alignItems:'center',justifyContent:'center',backgroundColor:c.fill,borderWidth:Platform.OS==='web'?1:controlMetrics.borderWidth,borderColor:focus?c.focus:c.border,...shadow,
    }}}>
-   {({pressed})=><Text style={[typeStyle('strong'),{textAlign:'center',color:buttonTone(t,variant,pressed,disabled).text}]}>{children}</Text>}
+   {({pressed})=><Text style={[typeStyle(compact?'caption':'strong'),{textAlign:'center',color:buttonTone(t,variant,pressed,disabled).text}]}>{children}</Text>}
   </Pressable>
  </Animated.View>;
 }

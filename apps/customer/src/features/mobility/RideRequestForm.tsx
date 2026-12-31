@@ -1,8 +1,9 @@
-import {
-  type ActiveServiceArea,
-  type CustomerAddress,
-  type RideFareEstimate,
-  type RideVehicleClass,
+import { useState } from 'react';
+import type {
+  ActiveServiceArea,
+  CustomerAddress,
+  RideFareEstimate,
+  RideVehicleClass,
 } from '@bthwani/api-client';
 import {
   Banner,
@@ -11,21 +12,13 @@ import {
   Card,
   Field,
   Row,
-  SectionTitle,
   Stack,
 } from '@bthwani/ui/components';
 import { RideFareEstimateBreakdown } from './RideFareEstimateBreakdown';
-import { LocationPinPicker } from '@bthwani/ui/location-pin-picker';
 import { ServiceAddressChoices } from '../addresses/ServiceAddressChoices';
 import { TransportAreaStatus } from '../transport/TransportAreaStatus';
 import type { TransportAreaRead, TransportLocation } from '../transport/transport-locations';
-
-const classLabels: Record<RideVehicleClass, string> = {
-  economy: 'اقتصادية',
-  comfort: 'مريحة',
-  motorcycle: 'دراجة نارية',
-};
-const classOptions: RideVehicleClass[] = ['economy', 'comfort', 'motorcycle'];
+import { RideRouteMap } from './RideRouteMap';
 
 type Props = {
   vehicleClass: RideVehicleClass;
@@ -115,24 +108,27 @@ export function RideRequestForm({
   onEstimateFare,
 }: Props) {
   const locked = busy || hasPending;
+  const [detailsExpanded, setDetailsExpanded] = useState(false);
   return (
-    <Card elevated>
-      <SectionTitle>طلب رحلة ركاب</SectionTitle>
-      <Body color="muted">اختر الفئة ونقطتي الانطلاق والوصول. ستظهر عروض الكباتن بعد طلب الرحلة ويمكنك اختيار العرض المناسب.</Body>
-      <Row gap="xs" flexWrap="wrap">
-        {classOptions.map(option => (
-          <Button
-            key={option}
-            compact
-            selected={vehicleClass === option}
-            variant={vehicleClass === option ? 'tonal' : 'secondary'}
-            disabled={locked}
-            onPress={() => setVehicleClass(option)}
-          >
-            {classLabels[option]}
-          </Button>
-        ))}
-      </Row>
+    <Stack gap="xs">
+      <RideRouteMap
+        pickup={pickup}
+        intermediate={intermediate}
+        dropoff={dropoff}
+        intermediateEnabled={intermediateEnabled}
+        disabled={locked}
+        vehicleClass={vehicleClass}
+        setVehicleClass={setVehicleClass}
+        onChangeLocation={onChangeLocation}
+        onSetPickupPin={(latitude, longitude) => onSetPin('pickup', latitude, longitude)}
+        onSetIntermediatePin={onSetIntermediatePin}
+        onSetDropoffPin={(latitude, longitude) => onSetPin('dropoff', latitude, longitude)}
+        requestDisabled={busy || restoring || storageBlocked || !canSubmitLocations}
+        requestLabel={hasPending ? 'إعادة المحاولة' : 'طلب الرحلة'}
+        onRequest={onSubmit}
+        onOpenDetails={() => setDetailsExpanded(value => !value)}
+      />
+    {detailsExpanded ? <Card elevated>
       <TransportAreaStatus read={areaRead} disabled={busy} onRetry={onReload} />
       <ServiceAddressChoices
         addresses={savedAddresses.addresses}
@@ -165,18 +161,10 @@ export function RideRequestForm({
           </Row>
         </Stack>
       ) : null}
-      <Field label="عنوان الانطلاق" value={pickup.address} onChangeText={address => onChangeLocation('pickup', pickup.areaId, address)} maxLength={240} disabled={locked} />
       <Field label="تفاصيل الوصول للانطلاق (اختياري)" value={pickup.accessNote} onChangeText={note => onSetAccessNote('pickup', note)} maxLength={160} disabled={locked} />
-      <LocationPinPicker
-        locationKey={JSON.stringify([pickup.areaId, pickup.address])}
-        label="اختيار نقطة الانطلاق من الخريطة"
-        latitudeLabel={intermediateEnabled?"خط عرض الانطلاق":"خط عرض الانطلاق (اختياري)"}
-        longitudeLabel={intermediateEnabled?"خط طول الانطلاق":"خط طول الانطلاق (اختياري)"}
-        disabled={locked}
-        latitude={pickup.latitude}
-        longitude={pickup.longitude}
-        onSelect={(lat, lng) => onSetPin('pickup', lat, lng)}
-      />
+      <RideCoordinateFields label="الانطلاق" required={intermediateEnabled} disabled={locked}
+        latitude={pickup.latitude} longitude={pickup.longitude}
+        onChange={(latitude, longitude) => onSetPin('pickup', latitude, longitude)} />
       <Button variant="secondary" compact disabled={locked} onPress={onToggleIntermediate}>
         {intermediateEnabled ? 'إزالة الوقفة الوسيطة' : 'إضافة وقفة وسيطة واحدة (اختياري)'}
       </Button>
@@ -206,9 +194,8 @@ export function RideRequestForm({
           <Field label="عنوان الوقفة الوسيطة" value={intermediate.address} onChangeText={onChangeIntermediateLocation} maxLength={240} disabled={locked} />
           <Field label="تفاصيل الوصول للوقفة (اختياري)" value={intermediate.accessNote} onChangeText={onSetIntermediateAccessNote} maxLength={160} disabled={locked} />
           <Body size="caption" color="muted">حدّد إحداثيات النقاط الثلاث واعرض تقدير أجرة المسار قبل طلب رحلة بوقفة.</Body>
-          <LocationPinPicker locationKey={JSON.stringify([intermediate.areaId, intermediate.address])}
-            label="اختيار نقطة الوقفة من الخريطة" latitudeLabel="خط عرض الوقفة" longitudeLabel="خط طول الوقفة"
-            disabled={locked} latitude={intermediate.latitude} longitude={intermediate.longitude} onSelect={onSetIntermediatePin} />
+          <RideCoordinateFields label="الوقفة الوسيطة" required disabled={locked}
+            latitude={intermediate.latitude} longitude={intermediate.longitude} onChange={onSetIntermediatePin} />
         </Stack>
       ) : null}
       <ServiceAddressChoices
@@ -242,18 +229,10 @@ export function RideRequestForm({
           </Row>
         </Stack>
       ) : null}
-      <Field label="عنوان الوصول" value={dropoff.address} onChangeText={address => onChangeLocation('dropoff', dropoff.areaId, address)} maxLength={240} disabled={locked} />
       <Field label="تفاصيل الوصول للوجهة (اختياري)" value={dropoff.accessNote} onChangeText={note => onSetAccessNote('dropoff', note)} maxLength={160} disabled={locked} />
-      <LocationPinPicker
-        locationKey={JSON.stringify([dropoff.areaId, dropoff.address])}
-        label="اختيار نقطة الوصول من الخريطة"
-        latitudeLabel={intermediateEnabled?"خط عرض الوصول":"خط عرض الوصول (اختياري)"}
-        longitudeLabel={intermediateEnabled?"خط طول الوصول":"خط طول الوصول (اختياري)"}
-        disabled={locked}
-        latitude={dropoff.latitude}
-        longitude={dropoff.longitude}
-        onSelect={(lat, lng) => onSetPin('dropoff', lat, lng)}
-      />
+      <RideCoordinateFields label="الوصول" required={intermediateEnabled} disabled={locked}
+        latitude={dropoff.latitude} longitude={dropoff.longitude}
+        onChange={(latitude, longitude) => onSetPin('dropoff', latitude, longitude)} />
       <Body size="caption" color="muted">يمكنك إدخال الإحداثيات يدويًا دون الحاجة لصلاحية موقع الجهاز.</Body>
       {canEstimate ? (
         <Button
@@ -289,6 +268,39 @@ export function RideRequestForm({
       {!loading && !hasRows ? (
         <Button variant="secondary" onPress={onReload}>إعادة تحميل بيانات الرحلات</Button>
       ) : null}
-    </Card>
+      </Card>
+      : null}
+    </Stack>
+  );
+}
+
+function RideCoordinateFields({
+  label,
+  required = false,
+  disabled,
+  latitude,
+  longitude,
+  onChange,
+}: {
+  label: string;
+  required?: boolean;
+  disabled: boolean;
+  latitude: string;
+  longitude: string;
+  onChange: (latitude: string, longitude: string) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <Stack gap="xs">
+      <Button compact variant="ghost" disabled={disabled} onPress={() => setExpanded(value => !value)}>
+        {expanded ? `إخفاء إحداثيات ${label}` : `إدخال إحداثيات ${label} يدويًا${required ? ' (مطلوبة)' : ''}`}
+      </Button>
+      {expanded ? (
+        <Row gap="sm" flexWrap="wrap">
+          <Field label={`خط عرض ${label}`} value={latitude} onChangeText={value => onChange(value, longitude)} keyboardType="decimal-pad" maxLength={12} disabled={disabled} />
+          <Field label={`خط طول ${label}`} value={longitude} onChangeText={value => onChange(latitude, value)} keyboardType="decimal-pad" maxLength={12} disabled={disabled} />
+        </Row>
+      ) : null}
+    </Stack>
   );
 }

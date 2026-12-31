@@ -33,6 +33,7 @@ type Props<T> = {
  workspaceFooter?:ReactNode;
  floatingFooter?:boolean;
  workspacePage?:boolean;
+ workspaceFullscreen?:boolean;
  workspaceAccount?:boolean;
  authFooter?:ReactNode;
  load:(client:Client,session:Session)=>Promise<T[]|import('./board-polling').PartialBoardRead<T>>;
@@ -40,7 +41,7 @@ type Props<T> = {
  render:(items:T[],send:Send,busy:boolean,commit:Commit,reader:{client:Client;session:Session;scope:string|undefined;refresh:()=>void})=>ReactNode;
 };
 
-export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,renderWorkspace,onLogout,beforeLogout,onBoardRead,showAccountSecurity,showLogout=true,workspaceHeader,workspaceNotices,workspaceSidebar,compactRefresh=true,showRefresh=true,workspaceFooter,floatingFooter=false,workspacePage=false,workspaceAccount=false,authFooter}:Props<T>){
+export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,renderWorkspace,onLogout,beforeLogout,onBoardRead,showAccountSecurity,showLogout=true,workspaceHeader,workspaceNotices,workspaceSidebar,compactRefresh=true,showRefresh=true,workspaceFooter,floatingFooter=false,workspacePage=false,workspaceFullscreen=false,workspaceAccount=false,authFooter}:Props<T>){
  const {client,session,verifiedScope,visible,email,setEmail,password,setPassword,rows,account,message,messageTone,readFailure,busy,logoutPending,
   act,enroll,commit,send,refreshNow,retryRead}=useDeliveryBoard(role,load,beforeLogout);
  const theme=useDesignTheme();
@@ -53,8 +54,8 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
  const showWorkspaceChrome=!!session||!!renderWorkspace;
  const hasWorkspaceHeader=showWorkspaceChrome&&!!workspaceHeader;
  const board=<View style={{flex:1,flexDirection:showWorkspaceChrome&&workspaceSidebar?"row":"column"}}>{session&&client&&!logoutPending?<PushDeviceRegistration appRole={role} client={client} session={session}/>:null}{session&&client&&!logoutPending?<ForegroundAlertMonitor appRole={role} client={client} session={session}/>:null}{showWorkspaceChrome?workspaceSidebar:null}<View style={{flex:1}}><ScrollView style={{flex:1,backgroundColor:theme.canvas}} keyboardShouldPersistTaps="handled"
-  contentContainerStyle={{paddingHorizontal:spacing.lg,paddingTop:hasWorkspaceHeader?spacing.lg:spacing.xxl,paddingBottom:floating?Math.max(spacing.page,footerHeight+spacing.xl):spacing.page}}>
-  <Stack width="100%" maxWidth={hasWorkspaceHeader?layout.workspace.maxContent:layout.mobile.maxContent} alignSelf="center" gap="lg">
+  contentContainerStyle={workspaceFullscreen?{flexGrow:1,padding:0}:{paddingHorizontal:spacing.lg,paddingTop:hasWorkspaceHeader?spacing.lg:spacing.xxl,paddingBottom:floating?Math.max(spacing.page,footerHeight+spacing.xl):spacing.page}}>
+  <Stack width="100%" maxWidth={workspaceFullscreen?undefined:hasWorkspaceHeader?layout.workspace.maxContent:layout.mobile.maxContent} alignSelf="center" gap={workspaceFullscreen?"xs":"lg"}>
    {hasWorkspaceHeader?(typeof workspaceHeader==='function'?(client?workspaceHeader(client,logoutPending?undefined:session??undefined,logoutPending?undefined:verifiedScope):null):workspaceHeader):<Stack background="brand" radius="panel" padding="xl" gap="sm">
     <Body color="onBrand" emphasis="wordmark">BTHWANI</Body>
     <Title color="onBrand">{title}</Title>
@@ -82,8 +83,8 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
     </Stack>:
     <>
      {!logoutPending&&(!workspaceHeader||workspacePage||workspaceAccount)?<Stack gap="md">
-      {showRefresh?<View style={compactRefresh?{alignItems:"flex-start"}:undefined}><Button compact={compactRefresh} variant={compactRefresh?"ghost":"secondary"} disabled={busy} onPress={refreshNow}>تحديث الآن</Button></View>:null}
-      <EnrollmentPanel account={account} role={role} busy={busy} onEnroll={enroll}/>
+      {showRefresh&&!workspaceFullscreen?<View style={compactRefresh?{alignItems:"flex-start"}:undefined}><Button compact={compactRefresh} variant={compactRefresh?"ghost":"secondary"} disabled={busy} onPress={refreshNow}>تحديث الآن</Button></View>:null}
+      {!workspaceFullscreen?<EnrollmentPanel account={account} role={role} busy={busy} onEnroll={enroll}/>:null}
       {rows===null?(account===undefined&&(!message||busy)?<Loading/>:null):rows.length?render(rows,send,busy,commit,{client,session,scope:client.context(session),refresh:retryRead}):
        <Body background="surface" radius="medium" padding="lg">{empty}</Body>}
       {showAccountSecurity&&(!workspaceHeader||workspaceAccount)?<PushDeviceSettings appRole={role} client={client} session={session}/>:null}
