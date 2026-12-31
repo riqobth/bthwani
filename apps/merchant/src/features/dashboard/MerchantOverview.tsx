@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
 import {useEffect,useState} from 'react';
-import {Pressable,View} from 'react-native';
+import {AppState,Pressable,View} from 'react-native';
 import {controlMetrics,radii,spacing} from '@bthwani/design-system';
 import {ServiceError} from '@bthwani/api-client';
 import type {CatalogItem,DraftProfile,Order,productClient,Session,StoreAvailability} from '@bthwani/api-client';
@@ -48,29 +48,38 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
  const [availabilityRead,setAvailabilityRead]=useState<IntakeRead<StoreAvailability>>();
  const [readinessRead,setReadinessRead]=useState<IntakeRead<Awaited<ReturnType<typeof client.storeIntakeReadiness>>>>();
  useEffect(()=>{
-  let live=true;
+  let live=true,active=AppState.currentState!=='background'&&AppState.currentState!=='inactive',generation=0;
   let timer:ReturnType<typeof setTimeout>|undefined;
   const scope={client,session,storeId,revision:intakeRevision};
   async function load(){
+   const current=++generation;
+   const valid=()=>live&&active&&current===generation;
    await Promise.all([
     client.profile(session,storeId).then(value=>{
-     if(live)setProfileRead({...scope,value,receivedAt:new Date().toISOString()});
-    },()=>{if(live)setProfileRead({...scope,value:null})}),
+     if(valid())setProfileRead({...scope,value,receivedAt:new Date().toISOString()});
+    },()=>{if(valid())setProfileRead({...scope,value:null})}),
     client.storeAvailability(session,storeId).then(value=>{
-     if(live)setAvailabilityRead({...scope,value,receivedAt:new Date().toISOString()});
-    },()=>{if(live)setAvailabilityRead({...scope,value:null})}),
+     if(valid())setAvailabilityRead({...scope,value,receivedAt:new Date().toISOString()});
+    },()=>{if(valid())setAvailabilityRead({...scope,value:null})}),
     client.storeIntakeReadiness(session,storeId).then(value=>{
-     if(live)setReadinessRead({...scope,value,receivedAt:new Date().toISOString()});
+     if(valid())setReadinessRead({...scope,value,receivedAt:new Date().toISOString()});
     },error=>{
-     if(!live)return;
+     if(!valid())return;
      if(error instanceof ServiceError&&[401,403,404].includes(error.status))onCatalogDenied();
      setReadinessRead({...scope,value:null});
     }),
    ]);
-   if(live)timer=setTimeout(()=>void load(),30000);
+   if(valid())timer=setTimeout(()=>void load(),30000);
   }
-  void load();
-  return ()=>{live=false;if(timer)clearTimeout(timer)};
+  const subscription=AppState.addEventListener('change',state=>{
+   const next=state==='active';
+   if(active===next)return;
+   active=next;generation++;clearTimeout(timer);
+   if(active)void load();
+   else{setProfileRead(undefined);setAvailabilityRead(undefined);setReadinessRead(undefined)}
+  });
+  if(active)void load();
+  return ()=>{live=false;generation++;subscription.remove();clearTimeout(timer)};
  },[client,session,storeId,intakeRevision,onCatalogDenied]);
  function current<T>(read:IntakeRead<T>|undefined){
   return read?.client===client&&read.session===session&&read.storeId===storeId&&read.revision===intakeRevision?read:undefined;
@@ -83,22 +92,31 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
  const activeCount=summary?summary.accepted+summary.ready:0;
  const [stockRead,setStockRead]=useState<{client:typeof client;session:Session;storeId:number;revision:number;counts:ReturnType<typeof stockReviewCounts>|null;receivedAt?:string}>();
  useEffect(()=>{
-  let live=true;
+  let live=true,active=AppState.currentState!=='background'&&AppState.currentState!=='inactive',generation=0;
   let timer:ReturnType<typeof setTimeout>|undefined;
   const publish=(items:CatalogItem[]|null)=>{
-   if(live)setStockRead({client,session,storeId,revision:stockRevision,counts:items?stockReviewCounts(items):null,
+   setStockRead({client,session,storeId,revision:stockRevision,counts:items?stockReviewCounts(items):null,
     receivedAt:items?new Date().toISOString():undefined});
   };
   async function load(){
-   try{publish(await client.items(session,storeId))}
+   const current=++generation;
+   const valid=()=>live&&active&&current===generation;
+   try{const items=await client.items(session,storeId);if(valid())publish(items)}
    catch(error){
-    if(live&&error instanceof ServiceError&&[401,403,404].includes(error.status))onCatalogDenied();
+    if(!valid())return;
+    if(error instanceof ServiceError&&[401,403,404].includes(error.status))onCatalogDenied();
     publish(null);
    }
-   if(live)timer=setTimeout(()=>void load(),30000);
+   if(valid())timer=setTimeout(()=>void load(),30000);
   }
-  void load();
-  return ()=>{live=false;if(timer)clearTimeout(timer)};
+  const subscription=AppState.addEventListener('change',state=>{
+   const next=state==='active';
+   if(active===next)return;
+   active=next;generation++;clearTimeout(timer);
+   if(active)void load();else setStockRead(undefined);
+  });
+  if(active)void load();
+  return ()=>{live=false;generation++;subscription.remove();clearTimeout(timer)};
  },[client,session,storeId,stockRevision,onCatalogDenied]);
  const currentStock=stockRead?.client===client&&stockRead.session===session&&stockRead.storeId===storeId&&stockRead.revision===stockRevision?stockRead:undefined;
  const stockReview=currentStock?.counts;
