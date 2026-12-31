@@ -82,3 +82,19 @@ test('merchantReservationAttention validates non-negative integer pendingCount',
  const bad=reservationOperations(context({GET:async()=>({response:{ok:true},data:{pendingCount:-1}})}));
  await assert.rejects(()=>bad.merchantReservationAttention({mode:'browser'},2),ServiceError);
 });
+
+test('reservation notification history and read operations enforce descending ids and read flag',async()=>{
+ const item={id:5,reservationId:10,storeId:2,offerId:1,offerTitle:'شاليه',storeName:'منشأة اختبار',kind:'confirmed',createdAt:'2026-12-30T12:00:00Z',read:false};
+ const operations=reservationOperations(context({
+  GET:async()=>({response:{ok:true},data:{items:[item,{...item,id:4}],more:false}}),
+  POST:async()=>({response:{ok:true},data:{...item,read:true}}),
+ }));
+ const page=await operations.listCustomerReservationNotifications({mode:'browser'});
+ assert.equal(page.items.length,2);
+ const read=await operations.readCustomerReservationNotification({mode:'browser'},5);
+ assert.equal(read.read,true);
+ const badOrder=reservationOperations(context({GET:async()=>({response:{ok:true},data:{items:[item,{...item,id:6}],more:false}})}));
+ await assert.rejects(()=>badOrder.listCustomerReservationNotifications({mode:'browser'}),ServiceError);
+ const badRead=reservationOperations(context({POST:async()=>({response:{ok:true},data:item})}));
+ await assert.rejects(()=>badRead.readCustomerReservationNotification({mode:'browser'},5),ServiceError);
+});

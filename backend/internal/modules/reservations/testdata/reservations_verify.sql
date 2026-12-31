@@ -256,6 +256,28 @@ BEGIN
  IF NOT err_caught THEN
   RAISE EXCEPTION 'Booking-only store was allowed for shopping order eligibility';
  END IF;
+
+ -- Verify reservation event notifications and privacy (no customer phone exposed)
+ attention:=notifications.reservation_event_history(owner_subject,store_key,NULL);
+ IF jsonb_array_length(attention->'items')<1 OR position('711111111' IN attention::text)>0 THEN
+  RAISE EXCEPTION 'Merchant reservation notifications missing or leaked phone: %',attention;
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(attention->'items') x WHERE x->>'kind'='requested') THEN
+  RAISE EXCEPTION 'Expected requested event in merchant reservation notifications: %',attention;
+ END IF;
+ IF notifications.reservation_event_history(other_subject,store_key,NULL)<>'404'::jsonb THEN
+  RAISE EXCEPTION 'Unauthorized user read merchant reservation notifications';
+ END IF;
+ cp:=notifications.reservation_event_history(customer_subject,NULL,NULL);
+ IF jsonb_array_length(cp->'items')<1 OR position('711111111' IN cp::text)>0 THEN
+  RAISE EXCEPTION 'Customer reservation notifications missing or leaked phone: %',cp;
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(cp->'items') x WHERE x->>'kind'='confirmed') THEN
+  RAISE EXCEPTION 'Expected confirmed event in customer reservation notifications: %',cp;
+ END IF;
+ IF (notifications.read_reservation_event(customer_subject,NULL,(cp->'items'->0->>'id')::bigint)->>'read')<>'true' THEN
+  RAISE EXCEPTION 'Customer could not mark reservation notification as read';
+ END IF;
 END;
 $extra$;
 

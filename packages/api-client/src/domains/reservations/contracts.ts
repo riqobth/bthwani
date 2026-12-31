@@ -15,3 +15,5 @@ export type UpdateReservationOfferInput = components['schemas']['UpdateReservati
 export type CreateReservationBlockInput = components['schemas']['CreateReservationBlockInput'];
 export type RemoveReservationBlockInput = components['schemas']['RemoveReservationBlockInput'];
 export type ReservationTransitionInput = components['schemas']['ReservationTransitionInput'];
+export type ReservationNotification = components['schemas']['ReservationNotification'];
+export type ReservationNotificationPage = components['schemas']['ReservationNotificationPage'];

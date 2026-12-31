@@ -20,6 +20,12 @@ export function useMerchantNotifications(client:ProductClient|null,session:Sessi
      return {items:p.items,next:next??null};
     }),
     hasUnreadNotification<number>(async before=>{
+     const p=await api.listMerchantReservationNotifications(identity,store,before);
+     const next=p.more?p.items.at(-1)?.id:undefined;
+     if(p.more&&next===undefined)throw new Error('Invalid cursor');
+     return {items:p.items,next:next??null};
+    }),
+    hasUnreadNotification<number>(async before=>{
      const p=await api.inquiryNotifications(identity,store,before);
      const next=p.more?p.items.at(-1)?.id:undefined;
      if(p.more&&next===undefined)throw new Error('Invalid cursor');

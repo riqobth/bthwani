@@ -2,7 +2,8 @@ import type { ClientContext } from '../../client-context';
 import type { Session } from '../identity/contracts';
 import type {
   CancelReservationInput, CreateReservationBlockInput, CreateReservationInput, CreateReservationOfferInput,
-  MerchantReservationWorkspace, RemoveReservationBlockInput, ReservationTransitionInput, UpdateReservationOfferInput,
+  MerchantReservationWorkspace, RemoveReservationBlockInput, ReservationNotification, ReservationNotificationPage,
+  ReservationTransitionInput, UpdateReservationOfferInput,
 } from './contracts';
 import { ServiceError } from '../../service-error';
 import { isNonNilUuid, storeId, validCurrencyCode } from '../../validation/primitives';
@@ -57,6 +58,31 @@ function validBlockTimes(body: CreateReservationBlockInput): boolean {
     Number.isFinite(Date.parse(body.startsAtUtc)) && Number.isFinite(Date.parse(body.endsAtUtc)) &&
     Date.parse(body.endsAtUtc) > Date.parse(body.startsAtUtc) && reservationInputRules.capacity(body.quantity) &&
     isNonNilUuid(body.requestId) && reservationInputRules.revision(body.expectedAvailabilityRevision);
+}
+
+const notificationKinds = new Set(['requested', 'confirmed', 'declined', 'cancelled']);
+function parseReservationNotification(value: unknown): ReservationNotification {
+  if (!value || typeof value !== 'object') throw new ServiceError(503);
+  const item = value as Record<string, unknown>;
+  if (!storeId(item.id) || !storeId(item.reservationId) || !storeId(item.storeId) || !storeId(item.offerId) ||
+      typeof item.offerTitle !== 'string' || !item.offerTitle || typeof item.storeName !== 'string' || !item.storeName ||
+      typeof item.kind !== 'string' || !notificationKinds.has(item.kind) ||
+      typeof item.createdAt !== 'string' || !Number.isFinite(Date.parse(item.createdAt)) ||
+      typeof item.read !== 'boolean') throw new ServiceError(503);
+  return item as unknown as ReservationNotification;
+}
+function parseReservationNotificationPage(value: unknown, before?: number): ReservationNotificationPage {
+  if (!value || typeof value !== 'object') throw new ServiceError(503);
+  const page = value as Record<string, unknown>;
+  if (!Array.isArray(page.items) || page.items.length > 20 || typeof page.more !== 'boolean' || (page.more && page.items.length !== 20)) throw new ServiceError(503);
+  const items = page.items.map(parseReservationNotification);
+  for (let i = 0; i < items.length; i++) {
+    const current = items[i];
+    if (!current || (before !== undefined && current.id >= before)) throw new ServiceError(503);
+    const prev = items[i - 1];
+    if (i > 0 && (!prev || current.id >= prev.id)) throw new ServiceError(503);
+  }
+  return { items, more: page.more };
 }
 
 export function reservationOperations(context: ClientContext) {
@@ -147,6 +173,36 @@ export function reservationOperations(context: ClientContext) {
       const data = r.data as { pendingCount?: unknown } | undefined;
       if (!data || typeof data.pendingCount !== 'number' || !Number.isSafeInteger(data.pendingCount) || data.pendingCount < 0) throw new ServiceError(503);
       return { pendingCount: data.pendingCount };
+    }),
+    listCustomerReservationNotifications: (s: Session, before?: number): Promise<ReservationNotificationPage> => bounded(async signal => {
+      if (before !== undefined && !storeId(before)) throw new ServiceError(400);
+      const r = await api.GET('/me/reservation-notifications', { signal, cache: 'no-store', headers: headers(s), params: { query: before === undefined ? {} : { before } } });
+      if (!r.response.ok) throw new ServiceError(r.response.status);
+      return parseReservationNotificationPage(r.data, before);
+    }),
+    readCustomerReservationNotification: (s: Session, id: number): Promise<ReservationNotification> => bounded(async signal => {
+      if (!storeId(id)) throw new ServiceError(400);
+      const r = await api.POST('/me/reservation-notifications/{id}/read', { signal, headers: writeHeaders(s), params: { path: { id } } });
+      if (!r.response.ok) throw new ServiceError(r.response.status);
+      const item = parseReservationNotification(r.data);
+      if (item.id !== id || !item.read) throw new ServiceError(503);
+      return item;
+    }),
+    listMerchantReservationNotifications: (s: Session, store: number, before?: number): Promise<ReservationNotificationPage> => bounded(async signal => {
+      if (!storeId(store) || before !== undefined && !storeId(before)) throw new ServiceError(400);
+      const r = await api.GET('/merchant/stores/{storeId}/reservation-notifications', { signal, cache: 'no-store', headers: headers(s), params: { path: { storeId: store }, query: before === undefined ? {} : { before } } });
+      if (!r.response.ok) throw new ServiceError(r.response.status);
+      const page = parseReservationNotificationPage(r.data, before);
+      if (page.items.some(item => item.storeId !== store)) throw new ServiceError(503);
+      return page;
+    }),
+    readMerchantReservationNotification: (s: Session, store: number, id: number): Promise<ReservationNotification> => bounded(async signal => {
+      if (!storeId(store) || !storeId(id)) throw new ServiceError(400);
+      const r = await api.POST('/merchant/stores/{storeId}/reservation-notifications/{id}/read', { signal, headers: writeHeaders(s), params: { path: { storeId: store, id } } });
+      if (!r.response.ok) throw new ServiceError(r.response.status);
+      const item = parseReservationNotification(r.data);
+      if (item.id !== id || item.storeId !== store || !item.read) throw new ServiceError(503);
+      return item;
     }),
     createMerchantReservationOffer: (s: Session, store: number, body: CreateReservationOfferInput) => bounded(async signal => {
       if (!storeId(store) || !validOfferInput(body)) throw new ServiceError(400);

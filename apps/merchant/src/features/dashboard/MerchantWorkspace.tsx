@@ -10,6 +10,7 @@ import { EnrollmentPanel, performEnrollment, readAccount, type AccountState, typ
 import { PushDeviceRegistration, unlinkPushDevice } from '@bthwani/ui/push-devices';
 import { ForegroundAlertMonitor } from '@bthwani/ui/foreground-alerts';
 import { OrderNotifications, clearOrderConversationDrafts } from '@bthwani/ui/order-conversation';
+import { ReservationNotifications } from '@bthwani/ui/reservation-notifications';
 import {InquiryNotifications} from '@bthwani/ui/store-inquiry';
 import { LotExpiryNotifications } from '../inventory/LotExpiryNotifications';
 import { ReorderNotifications } from '@bthwani/ui/reorder-notifications';
@@ -491,6 +492,8 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
     <OrderNotifications client={client} session={session} storeId={selected.id} busy={busy}
      onOpen={id=>{close();setSection('orders');void orderOps.refreshOrders('all',[],false,id)}}
      onMessageOpen={id=>{close();setSection('orders');void orderOps.refreshOrders('all',[],false,id,true)}} />
+    {reservationEligible ? <ReservationNotifications client={client} session={session} storeId={selected.id} busy={busy}
+     onOpen={()=>{close();setSection('reservations')}} /> : null}
     <InquiryNotifications client={client} session={session} storeId={selected.id} busy={busy} onOpen={(storeId,id)=>{
      if(storeId!==selected.id)return;
      setInquiryRequest(previous=>({storeId,id,revision:(previous?.revision??0)+1}));close();setSection('inquiries');
@@ -539,7 +542,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
             {walletScope.view === 'wallet' ? <WalletChangePanel key={walletScope.scope} scope={walletScope.scope} walletOwner="merchant" client={client} session={session} /> : <MerchantPayoutPanel key={walletScope.scope} scope={walletScope.scope} client={client} session={session} />}
            </Stack> : selected&&access.get(selected.id)!=='owner' ? (
             <StaffWorkspace key={selected.id+':'+access.get(selected.id)} client={client} session={session}
-             store={selected} access={access.get(selected.id)} onRefresh={()=>void refresh()} busy={busy} reservationEligible={reservationEligible}/>
+             store={selected} access={access.get(selected.id)} onRefresh={()=>void refresh()} busy={busy} reservationEligible={reservationEligible} shoppingEnabled={shoppingEnabled}/>
            ) : selected ? (
             <MerchantWorkspaceSections
              client={client} session={session} selected={selected} section={section} reservationEligible={reservationEligible} shoppingEnabled={shoppingEnabled} pendingReservationCount={pendingReservationCount}

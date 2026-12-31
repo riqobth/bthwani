@@ -68,6 +68,7 @@
     "./preparation-estimate": "./src/expo/features/preparation-estimate/index.ts",
     "./store-inquiry": "./src/expo/features/store-inquiry/index.ts",
     "./reorder-notifications": "./src/expo/features/notifications/ReorderNotifications.tsx",
+    "./reservation-notifications": "./src/expo/features/notifications/ReservationNotifications.tsx",
     "./notification-unread": "./src/expo/features/notifications/unread-notifications.ts",
     "./notification-read": "./src/expo/features/notifications/useNotificationRead.ts",
     "./date-time": "./src/expo/date-time/provider.tsx",

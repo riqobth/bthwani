@@ -424,6 +424,23 @@ async function setOperatorReservationEligibility(operator, storeName, enabled) {
     assert.equal(reservation.totalMinor, offerPriceMinor);
 
     stage = "Merchant approval and Customer readback";
+    const merchantNotifsRes = await merchant.context.request.get(
+      `${merchant.origin}/merchant/stores/${store.id}/reservation-notifications`,
+    );
+    assert.equal(merchantNotifsRes.status(), 200);
+    const merchantNotifsText = await merchantNotifsRes.text();
+    assert.ok(!merchantNotifsText.includes(customerPhone), "Reservation notifications must not expose customer phone");
+    const merchantNotifs = JSON.parse(merchantNotifsText);
+    assert.ok(
+      merchantNotifs.items.some((item) => item.reservationId === reservation.id && item.kind === "requested"),
+      "Merchant must receive a requested reservation notification",
+    );
+    const attentionRes = await merchant.context.request.get(
+      `${merchant.origin}/merchant/stores/${store.id}/reservation-attention`,
+    );
+    assert.equal(attentionRes.status(), 200);
+    assert.ok((await attentionRes.json()).pendingCount >= 1, "Pending attention count must include the new request");
+
     await merchant.page
       .getByRole("button", { name: "تحديث الحجوزات", exact: true })
       .click();
@@ -447,6 +464,22 @@ async function setOperatorReservationEligibility(operator, storeName, enabled) {
     await merchantReservation.getByText("مؤكد", { exact: true }).waitFor({
       timeout: 30_000,
     });
+    const customerNotifsRes = await customer.context.request.get(
+      `${customer.origin}/me/reservation-notifications`,
+    );
+    assert.equal(customerNotifsRes.status(), 200);
+    const customerNotifsText = await customerNotifsRes.text();
+    assert.ok(!customerNotifsText.includes(customerPhone), "Customer reservation notifications must not expose phone");
+    const confirmedEvent = JSON.parse(customerNotifsText).items.find(
+      (item) => item.reservationId === reservation.id && item.kind === "confirmed",
+    );
+    assert.ok(confirmedEvent, "Customer must receive a confirmed reservation notification");
+    const markReadRes = await customer.context.request.post(
+      `${customer.origin}/me/reservation-notifications/${confirmedEvent.id}/read`,
+      { headers: { Origin: customer.origin, Referer: `${customer.origin}/` } },
+    );
+    assert.equal(markReadRes.status(), 200);
+    assert.equal((await markReadRes.json()).read, true);
     await merchantReservation.scrollIntoViewIfNeeded();
     await captureStep(merchant.page, "merchant-reservation-confirmed.png");
     await customer.page.reload();
@@ -484,6 +517,76 @@ async function setOperatorReservationEligibility(operator, storeName, enabled) {
     assert.equal(finalReservation.state, "cancelled");
     assert.equal(finalReservation.contactName, null);
     assert.equal(finalReservation.contactPhone, null);
+
+    stage = "Concurrent confirmation race on capacity-1 chalet";
+    const chaletOffersRes = await customer.context.request.get(
+      `${customer.origin}/reservations/offers?after=0`,
+    );
+    assert.equal(chaletOffersRes.status(), 200);
+    const chaletOffer = (await chaletOffersRes.json()).items.find(
+      (item) => item.storeId === bookingOnlyStore.id && item.capacity === 1,
+    );
+    assert.ok(chaletOffer, "Capacity-1 booking-only chalet offer missing");
+    const raceStart = adenDate(240);
+    const raceEnd = addDays(raceStart, 1);
+    const makeRaceReq = async () => {
+      const id = require("node:crypto").randomUUID();
+      const res = await customer.context.request.post(`${customer.origin}/me/reservations`, {
+        headers: { Origin: customer.origin, Referer: `${customer.origin}/` },
+        data: {
+          requestId: id,
+          offerId: chaletOffer.id,
+          expectedOfferRevision: chaletOffer.revision,
+          mode: chaletOffer.mode,
+          startDate: raceStart,
+          endDate: raceEnd,
+          startLocal: null,
+          quantity: 1,
+          contactName: customerName,
+          phone: customerPhone,
+          contactConsentVersion: "reservation-contact-v1",
+        },
+      });
+      assert.equal(res.status(), 201, "Race reservation request creation failed");
+      return await res.json();
+    };
+    const [raceA, raceB] = [await makeRaceReq(), await makeRaceReq()];
+    const confirmRace = (item) =>
+      merchant.context.request.post(
+        `${merchant.origin}/merchant/stores/${bookingOnlyStore.id}/reservations/${item.id}/decision`,
+        {
+          headers: { Origin: merchant.origin, Referer: `${merchant.origin}/` },
+          data: {
+            requestId: require("node:crypto").randomUUID(),
+            expectedRevision: item.revision,
+            action: "confirm",
+            reason: "",
+          },
+        },
+      );
+    const [resA, resB] = await Promise.all([confirmRace(raceA), confirmRace(raceB)]);
+    const raceStatuses = [resA.status(), resB.status()].sort((a, b) => a - b);
+    assert.deepEqual(
+      raceStatuses,
+      [200, 409],
+      `Concurrent confirms on capacity-1 offer must yield [200, 409], got ${JSON.stringify(raceStatuses)}`,
+    );
+    const winner = resA.status() === 200 ? await resA.json() : await resB.json();
+    const loser = resA.status() === 200 ? raceB : raceA;
+    await merchant.context.request.post(
+      `${merchant.origin}/merchant/stores/${bookingOnlyStore.id}/reservations/${winner.id}/decision`,
+      {
+        headers: { Origin: merchant.origin, Referer: `${merchant.origin}/` },
+        data: { requestId: require("node:crypto").randomUUID(), expectedRevision: winner.revision, action: "cancel", reason: "" },
+      },
+    );
+    await merchant.context.request.post(
+      `${merchant.origin}/merchant/stores/${bookingOnlyStore.id}/reservations/${loser.id}/decision`,
+      {
+        headers: { Origin: merchant.origin, Referer: `${merchant.origin}/` },
+        data: { requestId: require("node:crypto").randomUUID(), expectedRevision: loser.revision, action: "decline", reason: "تعارض في الموعد" },
+      },
+    );
 
     stage = "Operator reservation eligibility and Customer discovery";
     if (!operator)

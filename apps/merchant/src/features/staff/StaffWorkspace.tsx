@@ -15,6 +15,7 @@ export function StaffWorkspace({
   onRefresh,
   busy,
   reservationEligible = false,
+  shoppingEnabled = true,
 }: {
   client: ReturnType<typeof productClient>;
   session: Session;
@@ -23,14 +24,21 @@ export function StaffWorkspace({
   onRefresh: () => void;
   busy: boolean;
   reservationEligible?: boolean;
+  shoppingEnabled?: boolean;
 }) {
   const [section, setSection] = useState<"preparation" | "catalog" | "orders" | "reservations">(
     access === "manager"
-      ? "preparation"
+      ? !shoppingEnabled && reservationEligible
+        ? "reservations"
+        : "preparation"
       : access === "catalog"
         ? "catalog"
         : "orders",
   );
+  const activeSection =
+    !shoppingEnabled && reservationEligible && access === "manager"
+      ? "reservations"
+      : section;
   return (
     <Stack
       gap="lg"
@@ -49,42 +57,47 @@ export function StaffWorkspace({
       </Body>
       {access === "manager" ? (
         <Row gap="sm" flexWrap="wrap">
-          <Button
-            selected={section === "preparation"}
-            variant={section === "preparation" ? "tonal" : "secondary"}
-            onPress={() => setSection("preparation")}
-          >
-            تقدير التجهيز
-          </Button>
-          <Button
-            selected={section === "orders"}
-            variant={section === "orders" ? "tonal" : "secondary"}
-            onPress={() => setSection("orders")}
-          >
-            الطلبات
-          </Button>
-          <Button
-            selected={section === "catalog"}
-            variant={section === "catalog" ? "tonal" : "secondary"}
-            onPress={() => setSection("catalog")}
-          >
-            المنتجات
-          </Button>
+          {shoppingEnabled ? (
+            <>
+              <Button
+                selected={activeSection === "preparation"}
+                variant={activeSection === "preparation" ? "tonal" : "secondary"}
+                onPress={() => setSection("preparation")}
+              >
+                تقدير التجهيز
+              </Button>
+              <Button
+                selected={activeSection === "orders"}
+                variant={activeSection === "orders" ? "tonal" : "secondary"}
+                onPress={() => setSection("orders")}
+              >
+                الطلبات
+              </Button>
+              <Button
+                selected={activeSection === "catalog"}
+                variant={activeSection === "catalog" ? "tonal" : "secondary"}
+                onPress={() => setSection("catalog")}
+              >
+                المنتجات
+              </Button>
+            </>
+          ) : null}
           {reservationEligible ? <Button
-            selected={section === "reservations"}
-            variant={section === "reservations" ? "tonal" : "secondary"}
+            selected={activeSection === "reservations"}
+            variant={activeSection === "reservations" ? "tonal" : "secondary"}
             onPress={() => setSection("reservations")}
           >العروض والحجوزات</Button> : null}
         </Row>
       ) : null}
-      {section === "preparation" && access === "manager" ? (
+      {activeSection === "preparation" && access === "manager" && shoppingEnabled ? (
         <StorePreparationEstimatePanel
           client={client}
           session={session}
           storeId={store.id}
         />
       ) : null}
-      {section === "catalog" &&
+      {activeSection === "catalog" &&
+      shoppingEnabled &&
       (access === "manager" || access === "catalog") ? (
         <StaffCatalogWorkspace
           client={client}
@@ -93,7 +106,7 @@ export function StaffWorkspace({
           onDenied={onRefresh}
         />
       ) : null}
-      {section === "orders" && (access === "manager" || access === "orders") ? (
+      {activeSection === "orders" && shoppingEnabled && (access === "manager" || access === "orders") ? (
         <StaffOrdersWorkspace
           client={client}
           session={session}
@@ -101,7 +114,7 @@ export function StaffWorkspace({
           onDenied={onRefresh}
         />
       ) : null}
-      {section === "reservations" && access === "manager" && reservationEligible ? (
+      {activeSection === "reservations" && access === "manager" && reservationEligible ? (
         <MerchantReservationsPanel client={client} session={session} storeId={store.id} disabled={busy}/>
       ) : null}
       <Button variant="secondary" disabled={busy} onPress={onRefresh}>

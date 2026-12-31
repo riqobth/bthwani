@@ -230,6 +230,23 @@ func (q *Queries) ListOrderAttentionNotifications(ctx context.Context, arg ListO
 	return result, err
 }
 
+const listReservationEventNotifications = `-- name: ListReservationEventNotifications :one
+SELECT notifications.reservation_event_history($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
+`
+
+type ListReservationEventNotificationsParams struct {
+	Subject  pgtype.UUID
+	StoreID  pgtype.Int8
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) ListReservationEventNotifications(ctx context.Context, arg ListReservationEventNotificationsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listReservationEventNotifications, arg.Subject, arg.StoreID, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const lotExpiryAlerts = `-- name: LotExpiryAlerts :one
 SELECT notifications.owner_lot_expiry_alerts($1::uuid,$2::bigint,$3::uuid)::jsonb
 `
@@ -572,6 +589,23 @@ type ReadReorderAlertParams struct {
 
 func (q *Queries) ReadReorderAlert(ctx context.Context, arg ReadReorderAlertParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, readReorderAlert, arg.Subject, arg.StoreID, arg.AlertID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const readReservationEventNotification = `-- name: ReadReservationEventNotification :one
+SELECT notifications.read_reservation_event($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
+`
+
+type ReadReservationEventNotificationParams struct {
+	Subject pgtype.UUID
+	StoreID pgtype.Int8
+	Target  int64
+}
+
+func (q *Queries) ReadReservationEventNotification(ctx context.Context, arg ReadReservationEventNotificationParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readReservationEventNotification, arg.Subject, arg.StoreID, arg.Target)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
