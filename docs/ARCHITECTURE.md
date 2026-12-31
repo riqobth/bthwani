@@ -509,6 +509,31 @@ API consumers (technical clients, not necessarily Customer actors) use authorize
 
 Finance owns cash collection, applicable handover postings, allocation and beneficiary settlement. Fulfillment owns delivery custody and supplies authorized delivery evidence. Platform Captains retain cash and replenish their internal balance through a verified official wallet. Coordinate coverage and collection with Finance without requiring a physical handover to BTHWANI. For models that require a handover, a clearing posting does not create a wallet hold or prove a Merchant payable was posted. Validate the collector model, original collection, any required handover, captured terms and prior postings before atomically recording an allocation once. Reconcile unknown outcomes by original reference and preserve separate custody and settlement readbacks.
 
+### Store activity and booking eligibility
+
+Merchants owns Store publication and activity eligibility. Retain the same
+Merchant identity, Store ownership and scoped staff grants for product sales
+and bookings. Support booking-only publication without requiring a category
+whose destination is shopping. A Store using both activities retains its
+shopping category and booking-category assignment independently. Review
+publication and activity approval through the owning operations.
+
+The Merchant workspace reads eligibility and grants for the selected Store.
+Navigation is a convenience and never grants write access. Keep historical
+orders and reservations accessible to authorized actors after intake stops.
+Shared interface components may be reused where their behavior fits. Commerce
+owns Store Orders, Catalogue and Inventory own products and stock, and
+Reservations owns booking terms and lifecycle. Finance owns approved financial
+effects. Do not create an ordinary Store Order for a reservation.
+
+Reservations must validate dates and current eligibility at commitment and
+serialize capacity checks with confirmation. Capacity is currently per offer.
+Before allowing several offers to sell the same physical resource, define and
+enforce shared capacity for overlapping periods across those offers. Preserve
+command identities and durable outcomes on retry. Route booking attention to
+authorized Store users through the notification owner without exposing private
+contact details.
+
 ### Store publication, discovery, delivery and privacy
 
 Store ownership, publication and marketplace discovery eligibility belong to Merchants. Store links and discovery resolve the same Store and catalogue/Offer. Discovery opt-in controls inclusion in discovery. Keep publication, commercial agreement and delivery source independent. Capture the accepted agreement, seller, delivery source, price and fee bases on the order. Changes and withdrawal apply prospectively, preserving existing orders and settlements. A public URL never grants administration access. Merchants owns the separate external search-indexing preference. Public metadata and the initial Store HTML use the same eligible published Store data. The title uses the approved Store name. The description uses the published Arabic About page, normalized and bounded to the metadata limit, with a generated fallback when no About page is published. The Merchant search checklist reads this public projection, published page languages and published media. Its repair actions open the owning settings. Search indexes only eligible published content and distinguishes marketplace inclusion from external indexing.

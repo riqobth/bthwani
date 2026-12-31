@@ -99,11 +99,21 @@ these examples can be seeded as a hierarchy. Until then, keep the hierarchy
 as the intended scenario design and do not simulate it with concatenated names.
 
 Keep Store discovery, reservation discovery and Product categories distinct.
-Assign a Store to its relevant Store discovery category and assign its bookable
-offers to the appropriate reservation category through their owning operations.
-A Store may participate in both journeys when applicable. A product category
-describes the goods themselves. Delivery eligibility and service areas remain
-separate operational settings.
+Assign shopping categories to Stores selling products and booking categories
+to Stores offering reservations through their owning operations. A booking-only
+Store must not be assigned an unrelated shopping category. A Store may
+participate in both journeys when applicable. A product category describes the
+goods themselves. Delivery eligibility and service areas remain separate
+operational settings.
+
+Include a product-only Store, a booking-only Store and a Store with both
+activities when verifying activity-aware setup and navigation. Use lodging,
+photography and music examples to check that the shared workspace works across
+booking types. Exercise authorized staff access, new request visibility,
+confirmation and cancellation, retries, and access to history after intake
+stops. Check overlapping dates and capacity, including shared resources if
+multiple offers for one resource are supported. Preserve later Operator and
+Merchant edits on replay.
 
 Use fictional Store and offer names for individual examples. Do not create a
 new public category for each test, Store or offer. Keep specialized test

@@ -101,6 +101,35 @@ Use these canonical product terms consistently in requirements, UI copy/localiza
 
 Technical API client/consumer means software consuming a contract, not a Customer role. A direct link, marketplace discovery surface, logistics service, customer account section or Web/native target is not a separate application or actor. Rider and Customer Web are legacy application names, not new application names or role synonyms. Passenger transport and public Web pages are capabilities/surfaces of Customer. Evaluate its individual capabilities and assign each to the appropriate existing product domain and authorized surface. The Customer-facing functions belong inside Customer, on Web and mobile; Store management belongs in Merchant where applicable, and authorized platform administration belongs in Operator. Do not infer privileges or copy legacy routes/roles merely from names.
 
+### Shared Merchant experience for commerce and bookings
+
+Keep one Merchant account, application and Store management environment.
+Use the existing product vocabulary and shared section names. Store activity
+and explicit permissions determine which tools are available. Do not infer
+capabilities from a category name or create a separate role for each activity.
+
+An authorized Merchant should be able to set up a booking-only Store without
+selecting an unrelated shopping category. A Store that sells products and
+accepts bookings can use both activities under the same identity. Keep each
+activity's approval and readiness visible. Preserve access to existing orders
+and reservations when an activity is paused or its eligibility changes.
+
+Show Products and Inventory for enabled product sales and Offers and
+Reservations for approved bookings, subject to the user's Store grants.
+Keep Orders, Store Settings and Finance names consistent. Provide a clear
+way for the authorized Merchant to find new booking requests and act on them.
+Use shared controls where their behavior fits. Booking dates and capacity
+follow the reservation rules, including confirmation, cancellation and safe
+retry. Prevent overlapping confirmations from exceeding the capacity of the
+same bookable resource. If multiple offers share a resource, account for
+their shared capacity before enabling that arrangement.
+
+Verify a product-only Store, a booking-only Store and a Store with both
+activities. Include staff access, changes to eligibility, concurrent
+confirmations, past dates, retries and historical readback. Booking requests
+remain separate from Store Orders and create no payment or ledger entry
+under the current approved booking flow.
+
 ## Four active application targets
 
 | Application | Technology and platforms | Responsibility |
