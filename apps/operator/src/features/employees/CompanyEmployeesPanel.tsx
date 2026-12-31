@@ -22,7 +22,8 @@ import {
   Tag,
   Typography,
 } from "antd";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { companyEmployeeRequest, employeeCommand, type CompanyEmployeeFields } from "./employee-edit";
 
 const STATUS_META: Record<WorkforceEmploymentStatus, { label: string; color: string }> = {
   active: { label: "على رأس العمل", color: "success" },
@@ -68,6 +69,9 @@ export function CompanyEmployeesPanel({
   const [endOpen, setEndOpen] = useState(false);
   const [shiftOpen, setShiftOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editorError, setEditorError] = useState<string | null>(null);
+  const [editConflict, setEditConflict] = useState(false);
+  const attempt = useRef<ReturnType<typeof employeeCommand> | null>(null);
 
   const [form] = Form.useForm();
   const [endForm] = Form.useForm();
@@ -137,6 +141,9 @@ export function CompanyEmployeesPanel({
   );
 
   const openCreate = () => {
+    attempt.current = null;
+    setEditorError(null);
+    setEditConflict(false);
     setEditing(null);
     form.resetFields();
     form.setFieldsValue({
@@ -147,7 +154,11 @@ export function CompanyEmployeesPanel({
   };
 
   const openEdit = (emp: WorkforceEmployee) => {
+    attempt.current = null;
+    setEditorError(null);
+    setEditConflict(false);
     setEditing(emp);
+    form.resetFields();
     form.setFieldsValue({
       fullName: emp.fullName,
       jobTitle: emp.jobTitle,
@@ -164,40 +175,58 @@ export function CompanyEmployeesPanel({
   };
 
   const submitEmployee = async () => {
+    if (editConflict) return;
     try {
-      const values = await form.validateFields();
+      const values: CompanyEmployeeFields = await form.validateFields();
       setSaving(true);
       setError(null);
-      const documents = values.docTitle?.trim()
-        ? [
-            {
-              title: values.docTitle.trim(),
-              kind: values.docKind || "id_card",
-              refCode: values.docRef?.trim() || "",
-            },
-          ]
-        : editing?.documents ?? [];
-      const payload = {
-        commandId: newCommandId(),
-        expectedRevision: editing?.revision,
-        fullName: values.fullName.trim(),
-        jobTitle: values.jobTitle.trim(),
-        department: values.department?.trim() || "",
-        phone: values.phone?.trim() || "",
-        employmentStatus: values.employmentStatus || "active",
-        startDate: values.startDate.trim(),
-        notes: values.notes || "",
-        documents,
-      };
+      setEditorError(null);
+      attempt.current = employeeCommand(attempt.current, values, editing, newCommandId);
+      const payload = companyEmployeeRequest(values, editing, attempt.current.commandId);
       const saved = editing
         ? await client.updateCompanyEmployee(session, editing.id, payload)
         : await client.createCompanyEmployee(session, payload);
+      attempt.current = null;
       setEditorOpen(false);
       setSelected(saved);
+      setWageSummary(null);
+      await openDetail(saved.id);
       await load();
     } catch (err) {
       if (err && typeof err === "object" && "errorFields" in err) return;
-      handleFailure(err, "تعذر حفظ سجل الموظف.");
+      if (err instanceof ServiceError && err.status === 409 && editing) {
+        setEditConflict(true);
+        setEditorError("تغير السجل أو تعارض الطلب. حمّل النسخة الحديثة قبل التعديل مجددًا.");
+      } else if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+        setEditorError("انتهت الجلسة أو لم تعد لديك صلاحية تعديل السجل.");
+        handleFailure(err, "تعذر حفظ سجل الموظف.");
+      } else {
+        setEditorError("تعذر تأكيد الحفظ. أعد المحاولة بالبيانات نفسها للتحقق من النتيجة.");
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const reloadEmployee = async () => {
+    if (!editing) return;
+    setSaving(true);
+    try {
+      const latest = await client.getCompanyEmployee(session, editing.id);
+      if (latest.employmentStatus === "ended") {
+        setEditorOpen(false);
+        setSelected(latest);
+        setWageSummary(null);
+        setError("انتهت خدمة الموظف. عُرضت النسخة الحديثة.");
+        await load();
+      } else {
+        openEdit(latest);
+      }
+    } catch (err) {
+      setEditorError("تعذر تحميل النسخة الحديثة.");
+      if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+        handleFailure(err, "تعذر تحميل النسخة الحديثة.");
+      }
     } finally {
       setSaving(false);
     }
@@ -273,6 +302,7 @@ export function CompanyEmployeesPanel({
             />
             <Select
               allowClear
+              aria-label="تصفية الموظفين حسب الحالة"
               placeholder="الحالة"
               style={{ width: 150 }}
               value={statusFilter}
@@ -426,9 +456,22 @@ export function CompanyEmployeesPanel({
         onCancel={() => setEditorOpen(false)}
         onOk={() => void submitEmployee()}
         confirmLoading={saving}
+        okButtonProps={{ disabled: editConflict }}
         okText="حفظ"
         cancelText="إلغاء"
       >
+        {editorError ? (
+          <Alert
+            type="warning"
+            showIcon
+            message={editorError}
+            action={editConflict && editing ? (
+              <Button size="small" loading={saving} onClick={() => void reloadEmployee()}>
+                تحميل النسخة الحديثة وإلغاء المسودة
+              </Button>
+            ) : undefined}
+          />
+        ) : null}
         <Form form={form} layout="vertical">
           <Form.Item name="fullName" label="الاسم الكامل" rules={[{ required: true, message: "مطلوب" }]}>
             <Input maxLength={120} />
@@ -453,7 +496,7 @@ export function CompanyEmployeesPanel({
           <Form.Item name="startDate" label="تاريخ البدء (YYYY-MM-DD)" rules={[{ required: true, message: "مطلوب" }]}>
             <Input dir="ltr" placeholder="2026-01-15" />
           </Form.Item>
-          <Form.Item name="docTitle" label="مستند (اختياري): الاسم">
+          <Form.Item name="docTitle" label="المستند الأول (اختياري): الاسم">
             <Input maxLength={100} />
           </Form.Item>
           <Form.Item name="docKind" label="نوع المستند">
