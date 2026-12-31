@@ -66,6 +66,35 @@ Reset the owned profile to recreate these initial attachments.
 An existing profile retains its edits and campaign dates. An explicit development
 profile reset recreates the example.
 
+## Discovery and reservation category data
+
+Seed a small, representative taxonomy for the daily market. Use clear Arabic
+names that describe a type of business or booking, without test labels or the
+name of a particular Store. Example Store discovery categories include
+«مطاعم»، «مقاهي»، «مقاضي وبقالة»، «أجهزة إلكترونية» and «مخابز». Example
+reservation categories include «فنادق»، «شاليهات»، «شقق فندقية» and «منتجعات».
+These examples are synthetic starting data. Operators manage the active names,
+icons, order and visibility through the owning category operations.
+
+Keep Store discovery, reservation discovery and Product categories distinct.
+Assign a Store to its relevant Store discovery category and assign its bookable
+offers to the appropriate reservation category through their owning operations.
+A Store may participate in both journeys when applicable. A product category
+describes the goods themselves. Delivery eligibility and service areas remain
+separate operational settings.
+
+Use fictional Store and offer names for individual examples. Do not create a
+new public category for each test, Store or offer. Keep specialized test
+categories in isolated test profiles when a test needs them. Category
+assignment screens should make the destination clear and avoid presenting
+unrelated Stores as candidates for reservation assignment.
+
+When changing these scenarios, update initialization and replay verification
+alongside the seed. Check the Customer discovery destinations and the Operator
+assignment views with representative Stores and offers. Preserve subsequent
+Operator edits and Merchant assignments on replay. Existing profiles retain
+their data until an explicit scoped preparation or reset is requested.
+
 ## Development alongside product changes
 
 When a feature needs data to exercise its behavior, the implementer owns the
