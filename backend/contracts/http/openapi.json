@@ -96944,6 +96944,129 @@
           }
         }
       }
+    },
+    "/operator/system/observability": {
+      "get": {
+        "operationId": "GetOperatorSystemObservability",
+        "description": "Authorized, redacted in-process system aggregates. Windows use actual collection boundaries. P95 values are histogram upper bounds in milliseconds and may be unavailable.",
+        "parameters": [
+          {
+            "name": "minutes",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                1,
+                5,
+                15
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "System diagnostic aggregates",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorSystemReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid time window",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session required",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Platform technical read grant required",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Diagnostics unavailable",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -136459,6 +136582,126 @@
           },
           "linkedAmountMinor": {
             "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "OperatorSystemRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "route",
+          "method",
+          "status",
+          "outcome",
+          "job",
+          "count",
+          "p95Millis"
+        ],
+        "properties": {
+          "route": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "job": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "p95Millis": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          }
+        }
+      },
+      "OperatorSystemReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to",
+          "partial",
+          "stale",
+          "truncated",
+          "http",
+          "queries",
+          "pool",
+          "requests",
+          "errors",
+          "poolWaitMillis",
+          "poolWaitCount",
+          "poolCancelled"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "http": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorSystemRow"
+            }
+          },
+          "queries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorSystemRow"
+            }
+          },
+          "pool": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "errors": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "poolWaitMillis": {
+            "type": "number",
+            "nullable": true,
+            "format": "double"
+          },
+          "poolWaitCount": {
+            "type": "integer",
+            "nullable": true,
+            "format": "int64"
+          },
+          "poolCancelled": {
+            "type": "integer",
+            "nullable": true,
             "format": "int64"
           }
         }

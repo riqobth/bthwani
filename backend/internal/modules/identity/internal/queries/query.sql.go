@@ -33,6 +33,17 @@ func (q *Queries) ApplyMerchant(ctx context.Context, subject pgtype.UUID) (int64
 	return merchant_id, err
 }
 
+const authorizePlatformObservability = `-- name: AuthorizePlatformObservability :one
+SELECT identity.authorize_platform_observability($1::uuid)::boolean
+`
+
+func (q *Queries) AuthorizePlatformObservability(ctx context.Context, subject pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, authorizePlatformObservability, subject)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const getAccountProfile = `-- name: GetAccountProfile :one
 SELECT person_id, merchant_state, captain_state, is_operator
 FROM identity.account_profiles

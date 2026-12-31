@@ -523,6 +523,8 @@ def ensure_shared(selected_roles):
     if args.order_safety_demo:
         account_roles.update(("merchant", "customer"))
     subjects = provision_accounts(account_roles, state, keys["password"], register, execute_seed_sql)
+    if "operator" in account_roles:
+        execute_seed_sql(Path("infra/dev/demo/system-observability.sql").read_text())
     if args.loyalty_earning_demo or args.delivery_demo or args.shift_demo or args.tip_demo or args.fare_demo or args.custody_return_demo or args.reschedule_demo or args.cod_discrepancy_demo or args.delivery_tracking_demo or args.ride_tracking_demo or initialize_market:
         delivery_demo({role: subjects[role] for role in ("customer", "captain")})
     if args.shift_demo:

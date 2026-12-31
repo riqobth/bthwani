@@ -28,7 +28,7 @@ export const navigationGroups=[
  ]},
  {key:'platform',label:'إدارة المنصة',items:[
   ['discovery-categories','تصنيفات الصفحة الرئيسية','overview'],['geography','المدن ومناطق الخدمة','geography'],['policies','مركز السياسات','security'],['appearance','محرر المظهر','stores'],['developer','إدارة المطورين','security'],
-  ['feature-feasibility','دراسات الجدوى','analytics'],
+  ['system-observability','مراقبة النظام','analytics'],['feature-feasibility','دراسات الجدوى','analytics'],
  ]},
 ] satisfies {key:string;label:string;items:[string,string,string][]}[];
 

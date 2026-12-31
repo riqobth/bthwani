@@ -1,6 +1,8 @@
 import {publicDiscountOperations} from './domains/promotions/public-discount';
 export type {PublicDiscount,PublicDiscountQuote} from './domains/promotions/public-discount';
 import {staffInvitationOperations} from './domains/identity/staff-invitations';
+import {systemObservabilityOperations} from './domains/platform/system-observability';
+export type {SystemWindow,SystemReport,SystemRow} from './domains/platform/system-observability';
 export type {StaffRole,StaffInvitation,StaffPolicy,StaffWorkspace,StaffInviteInput,StaffRevokeInput,StaffClaimInput,StaffClaimPreview,StaffInviteResult,StaffPolicyInput} from './domains/identity/staff-invitations';
 import {lotExpiryOperations} from './domains/inventory/lot-expiry';
 export type {LotExpiryPreference,LotExpiryAlert,LotExpiryAlertPage} from './domains/inventory/lot-expiry';
@@ -299,6 +301,7 @@ export function productClient(
     ...smartCollectionOperations(context),
     ...storeReviewOperations(context),
     ...staffInvitationOperations(context),
+    ...systemObservabilityOperations(context),
     ...checkoutOperations(context),
     ...deliveryStudyOperations(context),
     ...variableOfferOperations(context),

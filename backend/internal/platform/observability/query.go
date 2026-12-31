@@ -12,6 +12,27 @@ import (
 )
 
 type queryStartKey struct{}
+type jobKey struct{}
+
+type Job string
+
+const (
+	OfferAlerts            Job = "offer_alerts"
+	StoreMarketing         Job = "store_marketing"
+	OrderAttention         Job = "order_attention"
+	ProviderReconciliation Job = "provider_reconciliation"
+	WebhookDelivery        Job = "webhook_delivery"
+)
+
+// WithJob adds a bounded attribution to database work performed by a runner.
+func WithJob(ctx context.Context, job Job) context.Context {
+	switch job {
+	case OfferAlerts, StoreMarketing, OrderAttention, ProviderReconciliation, WebhookDelivery:
+		return context.WithValue(ctx, jobKey{}, job)
+	default:
+		return ctx
+	}
+}
 
 // TraceQueryStart deliberately ignores SQL and arguments. Only duration and a
 // bounded outcome are recorded, including for background work.
@@ -36,6 +57,9 @@ func (h *Metrics) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, data pgx.Trace
 	case data.Err != nil:
 		outcome = "error"
 	}
-	h.queryDuration.Record(ctx, time.Since(start).Seconds(),
-		metric.WithAttributes(attribute.String("outcome", outcome)))
+	labels := []attribute.KeyValue{attribute.String("outcome", outcome)}
+	if job, ok := ctx.Value(jobKey{}).(Job); ok {
+		labels = append(labels, attribute.String("job", string(job)))
+	}
+	h.queryDuration.Record(ctx, time.Since(start).Seconds(), metric.WithAttributes(labels...))
 }

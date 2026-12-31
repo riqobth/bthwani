@@ -32,7 +32,7 @@ func New() (*Metrics, error) {
 	provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader), sdkmetric.WithView(
 		sdkmetric.NewView(sdkmetric.Instrument{Name: "http.server.request.duration"}, stream),
 		sdkmetric.NewView(sdkmetric.Instrument{Name: "db.query.duration"}, stream),
-	), sdkmetric.WithCardinalityLimit(2000))
+	), sdkmetric.WithCardinalityLimit(256))
 	meter := provider.Meter("bthwani.platform.http")
 	requests, err := meter.Int64Counter("http.server.requests")
 	if err != nil {

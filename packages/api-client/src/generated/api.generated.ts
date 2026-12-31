@@ -11663,6 +11663,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operator/system/observability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Authorized, redacted in-process system aggregates. Windows use actual collection boundaries. P95 values are histogram upper bounds in milliseconds and may be unavailable. */
+        get: operations["GetOperatorSystemObservability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -21818,6 +21835,42 @@ export interface components {
             receivedNote?: string;
             /** Format: int64 */
             linkedAmountMinor?: number;
+        };
+        OperatorSystemRow: {
+            route: string;
+            method: string;
+            /** Format: int64 */
+            status: number;
+            outcome: string;
+            job: string;
+            /** Format: int64 */
+            count: number;
+            /** Format: double */
+            p95Millis: number | null;
+        };
+        OperatorSystemReport: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            partial: boolean;
+            stale: boolean;
+            truncated: boolean;
+            http: components["schemas"]["OperatorSystemRow"][];
+            queries: components["schemas"]["OperatorSystemRow"][];
+            pool: {
+                [key: string]: number;
+            };
+            /** Format: int64 */
+            requests: number;
+            /** Format: int64 */
+            errors: number;
+            /** Format: double */
+            poolWaitMillis: number | null;
+            /** Format: int64 */
+            poolWaitCount: number | null;
+            /** Format: int64 */
+            poolCancelled: number | null;
         };
     };
     responses: never;
@@ -83971,6 +84024,69 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    GetOperatorSystemObservability: {
+        parameters: {
+            query: {
+                minutes: 1 | 5 | 15;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description System diagnostic aggregates */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSystemReport"];
+                };
+            };
+            /** @description Invalid time window */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Session required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Platform technical read grant required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Diagnostics unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
         };
     };

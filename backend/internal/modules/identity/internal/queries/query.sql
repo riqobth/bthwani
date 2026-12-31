@@ -5,6 +5,9 @@ SELECT EXISTS(
     WHERE l.provider_subject = $1 AND o.state = 'active'
 )::boolean AS active;
 
+-- name: AuthorizePlatformObservability :one
+SELECT identity.authorize_platform_observability(sqlc.arg(subject)::uuid)::boolean;
+
 -- name: ListOperatorMerchants :many
 SELECT id, person_id, state FROM operators.merchant_accounts ORDER BY id;
 

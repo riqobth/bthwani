@@ -1,0 +1,38 @@
+import type {ClientContext} from '../../client-context';
+import type {Session} from '../identity/contracts';
+import type {components} from '../../generated/api.generated';
+import {ServiceError} from '../../service-error';
+import {record,isTimestamp} from '../../validation/primitives';
+
+export type SystemWindow = 1 | 5 | 15;
+export type SystemReport = components['schemas']['OperatorSystemReport'];
+export type SystemRow = components['schemas']['OperatorSystemRow'];
+
+const count = (v:unknown):v is number => typeof v==='number' && Number.isSafeInteger(v) && v>=0;
+const nullableCount = (v:unknown) => v===null || count(v);
+const validRow = (v:unknown):v is SystemRow => record(v) &&
+ Object.keys(v).length===7 && typeof v.route==='string' && v.route.length<=300 &&
+ typeof v.method==='string' && typeof v.outcome==='string' && typeof v.job==='string' &&
+ count(v.status) && count(v.count) &&
+ (v.p95Millis===null || (typeof v.p95Millis==='number' && Number.isFinite(v.p95Millis) && v.p95Millis>=0));
+
+export function systemObservabilityOperations({api,headers,bounded}:ClientContext) {
+ return {
+  operatorSystemReport:(session:Session,minutes:SystemWindow)=>bounded(async signal=>{
+   if (![1,5,15].includes(minutes)) throw new ServiceError(400);
+   const r=await api.GET('/operator/system/observability',{signal,headers:headers(session),params:{query:{minutes}}});
+   if(!r.response.ok) throw new ServiceError(r.response.status);
+   const p=r.data as unknown;
+   if(!record(p) || !isTimestamp(p.from) || !isTimestamp(p.to) ||
+    typeof p.partial!=='boolean' || typeof p.stale!=='boolean' || typeof p.truncated!=='boolean' ||
+    !count(p.requests) || !count(p.errors) || p.errors>p.requests ||
+    !nullableCount(p.poolWaitCount) || !nullableCount(p.poolCancelled) ||
+    !(p.poolWaitMillis===null || (typeof p.poolWaitMillis==='number' && Number.isFinite(p.poolWaitMillis) && p.poolWaitMillis>=0)) ||
+    !Array.isArray(p.http) || p.http.length>100 || !p.http.every(validRow) ||
+    !Array.isArray(p.queries) || p.queries.length>100 || !p.queries.every(validRow) ||
+    !record(p.pool) || !Object.entries(p.pool).every(([k,v])=>['used','idle','constructing','limit'].includes(k)&&count(v)))
+    throw new ServiceError(503);
+   return p as SystemReport;
+  })
+ };
+}

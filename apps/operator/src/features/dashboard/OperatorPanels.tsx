@@ -27,6 +27,7 @@ const PromotionsPanel = lazy(() => import("../promotions/PromotionsPanel").then(
 const FleetPanel = lazy(() => import("../fleet/FleetPanel").then(module => ({ default: module.FleetPanel })));
 const LogisticsPanel = lazy(() => import("../logistics/LogisticsPanel").then(module => ({ default: module.LogisticsPanel })));
 const DeveloperAdminPanel = lazy(() => import("../developer/DeveloperAdminPanel").then(module => ({ default: module.DeveloperAdminPanel })));
+const SystemObservabilityPanel = lazy(() => import("../observability/SystemObservabilityPanel").then(module => ({default:module.SystemObservabilityPanel})));
 const FeatureFeasibilityPanel = lazy(() => import("../feasibility/FeatureFeasibilityPanel").then(module => ({ default: module.FeatureFeasibilityPanel })));
 const DeliverySubscriptionStudy = lazy(() => import("../promotions/delivery/DeliverySubscriptionStudy").then(module => ({ default: module.DeliverySubscriptionStudy })));
 const GlobalShoppingPanel = lazy(() => import("../shopping/GlobalShoppingPanel").then(module => ({ default: module.GlobalShoppingPanel })));
@@ -116,6 +117,7 @@ export const sectionDescriptions: Record<string,string> = {
   geography:"أدر المدن ومناطق الخدمة المستخدمة في العناوين والتوصيل.",
   policies:"راجع القواعد السارية ونطاقها وانتقل إلى القسم المسؤول عن إدارتها.",
   developer:"إدارة مفاتيح API المحددة ونقاط Webhook الموقّعة وسجل التسليم المحجوب.",
+ "system-observability":"راقب زمن استجابة API وضغط قاعدة البيانات والمهام الخلفية ضمن فترة محددة.",
   "global-shopping":"إدارة طلبات الشراء من المواقع العالمية بشكل منفصل عن «وصل لي».",
   classifieds:"مراجعة إعلانات السوق المفتوح الشخصية والبلاغات دون عرض أرقام التواصل.",
   "company-employees":"إدارة سجل موظفي شركة بثواني والمناوبات والمستندات بمعزل عن حسابات الدخول والصلاحيات.",
@@ -433,6 +435,12 @@ export function OperatorPanels({
                 onForbidden={onForbidden}
               />
             ),
+          },
+          {
+            key: "system-observability",
+            label: "مراقبة النظام",
+            children: <SystemObservabilityPanel active={activeKey==="system-observability"} client={client} session={session}
+              onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>,
           },
           {
             key: "feature-feasibility",

@@ -49,6 +49,18 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 	if db.Ping(startup) != nil {
 		return errors.New("database connection failed")
 	}
+	var history *observability.History
+	if diagnostics != nil {
+		if err := diagnostics.ObservePool(db); err != nil {
+			slog.Warn("database pool diagnostics unavailable")
+		}
+		historyCtx, stopHistory := context.WithCancel(stop)
+		history = observability.StartHistory(historyCtx, diagnostics)
+		defer func() {
+			stopHistory()
+			history.Wait()
+		}()
+	}
 
 	// Local identity and payment services never inherit an external proxy.
 	transport := http.DefaultTransport.(*http.Transport).Clone()
@@ -57,6 +69,7 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 	client := &http.Client{Transport: transport, Timeout: 2 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	a := newAPI(db, config.identity.String(), client)
+	a.Observability = observability.NewHandler(history, a.Identity.RequireSubject, a.Identity.AuthorizePlatformObservability)
 	if config.developerWebhookKey != nil {
 		a.Developer.ConfigureWebhookSigning(config.developerWebhookKey, true)
 	}
@@ -68,23 +81,23 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 	webhookDeliveryDone := make(chan struct{})
 	go func() {
 		defer close(providerReconciliationDone)
-		finance.RunDailyProviderReconciliation(alertsCtx, db)
+		finance.RunDailyProviderReconciliation(observability.WithJob(alertsCtx, observability.ProviderReconciliation), db)
 	}()
 	go func() {
 		defer close(orderAttentionDone)
-		runOrderAttentionReconciliation(alertsCtx, db)
+		runOrderAttentionReconciliation(observability.WithJob(alertsCtx, observability.OrderAttention), db)
 	}()
 	go func() {
 		defer close(alertsDone)
-		a.Notifications.RunOfferAlertReconciliation(alertsCtx)
+		a.Notifications.RunOfferAlertReconciliation(observability.WithJob(alertsCtx, observability.OfferAlerts))
 	}()
 	go func() {
 		defer close(marketingDone)
-		a.Notifications.RunStoreOfferMarketing(alertsCtx)
+		a.Notifications.RunStoreOfferMarketing(observability.WithJob(alertsCtx, observability.StoreMarketing))
 	}()
 	go func() {
 		defer close(webhookDeliveryDone)
-		a.Developer.RunDeliveryRunner(alertsCtx, 2*time.Second)
+		a.Developer.RunDeliveryRunner(observability.WithJob(alertsCtx, observability.WebhookDelivery), 2*time.Second)
 	}()
 	defer func() {
 		stopAlerts()
@@ -136,9 +149,6 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 	var productHandler http.Handler = mux
 	if diagnostics != nil {
 		productHandler = diagnostics.WrapHTTP(mux)
-		if err := diagnostics.ObservePool(db); err != nil {
-			slog.Warn("database pool diagnostics unavailable")
-		}
 	}
 	srv := &http.Server{
 		Handler:           newRequestHandler(productHandler, listener.Addr().String(), origins),
