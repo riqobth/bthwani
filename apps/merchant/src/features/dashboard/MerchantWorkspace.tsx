@@ -5,7 +5,7 @@ import { useDesignAppearance } from '@bthwani/ui/theme';
 import { productClient as merchantClient, ServiceError, type ActiveServiceArea, type CatalogItem, type Session, type Store } from '@bthwani/api-client';
 import { layout } from '@bthwani/design-system';
 import { Banner, Body, Button, Field, Loading, Row, SectionTitle, Stack, Title } from '@bthwani/ui/components';
-import { nativeDevelopmentSession } from '@bthwani/ui/dev-session';
+import { nativeDevelopmentCredentials,nativeDevelopmentSession,useNativeDevelopmentAutoLogin } from '@bthwani/ui/dev-session';
 import { EnrollmentPanel, performEnrollment, readAccount, type AccountState, type EnrollmentAction } from '@bthwani/ui/enrollment';
 import { PushDeviceRegistration, unlinkPushDevice } from '@bthwani/ui/push-devices';
 import { ForegroundAlertMonitor } from '@bthwani/ui/foreground-alerts';
@@ -124,6 +124,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
    throw e;
   }
  }, [isWeb]);
+ const automaticCredentials=useMemo(()=>nativeDevelopmentCredentials('merchant'),[]);
  const [password, setPassword] = useState('');
  const [session, setSession] = useState<Session | null>(initial);
  const [personalOpen, setPersonalOpen] = useState(false);
@@ -169,11 +170,12 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  const autoSelected = useRef<string | null>(null);
  const preferredStore = useRef<number | null>(null);
  const [query, setQuery] = useState('');
- const [busy, setBusy] = useState(isWeb);
+ const [busy, setBusy] = useState(isWeb||(!initial&&!retryLogout&&!!automaticCredentials));
  const [error, setError] = useState('');
  const [logoutPending, setLocalLogout] = useState(retryLogout);
  const [storeScopeFence] = useState(createStoreScopeFence);
  const selectionRead = useRef(0);
+ const automaticLoginAttempt=useRef(false);
  const mounted = useRef(true);
  useEffect(() => {
   mounted.current = true;
@@ -342,6 +344,11 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
   setWallets: finance.setWallets, listWorkspaces, setStores, setSelected, setQuery, setIdentifier, refresh, restoreWork, explain, retain, rememberEdit,
  });
 
+ const rememberAutomaticSession=useCallback((signedIn:Session)=>{remember(signedIn);setSession(signedIn)},[remember]);
+ const automaticLoginFailure=useCallback(()=>setError('تعذّر تسجيل الدخول بالحساب التجريبي. تحقّق من اتصال بيئة التطوير.'),[]);
+ useNativeDevelopmentAutoLogin('merchant',client,session,!isWeb&&!retryLogout&&!automaticLoginAttempt.current,
+  rememberAutomaticSession,setBusy,automaticLoginFailure);
+
  async function loadAccount(s: Session) {
   if (!client) return;
   const current = captureSelection();
@@ -463,6 +470,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  }
  async function logout() {
   if (!client || !session || busy) return;
+  automaticLoginAttempt.current=true;
   setBusy(true); setError(''); clearData(); setQuery(''); setLogoutPending(true); draftOps.setPending(null);
   setAccount(undefined); finance.clearWallets();
   clearOrderConversationDrafts(); storedSession.remember(null);
@@ -526,7 +534,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
         <Body accessibilityRole="alert">تعذر التحقق من الجلسة. لم يتم تأكيد انتهاء تسجيل الدخول.</Body>
         <Button disabled={busy} onPress={retryRestore}>إعادة التحقق من الجلسة</Button>
        </Stack> :
-       !session ? <MerchantSignIn identifier={identifier} password={password} setIdentifier={setIdentifier} setPassword={setPassword} busy={busy} onSignIn={signIn} /> :
+       !session ? busy&&automaticCredentials?<Body>جارٍ الدخول إلى حساب التطوير التجريبي...</Body>:<MerchantSignIn identifier={identifier} password={password} setIdentifier={setIdentifier} setPassword={setPassword} busy={busy} onSignIn={signIn} /> :
        <Stack gap="lg">
         {!logoutPending ? (<>
          {enrollment}

@@ -268,6 +268,12 @@ def release_failed_unit(name):
 
 
 def start(name, cwd, command, extra, wait_ready=True):
+    settings = state / (name + ".env")
+    environment = "".join(f"{key}={value}\n" for key, value in extra.items())
+    if active(name) and (not settings.exists() or settings.read_text() != environment):
+        # A transient unit does not reread its EnvironmentFile. Restart when
+        # local configuration changes so Metro receives the current dev role.
+        run("systemctl", "--user", "stop", unit(name))
     action = service_start_action(active(name), ready(*services[name]))
     if action == "restart":
         # An owned supervisor can remain active after its child failed to build.
@@ -284,8 +290,8 @@ def start(name, cwd, command, extra, wait_ready=True):
         except OSError:
             raise SystemExit(f"Port {port} became unavailable before starting {name}.") from None
         release_failed_unit(name)
-        settings = state / (name + ".env")
-        settings.write_text("".join(f"{k}={v}\n" for k, v in extra.items()))
+        settings.write_text(environment)
+        settings.chmod(0o600)
         run("systemd-run", "--user", "--collect", "--unit", unit(name),
             "--working-directory", cwd, "-p", "EnvironmentFile=" + str(settings),
             "-p", "TimeoutStopSec=10", *command)
@@ -786,14 +792,21 @@ def up(selected_roles):
                                    [ui_bin, "--host", "127.0.0.1", "--port", str(app_config["ui_port"]), "--strictPort"],
                                    {"PATH": common["PATH"]}, wait_ready=False)
             else:
+                credentials = (state / (role + ".txt")).read_text().splitlines()
+                if len(credentials) != 2 or not all(credentials):
+                    raise SystemExit(f"Invalid local synthetic {role} account file.")
+                app_environment = {"PATH": common["PATH"], "EXPO_NO_TELEMETRY": "1", "EXPO_OFFLINE": "1",
+                                   "EXPO_NO_DOTENV": "1",
+                                   "EXPO_PUBLIC_API_URL": api, "EXPO_PUBLIC_IDENTITY_URL": identity,
+                                   "EXPO_PUBLIC_CUSTOMER_ORIGIN": "http://" + apps["customer"]["host"],
+                                   "EXPO_PUBLIC_ACCOUNT_RECOVERY_URL": "http://" + app_config["host"] + "/recovery",
+                                   "EXPO_PUBLIC_BTHWANI_DEV_LOGIN_ROLE": role,
+                                   "EXPO_PUBLIC_BTHWANI_DEV_LOGIN_EMAIL": credentials[0],
+                                   "EXPO_PUBLIC_BTHWANI_DEV_LOGIN_PASSWORD": credentials[1]}
                 did_launch = start(role, app_dir,
                                    [ui_bin, "start", "--dev-client", "--localhost",
                                     "--port", str(app_config["ui_port"]), "--max-workers", "2"],
-                                   {"PATH": common["PATH"], "EXPO_NO_TELEMETRY": "1", "EXPO_OFFLINE": "1",
-                                    "EXPO_NO_DOTENV": "1",
-                                    "EXPO_PUBLIC_API_URL": api, "EXPO_PUBLIC_IDENTITY_URL": identity,
-                                    "EXPO_PUBLIC_CUSTOMER_ORIGIN": "http://" + apps["customer"]["host"],
-                                    "EXPO_PUBLIC_ACCOUNT_RECOVERY_URL": "http://" + app_config["host"] + "/recovery"},
+                                   app_environment,
                                    wait_ready=False)
             if did_launch:
                 launched_roles.append(role)

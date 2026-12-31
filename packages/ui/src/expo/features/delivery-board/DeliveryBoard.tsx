@@ -69,7 +69,7 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
    {client&&session&&!logoutPending?workspaceNotices?.(client,session):null}
    {client&&!logoutPending?renderWorkspace?.(client,session&&rows?client.context(session):undefined,busy,commit,rows,session?client.context(session):undefined,!session||!!(rows&&client.context(session)),session&&rows?session:undefined,retryRead):null}
    {!client?<Body>تحقّق من إعدادات الاتصال بالخدمة.</Body>:hasWorkspaceHeader&&!workspacePage&&!workspaceAccount?null:!session?
-    <Stack background="surface" padding="lg" radius="card" gap="md">
+    busy&&!email.trim()&&!password?<Body>جارٍ الدخول إلى حساب التطوير التجريبي...</Body>:<Stack background="surface" padding="lg" radius="card" gap="md">
      <Body emphasis="strong">الدخول إلى حسابك</Body>
      <Field label="البريد الإلكتروني" aria-label="البريد الإلكتروني" autoCapitalize="none"
       keyboardType="email-address" autoComplete="email" returnKeyType="next" value={email} onChangeText={setEmail} disabled={busy}/>
