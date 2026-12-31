@@ -86,7 +86,8 @@ export function DraftEditor({ client, profile, busy, change, save, contact, open
  </Card>;
 
  const category = categories?.find(c => c.id === profile.categoryId);
- return <Card gap="lg">
+ return <Stack width="100%" maxWidth={760} alignSelf="flex-start">
+ <Card gap="lg">
   <Stack gap="xs">
    <Row alignItems="center" justifyContent="space-between" flexWrap="wrap">
     <SectionTitle>إعداد المتجر</SectionTitle>
@@ -161,7 +162,7 @@ export function DraftEditor({ client, profile, busy, change, save, contact, open
       <Body color="muted">تظهر النقطة في صفحة المتجر والسوق بعد موافقة المشغّل. اترك الخيار مغلقًا لإبقائها خاصة.</Body>
      </Stack>
      <Switch accessibilityLabel="السماح بنشر نقطة الموقع للعامة" value={publishPin} disabled={busy}
-      trackColor={{true: theme.accent}} onValueChange={setPublishPin}/>
+      trackColor={{false: theme.controlBorder, true: theme.accent}} thumbColor={theme.surface} onValueChange={setPublishPin}/>
     </Row>
    </Stack> : null}
    {point === 'invalid' ? <Banner tone="warning">صحح إحداثيات الموقع قبل الإرسال.</Banner> : null}
@@ -188,5 +189,6 @@ export function DraftEditor({ client, profile, busy, change, save, contact, open
     onPress={() => {setStep('review'); setEditingReview(false);}}>العودة للمراجعة</Button> :
     previous ? <Button variant="secondary" disabled={busy} onPress={() => setStep(previous)}>السابق</Button> : null}
   </Row>
- </Card>;
+ </Card>
+ </Stack>;
 }
