@@ -142,4 +142,95 @@ BEGIN
 END;
 $$;
 
+
+-- =========================================================================
+-- Vertical Slice 2: Allocations, re-allocation, reversal guard & receipt links
+-- =========================================================================
+DO $$
+DECLARE
+    v_actor uuid := gen_random_uuid();
+    inv1_id bigint;
+    inv2_id bigint;
+    pay_id bigint;
+    alloc1 jsonb;
+    alloc1_id bigint;
+    alloc2 jsonb;
+    alloc_over jsonb;
+    rev_blocked jsonb;
+    rel jsonb;
+    link1 jsonb;
+    link_dup jsonb;
+BEGIN
+    inv1_id := (accounting.company_post_entry(v_actor, 'YER', gen_random_uuid(), jsonb_build_object(
+        'entryKind', 'supplier_bill', 'direction', 'credit', 'entryDate', '2027-02-01', 'amountMinor', 10000, 'currency', 'YER', 'description', 'Bill 1'
+    ))->>'id')::bigint;
+
+    inv2_id := (accounting.company_post_entry(v_actor, 'YER', gen_random_uuid(), jsonb_build_object(
+        'entryKind', 'supplier_bill', 'direction', 'credit', 'entryDate', '2027-02-02', 'amountMinor', 8000, 'currency', 'YER', 'description', 'Bill 2'
+    ))->>'id')::bigint;
+
+    pay_id := (accounting.company_post_entry(v_actor, 'YER', gen_random_uuid(), jsonb_build_object(
+        'entryKind', 'payment', 'direction', 'credit', 'entryDate', '2027-02-03', 'amountMinor', 12000, 'currency', 'YER', 'description', 'Combined payment'
+    ))->>'id')::bigint;
+
+    -- Partial allocation 1: 7000 of 12000 to Bill 1
+    alloc1 := accounting.company_allocate_entry(v_actor, 'YER', gen_random_uuid(), jsonb_build_object(
+        'invoiceEntryId', inv1_id, 'paymentEntryId', pay_id, 'amountMinor', 7000, 'note', 'partial 1'
+    ));
+    IF (alloc1->>'amountMinor')::bigint <> 7000 THEN
+        RAISE EXCEPTION 'Expected alloc1 amount 7000, got %', alloc1;
+    END IF;
+    alloc1_id := (alloc1->>'id')::bigint;
+
+    -- Over-allocation: 6000 more on payment (7000 + 6000 = 13000 > 12000) -> 409
+    alloc_over := accounting.company_allocate_entry(v_actor, 'YER', gen_random_uuid(), jsonb_build_object(
+        'invoiceEntryId', inv2_id, 'paymentEntryId', pay_id, 'amountMinor', 6000
+    ));
+    IF alloc_over <> '409'::jsonb THEN
+        RAISE EXCEPTION 'Expected 409 on over-allocation, got %', alloc_over;
+    END IF;
+
+    -- Reversing Bill 1 while active allocation exists -> 409
+    rev_blocked := accounting.company_reverse_entry(v_actor, 'YER', gen_random_uuid(), inv1_id, 'try reverse');
+    IF rev_blocked <> '409'::jsonb THEN
+        RAISE EXCEPTION 'Expected 409 reversing allocated invoice, got %', rev_blocked;
+    END IF;
+
+    -- Release allocation 1 (allows re-allocation without a second cash movement)
+    rel := accounting.company_release_allocation(v_actor, 'YER', gen_random_uuid(), alloc1_id, 'realloc');
+    IF rel->>'releasedAt' IS NULL THEN
+        RAISE EXCEPTION 'Expected releasedAt to be set, got %', rel;
+    END IF;
+
+    -- Re-allocate 8000 from same payment to Bill 2
+    alloc2 := accounting.company_allocate_entry(v_actor, 'YER', gen_random_uuid(), jsonb_build_object(
+        'invoiceEntryId', inv2_id, 'paymentEntryId', pay_id, 'amountMinor', 8000, 'note', 'reallocated'
+    ));
+    IF (alloc2->>'amountMinor')::bigint <> 8000 THEN
+        RAISE EXCEPTION 'Expected realloc 8000, got %', alloc2;
+    END IF;
+
+    -- Now Bill 1 has zero active allocations -> reversal succeeds!
+    IF accounting.company_reverse_entry(v_actor, 'YER', gen_random_uuid(), inv1_id, 'after release')->>'entryKind' <> 'reversal' THEN
+        RAISE EXCEPTION 'Expected Bill 1 reversal to succeed after release';
+    END IF;
+
+    -- Optional supplier bill <-> inventory receipt link (partial receipt ref)
+    link1 := accounting.company_link_receipt(v_actor, 'YER', gen_random_uuid(), inv2_id, jsonb_build_object(
+        'inventoryReceiptRef', 'GRN-VERIFY-001', 'receivedNote', 'partial batch', 'linkedAmountMinor', 4000
+    ));
+    IF link1->>'inventoryReceiptRef' <> 'GRN-VERIFY-001' THEN
+        RAISE EXCEPTION 'Expected receipt link GRN-VERIFY-001, got %', link1;
+    END IF;
+
+    -- Duplicate receipt link on same bill -> 409
+    link_dup := accounting.company_link_receipt(v_actor, 'YER', gen_random_uuid(), inv2_id, jsonb_build_object(
+        'inventoryReceiptRef', 'GRN-VERIFY-001'
+    ));
+    IF link_dup <> '409'::jsonb THEN
+        RAISE EXCEPTION 'Expected 409 on duplicate receipt link, got %', link_dup;
+    END IF;
+END;
+$$;
+
 ROLLBACK;

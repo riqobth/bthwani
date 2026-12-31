@@ -1,5 +1,6 @@
 import {
   ServiceError,
+  type AccountingAllocation,
   type AccountingBookSummary,
   type AccountingEntry,
   type AccountingEntryKind,
@@ -62,16 +63,21 @@ export function CompanyAccountingPanel({
   const [period, setPeriod] = useState(() => new Date().toISOString().slice(0, 7));
   const [summary, setSummary] = useState<AccountingBookSummary | null>(null);
   const [entries, setEntries] = useState<AccountingEntry[]>([]);
+  const [allocations, setAllocations] = useState<AccountingAllocation[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [entryOpen, setEntryOpen] = useState(false);
   const [partyOpen, setPartyOpen] = useState(false);
   const [cashboxOpen, setCashboxOpen] = useState(false);
+  const [allocOpen, setAllocOpen] = useState(false);
+  const [receiptTarget, setReceiptTarget] = useState<AccountingEntry | null>(null);
   const [saving, setSaving] = useState(false);
 
   const [entryForm] = Form.useForm();
   const [partyForm] = Form.useForm();
   const [cashboxForm] = Form.useForm();
+  const [allocForm] = Form.useForm();
+  const [receiptForm] = Form.useForm();
 
   const handleFailure = useCallback(
     (err: unknown, fallback: string) => {
@@ -98,12 +104,14 @@ export function CompanyAccountingPanel({
     setLoading(true);
     setError(null);
     try {
-      const [sum, page] = await Promise.all([
+      const [sum, page, alloc] = await Promise.all([
         client.getCompanyAccountingSummary(session, { currency, period }),
         client.listCompanyAccountingEntries(session, { currency, period }),
+        client.listCompanyAccountingAllocations(session, { currency }),
       ]);
       setSummary(sum);
       setEntries(page.items);
+      setAllocations(alloc.items);
     } catch (err) {
       handleFailure(err, "تعذر تحميل بيانات المالية الداخلية للشركة.");
     } finally {
@@ -200,7 +208,67 @@ export function CompanyAccountingPanel({
       });
       await load();
     } catch (err) {
-      handleFailure(err, "تعذر عكس القيد.");
+      handleFailure(err, "تعذر عكس القيد — تأكد من عدم وجود تخصيصات نشطة.");
+    }
+  };
+
+  const submitAllocation = async () => {
+    try {
+      const v = await allocForm.validateFields();
+      setSaving(true);
+      await client.allocateCompanyAccountingEntry(session, {
+        commandId: crypto.randomUUID(),
+        currency,
+        invoiceEntryId: Number(v.invoiceEntryId),
+        paymentEntryId: Number(v.paymentEntryId),
+        amountMinor: Number(v.amountMinor),
+        note: v.note || "",
+      });
+      setAllocOpen(false);
+      allocForm.resetFields();
+      await load();
+    } catch (err) {
+      if (err && typeof err === "object" && "errorFields" in err) return;
+      handleFailure(err, "تعذر تخصيص الدفعة.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const releaseAllocation = async (id: number) => {
+    setError(null);
+    try {
+      await client.releaseCompanyAccountingAllocation(session, id, {
+        commandId: crypto.randomUUID(),
+        currency,
+        reason: "إعادة تخصيص",
+      });
+      await load();
+    } catch (err) {
+      handleFailure(err, "تعذر فك التخصيص.");
+    }
+  };
+
+  const submitReceiptLink = async () => {
+    if (!receiptTarget) return;
+    try {
+      const v = await receiptForm.validateFields();
+      setSaving(true);
+      await client.linkCompanyAccountingReceipt(session, receiptTarget.id, {
+        commandId: crypto.randomUUID(),
+        currency,
+        inventoryReceiptRef: v.inventoryReceiptRef.trim(),
+        receivedNote: v.receivedNote || "",
+        linkedAmountMinor: v.linkedAmountMinor ? Number(v.linkedAmountMinor) : undefined,
+      });
+      setReceiptTarget(null);
+      receiptForm.resetFields();
+      await load();
+    } catch (err) {
+      if (err && typeof err === "object" && "errorFields" in err) return;
+      handleFailure(err, "تعذر ربط استلام المخزون.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -249,6 +317,7 @@ export function CompanyAccountingPanel({
             </Button>
             <Button onClick={() => setCashboxOpen(true)}>إضافة صندوق</Button>
             <Button onClick={() => setPartyOpen(true)}>إضافة طرف</Button>
+            <Button onClick={() => setAllocOpen(true)}>تخصيص دفعة</Button>
             <Button
               type="primary"
               onClick={() => {
@@ -309,27 +378,134 @@ export function CompanyAccountingPanel({
             { title: "الوصف", dataIndex: "description", render: (v: string) => v || "—" },
             {
               title: "الحالة",
-              render: (_, r) =>
-                r.reversedByEntryId ? (
-                  <Tag color="warning">معكوس #{r.reversedByEntryId}</Tag>
-                ) : r.entryKind === "reversal" ? (
-                  <Tag color="purple">عكس #{r.reversesEntryId}</Tag>
-                ) : (
-                  <Tag color="success">مرحل</Tag>
-                ),
+              render: (_, r) => (
+                <Space size={4} wrap>
+                  {r.reversedByEntryId ? (
+                    <Tag color="warning">معكوس #{r.reversedByEntryId}</Tag>
+                  ) : r.entryKind === "reversal" ? (
+                    <Tag color="purple">عكس #{r.reversesEntryId}</Tag>
+                  ) : (
+                    <Tag color="success">مرحل</Tag>
+                  )}
+                  {r.allocatedMinor > 0 ? (
+                    <Tag color="blue">مخصص {formatMoney(r.allocatedMinor, r.currency)}</Tag>
+                  ) : null}
+                  {r.receiptLinkCount > 0 ? (
+                    <Tag color="cyan">استلام ({r.receiptLinkCount})</Tag>
+                  ) : null}
+                </Space>
+              ),
             },
             {
               title: "إجراء",
-              render: (_, r) =>
-                r.entryKind !== "reversal" && !r.reversedByEntryId ? (
-                  <Button size="small" danger onClick={() => void reverseEntry(r)}>
-                    عكس القيد
-                  </Button>
-                ) : null,
+              render: (_, r) => (
+                <Space size={4} wrap>
+                  {r.entryKind === "supplier_bill" && !r.reversedByEntryId ? (
+                    <Button
+                      size="small"
+                      onClick={() => {
+                        receiptForm.resetFields();
+                        setReceiptTarget(r);
+                      }}
+                    >
+                      ربط استلام
+                    </Button>
+                  ) : null}
+                  {r.entryKind !== "reversal" && !r.reversedByEntryId ? (
+                    <Button size="small" danger onClick={() => void reverseEntry(r)}>
+                      عكس القيد
+                    </Button>
+                  ) : null}
+                </Space>
+              ),
             },
           ]}
         />
       </Card>
+
+      <Card title={`التخصيصات النشطة (${allocations.filter((a) => !a.releasedAt).length})`}>
+        <Table<AccountingAllocation>
+          rowKey="id"
+          dataSource={allocations.filter((a) => !a.releasedAt)}
+          pagination={false}
+          locale={{ emptyText: <Empty description="لا توجد تخصيصات نشطة" /> }}
+          columns={[
+            { title: "الفاتورة", dataIndex: "invoiceEntryId", render: (v: number) => `#${v}` },
+            { title: "الدفعة / السلفة", dataIndex: "paymentEntryId", render: (v: number) => `#${v}` },
+            { title: "المبلغ", render: (_, a) => formatMoney(a.amountMinor, a.currency) },
+            { title: "ملاحظة", dataIndex: "note", render: (v: string) => v || "—" },
+            {
+              title: "إجراء",
+              render: (_, a) => (
+                <Button size="small" onClick={() => void releaseAllocation(a.id)}>
+                  فك التخصيص
+                </Button>
+              ),
+            },
+          ]}
+        />
+      </Card>
+
+      <Modal
+        title="تخصيص دفعة على فاتورة (دون حركة نقد ثانية)"
+        open={allocOpen}
+        onCancel={() => setAllocOpen(false)}
+        onOk={() => void submitAllocation()}
+        confirmLoading={saving}
+        okText="تخصيص"
+        cancelText="إلغاء"
+      >
+        <Form form={allocForm} layout="vertical">
+          <Form.Item name="invoiceEntryId" label="الفاتورة / استحقاق الأجر" rules={[{ required: true }]}>
+            <Select
+              options={entries
+                .filter((e) => !e.reversedByEntryId && (e.entryKind === "sale_invoice" || e.entryKind === "supplier_bill" || e.entryKind === "wage_accrual"))
+                .map((e) => ({
+                  value: e.id,
+                  label: `#${e.id} ${ENTRY_LABELS[e.entryKind]} — ${formatMoney(e.amountMinor - e.allocatedMinor, e.currency)} متاح`,
+                }))}
+            />
+          </Form.Item>
+          <Form.Item name="paymentEntryId" label="الدفعة / القبض / السلفة" rules={[{ required: true }]}>
+            <Select
+              options={entries
+                .filter((e) => !e.reversedByEntryId && (e.entryKind === "receipt" || e.entryKind === "payment" || e.entryKind === "advance" || e.entryKind === "wage_payment"))
+                .map((e) => ({
+                  value: e.id,
+                  label: `#${e.id} ${ENTRY_LABELS[e.entryKind]} — ${formatMoney(e.amountMinor - e.allocatedMinor, e.currency)} متاح`,
+                }))}
+            />
+          </Form.Item>
+          <Form.Item name="amountMinor" label={`المبلغ المخصص (${currency})`} rules={[{ required: true }]}>
+            <InputNumber min={1} style={{ width: "100%" }} />
+          </Form.Item>
+          <Form.Item name="note" label="ملاحظة">
+            <Input maxLength={300} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title={receiptTarget ? `ربط استلام مخزون بفاتورة #${receiptTarget.id}` : "ربط استلام مخزون"}
+        open={Boolean(receiptTarget)}
+        onCancel={() => setReceiptTarget(null)}
+        onOk={() => void submitReceiptLink()}
+        confirmLoading={saving}
+        okText="ربط"
+        cancelText="إلغاء"
+      >
+        <Form form={receiptForm} layout="vertical">
+          <Form.Item name="inventoryReceiptRef" label="مرجع استلام المخزون" rules={[{ required: true }]}>
+            <Input dir="ltr" placeholder="GRN-2026-001" maxLength={120} />
+          </Form.Item>
+          <Form.Item name="linkedAmountMinor" label={`المبلغ المرتبط (اختياري — ${currency})`}>
+            <InputNumber min={1} style={{ width: "100%" }} />
+          </Form.Item>
+          <Form.Item name="receivedNote" label="ملاحظة الاستلام">
+            <Input.TextArea rows={2} maxLength={300} />
+          </Form.Item>
+        </Form>
+      </Modal>
 
       <Modal
         title="تسجيل قيد جديد (غير قابل للتعديل بعد الترحيل)"

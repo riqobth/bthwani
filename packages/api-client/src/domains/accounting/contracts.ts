@@ -23,3 +23,17 @@ export type AccountingEmployeeWageCurrency =
   components["schemas"]["AccountingEmployeeWageCurrency"];
 export type AccountingEmployeeWageSummary =
   components["schemas"]["AccountingEmployeeWageSummary"];
+export type AccountingAllocation =
+  components["schemas"]["AccountingAllocation"];
+export type AccountingAllocationList =
+  components["schemas"]["AccountingAllocationList"];
+export type AccountingAllocateRequest =
+  components["schemas"]["AccountingAllocateRequest"];
+export type AccountingReleaseAllocationRequest =
+  components["schemas"]["AccountingReleaseAllocationRequest"];
+export type AccountingReceiptLink =
+  components["schemas"]["AccountingReceiptLink"];
+export type AccountingReceiptLinkList =
+  components["schemas"]["AccountingReceiptLinkList"];
+export type AccountingLinkReceiptRequest =
+  components["schemas"]["AccountingLinkReceiptRequest"];

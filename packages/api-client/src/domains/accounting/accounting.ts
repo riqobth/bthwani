@@ -2,6 +2,9 @@ import type { ClientContext } from "../../client-context";
 import { ServiceError } from "../../service-error";
 import type { Session } from "../identity/contracts";
 import type {
+  AccountingAllocateRequest,
+  AccountingAllocation,
+  AccountingAllocationList,
   AccountingBookSummary,
   AccountingCashbox,
   AccountingCreateCashboxRequest,
@@ -9,8 +12,12 @@ import type {
   AccountingEmployeeWageSummary,
   AccountingEntry,
   AccountingEntryPage,
+  AccountingLinkReceiptRequest,
   AccountingParty,
   AccountingPostEntryRequest,
+  AccountingReceiptLink,
+  AccountingReceiptLinkList,
+  AccountingReleaseAllocationRequest,
   AccountingReverseEntryRequest,
 } from "./contracts";
 
@@ -141,6 +148,88 @@ export function accountingOperations(context: ClientContext) {
         const r = await api.GET("/operator/company/accounting/employees/{id}/wages", { signal, cache: "no-store", headers: headers(session), params: { path: { id: employeeId }, query } });
         if (!r.response.ok) fail(r.response.status);
         if (!r.data || !Array.isArray(r.data.byCurrency)) fail(503);
+        return r.data;
+      }),
+
+    // --- Allocations & receipt links (Merchant private) ---
+    listMyAccountingAllocations: (session: Session, query: { currency?: string; entryId?: number } = {}): Promise<AccountingAllocationList> =>
+      bounded(async (signal) => {
+        const r = await api.GET("/me/accounting/allocations", { signal, cache: "no-store", headers: headers(session), params: { query } });
+        if (!r.response.ok) fail(r.response.status);
+        if (!r.data || !Array.isArray(r.data.items)) fail(503);
+        return r.data;
+      }),
+
+    allocateMyAccountingEntry: (session: Session, body: AccountingAllocateRequest): Promise<AccountingAllocation> =>
+      bounded(async (signal) => {
+        const r = await api.POST("/me/accounting/allocations", { signal, headers: writeHeaders(session), body });
+        if (!r.response.ok) fail(r.response.status);
+        if (!r.data) fail(503);
+        return r.data;
+      }),
+
+    releaseMyAccountingAllocation: (session: Session, id: number, body: AccountingReleaseAllocationRequest): Promise<AccountingAllocation> =>
+      bounded(async (signal) => {
+        const r = await api.POST("/me/accounting/allocations/{id}/release", { signal, headers: writeHeaders(session), params: { path: { id } }, body });
+        if (!r.response.ok) fail(r.response.status);
+        if (!r.data) fail(503);
+        return r.data;
+      }),
+
+    listMyAccountingReceiptLinks: (session: Session, id: number, query: { currency?: string } = {}): Promise<AccountingReceiptLinkList> =>
+      bounded(async (signal) => {
+        const r = await api.GET("/me/accounting/entries/{id}/receipt-links", { signal, cache: "no-store", headers: headers(session), params: { path: { id }, query } });
+        if (!r.response.ok) fail(r.response.status);
+        if (!r.data || !Array.isArray(r.data.items)) fail(503);
+        return r.data;
+      }),
+
+    linkMyAccountingReceipt: (session: Session, id: number, body: AccountingLinkReceiptRequest): Promise<AccountingReceiptLink> =>
+      bounded(async (signal) => {
+        const r = await api.POST("/me/accounting/entries/{id}/receipt-links", { signal, headers: writeHeaders(session), params: { path: { id } }, body });
+        if (!r.response.ok) fail(r.response.status);
+        if (!r.data) fail(503);
+        return r.data;
+      }),
+
+    // --- Allocations & receipt links (Company internal) ---
+    listCompanyAccountingAllocations: (session: Session, query: { currency?: string; entryId?: number } = {}): Promise<AccountingAllocationList> =>
+      bounded(async (signal) => {
+        const r = await api.GET("/operator/company/accounting/allocations", { signal, cache: "no-store", headers: headers(session), params: { query } });
+        if (!r.response.ok) fail(r.response.status);
+        if (!r.data || !Array.isArray(r.data.items)) fail(503);
+        return r.data;
+      }),
+
+    allocateCompanyAccountingEntry: (session: Session, body: AccountingAllocateRequest): Promise<AccountingAllocation> =>
+      bounded(async (signal) => {
+        const r = await api.POST("/operator/company/accounting/allocations", { signal, headers: writeHeaders(session), body });
+        if (!r.response.ok) fail(r.response.status);
+        if (!r.data) fail(503);
+        return r.data;
+      }),
+
+    releaseCompanyAccountingAllocation: (session: Session, id: number, body: AccountingReleaseAllocationRequest): Promise<AccountingAllocation> =>
+      bounded(async (signal) => {
+        const r = await api.POST("/operator/company/accounting/allocations/{id}/release", { signal, headers: writeHeaders(session), params: { path: { id } }, body });
+        if (!r.response.ok) fail(r.response.status);
+        if (!r.data) fail(503);
+        return r.data;
+      }),
+
+    listCompanyAccountingReceiptLinks: (session: Session, id: number, query: { currency?: string } = {}): Promise<AccountingReceiptLinkList> =>
+      bounded(async (signal) => {
+        const r = await api.GET("/operator/company/accounting/entries/{id}/receipt-links", { signal, cache: "no-store", headers: headers(session), params: { path: { id }, query } });
+        if (!r.response.ok) fail(r.response.status);
+        if (!r.data || !Array.isArray(r.data.items)) fail(503);
+        return r.data;
+      }),
+
+    linkCompanyAccountingReceipt: (session: Session, id: number, body: AccountingLinkReceiptRequest): Promise<AccountingReceiptLink> =>
+      bounded(async (signal) => {
+        const r = await api.POST("/operator/company/accounting/entries/{id}/receipt-links", { signal, headers: writeHeaders(session), params: { path: { id } }, body });
+        if (!r.response.ok) fail(r.response.status);
+        if (!r.data) fail(503);
         return r.data;
       }),
   };

@@ -11,6 +11,34 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const companyAllocateEntry = `-- name: CompanyAllocateEntry :one
+SELECT accounting.company_allocate_entry(
+    $1::uuid,
+    $2::text,
+    $3::uuid,
+    $4::jsonb
+)
+`
+
+type CompanyAllocateEntryParams struct {
+	Actor        pgtype.UUID
+	CurrencyCode string
+	CommandID    pgtype.UUID
+	Body         []byte
+}
+
+func (q *Queries) CompanyAllocateEntry(ctx context.Context, arg CompanyAllocateEntryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, companyAllocateEntry,
+		arg.Actor,
+		arg.CurrencyCode,
+		arg.CommandID,
+		arg.Body,
+	)
+	var company_allocate_entry []byte
+	err := row.Scan(&company_allocate_entry)
+	return company_allocate_entry, err
+}
+
 const companyBookSummary = `-- name: CompanyBookSummary :one
 SELECT accounting.company_book_summary(
     $1::text,
@@ -135,6 +163,75 @@ func (q *Queries) CompanyEntriesPage(ctx context.Context, arg CompanyEntriesPage
 	return company_entries_page, err
 }
 
+const companyLinkReceipt = `-- name: CompanyLinkReceipt :one
+SELECT accounting.company_link_receipt(
+    $1::uuid,
+    $2::text,
+    $3::uuid,
+    $4::bigint,
+    $5::jsonb
+)
+`
+
+type CompanyLinkReceiptParams struct {
+	Actor        pgtype.UUID
+	CurrencyCode string
+	CommandID    pgtype.UUID
+	TargetEntry  int64
+	Body         []byte
+}
+
+func (q *Queries) CompanyLinkReceipt(ctx context.Context, arg CompanyLinkReceiptParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, companyLinkReceipt,
+		arg.Actor,
+		arg.CurrencyCode,
+		arg.CommandID,
+		arg.TargetEntry,
+		arg.Body,
+	)
+	var company_link_receipt []byte
+	err := row.Scan(&company_link_receipt)
+	return company_link_receipt, err
+}
+
+const companyListAllocations = `-- name: CompanyListAllocations :one
+SELECT accounting.company_list_allocations(
+    $1::text,
+    $2::bigint
+)
+`
+
+type CompanyListAllocationsParams struct {
+	CurrencyCode string
+	FilterEntry  pgtype.Int8
+}
+
+func (q *Queries) CompanyListAllocations(ctx context.Context, arg CompanyListAllocationsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, companyListAllocations, arg.CurrencyCode, arg.FilterEntry)
+	var company_list_allocations []byte
+	err := row.Scan(&company_list_allocations)
+	return company_list_allocations, err
+}
+
+const companyListReceiptLinks = `-- name: CompanyListReceiptLinks :one
+SELECT accounting.company_list_receipt_links(
+    $1::text,
+    $2::bigint
+)
+`
+
+type CompanyListReceiptLinksParams struct {
+	CurrencyCode string
+	TargetEntry  int64
+}
+
+func (q *Queries) CompanyListReceiptLinks(ctx context.Context, arg CompanyListReceiptLinksParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, companyListReceiptLinks, arg.CurrencyCode, arg.TargetEntry)
+	var company_list_receipt_links []byte
+	err := row.Scan(&company_list_receipt_links)
+	return company_list_receipt_links, err
+}
+
 const companyPostEntry = `-- name: CompanyPostEntry :one
 SELECT accounting.company_post_entry(
     $1::uuid,
@@ -161,6 +258,37 @@ func (q *Queries) CompanyPostEntry(ctx context.Context, arg CompanyPostEntryPara
 	var company_post_entry []byte
 	err := row.Scan(&company_post_entry)
 	return company_post_entry, err
+}
+
+const companyReleaseAllocation = `-- name: CompanyReleaseAllocation :one
+SELECT accounting.company_release_allocation(
+    $1::uuid,
+    $2::text,
+    $3::uuid,
+    $4::bigint,
+    $5::text
+)
+`
+
+type CompanyReleaseAllocationParams struct {
+	Actor        pgtype.UUID
+	CurrencyCode string
+	CommandID    pgtype.UUID
+	TargetAlloc  int64
+	ReasonText   string
+}
+
+func (q *Queries) CompanyReleaseAllocation(ctx context.Context, arg CompanyReleaseAllocationParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, companyReleaseAllocation,
+		arg.Actor,
+		arg.CurrencyCode,
+		arg.CommandID,
+		arg.TargetAlloc,
+		arg.ReasonText,
+	)
+	var company_release_allocation []byte
+	err := row.Scan(&company_release_allocation)
+	return company_release_allocation, err
 }
 
 const companyReverseEntry = `-- name: CompanyReverseEntry :one
@@ -192,6 +320,34 @@ func (q *Queries) CompanyReverseEntry(ctx context.Context, arg CompanyReverseEnt
 	var company_reverse_entry []byte
 	err := row.Scan(&company_reverse_entry)
 	return company_reverse_entry, err
+}
+
+const merchantAllocateEntry = `-- name: MerchantAllocateEntry :one
+SELECT accounting.merchant_allocate_entry(
+    $1::uuid,
+    $2::text,
+    $3::uuid,
+    $4::jsonb
+)
+`
+
+type MerchantAllocateEntryParams struct {
+	Subject      pgtype.UUID
+	CurrencyCode string
+	CommandID    pgtype.UUID
+	Body         []byte
+}
+
+func (q *Queries) MerchantAllocateEntry(ctx context.Context, arg MerchantAllocateEntryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, merchantAllocateEntry,
+		arg.Subject,
+		arg.CurrencyCode,
+		arg.CommandID,
+		arg.Body,
+	)
+	var merchant_allocate_entry []byte
+	err := row.Scan(&merchant_allocate_entry)
+	return merchant_allocate_entry, err
 }
 
 const merchantBookSummary = `-- name: MerchantBookSummary :one
@@ -302,6 +458,79 @@ func (q *Queries) MerchantEntriesPage(ctx context.Context, arg MerchantEntriesPa
 	return merchant_entries_page, err
 }
 
+const merchantLinkReceipt = `-- name: MerchantLinkReceipt :one
+SELECT accounting.merchant_link_receipt(
+    $1::uuid,
+    $2::text,
+    $3::uuid,
+    $4::bigint,
+    $5::jsonb
+)
+`
+
+type MerchantLinkReceiptParams struct {
+	Subject      pgtype.UUID
+	CurrencyCode string
+	CommandID    pgtype.UUID
+	TargetEntry  int64
+	Body         []byte
+}
+
+func (q *Queries) MerchantLinkReceipt(ctx context.Context, arg MerchantLinkReceiptParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, merchantLinkReceipt,
+		arg.Subject,
+		arg.CurrencyCode,
+		arg.CommandID,
+		arg.TargetEntry,
+		arg.Body,
+	)
+	var merchant_link_receipt []byte
+	err := row.Scan(&merchant_link_receipt)
+	return merchant_link_receipt, err
+}
+
+const merchantListAllocations = `-- name: MerchantListAllocations :one
+SELECT accounting.merchant_list_allocations(
+    $1::uuid,
+    $2::text,
+    $3::bigint
+)
+`
+
+type MerchantListAllocationsParams struct {
+	Subject      pgtype.UUID
+	CurrencyCode string
+	FilterEntry  pgtype.Int8
+}
+
+func (q *Queries) MerchantListAllocations(ctx context.Context, arg MerchantListAllocationsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, merchantListAllocations, arg.Subject, arg.CurrencyCode, arg.FilterEntry)
+	var merchant_list_allocations []byte
+	err := row.Scan(&merchant_list_allocations)
+	return merchant_list_allocations, err
+}
+
+const merchantListReceiptLinks = `-- name: MerchantListReceiptLinks :one
+SELECT accounting.merchant_list_receipt_links(
+    $1::uuid,
+    $2::text,
+    $3::bigint
+)
+`
+
+type MerchantListReceiptLinksParams struct {
+	Subject      pgtype.UUID
+	CurrencyCode string
+	TargetEntry  int64
+}
+
+func (q *Queries) MerchantListReceiptLinks(ctx context.Context, arg MerchantListReceiptLinksParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, merchantListReceiptLinks, arg.Subject, arg.CurrencyCode, arg.TargetEntry)
+	var merchant_list_receipt_links []byte
+	err := row.Scan(&merchant_list_receipt_links)
+	return merchant_list_receipt_links, err
+}
+
 const merchantPostEntry = `-- name: MerchantPostEntry :one
 SELECT accounting.merchant_post_entry(
     $1::uuid,
@@ -328,6 +557,37 @@ func (q *Queries) MerchantPostEntry(ctx context.Context, arg MerchantPostEntryPa
 	var merchant_post_entry []byte
 	err := row.Scan(&merchant_post_entry)
 	return merchant_post_entry, err
+}
+
+const merchantReleaseAllocation = `-- name: MerchantReleaseAllocation :one
+SELECT accounting.merchant_release_allocation(
+    $1::uuid,
+    $2::text,
+    $3::uuid,
+    $4::bigint,
+    $5::text
+)
+`
+
+type MerchantReleaseAllocationParams struct {
+	Subject      pgtype.UUID
+	CurrencyCode string
+	CommandID    pgtype.UUID
+	TargetAlloc  int64
+	ReasonText   string
+}
+
+func (q *Queries) MerchantReleaseAllocation(ctx context.Context, arg MerchantReleaseAllocationParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, merchantReleaseAllocation,
+		arg.Subject,
+		arg.CurrencyCode,
+		arg.CommandID,
+		arg.TargetAlloc,
+		arg.ReasonText,
+	)
+	var merchant_release_allocation []byte
+	err := row.Scan(&merchant_release_allocation)
+	return merchant_release_allocation, err
 }
 
 const merchantReverseEntry = `-- name: MerchantReverseEntry :one

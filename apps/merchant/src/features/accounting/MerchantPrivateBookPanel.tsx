@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   ServiceError,
   formatMoney,
+  type AccountingAllocation,
   type AccountingBookSummary,
   type AccountingEntry,
   type AccountingEntryKind,
@@ -35,6 +36,47 @@ const ENTRY_LABELS: Record<AccountingEntryKind, string> = {
   reversal: "قيد عكسي",
 };
 
+interface PendingDraft {
+  ownerKey: string;
+  commandId: string;
+  entryKind: Exclude<AccountingEntryKind, "reversal">;
+  amountMinor: string;
+  entryDate: string;
+  description: string;
+}
+
+const DRAFT_STORAGE_KEY = "bthwani.accounting.pending_draft.v1";
+
+function readOwnerKey(session: Session): string {
+  const s = session as unknown as { subject?: string; userId?: string; id?: string; token?: string };
+  return s.subject || s.userId || s.id || (s.token ? s.token.slice(0, 12) : "anon");
+}
+
+function loadScopedDraft(ownerKey: string): PendingDraft | null {
+  try {
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(DRAFT_STORAGE_KEY) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PendingDraft;
+    if (!parsed || parsed.ownerKey !== ownerKey) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function saveScopedDraft(draft: PendingDraft | null): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    if (!draft) {
+      localStorage.removeItem(DRAFT_STORAGE_KEY);
+    } else {
+      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+    }
+  } catch {
+    // Ignore storage quota or private-mode failures.
+  }
+}
+
 export function MerchantPrivateBookPanel({
   client,
   session,
@@ -44,10 +86,12 @@ export function MerchantPrivateBookPanel({
   session: Session;
   active?: boolean;
 }) {
+  const ownerKey = readOwnerKey(session);
   const [currency] = useState("YER");
   const [period] = useState(() => new Date().toISOString().slice(0, 7));
   const [summary, setSummary] = useState<AccountingBookSummary | null>(null);
   const [entries, setEntries] = useState<AccountingEntry[]>([]);
+  const [allocations, setAllocations] = useState<AccountingAllocation[]>([]);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,17 +101,39 @@ export function MerchantPrivateBookPanel({
   const [amountMinor, setAmountMinor] = useState("");
   const [entryDate, setEntryDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [description, setDescription] = useState("");
+  const [pendingDraft, setPendingDraft] = useState<PendingDraft | null>(() => loadScopedDraft(ownerKey));
+
+  // Single-document share preview (never exposes other entries or books)
+  const [previewEntry, setPreviewEntry] = useState<AccountingEntry | null>(null);
+
+  // Quick allocation form
+  const [allocInvoiceId, setAllocInvoiceId] = useState("");
+  const [allocPaymentId, setAllocPaymentId] = useState("");
+  const [allocAmount, setAllocAmount] = useState("");
+
+  useEffect(() => {
+    const scoped = loadScopedDraft(ownerKey);
+    setPendingDraft(scoped);
+    if (scoped) {
+      setEntryKind(scoped.entryKind);
+      setAmountMinor(scoped.amountMinor);
+      setEntryDate(scoped.entryDate);
+      setDescription(scoped.description);
+    }
+  }, [ownerKey]);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [sum, page] = await Promise.all([
+      const [sum, page, alloc] = await Promise.all([
         client.getMyAccountingSummary(session, { currency, period }),
         client.listMyAccountingEntries(session, { currency, period }),
+        client.listMyAccountingAllocations(session, { currency }),
       ]);
       setSummary(sum);
       setEntries(page.items);
+      setAllocations(alloc.items);
     } catch {
       setError("تعذر تحميل دفترك الخاص.");
     } finally {
@@ -79,27 +145,44 @@ export function MerchantPrivateBookPanel({
     if (active) void load();
   }, [active, load]);
 
-  const submitEntry = async () => {
-    const amount = Number(amountMinor.trim());
+  const submitEntry = async (retryDraft?: PendingDraft) => {
+    const amtText = retryDraft ? retryDraft.amountMinor : amountMinor.trim();
+    const amount = Number(amtText);
     if (!Number.isInteger(amount) || amount <= 0) {
       setError("أدخل مبلغًا صحيحًا أكبر من صفر.");
       return;
     }
+    const kind = retryDraft ? retryDraft.entryKind : entryKind;
+    const dateVal = (retryDraft ? retryDraft.entryDate : entryDate).trim();
+    const descVal = (retryDraft ? retryDraft.description : description).trim();
+    const commandId = retryDraft ? retryDraft.commandId : crypto.randomUUID();
+    const draft: PendingDraft = {
+      ownerKey,
+      commandId,
+      entryKind: kind,
+      amountMinor: String(amount),
+      entryDate: dateVal,
+      description: descVal,
+    };
+    saveScopedDraft(draft);
+    setPendingDraft(draft);
     setBusy(true);
     setError(null);
     setMessage(null);
     try {
       const direction =
-        entryKind === "sale_invoice" || entryKind === "receipt" ? "debit" : "credit";
+        kind === "sale_invoice" || kind === "receipt" ? "debit" : "credit";
       await client.postMyAccountingEntry(session, {
-        commandId: crypto.randomUUID(),
-        entryKind,
+        commandId,
+        entryKind: kind,
         direction,
-        entryDate: entryDate.trim(),
+        entryDate: dateVal,
         amountMinor: amount,
         currency,
-        description: description.trim(),
+        description: descVal,
       });
+      saveScopedDraft(null);
+      setPendingDraft(null);
       setAmountMinor("");
       setDescription("");
       setMessage("تم حفظ القيد في دفترك الخاص.");
@@ -108,7 +191,7 @@ export function MerchantPrivateBookPanel({
       if (err instanceof ServiceError && err.status === 409) {
         setError("تم تنفيذ هذا الطلب مسبقًا بتفاصيل مختلفة.");
       } else {
-        setError("تعذر تسجيل القيد.");
+        setError("تعذر تأكيد الحفظ — المسودة محفوظة محليًا لإعادة المحاولة بنفس معرّف الأمر.");
       }
     } finally {
       setBusy(false);
@@ -126,14 +209,85 @@ export function MerchantPrivateBookPanel({
       });
       setMessage("تم إنشاء قيد عكسي مرتبط.");
       await load();
-    } catch {
-      setError("تعذر عكس القيد.");
+    } catch (err) {
+      if (err instanceof ServiceError && err.status === 409) {
+        setError("لا يمكن عكس قيد عليه تخصيصات نشطة — فك التخصيص أولًا.");
+      } else {
+        setError("تعذر عكس القيد.");
+      }
     } finally {
       setBusy(false);
     }
   };
 
+  const submitAllocation = async () => {
+    const invId = Number(allocInvoiceId.trim());
+    const payId = Number(allocPaymentId.trim());
+    const amt = Number(allocAmount.trim());
+    if (!Number.isInteger(invId) || invId < 1 || !Number.isInteger(payId) || payId < 1 || !Number.isInteger(amt) || amt <= 0) {
+      setError("أدخل معرّف الفاتورة والدفعة والمبلغ بشكل صحيح.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await client.allocateMyAccountingEntry(session, {
+        commandId: crypto.randomUUID(),
+        currency,
+        invoiceEntryId: invId,
+        paymentEntryId: payId,
+        amountMinor: amt,
+      });
+      setAllocInvoiceId("");
+      setAllocPaymentId("");
+      setAllocAmount("");
+      setMessage("تم تخصيص الدفعة دون إنشاء حركة نقد ثانية.");
+      await load();
+    } catch (err) {
+      if (err instanceof ServiceError && err.status === 409) {
+        setError("تجاوز المبلغ المتاح أو أحد القيدين معكوس.");
+      } else {
+        setError("تعذر تخصيص الدفعة.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const releaseAllocation = async (id: number) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await client.releaseMyAccountingAllocation(session, id, {
+        commandId: crypto.randomUUID(),
+        currency,
+        reason: "إعادة تخصيص في دفتري",
+      });
+      setMessage("تم فك التخصيص وإتاحة المبلغ لإعادة التخصيص.");
+      await load();
+    } catch {
+      setError("تعذر فك التخصيص.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sharePreviewText = (e: AccountingEntry) =>
+    `سند بثواني — ${ENTRY_LABELS[e.entryKind]} #${e.id}\nالتاريخ: ${e.entryDate}\nالمبلغ: ${formatMoney(e.amountMinor, e.currency)}${e.description ? `\nالوصف: ${e.description}` : ""}`;
+
+  const copyPreview = async (e: AccountingEntry) => {
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(sharePreviewText(e));
+        setMessage("تم نسخ نص المستند المحدد فقط.");
+      }
+    } catch {
+      setError("تعذر نسخ النص تلقائيًا.");
+    }
+  };
+
   const totals = summary?.totalsByCurrency[0];
+  const activeAllocations = allocations.filter((a) => !a.releasedAt);
 
   return (
     <Stack gap="md" testID="merchant-private-book-panel">
@@ -144,6 +298,26 @@ export function MerchantPrivateBookPanel({
       {summary && summary.missingOpeningBalances > 0 ? (
         <Banner tone="warning">
           يوجد {summary.missingOpeningBalances} صندوق بدون رصيد افتتاحي مؤكد.
+        </Banner>
+      ) : null}
+      {pendingDraft ? (
+        <Banner tone="warning">
+          توجد مسودة معلّقة محفوظة لحسابك ({ENTRY_LABELS[pendingDraft.entryKind]} — {pendingDraft.amountMinor} {currency}).
+          {" "}
+          <Button variant="secondary" disabled={busy} onPress={() => void submitEntry(pendingDraft)}>
+            إعادة إرسال نفس الأمر
+          </Button>
+          {" "}
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onPress={() => {
+              saveScopedDraft(null);
+              setPendingDraft(null);
+            }}
+          >
+            إلغاء المسودة
+          </Button>
         </Banner>
       ) : null}
       {error ? <Banner tone="danger" role="alert">{error}</Banner> : null}
@@ -174,7 +348,7 @@ export function MerchantPrivateBookPanel({
         <Stack gap="sm">
           <Title>تسجيل حركة سريعة</Title>
           <Row gap="sm" flexWrap="wrap">
-            {(["sale_invoice", "receipt", "expense", "payment", "transfer"] as const).map((k) => (
+            {(["sale_invoice", "supplier_bill", "receipt", "expense", "payment", "advance", "transfer"] as const).map((k) => (
               <Button
                 key={k}
                 variant={entryKind === k ? "tonal" : "secondary"}
@@ -196,6 +370,55 @@ export function MerchantPrivateBookPanel({
 
       <Card>
         <Stack gap="sm">
+          <Title>تخصيص دفعة على فاتورة (دون حركة نقد ثانية)</Title>
+          <Row gap="sm" flexWrap="wrap">
+            <Field label="رقم الفاتورة" value={allocInvoiceId} onChangeText={setAllocInvoiceId} />
+            <Field label="رقم الدفعة / السلفة" value={allocPaymentId} onChangeText={setAllocPaymentId} />
+            <Field label={`المبلغ (${currency})`} value={allocAmount} onChangeText={setAllocAmount} />
+          </Row>
+          <Button variant="secondary" disabled={busy} onPress={() => void submitAllocation()}>
+            تخصيص
+          </Button>
+          {activeAllocations.length > 0 ? (
+            <Stack gap="xs">
+              {activeAllocations.map((a) => (
+                <Row key={a.id} justifyContent="space-between" alignItems="center">
+                  <Body>
+                    فاتورة #{a.invoiceEntryId} ← دفعة #{a.paymentEntryId} ({formatMoney(a.amountMinor, a.currency)})
+                  </Body>
+                  <Button variant="secondary" disabled={busy} onPress={() => void releaseAllocation(a.id)}>
+                    فك التخصيص
+                  </Button>
+                </Row>
+              ))}
+            </Stack>
+          ) : null}
+        </Stack>
+      </Card>
+
+      {previewEntry ? (
+        <Card testID="merchant-share-preview">
+          <Stack gap="xs">
+            <Row justifyContent="space-between" alignItems="center">
+              <Title>معاينة مشاركة المستند #{previewEntry.id}</Title>
+              <Button variant="secondary" onPress={() => setPreviewEntry(null)}>
+                إغلاق
+              </Button>
+            </Row>
+            <Body>
+              {ENTRY_LABELS[previewEntry.entryKind]} — {formatMoney(previewEntry.amountMinor, previewEntry.currency)} •{" "}
+              {previewEntry.entryDate} {previewEntry.description ? `• ${previewEntry.description}` : ""}
+            </Body>
+            <Body color="muted">لا تتضمن هذه المعاينة أي قيود أخرى أو معلومات من دفتر آخر.</Body>
+            <Button variant="secondary" onPress={() => void copyPreview(previewEntry)}>
+              نسخ نص المستند
+            </Button>
+          </Stack>
+        </Card>
+      ) : null}
+
+      <Card>
+        <Stack gap="sm">
           <Title>القيود ({entries.length})</Title>
           {entries.length === 0 ? (
             <Body color="muted">دفترك فارغ حاليًا.</Body>
@@ -205,13 +428,18 @@ export function MerchantPrivateBookPanel({
                 <Row justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="sm">
                   <Stack gap="xs">
                     <Title>
-                      {ENTRY_LABELS[e.entryKind]} — {formatMoney(e.amountMinor, e.currency)}
+                      #{e.id} {ENTRY_LABELS[e.entryKind]} — {formatMoney(e.amountMinor, e.currency)}
                     </Title>
                     <Body color="muted">
                       {e.entryDate} {e.description ? `• ${e.description}` : ""}
+                      {e.allocatedMinor > 0 ? ` • مخصص: ${formatMoney(e.allocatedMinor, e.currency)}` : ""}
+                      {e.receiptLinkCount > 0 ? ` • استلامات مرتبطة: ${e.receiptLinkCount}` : ""}
                     </Body>
                   </Stack>
-                  <Row gap="sm" alignItems="center">
+                  <Row gap="sm" alignItems="center" flexWrap="wrap">
+                    <Button variant="secondary" onPress={() => setPreviewEntry(e)}>
+                      معاينة مشاركة
+                    </Button>
                     {e.reversedByEntryId ? (
                       <Badge tone="neutral">معكوس #{e.reversedByEntryId}</Badge>
                     ) : e.entryKind === "reversal" ? (

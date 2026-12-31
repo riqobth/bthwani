@@ -439,3 +439,271 @@ func (a Accounting) GetCompanyEmployeeWageSummary(w http.ResponseWriter, r *http
 	})
 	writeResult(w, raw, err, http.StatusOK)
 }
+
+func optBigint(v *int64) pgtype.Int8 {
+	if v == nil || *v < 1 {
+		return pgtype.Int8{}
+	}
+	return pgtype.Int8{Int64: *v, Valid: true}
+}
+
+func allocateMap(req httpapi.AccountingAllocateRequest) map[string]any {
+	m := map[string]any{
+		"invoiceEntryId": req.InvoiceEntryId,
+		"paymentEntryId": req.PaymentEntryId,
+		"amountMinor":    req.AmountMinor,
+	}
+	if req.Note != nil {
+		m["note"] = *req.Note
+	}
+	return m
+}
+
+func receiptLinkMap(req httpapi.AccountingLinkReceiptRequest) map[string]any {
+	m := map[string]any{
+		"inventoryReceiptRef": strings.TrimSpace(req.InventoryReceiptRef),
+	}
+	if req.ReceivedNote != nil {
+		m["receivedNote"] = *req.ReceivedNote
+	}
+	if req.LinkedAmountMinor != nil {
+		m["linkedAmountMinor"] = *req.LinkedAmountMinor
+	}
+	return m
+}
+
+// --- Merchant allocations & receipt links ---
+
+func (a Accounting) ListMyAccountingAllocations(w http.ResponseWriter, r *http.Request, params httpapi.ListMyAccountingAllocationsParams) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	raw, err := a.queries.MerchantListAllocations(r.Context(), queries.MerchantListAllocationsParams{
+		Subject:      toPGUUID(subject),
+		CurrencyCode: currencyOrDefault(params.Currency),
+		FilterEntry:  optBigint(params.EntryId),
+	})
+	writeResult(w, raw, err, http.StatusOK)
+}
+
+func (a Accounting) AllocateMyAccountingEntry(w http.ResponseWriter, r *http.Request) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	var req httpapi.AccountingAllocateRequest
+	if !decodeBody(w, r, 4096, &req) {
+		return
+	}
+	if req.CommandId == uuid.Nil {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	body, ok := marshalPayload(w, allocateMap(req))
+	if !ok {
+		return
+	}
+	raw, err := a.queries.MerchantAllocateEntry(r.Context(), queries.MerchantAllocateEntryParams{
+		Subject:      toPGUUID(subject),
+		CurrencyCode: currencyOrDefault(req.Currency),
+		CommandID:    toPGUUID(req.CommandId),
+		Body:         body,
+	})
+	writeResult(w, raw, err, http.StatusCreated)
+}
+
+func (a Accounting) ReleaseMyAccountingAllocation(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	var req httpapi.AccountingReleaseAllocationRequest
+	if !decodeBody(w, r, 4096, &req) {
+		return
+	}
+	if req.CommandId == uuid.Nil {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	reason := ""
+	if req.Reason != nil {
+		reason = strings.TrimSpace(*req.Reason)
+	}
+	raw, err := a.queries.MerchantReleaseAllocation(r.Context(), queries.MerchantReleaseAllocationParams{
+		Subject:      toPGUUID(subject),
+		CurrencyCode: currencyOrDefault(req.Currency),
+		CommandID:    toPGUUID(req.CommandId),
+		TargetAlloc:  id,
+		ReasonText:   reason,
+	})
+	writeResult(w, raw, err, http.StatusOK)
+}
+
+func (a Accounting) ListMyAccountingReceiptLinks(w http.ResponseWriter, r *http.Request, id int64, params httpapi.ListMyAccountingReceiptLinksParams) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.MerchantListReceiptLinks(r.Context(), queries.MerchantListReceiptLinksParams{
+		Subject:      toPGUUID(subject),
+		CurrencyCode: currencyOrDefault(params.Currency),
+		TargetEntry:  id,
+	})
+	writeResult(w, raw, err, http.StatusOK)
+}
+
+func (a Accounting) LinkMyAccountingReceipt(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	var req httpapi.AccountingLinkReceiptRequest
+	if !decodeBody(w, r, 4096, &req) {
+		return
+	}
+	if req.CommandId == uuid.Nil {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	body, ok := marshalPayload(w, receiptLinkMap(req))
+	if !ok {
+		return
+	}
+	raw, err := a.queries.MerchantLinkReceipt(r.Context(), queries.MerchantLinkReceiptParams{
+		Subject:      toPGUUID(subject),
+		CurrencyCode: currencyOrDefault(req.Currency),
+		CommandID:    toPGUUID(req.CommandId),
+		TargetEntry:  id,
+		Body:         body,
+	})
+	writeResult(w, raw, err, http.StatusCreated)
+}
+
+// --- Company allocations & receipt links ---
+
+func (a Accounting) ListCompanyAccountingAllocations(w http.ResponseWriter, r *http.Request, params httpapi.ListCompanyAccountingAllocationsParams) {
+	if _, ok := a.requireOperator(w, r); !ok {
+		return
+	}
+	raw, err := a.queries.CompanyListAllocations(r.Context(), queries.CompanyListAllocationsParams{
+		CurrencyCode: currencyOrDefault(params.Currency),
+		FilterEntry:  optBigint(params.EntryId),
+	})
+	writeResult(w, raw, err, http.StatusOK)
+}
+
+func (a Accounting) AllocateCompanyAccountingEntry(w http.ResponseWriter, r *http.Request) {
+	actor, ok := a.requireOperator(w, r)
+	if !ok {
+		return
+	}
+	var req httpapi.AccountingAllocateRequest
+	if !decodeBody(w, r, 4096, &req) {
+		return
+	}
+	if req.CommandId == uuid.Nil {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	body, ok := marshalPayload(w, allocateMap(req))
+	if !ok {
+		return
+	}
+	raw, err := a.queries.CompanyAllocateEntry(r.Context(), queries.CompanyAllocateEntryParams{
+		Actor:        toPGUUID(actor),
+		CurrencyCode: currencyOrDefault(req.Currency),
+		CommandID:    toPGUUID(req.CommandId),
+		Body:         body,
+	})
+	writeResult(w, raw, err, http.StatusCreated)
+}
+
+func (a Accounting) ReleaseCompanyAccountingAllocation(w http.ResponseWriter, r *http.Request, id int64) {
+	actor, ok := a.requireOperator(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	var req httpapi.AccountingReleaseAllocationRequest
+	if !decodeBody(w, r, 4096, &req) {
+		return
+	}
+	if req.CommandId == uuid.Nil {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	reason := ""
+	if req.Reason != nil {
+		reason = strings.TrimSpace(*req.Reason)
+	}
+	raw, err := a.queries.CompanyReleaseAllocation(r.Context(), queries.CompanyReleaseAllocationParams{
+		Actor:        toPGUUID(actor),
+		CurrencyCode: currencyOrDefault(req.Currency),
+		CommandID:    toPGUUID(req.CommandId),
+		TargetAlloc:  id,
+		ReasonText:   reason,
+	})
+	writeResult(w, raw, err, http.StatusOK)
+}
+
+func (a Accounting) ListCompanyAccountingReceiptLinks(w http.ResponseWriter, r *http.Request, id int64, params httpapi.ListCompanyAccountingReceiptLinksParams) {
+	if _, ok := a.requireOperator(w, r); !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.CompanyListReceiptLinks(r.Context(), queries.CompanyListReceiptLinksParams{
+		CurrencyCode: currencyOrDefault(params.Currency),
+		TargetEntry:  id,
+	})
+	writeResult(w, raw, err, http.StatusOK)
+}
+
+func (a Accounting) LinkCompanyAccountingReceipt(w http.ResponseWriter, r *http.Request, id int64) {
+	actor, ok := a.requireOperator(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	var req httpapi.AccountingLinkReceiptRequest
+	if !decodeBody(w, r, 4096, &req) {
+		return
+	}
+	if req.CommandId == uuid.Nil {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	body, ok := marshalPayload(w, receiptLinkMap(req))
+	if !ok {
+		return
+	}
+	raw, err := a.queries.CompanyLinkReceipt(r.Context(), queries.CompanyLinkReceiptParams{
+		Actor:        toPGUUID(actor),
+		CurrencyCode: currencyOrDefault(req.Currency),
+		CommandID:    toPGUUID(req.CommandId),
+		TargetEntry:  id,
+		Body:         body,
+	})
+	writeResult(w, raw, err, http.StatusCreated)
+}
