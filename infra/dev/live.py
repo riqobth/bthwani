@@ -164,11 +164,67 @@ def wait(port, path, expected, host=None):
 
 
 def unit(name):
-    if name not in services and name != "android-bridge":
+    if name not in services and name not in ("android-bridge", "browser"):
         raise ValueError("unknown development service")
     if not re.fullmatch(r"bthwani-live-[0-9a-f]{12}(?:-[a-z][a-z0-9-]{0,23})?", project):
         raise ValueError("invalid development project")
     return project + "-" + name + ".service"
+
+
+def open_apps(selected_roles):
+    """Open selected Web apps in one persistent browser and sign in normally."""
+    if not selected_roles:
+        return
+    if not (env.get("DISPLAY") or env.get("WAYLAND_DISPLAY")):
+        print("Browser not opened: no graphical desktop session is available.")
+        return
+    browser_module = root / ".git/bthwani-browser-tools/node_modules/playwright-core"
+    node = env.get("BTHWANI_NODE")
+    if not node or not browser_module.is_dir() or not Path("/usr/bin/google-chrome").is_file():
+        print("Browser not opened: the local Chrome automation toolchain is unavailable.")
+        return
+
+    marker = state / "browser-roles"
+    previous = marker.read_text().split() if marker.exists() else []
+    desired = list(dict.fromkeys([*previous, *selected_roles])) if active("browser") else list(selected_roles)
+    if active("browser") and desired == previous:
+        print("Browser already open with the selected local apps.")
+        return
+    if active("browser"):
+        run("systemctl", "--user", "stop", unit("browser"))
+    ready_file = state / "browser-ready.json"
+    ready_file.unlink(missing_ok=True)
+    browser_profile = state / "browser-profile"
+    browser_profile.mkdir(mode=0o700, exist_ok=True)
+    browser_profile.chmod(0o700)
+    marker.write_text(" ".join(desired) + "\n")
+    marker.chmod(0o600)
+    command = [node, root / "infra/dev/open-local-apps.cjs", str(state),
+               str(browser_profile), ",".join(desired), str(browser_module)]
+    args = ["systemd-run", "--user", "--collect", "--unit", unit("browser"),
+            "--working-directory", root]
+    for key in ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR"):
+        if env.get(key):
+            args.extend(("--setenv=" + key + "=" + env[key],))
+    try:
+        run(*args, *command)
+    except (OSError, sp.CalledProcessError):
+        print("Browser launch failed, but the local apps are ready. Check the browser service journal.")
+        return
+    for _ in range(120):
+        if ready_file.exists():
+            try:
+                result = json.loads(ready_file.read_text())
+            except (OSError, json.JSONDecodeError):
+                result = {}
+            if result.get("ready"):
+                for role in desired:
+                    print(f"Browser {role.title()}: {'signed in' if result.get('roles', {}).get(role) else 'opened; sign-in needs attention'}")
+                return
+        if not active("browser"):
+            break
+        time.sleep(.25)
+    print("Browser launch did not finish. Check the local browser service journal.")
 
 
 def start_android_bridge():
@@ -929,7 +985,7 @@ with (base_state / "lifecycle.lock").open("a") as lock:
     elif args.action == "reset":
         owned_units = []
         runtime_dir = Path("/run/user") / str(os.getuid())
-        for name in ("android-bridge", *reversed(services)):
+        for name in ("browser", "android-bridge", *reversed(services)):
             service = unit(name)
             result = sp.run(["systemctl", "--user", "show", service, "-p", "LoadState",
                              "-p", "Transient", "-p", "FragmentPath"],
@@ -981,7 +1037,10 @@ with (base_state / "lifecycle.lock").open("a") as lock:
             from android import connect
             start_android_bridge()
             connect(root, selected_roles, apps, [60282, 60281])
+        open_apps(selected_roles)
     elif args.action == "stop":
+        if active("browser") and (not args.services or "all" in args.services or any(role in args.services for role in roles)):
+            run("systemctl", "--user", "stop", unit("browser"))
         if (not args.services or "all" in args.services) and active("android-bridge"):
             run("systemctl", "--user", "stop", unit("android-bridge"))
         for name in names:
@@ -1053,6 +1112,16 @@ with (base_state / "lifecycle.lock").open("a") as lock:
                     print(f"  hint: {schema_msg}")
             if name in roles and (state / (name + ".txt")).exists():
                 print(f"  login: {state / (name + '.txt')}")
+        if active("browser"):
+            try:
+                browser_result = json.loads((state / "browser-ready.json").read_text())
+            except (OSError, json.JSONDecodeError):
+                browser_result = {}
+            print("browser", "open" if browser_result.get("ready") else "starting")
+            for role, signed_in in browser_result.get("roles", {}).items():
+                print(f"  {role}: {'signed in' if signed_in else 'open; sign-in needs attention'}")
+        else:
+            print("browser stopped")
         run(*compose, "ps")
     else:
         for name in names:
