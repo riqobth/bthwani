@@ -108,11 +108,18 @@ Use the existing product vocabulary and shared section names. Store activity
 and explicit permissions determine which tools are available. Do not infer
 capabilities from a category name or create a separate role for each activity.
 
+Use one primary activity as the default for Store setup and Operator review.
+Shopping and delivery or Offers and Reservations determines the usual workflow.
 An authorized Merchant should be able to set up a booking-only Store without
-selecting an unrelated shopping category. A Store that sells products and
-accepts bookings can use both activities under the same identity. Keep each
-activity's approval and readiness visible. Preserve access to existing orders
-and reservations when an activity is paused or its eligibility changes.
+selecting an unrelated shopping category. Keep activity approval and readiness
+visible. Preserve access to existing orders and reservations when an activity
+is paused or its eligibility changes.
+
+Keep the ability to support both activities under the same identity for the
+uncommon Store that needs them. Make this an optional extension of the existing
+Store, with separate eligibility for each activity. Do not require every
+Merchant or Operator to complete additional steps for the combined case.
+The Operator reviews the primary activity in the existing Store workspace.
 
 Show Products and Inventory for enabled product sales and Offers and
 Reservations for approved bookings, subject to the user's Store grants.
@@ -124,8 +131,9 @@ retry. Prevent overlapping confirmations from exceeding the capacity of the
 same bookable resource. If multiple offers share a resource, account for
 their shared capacity before enabling that arrangement.
 
-Verify a product-only Store, a booking-only Store and a Store with both
-activities. Include staff access, changes to eligibility, concurrent
+Verify a product-only Store and a booking-only Store as the primary journeys.
+Verify a Store with both activities as a separate optional case. Include staff
+access, changes to eligibility, concurrent
 confirmations, past dates, retries and historical readback. Booking requests
 remain separate from Store Orders and create no payment or ledger entry
 under the current approved booking flow.

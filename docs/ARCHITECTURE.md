@@ -513,10 +513,13 @@ Finance owns cash collection, applicable handover postings, allocation and benef
 
 Merchants owns Store publication and activity eligibility. Retain the same
 Merchant identity, Store ownership and scoped staff grants for product sales
-and bookings. Support booking-only publication without requiring a category
-whose destination is shopping. A Store using both activities retains its
-shopping category and booking-category assignment independently. Review
-publication and activity approval through the owning operations.
+and bookings. Use one primary activity for the normal setup and review flow.
+Support booking-only publication without requiring a category whose destination
+is shopping. Keep combined activity available as an optional extension for
+Stores that need it. A Store using both activities retains its shopping category
+and booking-category assignment independently. Review publication and activity
+approval through the owning operations without adding mandatory steps for
+every Store.
 
 The Merchant workspace reads eligibility and grants for the selected Store.
 Navigation is a convenience and never grants write access. Keep historical

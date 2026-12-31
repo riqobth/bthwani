@@ -106,10 +106,12 @@ participate in both journeys when applicable. A product category describes the
 goods themselves. Delivery eligibility and service areas remain separate
 operational settings.
 
-Include a product-only Store, a booking-only Store and a Store with both
-activities when verifying activity-aware setup and navigation. Use lodging,
-photography and music examples to check that the shared workspace works across
-booking types. Exercise authorized staff access, new request visibility,
+Use a product-only Store and a booking-only Store as the normal examples for
+activity-aware setup and navigation. Prepare a Store with both activities as a
+separate optional scenario when verifying combined use. Daily setup should not
+require both activities. Use lodging, photography and music examples to check
+that the shared workspace works across booking types. Exercise authorized staff
+access, new request visibility,
 confirmation and cancellation, retries, and access to history after intake
 stops. Check overlapping dates and capacity, including shared resources if
 multiple offers for one resource are supported. Preserve later Operator and
