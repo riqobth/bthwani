@@ -7,6 +7,7 @@ import shutil
 import subprocess
 
 OAPI_VERSION = "2.9.0"
+_CALLER_PATH = None
 
 
 def absolute_command(value):
@@ -26,6 +27,8 @@ def project_versions(root):
 
 def configure(root):
     """Share the launcher's defaults with diagnostics and preserve explicit overrides."""
+    global _CALLER_PATH
+    _CALLER_PATH = os.environ.get("PATH", "")
     tools = Path.home() / ".local/share/bthwani/toolchain"
     go, pnpm, sqlc = project_versions(root)
     defaults = {
@@ -37,11 +40,13 @@ def configure(root):
     }
     for key, path in defaults.items():
         os.environ.setdefault("BTHWANI_" + key, str(tools / path))
+    os.environ["BTHWANI_GO"] = absolute_command(os.environ["BTHWANI_GO"])
+    os.environ.setdefault("BTHWANI_GOFMT", str(Path(os.environ["BTHWANI_GO"]).parent / "gofmt"))
     os.environ.setdefault("BTHWANI_TS_OPENAPI", str(root / "packages/api-client/node_modules/.bin/openapi-typescript"))
     os.environ.setdefault("BTHWANI_NODE", shutil.which("node") or
                           shutil.which("node", path=str(Path.home() / ".local/bin")) or "node")
     os.environ.setdefault("BTHWANI_CACHE", str(Path.home() / ".cache/bthwani"))
-    for key in ("GO", "PNPM", "NODE", "SQLC", "OAPI", "TS_OPENAPI", "AIR", "CACHE", "POSTMAN", "BROWSER_COVERAGE_DIR"):
+    for key in ("GO", "GOFMT", "PNPM", "NODE", "SQLC", "OAPI", "TS_OPENAPI", "AIR", "CACHE", "POSTMAN", "BROWSER_COVERAGE_DIR"):
         name = "BTHWANI_" + key
         if os.environ.get(name):
             os.environ[name] = (os.path.abspath(os.path.expanduser(os.environ[name]))
@@ -63,6 +68,20 @@ def executable_status(command):
         return "missing"
     if not path.is_file() or not os.access(path, os.X_OK):
         return "not executable"
+    return None
+
+
+def shell_companion_status(command, expected_target, search_path):
+    found = shutil.which(command, path=search_path)
+    if not found:
+        return "missing from shell PATH"
+    status = executable_status(found)
+    if status:
+        return status
+    found_resolved = Path(found).resolve()
+    expected_resolved = Path(expected_target).resolve()
+    if found_resolved != expected_resolved:
+        return f"shell PATH points to {found_resolved} instead of {expected_resolved}"
     return None
 
 
@@ -98,6 +117,12 @@ def doctor(root):
         status = executable_status(command) or version_status(command, args, expected)
         print(f"{'FAIL' if status else 'PASS'} {key}: {status or 'available'} [{command}]")
         failures += bool(status)
+        if key == "GO":
+            gofmt_cmd = os.environ.get("BTHWANI_GOFMT") or str(Path(command).parent / "gofmt")
+            search_path = _CALLER_PATH if _CALLER_PATH is not None else os.environ.get("PATH", "")
+            gofmt_status = executable_status(gofmt_cmd) or shell_companion_status("gofmt", gofmt_cmd, search_path)
+            print(f"{'FAIL' if gofmt_status else 'PASS'} GOFMT: {gofmt_status or 'available'} [{gofmt_cmd}]")
+            failures += bool(gofmt_status)
     for command in ("docker", "gopls", "govulncheck", "specify", "graphify", "k6", "postman",
                     "sonar", "coderabbit", "100x", "21st", "playwright", "maestro", "adb", "scrcpy",
                     "ffmpeg", "ffprobe", "eas", "firebase"):
