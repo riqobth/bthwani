@@ -51,11 +51,20 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 	}
 	var history *observability.History
 	if diagnostics != nil {
+		var postgres *pgxpool.Pool
+		if config.diagnosticsDB != nil {
+			postgres, err = pgxpool.NewWithConfig(stop, config.diagnosticsDB)
+			if err != nil {
+				slog.Warn("postgres diagnostics connection unavailable")
+			} else {
+				defer postgres.Close()
+			}
+		}
 		if err := diagnostics.ObservePool(db); err != nil {
 			slog.Warn("database pool diagnostics unavailable")
 		}
 		historyCtx, stopHistory := context.WithCancel(stop)
-		history = observability.StartHistory(historyCtx, diagnostics)
+		history = observability.StartHistory(historyCtx, diagnostics, postgres)
 		defer func() {
 			stopHistory()
 			history.Wait()

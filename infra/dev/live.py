@@ -105,6 +105,15 @@ def config():
             json.dump({k: secrets.token_hex(16) for k in
                        ["admin", "runtime", "kratos", "cookie", "cipher", "password"]}, f)
     keys = json.loads(path.read_text())
+    diagnostic_password = state / "postgres-diagnostics-password"
+    if not diagnostic_password.exists():
+        fd = os.open(diagnostic_password, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(secrets.token_hex(24))
+    diagnostic_password.chmod(0o600)
+    keys["diagnostics"] = diagnostic_password.read_text().strip()
+    if not re.fullmatch(r"[0-9a-f]{48}", keys["diagnostics"]):
+        raise SystemExit("Invalid local PostgreSQL diagnostics password")
     write_if_changed(state / "password", keys["admin"])
     write_if_changed(state / "init.sql",
         f"CREATE ROLE scope_runtime LOGIN PASSWORD '{keys['runtime']}';\n"
@@ -480,6 +489,21 @@ def ensure_shared(selected_roles):
             recorded.replace(applied)
     if check_schema(root / "backend", manifest) != schema:
         raise SystemExit("Schema changed during migration. Verify the new inputs and run up again.")
+    # Local-only extension and a role limited to the redacted projection.
+    diagnostic_password = keys["diagnostics"]
+    execute_seed_sql(f"""
+      CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA public;
+      DO $role$ BEGIN
+       IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='platform_diagnostics') THEN
+        CREATE ROLE platform_diagnostics LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS
+         PASSWORD '{diagnostic_password}';
+       END IF;
+      END $role$;
+      ALTER ROLE platform_diagnostics SET default_transaction_read_only=on;
+      GRANT CONNECT ON DATABASE stores TO platform_diagnostics;
+      GRANT USAGE ON SCHEMA platform TO platform_diagnostics;
+      GRANT EXECUTE ON FUNCTION platform.postgres_diagnostics() TO platform_diagnostics;
+    """)
     identity_version = hashlib.sha256(
         (state / "identity/kratos.json").read_bytes() +
         (state / "identity/identity.schema.json").read_bytes() +
@@ -644,7 +668,7 @@ def ensure_shared(selected_roles):
         video_tool = str(local_video_tool)
     api_version = hashlib.sha256(browser_origins.encode() + payment_tokens["read"].encode() +
                                  payment_tokens["payout"].encode() + (video_tool or "").encode() +
-                                 developer_key.encode()).digest()
+                                 developer_key.encode() + keys["diagnostics"].encode()).digest()
     if active("api") and (not api_config.exists() or api_config.read_bytes() != api_version):
         run("systemctl", "--user", "stop", unit("api"))
     api_paths = APIPaths(state)
@@ -653,6 +677,7 @@ def ensure_shared(selected_roles):
           {**common, **{"BTHWANI_" + k: v for k, v in tools.items()},
            **({"BTHWANI_FFMPEG": video_tool} if video_tool else {}),
            "BTHWANI_API_SYNTHETIC_LOCAL": "1", "BTHWANI_API_RUNTIME_DSN": dsn.format("scope_runtime", keys["runtime"]),
+           "BTHWANI_API_DIAGNOSTICS_DSN": dsn.format("platform_diagnostics", keys["diagnostics"]),
            "BTHWANI_API_IDENTITY_URL": identity, "BTHWANI_API_LISTEN": "127.0.0.1:60282",
            "BTHWANI_API_BROWSER_ORIGINS": browser_origins,
            **({"BTHWANI_DEVELOPER_WEBHOOK_KEY": developer_key} if developer_key else {}),

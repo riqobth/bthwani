@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 )
@@ -33,6 +34,7 @@ type sample struct {
 	series      map[seriesKey]histogram
 	pool        map[string]int64
 	waitSeconds *float64
+	postgres    *postgresSnapshot
 	partial     bool
 }
 
@@ -46,11 +48,12 @@ type History struct {
 	traces  *traceStore
 }
 
-func StartHistory(ctx context.Context, metrics *Metrics) *History {
+func StartHistory(ctx context.Context, metrics *Metrics, postgres *pgxpool.Pool) *History {
 	h := &History{done: make(chan struct{}), traces: metrics.traces}
 	h.collect(ctx, metrics)
 	go func() {
 		defer close(h.done)
+		h.collectPostgres(ctx, postgres)
 		ticker := time.NewTicker(sampleInterval)
 		defer ticker.Stop()
 		for {
@@ -59,6 +62,7 @@ func StartHistory(ctx context.Context, metrics *Metrics) *History {
 				return
 			case <-ticker.C:
 				h.collect(ctx, metrics)
+				h.collectPostgres(ctx, postgres)
 			}
 		}
 	}()
@@ -155,29 +159,32 @@ type Row struct {
 }
 
 type Report struct {
-	From            time.Time        `json:"from"`
-	To              time.Time        `json:"to"`
-	Partial         bool             `json:"partial"`
-	Stale           bool             `json:"stale"`
-	Truncated       bool             `json:"truncated"`
-	Requests        uint64           `json:"requests"`
-	Errors          uint64           `json:"errors"`
-	HTTP            []Row            `json:"http"`
-	Queries         []Row            `json:"queries"`
-	Pool            map[string]int64 `json:"pool"`
-	PoolWaitMillis  *float64         `json:"poolWaitMillis"`
-	PoolWaitCount   *int64           `json:"poolWaitCount"`
-	PoolCancelled   *int64           `json:"poolCancelled"`
-	Traces          []TraceSample    `json:"traces"`
-	TraceDropped    uint64           `json:"traceDropped"`
-	TraceSampleRate float64          `json:"traceSampleRate"`
+	From            time.Time         `json:"from"`
+	To              time.Time         `json:"to"`
+	Partial         bool              `json:"partial"`
+	Stale           bool              `json:"stale"`
+	Truncated       bool              `json:"truncated"`
+	Requests        uint64            `json:"requests"`
+	Errors          uint64            `json:"errors"`
+	HTTP            []Row             `json:"http"`
+	Queries         []Row             `json:"queries"`
+	Pool            map[string]int64  `json:"pool"`
+	PoolWaitMillis  *float64          `json:"poolWaitMillis"`
+	PoolWaitCount   *int64            `json:"poolWaitCount"`
+	PoolCancelled   *int64            `json:"poolCancelled"`
+	Traces          []TraceSample     `json:"traces"`
+	TraceDropped    uint64            `json:"traceDropped"`
+	TraceSampleRate float64           `json:"traceSampleRate"`
+	PostgresState   string            `json:"postgresState"`
+	Statements      []StatementFamily `json:"statements"`
+	DatabaseWaits   []DatabaseWait    `json:"databaseWaits"`
 }
 
 // Report uses actual sample boundaries and marks incomplete intervals.
 func (h *History) Report(window time.Duration, now time.Time) Report {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
-	r := Report{HTTP: []Row{}, Queries: []Row{}, Pool: map[string]int64{}, Traces: []TraceSample{}, TraceSampleRate: traceSampleRate, Partial: true, Stale: true}
+	r := Report{HTTP: []Row{}, Queries: []Row{}, Pool: map[string]int64{}, Traces: []TraceSample{}, TraceSampleRate: traceSampleRate, PostgresState: "unavailable", Statements: []StatementFamily{}, DatabaseWaits: []DatabaseWait{}, Partial: true, Stale: true}
 	if len(h.samples) == 0 {
 		return r
 	}
@@ -199,6 +206,13 @@ func (h *History) Report(window time.Duration, now time.Time) Report {
 		r.Partial = false
 	}
 	r.From = first.at
+	complete := !first.at.Equal(last.at)
+	for _, candidate := range h.samples {
+		if !candidate.at.Before(first.at) && candidate.postgres == nil {
+			complete = false
+		}
+	}
+	r.PostgresState, r.Statements, r.DatabaseWaits = postgresWindow(first.postgres, last.postgres, complete)
 	if h.traces != nil {
 		r.Traces, r.TraceDropped = h.traces.snapshot(r.From, r.To)
 	}

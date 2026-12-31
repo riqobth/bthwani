@@ -21876,6 +21876,10 @@ export interface components {
             traceDropped: number;
             /** Format: double */
             traceSampleRate: number;
+            /** @enum {string} */
+            postgresState: "available" | "partial" | "unavailable";
+            statements: components["schemas"]["OperatorStatementFamily"][];
+            databaseWaits: components["schemas"]["OperatorDatabaseWait"][];
         };
         OperatorSystemTraceSample: {
             /** Format: date-time */
@@ -21892,6 +21896,20 @@ export interface components {
             queryMillis: number;
             /** Format: int64 */
             queryErrors: number;
+        };
+        OperatorStatementFamily: {
+            /** @enum {string} */
+            family: "commerce" | "finance" | "catalog" | "transport" | "identity" | "other";
+            /** Format: int64 */
+            calls: number;
+            /** Format: double */
+            millis: number;
+        };
+        OperatorDatabaseWait: {
+            /** @enum {string} */
+            category: "Lock" | "IO" | "LWLock" | "Client" | "Timeout" | "Other";
+            /** Format: int64 */
+            connections: number;
         };
     };
     responses: never;

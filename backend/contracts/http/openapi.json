@@ -136645,7 +136645,10 @@
           "poolCancelled",
           "traces",
           "traceDropped",
-          "traceSampleRate"
+          "traceSampleRate",
+          "postgresState",
+          "statements",
+          "databaseWaits"
         ],
         "properties": {
           "from": {
@@ -136720,6 +136723,26 @@
           "traceSampleRate": {
             "type": "number",
             "format": "double"
+          },
+          "postgresState": {
+            "type": "string",
+            "enum": [
+              "available",
+              "partial",
+              "unavailable"
+            ]
+          },
+          "statements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorStatementFamily"
+            }
+          },
+          "databaseWaits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorDatabaseWait"
+            }
           }
         }
       },
@@ -136764,6 +136787,61 @@
             "format": "double"
           },
           "queryErrors": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "OperatorStatementFamily": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "family",
+          "calls",
+          "millis"
+        ],
+        "properties": {
+          "family": {
+            "type": "string",
+            "enum": [
+              "commerce",
+              "finance",
+              "catalog",
+              "transport",
+              "identity",
+              "other"
+            ]
+          },
+          "calls": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "millis": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "OperatorDatabaseWait": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "category",
+          "connections"
+        ],
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "Lock",
+              "IO",
+              "LWLock",
+              "Client",
+              "Timeout",
+              "Other"
+            ]
+          },
+          "connections": {
             "type": "integer",
             "format": "int64"
           }

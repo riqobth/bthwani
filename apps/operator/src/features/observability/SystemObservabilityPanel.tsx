@@ -16,6 +16,8 @@ const milliseconds = (value: number | null) => value === null ? "غير متاح
 const outcomes: Record<string,string> = {success:"نجاح",error:"خطأ",timeout:"انتهاء المهلة",cancelled:"إلغاء"};
 const jobs: Record<string,string> = {offer_alerts:"تنبيهات العروض",store_marketing:"تسويق المتاجر",
  order_attention:"متابعة الطلبات",provider_reconciliation:"مطابقة المزود",webhook_delivery:"تسليم Webhook"};
+const families: Record<string,string> = {commerce:"الطلبات",finance:"المالية",catalog:"الكتالوج والمتاجر",
+ transport:"النقل والتوصيل",identity:"الهوية",other:"أخرى"};
 
 export function SystemObservabilityPanel({client,session,active,onUnauthorized,onForbidden}: Props) {
   const [minutes,setMinutes] = useState<SystemWindow>(1);
@@ -117,7 +119,19 @@ export function SystemObservabilityPanel({client,session,active,onUnauthorized,o
       <Typography.Text type="secondary">تُحفظ عينات من {(report.traceSampleRate*100).toFixed(0)}٪ من الطلبات. العينات المحذوفة منذ التشغيل {report.traceDropped}.</Typography.Text>
       <Typography.Title level={3}>عمليات قاعدة البيانات والمهام</Typography.Title>
       <Typography.Text type="secondary">تجمع هذه القياسات أزمنة الاستعلامات حسب النتيجة والمهمة عند توفرها. لا تثبت سبب بطء طلب بعينه.</Typography.Text>
-      <Typography.Text type="secondary">إحصاءات استعلامات PostgreSQL التفصيلية غير مفعلة محليًا.</Typography.Text>
+      <Typography.Title level={3}>إحصاءات PostgreSQL</Typography.Title>
+      {report.postgresState==="unavailable" && <Alert type="warning" showIcon title="إحصاءات PostgreSQL غير متاحة" />}
+      {report.postgresState==="partial" && <Alert type="info" showIcon title="فترة إحصاءات PostgreSQL غير مكتملة"
+        description="قد تكون الإحصاءات أعيد ضبطها أو حُذفت سجلات منها أو تعذر جمع بعض العينات." />}
+      {report.postgresState==="available" && <Table size="small" pagination={false} dataSource={report.statements}
+        rowKey="family" locale={{emptyText:"لا توجد استعلامات مسجلة في هذه الفترة"}} scroll={{x:420}} columns={[
+          {title:"مجموعة الاستعلامات",render:(_,r)=>families[r.family] ?? "أخرى"},
+          {title:"العدد",dataIndex:"calls"},{title:"إجمالي الزمن",render:(_,r)=>r.millis.toFixed(2)+" مللي ثانية"},
+        ]}/>}
+      <Typography.Text type="secondary">الانتظارات النشطة عند آخر عينة</Typography.Text>
+      {report.postgresState==="unavailable" ? null : <Table size="small" pagination={false}
+        dataSource={report.databaseWaits} rowKey="category" locale={{emptyText:"لا توجد انتظارات نشطة في آخر عينة"}}
+        columns={[{title:"نوع الانتظار",dataIndex:"category"},{title:"الاتصالات",dataIndex:"connections"}]}/>}
       <Table<SystemRow> size="small" pagination={false} dataSource={report.queries} rowKey={r=>`${r.job}:${r.outcome}`}
         locale={{emptyText:"لا توجد عمليات مسجلة في هذه الفترة"}} scroll={{x:450}} columns={[
           {title:"المهمة",render:(_,r)=>jobs[r.job] ?? "طلبات أو أعمال أخرى"},

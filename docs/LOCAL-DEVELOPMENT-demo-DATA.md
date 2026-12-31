@@ -459,6 +459,21 @@ uses the same developer profile and `BTHWANI_SYNTHETIC_STATE` and `STORE_ID`.
 It loses credential and webhook creation responses, revokes the identified
 resources, and verifies that a closed request cannot create a late resource.
 
+### System observability
+
+Run `./dev live up operator --profile development` and open **إدارة المنصة → مراقبة النظام**.
+The local synthetic Operator receives the separate read grant. Revoked grants
+are never restored by replay. Metrics and sampled traces remain in process
+memory and reset on API restart. The first complete time window needs its
+requested duration to accumulate.
+
+The local PostgreSQL container preloads `pg_stat_statements`. A separate
+read-only role can execute the redacted diagnostic function. The application
+runtime receives no collector privilege. Missing extension, credentials or
+collection failures leave product operations available and mark the statistics
+unavailable or partial. Production installation, access and export require
+separate qualification and approval.
+
 ### Case-bound Store support access
 
 Use `./dev live up all --store-support-access-demo` to prepare a completed synthetic order and a Customer warranty case with captured published Store terms. The Operator opens the case in Support and requests access. The Merchant owner selects the request from Orders, reviews the scope and grants read-only access for a bounded period. The Operator explicitly reads the authorized item projection, and the Merchant can inspect the read history. Revoke from the Merchant workspace and verify the next read is denied. Replaying the scenario preserves the case and owner decisions. Reset the local synthetic profile to repeat from a clean state.

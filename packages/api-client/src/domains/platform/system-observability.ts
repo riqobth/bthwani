@@ -15,6 +15,8 @@ const duration = (v:unknown) => typeof v==='number' && Number.isFinite(v) && v>=
 const validTrace = (v:unknown):v is SystemTrace => record(v) && isTimestamp(v.at) &&
  typeof v.route==='string' && v.route.length<=300 && typeof v.method==='string' &&
  count(v.status) && duration(v.millis) && count(v.queries) && duration(v.queryMillis) && count(v.queryErrors);
+const families = ['commerce','finance','catalog','transport','identity','other'];
+const waits = ['Lock','IO','LWLock','Client','Timeout','Other'];
 const validRow = (v:unknown):v is SystemRow => record(v) &&
  Object.keys(v).length===7 && typeof v.route==='string' && v.route.length<=300 &&
  typeof v.method==='string' && typeof v.outcome==='string' && typeof v.job==='string' &&
@@ -33,6 +35,11 @@ export function systemObservabilityOperations({api,headers,bounded}:ClientContex
     !count(p.requests) || !count(p.errors) || p.errors>p.requests ||
     !count(p.traceDropped) || !duration(p.traceSampleRate) || (p.traceSampleRate as number)>1 ||
     !Array.isArray(p.traces) || p.traces.length>100 || !p.traces.every(validTrace) ||
+    !['available','partial','unavailable'].includes(String(p.postgresState)) ||
+    !Array.isArray(p.statements) || p.statements.length>6 ||
+    !p.statements.every(x=>record(x)&&families.includes(String(x.family))&&count(x.calls)&&duration(x.millis)) ||
+    !Array.isArray(p.databaseWaits) || p.databaseWaits.length>6 ||
+    !p.databaseWaits.every(x=>record(x)&&waits.includes(String(x.category))&&count(x.connections)) ||
     !nullableCount(p.poolWaitCount) || !nullableCount(p.poolCancelled) ||
     !(p.poolWaitMillis===null || (typeof p.poolWaitMillis==='number' && Number.isFinite(p.poolWaitMillis) && p.poolWaitMillis>=0)) ||
     !Array.isArray(p.http) || p.http.length>100 || !p.http.every(validRow) ||

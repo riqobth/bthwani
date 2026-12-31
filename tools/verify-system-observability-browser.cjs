@@ -33,6 +33,9 @@ const {chromium,login,audit} = require("./browser-synthetic-session.cjs");
   assert.equal(typeof collected.poolWaitMillis,"number");
   assert.equal(typeof collected.poolWaitCount,"number");
   assert.equal(typeof collected.poolCancelled,"number");
+  assert.equal(collected.postgresState,"available");
+  assert.ok(collected.statements.some(row=>row.calls>0));
+  assert.ok(Array.isArray(collected.databaseWaits));
   assert.ok(collected.traces.some(trace=>trace.route==="/public/cities" && trace.queries>0),
     "Expected at least one sampled request with correlated database work");
   const invalid = await context.request.get(origin+"/operator/system/observability?minutes=2");

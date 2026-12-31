@@ -15,14 +15,15 @@ import (
 // This candidate is an explicitly synthetic, same-machine development server.
 // It does not implement a deployable HTTPS or production database boundary.
 type localConfig struct {
-	db                    *pgxpool.Config
-	identity              *url.URL
-	paymentProvider       *url.URL
-	paymentToken          string
-	payoutToken           string
-	developerWebhookKey   *developer.SecretCipher
-	listen                string
-	browserOrigins        []string
+	db                  *pgxpool.Config
+	diagnosticsDB       *pgxpool.Config
+	identity            *url.URL
+	paymentProvider     *url.URL
+	paymentToken        string
+	payoutToken         string
+	developerWebhookKey *developer.SecretCipher
+	listen              string
+	browserOrigins      []string
 }
 
 var localSubdomainPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
@@ -131,6 +132,23 @@ func loadLocalConfig(get func(string) string) (localConfig, error) {
 	db := c.db.ConnConfig
 	if db.Host != "127.0.0.1" || db.Port == 0 || db.Port == 5432 || db.Database != "stores" || db.User != "scope_runtime" || len(db.Fallbacks) != 0 {
 		return c, errors.New("isolated loopback Store fixture required")
+	}
+	if raw := get("BTHWANI_API_DIAGNOSTICS_DSN"); raw != "" {
+		diagnostics, err := pgxpool.ParseConfig(raw)
+		if err == nil {
+			conn := diagnostics.ConnConfig
+			if conn.Host == db.Host && conn.Port == db.Port && conn.Database == db.Database &&
+				conn.User == "platform_diagnostics" && len(conn.Fallbacks) == 0 {
+				diagnostics.MinConns = 0
+				diagnostics.MinIdleConns = 0
+				diagnostics.MaxConns = 1
+				if conn.RuntimeParams == nil {
+					conn.RuntimeParams = map[string]string{}
+				}
+				conn.RuntimeParams["default_transaction_read_only"] = "on"
+				c.diagnosticsDB = diagnostics
+			}
+		}
 	}
 	return c, nil
 }
