@@ -13,7 +13,7 @@ List the observable behavior, dependencies and required evidence.
 
 ## Tier and gate record
 
-Before dependent work, add one concise line to this issue using `Tier=... | scope/acceptance=... | gates=... | N/A=reason`. Name applicable mandatory gates and briefly explain any inapplicable gate. Reassess when scope or risk changes.
+For each coherent outcome, add one concise line to this issue before dependent work using `Tier=... | scope/acceptance=... | gates=... | N/A=reason | results=...`. Reuse it across related steps. Name applicable mandatory gates and briefly explain each inapplicable gate. Reassess when scope or risk changes, and update the same line with acceptance evidence.
 
 For settings or rule changes, record the kind, responsible domain, scope, write authority and affected enforcement points under [platform policy ownership](https://github.com/riqobth/bthwani/blob/main/docs/ARCHITECTURE.md#platform-policy-ownership). Name the owner and affected domains for shared rules.
 
