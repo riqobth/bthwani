@@ -28,6 +28,17 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 	if err != nil {
 		return err
 	}
+	diagnostics, err := observability.New()
+	if err != nil {
+		slog.Warn("platform diagnostics unavailable")
+	} else {
+		config.db.ConnConfig.Tracer = diagnostics
+		defer func() {
+			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+			defer cancel()
+			_ = diagnostics.Shutdown(ctx)
+		}()
+	}
 	startup, cancel := context.WithTimeout(stop, 10*time.Second)
 	defer cancel()
 	db, err := pgxpool.NewWithConfig(startup, config.db)
@@ -123,19 +134,11 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 	}
 
 	var productHandler http.Handler = mux
-	diagnostics, err := observability.New()
-	if err != nil {
-		slog.Warn("HTTP diagnostics unavailable")
-	} else {
+	if diagnostics != nil {
 		productHandler = diagnostics.WrapHTTP(mux)
 		if err := diagnostics.ObservePool(db); err != nil {
 			slog.Warn("database pool diagnostics unavailable")
 		}
-		defer func() {
-			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-			defer cancel()
-			_ = diagnostics.Shutdown(ctx)
-		}()
 	}
 	srv := &http.Server{
 		Handler:           newRequestHandler(productHandler, listener.Addr().String(), origins),

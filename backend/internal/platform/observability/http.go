@@ -14,21 +14,25 @@ import (
 )
 
 type Metrics struct {
-	provider *sdkmetric.MeterProvider
-	reader   *sdkmetric.ManualReader
-	requests metric.Int64Counter
-	duration metric.Float64Histogram
-	pool     metric.Registration
+	provider      *sdkmetric.MeterProvider
+	reader        *sdkmetric.ManualReader
+	requests      metric.Int64Counter
+	duration      metric.Float64Histogram
+	queryDuration metric.Float64Histogram
+	pool          metric.Registration
 }
 
 func New() (*Metrics, error) {
 	reader := sdkmetric.NewManualReader()
-	view := sdkmetric.NewView(sdkmetric.Instrument{Name: "http.server.request.duration"}, sdkmetric.Stream{
+	stream := sdkmetric.Stream{
 		Aggregation: sdkmetric.AggregationExplicitBucketHistogram{
 			Boundaries: []float64{.005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5, 10, 20},
 		},
-	})
-	provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader), sdkmetric.WithView(view), sdkmetric.WithCardinalityLimit(2000))
+	}
+	provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader), sdkmetric.WithView(
+		sdkmetric.NewView(sdkmetric.Instrument{Name: "http.server.request.duration"}, stream),
+		sdkmetric.NewView(sdkmetric.Instrument{Name: "db.query.duration"}, stream),
+	), sdkmetric.WithCardinalityLimit(2000))
 	meter := provider.Meter("bthwani.platform.http")
 	requests, err := meter.Int64Counter("http.server.requests")
 	if err != nil {
@@ -38,7 +42,11 @@ func New() (*Metrics, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Metrics{provider: provider, reader: reader, requests: requests, duration: duration}, nil
+	queryDuration, err := provider.Meter("bthwani.platform.postgres").Float64Histogram("db.query.duration", metric.WithUnit("s"))
+	if err != nil {
+		return nil, err
+	}
+	return &Metrics{provider: provider, reader: reader, requests: requests, duration: duration, queryDuration: queryDuration}, nil
 }
 
 // Snapshot collects cumulative aggregates without exporting request data.
