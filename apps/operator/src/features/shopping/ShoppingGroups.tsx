@@ -33,6 +33,7 @@ function read(scope:string):Pending|undefined {
 export function ShoppingGroups({client,session,scope,active,capture,handle,version,onChanged}:Props){
  const [ready,setReady]=useState<ShoppingGroupReadyRequest[]>([]),[candidates,setCandidates]=useState<ShoppingGroupCandidate[]>([]);
  const [groups,setGroups]=useState<ShoppingGroup[]>([]);
+ const [assignmentInactive,setAssignmentInactive]=useState(false);
  const [readyNext,setReadyNext]=useState<number|null>(null),[candidateNext,setCandidateNext]=useState<number|null>(null);
  const [groupNext,setGroupNext]=useState<number|null>(null),[readyBefore,setReadyBefore]=useState<number>();
  const [candidateBefore,setCandidateBefore]=useState<number>(),[groupBefore,setGroupBefore]=useState<number>();
@@ -49,7 +50,11 @@ export function ShoppingGroups({client,session,scope,active,capture,handle,versi
   if(!current()||n!==generation.current)return;
   const [r,c,g]=results;const failed:string[]=[];
   if(r.status==='fulfilled'){setReady(r.value.items);setReadyNext(r.value.next)}else{setReady([]);setReadyNext(null);failed.push('الطلبات');handle(r.reason)}
-  if(c.status==='fulfilled'){setCandidates(c.value.items);setCandidateNext(c.value.next)}else{setCandidates([]);setCandidateNext(null);failed.push('الكباتن');handle(c.reason)}
+  if(c.status==='fulfilled'){setCandidates(c.value.items);setCandidateNext(c.value.next);setAssignmentInactive(false)}else{
+   setCandidates([]);setCandidateNext(null);
+   if(c.reason instanceof ServiceError&&c.reason.status===409)setAssignmentInactive(true);
+   else{setAssignmentInactive(false);failed.push('الكباتن');handle(c.reason)}
+  }
   if(g.status==='fulfilled'){setAllowed(true);setGroups(g.value.items);setGroupNext(g.value.next)}else{setGroups([]);setGroupNext(null);if(g.reason instanceof ServiceError&&g.reason.status===403)setAllowed(false);else failed.push('المجموعات');handle(g.reason)}
   setFailures(failed);
  },[client,session,readyBefore,candidateBefore,groupBefore,capture,handle]);
@@ -108,6 +113,7 @@ export function ShoppingGroups({client,session,scope,active,capture,handle,versi
    <Space orientation="vertical" style={{width:'100%'}}>
     <Typography.Text>اختر حتى 20 طلبًا موجودًا في المركز، ثم اختر كابتنًا مؤهلًا ومركبته المسجلة.</Typography.Text>
     {notice?<Alert type="info" showIcon title={notice}/>:null}
+    {assignmentInactive?<Alert type="warning" showIcon title="إسناد مجموعات التسوق غير مفعّل حاليًا. لا يمكن إرسال مجموعة حتى تفعيل سياسة تعيين المركبات."/>:null}
     {failures.length?<Alert type="warning" showIcon title={'تعذر تحميل: '+failures.join('، ')}/>:null}
     {pending?<Button loading={busy} onClick={()=>void send(pending,true)}>إعادة محاولة العملية المحفوظة</Button>:null}
     <Button disabled={busy} onClick={()=>void refresh()}>تحديث الإسناد والعهدة</Button>

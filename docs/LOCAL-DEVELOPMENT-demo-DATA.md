@@ -105,6 +105,10 @@ management and are omitted from the public shopping row. Store-specific demo
 logo and cover media belong to the Store media workflow. Keep generated
 fixtures under `infra/dev/demo/media/` and initialize them through the existing
 Merchant upload and Operator publication operations.
+The local synthetic Operator account also receives the sourcing, hub-receipt
+and group-assignment capabilities, and the site-publisher role, needed to
+exercise assisted shopping. These grants belong only to the disposable local
+market and do not define production staff access.
 
 Keep Store discovery, reservation discovery and Product categories distinct.
 Assign shopping categories to Stores selling products and booking categories

@@ -78,6 +78,13 @@ BEGIN
     SELECT provider_subject INTO STRICT merchant FROM identity.identity_links WHERE person_id=1;
     SELECT l.provider_subject INTO STRICT reviewer FROM identity.identity_links l
       JOIN operators.operators o ON o.person_id=l.person_id AND o.state='active' WHERE l.person_id=5;
+    -- Local synthetic Operator account owns the complete assisted-shopping demo journey.
+    INSERT INTO shopping.grants(person_id,capability,granted_by)
+    SELECT 5, capability, 5 FROM unnest(ARRAY['sourcing_manage','hub_receive','group_assign']) AS capabilities(capability)
+    WHERE NOT EXISTS(SELECT FROM shopping.grants g WHERE g.person_id=5
+      AND g.capability=capabilities.capability AND g.revoked_at IS NULL);
+    INSERT INTO shopping.site_publishers(person_id,active)
+    SELECT 5,true WHERE NOT EXISTS(SELECT FROM shopping.site_publishers WHERE person_id=5 AND active);
     SELECT id INTO category_id FROM merchants.discovery_categories
       WHERE name_ar='المقاضي والبقالة التجريبية' AND destination='stores' AND active;
     IF category_id IS NULL THEN
