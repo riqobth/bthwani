@@ -82,12 +82,12 @@ function CampaignCard({api,c,discovery,onOpen,initialExpanded=false}:{api:Client
 
 function CompactPromoPill({c,onSelect}:{c:FeaturedMarketingCampaign;onSelect:(id:number)=>void}){
  const theme=useDesignTheme(),typeStyle=useDesignTypography();
- return <Pressable accessibilityRole="button" accessibilityLabel={`${c.title} · ${c.storeName}`}
+ return <Pressable accessibilityRole="button"
   onPress={()=>onSelect(c.id)}
   style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:10,width:296,
    backgroundColor:pressed?theme.control:theme.tint,borderWidth:1,borderColor:theme.border,
    borderRadius:14,paddingHorizontal:12,paddingVertical:10})}>
-  <View style={{width:36,height:36,borderRadius:10,backgroundColor:theme.surface,alignItems:'center',justifyContent:'center'}}>
+  <View aria-hidden style={{width:36,height:36,borderRadius:10,backgroundColor:theme.surface,alignItems:'center',justifyContent:'center'}}>
    <Feather name="tag" size={18} color={theme.accent}/>
   </View>
   <View style={{flex:1,minWidth:0}}>

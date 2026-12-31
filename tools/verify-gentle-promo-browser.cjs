@@ -18,7 +18,7 @@ async function audit(page){
  assert.equal(await page.locator('html').getAttribute('dir'),'rtl');
  await page.addScriptTag({path:axe});
  const violations=await page.evaluate(async()=>(await window.axe.run(document,{
-  runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)})));
+  runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>({target:n.target,html:n.html,summary:n.failureSummary}))})));
  assert.deepEqual(violations,[]);
 }
 (async()=>{
@@ -56,8 +56,12 @@ async function audit(page){
   await page.goto(origin+'/');
   const popup=page.getByTestId('gentle-promo-popup');
   await popup.getByText(title,{exact:true}).waitFor({timeout:60000});
+  assert.equal(await page.getByRole('region',{name:'العرض الترويجي'}).count(),1);
   await audit(page);
-  await popup.getByRole('button',{name:'إغلاق العرض'}).click();
+  if(process.env.BTHWANI_PROMO_SCREENSHOT)await popup.screenshot({path:process.env.BTHWANI_PROMO_SCREENSHOT});
+  const close=popup.getByRole('button',{name:'إغلاق العرض'});
+  await close.focus();
+  await page.keyboard.press('Enter');
   await popup.waitFor({state:'hidden'});
   await page.reload();
   await page.getByTestId('customer-promo-campaigns-strip').waitFor({timeout:60000});
@@ -69,6 +73,16 @@ async function audit(page){
   await linkedPage.getByTestId('gentle-promo-popup').getByRole('button',{name:'عرض التفاصيل'}).click({timeout:60000});
   await linkedPage.waitForURL(url=>url.pathname.includes('/store/'+store.id)&&url.searchParams.get('campaign')===String(campaign.id));
   await linked.close();
-  console.log('PASS managed popup, dismissal, persisted cooldown, campaign navigation, RTL and axe');
+  const narrow=await browser.newContext({locale:'ar',viewport:{width:390,height:844}});
+  const narrowPage=await narrow.newPage();
+  await narrowPage.goto(origin+'/');
+  const narrowPopup=narrowPage.getByTestId('gentle-promo-popup');
+  await narrowPopup.getByText(title,{exact:true}).waitFor({timeout:60000});
+  const bounds=await narrowPopup.boundingBox();
+  assert.ok(bounds&&bounds.x>=0&&bounds.x+bounds.width<=390,'Popup must fit the narrow viewport');
+  await audit(narrowPage);
+  if(process.env.BTHWANI_PROMO_NARROW_SCREENSHOT)await narrowPopup.screenshot({path:process.env.BTHWANI_PROMO_NARROW_SCREENSHOT});
+  await narrow.close();
+  console.log('PASS managed popup, keyboard dismissal, persisted cooldown, campaign navigation, narrow RTL and axe');
  }finally{try{if(cleanup)await cleanup()}finally{await browser.close()}}
 })().catch(e=>{console.error(e.message);process.exitCode=1});
