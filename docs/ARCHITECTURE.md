@@ -880,6 +880,60 @@ Use structured diagnostic events and correlation across affected components, exc
 
 Operator development administration is the authorized surface for integration management. Evaluate API credentials, webhook configuration and delivery, event and request diagnostics, and socket visibility against actual integration needs. Credential authority, event production and delivery remain with their owning backend domains. Enforce scoped authorization and audit, minimize sensitive diagnostics and protect secrets. Store order integrations use a verified `orders:read` credential bound to a canonical `store:<id>` scope. Commerce owns the bounded, minimal order projection and emits `order.created` and `order.status_changed` snapshots in the order transaction. Developer owns scoped endpoint selection, signed delivery, retry and diagnostics. Credential rotation replaces the active key atomically, preserving scope and expiry. The previous key stops authenticating immediately. Management changes record immutable, secret-free actor, scope, resource and revision evidence. Event identifiers remain stable across retries. Delivery leases are claimed one at a time. An expired lease records an unknown outcome and consumes an attempt before a bounded retry. Revocation invalidates pending claims and dispatch rechecks endpoint authority. A request already authorized and in flight can still reach its destination after revocation. Receivers must deduplicate by event identifier. Credential and endpoint lists use scoped keyset pagination. Rotation stores the replacement link for targeted recovery. Credential and webhook creation use a caller-generated request identifier. Authorized recovery resolves the exact resource or closes an absent request with a durable tombstone, preventing a late creation from taking effect. The integration projection excludes customer and payment details. A credential's scope is checked against its active authority on each read. A separate developer engine is unnecessary. The Fleetbase reference and acceptance work are tracked in [#89](https://github.com/riqobth/bthwani/issues/89).
 
+### System observability
+
+Platform runtime owns instrumentation, collection and the read-only diagnostic
+projection. Domain owners retain business decisions and writes. Operator reads
+the projection through a scoped, authorized API and never queries PostgreSQL
+or monitoring endpoints directly. Developer administration remains responsible
+for integration credentials and webhook delivery diagnostics. Identity owns
+admission and revocation of a distinct platform technical read grant, subject
+to authorized policy management. Check the current grant on each diagnostic
+operation and audit access at the owning API without sensitive payloads. Store,
+business and Developer diagnostics grants do not confer platform access.
+Grant provisioning and protected activation require owner-approved scope.
+
+Use OpenTelemetry instrumentation for Go request and dependency traces and
+metrics, with bounded route templates and error classes. Use Prometheus for
+time-series metrics when historical collection is needed. PostgreSQL
+`pg_stat_statements` provides cumulative query aggregates when enabled, and
+pool statistics and database wait information expose pressure. Use a restricted
+read-only collector credential and project only bounded, safe query families
+and aggregate measurements. Never expose SQL text or database query IDs in
+the Operator API or metric labels. Do not grant broad database administration
+rights to the application. Qualify extension installation, preload configuration
+and collector privileges in each environment. A trace or log store requires its
+own qualified retention and access controls. Grafana is optional for engineering
+investigation. Qualify versions, rights, overhead and deployment needs before
+adoption.
+
+Start locally with bounded in-process instrumentation and a read-only
+projection. Enable external export only after explicit environment approval.
+Bound exporter queues and timeouts, drop excess telemetry with a visible loss
+counter, and keep product requests independent of exporter health. The platform
+runtime owner manages collection budgets and retention under approved policy.
+Keep local synthetic development usable without external services or paid
+providers. Existing Developer diagnostics cover scoped webhook delivery.
+Direct Grafana access cannot replace the Operator's scoped product journey;
+use Grafana as an optional engineering aid. Reference capabilities are described
+in [OpenTelemetry Go](https://opentelemetry.io/docs/languages/go/),
+[Prometheus](https://prometheus.io/docs/introduction/overview/) and
+[PostgreSQL](https://www.postgresql.org/docs/current/pgstatstatements.html).
+
+Correlate request, dependency and background-work evidence where available.
+Report rates and latency distributions, including P95 from histograms, with
+the time window and data freshness. Derive database window aggregates from
+qualified snapshots where available. Detect resets, restarts and eviction and
+mark incomplete intervals as partial or unavailable. Query aggregates do not
+establish per-request causality. Limit label cardinality, trace sampling, retention and
+collection cost. Surface unavailable signals and distinguish suspected causes
+from demonstrated ones. Set alert thresholds and resource budgets from
+representative measurements. Collection failures must not block product work.
+Implement the smallest complete slice first and verify its data path before
+adding more collectors. Record acceptance in
+[#112](https://github.com/riqobth/bthwani/issues/112) and release qualification
+in [#61](https://github.com/riqobth/bthwani/issues/61).
+
 ## Reference-driven adoption
 
 BTHWANI product requirements and owner decisions govern scope. Reference priority

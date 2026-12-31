@@ -798,6 +798,19 @@ apply to each journey.
 | Policy and administration | Operator exposes the responsible domain's policy, scope, version and effective time. The owning domain checks the current grant before applying the change. | Deny unauthorized changes, preserve historical commitments and show the reason and current effective rule. |
 | Content and appearance | Content and Appearance own their respective drafts, review, publication and restoration. Catalogue and Merchants retain their own media and Store facts. | Preserve the published version on failed review or publication. Keep previews isolated from live writes. |
 | Developer integrations | Developer owns scoped credentials and delivery diagnostics. Domain owners produce authorized events and enforce their own writes. | Respect revocation, retain event identity and reconcile retries without duplicate effects. |
+| System observability | Authorized Operators inspect system health, API latency and errors, database pressure and background processing over a selected period. Platform runtime owns diagnostic signals. | Show stale or unavailable measurements explicitly. Allow scoped drill-down without exposing customer data, secrets or raw SQL. |
+
+### System observability
+
+Provide a read-only system health workspace in Operator for authorized technical
+roles. Show request volume, failures and latency, database connection pressure
+and slow query aggregates, background work and dependency health. Let the
+Operator move from an affected time window to evidence of likely bottlenecks.
+Distinguish observed facts from hypotheses and show when collection is stale
+or unavailable. Integration credential and webhook management remains a separate
+journey. See [system observability ownership](ARCHITECTURE.md#system-observability)
+and the delivery work in [#112](https://github.com/riqobth/bthwani/issues/112).
+The workspace does not authorize production access or external telemetry export.
 
 Apply the [acceptance policy](DEVELOPMENT.md#work-and-acceptance) to the actual
 affected applications and contracts. Local synthetic scenarios may exercise

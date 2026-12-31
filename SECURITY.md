@@ -26,6 +26,17 @@ The [intelligence reference](https://github.com/bthwani3-netizen/samrim/blob/0fa
 
 Minimizing user effort must preserve current authorization, tenant isolation, privacy and meaningful consent for consequential actions. Prefill only data the current actor may access for the task. Revalidate permissions and current facts at the owning operation, allow correction, and protect cached context on account switching. Do not silently execute financial, identity, custody or publication commitments from suggestions.
 
+System observability requires a separately provisioned platform technical
+read grant owned by Identity and checked on every diagnostic operation.
+Store, business and Developer grants do not confer platform access. Audit
+authorized diagnostic access without sensitive payloads. Keep collectors and raw telemetry on restricted
+networks. Exclude secrets, request bodies, personal, financial and location
+data from metrics, logs and traces. Do not expose raw SQL or identifiers that
+can reveal private data in Operator views. Restrict any privileged diagnostic
+access and audit it without recording sensitive payloads. Define retention,
+sampling and export controls before collecting persistent or external data.
+Verify denial, redaction and collection failure with synthetic data.
+
 ## Source, credentials and recovery
 
 Use native secret scanning/push protection and least-privilege pinned workflow dependencies; verify their live state. Store secrets outside public Git and untrusted workloads, separate environment and migration/runtime privileges, restrict access and document authorized revocation/rotation/recovery. Qualify provenance, applicable direct/transitive rights, security and reproducible inputs for the actual use, with proportionate scans and review. A final outbound product license and comprehensive distribution audit are later gates unless needed for the current import, use or publication. Do not publish or adopt materials with unresolved applicable rights. Do not execute reference setup or dependency scripts blindly. Protect backup/configuration/key material, test isolated recovery and verify restored authorization, data and integrity. See [ARCHITECTURE](docs/ARCHITECTURE.md) and [DEVELOPMENT](docs/DEVELOPMENT.md) for ownership and acceptance. For sensitive changes verify the exact revision against affected trust boundaries and failure cases. Follow the [change acceptance policy](docs/DEVELOPMENT.md#work-and-acceptance). Apply the sensitive integration requirements specified at that canonical source. Automated findings and tests are evidence, not fabricated approvals. Operational separation of duties and protected owner decisions remain mandatory.

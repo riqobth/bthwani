@@ -463,6 +463,23 @@ For upgrade evidence, run historical fixtures against the schema version they ex
 
 For optional paid intelligence, verify denied and stale availability, zero budget, concurrent reservations, interruption after dispatch, unknown provider usage and reconciliation, retries, emergency stop and the ordinary no-model path. Use synthetic providers and bounded test costs. Verify each role's permitted tools and data independently, including session switching and cancellation after a committed action. Paid calls or production activation require separate owner authorization.
 
+### Observability acceptance
+
+For [system observability](ARCHITECTURE.md#system-observability), verify the
+actual signal path from synthetic requests and background work through collection
+to the authorized Operator view. Exercise slow queries, timeouts, failures,
+pool pressure, unavailable collectors, exporter backpressure, disabled signals
+and permission denial. Verify redaction,
+freshness, bounded cardinality and retention. Exercise database statistic
+resets, restarts, eviction and missing history. Verify partial intervals and
+avoid inferring per-request causes from aggregate queries. Measure overhead against a
+representative baseline and record the workload and limits in the owning issue.
+Use local k6 with usage reporting disabled when a representative performance
+scenario applies. Verify Operator navigation, Arabic/RTL, accessibility and
+drill-down with Playwright and applicable axe checks. Record user effort
+before and after. Production telemetry export, retention and alert activation
+require the relevant owner decisions and release qualification.
+
 ## Continuous live development
 
 ### Development-first, local-first, source-first
