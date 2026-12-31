@@ -206,6 +206,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
   router.setParams({section: next === 'overview' ? undefined : next});
  }, []);
  const reservationEligible=!!selected&&reservationEligibility?.storeId===selected.id&&(reservationEligibility.eligible||reservationEligibility.hasHistory);
+ const reservationEligibilityLoading=!!selected&&(access.get(selected.id)==='owner'||access.get(selected.id)==='manager')&&reservationEligibility?.storeId!==selected.id;
  const shoppingEnabled=!(selected&&reservationEligibility?.storeId===selected.id&&!reservationEligibility.shoppingEnabled);
  useEffect(()=>{
   let live=true;
@@ -547,7 +548,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
              store={selected} access={access.get(selected.id)} onRefresh={()=>void refresh()} busy={busy} reservationEligible={reservationEligible} shoppingEnabled={shoppingEnabled}/>
            ) : selected ? (
             <MerchantWorkspaceSections
-             client={client} session={session} selected={selected} section={section} reservationEligible={reservationEligible} shoppingEnabled={shoppingEnabled} pendingReservationCount={pendingReservationCount}
+             client={client} session={session} selected={selected} section={section} reservationEligible={reservationEligible} reservationEligibilityLoading={reservationEligibilityLoading} shoppingEnabled={shoppingEnabled} pendingReservationCount={pendingReservationCount}
              inquiryRequest={inquiryRequest?.storeId===selected.id?inquiryRequest:undefined}
              settingsSection={settingsSection} onChangeSettingsSection={setSettingsSection} onSetSection={setSection}
              wide={wide} busy={busy} logoutPending={logoutPending} workspaceIncomplete={workspaceIncomplete}

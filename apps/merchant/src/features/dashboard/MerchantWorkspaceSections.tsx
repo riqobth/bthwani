@@ -68,6 +68,7 @@ type Props = {
  selected: Store;
  section: WorkspaceSection;
  reservationEligible: boolean;
+ reservationEligibilityLoading: boolean;
  shoppingEnabled: boolean;
  pendingReservationCount?: number;
  inquiryRequest?:{id:number;revision:number};
@@ -118,6 +119,7 @@ export function MerchantWorkspaceSections({
  selected,
  section,
  reservationEligible,
+ reservationEligibilityLoading,
  shoppingEnabled,
  pendingReservationCount = 0,
  inquiryRequest,
@@ -175,6 +177,9 @@ export function MerchantWorkspaceSections({
  }
  return (
   <>
+   {section === 'overview' && reservationEligibilityLoading ? (
+    <Body role="status" color="muted">جارٍ التحقق من أهلية الحجوزات لهذا المتجر…</Body>
+   ) : null}
    {workspaceIncomplete ? (
     <Banner tone="warning">
      <Stack gap="sm">

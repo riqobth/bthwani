@@ -185,6 +185,12 @@ async function setOperatorReservationEligibility(operator, storeName, enabled) {
 
     stage = "Merchant booking-only Store navigation";
     await merchant.page.goto(merchant.origin);
+    const reservationWorkspacePattern =
+      `**/merchant/stores/${bookingOnlyStore.id}/reservations**`;
+    await merchant.page.route(reservationWorkspacePattern, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 750));
+      await route.continue();
+    });
     await merchant.page
       .getByRole("button", { name: "تغيير المتجر" })
       .click();
@@ -193,8 +199,13 @@ async function setOperatorReservationEligibility(operator, storeName, enabled) {
       .getByRole("button", { name: bookingOnlyStore.name, exact: true })
       .click();
     await merchant.page
+      .getByRole("status")
+      .filter({ hasText: "جارٍ التحقق من أهلية الحجوزات لهذا المتجر…" })
+      .waitFor({ timeout: 10_000 });
+    await merchant.page
       .getByRole("button", { name: "العروض والحجوزات", exact: true })
       .waitFor({ timeout: 60_000 });
+    await merchant.page.unroute(reservationWorkspacePattern);
     assert.equal(
       await merchant.page
         .getByRole("button", { name: "الطلبات", exact: true })
