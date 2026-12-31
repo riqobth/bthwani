@@ -39,6 +39,7 @@ import { ParcelsContent } from "../logistics/ParcelsPanel";
 import { RidesContent } from "../mobility/RidesPanel";
 import { CustomerShoppingPage } from "../shopping/CustomerShoppingPage";
 import { CustomerReservationsContent } from "../reservations/CustomerReservationsContent";
+import { CustomerClassifiedsContent } from "../classifieds/CustomerClassifiedsContent";
 import {CustomerArrivalInbox} from "../orders/CustomerArrivalInbox";
 import { CustomerOrders,type OrderFilter } from "../orders/CustomerOrders";
 import {canRestoreCustomerServicePreference,customerServiceRoute,isIncompleteCustomerServiceRoute,parseCustomerServiceKey,type CustomerServiceKey} from './customer-service-selection';
@@ -161,8 +162,9 @@ export default function Customer() {
   const support = qSupport ?? (routeSegment === 'support' ? '1' : undefined);
   const parcels = qParcels ?? (routeSegment === 'parcels' ? '1' : undefined);
   const rides = qRides ?? (routeSegment === 'rides' ? '1' : undefined);
+  const market=qMarket ?? (routeSegment==='market'?'1':undefined);
   const reservations=qReservations ?? (routeSegment==='reservations'?'1':undefined);
-  const currentCustomerService:CustomerServiceKey=rides!==undefined?'rides':reservations!==undefined?'reservations':preferredService;
+  const currentCustomerService:CustomerServiceKey=rides!==undefined?'rides':market!==undefined?'market':reservations!==undefined?'reservations':preferredService;
   const cartCount=Object.values(draftBook.drafts.stores).filter(items=>Object.keys(items).length>0).length;
   const page=id!==undefined?'browse':savedLists==='1'?(from==='cart'?'cart':'account'):account==='1'?'account':orders==='1'?'orders':subscriptions==='1'?'subscriptions':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'home';
   const showOrders=page==='orders';
@@ -223,10 +225,10 @@ export default function Customer() {
        location={browsingLocation} onChange={setBrowsingLocation} accountSectionOpen={!!accountPanel}/>}
       floatingFooter={!storeRoute}
       workspaceFooter={<><CustomerCartDock/>{storeRoute?null:<CustomerMobileNavigation page={page} cartCount={cartCount}/>}</>}
-      workspacePage={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||reservations!==undefined||!!accountPanel} workspaceAccount={account==='1'&&(!accountPanel||accountPanel==='security')}
+      workspacePage={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||market!==undefined||reservations!==undefined||!!accountPanel} workspaceAccount={account==='1'&&(!accountPanel||accountPanel==='security')}
       enrollmentRole="customer"
-      title={showOrders?'طلباتي':showSubscriptions?'الاشتراكات':reservations!==undefined?'العروض والحجوزات':'المتاجر'}
-      subtitle={showOrders?'تابع الطلبات واستلم الإيصالات وتواصل بشأنها.':showSubscriptions?'تفاصيل الباقات والعروض عند تفعيلها.':reservations!==undefined?'اختر العرض والموعد وأرسل طلبك للتاجر. لا يوجد دفع عند الإرسال.':'اختر منتجاتك وتابع طلبك حتى الاستلام.'}
+      title={showOrders?'طلباتي':showSubscriptions?'الاشتراكات':market!==undefined?'السوق المفتوح':reservations!==undefined?'العروض والحجوزات':'المتاجر'}
+      subtitle={showOrders?'تابع الطلبات واستلم الإيصالات وتواصل بشأنها.':showSubscriptions?'تفاصيل الباقات والعروض عند تفعيلها.':market!==undefined?'إعلانات شخصية مباشرة بين المستخدمين دون دفع أو توصيل عبر المنصة.':reservations!==undefined?'اختر العرض والموعد وأرسل طلبك للتاجر. لا يوجد دفع عند الإرسال.':'اختر منتجاتك وتابع طلبك حتى الاستلام.'}
       empty="لا توجد طلبات بعد."
       renderWorkspace={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session, retryRead) => <>
        {currentCustomerService==='shopping'?<VerifiedBasketReminder client={api} session={session} scope={scope} owner={draftOwner} canEdit={canEditDraft} book={draftBook}
@@ -234,7 +236,7 @@ export default function Customer() {
        {currentCustomerService==='shopping'&&basketReminderRestore==='1'&&basketRestore&&basketRestore.scope===scope&&scope?
         <BasketReminderRestore key={scope} client={api} scope={scope} book={draftBook} items={basketRestore.items} busy={busy}
          onClose={()=>{setBasketRestore(null);router.replace({pathname:'/',params:basketRestore.fromNotifications?{account:'1',accountSection:'offerAlerts'}:{cart:'1'}})}}/>:
-       showOrders||showSubscriptions||account==='1'||parcels!==undefined||rides!==undefined||reservations!==undefined?null:(
+       showOrders||showSubscriptions||account==='1'||parcels!==undefined||rides!==undefined||market!==undefined||reservations!==undefined?null:(
         <StoreWorkspace
           page={page}
           searchMode={searchMode}
@@ -255,10 +257,10 @@ export default function Customer() {
           savedAddresses={scope ? (rows?.[0]?.addresses ?? []) : []}
         />
       )}</>}
-      load={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||reservations!==undefined||(account==='1'&&accountPanel!=='addresses'&&accountPanel!=='wallet'&&accountPanel!=='offerAlerts')?loadVerifiedWorkspace:loadCustomer}
+      load={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||market!==undefined||reservations!==undefined||(account==='1'&&accountPanel!=='addresses'&&accountPanel!=='wallet'&&accountPanel!=='offerAlerts')?loadVerifiedWorkspace:loadCustomer}
       onLogout={onLogout}
       render={(rows, send, busy, commit, reader) =>
-        reservations!==undefined?<CustomerReservationsContent key={reader.scope??'guest'} client={reader.client} session={reader.scope?reader.session:undefined}/>:showSubscriptions?<CustomerDeliverySubscriptions key={reader.scope??"guest"} client={reader.client} session={reader.scope?reader.session:undefined} scope={reader.scope}/>:parcels!==undefined||rides!==undefined?(
+        market!==undefined?<CustomerClassifiedsContent key={reader.scope??'guest'} client={reader.client} session={reader.scope?reader.session:undefined}/>:reservations!==undefined?<CustomerReservationsContent key={reader.scope??'guest'} client={reader.client} session={reader.scope?reader.session:undefined}/>:showSubscriptions?<CustomerDeliverySubscriptions key={reader.scope??"guest"} client={reader.client} session={reader.scope?reader.session:undefined} scope={reader.scope}/>:parcels!==undefined||rides!==undefined?(
           <Stack gap="lg">
             <SectionTitle>{parcels!==undefined?'وصل لي':'نقل الركاب'}</SectionTitle>
             <Button variant="ghost" onPress={()=>router.replace(from==='more'?{pathname:'/',params:{account:'1'}}:'/')}>{from==='more'?'العودة إلى إدارة الحساب':'العودة إلى المتاجر'}</Button>

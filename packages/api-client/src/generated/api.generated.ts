@@ -11039,6 +11039,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/classifieds/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listClassifiedCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/classifieds/listings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPublicClassifiedListings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/classifieds/listings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPublicClassifiedListing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/classifieds/listings/{id}/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["revealClassifiedListingContact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/classifieds/listings/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reportClassifiedListing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/classifieds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMyClassifiedListings"];
+        put?: never;
+        post: operations["createMyClassifiedListing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/classifieds/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateMyClassifiedListing"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/classifieds/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["transitionMyClassifiedListing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/classifieds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listOperatorClassifiedListings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/classifieds/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decideOperatorClassifiedListing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/classifieds/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listOperatorClassifiedReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/classifieds/reports/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resolveOperatorClassifiedReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -20658,6 +20850,224 @@ export interface components {
         ReservationNotificationPage: {
             items: components["schemas"]["ReservationNotification"][];
             more: boolean;
+        };
+        /** @enum {string} */
+        ClassifiedContactMethod: "phone" | "sms" | "whatsapp";
+        /** @enum {string} */
+        ClassifiedCondition: "new" | "used" | "other";
+        /** @enum {string} */
+        ClassifiedListingState: "draft" | "pending_review" | "published" | "rejected" | "sold" | "withdrawn" | "suspended" | "expired";
+        ClassifiedCategory: {
+            /** Format: int64 */
+            id: number;
+            nameAr: string;
+            nameEn: string;
+            icon: string;
+            /** Format: int64 */
+            parentId: number | null;
+        };
+        ClassifiedPublicListing: {
+            /** Format: int64 */
+            id: number;
+            revision: string;
+            state: components["schemas"]["ClassifiedListingState"];
+            /** Format: int64 */
+            categoryId: number;
+            categoryNameAr: string;
+            /** Format: int64 */
+            cityId: number;
+            cityName: string;
+            title: string;
+            description: string;
+            /** Format: int64 */
+            priceMinor: number | null;
+            currency: string;
+            condition: components["schemas"]["ClassifiedCondition"];
+            imageUrl: string;
+            contactMethods: components["schemas"]["ClassifiedContactMethod"][];
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: date-time */
+            changedAt: string;
+        };
+        ClassifiedPublicListingPage: {
+            items: components["schemas"]["ClassifiedPublicListing"][];
+            nextAfter: number | null;
+        };
+        ClassifiedOwnerListing: {
+            /** Format: int64 */
+            id: number;
+            revision: string;
+            state: components["schemas"]["ClassifiedListingState"];
+            /** Format: int64 */
+            categoryId: number;
+            categoryNameAr: string;
+            /** Format: int64 */
+            cityId: number;
+            cityName: string;
+            title: string;
+            description: string;
+            /** Format: int64 */
+            priceMinor: number | null;
+            currency: string;
+            condition: components["schemas"]["ClassifiedCondition"];
+            imageUrl: string;
+            contactMethods: components["schemas"]["ClassifiedContactMethod"][];
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: date-time */
+            changedAt: string;
+            contactPhone: string;
+            allowPhone: boolean;
+            allowSms: boolean;
+            allowWhatsapp: boolean;
+            hasApprovedRevision: boolean;
+            /** @enum {string} */
+            latestRevisionState: "draft" | "pending_review" | "approved" | "rejected";
+            reviewNote: string;
+            /** Format: date-time */
+            submittedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ClassifiedOwnerListingPage: {
+            items: components["schemas"]["ClassifiedOwnerListing"][];
+            nextAfter: number | null;
+        };
+        ClassifiedSaveRequest: {
+            /** Format: uuid */
+            commandId: string;
+            expectedRevision?: string;
+            /** Format: int64 */
+            categoryId: number;
+            /** Format: int64 */
+            cityId: number;
+            title: string;
+            description: string;
+            /** Format: int64 */
+            priceMinor?: number | null;
+            currency: string;
+            condition: components["schemas"]["ClassifiedCondition"];
+            imageUrl?: string;
+            contactPhone: string;
+            allowPhone: boolean;
+            allowSms: boolean;
+            allowWhatsapp: boolean;
+            submit: boolean;
+        };
+        ClassifiedTransitionRequest: {
+            /** Format: uuid */
+            commandId: string;
+            expectedRevision: string;
+            /** @enum {string} */
+            action: "submit" | "mark_sold" | "withdraw" | "renew";
+        };
+        ClassifiedContactRequest: {
+            method: components["schemas"]["ClassifiedContactMethod"];
+        };
+        ClassifiedContactResponse: {
+            /** Format: int64 */
+            listingId: number;
+            method: components["schemas"]["ClassifiedContactMethod"];
+            phone: string;
+        };
+        ClassifiedReportRequest: {
+            /** Format: uuid */
+            commandId: string;
+            /** @enum {string} */
+            reason: "prohibited" | "spam" | "fraud" | "wrong_category" | "sold" | "other";
+            details: string;
+        };
+        ClassifiedReportResponse: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            listingId: number;
+            reason: string;
+            state: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ClassifiedOperatorListing: {
+            /** Format: int64 */
+            id: number;
+            revision: string;
+            state: components["schemas"]["ClassifiedListingState"];
+            /** Format: int64 */
+            categoryId: number;
+            categoryNameAr: string;
+            /** Format: int64 */
+            cityId: number;
+            cityName: string;
+            title: string;
+            description: string;
+            /** Format: int64 */
+            priceMinor: number | null;
+            currency: string;
+            condition: components["schemas"]["ClassifiedCondition"];
+            imageUrl: string;
+            contactMethods: components["schemas"]["ClassifiedContactMethod"][];
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: date-time */
+            changedAt: string;
+            /** Format: int64 */
+            latestRevisionId: number;
+            latestRevisionState: string;
+            reviewNote: string;
+            hasApprovedRevision: boolean;
+            openReportCount: number;
+        };
+        ClassifiedOperatorListingPage: {
+            items: components["schemas"]["ClassifiedOperatorListing"][];
+            nextAfter: number | null;
+        };
+        ClassifiedOperatorDecisionRequest: {
+            /** Format: uuid */
+            commandId: string;
+            expectedRevision: string;
+            /** @enum {string} */
+            decision: "approve" | "reject" | "suspend" | "restore";
+            note: string;
+        };
+        ClassifiedOperatorReport: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            listingId: number;
+            listingTitle: string;
+            listingState: string;
+            listingRevision: string;
+            reason: string;
+            details: string;
+            state: string;
+            resolutionNote: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            resolvedAt: string | null;
+        };
+        ClassifiedOperatorReportPage: {
+            items: components["schemas"]["ClassifiedOperatorReport"][];
+            nextAfter: number | null;
+        };
+        ClassifiedOperatorResolveReportRequest: {
+            /** Format: uuid */
+            commandId: string;
+            /** @enum {string} */
+            resolution: "dismiss" | "suspend_listing";
+            note: string;
+        };
+        ClassifiedOperatorResolveReportResponse: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            listingId: number;
+            reason: string;
+            state: string;
+            resolutionNote: string;
+            /** Format: date-time */
+            resolvedAt: string;
         };
     };
     responses: never;
@@ -79570,6 +79980,702 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+        };
+    };
+    listClassifiedCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedCategory"][];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listPublicClassifiedListings: {
+        parameters: {
+            query?: {
+                categoryId?: number;
+                cityId?: number;
+                q?: string;
+                minPrice?: number;
+                maxPrice?: number;
+                currency?: string;
+                after?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedPublicListingPage"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getPublicClassifiedListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedPublicListing"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    revealClassifiedListingContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassifiedContactRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedContactResponse"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reportClassifiedListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassifiedReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedReportResponse"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listMyClassifiedListings: {
+        parameters: {
+            query?: {
+                after?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedOwnerListingPage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createMyClassifiedListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassifiedSaveRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedOwnerListing"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateMyClassifiedListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassifiedSaveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedOwnerListing"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    transitionMyClassifiedListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassifiedTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedOwnerListing"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listOperatorClassifiedListings: {
+        parameters: {
+            query?: {
+                state?: string;
+                after?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedOperatorListingPage"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decideOperatorClassifiedListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassifiedOperatorDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedOperatorListing"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listOperatorClassifiedReports: {
+        parameters: {
+            query?: {
+                state?: string;
+                after?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedOperatorReportPage"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    resolveOperatorClassifiedReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassifiedOperatorResolveReportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedOperatorResolveReportResponse"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -440,6 +440,7 @@ without acquiring write authority over the underlying records.
 | `content` | Platform banners, category icons, placement and their rights-recorded media. Placement and click destination are distinct. Product and Store media remain with their owners. |
 | `appearance` | Application and Store visual settings, drafts, review, publication and restoration. |
 | `discovery` | Authorized discovery preferences, favorites and purchase-bound Store and Product ratings and reviews. Catalogue and Merchants remain the owners of offer and Store facts. Commerce captures historical Product identity at order creation. |
+| `classifieds` | Personal classified listings, reviewable revisions, 30-day expiry, city-only public visibility, seller opt-in contact reveal, abuse reports and Operator moderation actions. It owns no Store inventory, checkout, order, delivery or payment effects. |
 | `reservations` | Bookable offers, time and price terms, availability, per-offer capacity blocks, reservation requests, merchant decisions and cancellation. It owns no payment or ledger effects. |
 | `notifications` | Notification delivery, device registration and preferences. Commerce owns order conversation content. |
 | `support` | Scoped support cases, investigation, escalation and resolution. Financial and custody changes remain with their owners. |

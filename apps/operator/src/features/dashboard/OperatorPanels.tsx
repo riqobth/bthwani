@@ -56,6 +56,7 @@ const StoreReviewModeration = lazy(() => import("../stores/StoreReviewModeration
 const DiscoveryCategoriesPanel = lazy(() => import("../stores/DiscoveryCategoriesPanel").then(module => ({ default: module.DiscoveryCategoriesPanel })));
 const PublishedStoreDirectory = lazy(() => import("../stores/PublishedStoreDirectory").then(module => ({ default: module.PublishedStoreDirectory })));
 const StoreReviewQueue = lazy(() => import("../stores/StoreReviewQueue").then(module => ({ default: module.StoreReviewQueue })));
+const ClassifiedsModerationPanel = lazy(() => import("../classifieds/ClassifiedsModerationPanel").then(module => ({ default: module.ClassifiedsModerationPanel })));
 
 // A failed workspace download can occur after deployment or a connection
 // interruption. Keep navigation available and offer an explicit reload.
@@ -114,6 +115,7 @@ export const sectionDescriptions: Record<string,string> = {
   policies:"راجع القواعد السارية ونطاقها وانتقل إلى القسم المسؤول عن إدارتها.",
   developer:"إدارة مفاتيح API المحددة ونقاط Webhook الموقّعة وسجل التسليم المحجوب.",
   "global-shopping":"إدارة طلبات الشراء من المواقع العالمية بشكل منفصل عن «وصل لي».",
+  classifieds:"مراجعة إعلانات السوق المفتوح الشخصية والبلاغات دون عرض أرقام التواصل.",
 };
 type Props = {
   client: ReturnType<typeof productClient>;
@@ -438,6 +440,11 @@ export function OperatorPanels({
             label: "الشراء من المواقع العالمية",
             children: <GlobalShoppingPanel client={client} session={session} active={activeKey==="global-shopping"}
               onUnauthorized={onUnauthorized} onForbidden={onForbidden}/> ,
+          },
+          {
+            key: "classifieds",
+            label: "السوق المفتوح",
+            children: <ClassifiedsModerationPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>,
           },
         ].map(item=>({...item,children:
           <div style={{display:"flex",flexDirection:"column",gap:16,minWidth:0}}>

@@ -12,6 +12,7 @@ export const navigationGroups=[
   ['captains','إدارة الكباتن','captains'],['fleet','الأسطول والمركبات','captains'],
   ['logistics','وصل لي','catalog'],['mobility','نقل الركاب','captains'],
   ['global-shopping','الشراء من المواقع العالمية','catalog'],
+  ['classifieds','السوق المفتوح','stores'],
  ]},
  {key:'finance',label:'المالية',items:[
   ['wallets','مطابقة شحن المحافظ','wallets'],['payouts','سحب المستحقات','wallets'],['wallet-changes','مراجعة تغيير المحافظ','wallets'],['merchant-wallet-changes','مراجعة تغيير محافظ التجار','wallets'],['captain-wallet-changes','مراجعة تغيير محافظ الكباتن','wallets'],['ledger','دفتر الأستاذ','ledger'],

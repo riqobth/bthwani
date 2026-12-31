@@ -116,6 +116,9 @@ export type {DiscoveryOffer} from "./domains/discovery/discovery";
 import { reservationOperations } from './domains/reservations/reservations';
 export type * from './domains/reservations/contracts';
 export type { ReservationOfferFilters, ReservationAvailabilityQuery } from './domains/reservations/reservations';
+import { classifiedOperations } from './domains/classifieds/classifieds';
+export type * from './domains/classifieds/contracts';
+export type { ClassifiedListingFilters } from './domains/classifieds/classifieds';
 import { favoriteOperations } from "./domains/discovery/favorites";
 import {savedShoppingListOperations} from './domains/discovery/shopping-lists';
 export type {ShoppingListItem,SavedShoppingList,ShoppingLists} from './domains/discovery/shopping-lists';
@@ -299,6 +302,7 @@ export function productClient(
     ...storePageOperations(context),
     ...discoveryOperations(context),
     ...reservationOperations(context),
+    ...classifiedOperations(context),
     ...basketComparisonOperations(context),
     ...favoriteOperations(context),
     ...offerFavoriteOperations(context),
