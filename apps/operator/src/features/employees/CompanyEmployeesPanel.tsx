@@ -378,8 +378,8 @@ export function CompanyEmployeesPanel({
             {selected.documents.length > 0 ? (
               <div>
                 <Typography.Text strong>المستندات:</Typography.Text>{" "}
-                {selected.documents.map((doc, idx) => (
-                  <Tag key={`${doc.title}-${idx}`}>
+                {selected.documents.map((doc) => (
+                  <Tag key={JSON.stringify(doc)}>
                     {doc.title} ({doc.refCode || "بدون مرجع"})
                   </Tag>
                 ))}
@@ -389,7 +389,7 @@ export function CompanyEmployeesPanel({
               <Typography.Text strong>المناوبات ({selected.shifts?.length ?? 0}):</Typography.Text>
               <Space wrap style={{ marginInlineStart: 8 }}>
                 {(selected.shifts ?? []).map((s) => (
-                  <Tag key={s.id} color={s.active ? "blue" : "default"}>
+                  <Tag key={s.id} color={s.active ? "processing" : "default"}>
                     {DAYS[s.dayOfWeek]} {s.startTime}–{s.endTime}
                     {s.label ? ` (${s.label})` : ""}
                     {!s.active ? " [موقوفة]" : ""}

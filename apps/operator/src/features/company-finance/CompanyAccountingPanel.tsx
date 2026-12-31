@@ -383,15 +383,15 @@ export function CompanyAccountingPanel({
                   {r.reversedByEntryId ? (
                     <Tag color="warning">معكوس #{r.reversedByEntryId}</Tag>
                   ) : r.entryKind === "reversal" ? (
-                    <Tag color="purple">عكس #{r.reversesEntryId}</Tag>
+                    <Tag color="processing">عكس #{r.reversesEntryId}</Tag>
                   ) : (
                     <Tag color="success">مرحل</Tag>
                   )}
                   {r.allocatedMinor > 0 ? (
-                    <Tag color="blue">مخصص {formatMoney(r.allocatedMinor, r.currency)}</Tag>
+                    <Tag color="processing">مخصص {formatMoney(r.allocatedMinor, r.currency)}</Tag>
                   ) : null}
                   {r.receiptLinkCount > 0 ? (
-                    <Tag color="cyan">استلام ({r.receiptLinkCount})</Tag>
+                    <Tag color="default">استلام ({r.receiptLinkCount})</Tag>
                   ) : null}
                 </Space>
               ),

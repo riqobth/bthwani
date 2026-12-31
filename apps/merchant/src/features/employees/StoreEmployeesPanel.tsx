@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ServiceError,
   type Session,
@@ -18,6 +18,7 @@ import {
   Stack,
   Title,
 } from "@bthwani/ui/components";
+import { employeeEditRequest, type EmployeeEditFields } from "./employee-edit";
 
 const STATUS_LABELS: Record<WorkforceEmploymentStatus, string> = {
   active: "على رأس العمل",
@@ -50,6 +51,9 @@ export function StoreEmployeesPanel({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [editFields, setEditFields] = useState<EmployeeEditFields | null>(null);
+  const [editConflict, setEditConflict] = useState(false);
+  const editAttempt = useRef<{ signature: string; commandId: string } | null>(null);
 
   const [fullName, setFullName] = useState("");
   const [jobTitle, setJobTitle] = useState("");
@@ -129,8 +133,65 @@ export function StoreEmployeesPanel({
     try {
       const detail = await client.getStoreEmployee(session, storeId, id);
       setSelected(detail);
+      setEditFields(null);
+      setEditConflict(false);
+      editAttempt.current = null;
     } catch {
       setError("تعذر تحميل تفاصيل الموظف.");
+    }
+  };
+
+  const startEdit = () => {
+    if (!selected || selected.employmentStatus === "ended") return;
+    setEditFields({
+      fullName: selected.fullName,
+      jobTitle: selected.jobTitle,
+      department: selected.department,
+      phone: selected.phone,
+      startDate: selected.startDate,
+      notes: selected.notes,
+      employmentStatus: selected.employmentStatus,
+    });
+    setEditConflict(false);
+    editAttempt.current = null;
+    setError(null);
+    setMessage(null);
+  };
+
+  const saveEdit = async () => {
+    if (!selected || !editFields || editConflict) return;
+    if (!editFields.fullName.trim() || !editFields.jobTitle.trim() || !editFields.startDate.trim()) {
+      setError("أكمل الاسم والمسمى الوظيفي وتاريخ البدء.");
+      return;
+    }
+    const signature = JSON.stringify([selected.id, selected.revision, editFields]);
+    if (editAttempt.current?.signature !== signature) {
+      editAttempt.current = { signature, commandId: commandId() };
+    }
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const updated = await client.updateStoreEmployee(
+        session, storeId, selected.id,
+        employeeEditRequest(selected, editFields, editAttempt.current.commandId),
+      );
+      setSelected(updated);
+      setEditFields(null);
+      editAttempt.current = null;
+      setMessage("تم تحديث سجل الموظف.");
+      await load();
+    } catch (err) {
+      if (err instanceof ServiceError && err.status === 409) {
+        setEditConflict(true);
+        setError("تغير السجل منذ فتحه. حمّل النسخة الحديثة قبل التعديل مجددًا.");
+      } else if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+        setError("انتهت الجلسة أو لم تعد لديك صلاحية تعديل هذا السجل.");
+      } else {
+        setError("تعذر تأكيد الحفظ. أعد المحاولة بالبيانات نفسها للتحقق من النتيجة.");
+      }
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -196,7 +257,7 @@ export function StoreEmployeesPanel({
           <Field label="القسم (اختياري)" value={department} onChangeText={setDepartment} />
           <Field label="الهاتف (اختياري +967...)" value={phone} onChangeText={setPhone} />
           <Field label="تاريخ البدء (YYYY-MM-DD)" value={startDate} onChangeText={setStartDate} />
-          <Button disabled={disabled || busy} onPress={() => void createEmployee()}>
+          <Button disabled={disabled || busy || !!editFields} onPress={() => void createEmployee()}>
             {busy ? "جارٍ الحفظ..." : "حفظ سجل الموظف"}
           </Button>
         </Stack>
@@ -227,7 +288,7 @@ export function StoreEmployeesPanel({
                     <Badge tone={emp.employmentStatus === "active" ? "success" : "neutral"}>
                       {STATUS_LABELS[emp.employmentStatus]}
                     </Badge>
-                    <Button variant="secondary" onPress={() => void openDetail(emp.id)}>
+                    <Button variant="secondary" disabled={busy || !!editFields} onPress={() => void openDetail(emp.id)}>
                       التفاصيل
                     </Button>
                   </Row>
@@ -243,7 +304,7 @@ export function StoreEmployeesPanel({
           <Stack gap="sm">
             <Row justifyContent="space-between" alignItems="center">
               <Title>بطاقة: {selected.fullName}</Title>
-              <Button variant="secondary" onPress={() => setSelected(null)}>
+              <Button variant="secondary" disabled={busy || !!editFields} onPress={() => setSelected(null)}>
                 إغلاق
               </Button>
             </Row>
@@ -251,6 +312,87 @@ export function StoreEmployeesPanel({
               {selected.jobTitle} • الحالة: {STATUS_LABELS[selected.employmentStatus]}
               {selected.endDate ? ` • انتهاء: ${selected.endDate}` : ""}
             </Body>
+            {selected.employmentStatus !== "ended" && !editFields ? (
+              <Button variant="secondary" disabled={disabled || busy} onPress={startEdit}>
+                تعديل السجل
+              </Button>
+            ) : null}
+            {editFields ? (
+              <Stack gap="sm" testID="store-employee-editor">
+                <Title>تعديل بيانات الموظف</Title>
+                <Field
+                  label="الاسم الكامل"
+                  disabled={busy}
+                  value={editFields.fullName}
+                  onChangeText={(fullName) => setEditFields({ ...editFields, fullName })}
+                />
+                <Field
+                  label="المسمى الوظيفي"
+                  disabled={busy}
+                  value={editFields.jobTitle}
+                  onChangeText={(jobTitle) => setEditFields({ ...editFields, jobTitle })}
+                />
+                <Field
+                  label="القسم"
+                  disabled={busy}
+                  value={editFields.department}
+                  onChangeText={(department) => setEditFields({ ...editFields, department })}
+                />
+                <Field
+                  label="الهاتف (اختياري)"
+                  disabled={busy}
+                  value={editFields.phone}
+                  onChangeText={(phone) => setEditFields({ ...editFields, phone })}
+                />
+                <Field
+                  label="تاريخ البدء (YYYY-MM-DD)"
+                  disabled={busy}
+                  value={editFields.startDate}
+                  onChangeText={(startDate) => setEditFields({ ...editFields, startDate })}
+                />
+                <Field
+                  label="ملاحظات"
+                  disabled={busy}
+                  value={editFields.notes}
+                  onChangeText={(notes) => setEditFields({ ...editFields, notes })}
+                />
+                <Row gap="sm" flexWrap="wrap">
+                  <Button
+                    variant={editFields.employmentStatus === "active" ? "primary" : "secondary"}
+                    disabled={busy || editConflict}
+                    onPress={() => setEditFields({ ...editFields, employmentStatus: "active" })}
+                  >
+                    على رأس العمل
+                  </Button>
+                  <Button
+                    variant={editFields.employmentStatus === "on_leave" ? "primary" : "secondary"}
+                    disabled={busy || editConflict}
+                    onPress={() => setEditFields({ ...editFields, employmentStatus: "on_leave" })}
+                  >
+                    في إجازة
+                  </Button>
+                </Row>
+                <Row gap="sm" flexWrap="wrap">
+                  {editConflict ? (
+                    <Button disabled={busy} onPress={() => void openDetail(selected.id)}>تحميل النسخة الحديثة وترك التعديل</Button>
+                  ) : (
+                    <Button disabled={disabled || busy} onPress={() => void saveEdit()}>{busy ? "جارٍ الحفظ..." : "حفظ التعديل"}</Button>
+                  )}
+                  <Button
+                    variant="secondary"
+                    disabled={busy}
+                    onPress={() => {
+                      setEditFields(null);
+                      setEditConflict(false);
+                      editAttempt.current = null;
+                      setError(null);
+                    }}
+                  >
+                    إلغاء التعديل
+                  </Button>
+                </Row>
+              </Stack>
+            ) : null}
             <Body color="muted">المناوبات ({selected.shifts?.length ?? 0}):</Body>
             {(selected.shifts ?? []).map((s) => (
               <Body key={s.id}>
@@ -259,7 +401,7 @@ export function StoreEmployeesPanel({
                 {!s.active ? " [موقوفة]" : ""}
               </Body>
             ))}
-            {selected.employmentStatus !== "ended" ? (
+            {selected.employmentStatus !== "ended" && !editFields ? (
               <>
                 <Row gap="sm" flexWrap="wrap">
                   <Field label="اليوم (0=الأحد..6=السبت)" value={shiftDay} onChangeText={setShiftDay} />

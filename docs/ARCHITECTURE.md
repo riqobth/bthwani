@@ -436,6 +436,8 @@ without acquiring write authority over the underlying records.
 | `mobility` | Passenger ride booking, matching, fare decisions, trip state and ratings. |
 | `shopping` | Assisted global-shopping requests, quotes, purchase evidence and hub receipt. Fulfillment owns distribution groups and individual custody; Finance owns settlement. |
 | `finance` | Agreements, wallets, ledger postings, holds, payment allocations, cash coverage and collection, refunds, settlement and payout. It owns the financial effects of the other domains' events. |
+| `workforce` | Company and Store employment records, documents and shifts. Employment creates no identity or financial grants. |
+| `accounting` | Isolated private Merchant and Company books, business postings, allocations and reports. Finance retains authority over actual platform funds. |
 | `promotions` | Coupon and campaign eligibility, funding, redemption and reversal, shared loyalty program rules and points, and synthetic delivery subscription benefit eligibility and usage. Finance owns resulting monetary postings. |
 | `content` | Platform banners, category icons, placement and their rights-recorded media. Placement and click destination are distinct. Product and Store media remain with their owners. |
 | `appearance` | Application and Store visual settings, drafts, review, publication and restoration. |
