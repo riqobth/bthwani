@@ -123,11 +123,14 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 	}
 
 	var productHandler http.Handler = mux
-	diagnostics, err := observability.NewHTTP()
+	diagnostics, err := observability.New()
 	if err != nil {
 		slog.Warn("HTTP diagnostics unavailable")
 	} else {
-		productHandler = diagnostics.Wrap(mux)
+		productHandler = diagnostics.WrapHTTP(mux)
+		if err := diagnostics.ObservePool(db); err != nil {
+			slog.Warn("database pool diagnostics unavailable")
+		}
 		defer func() {
 			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 			defer cancel()

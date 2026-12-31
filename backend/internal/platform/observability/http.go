@@ -13,14 +13,15 @@ import (
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 )
 
-type HTTP struct {
+type Metrics struct {
 	provider *sdkmetric.MeterProvider
 	reader   *sdkmetric.ManualReader
 	requests metric.Int64Counter
 	duration metric.Float64Histogram
+	pool     metric.Registration
 }
 
-func NewHTTP() (*HTTP, error) {
+func New() (*Metrics, error) {
 	reader := sdkmetric.NewManualReader()
 	view := sdkmetric.NewView(sdkmetric.Instrument{Name: "http.server.request.duration"}, sdkmetric.Stream{
 		Aggregation: sdkmetric.AggregationExplicitBucketHistogram{
@@ -37,17 +38,22 @@ func NewHTTP() (*HTTP, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &HTTP{provider: provider, reader: reader, requests: requests, duration: duration}, nil
+	return &Metrics{provider: provider, reader: reader, requests: requests, duration: duration}, nil
 }
 
 // Snapshot collects cumulative aggregates without exporting request data.
-func (h *HTTP) Snapshot(ctx context.Context) (metricdata.ResourceMetrics, error) {
+func (h *Metrics) Snapshot(ctx context.Context) (metricdata.ResourceMetrics, error) {
 	var result metricdata.ResourceMetrics
 	err := h.reader.Collect(ctx, &result)
 	return result, err
 }
 
-func (h *HTTP) Shutdown(ctx context.Context) error { return h.provider.Shutdown(ctx) }
+func (h *Metrics) Shutdown(ctx context.Context) error {
+	if h.pool != nil {
+		_ = h.pool.Unregister()
+	}
+	return h.provider.Shutdown(ctx)
+}
 
 type statusWriter struct {
 	http.ResponseWriter
@@ -79,7 +85,7 @@ func methodLabel(method string) string {
 	}
 }
 
-func (h *HTTP) Wrap(next http.Handler) http.Handler {
+func (h *Metrics) WrapHTTP(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		recorder := &statusWriter{ResponseWriter: w}

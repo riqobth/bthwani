@@ -12,7 +12,7 @@ import (
 )
 
 func TestHTTPAggregatesTemplatesWithoutRequestData(t *testing.T) {
-	h, err := NewHTTP()
+	h, err := New()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +25,7 @@ func TestHTTPAggregatesTemplatesWithoutRequestData(t *testing.T) {
 		}
 		_, _ = w.Write([]byte("ok"))
 	})
-	handler := h.Wrap(mux)
+	handler := h.WrapHTTP(mux)
 	for _, path := range []string{"/stores/1?token=secret", "/stores/2", "/stores/3"} {
 		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", path, nil))
 	}
@@ -62,7 +62,7 @@ func TestHTTPAggregatesTemplatesWithoutRequestData(t *testing.T) {
 }
 
 func TestHTTPPreservesPanicAndUnmatchedRoute(t *testing.T) {
-	h, err := NewHTTP()
+	h, err := New()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestHTTPPreservesPanicAndUnmatchedRoute(t *testing.T) {
 				t.Error("handler panic was not preserved")
 			}
 		}()
-		h.Wrap(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		h.WrapHTTP(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 			panic("failure")
 		})).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("UNUSUAL", "/private/secret", nil))
 	}()
@@ -106,12 +106,12 @@ func BenchmarkHTTP(b *testing.B) {
 	mux.HandleFunc("GET /stores/{id}", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
-	h, err := NewHTTP()
+	h, err := New()
 	if err != nil {
 		b.Fatal(err)
 	}
 	defer h.Shutdown(context.Background())
-	for name, handler := range map[string]http.Handler{"plain": mux, "instrumented": h.Wrap(mux)} {
+	for name, handler := range map[string]http.Handler{"plain": mux, "instrumented": h.WrapHTTP(mux)} {
 		b.Run(name, func(b *testing.B) {
 			request := httptest.NewRequest("GET", "/stores/1", nil)
 			b.ReportAllocs()
