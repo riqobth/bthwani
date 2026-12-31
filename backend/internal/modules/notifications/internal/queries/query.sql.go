@@ -660,6 +660,22 @@ func (q *Queries) RemoveAndroid(ctx context.Context, arg RemoveAndroidParams) (i
 	return status, err
 }
 
+const reservationAttention = `-- name: ReservationAttention :one
+SELECT notifications.reservation_attention($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ReservationAttentionParams struct {
+	Subject pgtype.UUID
+	StoreID int64
+}
+
+func (q *Queries) ReservationAttention(ctx context.Context, arg ReservationAttentionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, reservationAttention, arg.Subject, arg.StoreID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const setBasketReminder = `-- name: SetBasketReminder :one
 SELECT notifications.set_basket_reminder($1::uuid,$2::uuid,
  $3::boolean,$4::jsonb)::jsonb AS result

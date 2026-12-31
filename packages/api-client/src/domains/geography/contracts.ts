@@ -1,6 +1,7 @@
 import type {components} from '../../generated/api.generated';
 
 export type City=components['schemas']['City'];
+export type PublicCity=components['schemas']['PublicCity'];
 export type CreateCityInput=components['schemas']['CreateCityInput'];
 export type UpdateCityInput=components['schemas']['UpdateCityInput'];
 export type CreateServiceAreaInput=components['schemas']['CreateServiceAreaInput'];

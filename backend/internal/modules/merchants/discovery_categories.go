@@ -191,7 +191,63 @@ func (a Merchants) AssignOperatorStoreCategory(w http.ResponseWriter, r *http.Re
 	categoryResponse(w, raw, err)
 }
 
+func (a Merchants) ListOperatorStoreReservationCategoryAssignments(w http.ResponseWriter, r *http.Request, p httpapi.ListOperatorStoreReservationCategoryAssignmentsParams) {
+	subject, ok := a.requireOperator(w, r)
+	if !ok {
+		return
+	}
+	after := int64(0)
+	if p.After != nil {
+		after = *p.After
+	}
+	if after < 0 || after > 9007199254740991 {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.StoreReservationCategoryAssignments(r.Context(), queries.StoreReservationCategoryAssignmentsParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, AfterID: after,
+	})
+	categoryResponse(w, raw, err)
+}
+
+func (a Merchants) AssignOperatorStoreReservationCategory(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireOperator(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	f, valid := httpapi.DecodeNullableObjectFields(r.Body, 1024, []string{"categoryId"}, "categoryId", "revision")
+	category := pgtype.Int8{}
+	if f["categoryId"] != nil {
+		value, parsed := httpapi.ParseStrictInt64(f["categoryId"], 1, 9007199254740991)
+		if !parsed {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		category = pgtype.Int8{Int64: value, Valid: true}
+	}
+	revisionText, isText := f["revision"].(string)
+	revision, revisionOK := sharedStoreReservationCategoryRevision(revisionText)
+	if !valid || !isText || !revisionOK {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.AssignStoreReservationCategory(r.Context(), queries.AssignStoreReservationCategoryParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Target: id,
+		Expected: revision, CategoryID: category,
+	})
+	categoryResponse(w, raw, err)
+}
+
 func sharedStoreCategoryRevision(text string) (int64, bool) {
 	n, err := strconv.ParseInt(text, 10, 64)
 	return n, err == nil && n > 0 && strconv.FormatInt(n, 10) == text
+}
+
+func sharedStoreReservationCategoryRevision(text string) (int64, bool) {
+	n, err := strconv.ParseInt(text, 10, 64)
+	return n, err == nil && n >= 0 && n <= 9007199254740991 && strconv.FormatInt(n, 10) == text
 }

@@ -23,6 +23,19 @@ func (a Geography) ListActiveServiceAreas(w http.ResponseWriter, r *http.Request
 	httpapi.WriteJSON(w, 200, out)
 }
 
+func (a Geography) ListPublicCities(w http.ResponseWriter, r *http.Request) {
+	rows, err := a.queries.ListPublicCities(r.Context())
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	out := make([]httpapi.PublicCity, 0, len(rows))
+	for _, v := range rows {
+		out = append(out, httpapi.PublicCity{Id: v.ID, CountryCode: v.CountryCode, Name: v.Name})
+	}
+	httpapi.WriteJSON(w, 200, out)
+}
+
 func (a Geography) ListOperatorServiceAreas(w http.ResponseWriter, r *http.Request) {
 	if _, ok := a.requireOperator(w, r); !ok {
 		return

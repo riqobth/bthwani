@@ -3,8 +3,9 @@
 ## Category ownership
 
 The Merchants domain owns the platform discovery category registry and Store
-assignment. A discovery category has a typed destination for Stores, «وصل لي» or
-rides. Only Store destinations can be assigned to Stores. Service authorization
+assignment. A discovery category has a typed destination for Stores, «وصل لي»,
+rides, assisted shopping or reservations. Only Store destinations can be
+assigned as shopping categories to Stores. Service authorization
 remains with the service that owns the journey. The Catalogue domain owns the
 Product taxonomy, category requests and Product assignment. Both expose read
 models to Customer discovery and scoped management operations to Operator and
@@ -425,7 +426,7 @@ without acquiring write authority over the underlying records.
 | Module | Responsibility |
 | --- | --- |
 | `identity` | Person and account identity, role admission, sessions, Store staff grants and revocation. Resource owners enforce their own access. |
-| `merchants` | Merchant and Store ownership, publication, branches, market consent, discovery categories, search-indexing preference and Store operating settings. |
+| `merchants` | Merchant and Store ownership, publication, branches, market consent, discovery categories, booking-category eligibility assignments, search-indexing preference and Store operating settings. |
 | `geography` | Cities, service areas, city schedules and Customer addresses. Store selection and service eligibility use these facts. |
 | `catalog` | Product and Variant identities, taxonomy, images, Store Offers, bundle recipes, catalogue import and price/measurement basis. |
 | `inventory` | Physical Store stock, locations, reservations, movements, lots, counts, transfers, stock receipts, bundle assembly, and internal supplier and purchase-order records. |
@@ -439,6 +440,7 @@ without acquiring write authority over the underlying records.
 | `content` | Platform banners, category icons, placement and their rights-recorded media. Placement and click destination are distinct. Product and Store media remain with their owners. |
 | `appearance` | Application and Store visual settings, drafts, review, publication and restoration. |
 | `discovery` | Authorized discovery preferences, favorites and purchase-bound Store and Product ratings and reviews. Catalogue and Merchants remain the owners of offer and Store facts. Commerce captures historical Product identity at order creation. |
+| `reservations` | Bookable offers, time and price terms, availability, per-offer capacity blocks, reservation requests, merchant decisions and cancellation. It owns no payment or ledger effects. |
 | `notifications` | Notification delivery, device registration and preferences. Commerce owns order conversation content. |
 | `support` | Scoped support cases, investigation, escalation and resolution. Financial and custody changes remain with their owners. |
 | `developer` | Integration credentials, webhook configuration, delivery attempts and authorized diagnostics. Domain owners produce the underlying events. |
@@ -446,17 +448,15 @@ without acquiring write authority over the underlying records.
 There is no separate writable Fleet, analytics, intelligence or policy engine.
 Fleet operations currently belong to Fulfillment. Derived metrics and
 recommendations use the owning domain's facts and permissions. Operator policy
-screens compose the owners' authorized workflows. No FieldMarketer or
-classifieds, booking or paid-listing-promotion module is admitted for the
-current applications. Owner-approved product direction does not scaffold these
-modules. After an explicit activation signal, Open Market listings and Bookable
-Offers/Reservations require canonical domain ownership because publication,
-moderation, availability and commitment lifecycles differ from Store Products,
-inventory and Commerce Orders. The activation issue must select the owning
-domain and contracts before schema or API work. Reuse media, category
-presentation, eligible product attributes, identity, notifications and Finance
-through their existing owners. Never represent a listing as a Store Offer or a
-reservation as an ordinary Store Order merely to reuse a screen or table.
+screens compose the owners' authorized workflows. Owner activation for issues
+#107 and #108 admits the `classifieds` and `reservations` domains for integrated
+implementation in the existing Customer, Merchant and Operator applications.
+This activation does not authorize production or commercial launch, paid
+promotion, reservation payment collection or an in-app conversation inbox.
+Reuse media, category identity, design, identity and notifications through their
+existing owners. Finance owns any separately approved future payment effects.
+Never represent a listing as a Store Product or a reservation as an ordinary
+Store Order merely to reuse a screen or table.
 
 Catalogue owns one Product and Variant model. Visibility belongs to the Product and is global or restricted to one Store. Each Store selects a Variant for one Store Offer and SKU. Inventory owns physical stock and its movements. A GTIN identifies one Variant across scopes. Store proposals and publication consent are reviewed by Operator through Catalogue. Publishing changes the Product scope after verifying the reviewed snapshot, including image digests, and preserves Variant, Offer and stock identities. Private images are available to Operator only for a pending consented publication review. Store access is enforced for search, offers and proposals.
 

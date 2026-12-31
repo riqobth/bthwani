@@ -35,6 +35,30 @@ func (q *Queries) AssignStoreCategory(ctx context.Context, arg AssignStoreCatego
 	return result, err
 }
 
+const assignStoreReservationCategory = `-- name: AssignStoreReservationCategory :one
+SELECT merchants.assign_store_reservation_category($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint)::jsonb AS result
+`
+
+type AssignStoreReservationCategoryParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	Expected   int64
+	CategoryID pgtype.Int8
+}
+
+func (q *Queries) AssignStoreReservationCategory(ctx context.Context, arg AssignStoreReservationCategoryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, assignStoreReservationCategory,
+		arg.Subject,
+		arg.Target,
+		arg.Expected,
+		arg.CategoryID,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const changeStoreAppearance = `-- name: ChangeStoreAppearance :one
 SELECT merchants.change_appearance($1::uuid,$2::bigint,$3::boolean,
  $4::bigint,$5::text,$6::jsonb,$7::bigint)::jsonb AS result
@@ -564,7 +588,7 @@ func (q *Queries) ListAccessibleStores(ctx context.Context, personID int64) ([]M
 }
 
 const listDiscoverableStores = `-- name: ListDiscoverableStores :many
-SELECT p.id, p.name, p.city, p.address, p.activity, p.accepting_orders, p.pause_reason, p.pickup_enabled, p.delivery_enabled, p.schedule_enabled, p.open_now, p.time_zone, p.weekly_hours, p.service_areas::text AS service_areas, p.store_delivery_enabled, p.platform_delivery_enabled,
+SELECT p.id, p.name, p.city, p.address, p.activity, coalesce(p.accepting_orders,false)::boolean AS accepting_orders, coalesce(p.pause_reason,'')::text AS pause_reason, p.pickup_enabled, p.delivery_enabled, p.schedule_enabled, p.open_now, p.time_zone, p.weekly_hours, p.service_areas::text AS service_areas, p.store_delivery_enabled, p.platform_delivery_enabled,
 discovery.store_rating(p.id)::text AS rating_json,p.category_id,dates.published_at,location.latitude,location.longitude
 FROM merchants.discoverable_stores p JOIN merchants.public_store_publication_dates dates ON dates.id=p.id
 LEFT JOIN merchants.public_store_discovery_locations location ON location.id=p.id ORDER BY p.id
@@ -1666,6 +1690,22 @@ type StoreOwnershipStatusParams struct {
 
 func (q *Queries) StoreOwnershipStatus(ctx context.Context, arg StoreOwnershipStatusParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, storeOwnershipStatus, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const storeReservationCategoryAssignments = `-- name: StoreReservationCategoryAssignments :one
+SELECT merchants.store_reservation_category_assignments($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type StoreReservationCategoryAssignmentsParams struct {
+	Subject pgtype.UUID
+	AfterID int64
+}
+
+func (q *Queries) StoreReservationCategoryAssignments(ctx context.Context, arg StoreReservationCategoryAssignmentsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeReservationCategoryAssignments, arg.Subject, arg.AfterID)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

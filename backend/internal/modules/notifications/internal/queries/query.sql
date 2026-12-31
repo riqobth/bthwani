@@ -135,3 +135,6 @@ SELECT notifications.owner_lot_expiry_alerts(sqlc.arg(subject)::uuid,sqlc.arg(st
 -- name: ReadLotExpiryAlert :one
 SELECT notifications.read_lot_expiry_alert(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
  sqlc.arg(balance_id)::uuid,sqlc.arg(expiry)::date)::jsonb;
+
+-- name: ReservationAttention :one
+SELECT notifications.reservation_attention(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint)::jsonb AS result;

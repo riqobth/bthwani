@@ -131,6 +131,20 @@ retry. Prevent overlapping confirmations from exceeding the capacity of the
 same bookable resource. If multiple offers share a resource, account for
 their shared capacity before enabling that arrangement.
 
+For discovery, support a main category and an optional child category for
+shopping and bookings. A parent opens all eligible results in its children.
+A child narrows the results to that type. Categories without children open
+results directly. Keep Product categories and Store merchandising sections
+distinct from business discovery categories. Customers can search directly
+without traversing the category levels.
+
+For the initial booking flow, use one offer per identified bookable resource.
+An exclusive chalet or photographer has capacity one for overlapping periods.
+An explicitly interchangeable pool may use a capacity greater than one within
+one offer. Do not sell the same resource through multiple offers until shared
+capacity across offers is supported. Recheck availability atomically on
+confirmation and allow adjacent periods.
+
 Verify a product-only Store and a booking-only Store as the primary journeys.
 Verify a Store with both activities as a separate optional case. Include staff
 access, changes to eligibility, concurrent
@@ -1200,8 +1214,8 @@ and [architecture boundaries](ARCHITECTURE.md#unified-editing-and-simulation).
 
 Do not scaffold FieldMarketer apps or FieldMarketer referral, reward and payout infrastructure now. Keep its existing product requirements and research for post-stability prioritization. Ordinary promotion, invitation and finance functionality is evaluated independently of the deferred FieldMarketer application.
 
-- **Open Market (owner-approved target direction; implementation and launch await an explicit activation signal):** a lightweight personal classifieds experience within Customer, with managed listing categories, search, location, publication review, expiry, withdrawal, reporting and direct contact. Reuse compatible Catalogue attributes, media and discovery presentation without making a personal listing a Store Product, SKU, stock position or Commerce Order. No purchase checkout, item-payment collection, delivery or bidding in this scope. Optional paid listing placement requires separate owner approval, eligible-payment-channel review, funding and refund rules, verified exposure and Finance ownership. Do not scaffold a classified module before the activation signal and issue readiness.
-- **Bookable Offers and Reservations (owner-approved target direction; implementation and launch await an explicit activation signal):** a single reusable Customer reservation journey and activity-aware Merchant tools in the existing Merchant app. Reuse compatible Store, Catalogue, media, discovery and design components, while reserving availability, capacity, reservation lifecycle and accepted booking terms for an explicitly chosen owner. Finance owns booking-related ledger effects. No additional Customer or Merchant app. Rules for acceptance, payment/deposit/full payment, cancellation and settlement remain subject to owning decisions. Do not scaffold the domain before the activation signal and issue readiness.
+- **Open Market (owner-authorized for implementation in issue #107):** a lightweight personal classifieds experience within Customer, with Catalog-category discovery, city and price filters, reviewed publication, expiry, withdrawal, reporting and direct external contact. Sellers choose phone, SMS and/or WhatsApp. The matching external app opens with the seller's number when a buyer taps the method on an active approved listing detail. No in-app conversation inbox, checkout, item payment, delivery, bidding or paid promotion is included. Reuse compatible category identity, media and discovery presentation without making a personal ad a Store Product, SKU, stock position or Commerce Order. Public/commercial activation and any paid placement still require separate policy, compliance and Finance decisions.
+- **Bookable Offers and Reservations (owner-authorized for implementation in issue #108):** one reusable Customer reservation journey and activity-aware tools in the existing Merchant app. Reuse compatible Store, category, media, discovery and design components while `reservations` owns offer terms, availability, capacity and the reservation lifecycle. The Customer sends a no-payment request and the Merchant confirms or declines it. No deposit, full payment, fee or Finance record is created at request time. Finance must own a separately approved future financial contract. No additional Customer or Merchant app is introduced. Public/commercial activation remains gated by the applicable policy and operational decisions.
 - **Future capabilities:** discover and evaluate new opportunities beyond the above list. Do not scaffold speculative services or create an app for every customer activity. Shared identity, authorization, finance, maps, media, notifications and design should reuse proven owners where appropriate; separate responsibilities where necessary.
 
 ## Business accounting and company administration

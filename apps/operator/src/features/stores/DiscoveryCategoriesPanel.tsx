@@ -1,12 +1,12 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Form,Input,InputNumber,Modal,Popconfirm,Select,Space,Switch,Table,Tabs} from 'antd';
-import {categoryIconDigest,ServiceError,type productClient,type Session,type DiscoveryCategory,type StoreCategoryAssignment,type DiscoveryCategoryIcon,type DiscoveryDestination} from '@bthwani/api-client';
+import {categoryIconDigest,ServiceError,type productClient,type Session,type DiscoveryCategory,type StoreCategoryAssignment,type StoreReservationCategoryAssignment,type DiscoveryCategoryIcon,type DiscoveryDestination} from '@bthwani/api-client';
 import {discoveryIconLabels,discoveryIconOptions,suggestDiscoveryIcon} from '../../ui/category-icons';
 import {CategoryIconPreview} from '../../ui/CategoryIconPreview';
 import {CategoryIconField} from '../../ui/CategoryIconField';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
-const destinationLabels={stores:'المتاجر',parcels:'وصل لي',rides:'نقل الركاب',shopping:'الشراء من المواقع العالمية'};
+const destinationLabels={stores:'المتاجر',parcels:'وصل لي',rides:'نقل الركاب',shopping:'الشراء من المواقع العالمية',reservations:'العروض والحجوزات'};
 type Fields={nameAr:string;destination:DiscoveryDestination;icon:DiscoveryCategoryIcon;sortOrder:number;active:boolean};
 export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbidden}:{
  client:ReturnType<typeof productClient>;session:Session;onUnauthorized:()=>void;onForbidden:()=>void;
@@ -15,11 +15,16 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
  const [tab,setTab]=useState('categories');
  const [categories,setCategories]=useState<DiscoveryCategory[]>([]);
  const [stores,setStores]=useState<StoreCategoryAssignment[]>([]);
+ const [reservationStores,setReservationStores]=useState<StoreReservationCategoryAssignment[]>([]);
  const [editor,setEditor]=useState<DiscoveryCategory|'new'|null>(null);
  const [assignment,setAssignment]=useState<StoreCategoryAssignment|null>(null);
+ const [reservationAssignment,setReservationAssignment]=useState<StoreReservationCategoryAssignment|null>(null);
  const [selected,setSelected]=useState<number|null>(null);
+ const [reservationSelected,setReservationSelected]=useState<number|null>(null);
  const [search,setSearch]=useState('');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const [reservationBusy,setReservationBusy]=useState(false),[reservationError,setReservationError]=useState(''),[reservationNotice,setReservationNotice]=useState('');
+ const [reservationCursor,setReservationCursor]=useState(0),[reservationPrevious,setReservationPrevious]=useState<number[]>([]);
  const [form]=Form.useForm<Fields>();
  const [cursors,setCursors]=useState<number[]>([0]);
  const pending=useRef<(Fields&{requestId:string})|null>(null);
@@ -37,6 +42,19 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
    setCategories(cats);setStores(rows);return {cats,rows};
   }catch(e){report(e);return null}finally{setBusy(false)}
  },[client,session,report]);
+ const loadReservationStores=useCallback(async(cursor=reservationCursor)=>{
+  setReservationBusy(true);setReservationError('');
+  try{
+   const rows=await client.operatorStoreReservationCategoryAssignments(session,cursor);
+   setReservationStores(rows);setReservationCursor(cursor);return rows;
+  }catch(e){
+   if(e instanceof ServiceError&&(e.status===401||e.status===403)){
+    handle(e);setReservationStores([]);
+   }
+   setReservationError(e instanceof ServiceError&&e.status===409?'تغيرت أهلية المتجر أو تصنيفه. حدّث القائمة وراجع القيم.':'تعذر تحميل تصنيفات الحجوزات.');
+   return null;
+  }finally{setReservationBusy(false)}
+ },[client,session,reservationCursor,handle]);
  useEffect(()=>{void load()},[load]);
  function edit(row:DiscoveryCategory|'new'){
   setError('');setEditor(row);form.resetFields();iconChosen.current=false;
@@ -80,6 +98,25 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
    if(row){setAssignment(row);if(row.categoryId===selected){setAssignment(null);setNotice('تم تأكيد الربط المحفوظ.')}}}
   finally{lock.current=false;setBusy(false)}
  }
+ async function assignReservationCategory(){
+  if(!reservationAssignment||lock.current)return;
+  if(reservationSelected!==null&&reservationAssignment.stage!=='published'){
+   setReservationError('يجب نشر المتجر قبل ربط تصنيف حجوزات.');return;
+  }
+  lock.current=true;setReservationBusy(true);setReservationError('');setReservationNotice('');
+  const target=reservationAssignment;
+  try{
+   await client.assignOperatorStoreReservationCategory(session,target.id,reservationSelected,target.revision);
+   setReservationAssignment(null);setReservationNotice('تم حفظ تصنيف الحجوزات.');
+   await loadReservationStores(reservationCursor);
+  }catch(e){
+   const message=e instanceof ServiceError&&e.status===409?'تغير الربط أو حالة المتجر. راجع النسخة الحالية.':'تعذر تأكيد الربط. حدّث القائمة للتحقق من النتيجة.';
+   const rows=await loadReservationStores(reservationCursor);
+   const current=rows?.find(row=>row.id===target.id);
+   if(current&&current.categoryId===reservationSelected){setReservationAssignment(null);setReservationNotice('تم تأكيد الربط المحفوظ.');}
+   else {setReservationError(message);if(current)setReservationAssignment(current);}
+  }finally{lock.current=false;setReservationBusy(false)}
+ }
  function page(cursor:number,next:boolean){
   const stack=next?[...cursors,cursor]:cursors.slice(0,-1);
   setCursors(stack);void load(stack.at(-1)??0);
@@ -117,7 +154,7 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
   <Card title="تصنيفات الصفحة الرئيسية">
    {error?<Alert type="warning" title={error} showIcon/>:null}
    {notice?<Alert type="success" title={notice} closable={{onClose:()=>setNotice('')}} showIcon/>:null}
-   <Tabs activeKey={tab} onChange={setTab} items={[
+  <Tabs activeKey={tab} onChange={(next:string)=>{setTab(next);if(next==='reservation-assign'&&reservationStores.length===0)void loadReservationStores(0)}} items={[
     {key:'categories',label:'التصنيفات',children:<Space orientation="vertical" style={{width:'100%'}}>
      <Space wrap><Button type="primary" disabled={busy} onClick={()=>edit('new')}>{pending.current?'استعادة الإنشاء':'إضافة تصنيف'}</Button>
       <Input allowClear aria-label="البحث في التصنيفات" placeholder="ابحث في التصنيفات" value={search} onChange={e=>setSearch(e.target.value)}/>
@@ -140,7 +177,7 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
       {title:'إجراء',render:(_,c)=><Button disabled={busy} onClick={()=>edit(c)}>تعديل</Button>},
      ]}/>
     </Space>},
-    {key:'assign',label:'ربط المتاجر',children:<Space orientation="vertical" style={{width:'100%'}}>
+   {key:'assign',label:'ربط المتاجر',children:<Space orientation="vertical" style={{width:'100%'}}>
      <Table<StoreCategoryAssignment> rowKey="id" loading={busy} dataSource={stores} pagination={false} columns={[
       {title:'المتجر',dataIndex:'name'},{title:'التصنيف',render:(_,r)=>categories.find(c=>c.id===r.categoryId)?.nameAr??'غير مصنف'},
       {title:'إجراء',render:(_,r)=><Button disabled={busy} onClick={()=>{setAssignment(r);setSelected(r.categoryId);setError('')}}>تغيير</Button>},
@@ -148,6 +185,24 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
      <Space><Button disabled={busy||cursors.length<2} onClick={()=>page(0,false)}>السابق</Button>
       <Button disabled={busy||stores.length<100} onClick={()=>{const last=stores.at(-1);if(last)page(last.id,true);}}>التالي</Button>
       <Button disabled={busy} onClick={()=>void load(cursors.at(-1)??0)}>تحديث</Button></Space>
+    </Space>},
+    {key:'reservation-assign',label:'ربط تصنيفات الحجوزات',children:<Space orientation="vertical" style={{width:'100%'}}>
+     <Alert type="info" showIcon title="هذا التبويب لإضافة تصنيف حجوزات اختياري لمتاجر التسوق المنشورة فقط. متاجر الحجوزات المستقلة تستخدم تصنيفها الرئيسي مباشرة."/>
+     {reservationError?<Alert type="warning" title={reservationError} showIcon/>:null}
+     {reservationNotice?<Alert type="success" title={reservationNotice} closable={{onClose:()=>setReservationNotice('')}} showIcon/>:null}
+     <Table<StoreReservationCategoryAssignment> rowKey="id" loading={reservationBusy} dataSource={reservationStores} pagination={false} columns={[
+      {title:'المتجر',dataIndex:'name'},
+      {title:'حالة المتجر',render:(_:unknown,row:StoreReservationCategoryAssignment)=>row.stage==='published'?'منشور':row.stage==='submitted'?'قيد المراجعة':'مسودة'},
+      {title:'تصنيف الحجوزات',render:(_:unknown,row:StoreReservationCategoryAssignment)=>categories.find(c=>c.id===row.categoryId)?.nameAr??'غير محدد'},
+      {title:'إجراء',render:(_:unknown,row:StoreReservationCategoryAssignment)=><Button disabled={reservationBusy} onClick={()=>{setReservationAssignment(row);setReservationSelected(row.categoryId);setReservationError('')}}>تغيير</Button>},
+     ]}/>
+     <Space><Button disabled={reservationBusy||reservationPrevious.length===0} onClick={()=>{
+      const next=[...reservationPrevious];const cursor=next.pop()??0;setReservationPrevious(next);void loadReservationStores(cursor);
+     }}>السابق</Button>
+      <Button disabled={reservationBusy||reservationStores.length<100} onClick={()=>{
+       const last=reservationStores.at(-1);if(last){setReservationPrevious(stack=>[...stack,reservationCursor]);void loadReservationStores(last.id);}
+      }}>التالي</Button>
+      <Button disabled={reservationBusy} onClick={()=>void loadReservationStores(reservationCursor)}>تحديث</Button></Space>
     </Space>},
    ]}/>
   </Card>
@@ -178,6 +233,14 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
    {error?<Alert type="warning" title={error} showIcon/>:null}
    <Select style={{width:'100%'}} showSearch={{optionFilterProp:'label'}} value={selected??undefined} onChange={setSelected}
     options={categories.filter(c=>c.active&&c.destination==='stores').map(c=>({value:c.id,label:c.nameAr}))}/>
+  </Modal>
+  <Modal open={!!reservationAssignment} title={reservationAssignment?'تصنيف الحجوزات · '+reservationAssignment.name:'تصنيف الحجوزات'}
+   onCancel={()=>{if(!reservationBusy)setReservationAssignment(null)}} onOk={()=>void assignReservationCategory()} confirmLoading={reservationBusy}
+   okButtonProps={{disabled:reservationSelected!==null&&(reservationAssignment?.stage!=='published'||!categories.some(c=>c.id===reservationSelected&&c.active&&c.destination==='reservations'))}}
+   okText="حفظ الربط" cancelText="إلغاء">
+   {reservationError?<Alert type="warning" title={reservationError} showIcon/>:null}
+   <Select style={{width:'100%'}} showSearch={{optionFilterProp:'label'}} value={reservationSelected??'__none__'} onChange={(value:string|number)=>setReservationSelected(value==='__none__'?null:Number(value))}
+    options={[{value:'__none__',label:'بدون تصنيف حجوزات'},...categories.filter(c=>c.active&&c.destination==='reservations').map(c=>({value:c.id,label:c.nameAr}))]}/>
   </Modal>
  </>;
 }

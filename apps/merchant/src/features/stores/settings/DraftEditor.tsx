@@ -45,7 +45,7 @@ export function DraftEditor({ client, profile, busy, change, save, contact, open
   if (!client || locked) return;
   let live = true;
   void client.publicDiscoveryCategories().then(items => {
-   if (live) setRead({client, attempt, items: items.filter(c => c.active && c.destination === 'stores')});
+   if (live) setRead({client, attempt, items: items.filter(c => c.active && (c.destination === 'stores' || c.destination === 'reservations'))});
   }, () => { if (live) setRead({client, attempt, items: null}); });
   return () => { live = false; };
  }, [client, attempt, locked]);
@@ -100,16 +100,22 @@ export function DraftEditor({ client, profile, busy, change, save, contact, open
     onChangeText={name => change({...profile, name})}/>
   </Stack> : null}
   {step === 'category' ? <Stack gap="sm">
-   <Body emphasis="strong">اختر تصنيف المتجر</Body>
-   <Body color="muted">يساعد التصنيف العملاء على العثور على متجرك.</Body>
+   <Body emphasis="strong">اختر النشاط والتصنيف</Body>
+   <Body color="muted">اختر تصنيف التسوق والتوصيل أو العروض والحجوزات المناسب لنشاطك.</Body>
    {categories === null ? <Banner tone="warning">تعذر تحميل التصنيفات.
     <Button variant="secondary" onPress={() => setAttempt(n => n + 1)}>إعادة المحاولة</Button>
    </Banner> : !categories ? <Body role="status">جارٍ تحميل التصنيفات…</Body> :
     categories.length === 0 ? <Banner tone="warning">لا توجد تصنيفات متاحة حاليًا.
      <Button variant="secondary" onPress={() => setAttempt(n => n + 1)}>تحديث التصنيفات</Button>
     </Banner> :
-    <Stack gap="xs">{categories.map(c => <Button key={c.id} variant="secondary" selected={profile.categoryId === c.id}
-     disabled={busy} onPress={() => change({...profile, categoryId: c.id})}>{c.nameAr}</Button>)}</Stack>}
+    <Stack gap="md">{(['stores','reservations'] as const).map(destination => {
+     const options=categories.filter(c=>c.destination===destination);
+     return options.length ? <Stack key={destination} gap="xs">
+      <Body emphasis="strong">{destination==='stores'?'التسوق والتوصيل':'العروض والحجوزات'}</Body>
+      {options.map(c=><Button key={c.id} variant="secondary" selected={profile.categoryId===c.id}
+       disabled={busy} onPress={()=>change({...profile,categoryId:c.id})}>{c.nameAr}</Button>)}
+     </Stack> : null;
+    })}</Stack>}
   </Stack> : null}
   {step === 'location' ? <Stack gap="md">
    <Stack gap="xs"><Body emphasis="strong">المدينة</Body>

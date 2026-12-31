@@ -149,6 +149,8 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  const [stores, setStores] = useState<Store[]>([]);
  const [account, setAccount] = useState<AccountState>(undefined);
  const [selected, setSelected] = useState<Store | null>(null);
+ const [reservationEligibility, setReservationEligibility] = useState<{storeId:number;eligible:boolean;shoppingEnabled:boolean;hasHistory:boolean}|null>(null);
+ const [pendingReservationCount, setPendingReservationCount] = useState<number>(0);
  const [inquiryRequest,setInquiryRequest]=useState<{storeId:number;id:number;revision:number}>();
  // biome-ignore lint/correctness/useExhaustiveDependencies: A pending thread belongs to the selected Store and session.
  useEffect(()=>{setInquiryRequest(undefined)},[selected?.id,session]);
@@ -202,6 +204,33 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
   if ((next === 'overview' && rawSectionRef.current === undefined) || rawSectionRef.current === next) return;
   router.setParams({section: next === 'overview' ? undefined : next});
  }, []);
+ const reservationEligible=!!selected&&reservationEligibility?.storeId===selected.id&&(reservationEligibility.eligible||reservationEligibility.hasHistory);
+ const shoppingEnabled=!(selected&&reservationEligibility?.storeId===selected.id&&!reservationEligibility.shoppingEnabled);
+ useEffect(()=>{
+  let live=true;
+  const storeId=selected?.id;
+  const role=storeId===undefined?undefined:access.get(storeId);
+  setReservationEligibility(null);
+  setPendingReservationCount(0);
+  if(!client||!session||storeId===undefined||(role!=='owner'&&role!=='manager'))return ()=>{live=false;};
+  void client.merchantReservationWorkspace(session,storeId).then(workspace=>{
+   if(live)setReservationEligibility({storeId,eligible:workspace.eligible,shoppingEnabled:workspace.shoppingEnabled,hasHistory:workspace.reservations.length>0||workspace.offers.length>0});
+  },()=>{if(live)setReservationEligibility({storeId,eligible:false,shoppingEnabled:true,hasHistory:false});});
+  return ()=>{live=false;};
+ },[client,session,selected?.id,access]);
+ useEffect(()=>{
+  let live=true;
+  const storeId=selected?.id;
+  if(!client||!session||storeId===undefined||!reservationEligible){setPendingReservationCount(0);return ()=>{live=false;};}
+  void client.merchantReservationAttention(session,storeId).then(res=>{
+   if(live)setPendingReservationCount(res.pendingCount);
+  },()=>{if(live)setPendingReservationCount(0);});
+  return ()=>{live=false;};
+ },[client,session,selected?.id,reservationEligible]);
+ useEffect(()=>{
+  if(section==='reservations'&&reservationEligibility?.storeId===selected?.id&&!reservationEligible)setSection('overview');
+  if(!shoppingEnabled&&['orders','catalog','captains'].includes(section))setSection('overview');
+ },[section,selected?.id,reservationEligibility?.storeId,reservationEligible,shoppingEnabled,setSection]);
 
  const clearCatalogAccess = useCallback(() => {
   setItems(null); setStockDetail(null); setCatalogStockRequest(null);
@@ -502,7 +531,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
         </>) : null}
         {!logoutPending && account ? <Stack gap="lg">
          <Stack flexDirection={wide ? 'row' : 'column'} minHeight={wide ? Math.max(480, height - 40) : undefined} gap="lg">
-          {wide&&(!selected||access.get(selected.id)==='owner') ? (selected ? <WorkspaceNavigation key={account.personId} personId={account.personId} section={section} onChange={next => {setWalletScope(undefined); setSection(next);}} wide disabled={busy} pendingOrderCount={pendingOrderCount} /> : <StoreChooserNavigation />) : null}
+          {wide&&(!selected||access.get(selected.id)==='owner') ? (selected ? <WorkspaceNavigation key={account.personId} personId={account.personId} section={section} onChange={next => {setWalletScope(undefined); setSection(next);}} wide disabled={busy} pendingOrderCount={pendingOrderCount} pendingReservationCount={pendingReservationCount} reservationEligible={reservationEligible} shoppingEnabled={shoppingEnabled} /> : <StoreChooserNavigation />) : null}
           <Stack {...(wide ? {flex: 1} : {})} gap="lg">
            {header}
            {account.merchantState === 'active' && (!selected?[...access.values()].includes('owner'):access.get(selected.id)==='owner') && client && session && walletScope?.client === client && walletScope.session === session ? <Stack gap="md">
@@ -510,10 +539,10 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
             {walletScope.view === 'wallet' ? <WalletChangePanel key={walletScope.scope} scope={walletScope.scope} walletOwner="merchant" client={client} session={session} /> : <MerchantPayoutPanel key={walletScope.scope} scope={walletScope.scope} client={client} session={session} />}
            </Stack> : selected&&access.get(selected.id)!=='owner' ? (
             <StaffWorkspace key={selected.id+':'+access.get(selected.id)} client={client} session={session}
-             store={selected} access={access.get(selected.id)} onRefresh={()=>void refresh()} busy={busy}/>
+             store={selected} access={access.get(selected.id)} onRefresh={()=>void refresh()} busy={busy} reservationEligible={reservationEligible}/>
            ) : selected ? (
             <MerchantWorkspaceSections
-             client={client} session={session} selected={selected} section={section}
+             client={client} session={session} selected={selected} section={section} reservationEligible={reservationEligible} shoppingEnabled={shoppingEnabled} pendingReservationCount={pendingReservationCount}
              inquiryRequest={inquiryRequest?.storeId===selected.id?inquiryRequest:undefined}
              settingsSection={settingsSection} onChangeSettingsSection={setSettingsSection} onSetSection={setSection}
              wide={wide} busy={busy} logoutPending={logoutPending} workspaceIncomplete={workspaceIncomplete}
@@ -549,7 +578,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
      </Stack>
     </Stack>
    </ScrollView>
-   {selected && access.get(selected.id)==='owner' && !wide && !logoutPending ? <WorkspaceNavigation section={section} onChange={next => {setWalletScope(undefined); setSection(next);}} wide={false} disabled={busy} pendingOrderCount={pendingOrderCount} /> : null}
+   {selected && access.get(selected.id)==='owner' && !wide && !logoutPending ? <WorkspaceNavigation section={section} onChange={next => {setWalletScope(undefined); setSection(next);}} wide={false} disabled={busy} pendingOrderCount={pendingOrderCount} pendingReservationCount={pendingReservationCount} reservationEligible={reservationEligible} shoppingEnabled={shoppingEnabled} /> : null}
   </Stack>
   </DevicePrivacyGate>
  );

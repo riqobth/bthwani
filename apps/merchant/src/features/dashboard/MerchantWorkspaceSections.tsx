@@ -38,6 +38,7 @@ import type { useStoreAvailability } from '../stores/availability/useStoreAvaila
 import { MerchantOverview } from './MerchantOverview';
 import {StoreReviewsPanel} from '../stores/reviews/StoreReviewsPanel';
 import {StoreInquiryInbox} from './StoreInquiryInbox';
+import { MerchantReservationsPanel } from '../reservations/MerchantReservationsPanel';
 import type { StoreSettingsSection } from './StoreSettingsNavigation';
 import type { useStoreOrderSummary } from './useStoreOrderSummary';
 import type { WorkspaceSection } from './WorkspaceNavigation';
@@ -64,6 +65,9 @@ type Props = {
  session: Session;
  selected: Store;
  section: WorkspaceSection;
+ reservationEligible: boolean;
+ shoppingEnabled: boolean;
+ pendingReservationCount?: number;
  inquiryRequest?:{id:number;revision:number};
  settingsSection: StoreSettingsSection;
  onChangeSettingsSection: (section: StoreSettingsSection) => void;
@@ -111,6 +115,9 @@ export function MerchantWorkspaceSections({
  session,
  selected,
  section,
+ reservationEligible,
+ shoppingEnabled,
+ pendingReservationCount = 0,
  inquiryRequest,
  settingsSection,
  onChangeSettingsSection,
@@ -189,7 +196,14 @@ export function MerchantWorkspaceSections({
     /><StoreSearchReadiness key={selected.id} client={client} storeId={selected.id}
       onRepair={next=>{void openOverviewSettings(next)}}/></>
    ) : null}
-   {section === 'overview' ? (
+   {section === 'overview' && !shoppingEnabled && reservationEligible ? (
+    <Stack gap="md">
+     <Body emphasis="strong">العروض والحجوزات</Body>
+     {pendingReservationCount > 0 ? <Body color="muted">{pendingReservationCount === 1 ? 'لديك طلب حجز جديد بانتظار المراجعة.' : `لديك ${pendingReservationCount} طلبات حجز جديدة بانتظار المراجعة.`}</Body> : null}
+     <Button onPress={()=>onSetSection('reservations')}>فتح العروض والحجوزات</Button>
+    </Stack>
+   ) : null}
+   {section === 'overview' && shoppingEnabled ? (
     <MerchantOverview
      client={client}
      session={session}
@@ -391,6 +405,9 @@ export function MerchantWorkspaceSections({
      storeId={selected.id}
      disabled={busy}
     />
+   </SectionContent>
+   <SectionContent active={section === 'reservations' && reservationEligible}>
+    {reservationEligible && !logoutPending ? <MerchantReservationsPanel key={selected.id} client={client} session={session} storeId={selected.id} disabled={busy} /> : null}
    </SectionContent>
    <SectionContent active={section === 'captains'}>
     {captains ? <CaptainsPanel captains={captains} busy={busy} onSetCaptain={onSetStoreCaptain} /> : null}

@@ -28,6 +28,12 @@ type GeographyOperatorServiceArea struct {
 	ServiceAreaRevision pgtype.Int8
 }
 
+type GeographyPublicCity struct {
+	ID          int64
+	CountryCode string
+	Name        string
+}
+
 type GeographyPublicCityOperatingHour struct {
 	CityID          int64
 	CountryCode     string

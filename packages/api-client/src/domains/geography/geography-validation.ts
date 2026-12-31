@@ -61,7 +61,7 @@ export function validateUpdateAddressInput(body:UpdateCustomerAddressInput):Upda
  return {...base,revision:body.revision};
 }
 
-import type {City,OperatorServiceArea} from './contracts';
+import type {City,OperatorServiceArea,PublicCity} from './contracts';
 import { validDraftText } from '../../validation/primitives';
 
 export function exactRecord(value:unknown,keys:string[]):value is Record<string,unknown>{
@@ -80,6 +80,19 @@ export function parseCity(value:unknown,id?:number):City{
   (id!==undefined&&value.id!==id)||typeof value.countryCode!=='string'||!/^[A-Z]{2}$/.test(value.countryCode)||
   !boundedText(value.name,100)||typeof value.active!=='boolean'||typeof value.revision!=='string'||!revisionPattern.test(value.revision))throw new ServiceError(503);
  return value as unknown as City;
+}
+
+export function parsePublicCity(value:unknown):PublicCity{
+ if(!exactRecord(value,['id','countryCode','name'])||!Number.isSafeInteger(value.id)||Number(value.id)<1||
+  typeof value.countryCode!=='string'||!/^[A-Z]{2}$/.test(value.countryCode)||!boundedText(value.name,100))throw new ServiceError(503);
+ return value as unknown as PublicCity;
+}
+
+export function parsePublicCities(value:unknown):PublicCity[]{
+ if(!Array.isArray(value))throw new ServiceError(503);
+ const cities=value.map(parsePublicCity);
+ if(new Set(cities.map(city=>city.id)).size!==cities.length)throw new ServiceError(503);
+ return cities;
 }
 
 export function parseOperatorArea(value:unknown):OperatorServiceArea{

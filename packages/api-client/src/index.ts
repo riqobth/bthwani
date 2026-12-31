@@ -113,6 +113,9 @@ import {storePageOperations} from "./domains/content/store-pages";
 import {basketComparisonOperations} from './domains/commerce/basket-comparison';
 import { discoveryOperations } from "./domains/discovery/discovery";
 export type {DiscoveryOffer} from "./domains/discovery/discovery";
+import { reservationOperations } from './domains/reservations/reservations';
+export type * from './domains/reservations/contracts';
+export type { ReservationOfferFilters, ReservationAvailabilityQuery } from './domains/reservations/reservations';
 import { favoriteOperations } from "./domains/discovery/favorites";
 import {savedShoppingListOperations} from './domains/discovery/shopping-lists';
 export type {ShoppingListItem,SavedShoppingList,ShoppingLists} from './domains/discovery/shopping-lists';
@@ -295,6 +298,7 @@ export function productClient(
     ...contentOperations(context),
     ...storePageOperations(context),
     ...discoveryOperations(context),
+    ...reservationOperations(context),
     ...basketComparisonOperations(context),
     ...favoriteOperations(context),
     ...offerFavoriteOperations(context),
@@ -352,7 +356,7 @@ export {productCategoryIcons,isProductCategoryIcon,isBuiltinProductCategoryIcon,
 export {discoveryCategoryIcons,discoveryVerticalIcons,isDiscoveryCategoryIcon,isBuiltinDiscoveryCategoryIcon} from './domains/merchants/discovery-category-icons';
 export type {ProductCategoryIcon,PublicProductCategory} from './domains/catalog/contracts';
 
-export type {DiscoveryCategory,DiscoveryCategoryCreate,DiscoveryCategoryUpdate,DiscoveryDestination,StoreCategoryAssignment} from './domains/merchants/contracts';
+export type {DiscoveryCategory,DiscoveryCategoryCreate,DiscoveryCategoryUpdate,DiscoveryDestination,StoreCategoryAssignment,StoreReservationCategoryAssignment} from './domains/merchants/contracts';
 export type {ProductCategoryRequest,ProductCategoryRequestCreate,ProductCategoryRequestDecision} from './domains/catalog/contracts';
 
 export type {BuiltinProductCategoryIcon} from './domains/catalog/contracts';

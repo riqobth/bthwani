@@ -38,9 +38,10 @@ import {clearCustomerSupportDrafts} from "../support/CustomerSupport";
 import { ParcelsContent } from "../logistics/ParcelsPanel";
 import { RidesContent } from "../mobility/RidesPanel";
 import { CustomerShoppingPage } from "../shopping/CustomerShoppingPage";
+import { CustomerReservationsContent } from "../reservations/CustomerReservationsContent";
 import {CustomerArrivalInbox} from "../orders/CustomerArrivalInbox";
 import { CustomerOrders,type OrderFilter } from "../orders/CustomerOrders";
-import {canRestoreCustomerServicePreference,customerServiceRoute,parseCustomerServiceKey,type CustomerServiceKey} from './customer-service-selection';
+import {canRestoreCustomerServicePreference,customerServiceRoute,isIncompleteCustomerServiceRoute,parseCustomerServiceKey,type CustomerServiceKey} from './customer-service-selection';
 
 const customerServicePreferenceKey='bthwani.customer.preferred-service.v1';
 const customerServiceStorageOptions={keychainAccessible:SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY};
@@ -126,16 +127,19 @@ export default function Customer() {
   const pathname = usePathname();
   const routeParts = pathname.split('/').filter(Boolean);
   const routeSegment = routeParts[0];
-  const searchParams = useGlobalSearchParams<{order?:string;fromBasket?:string;fromNotifications?:string;orders?:string;subscriptions?:string;cart?:string;browse?:string;search?:string;favorites?:string;account?:string;accountSection?:string;conversation?:string;supportOrder?:string;supportRide?:string;rideSafety?:string;supportCase?:string;warrantyItem?:string;supportStore?:string;supportOffer?:string;support?:string;parcels?:string;rides?:string;shopping?:string;from?:string;id?:string;savedLists?:string;basketReminderRestore?:string;token?:string}>();
-  const {order,fromBasket,fromNotifications,orders:qOrders,subscriptions:qSubscriptions,cart:qCart,browse,search:qSearch,favorites,account:qAccount,accountSection,conversation,supportOrder,supportRide,rideSafety,supportCase,warrantyItem,supportStore,supportOffer,support:qSupport,parcels:qParcels,rides:qRides,shopping,from,id,savedLists,basketReminderRestore,token:qToken}=searchParams;
+  const searchParams = useGlobalSearchParams<{order?:string;fromBasket?:string;fromNotifications?:string;orders?:string;subscriptions?:string;cart?:string;browse?:string;search?:string;favorites?:string;account?:string;accountSection?:string;conversation?:string;supportOrder?:string;supportRide?:string;rideSafety?:string;supportCase?:string;warrantyItem?:string;supportStore?:string;supportOffer?:string;support?:string;parcels?:string;rides?:string;market?:string;reservations?:string;shopping?:string;from?:string;id?:string;savedLists?:string;basketReminderRestore?:string;token?:string}>();
+  const {order,fromBasket,fromNotifications,orders:qOrders,subscriptions:qSubscriptions,cart:qCart,browse,search:qSearch,favorites,account:qAccount,accountSection,conversation,supportOrder,supportRide,rideSafety,supportCase,warrantyItem,supportStore,supportOffer,support:qSupport,parcels:qParcels,rides:qRides,market:qMarket,reservations:qReservations,shopping,from,id,savedLists,basketReminderRestore,token:qToken}=searchParams;
   const restorePreferenceOnOpen=useRef(canRestoreCustomerServicePreference(pathname,searchParams));
+  useEffect(()=>{
+    if(isIncompleteCustomerServiceRoute({market:qMarket,reservations:qReservations},pathname))router.replace('/');
+  },[qMarket,qReservations,pathname]);
   useEffect(()=>{
     let live=true;
     const revision=serviceSelectionRevision.current;
     void readCustomerServicePreference().then(service=>{
       if(!live||service===null||serviceSelectionRevision.current!==revision)return;
       setPreferredService(service);
-      if(restorePreferenceOnOpen.current&&service==='rides')router.replace(customerServiceRoute(service));
+      if(restorePreferenceOnOpen.current&&service!=='shopping')router.replace(customerServiceRoute(service));
     });
     return()=>{live=false};
   },[]);
@@ -157,7 +161,8 @@ export default function Customer() {
   const support = qSupport ?? (routeSegment === 'support' ? '1' : undefined);
   const parcels = qParcels ?? (routeSegment === 'parcels' ? '1' : undefined);
   const rides = qRides ?? (routeSegment === 'rides' ? '1' : undefined);
-  const currentCustomerService:CustomerServiceKey=rides!==undefined?'rides':preferredService;
+  const reservations=qReservations ?? (routeSegment==='reservations'?'1':undefined);
+  const currentCustomerService:CustomerServiceKey=rides!==undefined?'rides':reservations!==undefined?'reservations':preferredService;
   const cartCount=Object.values(draftBook.drafts.stores).filter(items=>Object.keys(items).length>0).length;
   const page=id!==undefined?'browse':savedLists==='1'?(from==='cart'?'cart':'account'):account==='1'?'account':orders==='1'?'orders':subscriptions==='1'?'subscriptions':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'home';
   const showOrders=page==='orders';
@@ -218,18 +223,18 @@ export default function Customer() {
        location={browsingLocation} onChange={setBrowsingLocation} accountSectionOpen={!!accountPanel}/>}
       floatingFooter={!storeRoute}
       workspaceFooter={<><CustomerCartDock/>{storeRoute?null:<CustomerMobileNavigation page={page} cartCount={cartCount}/>}</>}
-      workspacePage={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||!!accountPanel} workspaceAccount={account==='1'&&(!accountPanel||accountPanel==='security')}
+      workspacePage={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||reservations!==undefined||!!accountPanel} workspaceAccount={account==='1'&&(!accountPanel||accountPanel==='security')}
       enrollmentRole="customer"
-      title={showOrders?'طلباتي':showSubscriptions?'الاشتراكات':'المتاجر'}
-      subtitle={showOrders?'تابع الطلبات واستلم الإيصالات وتواصل بشأنها.':showSubscriptions?'تفاصيل الباقات والعروض عند تفعيلها.':'اختر منتجاتك وتابع طلبك حتى الاستلام.'}
+      title={showOrders?'طلباتي':showSubscriptions?'الاشتراكات':reservations!==undefined?'العروض والحجوزات':'المتاجر'}
+      subtitle={showOrders?'تابع الطلبات واستلم الإيصالات وتواصل بشأنها.':showSubscriptions?'تفاصيل الباقات والعروض عند تفعيلها.':reservations!==undefined?'اختر العرض والموعد وأرسل طلبك للتاجر. لا يوجد دفع عند الإرسال.':'اختر منتجاتك وتابع طلبك حتى الاستلام.'}
       empty="لا توجد طلبات بعد."
       renderWorkspace={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session, retryRead) => <>
-       <VerifiedBasketReminder client={api} session={session} scope={scope} owner={draftOwner} canEdit={canEditDraft} book={draftBook}
-        onOpen={items=>{if(scope){setBasketRestore({scope,items});router.replace({pathname:'/',params:{basketReminderRestore:'1'}})}}}/>
-       {basketReminderRestore==='1'&&basketRestore&&basketRestore.scope===scope&&scope?
+       {currentCustomerService==='shopping'?<VerifiedBasketReminder client={api} session={session} scope={scope} owner={draftOwner} canEdit={canEditDraft} book={draftBook}
+        onOpen={items=>{if(scope){setBasketRestore({scope,items});router.replace({pathname:'/',params:{basketReminderRestore:'1'}})}}}/>:null}
+       {currentCustomerService==='shopping'&&basketReminderRestore==='1'&&basketRestore&&basketRestore.scope===scope&&scope?
         <BasketReminderRestore key={scope} client={api} scope={scope} book={draftBook} items={basketRestore.items} busy={busy}
          onClose={()=>{setBasketRestore(null);router.replace({pathname:'/',params:basketRestore.fromNotifications?{account:'1',accountSection:'offerAlerts'}:{cart:'1'}})}}/>:
-       showOrders||showSubscriptions||account==='1'||parcels!==undefined||rides!==undefined?null:(
+       showOrders||showSubscriptions||account==='1'||parcels!==undefined||rides!==undefined||reservations!==undefined?null:(
         <StoreWorkspace
           page={page}
           searchMode={searchMode}
@@ -250,10 +255,10 @@ export default function Customer() {
           savedAddresses={scope ? (rows?.[0]?.addresses ?? []) : []}
         />
       )}</>}
-      load={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||(account==='1'&&accountPanel!=='addresses'&&accountPanel!=='wallet'&&accountPanel!=='offerAlerts')?loadVerifiedWorkspace:loadCustomer}
+      load={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||reservations!==undefined||(account==='1'&&accountPanel!=='addresses'&&accountPanel!=='wallet'&&accountPanel!=='offerAlerts')?loadVerifiedWorkspace:loadCustomer}
       onLogout={onLogout}
       render={(rows, send, busy, commit, reader) =>
-        showSubscriptions?<CustomerDeliverySubscriptions key={reader.scope??"guest"} client={reader.client} session={reader.scope?reader.session:undefined} scope={reader.scope}/>:parcels!==undefined||rides!==undefined?(
+        reservations!==undefined?<CustomerReservationsContent key={reader.scope??'guest'} client={reader.client} session={reader.scope?reader.session:undefined}/>:showSubscriptions?<CustomerDeliverySubscriptions key={reader.scope??"guest"} client={reader.client} session={reader.scope?reader.session:undefined} scope={reader.scope}/>:parcels!==undefined||rides!==undefined?(
           <Stack gap="lg">
             <SectionTitle>{parcels!==undefined?'وصل لي':'نقل الركاب'}</SectionTitle>
             <Button variant="ghost" onPress={()=>router.replace(from==='more'?{pathname:'/',params:{account:'1'}}:'/')}>{from==='more'?'العودة إلى إدارة الحساب':'العودة إلى المتاجر'}</Button>

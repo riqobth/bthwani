@@ -64,6 +64,7 @@ export function CustomerBrowsingHeader({client,session,scope,page,cartCount,curr
  return <>
   <CustomerNavigation page={page} cartCount={cartCount} currentService={currentService} onSelectService={onSelectService}
    notificationCount={notifications?.offerCount??0} operationalNotifications={notifications?.operational??false} locationLabel={label} accountSectionOpen={accountSectionOpen}
+   showBrowsingLocation={currentService==='shopping'}
    onOpenLocation={()=>{setNotice('');setAttempt(n=>n+1);setOpen(true)}}/>
   <Modal visible={open} transparent animationType="fade" onRequestClose={()=>setOpen(false)}>
    <View style={{flex:1,backgroundColor:theme.overlay,alignItems:'center',justifyContent:'center',padding:16}}>

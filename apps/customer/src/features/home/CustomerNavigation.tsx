@@ -29,7 +29,7 @@ function Links({page,mobile,cartCount,onNavigate}:{page:CustomerPage;mobile:bool
  </Stack>;
 }
 type Utility='notifications'|'support';
-export function CustomerNavigation({page,cartCount,notificationCount=0,operationalNotifications=false,onNavigate,onOpenUtility,locationLabel,onOpenLocation,accountSectionOpen=false,onAccountBack,currentService,onSelectService}:{page:CustomerPage;cartCount:number;notificationCount?:number;operationalNotifications?:boolean;onNavigate?:(p:CustomerPage)=>void;onOpenUtility?:(p:Utility)=>void;locationLabel?:string;onOpenLocation?:()=>void;accountSectionOpen?:boolean;onAccountBack?:()=>void;currentService?:CustomerServiceKey;onSelectService?:(service:CustomerServiceKey)=>void}){
+export function CustomerNavigation({page,cartCount,notificationCount=0,operationalNotifications=false,onNavigate,onOpenUtility,locationLabel,onOpenLocation,showBrowsingLocation=true,accountSectionOpen=false,onAccountBack,currentService,onSelectService}:{page:CustomerPage;cartCount:number;notificationCount?:number;operationalNotifications?:boolean;onNavigate?:(p:CustomerPage)=>void;onOpenUtility?:(p:Utility)=>void;locationLabel?:string;onOpenLocation?:()=>void;showBrowsingLocation?:boolean;accountSectionOpen?:boolean;onAccountBack?:()=>void;currentService?:CustomerServiceKey;onSelectService?:(service:CustomerServiceKey)=>void}){
  const t=useDesignTheme();
  const typeStyle=useDesignTypography();
  const {width}=useWindowDimensions();
@@ -55,12 +55,23 @@ export function CustomerNavigation({page,cartCount,notificationCount=0,operation
     </View>:null}
    </Pressable>)}
  </Stack>;
- const searchButton=<Pressable accessibilityRole="button" accessibilityLabel="البحث في المتاجر والمنتجات"
-  onPress={()=>{if(onNavigate){onNavigate('browse');return}router.replace({pathname:'/',params:{browse:'1',search:'1'}})}}
+ const searchLabel=currentService==='market'?'البحث في السوق المفتوح':currentService==='reservations'?'البحث في العروض والحجوزات':'البحث في المتاجر والمنتجات';
+ const searchPlaceholder=currentService==='market'?'ابحث في السوق المفتوح':currentService==='reservations'?'ابحث عن عرض قابل للحجز':'ابحث عن متجر أو منتج';
+ const searchParams=currentService==='market'?{market:'1',search:'1'}:currentService==='reservations'?{reservations:'1',search:'1'}:{browse:'1',search:'1'};
+ function openSearch(){
+  if(currentService==='market'||currentService==='reservations'){
+   router.replace({pathname:'/',params:searchParams});
+   return;
+  }
+  if(onNavigate){onNavigate('browse');return}
+  router.replace({pathname:'/',params:searchParams});
+ }
+ const searchButton=<Pressable accessibilityRole="button" accessibilityLabel={searchLabel}
+  onPress={openSearch}
   style={({pressed})=>({minWidth:wide?180:44,height:44,paddingHorizontal:wide?spacing.md:0,borderRadius:12,
    backgroundColor:pressed?t.tint:t.onBrand,alignItems:'center',justifyContent:wide?'flex-start':'center',flexDirection:'row',gap:spacing.sm})}>
   <Feather name="search" size={18} color={t.brand}/>
-  {wide?<Body color="brand">ابحث في المتاجر والمنتجات</Body>:null}
+  {wide?<Body color="brand">{searchLabel}</Body>:null}
  </Pressable>;
  const cartButton=<Pressable accessibilityRole="button" accessibilityLabel={cartCount>0?`السلة (${cartCount})`:'السلة'}
   aria-pressed={page==='cart'} accessibilityState={{selected:page==='cart'}}
@@ -72,12 +83,12 @@ export function CustomerNavigation({page,cartCount,notificationCount=0,operation
    <Text style={[typeStyle('caption'),{color:t.surface,fontSize:10,lineHeight:12,fontWeight:'700'}]}>{cartCount>99?'99+':cartCount}</Text>
   </View>:null}
  </Pressable>;
- const locationButton=<Pressable accessibilityRole="button" accessibilityLabel={onOpenLocation?`اختيار موقع التصفح · ${locationLabel??'الموقع'}`:'مناطق التوصيل'} onPress={location}
+ const locationButton=showBrowsingLocation?<Pressable accessibilityRole="button" accessibilityLabel={onOpenLocation?`اختيار موقع التصفح · ${locationLabel??'الموقع'}`:'مناطق التوصيل'} onPress={location}
   style={{minHeight:36,maxWidth:accountLocation?undefined:wide?300:132,paddingHorizontal:spacing.sm,
    borderRadius:18,backgroundColor:accountLocation?t.tint:t.control,flexDirection:'row',alignItems:'center',gap:spacing.xxs,flexShrink:1}}>
   <Feather name="map-pin" size={15} color={t.accent}/>
   <Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('caption'),{color:t.accent,fontWeight:'600',flexShrink:1}]}>{accountLocation?'موقع التصفح · ':''}{locationLabel&&locationLabel!=='اختر الموقع'?locationLabel:(accountLocation?'اختر الموقع':wide?'مناطق التوصيل':'الموقع')}</Text>
- </Pressable>;
+ </Pressable>:null;
  if(page==='account')return <>
   <Stack gap="sm">
    <AccountPageHeading backLabel={accountSectionOpen?'العودة إلى إدارة الحساب':'العودة إلى الرئيسية'}
@@ -93,13 +104,13 @@ export function CustomerNavigation({page,cartCount,notificationCount=0,operation
    <Stack flexDirection="row" alignItems="center" gap="xs">{utilities}{cartButton}</Stack>
   </Stack>
   <Stack flexDirection="row" alignItems="center" gap="sm">
-   <Pressable accessibilityRole="button" accessibilityLabel="البحث في المتاجر والمنتجات"
-    onPress={()=>{if(onNavigate){onNavigate('browse');return}router.replace({pathname:'/',params:{browse:'1',search:'1'}})}}
+   <Pressable accessibilityRole="button" accessibilityLabel={searchLabel}
+    onPress={openSearch}
     style={({pressed})=>({flex:1,minWidth:0,minHeight:44,borderRadius:radii.pill,
      borderWidth:1,borderColor:t.controlBorder,backgroundColor:pressed?t.tint:t.surface,
      flexDirection:'row',alignItems:'center',gap:spacing.sm,paddingHorizontal:spacing.md})}>
     <Feather name="search" size={18} color={t.accent}/>
-    <Text numberOfLines={1} style={[typeStyle('caption'),{color:t.muted,flexShrink:1}]}>ابحث عن متجر أو منتج</Text>
+    <Text numberOfLines={1} style={[typeStyle('caption'),{color:t.muted,flexShrink:1}]}>{searchPlaceholder}</Text>
    </Pressable>
    {!accountLocation?locationButton:null}
   </Stack>

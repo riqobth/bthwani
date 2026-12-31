@@ -9,6 +9,11 @@ SELECT city_id, country_code, city_name, service_area_id, service_area_name
 FROM geography.active_service_areas
 ORDER BY country_code, city_name COLLATE "C", city_id, service_area_name COLLATE "C", service_area_id;
 
+-- name: ListPublicCities :many
+SELECT id, country_code, name
+FROM geography.public_cities
+ORDER BY country_code, name COLLATE "C", id;
+
 -- name: CreateCity :one
 SELECT geography.create_city(sqlc.arg(operator_subject)::uuid, sqlc.arg(country_code)::text,
     sqlc.arg(name)::text)::bigint AS id;

@@ -44,9 +44,9 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
  const {client,session,verifiedScope,visible,email,setEmail,password,setPassword,rows,account,message,messageTone,readFailure,busy,logoutPending,
   act,enroll,commit,send,refreshNow,retryRead}=useDeliveryBoard(role,load,beforeLogout);
  const theme=useDesignTheme();
- const {width}=useWindowDimensions();
+ const {width,height}=useWindowDimensions();
  const [footerHeight,setFooterHeight]=useState(0);
- const floating=floatingFooter&&width<850;
+ const floating=floatingFooter&&width<850&&height>=560;
  useEffect(()=>{
   if(visible&&session&&rows)onBoardRead?.(rows,session);
  },[visible,session,rows,onBoardRead]);

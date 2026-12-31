@@ -310,6 +310,7 @@ def main():
                    "(SELECT count(*) FROM shopping.sites), (SELECT count(*) FROM shopping.site_revisions);") != "0|0|0":
                 raise RuntimeError("Discovery categories and shopping sites must be created by their owners")
             sql((ROOT / "backend/internal/modules/merchants/testdata/discovery_categories_verify.sql").read_text())
+            sql((ROOT / "backend/internal/modules/reservations/testdata/reservations_verify.sql").read_text())
             sql((ROOT / "backend/internal/modules/catalog/testdata/product_categories_verify.sql").read_text())
             sql((ROOT / "backend/internal/modules/identity/testdata/store_staff_grants_verify.sql").read_text())
             grant_barrier = Barrier(2)

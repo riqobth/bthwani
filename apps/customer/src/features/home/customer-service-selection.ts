@@ -1,21 +1,36 @@
-export type CustomerServiceKey = "shopping" | "rides";
+export type CustomerServiceKey = "shopping" | "rides" | "market" | "reservations";
 
-export function parseCustomerServiceKey(
-  value: unknown,
-): CustomerServiceKey | null {
-  return value === "shopping" || value === "rides" ? value : null;
+export const customerServiceOptions = [
+  { key: "shopping", label: "التسوق والتوصيل" },
+  { key: "rides", label: "نقل الركاب" },
+  { key: "reservations", label: "العروض والحجوزات" },
+] as const satisfies readonly { key: CustomerServiceKey; label: string }[];
+
+const serviceRoutes = {
+  shopping: "/",
+  rides: "/?rides=1",
+  market: "/?market=1",
+  reservations: "/?reservations=1",
+} as const satisfies Record<CustomerServiceKey, string>;
+
+export function parseCustomerServiceKey(value: unknown): CustomerServiceKey | null {
+  return value === "shopping" || value === "rides" || value === "reservations"
+    ? value
+    : null;
 }
 
-export function customerServiceRoute(
-  service: CustomerServiceKey,
-): "/" | "/?rides=1" {
-  return service === "rides" ? "/?rides=1" : "/";
-}
-
-export function canRestoreCustomerServicePreference(
-  pathname: string,
-  params: object,
+export function isIncompleteCustomerServiceRoute(
+  params: {market?: unknown; reservations?: unknown},
+  pathname?: string,
 ): boolean {
+  return params.market !== undefined || pathname === "/market";
+}
+
+export function customerServiceRoute(service: CustomerServiceKey): (typeof serviceRoutes)[CustomerServiceKey] {
+  return serviceRoutes[service];
+}
+
+export function canRestoreCustomerServicePreference(pathname: string, params: object): boolean {
   if (pathname !== "/") return false;
   return Object.values(params).every((value) => value === undefined);
 }

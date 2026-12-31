@@ -11,7 +11,7 @@ import {navigationPreferenceKey,parseNavigationPreferences,togglePinnedSection,t
 export const workspaceSections=[
  ['overview','نظرة عامة','home'],['orders','الطلبات','clipboard'],
  ['catalog','المنتجات والمخزون','box'],['store','إعدادات المتجر','settings'],
- ['promotions','التسويق','tag'],['finance','الاتفاقيات والمالية','credit-card'],['staff','الموظفون','user-check'],['captains','الكباتن','users'],['inquiries','المحادثات','message-circle'],['reviews','المراجعات','star']
+ ['promotions','التسويق','tag'],['finance','الاتفاقيات والمالية','credit-card'],['staff','الموظفون','user-check'],['captains','الكباتن','users'],['inquiries','المحادثات','message-circle'],['reviews','المراجعات','star'],['reservations','العروض والحجوزات','calendar']
 ] as const;
 export type WorkspaceSection=typeof workspaceSections[number][0];
 
@@ -22,7 +22,7 @@ function readPreferences(personId:number|undefined):NavigationPreferences {
  catch{return {collapsed:false,pinned:[]};}
 }
 
-export function WorkspaceNavigation({section,onChange,wide,disabled,personId,pendingOrderCount=0}:{section:WorkspaceSection;onChange:(section:WorkspaceSection)=>void;wide:boolean;disabled:boolean;personId?:number;pendingOrderCount?:number}){
+export function WorkspaceNavigation({section,onChange,wide,disabled,personId,pendingOrderCount=0,pendingReservationCount=0,reservationEligible=false,shoppingEnabled=true}:{section:WorkspaceSection;onChange:(section:WorkspaceSection)=>void;wide:boolean;disabled:boolean;personId?:number;pendingOrderCount?:number;pendingReservationCount?:number;reservationEligible?:boolean;shoppingEnabled?:boolean}){
  const t=useDesignTheme();
  const [more,setMore]=useState(false);
  const [navQuery,setNavQuery]=useState('');
@@ -53,16 +53,19 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,personId,pen
   catch{setStorageFailed(true);}
  }
  useEffect(()=>{if(wide)setMore(false)},[wide]);
- const secondaryActive=workspaceSections.slice(3).some(([id])=>id===section);
+ const visibleSections=workspaceSections.filter(([id])=>(id!=='reservations'||reservationEligible)&&(shoppingEnabled||!['orders','catalog','captains'].includes(id)));
+ const secondaryActive=visibleSections.slice(3).some(([id])=>id===section);
  const groups=[
   {label:'التواصل',items:[workspaceSections[8],workspaceSections[9]]},
-  {label:'إدارة المتجر',items:[workspaceSections[3],workspaceSections[4]]},
+  {label:'إدارة المتجر',items:[workspaceSections[3],workspaceSections[4],workspaceSections[10]]},
   {label:'المالية',items:[workspaceSections[5]]},
   {label:'الفريق والكباتن',items:[workspaceSections[6],workspaceSections[7]]},
- ] as const;
- const pendingLabel=pendingOrderCount>99?'99+':String(pendingOrderCount);
+ ].map(group=>({...group,items:group.items.filter(([id])=>(id!=='reservations'||reservationEligible)&&(shoppingEnabled||!['orders','catalog','captains'].includes(id)))})).filter(group=>group.items.length>0);
+ const pendingLabel=(count:number)=>count>99?'99+':String(count);
+ const sectionCount=(id:WorkspaceSection)=>id==='orders'?pendingOrderCount:id==='reservations'?pendingReservationCount:0;
  const countPill=(id:WorkspaceSection,mobile:boolean,collapsed=false)=>{
-  if(id!=='orders'||pendingOrderCount<=0)return null;
+  const count=sectionCount(id);
+  if(count<=0)return null;
   return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
    style={{
     backgroundColor:t.action,
@@ -75,11 +78,13 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,personId,pen
     marginStart:mobile?0:'auto',
     ...(collapsed?{position:'absolute' as const,top:0,end:0}:{}),
    }}>
-   <Body size="caption" color="onAction" emphasis="strong">{pendingLabel}</Body>
+   <Body size="caption" color="onAction" emphasis="strong">{pendingLabel(count)}</Body>
   </View>;
  };
- const link=([id,label,icon]:typeof workspaceSections[number],mobile=false,collapsed=false)=><Pressable key={id} accessibilityRole="button"
-  accessibilityLabel={id==='orders'&&pendingOrderCount>0?`${label} ${pendingLabel}`:label}
+ const link=([id,label,icon]:typeof workspaceSections[number],mobile=false,collapsed=false)=>{
+  const count=sectionCount(id);
+  return <Pressable key={id} accessibilityRole="button"
+  accessibilityLabel={count>0?`${label} ${pendingLabel(count)}`:label}
   aria-pressed={section===id} accessibilityState={{selected:section===id,disabled}} disabled={disabled}
   {...(collapsed&&Platform.OS==='web'?{title:label}: {})}
   onHoverIn={()=>{if(collapsed)setHovered(id)}} onHoverOut={()=>{if(collapsed)setHovered(null)}}
@@ -101,14 +106,14 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,personId,pen
     paddingHorizontal:spacing.md,paddingVertical:spacing.sm,borderRadius:8}}>
    <Body color="text">{label}</Body>
   </View>:null}
- </Pressable>;
+ </Pressable>;};
  if(wide){
   const collapsed=localPreferences&&preferences.collapsed;
   const q=collapsed?'':navQuery.trim().toLowerCase();
-  const visibleSections=q?workspaceSections.filter(([,label])=>label.toLowerCase().includes(q)):workspaceSections;
-  const pinned=localPreferences&&!q&&!collapsed?visibleSections.filter(([id])=>preferences.pinned.includes(id))
+  const filteredSections=q?visibleSections.filter(([,label])=>label.toLowerCase().includes(q)):visibleSections;
+  const pinned=localPreferences&&!q&&!collapsed?filteredSections.filter(([id])=>preferences.pinned.includes(id))
    .sort(([a],[b])=>preferences.pinned.indexOf(a)-preferences.pinned.indexOf(b)):[];
-  const others=visibleSections.filter(([id])=>!pinned.some(([p])=>p===id));
+  const others=filteredSections.filter(([id])=>!pinned.some(([p])=>p===id));
   const row=(item:typeof workspaceSections[number])=>{
    const [id,label]=item;
    const isPinned=preferences.pinned.includes(id);
@@ -148,7 +153,7 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,personId,pen
   <NavigationDirectory visible={more} groups={groups} current={section} disabled={disabled}
    onClose={()=>setMore(false)} onSelect={id=>{onChange(id);setMore(false)}}/>
   <FrostedNavigation><Stack flexDirection="row" alignItems="center">
-   {workspaceSections.slice(0,3).map(item=>link(item,true))}
+   {visibleSections.filter(([id])=>['overview','orders','catalog','reservations'].includes(id)).slice(0,3).map(item=>link(item,true))}
    <Pressable accessibilityRole="button" accessibilityLabel="المزيد" aria-pressed={secondaryActive} aria-expanded={more} accessibilityState={{expanded:more,selected:secondaryActive,disabled}}
     disabled={disabled} onPress={()=>setMore(!more)}
     style={{flex:1,alignItems:'center',justifyContent:'center',paddingVertical:spacing.sm,minHeight:56,backgroundColor:secondaryActive?t.tint:undefined}}>

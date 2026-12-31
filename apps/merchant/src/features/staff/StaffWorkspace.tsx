@@ -5,6 +5,7 @@ import { Body, Button, Row, SectionTitle, Stack } from "@bthwani/ui/components";
 import { StorePreparationEstimatePanel } from "../stores/preparation/StorePreparationEstimatePanel";
 import { StaffCatalogWorkspace } from "./StaffCatalogWorkspace";
 import { StaffOrdersWorkspace } from "./StaffOrdersWorkspace";
+import { MerchantReservationsPanel } from "../reservations/MerchantReservationsPanel";
 
 export function StaffWorkspace({
   client,
@@ -13,6 +14,7 @@ export function StaffWorkspace({
   access,
   onRefresh,
   busy,
+  reservationEligible = false,
 }: {
   client: ReturnType<typeof productClient>;
   session: Session;
@@ -20,8 +22,9 @@ export function StaffWorkspace({
   access: "owner" | "manager" | "orders" | "catalog" | undefined;
   onRefresh: () => void;
   busy: boolean;
+  reservationEligible?: boolean;
 }) {
-  const [section, setSection] = useState<"preparation" | "catalog" | "orders">(
+  const [section, setSection] = useState<"preparation" | "catalog" | "orders" | "reservations">(
     access === "manager"
       ? "preparation"
       : access === "catalog"
@@ -67,6 +70,11 @@ export function StaffWorkspace({
           >
             المنتجات
           </Button>
+          {reservationEligible ? <Button
+            selected={section === "reservations"}
+            variant={section === "reservations" ? "tonal" : "secondary"}
+            onPress={() => setSection("reservations")}
+          >العروض والحجوزات</Button> : null}
         </Row>
       ) : null}
       {section === "preparation" && access === "manager" ? (
@@ -92,6 +100,9 @@ export function StaffWorkspace({
           storeId={store.id}
           onDenied={onRefresh}
         />
+      ) : null}
+      {section === "reservations" && access === "manager" && reservationEligible ? (
+        <MerchantReservationsPanel client={client} session={session} storeId={store.id} disabled={busy}/>
       ) : null}
       <Button variant="secondary" disabled={busy} onPress={onRefresh}>
         تحديث صلاحيات المتاجر

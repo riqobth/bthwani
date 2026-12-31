@@ -20,6 +20,9 @@ BEGIN
        geography.set_city_operating_hours(operator_subject,city,true,first_hours,3) <> -4 THEN
         RAISE EXCEPTION 'Schedule authorization or validation failed';
     END IF;
+    IF NOT EXISTS (SELECT FROM geography.public_cities WHERE id=city AND country_code='YE' AND name='Synthetic hours verification') THEN
+        RAISE EXCEPTION 'Active public city read failed';
+    END IF;
     IF geography.set_city_operating_hours(operator_subject,city,true,first_hours,1) <> 2
         THEN RAISE EXCEPTION 'Initial schedule update failed'; END IF;
     IF geography.set_city_operating_hours(operator_subject,city,true,first_hours,1) <> 2
@@ -35,6 +38,12 @@ BEGIN
     END IF;
     IF geography.set_city_operating_hours(operator_subject,city,false,empty_hours,2) <> -4 THEN
         RAISE EXCEPTION 'Stale schedule update was accepted';
+    END IF;
+    IF geography.update_city(operator_subject,city,1,'YE','Synthetic hours verification',false) <> 2 THEN
+        RAISE EXCEPTION 'City deactivation failed';
+    END IF;
+    IF EXISTS (SELECT FROM geography.public_cities WHERE id=city) THEN
+        RAISE EXCEPTION 'Inactive city remained in public city discovery';
     END IF;
 END;
 $verify$;

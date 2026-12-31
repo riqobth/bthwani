@@ -6,12 +6,14 @@ import { useDesignTheme } from "@bthwani/ui/theme";
 import { useRef, useState, type ComponentProps, type ComponentRef } from "react";
 import { Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { customerServicePopoverPosition } from "./customer-service-popover";
-import type { CustomerServiceKey } from "./customer-service-selection";
+import { customerServiceOptions, type CustomerServiceKey } from "./customer-service-selection";
 
-const services = [
-  ["shopping", "التسوق والتوصيل", "shopping-bag"],
-  ["rides", "نقل الركاب", "navigation"],
-] as const satisfies readonly (readonly [CustomerServiceKey, string, ComponentProps<typeof Feather>["name"]])[];
+const icons = {
+  shopping: "shopping-bag",
+  rides: "navigation",
+  market: "tag",
+  reservations: "calendar",
+} as const satisfies Record<CustomerServiceKey, ComponentProps<typeof Feather>["name"]>;
 
 export function CustomerServiceSwitcher({
   current,
@@ -74,14 +76,14 @@ export function CustomerServiceSwitcher({
           accessibilityViewIsModal
           accessibilityLabel="الخدمات"
           style={[elevation.card, {
-            position: "absolute", top: position.top, alignSelf: "center",
-            transform: [{ translateX: position.left + Math.min(220, width - 24) / 2 - width / 2 }],
-            width: Math.min(220, width - 24), flexDirection: "row", justifyContent: "space-around",
+            position: "absolute", top: position.top, left: position.left,
+            width: position.width, minHeight: position.height,
+            flexDirection: "row", flexWrap: "wrap", justifyContent: "space-around",
             backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1,
-            borderRadius: radii.panel, padding: spacing.sm,
+            borderRadius: radii.panel, padding: spacing.xs,
           }]}
         >
-          {services.map(([id, label, icon]) => <Pressable
+          {customerServiceOptions.map(({ key: id, label }) => <Pressable
             key={id}
             ref={id === current ? selectedOption : undefined}
             accessibilityRole="button"
@@ -90,7 +92,7 @@ export function CustomerServiceSwitcher({
             aria-pressed={id === current}
             onPress={() => { close(); onSelect(id); }}
             style={({ pressed }) => ({
-              flex: 1, minWidth: 0, minHeight: controlMetrics.compactHeight,
+              width: "50%", minHeight: controlMetrics.compactHeight + spacing.md,
               alignItems: "center", justifyContent: "center", gap: spacing.xxs,
               opacity: pressed ? 0.75 : 1, borderRadius: radii.control,
             })}
@@ -102,7 +104,7 @@ export function CustomerServiceSwitcher({
               alignItems: "center", justifyContent: "center",
             }}>
               {id === "rides" ? <MaterialCommunityIcons name="taxi" size={22} color={theme.accent} /> :
-                <Feather name={icon} size={21} color={theme.accent} />}
+                <Feather name={icons[id]} size={21} color={theme.accent} />}
             </View>
             <Body size="caption" align="center" color={id === current ? "accent" : "text"}>{label}</Body>
           </Pressable>)}
