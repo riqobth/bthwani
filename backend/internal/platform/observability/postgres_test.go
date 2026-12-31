@@ -2,12 +2,68 @@ package observability
 
 import (
 	"context"
+	"net"
 	"os"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+func TestPostgresCollectorFailureDoesNotBlockHistoryReads(t *testing.T) {
+	config, err := pgxpool.ParseConfig("postgres://diagnostics@127.0.0.1/stores?sslmode=disable")
+	if err != nil {
+		t.Fatal("collector configuration failed")
+	}
+	started := make(chan struct{})
+	var once sync.Once
+	config.ConnConfig.DialFunc = func(ctx context.Context, _, _ string) (net.Conn, error) {
+		once.Do(func() { close(started) })
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	config.MaxConns = 1
+	pool, err := pgxpool.NewWithConfig(context.Background(), config)
+	if err != nil {
+		t.Fatal("collector pool setup failed")
+	}
+	defer pool.Close()
+
+	now := time.Now().UTC()
+	history := &History{samples: []sample{{at: now, series: map[seriesKey]histogram{}, pool: map[string]int64{"limit": 1}}}}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		history.collectPostgres(ctx, pool)
+	}()
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		cancel()
+		t.Fatal("collector did not begin connection attempt")
+	}
+
+	read := make(chan Report, 1)
+	go func() { read <- history.Report(time.Minute, now) }()
+	select {
+	case report := <-read:
+		if report.Pool["limit"] != 1 || report.PostgresState != "unavailable" {
+			cancel()
+			t.Fatalf("unexpected report during collector outage: %+v", report)
+		}
+	case <-time.After(100 * time.Millisecond):
+		cancel()
+		t.Fatal("collector outage blocked history report")
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("collector did not stop after cancellation")
+	}
+}
 
 func TestWebhookQueueHistoryDistinguishesEmptyAndUnavailable(t *testing.T) {
 	start := time.Now().UTC()
