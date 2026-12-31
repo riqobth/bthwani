@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riqobth/bthwani/backend/internal/modules/finance"
+	"github.com/riqobth/bthwani/backend/internal/platform/observability"
 	"github.com/riqobth/bthwani/backend/internal/transport/browser"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 	"github.com/riqobth/bthwani/backend/internal/web"
@@ -120,8 +122,20 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 		}
 	}
 
+	var productHandler http.Handler = mux
+	diagnostics, err := observability.NewHTTP()
+	if err != nil {
+		slog.Warn("HTTP diagnostics unavailable")
+	} else {
+		productHandler = diagnostics.Wrap(mux)
+		defer func() {
+			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+			defer cancel()
+			_ = diagnostics.Shutdown(ctx)
+		}()
+	}
 	srv := &http.Server{
-		Handler:           newRequestHandler(mux, listener.Addr().String(), origins),
+		Handler:           newRequestHandler(productHandler, listener.Addr().String(), origins),
 		ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 6 * time.Second,
 		WriteTimeout: 8 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 32768,
 	}
