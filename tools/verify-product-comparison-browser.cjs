@@ -7,7 +7,8 @@ if(!axe||!/^\d+$/.test(port))throw Error('Provide axe path and local port');
 (async()=>{
  const browser=await chromium.launch({channel:'chrome',args:['--no-sandbox','--no-proxy-server']});
  try{
-  const context=await browser.newContext({locale:'ar',viewport:{width:1440,height:1000}});
+  const width=Number(process.env.BTHWANI_VIEWPORT_WIDTH||1440);
+  const context=await browser.newContext({locale:'ar',viewport:{width,height:1000}});
   let reads=0;
   await context.route('**/items/*/comparison',async route=>{
    reads++;
@@ -30,12 +31,22 @@ if(!axe||!/^\d+$/.test(port))throw Error('Provide axe path and local port');
   await panel.getByText(/لكل كغ/).waitFor({timeout:30000});
   await panel.getByText('الحجم · غير مذكور').waitFor();
   assert.equal(await page.locator('html').getAttribute('dir'),'rtl');
+  const items=panel.locator('[data-testid^="offer-comparison-item-"]');
+  assert.equal(await items.count(),3);
+  const boxes=await Promise.all([0,1,2].map(i=>items.nth(i).boundingBox()));
+  if(width>=900){
+   assert.ok(boxes.every(b=>b&&Math.abs(b.y-boxes[0].y)<3),'Wide comparison should align products');
+  }else if(width<=390){
+   assert.ok(boxes.every(b=>b&&b.x>=0&&b.x+b.width<=width),'Narrow comparison should fit the viewport');
+   assert.ok(boxes[0].y<boxes[1].y&&boxes[1].y<boxes[2].y,'Narrow comparison should stack products');
+  }
   await page.addScriptTag({path:axe});
   const violations=await page.evaluate(async()=>(await window.axe.run(document.querySelector('[data-testid="offer-comparison"]'),{
    runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>v.id));
   assert.deepEqual(violations,[]);
-  await panel.getByRole('button',{name:'إزالة من المقارنة'}).first().click();
-  assert.equal(await panel.getByRole('button',{name:'إزالة من المقارنة'}).count(),2);
+  if(process.env.BTHWANI_COMPARISON_SCREENSHOT)await panel.screenshot({path:process.env.BTHWANI_COMPARISON_SCREENSHOT});
+  await panel.getByRole('button',{name:/إزالة من المقارنة/}).first().click();
+  assert.equal(await panel.getByRole('button',{name:/إزالة من المقارنة/}).count(),2);
   assert.ok(reads>=7);
   console.log('PASS comparison selection, current attributes and prices, measured units, retry, removal, RTL and axe');
  }finally{await browser.close()}
