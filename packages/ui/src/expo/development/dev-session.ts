@@ -40,7 +40,11 @@ export function useDevelopmentAutoLogin(role:Role,client:ProductClient|null,sess
    if(current)await callbacks.current.onAuthenticated(signedIn);
   }).catch(()=>{
    settled=true;
-   if(current){attempted.current=false;callbacks.current.onFailure();}
+   if(current){
+    attempted.current=true;
+    callbacks.current.onPendingChange(false);
+    callbacks.current.onFailure();
+   }
   }).finally(()=>{if(current)callbacks.current.onPendingChange(false)});
   return ()=>{current=false;if(!settled)attempted.current=false};
  },[enabled,client,session,credentials,allowBrowserSession]);
