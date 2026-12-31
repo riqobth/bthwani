@@ -1077,6 +1077,7 @@ the original request identity for an explicit retry after an uncertain write.
 ## Ease of completing tasks
 
 Across Customer, Merchant, Captain and Operator, prioritize the simplest safe path to the user's intended outcome. Reuse authorized context and saved preferences, prefill reliable values, present the next relevant action and avoid repeated entry or navigation. Let users inspect and correct suggestions and understand missing or uncertain information. Support keyboard, screen reader, Arabic/RTL and touch use. Preserve explicit confirmation for consequential changes to money, rights, privacy or commitments. Judge success by task completion, effort and errors as well as interaction count, including recovery paths.
+Design and verify each affected journey end to end, from entry and orientation through decisions, actions, completion, handoffs and recovery. Keep the next step clear, preserve context across authorized transitions and make progress, waiting, failure and return paths understandable. Reduce unnecessary steps while preserving consent, safety, user control and required confirmations.
 
 ## Operations, experience and intelligent features
 
