@@ -96948,7 +96948,7 @@
     "/operator/system/observability": {
       "get": {
         "operationId": "GetOperatorSystemObservability",
-        "description": "Authorized, redacted in-process system aggregates. Windows use actual collection boundaries. P95 values are histogram upper bounds in milliseconds and may be unavailable.",
+        "description": "Authorized, redacted in-process aggregates. Recent windows use 15-second samples and the 24-hour window uses 15-minute checkpoints plus recent samples. Windows use actual collection boundaries. History resets on process restart. P95 values are histogram upper bounds in milliseconds and may be unavailable.",
         "parameters": [
           {
             "name": "minutes",
@@ -96959,7 +96959,8 @@
               "enum": [
                 1,
                 5,
-                15
+                15,
+                1440
               ]
             }
           }
@@ -136648,7 +136649,11 @@
           "traceSampleRate",
           "postgresState",
           "statements",
-          "databaseWaits"
+          "databaseWaits",
+          "clientErrors",
+          "p95Millis",
+          "timeline",
+          "routes"
         ],
         "properties": {
           "from": {
@@ -136742,6 +136747,31 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/OperatorDatabaseWait"
+            }
+          },
+          "clientErrors": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "p95Millis": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "nullable": true
+          },
+          "timeline": {
+            "type": "array",
+            "maxItems": 160,
+            "items": {
+              "$ref": "#/components/schemas/OperatorSystemInterval"
+            }
+          },
+          "routes": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/OperatorSystemRouteSummary"
             }
           }
         }
@@ -136844,6 +136874,107 @@
           "connections": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "OperatorSystemInterval": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to",
+          "partial",
+          "requests",
+          "errors",
+          "p95Millis",
+          "queries",
+          "jobQueries",
+          "queryErrors",
+          "queryP95Millis"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "errors": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "p95Millis": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "nullable": true
+          },
+          "queries": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "jobQueries": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "queryErrors": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "queryP95Millis": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "nullable": true
+          }
+        }
+      },
+      "OperatorSystemRouteSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "method",
+          "route",
+          "count",
+          "errors",
+          "p95Millis"
+        ],
+        "properties": {
+          "method": {
+            "type": "string"
+          },
+          "route": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "errors": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "p95Millis": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "nullable": true
           }
         }
       }

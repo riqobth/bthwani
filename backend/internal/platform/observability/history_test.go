@@ -23,9 +23,9 @@ func TestHistoryWindowsAndReset(t *testing.T) {
 	}
 	h := &History{samples: []sample{
 		{at: start, series: map[seriesKey]histogram{key: hist(10, start)}},
-		{at: start.Add(time.Minute), series: map[seriesKey]histogram{key: hist(30, start)}, pool: map[string]int64{"used": 2}},
+		{at: start.Add(15 * time.Second), series: map[seriesKey]histogram{key: hist(30, start)}, pool: map[string]int64{"used": 2}},
 	}}
-	r := h.Report(time.Minute, start.Add(time.Minute))
+	r := h.Report(15*time.Second, start.Add(15*time.Second))
 	if r.Partial || r.Stale || r.Requests != 20 || r.Errors != 20 || r.Pool["used"] != 2 ||
 		len(r.HTTP) != 1 || r.HTTP[0].P95Millis == nil || *r.HTTP[0].P95Millis != 100 {
 		t.Fatalf("unexpected report %+v", r)
@@ -35,7 +35,7 @@ func TestHistoryWindowsAndReset(t *testing.T) {
 		t.Fatal("missing history or stale data not marked")
 	}
 	h.samples[1].series[key] = hist(1, start.Add(30*time.Second))
-	r = h.Report(time.Minute, start.Add(time.Minute))
+	r = h.Report(15*time.Second, start.Add(15*time.Second))
 	if !r.Partial || r.Requests != 0 {
 		t.Fatal("reset counted as a valid interval")
 	}
@@ -48,8 +48,8 @@ func TestHistoryNewSeriesAndBoundedRows(t *testing.T) {
 		key := seriesKey{kind: "http.server.request.duration", route: fmt.Sprintf("/route/%d", i), method: "GET", status: 200}
 		series[key] = histogram{start: start, count: 1, bounds: []float64{.1}, buckets: []uint64{1, 0}}
 	}
-	h := &History{samples: []sample{{at: start, series: map[seriesKey]histogram{}}, {at: start.Add(time.Minute), series: series}}}
-	r := h.Report(time.Minute, start.Add(time.Minute))
+	h := &History{samples: []sample{{at: start, series: map[seriesKey]histogram{}}, {at: start.Add(15 * time.Second), series: series}}}
+	r := h.Report(15*time.Second, start.Add(15*time.Second))
 	if r.Partial || !r.Truncated || len(r.HTTP) != 100 || r.Requests != 105 {
 		t.Fatalf("unexpected report %+v", r)
 	}

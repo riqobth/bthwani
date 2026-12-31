@@ -4,14 +4,25 @@ import type {components} from '../../generated/api.generated';
 import {ServiceError} from '../../service-error';
 import {record,isTimestamp} from '../../validation/primitives';
 
-export type SystemWindow = 1 | 5 | 15;
+export type SystemWindow = 1 | 5 | 15 | 1440;
 export type SystemReport = components['schemas']['OperatorSystemReport'];
 export type SystemRow = components['schemas']['OperatorSystemRow'];
 export type SystemTrace = components['schemas']['OperatorSystemTraceSample'];
+export type SystemInterval = components['schemas']['OperatorSystemInterval'];
+export type SystemRoute = components['schemas']['OperatorSystemRouteSummary'];
 
 const count = (v:unknown):v is number => typeof v==='number' && Number.isSafeInteger(v) && v>=0;
 const nullableCount = (v:unknown) => v===null || count(v);
 const duration = (v:unknown) => typeof v==='number' && Number.isFinite(v) && v>=0;
+const nullableDuration = (v:unknown) => v===null || duration(v);
+const validInterval = (v:unknown):v is SystemInterval => record(v) &&
+ isTimestamp(v.from) && isTimestamp(v.to) && Date.parse(v.to)>Date.parse(v.from) &&
+ typeof v.partial==='boolean' && count(v.requests) && count(v.errors) && v.errors<=v.requests &&
+ nullableDuration(v.p95Millis) && count(v.queries) && count(v.jobQueries) && v.jobQueries<=v.queries &&
+ count(v.queryErrors) && v.queryErrors<=v.queries && nullableDuration(v.queryP95Millis);
+const validRoute = (v:unknown):v is SystemRoute => record(v) &&
+ typeof v.method==='string' && v.method.length<=20 && typeof v.route==='string' && v.route.length<=300 &&
+ count(v.count) && count(v.errors) && v.errors<=v.count && nullableDuration(v.p95Millis);
 const validTrace = (v:unknown):v is SystemTrace => record(v) && isTimestamp(v.at) &&
  typeof v.route==='string' && v.route.length<=300 && typeof v.method==='string' &&
  count(v.status) && duration(v.millis) && count(v.queries) && duration(v.queryMillis) && count(v.queryErrors);
@@ -26,13 +37,16 @@ const validRow = (v:unknown):v is SystemRow => record(v) &&
 export function systemObservabilityOperations({api,headers,bounded}:ClientContext) {
  return {
   operatorSystemReport:(session:Session,minutes:SystemWindow)=>bounded(async signal=>{
-   if (![1,5,15].includes(minutes)) throw new ServiceError(400);
+   if (![1,5,15,1440].includes(minutes)) throw new ServiceError(400);
    const r=await api.GET('/operator/system/observability',{signal,headers:headers(session),params:{query:{minutes}}});
    if(!r.response.ok) throw new ServiceError(r.response.status);
    const p=r.data as unknown;
    if(!record(p) || !isTimestamp(p.from) || !isTimestamp(p.to) ||
     typeof p.partial!=='boolean' || typeof p.stale!=='boolean' || typeof p.truncated!=='boolean' ||
     !count(p.requests) || !count(p.errors) || p.errors>p.requests ||
+    !count(p.clientErrors) || p.clientErrors+p.errors>p.requests || !nullableDuration(p.p95Millis) ||
+    !Array.isArray(p.timeline) || p.timeline.length>160 || !p.timeline.every(validInterval) ||
+    !Array.isArray(p.routes) || p.routes.length>20 || !p.routes.every(validRoute) ||
     !count(p.traceDropped) || !duration(p.traceSampleRate) || (p.traceSampleRate as number)>1 ||
     !Array.isArray(p.traces) || p.traces.length>100 || !p.traces.every(validTrace) ||
     !['available','partial','unavailable'].includes(String(p.postgresState)) ||

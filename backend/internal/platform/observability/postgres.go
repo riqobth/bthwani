@@ -85,6 +85,9 @@ func (h *History) collectPostgres(ctx context.Context, pool *pgxpool.Pool) {
 		s = nil
 	}
 	h.samples[len(h.samples)-1].postgres = s
+	if n := len(h.archive); n > 0 && h.archive[n-1].at.Equal(h.samples[len(h.samples)-1].at) {
+		h.archive[n-1].postgres = s
+	}
 }
 
 func postgresWindow(first, last *postgresSnapshot, complete bool) (string, []StatementFamily, []DatabaseWait) {

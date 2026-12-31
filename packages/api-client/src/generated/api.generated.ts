@@ -11670,7 +11670,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Authorized, redacted in-process system aggregates. Windows use actual collection boundaries. P95 values are histogram upper bounds in milliseconds and may be unavailable. */
+        /** @description Authorized, redacted in-process aggregates. Recent windows use 15-second samples and the 24-hour window uses 15-minute checkpoints plus recent samples. Windows use actual collection boundaries. History resets on process restart. P95 values are histogram upper bounds in milliseconds and may be unavailable. */
         get: operations["GetOperatorSystemObservability"];
         put?: never;
         post?: never;
@@ -21880,6 +21880,12 @@ export interface components {
             postgresState: "available" | "partial" | "unavailable";
             statements: components["schemas"]["OperatorStatementFamily"][];
             databaseWaits: components["schemas"]["OperatorDatabaseWait"][];
+            /** Format: int64 */
+            clientErrors: number;
+            /** Format: double */
+            p95Millis: number | null;
+            timeline: components["schemas"]["OperatorSystemInterval"][];
+            routes: components["schemas"]["OperatorSystemRouteSummary"][];
         };
         OperatorSystemTraceSample: {
             /** Format: date-time */
@@ -21910,6 +21916,37 @@ export interface components {
             category: "Lock" | "IO" | "LWLock" | "Client" | "Timeout" | "Other";
             /** Format: int64 */
             connections: number;
+        };
+        OperatorSystemInterval: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            partial: boolean;
+            /** Format: int64 */
+            requests: number;
+            /** Format: int64 */
+            errors: number;
+            /** Format: double */
+            p95Millis: number | null;
+            /** Format: int64 */
+            queries: number;
+            /** Format: int64 */
+            jobQueries: number;
+            /** Format: int64 */
+            queryErrors: number;
+            /** Format: double */
+            queryP95Millis: number | null;
+        };
+        OperatorSystemRouteSummary: {
+            method: string;
+            route: string;
+            /** Format: int64 */
+            count: number;
+            /** Format: int64 */
+            errors: number;
+            /** Format: double */
+            p95Millis: number | null;
         };
     };
     responses: never;
@@ -84069,7 +84106,7 @@ export interface operations {
     GetOperatorSystemObservability: {
         parameters: {
             query: {
-                minutes: 1 | 5 | 15;
+                minutes: 1 | 5 | 15 | 1440;
             };
             header?: never;
             path?: never;

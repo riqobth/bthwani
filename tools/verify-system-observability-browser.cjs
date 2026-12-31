@@ -7,27 +7,30 @@ const {chromium,login,audit} = require("./browser-synthetic-session.cjs");
  try {
   const {page,origin,context} = await login(browser,"operator");
   const anonymous = await browser.newContext();
-  const denied = await anonymous.request.get(origin+"/operator/system/observability?minutes=1");
+  const denied = await anonymous.request.get(`${origin}/operator/system/observability?minutes=1`);
   assert.equal(denied.status(),401);
   await anonymous.close();
   await page.goto(origin);
   await page.getByRole("button",{name:"إدارة المنصة",exact:true}).click();
   await page.getByRole("button",{name:"مراقبة النظام",exact:true}).click();
-  await page.getByText("مسارات API",{exact:true}).waitFor();
-  const response = await context.request.get(origin+"/operator/system/observability?minutes=1");
+  await page.getByRole("heading",{name:"حركة الطلبات والأخطاء"}).waitFor();
+  const response = await context.request.get(`${origin}/operator/system/observability?minutes=1`);
   assert.equal(response.status(),200);
   assert.equal(response.headers()["cache-control"],"no-store");
   const report = await response.json();
   assert.ok(Array.isArray(report.http) && Array.isArray(report.queries));
   assert.ok(Object.hasOwn(report.pool,"limit"));
   for (let batch=0;batch<40;batch++) {
-   const reads=await Promise.all(Array.from({length:10},()=>context.request.get(origin+"/public/cities")));
+   const reads=await Promise.all(Array.from({length:10},()=>context.request.get(`${origin}/public/cities`)));
    assert.ok(reads.every(response=>response.status()===200));
   }
   // The runtime samples every 15 seconds. Confirm real requests reach history.
   await page.waitForTimeout(17000);
-  const collected = await (await context.request.get(origin+"/operator/system/observability?minutes=1")).json();
+  const collected = await (await context.request.get(`${origin}/operator/system/observability?minutes=1`)).json();
   assert.ok(collected.requests>0);
+  assert.ok(collected.timeline.length>0 && collected.timeline.length<=160);
+  assert.ok(collected.routes.length>0 && collected.routes.length<=20);
+  assert.ok(collected.p95Millis!==null);
   assert.ok(collected.http.some(row=>row.route==="/operator/system/observability"));
   assert.ok(collected.queries.some(row=>row.job));
   assert.equal(typeof collected.poolWaitMillis,"number");
@@ -38,14 +41,38 @@ const {chromium,login,audit} = require("./browser-synthetic-session.cjs");
   assert.ok(Array.isArray(collected.databaseWaits));
   assert.ok(collected.traces.some(trace=>trace.route==="/public/cities" && trace.queries>0),
     "Expected at least one sampled request with correlated database work");
-  const invalid = await context.request.get(origin+"/operator/system/observability?minutes=2");
+  const invalid = await context.request.get(`${origin}/operator/system/observability?minutes=2`);
   assert.equal(invalid.status(),400);
   await page.getByRole("radio",{name:"5 دقائق"}).check();
   await page.getByRole("button",{name:"تحديث القياسات"}).click();
-  await page.getByText("عمليات قاعدة البيانات والمهام",{exact:true}).waitFor();
+  await page.getByRole("heading",{name:"قاعدة البيانات والمهام"}).waitFor();
+  await page.getByRole("button",{name:"عرض البيانات"}).first().click();
+  await page.getByText("بيانات العينات الزمنية",{exact:true}).waitFor();
+  assert.equal(await page.locator(".system-details").first().getAttribute("open"),"");
+  await page.getByRole("radio",{name:"الأخطاء",exact:true}).check();
+  await page.getByRole("radio",{name:"الزمن",exact:true}).check();
+  await page.locator(".system-bar-row").first().click();
+  await page.getByText("عينات الطلبات التي تشمل هذا المسار",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"إغلاق التفاصيل"}).click();
+  await page.getByRole("button",{name:/أخطاء الخادم 5xx/}).click();
+  await page.getByRole("button",{name:"عرض جميع الحالات"}).click();
+  await page.getByRole("button",{name:"عرض البيانات"}).last().click();
+  assert.equal(await page.getByText("عمليات قاعدة البيانات والمهام",{exact:true}).count(),1);
+  await page.getByText("عمليات قاعدة البيانات والمهام",{exact:true}).click();
   await page.getByRole("button",{name:"عرض",exact:true}).first().click();
   await page.getByText("عينات الطلبات التي تشمل هذا المسار",{exact:true}).waitFor();
-  await audit(page,page.getByText("مسارات API",{exact:true}).locator("..").locator(".."));
+  await audit(page,page.locator(".system-dashboard"));
+  await page.evaluate(()=>localStorage.setItem("bthwani.operator.color-preference.v1","dark"));
+  await page.reload();
+  await page.getByRole("heading",{name:"حركة الطلبات والأخطاء"}).waitFor();
+  if(process.env.BTHWANI_DASHBOARD_CAPTURE_DIR) {
+   const path=require("node:path");
+   await page.evaluate(()=>window.scrollTo(0,0));
+   await page.screenshot({path:path.join(process.env.BTHWANI_DASHBOARD_CAPTURE_DIR,"dashboard-dark.png")});
+  }
+  await page.setViewportSize({width:800,height:900});
+  await audit(page,page.locator(".system-dashboard"));
+  assert.ok(await page.locator(".system-dashboard").evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Dashboard overflows horizontally");
   await context.close();
   console.log("PASS Operator system observability, protected API, periods, RTL and axe");
  } finally { await browser.close(); }

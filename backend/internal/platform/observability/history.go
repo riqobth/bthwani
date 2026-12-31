@@ -2,7 +2,6 @@ package observability
 
 import (
 	"context"
-	"math"
 	"sort"
 	"sync"
 	"time"
@@ -15,6 +14,8 @@ import (
 const (
 	sampleInterval = 15 * time.Second
 	maxSamples     = 61
+	archiveStride  = 60
+	maxArchive     = 98
 )
 
 type seriesKey struct {
@@ -38,14 +39,16 @@ type sample struct {
 	partial     bool
 }
 
-// History retains bounded, in-process aggregates. Restarting the process
-// discards history. Collection performs no database work.
+// History retains recent samples and coarse checkpoints in process memory.
+// Restarting the process discards history.
 type History struct {
-	mu      sync.RWMutex
-	samples []sample
-	failed  bool
-	done    chan struct{}
-	traces  *traceStore
+	mu          sync.RWMutex
+	samples     []sample
+	archive     []sample
+	collections uint64
+	failed      bool
+	done        chan struct{}
+	traces      *traceStore
 }
 
 func StartHistory(ctx context.Context, metrics *Metrics, postgres *pgxpool.Pool) *History {
@@ -142,8 +145,18 @@ func (h *History) collect(ctx context.Context, metrics *Metrics) {
 		}
 	}
 	h.samples = append(h.samples, s)
+	if h.collections%archiveStride == 0 {
+		h.archive = append(h.archive, s)
+		if len(h.archive) > maxArchive {
+			copy(h.archive, h.archive[len(h.archive)-maxArchive:])
+			clear(h.archive[maxArchive:])
+			h.archive = h.archive[:maxArchive]
+		}
+	}
+	h.collections++
 	if len(h.samples) > maxSamples {
 		copy(h.samples, h.samples[len(h.samples)-maxSamples:])
+		clear(h.samples[maxSamples:])
 		h.samples = h.samples[:maxSamples]
 	}
 }
@@ -166,6 +179,10 @@ type Report struct {
 	Truncated       bool              `json:"truncated"`
 	Requests        uint64            `json:"requests"`
 	Errors          uint64            `json:"errors"`
+	ClientErrors    uint64            `json:"clientErrors"`
+	P95Millis       *float64          `json:"p95Millis"`
+	Timeline        []Interval        `json:"timeline"`
+	Routes          []RouteSummary    `json:"routes"`
 	HTTP            []Row             `json:"http"`
 	Queries         []Row             `json:"queries"`
 	Pool            map[string]int64  `json:"pool"`
@@ -184,7 +201,7 @@ type Report struct {
 func (h *History) Report(window time.Duration, now time.Time) Report {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
-	r := Report{HTTP: []Row{}, Queries: []Row{}, Pool: map[string]int64{}, Traces: []TraceSample{}, TraceSampleRate: traceSampleRate, PostgresState: "unavailable", Statements: []StatementFamily{}, DatabaseWaits: []DatabaseWait{}, Partial: true, Stale: true}
+	r := Report{HTTP: []Row{}, Queries: []Row{}, Timeline: []Interval{}, Routes: []RouteSummary{}, Pool: map[string]int64{}, Traces: []TraceSample{}, TraceSampleRate: traceSampleRate, PostgresState: "unavailable", Statements: []StatementFamily{}, DatabaseWaits: []DatabaseWait{}, Partial: true, Stale: true}
 	if len(h.samples) == 0 {
 		return r
 	}
@@ -196,18 +213,49 @@ func (h *History) Report(window time.Duration, now time.Time) Report {
 			r.Pool[key] = value
 		}
 	}
+	samples := h.samples
+	if window > 15*time.Minute {
+		samples = make([]sample, 0, len(h.archive)+len(h.samples))
+		for _, candidate := range h.archive {
+			if candidate.at.Before(h.samples[0].at) {
+				samples = append(samples, candidate)
+			}
+		}
+		samples = append(samples, h.samples...)
+	}
 	target := last.at.Add(-window)
-	first := h.samples[0]
-	for _, candidate := range h.samples {
+	first := samples[0]
+	for _, candidate := range samples {
 		if candidate.at.After(target) {
 			break
 		}
 		first = candidate
 		r.Partial = false
 	}
+	if window > 15*time.Minute && !samples[0].at.After(target) {
+		// Use the first checkpoint inside the window. Its actual time is returned.
+		for _, candidate := range samples {
+			if !candidate.at.Before(target) {
+				first = candidate
+				break
+			}
+		}
+	}
 	r.From = first.at
+	for i := 1; i < len(samples); i++ {
+		if samples[i-1].at.Before(first.at) {
+			continue
+		}
+		maxGap := 2 * sampleInterval
+		if samples[i-1].at.Before(h.samples[0].at) {
+			maxGap = 16 * time.Minute
+		}
+		point := interval(samples[i-1], samples[i], maxGap)
+		r.Timeline = append(r.Timeline, point)
+		r.Partial = r.Partial || point.Partial
+	}
 	complete := !first.at.Equal(last.at)
-	for _, candidate := range h.samples {
+	for _, candidate := range samples {
 		if !candidate.at.Before(first.at) && candidate.postgres == nil {
 			complete = false
 		}
@@ -238,6 +286,9 @@ func (h *History) Report(window time.Duration, now time.Time) Report {
 			}
 		}
 	}
+	var all histogram
+	routes := map[routeKey]*RouteSummary{}
+	routeHist := map[routeKey]histogram{}
 	for key, end := range last.series {
 		begin, exists := first.series[key]
 		if !exists {
@@ -247,48 +298,86 @@ func (h *History) Report(window time.Duration, now time.Time) Report {
 			}
 			begin = histogram{start: end.start, bounds: end.bounds, buckets: make([]uint64, len(end.buckets))}
 		}
-		if !begin.start.Equal(end.start) || end.count < begin.count || len(begin.buckets) != len(end.buckets) {
-			r.Partial = true
-			continue
-		}
-		count := end.count - begin.count
-		if count == 0 {
-			continue
-		}
-		buckets := make([]uint64, len(end.buckets))
-		valid := true
-		for i := range buckets {
-			if end.buckets[i] < begin.buckets[i] {
-				valid = false
-				break
-			}
-			buckets[i] = end.buckets[i] - begin.buckets[i]
-		}
+		delta, valid := histogramDelta(begin, end)
 		if !valid {
 			r.Partial = true
 			continue
 		}
-		row := Row{Route: key.route, Method: key.method, Status: key.status, Outcome: key.outcome, Job: key.job, Count: count}
-		var cumulative uint64
-		for i, bucket := range buckets {
-			cumulative += bucket
-			if cumulative >= uint64(math.Ceil(float64(count)*.95)) {
-				if i < len(end.bounds) {
-					ms := end.bounds[i] * 1000
-					row.P95Millis = &ms
-				}
-				break
-			}
+		count := delta.count
+		if count == 0 {
+			continue
 		}
+		row := Row{Route: key.route, Method: key.method, Status: key.status, Outcome: key.outcome, Job: key.job, Count: count, P95Millis: percentile95(delta)}
 		if key.kind == "http.server.request.duration" {
 			r.Requests += count
 			if key.status >= 500 {
 				r.Errors += count
+			} else if key.status >= 400 {
+				r.ClientErrors += count
 			}
+			if !mergeHistogram(&all, delta) {
+				r.Partial = true
+			}
+			route := routeKey{key.method, key.route}
+			if routes[route] == nil {
+				routes[route] = &RouteSummary{Method: key.method, Route: key.route}
+			}
+			routes[route].Count += count
+			if key.status >= 500 {
+				routes[route].Errors += count
+			}
+			merged := routeHist[route]
+			if !mergeHistogram(&merged, delta) {
+				r.Partial = true
+			}
+			routeHist[route] = merged
 			r.HTTP = append(r.HTTP, row)
 		} else {
 			r.Queries = append(r.Queries, row)
 		}
+	}
+	r.P95Millis = percentile95(all)
+	for key, route := range routes {
+		route.P95Millis = percentile95(routeHist[key])
+		r.Routes = append(r.Routes, *route)
+	}
+	sort.Slice(r.Routes, func(i, j int) bool {
+		a, b := r.Routes[i], r.Routes[j]
+		if a.P95Millis == nil || b.P95Millis == nil {
+			if (a.P95Millis == nil) != (b.P95Millis == nil) {
+				return a.P95Millis == nil
+			}
+		} else if *a.P95Millis != *b.P95Millis {
+			return *a.P95Millis > *b.P95Millis
+		}
+		if a.Method != b.Method {
+			return a.Method < b.Method
+		}
+		return a.Route < b.Route
+	})
+	if len(r.Routes) > 10 {
+		// Retain the slowest routes and the routes with the highest error rate.
+		byErrors := append([]RouteSummary(nil), r.Routes...)
+		sort.SliceStable(byErrors, func(i, j int) bool {
+			a, b := byErrors[i], byErrors[j]
+			ra, rb := float64(a.Errors)/float64(a.Count), float64(b.Errors)/float64(b.Count)
+			if ra != rb {
+				return ra > rb
+			}
+			return a.Count > b.Count
+		})
+		selected := append([]RouteSummary(nil), r.Routes[:10]...)
+		seen := map[routeKey]bool{}
+		for _, route := range selected {
+			seen[routeKey{route.Method, route.Route}] = true
+		}
+		for _, route := range byErrors[:10] {
+			key := routeKey{route.Method, route.Route}
+			if route.Errors > 0 && !seen[key] {
+				selected = append(selected, route)
+			}
+		}
+		r.Routes = selected
 	}
 	less := func(rows []Row, i, j int) bool {
 		if rows[i].Count != rows[j].Count {

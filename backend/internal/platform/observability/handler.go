@@ -36,7 +36,7 @@ func (h *Handler) ServeReport(w http.ResponseWriter, r *http.Request, minutes in
 		httpapi.WriteError(w, http.StatusForbidden)
 		return
 	}
-	if minutes != 1 && minutes != 5 && minutes != 15 {
+	if minutes != 1 && minutes != 5 && minutes != 15 && minutes != 1440 {
 		httpapi.WriteError(w, http.StatusBadRequest)
 		return
 	}
