@@ -187,6 +187,7 @@ export function CaptainJoinScreen() {
                   <Button
                     key={option.value}
                     compact
+                    selected={vehicleType === option.value}
                     variant={vehicleType === option.value ? 'primary' : 'secondary'}
                     disabled={busy}
                     onPress={() => setVehicleType(option.value)}>
@@ -206,11 +207,12 @@ export function CaptainJoinScreen() {
             />
 
             <Button
-              variant={purposeAcknowledged ? 'secondary' : 'ghost'}
+              variant={purposeAcknowledged ? 'tonal' : 'secondary'}
+              selected={purposeAcknowledged}
               disabled={busy}
               onPress={() => setPurposeAcknowledged(prev => !prev)}>
               {purposeAcknowledged
-                ? '✓ أوافق على استخدام هذه البيانات لمراجعة طلب الانضمام والتواصل معي'
+                ? 'تمت الموافقة على استخدام هذه البيانات لمراجعة طلب الانضمام والتواصل معي'
                 : 'أوافق على استخدام هذه البيانات لمراجعة طلب الانضمام والتواصل معي'}
             </Button>
 
