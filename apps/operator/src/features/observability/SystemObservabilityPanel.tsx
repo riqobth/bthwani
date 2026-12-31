@@ -96,10 +96,25 @@ export function SystemObservabilityPanel({client,session,active,onUnauthorized,o
           {title:"التفاصيل",render:(_,r)=><Button size="small" onClick={()=>setSelected(r)}>عرض</Button>},
         ]}/>
       {selected && <Alert type="info" showIcon title="تفاصيل المسار المحدد" description={
-        <Space wrap><Typography.Text dir="ltr">{selected.method} {selected.route}</Typography.Text>
+        <Space orientation="vertical" style={{width:"100%"}}><Space wrap><Typography.Text dir="ltr">{selected.method} {selected.route}</Typography.Text>
           <span>الحالة {selected.status}</span><span>{selected.count} طلب</span>
           <span>{milliseconds(selected.p95Millis)}</span><Button size="small" onClick={()=>setSelected(null)}>إغلاق التفاصيل</Button></Space>
+          <Typography.Text>عينات الطلبات التي تشمل هذا المسار</Typography.Text>
+          {report.traces.filter(t=>t.route===selected.route && t.method===selected.method && t.status===selected.status).length===0
+            ? <Typography.Text type="secondary">لا توجد عينة محفوظة لهذا المسار في الفترة.</Typography.Text>
+            : <Table size="small" pagination={false} scroll={{x:500}}
+              rowKey={t=>t.at+":"+t.millis}
+              dataSource={report.traces.filter(t=>t.route===selected.route && t.method===selected.method && t.status===selected.status)}
+              columns={[
+                {title:"الوقت",render:(_,t)=>date.format(new Date(t.at))},
+                {title:"زمن الطلب",render:(_,t)=>t.millis.toFixed(2)+" مللي ثانية"},
+                {title:"استعلامات",dataIndex:"queries"},
+                {title:"إجمالي زمن الاستعلامات",render:(_,t)=>t.queryMillis.toFixed(2)+" مللي ثانية"},
+                {title:"أخطاء الاستعلامات",dataIndex:"queryErrors"},
+              ]}/>}
+        </Space>
       }/>}
+      <Typography.Text type="secondary">تُحفظ عينات من {(report.traceSampleRate*100).toFixed(0)}٪ من الطلبات. العينات المحذوفة منذ التشغيل {report.traceDropped}.</Typography.Text>
       <Typography.Title level={3}>عمليات قاعدة البيانات والمهام</Typography.Title>
       <Typography.Text type="secondary">تجمع هذه القياسات أزمنة الاستعلامات حسب النتيجة والمهمة عند توفرها. لا تثبت سبب بطء طلب بعينه.</Typography.Text>
       <Typography.Text type="secondary">إحصاءات استعلامات PostgreSQL التفصيلية غير مفعلة محليًا.</Typography.Text>

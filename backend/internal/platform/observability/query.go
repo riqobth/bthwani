@@ -9,10 +9,15 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/trace"
 )
 
 type queryStartKey struct{}
 type jobKey struct{}
+type queryTiming struct {
+	start time.Time
+	span  trace.Span
+}
 
 type Job string
 
@@ -37,11 +42,15 @@ func WithJob(ctx context.Context, job Job) context.Context {
 // TraceQueryStart deliberately ignores SQL and arguments. Only duration and a
 // bounded outcome are recorded, including for background work.
 func (h *Metrics) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
-	return context.WithValue(ctx, queryStartKey{}, time.Now())
+	timing := queryTiming{start: time.Now()}
+	if trace.SpanFromContext(ctx).IsRecording() {
+		ctx, timing.span = h.tracer.Start(ctx, "db.query")
+	}
+	return context.WithValue(ctx, queryStartKey{}, timing)
 }
 
 func (h *Metrics) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryEndData) {
-	start, ok := ctx.Value(queryStartKey{}).(time.Time)
+	timing, ok := ctx.Value(queryStartKey{}).(queryTiming)
 	if !ok {
 		return
 	}
@@ -61,5 +70,9 @@ func (h *Metrics) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, data pgx.Trace
 	if job, ok := ctx.Value(jobKey{}).(Job); ok {
 		labels = append(labels, attribute.String("job", string(job)))
 	}
-	h.queryDuration.Record(ctx, time.Since(start).Seconds(), metric.WithAttributes(labels...))
+	if timing.span != nil {
+		timing.span.SetAttributes(attribute.String("outcome", outcome))
+		timing.span.End()
+	}
+	h.queryDuration.Record(ctx, time.Since(timing.start).Seconds(), metric.WithAttributes(labels...))
 }

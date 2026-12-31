@@ -3,6 +3,7 @@ package observability
 
 import (
 	"context"
+	"math/rand/v2"
 	"net/http"
 	"strings"
 	"time"
@@ -11,6 +12,8 @@ import (
 	"go.opentelemetry.io/otel/metric"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/trace"
 )
 
 type Metrics struct {
@@ -20,6 +23,10 @@ type Metrics struct {
 	duration      metric.Float64Histogram
 	queryDuration metric.Float64Histogram
 	pool          metric.Registration
+	traces        *traceStore
+	traceProvider *sdktrace.TracerProvider
+	tracer        trace.Tracer
+	traceRate     float64
 }
 
 func New() (*Metrics, error) {
@@ -46,7 +53,10 @@ func New() (*Metrics, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Metrics{provider: provider, reader: reader, requests: requests, duration: duration, queryDuration: queryDuration}, nil
+	traces := &traceStore{pending: make(map[trace.TraceID]*pendingTrace)}
+	traceProvider := sdktrace.NewTracerProvider(sdktrace.WithSampler(sdktrace.AlwaysSample()), sdktrace.WithSpanProcessor(traces))
+	return &Metrics{provider: provider, reader: reader, requests: requests, duration: duration, queryDuration: queryDuration,
+		traces: traces, traceProvider: traceProvider, tracer: traceProvider.Tracer("bthwani.platform"), traceRate: traceSampleRate}, nil
 }
 
 // Snapshot collects cumulative aggregates without exporting request data.
@@ -60,6 +70,7 @@ func (h *Metrics) Shutdown(ctx context.Context) error {
 	if h.pool != nil {
 		_ = h.pool.Unregister()
 	}
+	_ = h.traceProvider.Shutdown(ctx)
 	return h.provider.Shutdown(ctx)
 }
 
@@ -96,6 +107,16 @@ func methodLabel(method string) string {
 func (h *Metrics) WrapHTTP(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
+		// Select local roots before allocating an SDK span for the common,
+		// unsampled request. No incoming trace context is trusted.
+		var span trace.Span
+		if rand.Float64() < h.traceRate {
+			ctx, root := h.tracer.Start(r.Context(), "http.request", trace.WithNewRoot())
+			span = root
+			r = r.WithContext(ctx)
+		} else if trace.SpanFromContext(r.Context()).IsRecording() {
+			r = r.WithContext(trace.ContextWithSpanContext(r.Context(), trace.SpanContext{}))
+		}
 		recorder := &statusWriter{ResponseWriter: w}
 		defer func() {
 			failure := recover()
@@ -119,6 +140,11 @@ func (h *Metrics) WrapHTTP(next http.Handler) http.Handler {
 			)
 			h.requests.Add(r.Context(), 1, labels)
 			h.duration.Record(r.Context(), time.Since(start).Seconds(), labels)
+			if span != nil {
+				span.SetAttributes(attribute.String("http.route", route),
+					attribute.String("http.request.method", methodLabel(r.Method)), attribute.Int("http.response.status_code", status))
+				span.End()
+			}
 			if failure != nil {
 				panic(failure)
 			}

@@ -136642,7 +136642,10 @@
           "errors",
           "poolWaitMillis",
           "poolWaitCount",
-          "poolCancelled"
+          "poolCancelled",
+          "traces",
+          "traceDropped",
+          "traceSampleRate"
         ],
         "properties": {
           "from": {
@@ -136702,6 +136705,66 @@
           "poolCancelled": {
             "type": "integer",
             "nullable": true,
+            "format": "int64"
+          },
+          "traces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorSystemTraceSample"
+            }
+          },
+          "traceDropped": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "traceSampleRate": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "OperatorSystemTraceSample": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "at",
+          "route",
+          "method",
+          "status",
+          "millis",
+          "queries",
+          "queryMillis",
+          "queryErrors"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "route": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "millis": {
+            "type": "number",
+            "format": "double"
+          },
+          "queries": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "queryMillis": {
+            "type": "number",
+            "format": "double"
+          },
+          "queryErrors": {
+            "type": "integer",
             "format": "int64"
           }
         }

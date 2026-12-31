@@ -7,9 +7,14 @@ import {record,isTimestamp} from '../../validation/primitives';
 export type SystemWindow = 1 | 5 | 15;
 export type SystemReport = components['schemas']['OperatorSystemReport'];
 export type SystemRow = components['schemas']['OperatorSystemRow'];
+export type SystemTrace = components['schemas']['OperatorSystemTraceSample'];
 
 const count = (v:unknown):v is number => typeof v==='number' && Number.isSafeInteger(v) && v>=0;
 const nullableCount = (v:unknown) => v===null || count(v);
+const duration = (v:unknown) => typeof v==='number' && Number.isFinite(v) && v>=0;
+const validTrace = (v:unknown):v is SystemTrace => record(v) && isTimestamp(v.at) &&
+ typeof v.route==='string' && v.route.length<=300 && typeof v.method==='string' &&
+ count(v.status) && duration(v.millis) && count(v.queries) && duration(v.queryMillis) && count(v.queryErrors);
 const validRow = (v:unknown):v is SystemRow => record(v) &&
  Object.keys(v).length===7 && typeof v.route==='string' && v.route.length<=300 &&
  typeof v.method==='string' && typeof v.outcome==='string' && typeof v.job==='string' &&
@@ -26,6 +31,8 @@ export function systemObservabilityOperations({api,headers,bounded}:ClientContex
    if(!record(p) || !isTimestamp(p.from) || !isTimestamp(p.to) ||
     typeof p.partial!=='boolean' || typeof p.stale!=='boolean' || typeof p.truncated!=='boolean' ||
     !count(p.requests) || !count(p.errors) || p.errors>p.requests ||
+    !count(p.traceDropped) || !duration(p.traceSampleRate) || (p.traceSampleRate as number)>1 ||
+    !Array.isArray(p.traces) || p.traces.length>100 || !p.traces.every(validTrace) ||
     !nullableCount(p.poolWaitCount) || !nullableCount(p.poolCancelled) ||
     !(p.poolWaitMillis===null || (typeof p.poolWaitMillis==='number' && Number.isFinite(p.poolWaitMillis) && p.poolWaitMillis>=0)) ||
     !Array.isArray(p.http) || p.http.length>100 || !p.http.every(validRow) ||

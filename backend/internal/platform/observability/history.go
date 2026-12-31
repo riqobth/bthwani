@@ -43,10 +43,11 @@ type History struct {
 	samples []sample
 	failed  bool
 	done    chan struct{}
+	traces  *traceStore
 }
 
 func StartHistory(ctx context.Context, metrics *Metrics) *History {
-	h := &History{done: make(chan struct{})}
+	h := &History{done: make(chan struct{}), traces: metrics.traces}
 	h.collect(ctx, metrics)
 	go func() {
 		defer close(h.done)
@@ -72,6 +73,7 @@ func stringLabel(attrs attribute.Set, key string) string {
 }
 
 func (h *History) collect(ctx context.Context, metrics *Metrics) {
+	metrics.traces.prune(time.Now())
 	snapshot, err := metrics.Snapshot(ctx)
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -153,26 +155,29 @@ type Row struct {
 }
 
 type Report struct {
-	From           time.Time        `json:"from"`
-	To             time.Time        `json:"to"`
-	Partial        bool             `json:"partial"`
-	Stale          bool             `json:"stale"`
-	Truncated      bool             `json:"truncated"`
-	Requests       uint64           `json:"requests"`
-	Errors         uint64           `json:"errors"`
-	HTTP           []Row            `json:"http"`
-	Queries        []Row            `json:"queries"`
-	Pool           map[string]int64 `json:"pool"`
-	PoolWaitMillis *float64         `json:"poolWaitMillis"`
-	PoolWaitCount  *int64           `json:"poolWaitCount"`
-	PoolCancelled  *int64           `json:"poolCancelled"`
+	From            time.Time        `json:"from"`
+	To              time.Time        `json:"to"`
+	Partial         bool             `json:"partial"`
+	Stale           bool             `json:"stale"`
+	Truncated       bool             `json:"truncated"`
+	Requests        uint64           `json:"requests"`
+	Errors          uint64           `json:"errors"`
+	HTTP            []Row            `json:"http"`
+	Queries         []Row            `json:"queries"`
+	Pool            map[string]int64 `json:"pool"`
+	PoolWaitMillis  *float64         `json:"poolWaitMillis"`
+	PoolWaitCount   *int64           `json:"poolWaitCount"`
+	PoolCancelled   *int64           `json:"poolCancelled"`
+	Traces          []TraceSample    `json:"traces"`
+	TraceDropped    uint64           `json:"traceDropped"`
+	TraceSampleRate float64          `json:"traceSampleRate"`
 }
 
 // Report uses actual sample boundaries and marks incomplete intervals.
 func (h *History) Report(window time.Duration, now time.Time) Report {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
-	r := Report{HTTP: []Row{}, Queries: []Row{}, Pool: map[string]int64{}, Partial: true, Stale: true}
+	r := Report{HTTP: []Row{}, Queries: []Row{}, Pool: map[string]int64{}, Traces: []TraceSample{}, TraceSampleRate: traceSampleRate, Partial: true, Stale: true}
 	if len(h.samples) == 0 {
 		return r
 	}
@@ -194,6 +199,9 @@ func (h *History) Report(window time.Duration, now time.Time) Report {
 		r.Partial = false
 	}
 	r.From = first.at
+	if h.traces != nil {
+		r.Traces, r.TraceDropped = h.traces.snapshot(r.From, r.To)
+	}
 	r.Partial = r.Partial || first.partial || last.partial || first.at.Equal(last.at)
 	if !first.at.Equal(last.at) {
 		if first.waitSeconds != nil && last.waitSeconds != nil && *last.waitSeconds >= *first.waitSeconds {

@@ -20,6 +20,10 @@ const {chromium,login,audit} = require("./browser-synthetic-session.cjs");
   const report = await response.json();
   assert.ok(Array.isArray(report.http) && Array.isArray(report.queries));
   assert.ok(Object.hasOwn(report.pool,"limit"));
+  for (let batch=0;batch<40;batch++) {
+   const reads=await Promise.all(Array.from({length:10},()=>context.request.get(origin+"/public/cities")));
+   assert.ok(reads.every(response=>response.status()===200));
+  }
   // The runtime samples every 15 seconds. Confirm real requests reach history.
   await page.waitForTimeout(17000);
   const collected = await (await context.request.get(origin+"/operator/system/observability?minutes=1")).json();
@@ -29,11 +33,15 @@ const {chromium,login,audit} = require("./browser-synthetic-session.cjs");
   assert.equal(typeof collected.poolWaitMillis,"number");
   assert.equal(typeof collected.poolWaitCount,"number");
   assert.equal(typeof collected.poolCancelled,"number");
+  assert.ok(collected.traces.some(trace=>trace.route==="/public/cities" && trace.queries>0),
+    "Expected at least one sampled request with correlated database work");
   const invalid = await context.request.get(origin+"/operator/system/observability?minutes=2");
   assert.equal(invalid.status(),400);
   await page.getByRole("radio",{name:"5 دقائق"}).check();
   await page.getByRole("button",{name:"تحديث القياسات"}).click();
   await page.getByText("عمليات قاعدة البيانات والمهام",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"عرض",exact:true}).first().click();
+  await page.getByText("عينات الطلبات التي تشمل هذا المسار",{exact:true}).waitFor();
   await audit(page,page.getByText("مسارات API",{exact:true}).locator("..").locator(".."));
   await context.close();
   console.log("PASS Operator system observability, protected API, periods, RTL and axe");

@@ -21871,6 +21871,27 @@ export interface components {
             poolWaitCount: number | null;
             /** Format: int64 */
             poolCancelled: number | null;
+            traces: components["schemas"]["OperatorSystemTraceSample"][];
+            /** Format: int64 */
+            traceDropped: number;
+            /** Format: double */
+            traceSampleRate: number;
+        };
+        OperatorSystemTraceSample: {
+            /** Format: date-time */
+            at: string;
+            route: string;
+            method: string;
+            /** Format: int64 */
+            status: number;
+            /** Format: double */
+            millis: number;
+            /** Format: int64 */
+            queries: number;
+            /** Format: double */
+            queryMillis: number;
+            /** Format: int64 */
+            queryErrors: number;
         };
     };
     responses: never;
