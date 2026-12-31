@@ -94,7 +94,7 @@ func (h *History) collect(ctx context.Context, metrics *Metrics) {
 		for _, measurement := range scope.Metrics {
 			switch data := measurement.Data.(type) {
 			case metricdata.Histogram[float64]:
-				if measurement.Name != "http.server.request.duration" && measurement.Name != "db.query.duration" && measurement.Name != "job.execution.duration" {
+				if measurement.Name != "http.server.request.duration" && measurement.Name != "db.query.duration" && measurement.Name != "job.execution.duration" && measurement.Name != "dependency.request.duration" {
 					continue
 				}
 				for _, p := range data.DataPoints {
@@ -111,7 +111,10 @@ func (h *History) collect(ctx context.Context, metrics *Metrics) {
 					} else {
 						key.outcome = stringLabel(p.Attributes, "outcome")
 						key.job = stringLabel(p.Attributes, "job")
-						if key.outcome == "" {
+						if key.kind == "dependency.request.duration" {
+							key.route = stringLabel(p.Attributes, "dependency")
+						}
+						if key.outcome == "" || (key.kind == "dependency.request.duration" && key.route == "") {
 							s.partial = true
 							continue
 						}
@@ -171,6 +174,13 @@ type Row struct {
 	P95Millis *float64 `json:"p95Millis"`
 }
 
+type DependencyRow struct {
+	Name      string   `json:"name"`
+	Outcome   string   `json:"outcome"`
+	Count     uint64   `json:"count"`
+	P95Millis *float64 `json:"p95Millis"`
+}
+
 type Report struct {
 	From            time.Time         `json:"from"`
 	To              time.Time         `json:"to"`
@@ -186,6 +196,7 @@ type Report struct {
 	HTTP            []Row             `json:"http"`
 	Queries         []Row             `json:"queries"`
 	Jobs            []Row             `json:"jobs"`
+	Dependencies    []DependencyRow   `json:"dependencies"`
 	Pool            map[string]int64  `json:"pool"`
 	PoolWaitMillis  *float64          `json:"poolWaitMillis"`
 	PoolWaitCount   *int64            `json:"poolWaitCount"`
@@ -202,7 +213,7 @@ type Report struct {
 func (h *History) Report(window time.Duration, now time.Time) Report {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
-	r := Report{HTTP: []Row{}, Queries: []Row{}, Jobs: []Row{}, Timeline: []Interval{}, Routes: []RouteSummary{}, Pool: map[string]int64{}, Traces: []TraceSample{}, TraceSampleRate: traceSampleRate, PostgresState: "unavailable", Statements: []StatementFamily{}, DatabaseWaits: []DatabaseWait{}, Partial: true, Stale: true}
+	r := Report{HTTP: []Row{}, Queries: []Row{}, Jobs: []Row{}, Dependencies: []DependencyRow{}, Timeline: []Interval{}, Routes: []RouteSummary{}, Pool: map[string]int64{}, Traces: []TraceSample{}, TraceSampleRate: traceSampleRate, PostgresState: "unavailable", Statements: []StatementFamily{}, DatabaseWaits: []DatabaseWait{}, Partial: true, Stale: true}
 	if len(h.samples) == 0 {
 		return r
 	}
@@ -333,6 +344,8 @@ func (h *History) Report(window time.Duration, now time.Time) Report {
 			}
 			routeHist[route] = merged
 			r.HTTP = append(r.HTTP, row)
+		} else if key.kind == "dependency.request.duration" {
+			r.Dependencies = append(r.Dependencies, DependencyRow{Name: key.route, Outcome: key.outcome, Count: count, P95Millis: row.P95Millis})
 		} else if key.kind == "job.execution.duration" {
 			r.Jobs = append(r.Jobs, row)
 		} else {
@@ -403,6 +416,12 @@ func (h *History) Report(window time.Duration, now time.Time) Report {
 	sort.Slice(r.HTTP, func(i, j int) bool { return less(r.HTTP, i, j) })
 	sort.Slice(r.Queries, func(i, j int) bool { return less(r.Queries, i, j) })
 	sort.Slice(r.Jobs, func(i, j int) bool { return less(r.Jobs, i, j) })
+	sort.Slice(r.Dependencies, func(i, j int) bool {
+		if r.Dependencies[i].Name != r.Dependencies[j].Name {
+			return r.Dependencies[i].Name < r.Dependencies[j].Name
+		}
+		return r.Dependencies[i].Outcome < r.Dependencies[j].Outcome
+	})
 	if len(r.HTTP) > 100 {
 		r.HTTP = r.HTTP[:100]
 		r.Truncated = true

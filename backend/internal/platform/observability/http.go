@@ -17,17 +17,18 @@ import (
 )
 
 type Metrics struct {
-	provider      *sdkmetric.MeterProvider
-	reader        *sdkmetric.ManualReader
-	requests      metric.Int64Counter
-	duration      metric.Float64Histogram
-	queryDuration metric.Float64Histogram
-	jobDuration   metric.Float64Histogram
-	pool          metric.Registration
-	traces        *traceStore
-	traceProvider *sdktrace.TracerProvider
-	tracer        trace.Tracer
-	traceRate     float64
+	provider           *sdkmetric.MeterProvider
+	reader             *sdkmetric.ManualReader
+	requests           metric.Int64Counter
+	duration           metric.Float64Histogram
+	queryDuration      metric.Float64Histogram
+	jobDuration        metric.Float64Histogram
+	dependencyDuration metric.Float64Histogram
+	pool               metric.Registration
+	traces             *traceStore
+	traceProvider      *sdktrace.TracerProvider
+	tracer             trace.Tracer
+	traceRate          float64
 }
 
 func New() (*Metrics, error) {
@@ -41,6 +42,7 @@ func New() (*Metrics, error) {
 		sdkmetric.NewView(sdkmetric.Instrument{Name: "http.server.request.duration"}, stream),
 		sdkmetric.NewView(sdkmetric.Instrument{Name: "db.query.duration"}, stream),
 		sdkmetric.NewView(sdkmetric.Instrument{Name: "job.execution.duration"}, stream),
+		sdkmetric.NewView(sdkmetric.Instrument{Name: "dependency.request.duration"}, stream),
 	), sdkmetric.WithCardinalityLimit(256))
 	meter := provider.Meter("bthwani.platform.http")
 	requests, err := meter.Int64Counter("http.server.requests")
@@ -59,9 +61,13 @@ func New() (*Metrics, error) {
 	if err != nil {
 		return nil, err
 	}
+	dependencyDuration, err := provider.Meter("bthwani.platform.dependencies").Float64Histogram("dependency.request.duration", metric.WithUnit("s"))
+	if err != nil {
+		return nil, err
+	}
 	traces := &traceStore{pending: make(map[trace.TraceID]*pendingTrace)}
 	traceProvider := sdktrace.NewTracerProvider(sdktrace.WithSampler(sdktrace.AlwaysSample()), sdktrace.WithSpanProcessor(traces))
-	return &Metrics{provider: provider, reader: reader, requests: requests, duration: duration, queryDuration: queryDuration, jobDuration: jobDuration,
+	return &Metrics{provider: provider, reader: reader, requests: requests, duration: duration, queryDuration: queryDuration, jobDuration: jobDuration, dependencyDuration: dependencyDuration,
 		traces: traces, traceProvider: traceProvider, tracer: traceProvider.Tracer("bthwani.platform"), traceRate: traceSampleRate}, nil
 }
 
@@ -113,6 +119,7 @@ func methodLabel(method string) string {
 func (h *Metrics) WrapHTTP(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
+		r = r.WithContext(context.WithValue(r.Context(), metricsKey{}, h))
 		// Select local roots before allocating an SDK span for the common,
 		// unsampled request. No incoming trace context is trusted.
 		var span trace.Span

@@ -21887,6 +21887,7 @@ export interface components {
             timeline: components["schemas"]["OperatorSystemInterval"][];
             routes: components["schemas"]["OperatorSystemRouteSummary"][];
             jobs: components["schemas"]["OperatorSystemRow"][];
+            dependencies: components["schemas"]["OperatorSystemDependency"][];
         };
         OperatorSystemTraceSample: {
             /** Format: date-time */
@@ -21944,6 +21945,12 @@ export interface components {
             jobErrors: number;
             /** Format: double */
             jobP95Millis: number | null;
+            /** Format: int64 */
+            dependencies: number;
+            /** Format: int64 */
+            dependencyErrors: number;
+            /** Format: double */
+            dependencyP95Millis: number | null;
         };
         OperatorSystemRouteSummary: {
             method: string;
@@ -21952,6 +21959,16 @@ export interface components {
             count: number;
             /** Format: int64 */
             errors: number;
+            /** Format: double */
+            p95Millis: number | null;
+        };
+        OperatorSystemDependency: {
+            /** @enum {string} */
+            name: "identity" | "payments" | "webhook";
+            /** @enum {string} */
+            outcome: "success" | "error" | "timeout" | "cancelled";
+            /** Format: int64 */
+            count: number;
             /** Format: double */
             p95Millis: number | null;
         };

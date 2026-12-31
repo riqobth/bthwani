@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	financequeries "github.com/riqobth/bthwani/backend/internal/modules/finance/internal/queries"
+	"github.com/riqobth/bthwani/backend/internal/platform/observability"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -112,7 +113,7 @@ func (a Finance) readSyntheticTransfer(ctx context.Context, provider string, ref
 		return transfer, uuid.Nil, 503
 	}
 	req.Header.Set("Authorization", "Bearer "+a.providerToken)
-	response, err := a.providerClient.Do(req)
+	response, err := observability.DoDependency(a.providerClient, req, observability.PaymentProvider)
 	if err != nil {
 		return transfer, uuid.Nil, 503
 	}

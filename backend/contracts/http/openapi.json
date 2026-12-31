@@ -136654,7 +136654,8 @@
           "p95Millis",
           "timeline",
           "routes",
-          "jobs"
+          "jobs",
+          "dependencies"
         ],
         "properties": {
           "from": {
@@ -136780,6 +136781,12 @@
             "items": {
               "$ref": "#/components/schemas/OperatorSystemRow"
             }
+          },
+          "dependencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorSystemDependency"
+            }
           }
         }
       },
@@ -136900,7 +136907,10 @@
           "queryP95Millis",
           "jobs",
           "jobErrors",
-          "jobP95Millis"
+          "jobP95Millis",
+          "dependencies",
+          "dependencyErrors",
+          "dependencyP95Millis"
         ],
         "properties": {
           "from": {
@@ -136966,6 +136976,22 @@
             "format": "double",
             "minimum": 0,
             "nullable": true
+          },
+          "dependencies": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "dependencyErrors": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "dependencyP95Millis": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "nullable": true
           }
         }
       },
@@ -136992,6 +137018,46 @@
             "minimum": 0
           },
           "errors": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "p95Millis": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "nullable": true
+          }
+        }
+      },
+      "OperatorSystemDependency": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "outcome",
+          "count",
+          "p95Millis"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "identity",
+              "payments",
+              "webhook"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "success",
+              "error",
+              "timeout",
+              "cancelled"
+            ]
+          },
+          "count": {
             "type": "integer",
             "format": "int64",
             "minimum": 0

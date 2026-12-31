@@ -17,6 +17,7 @@ const milliseconds = (n: number | null) => n === null ? "غير متاح" : `≤
 const outcomes: Record<string,string> = {success:"نجاح",error:"خطأ",timeout:"انتهاء المهلة",cancelled:"إلغاء"};
 const jobs: Record<string,string> = {offer_alerts:"تنبيهات العروض",store_marketing:"تسويق المتاجر",
   order_attention:"متابعة الطلبات",provider_reconciliation:"مطابقة المزود",webhook_delivery:"تسليم Webhook"};
+const dependencies: Record<string,string> = {identity:"الهوية",payments:"مزود الدفع",webhook:"تسليم Webhook"};
 const families: Record<string,string> = {commerce:"الطلبات",finance:"المالية",catalog:"الكتالوج والمتاجر",
   transport:"النقل والتوصيل",identity:"الهوية",other:"أخرى"};
 
@@ -25,7 +26,7 @@ const errorGuide = 1;
 const latencyGuide = 500;
 type Selection = {method:string; route:string; status?:number};
 type StatusFilter = "all" | "ok" | "client" | "server";
-type Detail = "timeline" | "routes" | "database";
+type Detail = "timeline" | "routes" | "database" | "dependencies";
 
 function Icon({name}:{name:"requests"|"errors"|"latency"|"database"}) {
   const paths = {
@@ -66,11 +67,12 @@ export function SystemObservabilityPanel({client,session,active,onUnauthorized,o
   const [selected,setSelected] = useState<Selection | null>(null);
   const [filter,setFilter] = useState<StatusFilter>("all");
   const [comparison,setComparison] = useState<"latency"|"errors">("latency");
-  const [open,setOpen] = useState({timeline:false,database:false});
+  const [open,setOpen] = useState({timeline:false,database:false,dependencies:false});
   const refresh = useRef<(() => void) | null>(null);
   const request = useRef(0);
   const timelineRef = useRef<HTMLDetailsElement>(null);
   const databaseRef = useRef<HTMLDetailsElement>(null);
+  const dependencyRef = useRef<HTMLDetailsElement>(null);
   const routesRef = useRef<HTMLElement>(null);
   const detailRef = useRef<HTMLElement>(null);
   const {handle} = useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
@@ -110,7 +112,7 @@ export function SystemObservabilityPanel({client,session,active,onUnauthorized,o
     if (section !== "routes") setOpen(previous=>({...previous,[section]:true}));
     if (section === "routes") setFilter("all");
     requestAnimationFrame(()=>{
-      const el = section==="timeline" ? timelineRef.current : section==="database" ? databaseRef.current : routesRef.current;
+      const el = section==="timeline" ? timelineRef.current : section==="database" ? databaseRef.current : section==="dependencies" ? dependencyRef.current : routesRef.current;
       el?.scrollIntoView({block:"start",behavior:"instant"});
       if (el instanceof HTMLDetailsElement) el.querySelector("summary")?.focus({preventScroll:true});
       else el?.focus({preventScroll:true});
@@ -136,6 +138,7 @@ export function SystemObservabilityPanel({client,session,active,onUnauthorized,o
   const latencyPlot = plot(p=>[p.p95Millis]);
   const dbPlot = plot(p=>[rate(p.queries,p.from,p.to),rate(p.jobQueries,p.from,p.to)]);
   const jobPlot = plot(p=>[rate(p.jobs,p.from,p.to),rate(p.jobErrors,p.from,p.to)]);
+  const dependencyPlot = plot(p=>[rate(p.dependencies,p.from,p.to),rate(p.dependencyErrors,p.from,p.to)]);
   const spark = (data:PlotPoint[],index:number) => data.map(p=>p.partial ? null : p.values[index] ?? null);
   const sortedRoutes = [...(report?.routes ?? [])].filter(r=>comparison!=="errors" || r.errors>0).sort((a,b)=>{
     if (comparison==="errors") return b.errors/b.count-a.errors/a.count || b.count-a.count;
@@ -233,10 +236,16 @@ export function SystemObservabilityPanel({client,session,active,onUnauthorized,o
             unit="المعدل في الثانية" label="مخطط زمني لاستعلامات قاعدة البيانات والمهام" onDetails={()=>show("database")}/>
         </Panel>
       </div>
+      <div className="system-two-columns">
       <Panel title="تنفيذ المهام الخلفية" subtitle="محاولات التنفيذ المكتملة في الثانية. تسليم Webhook يُقاس على مستوى الدفعة، وتُستثنى دورات الانتظار الفارغة.">
         <LinePlot points={jobPlot} series={[{name:"محاولات التنفيذ / ثانية",color:colors.info},{name:"المحاولات غير الناجحة / ثانية",color:colors.error,dashed:true}]}
           unit="المعدل في الثانية" label="مخطط زمني لتنفيذ المهام وأخطائها" onDetails={()=>show("database")}/>
       </Panel>
+      <Panel title="الخدمات المرتبطة" subtitle="الطلبات الصادرة حتى وصول رؤوس الاستجابة. تشمل الأخطاء حالات HTTP من 400 فما فوق.">
+        <LinePlot points={dependencyPlot} series={[{name:"الاتصالات / ثانية",color:colors.primary},{name:"الاتصالات غير الناجحة / ثانية",color:colors.error,dashed:true}]}
+          unit="المعدل في الثانية" label="مخطط زمني لاتصالات الخدمات المرتبطة" onDetails={()=>show("dependencies")}/>
+      </Panel>
+      </div>
       <details className="system-details" ref={timelineRef} open={open.timeline}
         onToggle={e=>{const value=e.currentTarget.open;setOpen(p=>p.timeline===value ? p : {...p,timeline:value});}}>
         <summary>بيانات العينات الزمنية</summary>
@@ -249,6 +258,8 @@ export function SystemObservabilityPanel({client,session,active,onUnauthorized,o
             {title:"أخطاء الاستعلامات",dataIndex:"queryErrors"},{title:"زمن الاستعلام P95",render:(_,p)=>milliseconds(p.queryP95Millis)},
             {title:"محاولات المهام",dataIndex:"jobs"},{title:"أخطاء المهام",dataIndex:"jobErrors"},
             {title:"زمن المهام P95",render:(_,p)=>milliseconds(p.jobP95Millis)},
+            {title:"اتصالات الخدمات",dataIndex:"dependencies"},{title:"أخطاء الخدمات",dataIndex:"dependencyErrors"},
+            {title:"زمن الخدمات P95",render:(_,p)=>milliseconds(p.dependencyP95Millis)},
             {title:"الحالة",render:(_,p)=>p.partial ? "غير مكتملة" : "مكتملة"},
           ]}/>
       </details>
@@ -316,6 +327,16 @@ export function SystemObservabilityPanel({client,session,active,onUnauthorized,o
               {title:"نوع الانتظار",dataIndex:"category"},{title:"الاتصالات",dataIndex:"connections"},
             ]}/>
         </>}
+      </details>
+      <details className="system-details" ref={dependencyRef} open={open.dependencies}
+        onToggle={e=>{const value=e.currentTarget.open;setOpen(p=>p.dependencies===value ? p : {...p,dependencies:value});}}>
+        <summary>تفاصيل الخدمات المرتبطة</summary>
+        <Table size="small" pagination={false} dataSource={report.dependencies} rowKey={r=>`${r.name}:${r.outcome}`}
+          locale={{emptyText:"لا توجد اتصالات مسجلة في الفترة"}} scroll={{x:450}} columns={[
+            {title:"الخدمة",render:(_,r)=>dependencies[r.name] ?? "غير متاح"},
+            {title:"النتيجة",render:(_,r)=>outcomes[r.outcome] ?? "غير متاح"},
+            {title:"العدد",dataIndex:"count"},{title:"زمن P95",render:(_,r)=>milliseconds(r.p95Millis)},
+          ]}/>
       </details>
       <p className="system-muted">حدود العرض الإرشادية محليًا 1٪ لأخطاء الخادم و500 مللي ثانية لزمن P95. لا تُنشئ تنبيهات تلقائية. الفترة الفعلية {formatNumber(seconds)} ثانية. تُحفظ القياسات في الذاكرة حتى إعادة التشغيل، وتكون عينات الفترات القديمة كل 15 دقيقة.</p>
     </>}

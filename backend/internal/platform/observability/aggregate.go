@@ -7,19 +7,22 @@ import (
 )
 
 type Interval struct {
-	From           time.Time `json:"from"`
-	To             time.Time `json:"to"`
-	Partial        bool      `json:"partial"`
-	Requests       uint64    `json:"requests"`
-	Errors         uint64    `json:"errors"`
-	P95Millis      *float64  `json:"p95Millis"`
-	Queries        uint64    `json:"queries"`
-	JobQueries     uint64    `json:"jobQueries"`
-	QueryErrors    uint64    `json:"queryErrors"`
-	QueryP95Millis *float64  `json:"queryP95Millis"`
-	Jobs           uint64    `json:"jobs"`
-	JobErrors      uint64    `json:"jobErrors"`
-	JobP95Millis   *float64  `json:"jobP95Millis"`
+	From                time.Time `json:"from"`
+	To                  time.Time `json:"to"`
+	Partial             bool      `json:"partial"`
+	Requests            uint64    `json:"requests"`
+	Errors              uint64    `json:"errors"`
+	P95Millis           *float64  `json:"p95Millis"`
+	Queries             uint64    `json:"queries"`
+	JobQueries          uint64    `json:"jobQueries"`
+	QueryErrors         uint64    `json:"queryErrors"`
+	QueryP95Millis      *float64  `json:"queryP95Millis"`
+	Jobs                uint64    `json:"jobs"`
+	JobErrors           uint64    `json:"jobErrors"`
+	JobP95Millis        *float64  `json:"jobP95Millis"`
+	Dependencies        uint64    `json:"dependencies"`
+	DependencyErrors    uint64    `json:"dependencyErrors"`
+	DependencyP95Millis *float64  `json:"dependencyP95Millis"`
 }
 
 type routeKey struct{ method, route string }
@@ -89,7 +92,7 @@ func percentile95(h histogram) *float64 {
 func interval(before, after sample, maxGap time.Duration) Interval {
 	point := Interval{From: before.at, To: after.at, Partial: before.partial || after.partial ||
 		after.at.Sub(before.at) > maxGap || !after.at.After(before.at)}
-	var http, queries, jobs histogram
+	var http, queries, jobs, dependencies histogram
 	for key := range before.series {
 		if _, ok := after.series[key]; !ok {
 			point.Partial = true
@@ -116,6 +119,14 @@ func interval(before, after sample, maxGap time.Duration) Interval {
 			if !mergeHistogram(&http, delta) {
 				point.Partial = true
 			}
+		} else if key.kind == "dependency.request.duration" {
+			point.Dependencies += delta.count
+			if key.outcome != "success" {
+				point.DependencyErrors += delta.count
+			}
+			if !mergeHistogram(&dependencies, delta) {
+				point.Partial = true
+			}
 		} else if key.kind == "job.execution.duration" {
 			point.Jobs += delta.count
 			if key.outcome != "success" {
@@ -140,5 +151,6 @@ func interval(before, after sample, maxGap time.Duration) Interval {
 	point.P95Millis = percentile95(http)
 	point.QueryP95Millis = percentile95(queries)
 	point.JobP95Millis = percentile95(jobs)
+	point.DependencyP95Millis = percentile95(dependencies)
 	return point
 }

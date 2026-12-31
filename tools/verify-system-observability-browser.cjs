@@ -36,6 +36,13 @@ const {chromium,login,audit} = require("./browser-synthetic-session.cjs");
   const day = await (await context.request.get(`${origin}/operator/system/observability?minutes=1440`)).json();
   assert.ok(day.jobs.some(row=>row.job==="provider_reconciliation" && row.count>0),"Expected real startup job execution");
   assert.ok(day.timeline.some(point=>point.jobs>0),"Expected job execution in the timeline");
+  assert.ok(day.dependencies.some(row=>row.name==="identity" && row.count>0),"Expected real identity dependency calls");
+  assert.ok(day.timeline.some(point=>point.dependencies>0),"Expected dependency calls in the timeline");
+  const dependencyHeading = page.getByRole("heading",{name:"الخدمات المرتبطة"});
+  await dependencyHeading.waitFor();
+  await dependencyHeading.locator("../../..").getByRole("button",{name:"عرض البيانات"}).click();
+  await page.getByText("تفاصيل الخدمات المرتبطة",{exact:true}).waitFor();
+  await page.getByRole("columnheader",{name:"الخدمة",exact:true}).waitFor();
   const jobHeading = page.getByRole("heading",{name:"تنفيذ المهام الخلفية"});
   await jobHeading.waitFor();
   if(process.env.BTHWANI_DASHBOARD_CAPTURE_DIR) {

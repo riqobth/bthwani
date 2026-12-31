@@ -14,7 +14,7 @@ import (
 
 type queryStartKey struct{}
 type jobKey struct{}
-type jobMetricsKey struct{}
+type metricsKey struct{}
 type queryTiming struct {
 	start time.Time
 	span  trace.Span
@@ -36,7 +36,7 @@ func WithJob(ctx context.Context, job Job, metrics *Metrics) context.Context {
 	case OfferAlerts, StoreMarketing, OrderAttention, ProviderReconciliation, WebhookDelivery:
 		ctx = context.WithValue(ctx, jobKey{}, job)
 		if metrics != nil {
-			ctx = context.WithValue(ctx, jobMetricsKey{}, metrics)
+			ctx = context.WithValue(ctx, metricsKey{}, metrics)
 		}
 		return ctx
 	default:
@@ -85,7 +85,7 @@ func (h *Metrics) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, data pgx.Trace
 // StartJob measures a work unit. Call the returned function with its result.
 // Idle polls are not work units. No payload or identifiers are recorded.
 func StartJob(ctx context.Context) func(error) {
-	metrics, _ := ctx.Value(jobMetricsKey{}).(*Metrics)
+	metrics, _ := ctx.Value(metricsKey{}).(*Metrics)
 	job, _ := ctx.Value(jobKey{}).(Job)
 	if metrics == nil || job == "" {
 		return func(error) {}
