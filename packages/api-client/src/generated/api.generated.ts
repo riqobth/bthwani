@@ -3615,7 +3615,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List published platform merchandising banners ordered by sortOrder. */
+        /** @description List eligible published banners for the requested placement, ordered by sortOrder. */
         get: operations["ListPublishedBanners"];
         put?: never;
         post?: never;
@@ -3673,7 +3673,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** @description Update a platform merchandising banner with optimistic revision checking. */
+        /** @description Update banner placement, typed destination and publication state with revision conflict detection. */
         patch: operations["UpdateOperatorBanner"];
         trace?: never;
     };
@@ -5866,6 +5866,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Read sanitized image only when the banner remains eligible for the requested placement. */
         get: operations["PublicBannerImage"];
         put?: never;
         post?: never;
@@ -5882,6 +5883,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description List eligible illustrated banners for the requested placement, filtered before descending ID pagination. */
         get: operations["ListPublicBannerPage"];
         put?: never;
         post?: never;
@@ -15219,7 +15221,6 @@ export interface components {
             title: string;
             subtitle: string;
             ctaLabel: string;
-            targetRoute: string;
             tone: components["schemas"]["BannerTone"];
             status: components["schemas"]["BannerStatus"];
             /** Format: int32 */
@@ -15238,16 +15239,21 @@ export interface components {
                 digest: string;
                 alt: string;
             } | null;
+            placement: components["schemas"]["BannerPlacement"];
+            destination: components["schemas"]["BannerDestination"];
         };
         CreateMerchandisingBannerInput: {
             title: string;
             subtitle: string;
             ctaLabel: string;
-            targetRoute: string;
             tone: components["schemas"]["BannerTone"];
             status: components["schemas"]["BannerStatus"];
             /** Format: int32 */
             sortOrder: number;
+            placement: components["schemas"]["BannerPlacement"];
+            destination: components["schemas"]["BannerDestination"];
+            /** Format: uuid */
+            requestId: string;
         };
         UpdateMerchandisingBannerInput: {
             /** Format: int64 */
@@ -15255,11 +15261,12 @@ export interface components {
             title: string;
             subtitle: string;
             ctaLabel: string;
-            targetRoute: string;
             tone: components["schemas"]["BannerTone"];
             status: components["schemas"]["BannerStatus"];
             /** Format: int32 */
             sortOrder: number;
+            placement: components["schemas"]["BannerPlacement"];
+            destination: components["schemas"]["BannerDestination"];
         };
         CodRequestInput: {
             /** Format: uuid */
@@ -21984,6 +21991,18 @@ export interface components {
             count: number;
             /** Format: double */
             p95Millis: number | null;
+        };
+        /** @enum {string} */
+        BannerPlacement: "discovery" | "reservations";
+        /** @enum {string} */
+        BannerDestinationKind: "none" | "browse" | "parcels" | "rides" | "reservations" | "store" | "reservation_offer";
+        /** @description Closed destination object. Discovery allows none, browse, parcels, rides, reservations or store with storeId. Reservation placement allows none or reservation_offer with both storeId and offerId. */
+        BannerDestination: {
+            kind: components["schemas"]["BannerDestinationKind"];
+            /** Format: int64 */
+            storeId?: number;
+            /** Format: int64 */
+            offerId?: number;
         };
     };
     responses: never;
@@ -41457,7 +41476,9 @@ export interface operations {
     };
     ListPublishedBanners: {
         parameters: {
-            query?: never;
+            query: {
+                placement: components["schemas"]["BannerPlacement"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -41550,6 +41571,16 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Previously created banner returned for an identical requestId replay */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchandisingBanner"];
+                };
+            };
             /** @description Created banner */
             201: {
                 headers: {
@@ -53394,7 +53425,9 @@ export interface operations {
     };
     PublicBannerImage: {
         parameters: {
-            query?: never;
+            query: {
+                placement: components["schemas"]["BannerPlacement"];
+            };
             header?: never;
             path: {
                 id: number;
@@ -53447,8 +53480,9 @@ export interface operations {
     };
     ListPublicBannerPage: {
         parameters: {
-            query?: {
+            query: {
                 before?: number;
+                placement: components["schemas"]["BannerPlacement"];
             };
             header?: never;
             path?: never;

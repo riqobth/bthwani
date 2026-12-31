@@ -7,9 +7,24 @@ import { storeId } from "../../validation/primitives";
 import { reelOperations } from "./reels";
 
 const digestPattern=/^[0-9a-f]{64}$/;
+const requestIdPattern=/^(?!00000000-0000-0000-0000-000000000000$)[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const tones = new Set(["accent", "highlight", "success", "info"]);
 const statuses = new Set(["draft", "published", "archived"]);
-const targetPattern = /^(none|browse|parcels|rides|store:[1-9][0-9]*)$/;
+const placements = new Set(["discovery", "reservations"]);
+
+function validDestination(placement: string, value: unknown): boolean {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const d = value as Record<string, unknown>;
+  if (placement === "discovery" && ["none", "browse", "parcels", "rides", "reservations"].includes(String(d.kind))) {
+    return Object.keys(d).length === 1;
+  }
+  if (placement === "discovery" && d.kind === "store") {
+    return Object.keys(d).length === 2 && storeId(d.storeId);
+  }
+  if (placement === "reservations" && d.kind === "none") return Object.keys(d).length === 1;
+  return placement === "reservations" && d.kind === "reservation_offer" && Object.keys(d).length === 3 &&
+    storeId(d.storeId) && storeId(d.offerId);
+}
 
 function parseBanner(value: unknown): MerchandisingBanner {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -23,8 +38,9 @@ function parseBanner(value: unknown): MerchandisingBanner {
     r.title.trim().length < 1 ||
     typeof r.subtitle !== "string" ||
     typeof r.ctaLabel !== "string" ||
-    typeof r.targetRoute !== "string" ||
-    !targetPattern.test(r.targetRoute) ||
+    typeof r.placement !== "string" ||
+    !placements.has(r.placement) ||
+    !validDestination(r.placement, r.destination) ||
     typeof r.tone !== "string" ||
     !tones.has(r.tone) ||
     typeof r.status !== "string" ||
@@ -52,7 +68,9 @@ function validBannerInput(
   return (
     body.title.trim().length >= 1 &&
     body.title.trim().length <= 120 &&
-    targetPattern.test(body.targetRoute) &&
+    placements.has(body.placement) &&
+    validDestination(body.placement, body.destination) &&
+    (!('requestId' in body)||requestIdPattern.test(body.requestId)) &&
     tones.has(body.tone) &&
     statuses.has(body.status) &&
     Number.isInteger(body.sortOrder) &&
@@ -65,9 +83,9 @@ export function contentOperations(context: ClientContext) {
   const { api, apiUrl, headers, writeHeaders, bounded } = context;
   return {
     ...reelOperations(context),
-    publicBannerPage:(before?:number)=>bounded(async signal=>{
+    publicBannerPage:(placement:'discovery'|'reservations',before?:number)=>bounded(async signal=>{
       if(before!==undefined&&!storeId(before))throw new ServiceError(400);
-      const r=await api.GET("/content/banners/page",{signal,params:{query:{before}}});
+      const r=await api.GET("/content/banners/page",{signal,params:{query:{placement,before}}});
       if(!r.response.ok)throw new ServiceError(r.response.status);
       const page=r.data;
       if(!page||!Array.isArray(page.items)||page.items.length>24||(page.nextBefore!==null&&!storeId(page.nextBefore)))throw new ServiceError(503);
@@ -76,9 +94,9 @@ export function contentOperations(context: ClientContext) {
         (page.nextBefore!==null&&(items.length!==24||items.at(-1)?.id!==page.nextBefore)))throw new ServiceError(503);
       return {items,nextBefore:page.nextBefore};
     }),
-    publicBannerImageUri:(id:number,digest:string)=>{
-      if(!storeId(id)||!digestPattern.test(digest))throw new ServiceError(400);
-      return `${apiUrl}/content/banners/${id}/images/${digest}`;
+    publicBannerImageUri:(id:number,digest:string,placement:'discovery'|'reservations')=>{
+      if(!storeId(id)||!digestPattern.test(digest)||!placements.has(placement))throw new ServiceError(400);
+      return `${apiUrl}/content/banners/${id}/images/${digest}?placement=${placement}`;
     },
     operatorBannerImage:(session:Session,id:number)=>bounded(async signal=>{
       if(!storeId(id))throw new ServiceError(400);
@@ -100,9 +118,9 @@ export function contentOperations(context: ClientContext) {
       if(banner.id!==id)throw new ServiceError(503);
       return banner;
     }),
-    publishedBanners: () =>
+    publishedBanners: (placement:'discovery'|'reservations') =>
       bounded(async (signal): Promise<MerchandisingBanner[]> => {
-        const r = await api.GET("/content/banners", { signal });
+        const r = await api.GET("/content/banners", { signal, params:{query:{placement}} });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         if (!Array.isArray(r.data)) throw new ServiceError(503);
         return r.data.map(parseBanner);

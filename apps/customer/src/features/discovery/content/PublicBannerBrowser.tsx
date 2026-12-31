@@ -7,7 +7,7 @@ import {usePublicContentPage} from './usePublicContentFeed';
 
 export function PublicBannerBrowser({api,cursor,onOpen}:{api:ReturnType<typeof productClient>;cursor?:number;onOpen:(id:number)=>void}){
  const [attempt,setAttempt]=useState(0);
- const read=useCallback(()=>api.publicBannerPage(cursor),[api,cursor]);
+ const read=useCallback(()=>api.publicBannerPage('discovery',cursor),[api,cursor]);
  const result=usePublicContentPage(read,attempt);
  const state=result.state;
  const rows=result.state==='ready'?result.page.items:[];
@@ -20,7 +20,7 @@ export function PublicBannerBrowser({api,cursor,onOpen}:{api:ReturnType<typeof p
    <Button onPress={()=>setAttempt(n=>n+1)}>إعادة المحاولة</Button></Stack>:null}
   {state==='ready'&&!rows.length?<Body>لا توجد لافتات مصوّرة متاحة حاليًا.</Body>:null}
   {rows.map(banner=><DiscoveryBanner key={banner.id} banner={banner}
-   imageUri={banner.image?api.publicBannerImageUri(banner.id,banner.image.digest):undefined} imageAlt={banner.image?.alt}
+   imageUri={banner.image?api.publicBannerImageUri(banner.id,banner.image.digest,'discovery'):undefined} imageAlt={banner.image?.alt}
    onOpen={()=>openDiscoveryBanner(banner,onOpen)}/>)}
   {cursor!==undefined?<Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{bannerOffers:'1'}})}>العودة إلى أول اللافتات</Button>:null}
   {next!==null?<Button onPress={()=>router.replace({pathname:'/',params:{bannerOffers:'1',bannerCursor:String(next)}})}>اللافتات التالية</Button>:null}

@@ -128,8 +128,14 @@ export default function Customer() {
   const pathname = usePathname();
   const routeParts = pathname.split('/').filter(Boolean);
   const routeSegment = routeParts[0];
-  const searchParams = useGlobalSearchParams<{order?:string;fromBasket?:string;fromNotifications?:string;orders?:string;subscriptions?:string;cart?:string;browse?:string;search?:string;favorites?:string;account?:string;accountSection?:string;conversation?:string;supportOrder?:string;supportRide?:string;rideSafety?:string;supportCase?:string;warrantyItem?:string;supportStore?:string;supportOffer?:string;support?:string;parcels?:string;rides?:string;market?:string;reservations?:string;shopping?:string;from?:string;id?:string;savedLists?:string;basketReminderRestore?:string;token?:string}>();
-  const {order,fromBasket,fromNotifications,orders:qOrders,subscriptions:qSubscriptions,cart:qCart,browse,search:qSearch,favorites,account:qAccount,accountSection,conversation,supportOrder,supportRide,rideSafety,supportCase,warrantyItem,supportStore,supportOffer,support:qSupport,parcels:qParcels,rides:qRides,market:qMarket,reservations:qReservations,shopping,from,id,savedLists,basketReminderRestore,token:qToken}=searchParams;
+  const searchParams = useGlobalSearchParams<{order?:string;fromBasket?:string;fromNotifications?:string;orders?:string;subscriptions?:string;cart?:string;browse?:string;search?:string;favorites?:string;account?:string;accountSection?:string;conversation?:string;supportOrder?:string;supportRide?:string;rideSafety?:string;supportCase?:string;warrantyItem?:string;supportStore?:string;supportOffer?:string;support?:string;parcels?:string;rides?:string;market?:string;reservations?:string;reservationStoreId?:string;reservationOfferId?:string;shopping?:string;from?:string;id?:string;savedLists?:string;basketReminderRestore?:string;token?:string}>();
+  const {order,fromBasket,fromNotifications,orders:qOrders,subscriptions:qSubscriptions,cart:qCart,browse,search:qSearch,favorites,account:qAccount,accountSection,conversation,supportOrder,supportRide,rideSafety,supportCase,warrantyItem,supportStore,supportOffer,support:qSupport,parcels:qParcels,rides:qRides,market:qMarket,reservations:qReservations,reservationStoreId,reservationOfferId,shopping,from,id,savedLists,basketReminderRestore,token:qToken}=searchParams;
+  const reservationDirectParamsPresent=reservationStoreId!==undefined||reservationOfferId!==undefined;
+  const canonicalRouteId=(value:string|undefined)=>value&&/^[1-9][0-9]*$/.test(value)&&Number.isSafeInteger(Number(value))?Number(value):undefined;
+  const reservationDirectStoreId=canonicalRouteId(reservationStoreId);
+  const reservationDirectOfferId=canonicalRouteId(reservationOfferId);
+  const reservationDirectOffer=reservationDirectStoreId&&reservationDirectOfferId?{storeId:reservationDirectStoreId,offerId:reservationDirectOfferId}:undefined;
+  const reservationDirectOfferInvalid=reservationDirectParamsPresent&&!reservationDirectOffer;
   const restorePreferenceOnOpen=useRef(canRestoreCustomerServicePreference(pathname,searchParams));
   useEffect(()=>{
     if(isIncompleteCustomerServiceRoute({market:qMarket,reservations:qReservations},pathname))router.replace('/');
@@ -231,7 +237,8 @@ export default function Customer() {
       subtitle={showOrders?'تابع الطلبات واستلم الإيصالات وتواصل بشأنها.':showSubscriptions?'تفاصيل الباقات والعروض عند تفعيلها.':market!==undefined?'إعلانات شخصية مباشرة بين المستخدمين دون دفع أو توصيل عبر المنصة.':reservations!==undefined?'اختر العرض والموعد وأرسل طلبك للتاجر. لا يوجد دفع عند الإرسال.':'اختر منتجاتك وتابع طلبك حتى الاستلام.'}
       empty="لا توجد طلبات بعد."
       renderWorkspace={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session, retryRead) => <>
-       {reservations!==undefined?<CustomerReservationsContent key={scope??'guest'} client={api} session={session}/>:null}
+       {reservations!==undefined?<CustomerReservationsContent key={`${scope??'guest'}:${reservationStoreId??''}:${reservationOfferId??''}`} client={api} session={session}
+        directOffer={reservationDirectOffer} directOfferInvalid={reservationDirectOfferInvalid}/>:null}
        {currentCustomerService==='shopping'?<VerifiedBasketReminder client={api} session={session} scope={scope} owner={draftOwner} canEdit={canEditDraft} book={draftBook}
         onOpen={items=>{if(scope){setBasketRestore({scope,items});router.replace({pathname:'/',params:{basketReminderRestore:'1'}})}}}/>:null}
        {currentCustomerService==='shopping'&&basketReminderRestore==='1'&&basketRestore&&basketRestore.scope===scope&&scope?

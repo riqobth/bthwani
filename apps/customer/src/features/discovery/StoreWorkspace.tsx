@@ -89,7 +89,7 @@ export function StoreWorkspace({searchMode=false,page,api,session,scope,busy,com
  const [storePage,setStorePage]=useState({key:storePageKey,page:0});
  useEffect(()=>setStorePage({key:storePageKey,page:0}),[storePageKey]);
  const [refresh,setRefresh]=useState(0);
- const readBanners=useCallback(async()=>({items:shop===undefined&&sharedList===undefined&&savedLists!=='1'?await api.publishedBanners():[] as MerchandisingBanner[]}),[api,shop,sharedList,savedLists]);
+ const readBanners=useCallback(async()=>({items:shop===undefined&&sharedList===undefined&&savedLists!=='1'?await api.publishedBanners('discovery'):[] as MerchandisingBanner[]}),[api,shop,sharedList,savedLists]);
  const bannerFeed=usePublicContentPage(readBanners,refresh);
  const banners=bannerFeed.state==='ready'?bannerFeed.page.items:[];
  const campaigns=useFeaturedCampaigns(api,refresh,savedLists!=='1');

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ServiceError,
   type BannerStatus,
@@ -11,7 +11,7 @@ import { Alert, Button, Card, Form, Modal, Segmented, Space, Table, Tag, Typogra
 import { BannerFormFields, bannerToneMeta as toneMeta } from './BannerFormFields';
 import { BannerImageEditor } from './BannerImageEditor';
 import { BannerScheduleModal } from './BannerScheduleModal';
-import { buildRoute, formatRouteLabel, parseRoute, sortBanners } from './banner-routes';
+import { sortBanners } from './banner-order';
 import type { ColumnsType } from 'antd/es/table';
 import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
 
@@ -22,11 +22,13 @@ const statusMeta: Record<BannerStatus, { label: string; color: string }> = {
 };
 
 type BannerFormValues = {
+  placement:'discovery'|'reservations';
   title: string;
   subtitle?: string;
   ctaLabel?: string;
   routeKind: string;
   storeId?: number;
+  reservationTarget?:string;
   tone: BannerTone;
   status: BannerStatus;
   sortOrder: number;
@@ -39,12 +41,39 @@ type Props = {
   onForbidden: () => void;
 };
 
+function buildDestination(values:BannerFormValues):MerchandisingBanner['destination']{
+  if(values.routeKind==='store'&&values.storeId)return {kind:'store',storeId:values.storeId};
+  if(values.routeKind==='reservation_offer'&&values.reservationTarget){
+    const [storeId,offerId]=values.reservationTarget.split(':').map(Number);
+    if(storeId!==undefined&&offerId!==undefined&&Number.isSafeInteger(storeId)&&storeId>0&&Number.isSafeInteger(offerId)&&offerId>0)return {kind:'reservation_offer',storeId,offerId};
+  }
+  return {kind:values.routeKind as 'none'|'browse'|'parcels'|'rides'|'reservations'};
+}
+
+function validPendingBannerPayload(value:{title:string;subtitle:string;ctaLabel:string;placement:'discovery'|'reservations';destination:MerchandisingBanner['destination'];tone:BannerTone;status:BannerStatus;sortOrder:number}):boolean{
+  if(!value||typeof value!=='object'||!value.destination||typeof value.destination!=='object')return false;
+  const destination=value.destination;
+  const destinationStoreId=destination.storeId;
+  const destinationOfferId=destination.offerId;
+  const validDestination=value.placement==='discovery'
+    ?(['none','browse','parcels','rides','reservations'].includes(destination.kind)||(destination.kind==='store'&&destinationStoreId!==undefined&&Number.isSafeInteger(destinationStoreId)&&destinationStoreId>0))
+    :(destination.kind==='none'||(destination.kind==='reservation_offer'&&destinationStoreId!==undefined&&destinationOfferId!==undefined&&Number.isSafeInteger(destinationStoreId)&&destinationStoreId>0&&Number.isSafeInteger(destinationOfferId)&&destinationOfferId>0));
+  return typeof value.title==='string'&&typeof value.subtitle==='string'&&typeof value.ctaLabel==='string'&&
+    (value.placement==='discovery'||value.placement==='reservations')&&validDestination&&
+    ['accent','highlight','success','info'].includes(value.tone)&&['draft','published','archived'].includes(value.status)&&
+    Number.isInteger(value.sortOrder)&&value.sortOrder>=0&&value.sortOrder<=10000;
+}
+
 export function BannersPanel({ client, session, onUnauthorized, onForbidden }: Props) {
   const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [createForm] = Form.useForm<BannerFormValues>();
   const [editForm] = Form.useForm<BannerFormValues>();
   const createRouteKind = Form.useWatch('routeKind', createForm);
   const editRouteKind = Form.useWatch('routeKind', editForm);
+  const createPlacement=Form.useWatch('placement',createForm);
+  const editPlacement=Form.useWatch('placement',editForm);
+  const [reservationTargets,setReservationTargets]=useState<{value:string;label:string}[]>([]);
+  const reservationSearchGeneration=useRef(0);
   const [rows, setRows] = useState<MerchandisingBanner[]>([]);
   const [filterStatus, setFilterStatus] = useState<'all' | BannerStatus>('all');
   const [imageBanner,setImageBanner]=useState<MerchandisingBanner|null>(null);
@@ -90,14 +119,31 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
     [rows, filterStatus],
   );
 
+  const refreshReservationTargets=useCallback(async(query='')=>{
+    const generation=++reservationSearchGeneration.current;
+    try{
+      const page=await client.publicReservationOffers(query?{query}:{});
+      if(generation!==reservationSearchGeneration.current)return;
+      setReservationTargets(page.items.map(offer=>({value:`${offer.storeId}:${offer.id}`,label:`${offer.storeName} · ${offer.title}`})));
+    }catch{if(generation===reservationSearchGeneration.current)setReservationTargets([])}
+  },[client]);
+
   function openEdit(banner: MerchandisingBanner) {
-    const { routeKind, storeId } = parseRoute(banner.targetRoute);
+    const destination=banner.destination;
+    const routeKind=destination.kind;
+    const storeId=destination.kind==='store'?destination.storeId:undefined;
+    const reservationTarget=destination.kind==='reservation_offer'&&destination.storeId&&destination.offerId?`${destination.storeId}:${destination.offerId}`:undefined;
+    const reservationOfferId=destination.kind==='reservation_offer'?destination.offerId:undefined;
+    if(reservationOfferId&&reservationTarget)void client.publicReservationOffer(reservationOfferId).then(offer=>setReservationTargets(current=>
+      current.some(item=>item.value===reservationTarget)?current:[{value:reservationTarget,label:`${offer.storeName} · ${offer.title}`},...current])).catch(()=>{});
     editForm.setFieldsValue({
+      placement:banner.placement,
       title: banner.title,
       subtitle: banner.subtitle,
       ctaLabel: banner.ctaLabel,
       routeKind,
       storeId,
+      reservationTarget,
       tone: banner.tone,
       status: banner.status,
       sortOrder: banner.sortOrder,
@@ -112,25 +158,54 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
     setError('');
     setNotice('');
     try {
-      const created = await client.createOperatorBanner(session, {
+      const body = {
         title: values.title.trim(),
         subtitle: (values.subtitle ?? '').trim(),
         ctaLabel: (values.ctaLabel ?? '').trim(),
-        targetRoute: buildRoute(values.routeKind, values.storeId),
+        placement:values.placement,
+        destination:buildDestination(values),
         tone: values.tone,
         status: values.status,
         sortOrder: values.sortOrder,
-      });
+      };
+      const fingerprint=JSON.stringify(body);
+      const storageKey='bthwani.content.banner.create.checkpoint';
+      let checkpoint:{requestId:string;fingerprint:string;payload:typeof body}|null=null;
+      try{
+        const raw=localStorage.getItem(storageKey);
+        if(raw){
+          const parsed=JSON.parse(raw) as {requestId?:unknown;fingerprint?:unknown;payload?:unknown};
+          if(typeof parsed.requestId==='string'&&/^[0-9a-f-]{36}$/i.test(parsed.requestId)&&typeof parsed.payload==='object'&&parsed.payload!==null){
+            const pending=parsed.payload as typeof body;
+            if(JSON.stringify(pending)===parsed.fingerprint&&validPendingBannerPayload(pending)){
+              checkpoint={requestId:parsed.requestId,fingerprint:parsed.fingerprint as string,payload:pending};
+            }
+          }
+        }
+      }catch{}
+      if(checkpoint&&checkpoint.fingerprint!==fingerprint){
+        const destination=checkpoint.payload.destination;
+        createForm.setFieldsValue({...checkpoint.payload,routeKind:destination.kind,
+          storeId:destination.kind==='store'?destination.storeId:undefined,
+          reservationTarget:destination.kind==='reservation_offer'?`${destination.storeId}:${destination.offerId}`:undefined});
+        setError('أُعيدت بيانات إنشاء سابق غير مؤكد. أرسلها كما هي لإعادة المحاولة الآمنة قبل بدء إنشاء آخر.');
+        return;
+      }
+      if(!checkpoint){checkpoint={requestId:crypto.randomUUID(),fingerprint,payload:body};localStorage.setItem(storageKey,JSON.stringify(checkpoint));}
+      const created = await client.createOperatorBanner(session, {...body,requestId:checkpoint.requestId});
+      localStorage.removeItem(storageKey);
       setRows(prev => sortBanners([created, ...prev]));
       createForm.resetFields();
       setNotice(`تم إنشاء اللافتة #${created.id}.`);
     } catch (e) {
       if (e instanceof ServiceError && (e.status === 401 || e.status === 403)) {
+        try{localStorage.removeItem('bthwani.content.banner.create.checkpoint')}catch{}
         handleScopedError(e);
         if (e.status === 403) setError('لا تتوفر صلاحية إنشاء اللافتات لهذا الحساب.');
         return;
       }
-      setError('تحقق من بيانات اللافتة ثم أعد المحاولة.');
+      if(e instanceof ServiceError&&e.status<500){try{localStorage.removeItem('bthwani.content.banner.create.checkpoint')}catch{}}
+      setError('تعذّر تأكيد الإنشاء. أُبقي طلب الإعادة آمنًا عند انقطاع الاتصال. راجع القائمة قبل إعادة المحاولة.');
     } finally {
       setSaving(false);
     }
@@ -206,7 +281,8 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
       title: string;
       subtitle: string;
       ctaLabel: string;
-      targetRoute: string;
+      placement:'discovery'|'reservations';
+      destination:MerchandisingBanner['destination'];
       tone: BannerTone;
       status: BannerStatus;
       sortOrder: number;
@@ -222,7 +298,8 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
         title: patch.title ?? banner.title,
         subtitle: patch.subtitle ?? banner.subtitle,
         ctaLabel: patch.ctaLabel ?? banner.ctaLabel,
-        targetRoute: patch.targetRoute ?? banner.targetRoute,
+        placement: patch.placement ?? banner.placement,
+        destination: patch.destination ?? banner.destination,
         tone: patch.tone ?? banner.tone,
         status: patch.status ?? banner.status,
         sortOrder: patch.sortOrder ?? banner.sortOrder,
@@ -256,7 +333,8 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
         title: values.title.trim(),
         subtitle: (values.subtitle ?? '').trim(),
         ctaLabel: (values.ctaLabel ?? '').trim(),
-        targetRoute: buildRoute(values.routeKind, values.storeId),
+        placement:values.placement,
+        destination:buildDestination(values),
         tone: values.tone,
         status: values.status,
         sortOrder: values.sortOrder,
@@ -286,8 +364,8 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
     },
     {
       title: 'الوجهة',
-      dataIndex: 'targetRoute',
-      render: (route: string) => <Tag>{formatRouteLabel(route)}</Tag>,
+      dataIndex: 'destination',
+      render: (destination:MerchandisingBanner['destination'],record) => <Tag>{record.placement==='reservations'?'الحجوزات':'الاكتشاف'} · {destination.kind==='store'?`متجر #${destination.storeId}`:destination.kind==='reservation_offer'?`عرض #${destination.offerId}`:destination.kind}</Tag>,
     },
     {
       title: 'النمط',
@@ -382,10 +460,11 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
           form={createForm}
           name="createBanner"
           layout="vertical"
-          initialValues={{ routeKind: 'browse', tone: 'highlight', status: 'draft', sortOrder: 100 }}
+          initialValues={{ placement:'discovery',routeKind: 'browse', tone: 'highlight', status: 'draft', sortOrder: 100 }}
+          onValuesChange={changed=>{if('placement' in changed){createForm.setFieldsValue({routeKind:changed.placement==='reservations'?'none':'browse',storeId:undefined,reservationTarget:undefined});if(changed.placement==='reservations')void refreshReservationTargets();}}}
           onFinish={values => void onCreate(values)}
         >
-          <BannerFormFields routeKind={createRouteKind} statusLabel="الحالة الأولية" withPlaceholders />
+          <BannerFormFields routeKind={createRouteKind} placement={createPlacement} reservationTargets={reservationTargets} onSearchReservationTargets={q=>void refreshReservationTargets(q)} statusLabel="الحالة الأولية" withPlaceholders />
           <Button type="primary" htmlType="submit" loading={saving}>
             إنشاء اللافتة
           </Button>
@@ -450,8 +529,8 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
         onOk={() => editForm.submit()}
         destroyOnHidden
       >
-        <Form form={editForm} name="editBanner" layout="vertical" onFinish={values => void onEditSubmit(values)}>
-          <BannerFormFields routeKind={editRouteKind} statusLabel="الحالة" includeArchived />
+        <Form form={editForm} name="editBanner" layout="vertical" onValuesChange={changed=>{if('placement' in changed){editForm.setFieldsValue({routeKind:changed.placement==='reservations'?'none':'browse',storeId:undefined,reservationTarget:undefined});if(changed.placement==='reservations')void refreshReservationTargets();}}} onFinish={values => void onEditSubmit(values)}>
+          <BannerFormFields routeKind={editRouteKind} placement={editPlacement} reservationTargets={reservationTargets} onSearchReservationTargets={q=>void refreshReservationTargets(q)} statusLabel="الحالة" includeArchived />
         </Form>
       </Modal>
     </Space>

@@ -32697,7 +32697,7 @@
     "/content/banners": {
       "get": {
         "operationId": "ListPublishedBanners",
-        "description": "List published platform merchandising banners ordered by sortOrder.",
+        "description": "List eligible published banners for the requested placement, ordered by sortOrder.",
         "responses": {
           "200": {
             "description": "Published banners",
@@ -32742,7 +32742,17 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "placement",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/BannerPlacement"
+            }
+          }
+        ]
       }
     },
     "/operator/content/banners": {
@@ -32948,6 +32958,26 @@
                 }
               }
             }
+          },
+          "200": {
+            "description": "Previously created banner returned for an identical requestId replay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchandisingBanner"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -33129,7 +33159,7 @@
     "/operator/content/banners/{id}": {
       "patch": {
         "operationId": "UpdateOperatorBanner",
-        "description": "Update a platform merchandising banner with optimistic revision checking.",
+        "description": "Update banner placement, typed destination and publication state with revision conflict detection.",
         "parameters": [
           {
             "name": "id",
@@ -51207,6 +51237,14 @@
               "type": "string",
               "pattern": "^[0-9a-f]{64}$"
             }
+          },
+          {
+            "name": "placement",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/BannerPlacement"
+            }
           }
         ],
         "responses": {
@@ -51281,7 +51319,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Read sanitized image only when the banner remains eligible for the requested placement."
       }
     },
     "/content/banners/page": {
@@ -51296,6 +51335,14 @@
               "format": "int64",
               "minimum": 1,
               "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "placement",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/BannerPlacement"
             }
           }
         ],
@@ -51319,7 +51366,8 @@
           "503": {
             "description": "Outcome unavailable"
           }
-        }
+        },
+        "description": "List eligible illustrated banners for the requested placement, filtered before descending ID pagination."
       }
     },
     "/stores/{id}/coupons/preview": {
@@ -110765,13 +110813,14 @@
           "title",
           "subtitle",
           "ctaLabel",
-          "targetRoute",
           "tone",
           "status",
           "sortOrder",
           "revision",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "placement",
+          "destination"
         ],
         "properties": {
           "id": {
@@ -110792,10 +110841,6 @@
           "ctaLabel": {
             "type": "string",
             "maxLength": 48
-          },
-          "targetRoute": {
-            "type": "string",
-            "pattern": "^(none|browse|parcels|rides|store:[1-9][0-9]*)$"
           },
           "tone": {
             "$ref": "#/components/schemas/BannerTone"
@@ -110851,6 +110896,12 @@
                 "maxLength": 240
               }
             }
+          },
+          "placement": {
+            "$ref": "#/components/schemas/BannerPlacement"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/BannerDestination"
           }
         }
       },
@@ -110861,10 +110912,12 @@
           "title",
           "subtitle",
           "ctaLabel",
-          "targetRoute",
           "tone",
           "status",
-          "sortOrder"
+          "sortOrder",
+          "placement",
+          "destination",
+          "requestId"
         ],
         "properties": {
           "title": {
@@ -110880,10 +110933,6 @@
             "type": "string",
             "maxLength": 48
           },
-          "targetRoute": {
-            "type": "string",
-            "pattern": "^(none|browse|parcels|rides|store:[1-9][0-9]*)$"
-          },
           "tone": {
             "$ref": "#/components/schemas/BannerTone"
           },
@@ -110895,6 +110944,16 @@
             "format": "int32",
             "minimum": 0,
             "maximum": 10000
+          },
+          "placement": {
+            "$ref": "#/components/schemas/BannerPlacement"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/BannerDestination"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -110906,10 +110965,11 @@
           "title",
           "subtitle",
           "ctaLabel",
-          "targetRoute",
           "tone",
           "status",
-          "sortOrder"
+          "sortOrder",
+          "placement",
+          "destination"
         ],
         "properties": {
           "revision": {
@@ -110931,10 +110991,6 @@
             "type": "string",
             "maxLength": 48
           },
-          "targetRoute": {
-            "type": "string",
-            "pattern": "^(none|browse|parcels|rides|store:[1-9][0-9]*)$"
-          },
           "tone": {
             "$ref": "#/components/schemas/BannerTone"
           },
@@ -110946,6 +111002,12 @@
             "format": "int32",
             "minimum": 0,
             "maximum": 10000
+          },
+          "placement": {
+            "$ref": "#/components/schemas/BannerPlacement"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/BannerDestination"
           }
         }
       },
@@ -137129,6 +137191,50 @@
             "format": "double",
             "minimum": 0,
             "nullable": true
+          }
+        }
+      },
+      "BannerPlacement": {
+        "type": "string",
+        "enum": [
+          "discovery",
+          "reservations"
+        ]
+      },
+      "BannerDestinationKind": {
+        "type": "string",
+        "enum": [
+          "none",
+          "browse",
+          "parcels",
+          "rides",
+          "reservations",
+          "store",
+          "reservation_offer"
+        ]
+      },
+      "BannerDestination": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Closed destination object. Discovery allows none, browse, parcels, rides, reservations or store with storeId. Reservation placement allows none or reservation_offer with both storeId and offerId.",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/BannerDestinationKind"
+          },
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "offerId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
           }
         }
       }

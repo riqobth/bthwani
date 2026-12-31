@@ -157,7 +157,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
  const featuredMedia=featuredStore?storeMedia.rows.find(row=>row.storeId===featuredStore.id):undefined;
  const featuredAsset=featuredMedia?.cover??featuredMedia?.logo;
  const featuredMediaKind=featuredMedia?.cover?'cover':featuredMedia?.logo?'logo':undefined;
- const linkedBanners=banners.filter(banner=>banner.targetRoute!=='none');
+ const linkedBanners=banners.filter(banner=>banner.destination.kind!=='none');
  const selectedHoursCityId=selectedArea?.cityId??filters.cityId;
  const activeCityHours=cityHours.find(h=>h.cityId===selectedHoursCityId);
  const todayPeriods=activeCityHours?.scheduleEnabled?cityHoursToday(activeCityHours.weeklyHours,hoursClock):[];
@@ -259,7 +259,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
     imageUri={api.storeMediaImageUri(featuredStore.id,featuredMediaKind,featuredAsset.digest)}
     onOpenStore={()=>onOpenCard(featuredStore.id)}/>:null}
   {!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen&&linkedBanners.length>0?<Stack gap="xs">
-   <DiscoveryBannerRail banners={linkedBanners} imageUri={api.publicBannerImageUri} onOpen={banner=>openDiscoveryBanner(banner,onOpen)}/>
+   <DiscoveryBannerRail banners={linkedBanners} imageUri={(id,digest)=>api.publicBannerImageUri(id,digest,'discovery')} onOpen={banner=>openDiscoveryBanner(banner,onOpen)}/>
    <Button compact variant="ghost" onPress={()=>router.replace({pathname:'/',params:{bannerOffers:'1'}})}>جميع اللافتات المصوّرة</Button>
   </Stack>:null}
   {!searchMode&&!browseOnly&&!searching&&!filtersOpen?<MarketingCampaigns api={api}

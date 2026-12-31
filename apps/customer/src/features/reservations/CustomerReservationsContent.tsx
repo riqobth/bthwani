@@ -13,7 +13,9 @@ import {
   type ReservationOffer,
   type ReservationOfferDetail,
   type Session,
+  type MerchandisingBanner,
 } from "@bthwani/api-client";
+import { DiscoveryBannerRail } from "../discovery/content/DiscoveryBannerRail";
 import {
   Banner,
   Badge,
@@ -135,10 +137,24 @@ function requestError(error: unknown) {
 export function CustomerReservationsContent({
   client,
   session,
+  directOffer,
+  directOfferInvalid=false,
 }: {
   client: ProductClient;
   session?: Session;
+  directOffer?: { storeId: number; offerId: number };
+  directOfferInvalid?:boolean;
 }) {
+  const directStoreId=directOffer?.storeId;
+  const directOfferId=directOffer?.offerId;
+  const [banners,setBanners]=useState<MerchandisingBanner[]>([]);
+  const [directOfferState,setDirectOfferState]=useState<'loading'|'ready'|'unavailable'|'invalid'|'failed'>(directOfferInvalid?'invalid':directOffer?'loading':'ready');
+  const [directOfferRetry,setDirectOfferRetry]=useState(0);
+  const directOfferRequest=useRef(0);
+  const [offerOpened,setOfferOpened]=useState(false);
+  const [openingBannerOffer,setOpeningBannerOffer]=useState(false);
+  const [bannerOfferFailure,setBannerOfferFailure]=useState<{storeId:number;offerId:number}|null>(null);
+  const bannerOpeningRef=useRef(false);
   const [offers, setOffers] = useState<ReservationOffer[] | null>(null);
   const [categories, setCategories] = useState<DiscoveryCategory[] | null>(null);
   const [categoryError, setCategoryError] = useState(false);
@@ -225,6 +241,40 @@ export function CustomerReservationsContent({
     };
   }, [refresh]);
 
+  useEffect(()=>{
+    let live=true;
+    void client.publishedBanners('reservations').then(items=>{if(live)setBanners(items)}).catch(()=>{if(live)setBanners([])});
+    return ()=>{live=false};
+  },[client]);
+
+  useEffect(()=>{
+    if(!directStoreId||!directOfferId)return;
+    let live=true;
+    const request=directOfferRetry;
+    directOfferRequest.current=request;
+    setDirectOfferState('loading');
+    void client.publicReservationOffer(directOfferId).then(detail=>{
+      if(!live||directOfferRequest.current!==request)return;
+      if(detail.storeId!==directStoreId){setDirectOfferState('unavailable');return;}
+      setSelected(detail);setForm(emptyForm());setNotice('');setError('');setDirectOfferState('ready');
+      setOfferOpened(true);
+    }).catch(reason=>{if(live&&directOfferRequest.current===request)setDirectOfferState(reason instanceof ServiceError&&reason.status===404?'unavailable':'failed')});
+    return ()=>{live=false};
+  },[client,directOfferId,directStoreId,directOfferRetry]);
+
+  async function openReservationBannerOffer(storeId:number,offerId:number){
+    if(bannerOpeningRef.current)return;
+    bannerOpeningRef.current=true;
+    setOpeningBannerOffer(true);setBannerOfferFailure(null);setNotice('');setError('');
+    try{
+      const detail=await client.publicReservationOffer(offerId);
+      if(detail.storeId!==storeId)throw new ServiceError(404);
+      setSelected(detail);setForm(emptyForm());setOfferOpened(true);
+    }catch{
+      setBannerOfferFailure({storeId,offerId});
+    }finally{bannerOpeningRef.current=false;setOpeningBannerOffer(false)}
+  }
+
   async function applyOfferFilter(nextCategoryId: number | null, nextQuery: string) {
     offerFilter.current = { categoryId: nextCategoryId, query: nextQuery.trim() };
     setCategoryId(nextCategoryId);
@@ -287,6 +337,7 @@ export function CustomerReservationsContent({
       const detail = await client.publicReservationOffer(offer.id);
       setSelected(detail);
       setForm(emptyForm());
+      setOfferOpened(true);
       setNotice("");
       pendingCommand.current = null;
     } catch {
@@ -437,6 +488,23 @@ export function CustomerReservationsContent({
         );
   return (
     <Stack gap="lg">
+      {!selected&&!openingBannerOffer&&banners.length?<DiscoveryBannerRail banners={banners} imageUri={(id,digest)=>client.publicBannerImageUri(id,digest,'reservations')}
+       onOpen={banner=>{
+        if(banner.destination.kind==='reservation_offer'&&banner.destination.offerId&&banner.destination.storeId){
+          void openReservationBannerOffer(banner.destination.storeId,banner.destination.offerId);
+        }
+       }}/>:null}
+      {openingBannerOffer?<Body role="status">جارٍ فتح عرض الحجز…</Body>:null}
+      {bannerOfferFailure?<Banner tone="warning"><Body>تعذّر فتح هذا العرض. يمكنك إعادة المحاولة أو متابعة قائمة العروض الحالية.</Body>
+       <Row gap="sm" flexWrap="wrap"><Button variant="secondary" onPress={()=>void openReservationBannerOffer(bannerOfferFailure.storeId,bannerOfferFailure.offerId)}>إعادة فتح العرض</Button>
+        <Button variant="ghost" onPress={()=>setBannerOfferFailure(null)}>تصفّح العروض الحالية</Button></Row></Banner>:null}
+      {selected&&offerOpened?<Body role="status">تم فتح تفاصيل عرض {selected.title}.</Body>:null}
+      {directOfferState==='loading'?<Body role="status">جارٍ فتح عرض الحجز…</Body>:null}
+      {directOfferState==='unavailable'||directOfferState==='invalid'?<Banner tone="warning"><Body>{directOfferState==='invalid'?'رابط عرض الحجز غير مكتمل أو غير صالح.':'لم يعد عرض الحجز المطلوب متاحًا.'} يمكنك متابعة استعراض العروض الحالية.</Body>
+       <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{reservations:'1'}})}>عرض العروض الحالية</Button></Banner>:null}
+      {directOfferState==='failed'?<Banner tone="warning"><Body>تعذّر تحميل عرض الحجز الآن. أعد المحاولة أو تابع العروض الحالية.</Body>
+       <Row gap="sm" flexWrap="wrap"><Button variant="secondary" onPress={()=>setDirectOfferRetry(value=>value+1)}>إعادة تحميل العرض</Button>
+        <Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{reservations:'1'}})}>عرض العروض الحالية</Button></Row></Banner>:null}
       <Stack gap="xs">
         <SectionTitle>العروض والحجوزات</SectionTitle>
         <Body color="muted">
@@ -559,6 +627,7 @@ export function CustomerReservationsContent({
               setSelected(null);
               setError("");
               pendingCommand.current = null;
+              setOfferOpened(false);
             }}
           >
             العودة إلى العروض

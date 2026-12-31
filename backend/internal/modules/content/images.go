@@ -114,12 +114,14 @@ func (a Content) SetOperatorBannerImage(w http.ResponseWriter, r *http.Request, 
 	httpapi.WriteJSON(w, 200, banner)
 }
 
-func (a Content) PublicBannerImage(w http.ResponseWriter, r *http.Request, id int64, digest string) {
-	if !httpapi.ValidSafeID(id) || !bannerDigest.MatchString(digest) {
+func (a Content) PublicBannerImage(w http.ResponseWriter, r *http.Request, id int64, digest string, params httpapi.PublicBannerImageParams) {
+	query := r.URL.Query()
+	if !httpapi.ValidSafeID(id) || !bannerDigest.MatchString(digest) || len(query) != 1 || len(query["placement"]) != 1 ||
+		query.Get("placement") != string(params.Placement) || !validBannerPlacement(params.Placement) {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	data, err := a.queries.PublicBannerImage(r.Context(), queries.PublicBannerImageParams{Target: id, Version: digest})
+	data, err := a.queries.PublicBannerImage(r.Context(), queries.PublicBannerImageParams{Target: id, Version: digest, Placement: string(params.Placement)})
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return

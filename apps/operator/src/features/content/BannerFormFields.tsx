@@ -14,15 +14,22 @@ export const bannerRouteOptions = [
   { value: 'parcels', label: 'وصل لي' },
   { value: 'rides', label: 'نقل الركاب' },
   { value: 'store', label: 'متجر محدد' },
+  { value: 'reservation_offer', label: 'عرض حجز محدد' },
 ];
 
 export function BannerFormFields({
   routeKind,
+  placement,
+  reservationTargets = [],
+  onSearchReservationTargets,
   statusLabel,
   includeArchived = false,
   withPlaceholders = false,
 }: {
   routeKind: string | undefined;
+  placement: 'discovery'|'reservations'|undefined;
+  reservationTargets?: {value:string;label:string}[];
+  onSearchReservationTargets?: (query:string)=>void;
   statusLabel: string;
   includeArchived?: boolean;
   withPlaceholders?: boolean;
@@ -42,6 +49,9 @@ export function BannerFormFields({
           </Form.Item>
           <BannerGridTail
             routeKind={routeKind}
+            placement={placement}
+            reservationTargets={reservationTargets}
+            onSearchReservationTargets={onSearchReservationTargets}
             statusLabel={statusLabel}
             includeArchived={includeArchived}
             withPlaceholders={withPlaceholders}
@@ -55,6 +65,9 @@ export function BannerFormFields({
           <div className="operator-form-grid">
             <BannerGridTail
               routeKind={routeKind}
+              placement={placement}
+              reservationTargets={reservationTargets}
+              onSearchReservationTargets={onSearchReservationTargets}
               statusLabel={statusLabel}
               includeArchived={includeArchived}
               withPlaceholders={withPlaceholders}
@@ -68,21 +81,30 @@ export function BannerFormFields({
 
 function BannerGridTail({
   routeKind,
+  placement,
+  reservationTargets,
+  onSearchReservationTargets,
   statusLabel,
   includeArchived,
   withPlaceholders,
 }: {
   routeKind: string | undefined;
+  placement: 'discovery'|'reservations'|undefined;
+  reservationTargets: {value:string;label:string}[];
+  onSearchReservationTargets?: (query:string)=>void;
   statusLabel: string;
   includeArchived: boolean;
   withPlaceholders: boolean;
 }) {
   return (
     <>
-      <Form.Item name="routeKind" label="الوجهة" rules={[{ required: true }]}>
-        <Select options={bannerRouteOptions} />
+      <Form.Item name="placement" label="موضع اللافتة" rules={[{ required: true }]}>
+        <Select options={[{value:'discovery',label:'اكتشاف المتاجر'},{value:'reservations',label:'عروض الحجوزات'}]} />
       </Form.Item>
-      {routeKind === 'store' ? (
+      <Form.Item name="routeKind" label="الوجهة" rules={[{ required: true }]}>
+        <Select options={bannerRouteOptions.filter(option=>placement==='reservations'?['none','reservation_offer'].includes(option.value):option.value!=='reservation_offer')} />
+      </Form.Item>
+      {routeKind === 'store' && placement==='discovery' ? (
         <Form.Item name="storeId" label="رقم المتجر" rules={[{ required: true, message: 'أدخل رقم المتجر' }]}>
           <InputNumber
             min={1}
@@ -92,6 +114,10 @@ function BannerGridTail({
           />
         </Form.Item>
       ) : null}
+      {routeKind==='reservation_offer'&&placement==='reservations'?<Form.Item name="reservationTarget" label="عرض الحجز" rules={[{required:true,message:'اختر عرض حجز منشورًا'}]}>
+       <Select showSearch filterOption={false} onSearch={onSearchReservationTargets} options={reservationTargets}
+        placeholder="ابحث باسم المتجر أو العرض" notFoundContent="لا توجد عروض متاحة ضمن النتائج"/>
+      </Form.Item>:null}
       <Form.Item name="tone" label="النمط البصري" rules={[{ required: true }]}>
         <Select options={Object.entries(bannerToneMeta).map(([value, label]) => ({ value, label }))} />
       </Form.Item>

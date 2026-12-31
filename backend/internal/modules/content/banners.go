@@ -4,15 +4,12 @@ import (
 	"encoding/json"
 	"github.com/jackc/pgx/v5/pgtype"
 	"net/http"
-	"regexp"
 	"strings"
 	"time"
 
 	"github.com/riqobth/bthwani/backend/internal/modules/content/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
-
-var validStoreRoute = regexp.MustCompile(`^store:[1-9][0-9]*$`)
 
 func decodeBannerBody(w http.ResponseWriter, r *http.Request, dst any) bool {
 	if r.Body == nil {
@@ -28,17 +25,40 @@ func decodeBannerBody(w http.ResponseWriter, r *http.Request, dst any) bool {
 	return true
 }
 
-func validTargetRoute(route string) bool {
-	switch route {
-	case "none", "browse", "parcels", "rides":
-		return true
-	default:
-		return validStoreRoute.MatchString(route)
-	}
+func validBannerPlacement(placement httpapi.BannerPlacement) bool {
+	return placement == httpapi.BannerPlacementDiscovery || placement == httpapi.BannerPlacementReservations
 }
 
-func (a Content) ListPublishedBanners(w http.ResponseWriter, r *http.Request) {
-	raw, err := a.queries.ListPublishedBanners(r.Context())
+func validBannerDestination(placement httpapi.BannerPlacement, destination httpapi.BannerDestination) bool {
+	validID := func(id *int64) bool { return id != nil && httpapi.ValidSafeID(*id) }
+	noIDs := destination.StoreId == nil && destination.OfferId == nil
+	switch placement {
+	case httpapi.BannerPlacementDiscovery:
+		switch destination.Kind {
+		case httpapi.BannerDestinationKindNone, httpapi.BannerDestinationKindBrowse, httpapi.BannerDestinationKindParcels,
+			httpapi.BannerDestinationKindRides, httpapi.BannerDestinationKindReservations:
+			return noIDs
+		case httpapi.BannerDestinationKindStore:
+			return validID(destination.StoreId) && destination.OfferId == nil
+		}
+	case httpapi.BannerPlacementReservations:
+		switch destination.Kind {
+		case httpapi.BannerDestinationKindNone:
+			return noIDs
+		case httpapi.BannerDestinationKindReservationOffer:
+			return validID(destination.StoreId) && validID(destination.OfferId)
+		}
+	}
+	return false
+}
+
+func (a Content) ListPublishedBanners(w http.ResponseWriter, r *http.Request, params httpapi.ListPublishedBannersParams) {
+	query := r.URL.Query()
+	if len(query) != 1 || len(query["placement"]) != 1 || query.Get("placement") != string(params.Placement) || !validBannerPlacement(params.Placement) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.ListPublishedBanners(r.Context(), string(params.Placement))
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return
@@ -69,7 +89,8 @@ func (a Content) ListOperatorBanners(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a Content) CreateOperatorBanner(w http.ResponseWriter, r *http.Request) {
-	if _, ok := a.requireOperator(w, r); !ok {
+	subject, ok := a.requireOperator(w, r)
+	if !ok {
 		return
 	}
 	var body httpapi.CreateMerchandisingBannerInput
@@ -77,20 +98,21 @@ func (a Content) CreateOperatorBanner(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	title := strings.TrimSpace(body.Title)
-	target := strings.TrimSpace(body.TargetRoute)
-	if title == "" || !validTargetRoute(target) || !body.Tone.Valid() || !body.Status.Valid() ||
+	if title == "" || !body.Placement.Valid() || !validBannerPlacement(body.Placement) || !validBannerDestination(body.Placement, body.Destination) || !body.Tone.Valid() || !body.Status.Valid() ||
 		body.SortOrder < 0 || body.SortOrder > 10000 {
 		httpapi.WriteError(w, 400)
 		return
 	}
+	destination, err := json.Marshal(body.Destination)
+	if err != nil {
+		httpapi.WriteError(w, 400)
+		return
+	}
 	raw, err := a.queries.OperatorCreateBanner(r.Context(), queries.OperatorCreateBannerParams{
-		Title:       title,
-		Subtitle:    strings.TrimSpace(body.Subtitle),
-		CtaLabel:    strings.TrimSpace(body.CtaLabel),
-		TargetRoute: target,
-		Tone:        string(body.Tone),
-		Status:      string(body.Status),
-		SortOrder:   body.SortOrder,
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, RequestID: pgtype.UUID{Bytes: [16]byte(body.RequestId), Valid: true},
+		Placement: string(body.Placement), Title: title, Subtitle: strings.TrimSpace(body.Subtitle),
+		CtaLabel: strings.TrimSpace(body.CtaLabel), Destination: destination, Tone: string(body.Tone),
+		Status: string(body.Status), SortOrder: body.SortOrder,
 	})
 	if err != nil {
 		if httpapi.PGCode(err) == "22023" {
@@ -100,12 +122,23 @@ func (a Content) CreateOperatorBanner(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, 503)
 		return
 	}
-	var created httpapi.MerchandisingBanner
-	if json.Unmarshal(raw, &created) != nil {
+	if string(raw) == `"409"` {
+		httpapi.WriteError(w, 409)
+		return
+	}
+	var result struct {
+		Outcome string                      `json:"outcome"`
+		Banner  httpapi.MerchandisingBanner `json:"banner"`
+	}
+	if json.Unmarshal(raw, &result) != nil || (result.Outcome != "created" && result.Outcome != "replayed") || result.Banner.Id < 1 {
 		httpapi.WriteError(w, 503)
 		return
 	}
-	httpapi.WriteJSON(w, 201, created)
+	status := http.StatusCreated
+	if result.Outcome == "replayed" {
+		status = http.StatusOK
+	}
+	httpapi.WriteJSON(w, status, result.Banner)
 }
 
 func (a Content) UpdateOperatorBanner(w http.ResponseWriter, r *http.Request, id int64) {
@@ -121,19 +154,24 @@ func (a Content) UpdateOperatorBanner(w http.ResponseWriter, r *http.Request, id
 		return
 	}
 	title := strings.TrimSpace(body.Title)
-	target := strings.TrimSpace(body.TargetRoute)
-	if body.Revision < 1 || title == "" || !validTargetRoute(target) || !body.Tone.Valid() || !body.Status.Valid() ||
+	if body.Revision < 1 || title == "" || !body.Placement.Valid() || !validBannerPlacement(body.Placement) || !validBannerDestination(body.Placement, body.Destination) || !body.Tone.Valid() || !body.Status.Valid() ||
 		body.SortOrder < 0 || body.SortOrder > 10000 {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	destination, err := json.Marshal(body.Destination)
+	if err != nil {
 		httpapi.WriteError(w, 400)
 		return
 	}
 	raw, err := a.queries.OperatorUpdateBanner(r.Context(), queries.OperatorUpdateBannerParams{
 		TargetID:         id,
 		ExpectedRevision: body.Revision,
+		Placement:        string(body.Placement),
 		Title:            title,
 		Subtitle:         strings.TrimSpace(body.Subtitle),
 		CtaLabel:         strings.TrimSpace(body.CtaLabel),
-		TargetRoute:      target,
+		Destination:      destination,
 		Tone:             string(body.Tone),
 		Status:           string(body.Status),
 		SortOrder:        body.SortOrder,
@@ -149,16 +187,23 @@ func (a Content) UpdateOperatorBanner(w http.ResponseWriter, r *http.Request, id
 		}
 		return
 	}
+	if string(raw) == `"409"` {
+		httpapi.WriteError(w, 409)
+		return
+	}
 	if len(raw) == 0 || string(raw) == "null" {
 		httpapi.WriteError(w, 404)
 		return
 	}
-	var updated httpapi.MerchandisingBanner
-	if json.Unmarshal(raw, &updated) != nil {
+	var result struct {
+		Outcome string                      `json:"outcome"`
+		Banner  httpapi.MerchandisingBanner `json:"banner"`
+	}
+	if json.Unmarshal(raw, &result) != nil || result.Outcome != "updated" || result.Banner.Id != id {
 		httpapi.WriteError(w, 503)
 		return
 	}
-	httpapi.WriteJSON(w, 200, updated)
+	httpapi.WriteJSON(w, 200, result.Banner)
 }
 
 func (a Content) MoveOperatorBanner(w http.ResponseWriter, r *http.Request, id int64) {
