@@ -70,11 +70,33 @@ profile reset recreates the example.
 
 Seed a small, representative taxonomy for the daily market. Use clear Arabic
 names that describe a type of business or booking, without test labels or the
-name of a particular Store. Example Store discovery categories include
-«مطاعم»، «مقاهي»، «مقاضي وبقالة»، «أجهزة إلكترونية» and «مخابز». Example
-reservation categories include «فنادق»، «شاليهات»، «شقق فندقية» and «منتجعات».
-These examples are synthetic starting data. Operators manage the active names,
-icons, order and visibility through the owning category operations.
+name of a particular Store. Organize discovery examples into main categories
+and child categories where the main category groups several types of business.
+For example, «مقاضي وبقالة» contains «سوبرماركت»، «محلات الخضروات والفواكه»،
+«محلات اللحوم»، «محلات الدواجن»، «محلات الأسماك»، «محلات البهارات» and
+«مخابز». «مطاعم»، «مقاهي» and «أجهزة إلكترونية» are other main-category
+examples. A main category may have children when useful, such as restaurant
+types under «مطاعم».
+
+For reservations, an example is «الإقامة» with children «فنادق»، «شاليهات»،
+«شقق فندقية» and «منتجعات». Keep booking discovery separate from shopping
+discovery. These examples define the intended synthetic starting data. Operators
+manage active names, icons, order and visibility through the owning category
+operations.
+
+Associate each example Store with the most specific applicable discovery
+category. Browsing a parent should include eligible Stores in its children.
+For categories without children, show eligible Stores directly. A Store opens
+its own offers, with Product categories such as «فواكه» and «خضروات» available
+to organize or filter goods. Customers may also search directly for a product.
+For bookings, show eligible places and their bookable offers, with the dates
+and terms supplied by the reservation domain. Avoid requiring customers to
+visit every level to reach a Store, product or booking.
+
+The current Store discovery categories are flat. Parent and child discovery
+categories require an approved domain contract and application support before
+these examples can be seeded as a hierarchy. Until then, keep the hierarchy
+as the intended scenario design and do not simulate it with concatenated names.
 
 Keep Store discovery, reservation discovery and Product categories distinct.
 Assign a Store to its relevant Store discovery category and assign its bookable
