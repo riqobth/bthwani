@@ -2,6 +2,7 @@
 DO $$
 DECLARE customer uuid; operator_subject uuid; area_id bigint; site_id bigint;
  target_request_id bigint; request_revision bigint; quoted_revision bigint; accepted_revision bigint;
+ expired_request_id bigint; expired_request_revision bigint; expired_quote_revision bigint;
  site_result jsonb; product_url text:='https://shop-verify.example/item/synthetic-1';
  request_key uuid:='00000000-0000-4000-8000-000000903911';
 BEGIN
@@ -24,5 +25,24 @@ BEGIN
       FROM shopping.quotes WHERE shopping.quotes.request_id=target_request_id AND revision=1)<>4000
   OR EXISTS(SELECT FROM shopping.purchase_attempts WHERE shopping.purchase_attempts.request_id=target_request_id) THEN
   RAISE EXCEPTION 'Synthetic quote acceptance failed or began an external purchase';
+ END IF;
+ SELECT id,revision INTO STRICT expired_request_id,expired_request_revision
+ FROM shopping.create_request_for_site(customer,'00000000-0000-4000-8000-000000903912',product_url,'لون تجريبي: أحمر',1,
+  jsonb_build_object('kind','manual','serviceAreaId',area_id,'address','عنوان تسليم تجريبي','recipientName','عميل تجريبي'),site_id);
+ expired_quote_revision:=shopping.issue_quote_with_estimate(operator_subject,expired_request_id,expired_request_revision,1,'YER',
+  1800,600,200,400,clock_timestamp()+interval '1 day',clock_timestamp()+interval '5 days');
+ UPDATE shopping.quotes SET expires_at=clock_timestamp()-interval '1 second'
+ WHERE request_id=expired_request_id AND revision=1;
+ BEGIN
+  PERFORM shopping.accept_quote(customer,expired_request_id,expired_quote_revision,1);
+  RAISE EXCEPTION 'Expired quote was accepted';
+ EXCEPTION WHEN SQLSTATE 'PT409' THEN
+  NULL;
+ END;
+ IF (SELECT state FROM shopping.requests WHERE id=expired_request_id)<>'quoted'
+  OR (SELECT accepted_quote_revision FROM shopping.requests WHERE id=expired_request_id) IS NOT NULL
+  OR (SELECT accepted_at FROM shopping.quotes WHERE request_id=expired_request_id AND revision=1) IS NOT NULL
+  OR EXISTS(SELECT FROM shopping.purchase_attempts WHERE shopping.purchase_attempts.request_id=expired_request_id) THEN
+  RAISE EXCEPTION 'Expired quote changed request state or began an external purchase';
  END IF;
 END $$;
