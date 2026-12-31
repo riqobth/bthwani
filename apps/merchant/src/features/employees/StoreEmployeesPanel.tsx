@@ -1,0 +1,287 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  ServiceError,
+  type Session,
+  type WorkforceEmployee,
+  type WorkforceEmploymentStatus,
+  type productClient,
+} from "@bthwani/api-client";
+import {
+  Badge,
+  Banner,
+  Body,
+  Button,
+  Card,
+  Field,
+  Row,
+  SectionTitle,
+  Stack,
+  Title,
+} from "@bthwani/ui/components";
+
+const STATUS_LABELS: Record<WorkforceEmploymentStatus, string> = {
+  active: "على رأس العمل",
+  on_leave: "في إجازة",
+  ended: "منتهي الخدمة",
+};
+
+const DAYS = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+
+function commandId(): string {
+  return crypto.randomUUID();
+}
+
+export function StoreEmployeesPanel({
+  client,
+  session,
+  storeId,
+  disabled = false,
+  active = true,
+}: {
+  client: ReturnType<typeof productClient>;
+  session: Session;
+  storeId: number;
+  disabled?: boolean;
+  active?: boolean;
+}) {
+  const [items, setItems] = useState<WorkforceEmployee[]>([]);
+  const [selected, setSelected] = useState<WorkforceEmployee | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const [fullName, setFullName] = useState("");
+  const [jobTitle, setJobTitle] = useState("");
+  const [department, setDepartment] = useState("");
+  const [phone, setPhone] = useState("");
+  const [startDate, setStartDate] = useState(() => new Date().toISOString().slice(0, 10));
+
+  const [shiftDay, setShiftDay] = useState("0");
+  const [shiftStart, setShiftStart] = useState("09:00");
+  const [shiftEnd, setShiftEnd] = useState("17:00");
+  const [shiftLabel, setShiftLabel] = useState("");
+
+  const [endDate, setEndDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [endReason, setEndReason] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const page = await client.listStoreEmployees(session, storeId);
+      setItems(page.items);
+    } catch (err) {
+      if (err instanceof ServiceError && err.status === 403) {
+        setError("ليس لديك صلاحية لإدارة سجل موظفي هذا المتجر.");
+      } else {
+        setError("تعذر تحميل سجل موظفي المتجر.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [client, session, storeId]);
+
+  useEffect(() => {
+    if (active) void load();
+  }, [active, load]);
+
+  const createEmployee = async () => {
+    if (!fullName.trim() || !jobTitle.trim() || !startDate.trim()) {
+      setError("أكمل الاسم والمسمى الوظيفي وتاريخ البدء.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const saved = await client.createStoreEmployee(session, storeId, {
+        commandId: commandId(),
+        fullName: fullName.trim(),
+        jobTitle: jobTitle.trim(),
+        department: department.trim(),
+        phone: phone.trim(),
+        employmentStatus: "active",
+        startDate: startDate.trim(),
+        notes: "",
+        documents: [],
+      });
+      setFullName("");
+      setJobTitle("");
+      setDepartment("");
+      setPhone("");
+      setSelected(saved);
+      setMessage("تم حفظ سجل الموظف دون إنشاء حساب دخول أو منح صلاحيات.");
+      await load();
+    } catch (err) {
+      if (err instanceof ServiceError && err.status === 409) {
+        setError("تعارض في البيانات. حدّث القائمة وحاول مجددًا.");
+      } else {
+        setError("تعذر إضافة سجل الموظف.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openDetail = async (id: number) => {
+    setError(null);
+    try {
+      const detail = await client.getStoreEmployee(session, storeId, id);
+      setSelected(detail);
+    } catch {
+      setError("تعذر تحميل تفاصيل الموظف.");
+    }
+  };
+
+  const addShift = async () => {
+    if (!selected) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await client.createStoreEmployeeShift(session, storeId, selected.id, {
+        commandId: commandId(),
+        dayOfWeek: Number(shiftDay) || 0,
+        startTime: shiftStart.trim(),
+        endTime: shiftEnd.trim(),
+        label: shiftLabel.trim(),
+        active: true,
+      });
+      setShiftLabel("");
+      await openDetail(selected.id);
+      await load();
+    } catch {
+      setError("تعذر إضافة المناوبة. تأكد من صيغة الوقت HH:MM.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const endEmployment = async () => {
+    if (!selected) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = await client.endStoreEmployee(session, storeId, selected.id, {
+        commandId: commandId(),
+        expectedRevision: selected.revision,
+        endDate: endDate.trim(),
+        reason: endReason.trim(),
+      });
+      setSelected(updated);
+      setEndReason("");
+      setMessage("تم إنهاء الخدمة مع حفظ السجل والمناوبات السابقة.");
+      await load();
+    } catch {
+      setError("تعذر إنهاء الخدمة.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Stack gap="md" testID="store-employees-panel">
+      <SectionTitle>سجل عمل موظفي المتجر</SectionTitle>
+      <Banner tone="info">
+        منفصل عن صلاحيات الدخول والتطبيق: إضافة موظف هنا توثّق الوظيفة والمناوبات فقط، ولا تنشئ حسابًا أو تمنح صلاحية الطلبات أو المنتجات أو المالية.
+      </Banner>
+      {error ? <Banner tone="danger" role="alert">{error}</Banner> : null}
+      {message ? <Banner tone="success" role="status">{message}</Banner> : null}
+
+      <Card>
+        <Stack gap="sm">
+          <Title>إضافة موظف جديد</Title>
+          <Field label="الاسم الكامل" value={fullName} onChangeText={setFullName} />
+          <Field label="المسمى الوظيفي" value={jobTitle} onChangeText={setJobTitle} />
+          <Field label="القسم (اختياري)" value={department} onChangeText={setDepartment} />
+          <Field label="الهاتف (اختياري +967...)" value={phone} onChangeText={setPhone} />
+          <Field label="تاريخ البدء (YYYY-MM-DD)" value={startDate} onChangeText={setStartDate} />
+          <Button disabled={disabled || busy} onPress={() => void createEmployee()}>
+            {busy ? "جارٍ الحفظ..." : "حفظ سجل الموظف"}
+          </Button>
+        </Stack>
+      </Card>
+
+      <Card>
+        <Stack gap="sm">
+          <Row justifyContent="space-between" alignItems="center">
+            <Title>القائمة ({items.length})</Title>
+            <Button variant="secondary" disabled={loading} onPress={() => void load()}>
+              {loading ? "جارٍ التحديث..." : "تحديث"}
+            </Button>
+          </Row>
+          {items.length === 0 ? (
+            <Body color="muted">لا يوجد موظفون مسجلون لهذا المتجر بعد.</Body>
+          ) : (
+            items.map((emp) => (
+              <Card key={emp.id}>
+                <Row justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="sm">
+                  <Stack gap="xs">
+                    <Title>{emp.fullName}</Title>
+                    <Body color="muted">
+                      {emp.jobTitle}
+                      {emp.department ? ` • ${emp.department}` : ""} • بدء: {emp.startDate}
+                    </Body>
+                  </Stack>
+                  <Row gap="sm" alignItems="center">
+                    <Badge tone={emp.employmentStatus === "active" ? "success" : "neutral"}>
+                      {STATUS_LABELS[emp.employmentStatus]}
+                    </Badge>
+                    <Button variant="secondary" onPress={() => void openDetail(emp.id)}>
+                      التفاصيل
+                    </Button>
+                  </Row>
+                </Row>
+              </Card>
+            ))
+          )}
+        </Stack>
+      </Card>
+
+      {selected ? (
+        <Card>
+          <Stack gap="sm">
+            <Row justifyContent="space-between" alignItems="center">
+              <Title>بطاقة: {selected.fullName}</Title>
+              <Button variant="secondary" onPress={() => setSelected(null)}>
+                إغلاق
+              </Button>
+            </Row>
+            <Body>
+              {selected.jobTitle} • الحالة: {STATUS_LABELS[selected.employmentStatus]}
+              {selected.endDate ? ` • انتهاء: ${selected.endDate}` : ""}
+            </Body>
+            <Body color="muted">المناوبات ({selected.shifts?.length ?? 0}):</Body>
+            {(selected.shifts ?? []).map((s) => (
+              <Body key={s.id}>
+                • {DAYS[s.dayOfWeek]} {s.startTime}–{s.endTime}
+                {s.label ? ` (${s.label})` : ""}
+                {!s.active ? " [موقوفة]" : ""}
+              </Body>
+            ))}
+            {selected.employmentStatus !== "ended" ? (
+              <>
+                <Row gap="sm" flexWrap="wrap">
+                  <Field label="اليوم (0=الأحد..6=السبت)" value={shiftDay} onChangeText={setShiftDay} />
+                  <Field label="من (HH:MM)" value={shiftStart} onChangeText={setShiftStart} />
+                  <Field label="إلى (HH:MM)" value={shiftEnd} onChangeText={setShiftEnd} />
+                  <Field label="وصف" value={shiftLabel} onChangeText={setShiftLabel} />
+                </Row>
+                <Button variant="secondary" disabled={busy} onPress={() => void addShift()}>
+                  إضافة مناوبة
+                </Button>
+                <Row gap="sm" flexWrap="wrap">
+                  <Field label="تاريخ الإنهاء" value={endDate} onChangeText={setEndDate} />
+                  <Field label="السبب" value={endReason} onChangeText={setEndReason} />
+                </Row>
+                <Button variant="secondary" disabled={busy} onPress={() => void endEmployment()}>
+                  إنهاء الخدمة (حفظ التاريخ)
+                </Button>
+              </>
+            ) : null}
+          </Stack>
+        </Card>
+      ) : null}
+    </Stack>
+  );
+}

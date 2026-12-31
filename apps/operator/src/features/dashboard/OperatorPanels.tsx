@@ -57,6 +57,7 @@ const DiscoveryCategoriesPanel = lazy(() => import("../stores/DiscoveryCategorie
 const PublishedStoreDirectory = lazy(() => import("../stores/PublishedStoreDirectory").then(module => ({ default: module.PublishedStoreDirectory })));
 const StoreReviewQueue = lazy(() => import("../stores/StoreReviewQueue").then(module => ({ default: module.StoreReviewQueue })));
 const ClassifiedsModerationPanel = lazy(() => import("../classifieds/ClassifiedsModerationPanel").then(module => ({ default: module.ClassifiedsModerationPanel })));
+const CompanyEmployeesPanel = lazy(() => import("../employees/CompanyEmployeesPanel").then(module => ({ default: module.CompanyEmployeesPanel })));
 
 // A failed workspace download can occur after deployment or a connection
 // interruption. Keep navigation available and offer an explicit reload.
@@ -116,6 +117,7 @@ export const sectionDescriptions: Record<string,string> = {
   developer:"إدارة مفاتيح API المحددة ونقاط Webhook الموقّعة وسجل التسليم المحجوب.",
   "global-shopping":"إدارة طلبات الشراء من المواقع العالمية بشكل منفصل عن «وصل لي».",
   classifieds:"مراجعة إعلانات السوق المفتوح الشخصية والبلاغات دون عرض أرقام التواصل.",
+  "company-employees":"إدارة سجل موظفي شركة بثواني والمناوبات والمستندات بمعزل عن حسابات الدخول والصلاحيات.",
 };
 type Props = {
   client: ReturnType<typeof productClient>;
@@ -445,6 +447,11 @@ export function OperatorPanels({
             key: "classifieds",
             label: "السوق المفتوح",
             children: <ClassifiedsModerationPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>,
+          },
+          {
+            key: "company-employees",
+            label: "الموظفون",
+            children: <CompanyEmployeesPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>,
           },
         ].map(item=>({...item,children:
           <div style={{display:"flex",flexDirection:"column",gap:16,minWidth:0}}>

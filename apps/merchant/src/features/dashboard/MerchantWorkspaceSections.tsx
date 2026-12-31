@@ -31,6 +31,7 @@ import { OrdersPanel } from '../orders/OrdersPanel';
 import type { useMerchantOrders } from '../orders/useMerchantOrders';
 import { MarketingWorkspace } from '../promotions/MarketingWorkspace';
 import { StoreStaffPanel } from '../staff/StoreStaffPanel';
+import { StoreEmployeesPanel } from '../employees/StoreEmployeesPanel';
 import { AvailabilityRecovery } from '../stores/availability/AvailabilityRecovery';
 import type { BranchSave } from '../stores/locations/BranchesPanel';
 import { StoreSettingsPanel } from '../stores/settings/StoreSettingsPanel';
@@ -399,6 +400,14 @@ export function MerchantWorkspaceSections({
    <SectionContent active={section === 'staff'}>
     <StoreStaffPanel
      key={`staff-${selected.id}`}
+     active={section === 'staff' && !logoutPending}
+     client={client}
+     session={session}
+     storeId={selected.id}
+     disabled={busy}
+    />
+    <StoreEmployeesPanel
+     key={`employees-${selected.id}`}
      active={section === 'staff' && !logoutPending}
      client={client}
      session={session}

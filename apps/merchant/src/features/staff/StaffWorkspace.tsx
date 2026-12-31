@@ -6,6 +6,7 @@ import { StorePreparationEstimatePanel } from "../stores/preparation/StorePrepar
 import { StaffCatalogWorkspace } from "./StaffCatalogWorkspace";
 import { StaffOrdersWorkspace } from "./StaffOrdersWorkspace";
 import { MerchantReservationsPanel } from "../reservations/MerchantReservationsPanel";
+import { StoreEmployeesPanel } from "../employees/StoreEmployeesPanel";
 
 export function StaffWorkspace({
   client,
@@ -26,7 +27,7 @@ export function StaffWorkspace({
   reservationEligible?: boolean;
   shoppingEnabled?: boolean;
 }) {
-  const [section, setSection] = useState<"preparation" | "catalog" | "orders" | "reservations">(
+  const [section, setSection] = useState<"preparation" | "catalog" | "orders" | "reservations" | "employees">(
     access === "manager"
       ? !shoppingEnabled && reservationEligible
         ? "reservations"
@@ -87,6 +88,11 @@ export function StaffWorkspace({
             variant={activeSection === "reservations" ? "tonal" : "secondary"}
             onPress={() => setSection("reservations")}
           >العروض والحجوزات</Button> : null}
+          <Button
+            selected={activeSection === "employees"}
+            variant={activeSection === "employees" ? "tonal" : "secondary"}
+            onPress={() => setSection("employees")}
+          >سجل الموظفين</Button>
         </Row>
       ) : null}
       {activeSection === "preparation" && access === "manager" && shoppingEnabled ? (
@@ -116,6 +122,9 @@ export function StaffWorkspace({
       ) : null}
       {activeSection === "reservations" && access === "manager" && reservationEligible ? (
         <MerchantReservationsPanel client={client} session={session} storeId={store.id} disabled={busy}/>
+      ) : null}
+      {activeSection === "employees" && access === "manager" ? (
+        <StoreEmployeesPanel client={client} session={session} storeId={store.id} disabled={busy} />
       ) : null}
       <Button variant="secondary" disabled={busy} onPress={onRefresh}>
         تحديث صلاحيات المتاجر
