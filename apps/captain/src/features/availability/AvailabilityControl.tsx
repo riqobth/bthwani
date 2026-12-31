@@ -20,8 +20,8 @@ export function AvailabilityControl({minutes,revision,busy,commit}:{minutes:numb
    <Feather name={minutes?'radio':'pause-circle'} size={26} color={minutes?t.success:t.muted}/>
    <Stack flex={narrow?undefined:1} gap="xs">
     <Row gap="xs" alignItems="center" flexWrap="wrap">
-     <Badge tone={minutes?'success':'neutral'}>{minutes?'متاح الآن':'متوقف'}</Badge>
-     <Body emphasis="strong" color={minutes?'success':'text'}>{minutes?'متاح لاستقبال العروض':'استقبال العروض متوقف'}</Body>
+     <Badge tone={minutes?'success':'neutral'}>{minutes?'مفعّلة':'متوقفة'}</Badge>
+     <Body emphasis="strong" color={minutes?'success':'text'}>{minutes?'فترة التوفر مفعّلة':'فترة التوفر متوقفة'}</Body>
     </Row>
     <Body color="muted">{minutes?'الوقت المتبقي '+minutes+' دقيقة':'يمكنك تحديد مدة لاستقبال عروض جديدة.'}</Body>
    </Stack>

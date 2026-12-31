@@ -4,6 +4,7 @@ import {Body,Button,Stack} from '../../components/primitives';
 import {requestDevicePosition} from './device-position';
 import {freshDevicePosition,type DevicePositionSnapshot} from './device-position-types';
 import {localSimulation} from '../../development/local-simulation';
+export {requestDevicePosition} from './device-position';
 
 export function DevicePositionButton({disabled,onLocation,label='استخدام موقع الجهاز'}:{
  disabled?:boolean;onLocation:(point:StoreDiscoveryPoint,snapshot:DevicePositionSnapshot)=>void;label?:string;
