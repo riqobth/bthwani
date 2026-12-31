@@ -8,6 +8,10 @@ const { chromium, login, audit } = require("./browser-synthetic-session.cjs");
     const { page, origin, context } = await login(browser, "captain");
     await context.grantPermissions(["geolocation"], { origin });
     await context.setGeolocation({ latitude: 15.3694, longitude: 44.191 });
+    const renderWarnings = [];
+    page.on("console", event => {
+      if (event.type() === "error" && event.text().includes("Unexpected text node")) renderWarnings.push(event.text());
+    });
     let reads = 0, writes = 0;
     await context.route("**/captain/location-freshness?*", async route => {
       reads++;
@@ -40,6 +44,7 @@ const { chromium, login, audit } = require("./browser-synthetic-session.cjs");
     await page.getByText("تم تأكيد تحديث موقعك.", { exact: true }).waitFor();
     assert.equal(writes, 2);
     assert.equal(await update.count(), 0);
+    assert.deepEqual(renderWarnings, []);
     await context.close();
     console.log("PASS Captain location recovery, explicit action, failure, lost response readback and RTL/axe");
   } finally {

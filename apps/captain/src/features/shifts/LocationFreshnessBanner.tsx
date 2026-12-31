@@ -114,7 +114,7 @@ export function LocationFreshnessBanner({ client, session }: { client: ProductCl
       {stale && <Body color="muted">{localSimulation
         ? "يرسل التحديث موقعًا تجريبيًا مرة واحدة."
         : "يرسل التحديث موقعك الحالي مرة واحدة للتحقق من الإسناد."}</Body>}
-      {message && <Body>{message}</Body>}
+      {message ? <Body>{message}</Body> : null}
       {readFailed && <Body>تعذّر التحقق من حداثة موقعك.</Body>}
       {readFailed && <Button compact variant="secondary" onPress={() => void load()}>إعادة التحقق</Button>}
       {stale && <Button compact variant="secondary" disabled={busy} onPress={() => void updateLocation()}>
