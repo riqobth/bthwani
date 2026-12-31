@@ -559,6 +559,7 @@ def main():
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/external_delivery_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/identity/testdata/support_temp_access_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/identity/testdata/platform_observability_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/platform/observability/testdata/webhook_queue.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/identity/testdata/store_support_access_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/identity/testdata/store_support_request_fencing_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/identity/testdata/store_support_read_history_verify.sql").read_text(), "refund_check")

@@ -21,7 +21,9 @@ const validInterval = (v:unknown):v is SystemInterval => record(v) &&
  nullableDuration(v.p95Millis) && count(v.queries) && count(v.jobQueries) && v.jobQueries<=v.queries &&
  count(v.queryErrors) && v.queryErrors<=v.queries && nullableDuration(v.queryP95Millis) &&
  count(v.jobs) && count(v.jobErrors) && v.jobErrors<=v.jobs && nullableDuration(v.jobP95Millis) &&
- count(v.dependencies) && count(v.dependencyErrors) && v.dependencyErrors<=v.dependencies && nullableDuration(v.dependencyP95Millis);
+ count(v.dependencies) && count(v.dependencyErrors) && v.dependencyErrors<=v.dependencies && nullableDuration(v.dependencyP95Millis) &&
+ typeof v.webhookQueueAvailable==='boolean' && nullableDuration(v.webhookOldestDueSeconds) &&
+ (v.webhookQueueAvailable || v.webhookOldestDueSeconds===null);
 const validRoute = (v:unknown):v is SystemRoute => record(v) &&
  typeof v.method==='string' && v.method.length<=20 && typeof v.route==='string' && v.route.length<=300 &&
  count(v.count) && count(v.errors) && v.errors<=v.count && nullableDuration(v.p95Millis);
@@ -54,6 +56,7 @@ export function systemObservabilityOperations({api,headers,bounded}:ClientContex
     !count(p.traceDropped) || !duration(p.traceSampleRate) || (p.traceSampleRate as number)>1 ||
     !Array.isArray(p.traces) || p.traces.length>100 || !p.traces.every(validTrace) ||
     !['available','partial','unavailable'].includes(String(p.postgresState)) ||
+    !(p.webhookQueue===null || (record(p.webhookQueue) && nullableDuration(p.webhookQueue.oldestDueSeconds))) ||
     !Array.isArray(p.statements) || p.statements.length>6 ||
     !p.statements.every(x=>record(x)&&families.includes(String(x.family))&&count(x.calls)&&duration(x.millis)) ||
     !Array.isArray(p.databaseWaits) || p.databaseWaits.length>6 ||

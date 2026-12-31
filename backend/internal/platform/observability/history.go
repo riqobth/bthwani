@@ -31,12 +31,13 @@ type histogram struct {
 }
 
 type sample struct {
-	at          time.Time
-	series      map[seriesKey]histogram
-	pool        map[string]int64
-	waitSeconds *float64
-	postgres    *postgresSnapshot
-	partial     bool
+	at           time.Time
+	series       map[seriesKey]histogram
+	pool         map[string]int64
+	waitSeconds  *float64
+	postgres     *postgresSnapshot
+	webhookQueue *WebhookQueueSnapshot
+	partial      bool
 }
 
 // History retains recent samples and coarse checkpoints in process memory.
@@ -182,31 +183,32 @@ type DependencyRow struct {
 }
 
 type Report struct {
-	From            time.Time         `json:"from"`
-	To              time.Time         `json:"to"`
-	Partial         bool              `json:"partial"`
-	Stale           bool              `json:"stale"`
-	Truncated       bool              `json:"truncated"`
-	Requests        uint64            `json:"requests"`
-	Errors          uint64            `json:"errors"`
-	ClientErrors    uint64            `json:"clientErrors"`
-	P95Millis       *float64          `json:"p95Millis"`
-	Timeline        []Interval        `json:"timeline"`
-	Routes          []RouteSummary    `json:"routes"`
-	HTTP            []Row             `json:"http"`
-	Queries         []Row             `json:"queries"`
-	Jobs            []Row             `json:"jobs"`
-	Dependencies    []DependencyRow   `json:"dependencies"`
-	Pool            map[string]int64  `json:"pool"`
-	PoolWaitMillis  *float64          `json:"poolWaitMillis"`
-	PoolWaitCount   *int64            `json:"poolWaitCount"`
-	PoolCancelled   *int64            `json:"poolCancelled"`
-	Traces          []TraceSample     `json:"traces"`
-	TraceDropped    uint64            `json:"traceDropped"`
-	TraceSampleRate float64           `json:"traceSampleRate"`
-	PostgresState   string            `json:"postgresState"`
-	Statements      []StatementFamily `json:"statements"`
-	DatabaseWaits   []DatabaseWait    `json:"databaseWaits"`
+	From            time.Time             `json:"from"`
+	To              time.Time             `json:"to"`
+	Partial         bool                  `json:"partial"`
+	Stale           bool                  `json:"stale"`
+	Truncated       bool                  `json:"truncated"`
+	Requests        uint64                `json:"requests"`
+	Errors          uint64                `json:"errors"`
+	ClientErrors    uint64                `json:"clientErrors"`
+	P95Millis       *float64              `json:"p95Millis"`
+	Timeline        []Interval            `json:"timeline"`
+	Routes          []RouteSummary        `json:"routes"`
+	HTTP            []Row                 `json:"http"`
+	Queries         []Row                 `json:"queries"`
+	Jobs            []Row                 `json:"jobs"`
+	Dependencies    []DependencyRow       `json:"dependencies"`
+	Pool            map[string]int64      `json:"pool"`
+	PoolWaitMillis  *float64              `json:"poolWaitMillis"`
+	PoolWaitCount   *int64                `json:"poolWaitCount"`
+	PoolCancelled   *int64                `json:"poolCancelled"`
+	Traces          []TraceSample         `json:"traces"`
+	TraceDropped    uint64                `json:"traceDropped"`
+	TraceSampleRate float64               `json:"traceSampleRate"`
+	PostgresState   string                `json:"postgresState"`
+	Statements      []StatementFamily     `json:"statements"`
+	DatabaseWaits   []DatabaseWait        `json:"databaseWaits"`
+	WebhookQueue    *WebhookQueueSnapshot `json:"webhookQueue"`
 }
 
 // Report uses actual sample boundaries and marks incomplete intervals.
@@ -218,6 +220,7 @@ func (h *History) Report(window time.Duration, now time.Time) Report {
 		return r
 	}
 	last := h.samples[len(h.samples)-1]
+	r.WebhookQueue = last.webhookQueue
 	r.To = last.at
 	r.Stale = h.failed || now.Sub(last.at) > 3*sampleInterval
 	for key, value := range last.pool {

@@ -410,6 +410,9 @@
 .system-details[open] summary, .system-details-heading { margin-bottom: 14px; }
 .system-details > p, .system-details > h3, .system-details > .ant-alert { margin-block: 12px; }
 .system-details .ant-table-wrapper { margin-block: 8px; }
+.system-scroll-table { overflow-x: auto; }
+.system-scroll-table table { min-width: 900px; }
+.system-scroll-table:focus-visible { outline: 2px solid var(--operator-focus); outline-offset: 2px; }
 .system-pool { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
 .system-pool span { display: flex; flex-direction: column; gap: 3px; padding: 8px; border: 1px solid var(--operator-border); border-radius: 8px; font-size: 13px; }
 .system-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

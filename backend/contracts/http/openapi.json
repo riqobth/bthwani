@@ -136655,7 +136655,8 @@
           "timeline",
           "routes",
           "jobs",
-          "dependencies"
+          "dependencies",
+          "webhookQueue"
         ],
         "properties": {
           "from": {
@@ -136787,6 +136788,22 @@
             "items": {
               "$ref": "#/components/schemas/OperatorSystemDependency"
             }
+          },
+          "webhookQueue": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": false,
+            "required": [
+              "oldestDueSeconds"
+            ],
+            "properties": {
+              "oldestDueSeconds": {
+                "type": "number",
+                "format": "double",
+                "minimum": 0,
+                "nullable": true
+              }
+            }
           }
         }
       },
@@ -136910,7 +136927,9 @@
           "jobP95Millis",
           "dependencies",
           "dependencyErrors",
-          "dependencyP95Millis"
+          "dependencyP95Millis",
+          "webhookQueueAvailable",
+          "webhookOldestDueSeconds"
         ],
         "properties": {
           "from": {
@@ -136988,6 +137007,15 @@
             "minimum": 0
           },
           "dependencyP95Millis": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "nullable": true
+          },
+          "webhookQueueAvailable": {
+            "type": "boolean"
+          },
+          "webhookOldestDueSeconds": {
             "type": "number",
             "format": "double",
             "minimum": 0,

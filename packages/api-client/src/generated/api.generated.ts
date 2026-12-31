@@ -21888,6 +21888,10 @@ export interface components {
             routes: components["schemas"]["OperatorSystemRouteSummary"][];
             jobs: components["schemas"]["OperatorSystemRow"][];
             dependencies: components["schemas"]["OperatorSystemDependency"][];
+            webhookQueue: {
+                /** Format: double */
+                oldestDueSeconds: number | null;
+            } | null;
         };
         OperatorSystemTraceSample: {
             /** Format: date-time */
@@ -21951,6 +21955,9 @@ export interface components {
             dependencyErrors: number;
             /** Format: double */
             dependencyP95Millis: number | null;
+            webhookQueueAvailable: boolean;
+            /** Format: double */
+            webhookOldestDueSeconds: number | null;
         };
         OperatorSystemRouteSummary: {
             method: string;

@@ -22,6 +22,24 @@ type DatabaseWait struct {
 	Connections int64  `json:"connections"`
 }
 
+// A nil snapshot means collection failed. A nil age means no delivery was due.
+type WebhookQueueSnapshot struct {
+	OldestDueSeconds *float64 `json:"oldestDueSeconds"`
+}
+
+func readWebhookQueue(ctx context.Context, pool *pgxpool.Pool) (*WebhookQueueSnapshot, error) {
+	ctx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	defer cancel()
+	var age *float64
+	if err := pool.QueryRow(ctx, "SELECT platform.webhook_queue_diagnostics()").Scan(&age); err != nil {
+		return nil, errors.New("webhook queue diagnostics unavailable")
+	}
+	if age != nil && (*age < 0 || math.IsNaN(*age) || math.IsInf(*age, 0)) {
+		return nil, errors.New("invalid webhook queue age")
+	}
+	return &WebhookQueueSnapshot{OldestDueSeconds: age}, nil
+}
+
 type postgresSnapshot struct {
 	Reset    string            `json:"reset"`
 	Dealloc  int64             `json:"dealloc"`
@@ -76,6 +94,7 @@ func (h *History) collectPostgres(ctx context.Context, pool *pgxpool.Pool) {
 		return
 	}
 	s, err := readPostgres(ctx, pool)
+	queue, _ := readWebhookQueue(ctx, pool)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if len(h.samples) == 0 || h.failed {
@@ -85,8 +104,10 @@ func (h *History) collectPostgres(ctx context.Context, pool *pgxpool.Pool) {
 		s = nil
 	}
 	h.samples[len(h.samples)-1].postgres = s
+	h.samples[len(h.samples)-1].webhookQueue = queue
 	if n := len(h.archive); n > 0 && h.archive[n-1].at.Equal(h.samples[len(h.samples)-1].at) {
 		h.archive[n-1].postgres = s
+		h.archive[n-1].webhookQueue = queue
 	}
 }
 

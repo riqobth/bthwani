@@ -138,6 +138,7 @@ export function SystemObservabilityPanel({client,session,active,onUnauthorized,o
   const latencyPlot = plot(p=>[p.p95Millis]);
   const dbPlot = plot(p=>[rate(p.queries,p.from,p.to),rate(p.jobQueries,p.from,p.to)]);
   const jobPlot = plot(p=>[rate(p.jobs,p.from,p.to),rate(p.jobErrors,p.from,p.to)]);
+  const queuePlot = plot(p=>[p.webhookQueueAvailable ? p.webhookOldestDueSeconds : null]);
   const dependencyPlot = plot(p=>[rate(p.dependencies,p.from,p.to),rate(p.dependencyErrors,p.from,p.to)]);
   const spark = (data:PlotPoint[],index:number) => data.map(p=>p.partial ? null : p.values[index] ?? null);
   const sortedRoutes = [...(report?.routes ?? [])].filter(r=>comparison!=="errors" || r.errors>0).sort((a,b)=>{
@@ -246,10 +247,19 @@ export function SystemObservabilityPanel({client,session,active,onUnauthorized,o
           unit="المعدل في الثانية" label="مخطط زمني لاتصالات الخدمات المرتبطة" onDetails={()=>show("dependencies")}/>
       </Panel>
       </div>
+      <Panel title="انتظار تسليم Webhook" subtitle="عمر أقدم محاولة مستحقة وغير محجوزة عند وقت العينة. لا يشمل المحاولات المجدولة للمستقبل.">
+        <Typography.Text strong role="status">{report.webhookQueue === null ? "القياس غير متاح" :
+          report.webhookQueue.oldestDueSeconds === null ? "لا توجد محاولات مستحقة الآن" :
+          `أقدم انتظار حالي ${formatNumber(report.webhookQueue.oldestDueSeconds)} ثانية`}</Typography.Text>
+        <LinePlot points={queuePlot} series={[{name:"أقدم انتظار مستحق",color:colors.info}]}
+          unit="الانتظار بالثواني" label="مخطط زمني لانتظار تسليم Webhook" onDetails={()=>show("timeline")}/>
+      </Panel>
       <details className="system-details" ref={timelineRef} open={open.timeline}
         onToggle={e=>{const value=e.currentTarget.open;setOpen(p=>p.timeline===value ? p : {...p,timeline:value});}}>
         <summary>بيانات العينات الزمنية</summary>
-        <Table size="small" pagination={false} scroll={{x:680}} dataSource={points} rowKey="to"
+        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need to scroll this wide data table. */}
+        <section className="system-scroll-table" aria-label="جدول العينات الزمنية" tabIndex={0}>
+        <Table size="small" pagination={false} dataSource={points} rowKey="to"
           locale={{emptyText:"لا توجد عينات بعد"}} columns={[
             {title:"وقت العينة",render:(_,p)=>formatTime(p.to)},
             {title:"الطلبات",dataIndex:"requests"},{title:"أخطاء الخادم",dataIndex:"errors"},
@@ -258,10 +268,13 @@ export function SystemObservabilityPanel({client,session,active,onUnauthorized,o
             {title:"أخطاء الاستعلامات",dataIndex:"queryErrors"},{title:"زمن الاستعلام P95",render:(_,p)=>milliseconds(p.queryP95Millis)},
             {title:"محاولات المهام",dataIndex:"jobs"},{title:"أخطاء المهام",dataIndex:"jobErrors"},
             {title:"زمن المهام P95",render:(_,p)=>milliseconds(p.jobP95Millis)},
+            {title:"أقدم انتظار Webhook",render:(_,p)=>!p.webhookQueueAvailable ? "غير متاح" :
+              p.webhookOldestDueSeconds===null ? "لا يوجد مستحق" : `${formatNumber(p.webhookOldestDueSeconds)} ثانية`},
             {title:"اتصالات الخدمات",dataIndex:"dependencies"},{title:"أخطاء الخدمات",dataIndex:"dependencyErrors"},
             {title:"زمن الخدمات P95",render:(_,p)=>milliseconds(p.dependencyP95Millis)},
             {title:"الحالة",render:(_,p)=>p.partial ? "غير مكتملة" : "مكتملة"},
           ]}/>
+        </section>
       </details>
       <section className="system-details" ref={routesRef} tabIndex={-1}>
         <div className="system-details-heading"><h2>مسارات API</h2>

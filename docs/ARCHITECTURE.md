@@ -909,6 +909,12 @@ own qualified retention and access controls. Grafana is optional for engineering
 investigation. Qualify versions, rights, overhead and deployment needs before
 adoption.
 
+The restricted collector may also execute `platform.webhook_queue_diagnostics()`.
+It returns the age of the oldest due, unclaimed and eligible delivery, or null
+when none is due. The projection excludes endpoint and event details. Other
+periodic reconciliation jobs have no shared enqueue deadline and are not assigned
+a queue age. Provision the explicit read-only grant per environment.
+
 Start locally with bounded in-process instrumentation and a read-only
 projection. Enable external export only after explicit environment approval.
 Bound exporter queues and timeouts, drop excess telemetry with a visible loss

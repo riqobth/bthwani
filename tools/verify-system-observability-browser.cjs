@@ -1,6 +1,13 @@
 // Verify the local synthetic Operator journey and its protected read contract.
 const assert = require("node:assert/strict");
-const {chromium,login,audit} = require("./browser-synthetic-session.cjs");
+const {chromium,login} = require("./browser-synthetic-session.cjs");
+async function audit(page,element){
+ await page.addScriptTag({path:process.env.BTHWANI_AXE_PATH});
+ const violations=await element.evaluate(async el=>(await window.axe.run(el,{
+  runOnly:{type:"tag",values:["wcag2a","wcag2aa","wcag21a","wcag21aa"]}
+ })).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>({target:n.target,html:n.html.slice(0,250)}))})));
+ assert.deepEqual(violations,[]);
+}
 
 (async () => {
  const browser = await chromium.launch({channel:"chrome",args:["--no-sandbox","--no-proxy-server"]});
@@ -53,6 +60,8 @@ const {chromium,login,audit} = require("./browser-synthetic-session.cjs");
   assert.equal(typeof collected.poolWaitCount,"number");
   assert.equal(typeof collected.poolCancelled,"number");
   assert.equal(collected.postgresState,"available");
+  assert.ok(collected.webhookQueue !== null,"Restricted queue collector must be available");
+  assert.ok(collected.timeline.some(point=>point.webhookQueueAvailable));
   assert.ok(collected.statements.some(row=>row.calls>0));
   assert.ok(Array.isArray(collected.databaseWaits));
   assert.ok(collected.traces.some(trace=>trace.route==="/public/cities" && trace.queries>0),
@@ -112,6 +121,27 @@ const {chromium,login,audit} = require("./browser-synthetic-session.cjs");
   await page.unroute(reportUrl);
   await page.getByRole("button",{name:"تحديث القياسات"}).click();
   await page.getByRole("heading",{name:"حركة الطلبات والأخطاء"}).waitFor();
+  await page.unroute(reportUrl);
+  await page.route(reportUrl,route=>route.fulfill({status:200,json:{...collected,
+    webhookQueue:{oldestDueSeconds:90},timeline:collected.timeline.map(p=>({...p,webhookQueueAvailable:true,webhookOldestDueSeconds:90}))
+  }}));
+  await page.getByRole("button",{name:"تحديث القياسات"}).click();
+  await page.getByText(/أقدم انتظار حالي 90 ثانية/).waitFor();
+  const queueHeading=page.getByRole("heading",{name:"انتظار تسليم Webhook"});
+  await queueHeading.locator("../../..").getByRole("button",{name:"عرض البيانات"}).click();
+  await page.getByText("بيانات العينات الزمنية",{exact:true}).waitFor();
+  const tableRegion=page.getByRole("region",{name:"جدول العينات الزمنية"});
+  await tableRegion.focus();
+  assert.equal(await tableRegion.evaluate(el=>el===document.activeElement),true);
+  await page.unroute(reportUrl);
+  await page.route(reportUrl,route=>route.fulfill({status:200,json:{...collected,webhookQueue:null}}));
+  await page.getByRole("button",{name:"تحديث القياسات"}).click();
+  await queueHeading.locator("../../..").getByText("القياس غير متاح",{exact:true}).waitFor();
+  await page.unroute(reportUrl);
+  await page.route(reportUrl,route=>route.fulfill({status:200,json:{...collected,webhookQueue:{oldestDueSeconds:null}}}));
+  await page.getByRole("button",{name:"تحديث القياسات"}).click();
+  await queueHeading.locator("../../..").getByText("لا توجد محاولات مستحقة الآن",{exact:true}).waitFor();
+  await page.unroute(reportUrl);
   await context.close();
   console.log("PASS Operator system observability, protected API, periods, RTL and axe");
  } finally { await browser.close(); }

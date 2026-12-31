@@ -7,22 +7,24 @@ import (
 )
 
 type Interval struct {
-	From                time.Time `json:"from"`
-	To                  time.Time `json:"to"`
-	Partial             bool      `json:"partial"`
-	Requests            uint64    `json:"requests"`
-	Errors              uint64    `json:"errors"`
-	P95Millis           *float64  `json:"p95Millis"`
-	Queries             uint64    `json:"queries"`
-	JobQueries          uint64    `json:"jobQueries"`
-	QueryErrors         uint64    `json:"queryErrors"`
-	QueryP95Millis      *float64  `json:"queryP95Millis"`
-	Jobs                uint64    `json:"jobs"`
-	JobErrors           uint64    `json:"jobErrors"`
-	JobP95Millis        *float64  `json:"jobP95Millis"`
-	Dependencies        uint64    `json:"dependencies"`
-	DependencyErrors    uint64    `json:"dependencyErrors"`
-	DependencyP95Millis *float64  `json:"dependencyP95Millis"`
+	From                    time.Time `json:"from"`
+	To                      time.Time `json:"to"`
+	Partial                 bool      `json:"partial"`
+	Requests                uint64    `json:"requests"`
+	Errors                  uint64    `json:"errors"`
+	P95Millis               *float64  `json:"p95Millis"`
+	Queries                 uint64    `json:"queries"`
+	JobQueries              uint64    `json:"jobQueries"`
+	QueryErrors             uint64    `json:"queryErrors"`
+	QueryP95Millis          *float64  `json:"queryP95Millis"`
+	Jobs                    uint64    `json:"jobs"`
+	JobErrors               uint64    `json:"jobErrors"`
+	JobP95Millis            *float64  `json:"jobP95Millis"`
+	Dependencies            uint64    `json:"dependencies"`
+	DependencyErrors        uint64    `json:"dependencyErrors"`
+	DependencyP95Millis     *float64  `json:"dependencyP95Millis"`
+	WebhookQueueAvailable   bool      `json:"webhookQueueAvailable"`
+	WebhookOldestDueSeconds *float64  `json:"webhookOldestDueSeconds"`
 }
 
 type routeKey struct{ method, route string }
@@ -92,6 +94,10 @@ func percentile95(h histogram) *float64 {
 func interval(before, after sample, maxGap time.Duration) Interval {
 	point := Interval{From: before.at, To: after.at, Partial: before.partial || after.partial ||
 		after.at.Sub(before.at) > maxGap || !after.at.After(before.at)}
+	if after.webhookQueue != nil {
+		point.WebhookQueueAvailable = true
+		point.WebhookOldestDueSeconds = after.webhookQueue.OldestDueSeconds
+	}
 	var http, queries, jobs, dependencies histogram
 	for key := range before.series {
 		if _, ok := after.series[key]; !ok {

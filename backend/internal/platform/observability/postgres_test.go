@@ -9,6 +9,25 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+func TestWebhookQueueHistoryDistinguishesEmptyAndUnavailable(t *testing.T) {
+	start := time.Now().UTC()
+	age := 42.0
+	first := sample{at: start, series: map[seriesKey]histogram{}}
+	empty := sample{at: start.Add(sampleInterval), series: map[seriesKey]histogram{}, webhookQueue: &WebhookQueueSnapshot{}}
+	due := sample{at: start.Add(2 * sampleInterval), series: map[seriesKey]histogram{}, webhookQueue: &WebhookQueueSnapshot{OldestDueSeconds: &age}}
+	missing := interval(empty, sample{at: start.Add(2 * sampleInterval)}, 2*sampleInterval)
+	noWork := interval(first, empty, 2*sampleInterval)
+	withWork := interval(empty, due, 2*sampleInterval)
+	if missing.WebhookQueueAvailable || !noWork.WebhookQueueAvailable || noWork.WebhookOldestDueSeconds != nil ||
+		!withWork.WebhookQueueAvailable || withWork.WebhookOldestDueSeconds == nil || *withWork.WebhookOldestDueSeconds != age {
+		t.Fatal("queue availability and age were conflated")
+	}
+	h := History{samples: []sample{first, empty, due}}
+	if report := h.Report(time.Minute, due.at); report.WebhookQueue == nil || report.WebhookQueue.OldestDueSeconds == nil || *report.WebhookQueue.OldestDueSeconds != age {
+		t.Fatal("latest queue observation missing")
+	}
+}
+
 func TestPostgresWindowsDetectResetEvictionAndGaps(t *testing.T) {
 	first := &postgresSnapshot{Reset: "epoch", Dealloc: 2, Families: []StatementFamily{{"commerce", 10, 25}}}
 	last := &postgresSnapshot{Reset: "epoch", Dealloc: 2, Families: []StatementFamily{{"commerce", 13, 40}, {"identity", 1, 2}},
@@ -64,7 +83,13 @@ func TestRestrictedPostgresCollectorLocal(t *testing.T) {
 	if err != nil || s.Reset == "" || len(s.Families) == 0 {
 		t.Fatal("restricted collector did not return local statement aggregates")
 	}
+	if _, err := readWebhookQueue(ctx, pool); err != nil {
+		t.Fatal("restricted webhook queue collector failed")
+	}
 	if _, err = pool.Exec(ctx, "SELECT 1 FROM identity.platform_observability_grants"); err == nil {
 		t.Fatal("collector unexpectedly accessed identity grants")
+	}
+	if _, err = pool.Exec(ctx, "SELECT payload FROM developer.webhook_deliveries LIMIT 1"); err == nil {
+		t.Fatal("collector unexpectedly accessed webhook payloads")
 	}
 }

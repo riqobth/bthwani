@@ -503,6 +503,7 @@ def ensure_shared(selected_roles):
       GRANT CONNECT ON DATABASE stores TO platform_diagnostics;
       GRANT USAGE ON SCHEMA platform TO platform_diagnostics;
       GRANT EXECUTE ON FUNCTION platform.postgres_diagnostics() TO platform_diagnostics;
+      GRANT EXECUTE ON FUNCTION platform.webhook_queue_diagnostics() TO platform_diagnostics;
     """)
     identity_version = hashlib.sha256(
         (state / "identity/kratos.json").read_bytes() +
