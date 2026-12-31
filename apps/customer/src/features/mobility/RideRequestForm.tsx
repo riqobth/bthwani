@@ -153,12 +153,13 @@ export function RideRequestForm({
               <Button
                 key={`rp-${a.serviceAreaId}`}
                 compact
+                flex={1}
                 selected={pickup.areaId === a.serviceAreaId}
                 variant={pickup.areaId === a.serviceAreaId ? 'tonal' : 'secondary'}
                 disabled={locked}
                 onPress={() => { if (pickup.areaId !== a.serviceAreaId) onChangeArea('pickup', a.serviceAreaId); }}
               >
-                {`${a.cityName} — ${a.serviceAreaName}`}
+                {`${a.cityName}\n${a.serviceAreaName}`}
               </Button>
             ))}
           </Row>
@@ -195,10 +196,10 @@ export function RideRequestForm({
           />
           <Row gap="xs" flexWrap="wrap">
             {areas.map(area => (
-              <Button key={`rs-${area.serviceAreaId}`} compact selected={intermediate.areaId === area.serviceAreaId}
+              <Button key={`rs-${area.serviceAreaId}`} compact flex={1} selected={intermediate.areaId === area.serviceAreaId}
                 variant={intermediate.areaId === area.serviceAreaId ? 'tonal' : 'secondary'} disabled={locked}
                 onPress={() => { if (intermediate.areaId !== area.serviceAreaId) onChangeIntermediateArea(area.serviceAreaId); }}>
-                {`${area.cityName} — ${area.serviceAreaName}`}
+                {`${area.cityName}\n${area.serviceAreaName}`}
               </Button>
             ))}
           </Row>
@@ -229,12 +230,13 @@ export function RideRequestForm({
               <Button
                 key={`rd-${a.serviceAreaId}`}
                 compact
+                flex={1}
                 selected={dropoff.areaId === a.serviceAreaId}
                 variant={dropoff.areaId === a.serviceAreaId ? 'tonal' : 'secondary'}
                 disabled={locked}
                 onPress={() => { if (dropoff.areaId !== a.serviceAreaId) onChangeArea('dropoff', a.serviceAreaId); }}
               >
-                {`${a.cityName} — ${a.serviceAreaName}`}
+                {`${a.cityName}\n${a.serviceAreaName}`}
               </Button>
             ))}
           </Row>

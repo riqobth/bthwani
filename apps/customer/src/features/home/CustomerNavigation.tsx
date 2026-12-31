@@ -57,6 +57,7 @@ export function CustomerNavigation({page,cartCount,notificationCount=0,operation
  </Stack>;
  const searchLabel=currentService==='market'?'البحث في السوق المفتوح':currentService==='reservations'?'البحث في العروض والحجوزات':'البحث في المتاجر والمنتجات';
  const searchPlaceholder=currentService==='market'?'ابحث في السوق المفتوح':currentService==='reservations'?'ابحث عن عرض قابل للحجز':'ابحث عن متجر أو منتج';
+ const showServiceSearch=currentService!=='rides';
  const searchParams=currentService==='market'?{market:'1',search:'1'}:currentService==='reservations'?{reservations:'1',search:'1'}:{browse:'1',search:'1'};
  function openSearch(){
   if(currentService==='market'||currentService==='reservations'){
@@ -103,23 +104,23 @@ export function CustomerNavigation({page,cartCount,notificationCount=0,operation
    <BrandSignature appRole="customer" compact/>
    <Stack flexDirection="row" alignItems="center" gap="xs">{utilities}{cartButton}</Stack>
   </Stack>
-  <Stack flexDirection="row" alignItems="center" gap="sm">
-   <Pressable accessibilityRole="button" accessibilityLabel={searchLabel}
+  {showServiceSearch||(!accountLocation&&locationButton)?<Stack flexDirection="row" alignItems="center" gap="sm">
+   {showServiceSearch?<Pressable accessibilityRole="button" accessibilityLabel={searchLabel}
     onPress={openSearch}
     style={({pressed})=>({flex:1,minWidth:0,minHeight:44,borderRadius:radii.pill,
      borderWidth:1,borderColor:t.controlBorder,backgroundColor:pressed?t.tint:t.surface,
      flexDirection:'row',alignItems:'center',gap:spacing.sm,paddingHorizontal:spacing.md})}>
     <Feather name="search" size={18} color={t.accent}/>
     <Text numberOfLines={1} style={[typeStyle('caption'),{color:t.muted,flexShrink:1}]}>{searchPlaceholder}</Text>
-   </Pressable>
+   </Pressable>:null}
    {!accountLocation?locationButton:null}
-  </Stack>
+  </Stack>:null}
  </View>{accountLocation?locationButton:null}<PwaInstall/></Stack>;
  return <Stack gap="sm"><BrandSurface>
   <Stack flexDirection="row" flexWrap="wrap" alignItems="center" gap="sm">
    <BrandSignature appRole="customer" inverse/>
    <View style={{flex:1}}/>
-   {searchButton}
+   {showServiceSearch?searchButton:null}
    {utilities}
    {!accountLocation?locationButton:null}
    <PwaInstall/>

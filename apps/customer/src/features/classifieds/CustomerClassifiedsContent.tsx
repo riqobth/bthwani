@@ -6,6 +6,8 @@ import {
   type ClassifiedPublicListing,
   type ClassifiedReportRequest,
   formatMoney,
+  parseMoneyInput,
+  type ClassifiedListingFilters,
   type ProductClient,
   type PublicCity,
   ServiceError,
@@ -29,6 +31,7 @@ import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Linking, Pressable } from "react-native";
 import { classifiedContactTarget } from "./classified-contact-target";
+import { parseClassifiedPriceFilters } from "./classified-price-filter";
 
 const stateLabels: Record<string, string> = {
   draft: "مسودة",
@@ -127,6 +130,10 @@ export function CustomerClassifiedsContent({
   >();
   const [selectedCity, setSelectedCity] = useState<number | undefined>();
   const [query, setQuery] = useState("");
+  const [priceMinimum, setPriceMinimum] = useState("");
+  const [priceMaximum, setPriceMaximum] = useState("");
+  const [priceCurrency, setPriceCurrency] = useState("YER");
+  const [priceFilters, setPriceFilters] = useState<ClassifiedListingFilters>({});
   const [listings, setListings] = useState<ClassifiedPublicListing[]>([]);
   const [nextAfter, setNextAfter] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -149,6 +156,8 @@ export function CustomerClassifiedsContent({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const hasActivePriceFilter =
+    priceFilters.minPrice !== undefined || priceFilters.maxPrice !== undefined;
 
   const loadMeta = useCallback(async () => {
     try {
@@ -172,6 +181,9 @@ export function CustomerClassifiedsContent({
           categoryId: selectedCategory,
           cityId: selectedCity,
           q: query.trim() || undefined,
+          minPrice: priceFilters.minPrice,
+          maxPrice: priceFilters.maxPrice,
+          currency: priceFilters.currency,
           after,
         });
         setListings((prev) => (append ? [...prev, ...page.items] : page.items));
@@ -182,7 +194,7 @@ export function CustomerClassifiedsContent({
         setLoading(false);
       }
     },
-    [client, selectedCategory, selectedCity, query],
+    [client, selectedCategory, selectedCity, query, priceFilters],
   );
 
   const loadMine = useCallback(
@@ -525,6 +537,91 @@ export function CustomerClassifiedsContent({
               onChangeText={setQuery}
               placeholder="مثال: هاتف، سيارة، أثاث"
             />
+            <Card>
+              <Stack gap="sm">
+                <ItemTitle>تحديد نطاق السعر</ItemTitle>
+                <Body color="muted">
+                  أدخل حدًا واحدًا أو حدين. تتم المقارنة داخل العملة المحددة.
+                </Body>
+                <Row gap="sm" flexWrap="wrap">
+                  <Field
+                    label="من"
+                    accessibilityLabel="أقل سعر"
+                    keyboardType="decimal-pad"
+                    value={priceMinimum}
+                    onChangeText={setPriceMinimum}
+                    placeholder="بلا حد أدنى"
+                    maxLength={32}
+                  />
+                  <Field
+                    label="إلى"
+                    accessibilityLabel="أعلى سعر"
+                    keyboardType="decimal-pad"
+                    value={priceMaximum}
+                    onChangeText={setPriceMaximum}
+                    placeholder="بلا حد أعلى"
+                    maxLength={32}
+                  />
+                  <Field
+                    label="العملة"
+                    accessibilityLabel="رمز العملة"
+                    value={priceCurrency}
+                    onChangeText={setPriceCurrency}
+                    autoCapitalize="characters"
+                    maxLength={3}
+                    placeholder="YER"
+                    hint="استخدم رمز العملة الظاهر في الإعلان مثل YER"
+                  />
+                </Row>
+                <Row gap="sm" flexWrap="wrap">
+                  <Button
+                    variant="primary"
+                    onPress={() => {
+                      const result = parseClassifiedPriceFilters(
+                        {
+                          minimum: priceMinimum,
+                          maximum: priceMaximum,
+                          currency: priceCurrency,
+                        },
+                        parseMoneyInput,
+                      );
+                      if (result.error) {
+                        setError(result.error);
+                        return;
+                      }
+                      setError(null);
+                      setPriceCurrency(priceCurrency.trim().toUpperCase() || "YER");
+                      setPriceFilters(result.filters ?? {});
+                    }}
+                  >
+                    تطبيق السعر
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={!hasActivePriceFilter && !priceMinimum && !priceMaximum}
+                    onPress={() => {
+                      setPriceMinimum("");
+                      setPriceMaximum("");
+                      setPriceCurrency("YER");
+                      setPriceFilters({});
+                      setError(null);
+                    }}
+                  >
+                    مسح السعر
+                  </Button>
+                </Row>
+                {hasActivePriceFilter ? (
+                  <Body role="status" color="muted">
+                    النطاق المطبق: {priceFilters.minPrice !== undefined
+                      ? `من ${formatMoney(priceFilters.minPrice, priceFilters.currency ?? "YER")}`
+                      : "دون حد أدنى"}{" "}
+                    {priceFilters.maxPrice !== undefined
+                      ? `إلى ${formatMoney(priceFilters.maxPrice, priceFilters.currency ?? "YER")}`
+                      : "دون حد أعلى"}
+                  </Body>
+                ) : null}
+              </Stack>
+            </Card>
             {categories.length ? (
               <Stack gap="xs">
                 <Row gap="xs" flexWrap="wrap">

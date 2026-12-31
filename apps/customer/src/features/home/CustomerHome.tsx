@@ -271,7 +271,7 @@ export default function Customer() {
         market!==undefined?<CustomerClassifiedsContent key={reader.scope??'guest'} client={reader.client} session={reader.scope?reader.session:undefined}/>:reservations!==undefined?null:showSubscriptions?<CustomerDeliverySubscriptions key={reader.scope??"guest"} client={reader.client} session={reader.scope?reader.session:undefined} scope={reader.scope}/>:parcels!==undefined||rides!==undefined?(
           <Stack gap="lg">
             <SectionTitle>{parcels!==undefined?'وصل لي':'نقل الركاب'}</SectionTitle>
-            <Button variant="ghost" onPress={()=>router.replace(from==='more'?{pathname:'/',params:{account:'1'}}:'/')}>{from==='more'?'العودة إلى إدارة الحساب':'العودة إلى المتاجر'}</Button>
+            <Button variant="ghost" onPress={()=>from==='more'?router.replace({pathname:'/',params:{account:'1'}}):selectCustomerService('shopping')}>{from==='more'?'العودة إلى إدارة الحساب':'العودة إلى المتاجر'}</Button>
             {reader.scope?(parcels!==undefined?
               <ParcelsContent key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope}/>:
               <RidesContent key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope}/>):null}
