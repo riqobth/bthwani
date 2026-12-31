@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, View } from 'react-native';
+import Feather from '@expo/vector-icons/Feather';
 import { spacing } from '@bthwani/design-system';
 import type { PublicDiscoveryReel, productClient } from '@bthwani/api-client';
 import { Badge, Body, Card, Row, SectionTitle, Stack } from '@bthwani/ui/components';
@@ -70,9 +71,13 @@ export function DiscoveryReelsRail({ api, onOpenStore }: DiscoveryReelsRailProps
                       resizeMode="cover"
                     />
                   ) : (
-                    <Body color="onBrand" emphasis="strong">
-                      فيديو
-                    </Body>
+                    <View style={{alignItems:'center',gap:spacing.xs}}>
+                      <View style={{width:40,height:40,borderRadius:20,borderWidth:1,borderColor:theme.onBrandMuted,
+                        alignItems:'center',justifyContent:'center',backgroundColor:theme.brandActive}}>
+                        <Feather name="play" size={20} color={theme.onBrand} accessible={false}/>
+                      </View>
+                      <Body size="caption" color="onBrand" emphasis="strong">مشاهدة الفيديو</Body>
+                    </View>
                   )}
                 </View>
                 <Body emphasis="strong">{reel.title}</Body>

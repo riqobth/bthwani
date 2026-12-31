@@ -4,7 +4,7 @@ import { DevicePrivacyGate, DevicePrivacyProvider } from '@bthwani/ui/device-pri
 import { useDesignAppearance } from '@bthwani/ui/theme';
 import { productClient as merchantClient, ServiceError, type ActiveServiceArea, type CatalogItem, type Session, type Store } from '@bthwani/api-client';
 import { layout } from '@bthwani/design-system';
-import { Banner, Body, Button, Field, Loading, SectionTitle, Stack, Title } from '@bthwani/ui/components';
+import { Banner, Body, Button, Field, Loading, Row, SectionTitle, Stack, Title } from '@bthwani/ui/components';
 import { nativeDevelopmentSession } from '@bthwani/ui/dev-session';
 import { EnrollmentPanel, performEnrollment, readAccount, type AccountState, type EnrollmentAction } from '@bthwani/ui/enrollment';
 import { PushDeviceRegistration, unlinkPushDevice } from '@bthwani/ui/push-devices';
@@ -529,14 +529,16 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
        <Stack gap="lg">
         {!logoutPending ? (<>
          {enrollment}
-         {account?.merchantState==='active'&&client&&session?<StoreTransferInbox key={'transfer:'+account.personId} client={client} session={session} disabled={busy}/>:null}
-         {account&&client&&session?<StoreInvitationInbox key={'invitation:'+account.personId} client={client} session={session} disabled={busy} onChanged={()=>void refresh()}/>:null}
         </>) : null}
         {!logoutPending && account ? <Stack gap="lg">
          <Stack flexDirection={wide ? 'row' : 'column'} minHeight={wide ? Math.max(480, height - 40) : undefined} gap="lg">
           {wide&&(!selected||access.get(selected.id)==='owner') ? (selected ? <WorkspaceNavigation key={account.personId} personId={account.personId} section={section} onChange={next => {setWalletScope(undefined); setSection(next);}} wide disabled={busy} pendingOrderCount={pendingOrderCount} pendingReservationCount={pendingReservationCount} reservationEligible={reservationEligible} shoppingEnabled={shoppingEnabled} /> : <StoreChooserNavigation />) : null}
           <Stack {...(wide ? {flex: 1} : {})} gap="lg">
            {header}
+           {!logoutPending && client && session ? <Row gap="sm" flexWrap="wrap">
+            {account.merchantState==='active'?<StoreTransferInbox key={'transfer:'+account.personId} client={client} session={session} disabled={busy}/>:null}
+            <StoreInvitationInbox key={'invitation:'+account.personId} client={client} session={session} disabled={busy} onChanged={()=>void refresh()}/>
+           </Row>:null}
            {account.merchantState === 'active' && (!selected?[...access.values()].includes('owner'):access.get(selected.id)==='owner') && client && session && walletScope?.client === client && walletScope.session === session ? <Stack gap="md">
             <Button variant="ghost" onPress={() => setWalletScope(undefined)}>{walletScope.view === 'wallet' ? 'إغلاق تغيير المحفظة' : 'إغلاق السحب'}</Button>
             {walletScope.view === 'wallet' ? <WalletChangePanel key={walletScope.scope} scope={walletScope.scope} walletOwner="merchant" client={client} session={session} /> : <MerchantPayoutPanel key={walletScope.scope} scope={walletScope.scope} client={client} session={session} />}

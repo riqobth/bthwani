@@ -30,6 +30,24 @@ const {chromium}=require(process.env.BTHWANI_PLAYWRIGHT_MODULE||path.join(proces
  const violations=await page.evaluate(async()=> (await window.axe.run(document.querySelector('[aria-label="إلغاء تثبيت الطلبات"]').parentElement.parentElement,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>v.id));
  assert.deepEqual(violations,[]);
  await unpin.click();await pin.waitFor();
- console.log('PASS RTL, keyboard pin, collapse, reload, expand, unpin and axe');
+ await page.getByRole('button',{name:'المنتجات والمخزون',exact:true}).click();
+ const bundle=page.getByRole('button',{name:'معاينة توفر الحزمة',exact:true});
+ const batches=page.getByRole('button',{name:'أوامر الشراء متعددة الأصناف',exact:true});
+ await bundle.waitFor({timeout:60000});
+ const a=await bundle.boundingBox(),b=await batches.boundingBox();
+ assert.ok(a&&b&&a.width<450&&b.width<450&&Math.abs(a.y-b.y)<5,'Catalog tools should form a compact row');
+ await bundle.click();assert.equal(await bundle.getAttribute('aria-expanded'),'true');await bundle.click();
+ await batches.click();assert.equal(await batches.getAttribute('aria-expanded'),'true');await batches.click();
+ await page.getByRole('button',{name:'دعوات المتاجر',exact:true}).click();
+ await page.getByText('مراجعة دعوة متجر',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'دعوات المتاجر',exact:true}).click();
+ await page.getByRole('button',{name:'مقترحات نقل الملكية',exact:true}).click();
+ await page.getByText('مراجعة نقل ملكية المتجر',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'إغلاق نقل الملكية',exact:true}).click();
+ await page.setViewportSize({width:390,height:844});
+ await page.goto(origin+'/?section=catalog');await bundle.waitFor({timeout:60000});
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Narrow catalog should not overflow');
+ await bundle.click();assert.equal(await bundle.getAttribute('aria-expanded'),'true');
+ console.log('PASS RTL, keyboard navigation, compact catalog tools, inbox, narrow layout and axe');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e.message);process.exitCode=1});

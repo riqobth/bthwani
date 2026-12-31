@@ -24,8 +24,10 @@ export function StoreTransferInbox({client,session,disabled}:{client:ReturnType<
   catch{if(n===generation.current)setError('تعذر تأكيد النتيجة. حدّث الحالة قبل إعادة المحاولة.')}
   finally{if(n===generation.current)setBusy(false)}
  }
- return <Stack gap="sm">
-  <Button variant="ghost" disabled={disabled||busy} onPress={()=>{setOpen(!open);if(!open)void load()}}>{open?'إغلاق نقل الملكية':'مقترحات نقل الملكية'}</Button>
+ return <Stack gap="sm" width={open?'100%':undefined}>
+  <Stack alignSelf="flex-start">
+   <Button variant="ghost" expanded={open} disabled={disabled||busy} onPress={()=>{setOpen(!open);if(!open)void load()}}>{open?'إغلاق نقل الملكية':'مقترحات نقل الملكية'}</Button>
+  </Stack>
   {open?<Stack gap="sm"><SectionTitle>مراجعة نقل ملكية المتجر</SectionTitle>
    {error?<Banner tone="warning">{error}</Banner>:null}
    {proposal?<><Body>{proposal.storeName+' · متجر #'+proposal.storeId+' · من #'+proposal.fromMerchantId+' إلى #'+proposal.toMerchantId}</Body>

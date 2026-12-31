@@ -101,7 +101,8 @@ export function StoreInvitationInbox({
     });
   }
   return (
-    <Stack gap="sm" testID="merchant-invitation-inbox">
+    <Stack gap="sm" width={open || pending ? "100%" : undefined} testID="merchant-invitation-inbox">
+      <Stack alignSelf="flex-start">
       <Button
         variant="secondary"
         expanded={open || !!pending}
@@ -115,6 +116,7 @@ export function StoreInvitationInbox({
       >
         دعوات المتاجر
       </Button>
+      </Stack>
       {open || !!pending ? (
         <Card padding="md" gap="sm">
           <SectionTitle>مراجعة دعوة متجر</SectionTitle>

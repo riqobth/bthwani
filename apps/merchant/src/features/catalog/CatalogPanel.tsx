@@ -154,21 +154,23 @@ export function CatalogPanel({ items, gtinAccess, busy, creationBlocked, detail,
      <Button key={value} compact selected={order===value} disabled={listLocked} variant={order===value?'tonal':'ghost'}
       onPress={()=>{setOrder(value);setPage(0);setActionsId(null);onCloseStock();setOrderOpen(false)}}>{label}</Button>)}
    </Row>:null}
-   <Button variant={stockReview?'tonal':'secondary'} selected={stockReview!==null} disabled={listLocked}
-    onPress={()=>{setStockReview(v=>v?null:'all');setPage(0);setActionsId(null);onCloseStock()}}>
-    {stockReview?'عرض جميع المنتجات':`مراجعة إشارات المخزون (${needsStock.length})`}
-   </Button>
+   <Row gap="sm" flexWrap="wrap">
+    <Button variant={stockReview?'tonal':'secondary'} selected={stockReview!==null} disabled={listLocked}
+     onPress={()=>{setStockReview(v=>v?null:'all');setPage(0);setActionsId(null);onCloseStock()}}>
+     {stockReview?'عرض جميع المنتجات':`مراجعة إشارات المخزون (${needsStock.length})`}
+    </Button>
+    <Button variant={bundleOpen?'tonal':'secondary'} expanded={bundleOpen} onPress={()=>setBundleOpen(v=>!v)}>معاينة توفر الحزمة</Button>
+    <Button variant={batchesOpen?'tonal':'secondary'} expanded={batchesOpen} onPress={()=>setBatchesOpen(v=>!v)}>أوامر الشراء متعددة الأصناف</Button>
+    <Button variant={lotSearchOpen?'tonal':'secondary'} expanded={lotSearchOpen} onPress={()=>setLotSearchOpen(v=>!v)}>البحث في استلامات الدفعات</Button>
+    <Button variant={lookupOpen?'tonal':'secondary'} expanded={lookupOpen} onPress={()=>setLookupOpen(v=>!v)}>البحث بباركود المنتج</Button>
+   </Row>
    {stockReview?<Body role="status" color="muted">
     {{all:'كل إشارات المخزون',empty:'الأصناف النافدة',low:'الأصناف منخفضة المخزون'}[stockReview]}
    </Body>:null}
-   <Button variant="secondary" expanded={bundleOpen} onPress={()=>setBundleOpen(v=>!v)}>معاينة توفر الحزمة</Button>
    {bundleOpen&&gtinAccess.active?<BundleAvailabilityPreview key={`${gtinAccess.storeId}:${gtinAccess.client.context(gtinAccess.session)}`} items={items} access={gtinAccess} onChanged={onCatalogueChanged}/>:null}
-   <Button variant="secondary" expanded={batchesOpen} onPress={()=>setBatchesOpen(v=>!v)}>أوامر الشراء متعددة الأصناف</Button>
    {batchesOpen&&gtinAccess.active?<PurchaseBatchesPanel items={items} actions={purchaseBatches} busy={busy} onStock={revealStock}/>:null}
-   <Button variant="secondary" expanded={lotSearchOpen} onPress={()=>setLotSearchOpen(v=>!v)}>البحث في استلامات الدفعات</Button>
    {lotSearchOpen&&gtinAccess.active?<PurchaseLotSearch key={`${gtinAccess.storeId}:${gtinAccess.client.context(gtinAccess.session)}`} items={items}
     search={purchases.searchLots} onStock={revealStock} disabled={busy||listLocked}/>:null}
-   <Button variant="secondary" expanded={lookupOpen} onPress={()=>setLookupOpen(v=>!v)}>البحث بباركود المنتج</Button>
    {lookupOpen?<GTINLookup access={gtinAccess} items={items} onStock={revealStock} canOpenStock={!listLocked}/>:null}
    {creationBlocked?<Banner tone="warning">توجد محاولة إنشاء غير مؤكدة في سياق آخر، أو لم يتم تأكيد سياق الحساب. حدّث المتاجر وارجع إلى المتجر المعني قبل إنشاء عرض جديد.</Banner>:null}
    {items.length === 0 ? (
