@@ -67,6 +67,7 @@ def main():
               AND shopping.site_operator((SELECT provider_subject FROM identity.identity_links WHERE person_id=5))
               FROM unnest(ARRAY['sourcing_manage','hub_receive','group_assign']) AS capabilities(capability);""") != "t":
                 raise AssertionError("Synthetic Operator assisted-shopping permissions missing")
+            sql((ROOT / "backend/internal/modules/shopping/testdata/quote_acceptance_verify.sql").read_text())
             sql((ROOT / "infra/dev/demo/loyalty-programs.sql").read_text())
             support_demo = (ROOT / "infra/dev/demo/store-support-access.sql").read_text()
             support_check = """DO $$ DECLARE owner_id uuid; op_id uuid; c bigint; g jsonb; BEGIN
