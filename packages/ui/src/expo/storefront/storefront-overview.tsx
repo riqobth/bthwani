@@ -8,6 +8,7 @@ import { Image } from "expo-image";
 import { type ReactNode, useState } from "react";
 import { Modal, Pressable, useWindowDimensions, View } from "react-native";
 import { Badge, Body, Button, Row, Stack } from "../components/primitives";
+import { localSimulation } from "../development/local-simulation";
 import { useDesignTheme } from "../theme/provider";
 import { StoreFulfillment } from "./storefront-fulfillment";
 import { StoreMapAction } from "./storefront-map-action";
@@ -109,7 +110,7 @@ export function StoreOverview({
       ? mediaImageUri(store.id, "cover", media.cover.digest)
       : undefined;
   return (
-    <Stack radius="panel" gap="sm">
+    <Stack radius="panel" gap={shopping ? "xs" : "sm"}>
       {!shopping && cover && failedCover !== cover ? (
         <Pressable
           accessibilityRole="button"
@@ -175,7 +176,10 @@ export function StoreOverview({
           </Button>
         </View>
       ) : null}
-      <Stack gap="sm" {...(shopping ? { padding: "md" as const } : {})}>
+      <Stack
+        gap={shopping ? "xs" : "sm"}
+        {...(shopping ? { padding: "sm" as const } : {})}
+      >
         {shopping ? (
           <Row
             alignItems="center"
@@ -210,7 +214,12 @@ export function StoreOverview({
             </Button>
           </Stack>
         ) : null}
-        <Stack background="surface" radius="card" padding="sm" gap="xs">
+        <Stack
+          background="surface"
+          radius="card"
+          padding={shopping ? "xs" : "sm"}
+          gap="xs"
+        >
           <StoreFulfillment
             store={store}
             method={handoverMethod}
@@ -218,7 +227,13 @@ export function StoreOverview({
             disabled={handoverDisabled}
             compact
             mapAction={
-              <StoreMapAction store={store} preview={!mapNavigation} compact />
+              !localSimulation ? (
+                <StoreMapAction
+                  store={store}
+                  preview={!mapNavigation}
+                  compact
+                />
+              ) : undefined
             }
           />
           {distanceText ? (

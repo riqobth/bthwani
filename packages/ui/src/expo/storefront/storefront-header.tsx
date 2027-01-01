@@ -51,7 +51,7 @@ export function StorefrontIdentity({
         : theme.onBrand;
   return (
     <Row flex={1} alignItems="center" gap="xs">
-      {logoUri && failedLogo !== logoUri ? (
+      {!shopping && logoUri && failedLogo !== logoUri ? (
         <Image
           source={{ uri: logoUri }}
           accessibilityLabel={logoAlt || name}
@@ -63,7 +63,7 @@ export function StorefrontIdentity({
             borderRadius: radii.medium,
           }}
         />
-      ) : shopping || (appearance && !featured && width >= 600) ? (
+      ) : !shopping && appearance && !featured && width >= 600 ? (
         <View
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
@@ -89,18 +89,26 @@ export function StorefrontIdentity({
           {...(pageTitle ? { role: "heading" as const, "aria-level": 1 } : {})}
           numberOfLines={1}
           ellipsizeMode="tail"
-          style={[typography("section"), { color: foreground }]}
+          style={[
+            typography(shopping ? "item" : "section"),
+            { color: foreground },
+          ]}
         >
           {name}
         </Text>
-        <Text
-          numberOfLines={1}
-          ellipsizeMode="tail"
-          accessibilityLabel={subtitle}
-          style={[typography("caption"), { color: foreground, opacity: 0.88 }]}
-        >
-          {subtitle}
-        </Text>
+        {!shopping ? (
+          <Text
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            accessibilityLabel={subtitle}
+            style={[
+              typography("caption"),
+              { color: foreground, opacity: 0.88 },
+            ]}
+          >
+            {subtitle}
+          </Text>
+        ) : null}
       </Stack>
     </Row>
   );

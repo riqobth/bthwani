@@ -928,7 +928,7 @@ function StoreExperienceContent({
     setRequestedPage(0);
   }
   return (
-    <Stack gap="lg">
+    <Stack gap="md">
       <StorefrontSurface shopping appearance={storeAppearance}>
         <StorefrontHeader
           shopping

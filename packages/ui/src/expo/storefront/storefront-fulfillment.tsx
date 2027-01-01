@@ -25,7 +25,7 @@ export function StoreFulfillment({store,method,onMethodChange,disabled=false,com
   </Row>
   {canDeliver||options.pickup?<Row gap="sm" alignItems="center" justifyContent="space-between" flexWrap="nowrap">
    <Stack flex={1} gap="none">
-    <Body size="caption" color="muted">{selected==='pickup'?'عنوان الاستلام':'عنوان المتجر'} · {store.address}</Body>
+    <Body size="caption" color="muted">{[store.address,store.city].filter(Boolean).join('، ')}</Body>
    </Stack>{mapAction}
   </Row>:<Row alignItems="center" gap="sm" flexWrap="wrap"><Body color="muted">{options.deliveryReason==='disabled'
    ?'التوصيل والاستلام غير متاحين حاليًا':'لا توجد منطقة توصيل نشطة أو استلام متاح حاليًا'}</Body>{mapAction}</Row>}
