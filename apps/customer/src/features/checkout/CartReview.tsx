@@ -159,10 +159,12 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  const baseFeeReview=useDeliveryBaseFee(api,effectiveAreaId,effectiveMethod==='delivery',attempt);
  const baseFeeResult=baseFeeReview.result;
  const baseFee=baseFeeResult&&'fee' in baseFeeResult?baseFeeResult.fee:undefined;
- const baseFeeBlocked=effectiveMethod==='delivery'&&(!baseFee||((baseFee.baseFeeMinor??0)>0));
+ const baseFeeCurrencyMismatch=!!baseFee?.currency&&!!review.currency&&baseFee.currency!==review.currency;
+ const baseFeeBlocked=effectiveMethod==='delivery'&&(!baseFee||baseFeeCurrencyMismatch||((baseFee.baseFeeMinor??0)>0));
  const deliveryFeeLabel=effectiveAreaId===undefined?'اختر منطقة التوصيل':
   !baseFeeResult?'جارٍ التحقق…':'failed' in baseFeeResult?'تعذّر التحقق':
   !baseFee||baseFee.baseFeeMinor===null||!baseFee.currency?'لم تُحدد أجرة للمنطقة':
+  baseFeeCurrencyMismatch?'عملة الأجرة لا تطابق عملة الطلب':
   baseFee.baseFeeMinor>0?`أجرة المنطقة الأساسية · ${formatMoney(baseFee.baseFeeMinor,baseFee.currency)}`:
   formatMoney(0,baseFee.currency);
  const thresholdResult=thresholdReview.result;
@@ -432,7 +434,10 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
        <Body role="alert" color="warning">تعذّر التحقق من أجرة المنطقة. أعد المحاولة أو اختر الاستلام.</Body>
        <Button compact variant="secondary" onPress={baseFeeReview.retry}>إعادة التحقق من الأجرة</Button>
       </Stack>:baseFee&&baseFee.baseFeeMinor!==null&&baseFee.currency?
-       baseFee.baseFeeMinor>0?<Stack gap="xs">
+       baseFeeCurrencyMismatch?<Stack gap="xs">
+        <Body role="alert" color="warning">عملة أجرة المنطقة تختلف عن عملة الطلب. أعد التحقق أو اختر الاستلام.</Body>
+        <Button compact variant="secondary" onPress={baseFeeReview.retry}>إعادة التحقق من الأجرة</Button>
+       </Stack>:baseFee.baseFeeMinor>0?<Stack gap="xs">
         <Body role="alert" color="warning">الأجرة الأساسية غير معتمدة للتحصيل بعد. اختر الاستلام أو أعد التحقق من جهة تحمّل الأجرة.</Body>
         <Button compact variant="secondary" onPress={baseFeeReview.retry}>إعادة التحقق من الأجرة</Button>
        </Stack>:null:null}

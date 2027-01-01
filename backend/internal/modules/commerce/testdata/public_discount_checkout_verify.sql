@@ -59,7 +59,7 @@ INSERT INTO promotions.campaigns(id,store_id,coupon_id,title,starts_at,ends_at,b
 SET session_replication_role=origin;
 DO $test$
 DECLARE customer uuid:='00000000-0000-4000-8000-000000926001';
- req uuid; q jsonb; body jsonb; result bigint; accepted bigint; rejected boolean;
+ req uuid; q jsonb; body jsonb; result bigint; accepted bigint; rejected boolean; stock_before bigint; enabled_campaigns bigint[];
 BEGIN
  q:=promotions.public_discount_quote(926002,200,'USD');
  IF q#>>'{discount,campaignId}' IS DISTINCT FROM '926011' OR q->>'finalSubtotalMinor' IS DISTINCT FROM '140' THEN
@@ -142,6 +142,27 @@ BEGIN
  IF NOT rejected OR EXISTS(SELECT FROM commerce.orders WHERE request_id=req) THEN
   RAISE EXCEPTION 'Tampered discount was accepted'; END IF;
  PERFORM commerce.close_checkout_attempt(customer,req);
+ -- A zero fee in another currency must never be recorded against the order.
+ SELECT array_agg(id) INTO enabled_campaigns FROM promotions.campaigns WHERE store_id=926002 AND enabled;
+ UPDATE promotions.campaigns SET enabled=false WHERE store_id=926002;
+ INSERT INTO geography.service_area_geofences(service_area_id,geometry_kind,center_lat,center_lng,radius_meters,
+  base_fee_minor,currency,updated_by) VALUES(926002,'circle',15,44,1000,0,'EUR',926002);
+ req:='00000000-0000-4000-8000-000000926069';
+ body:=jsonb_build_object('requestId',req,'storeId',926002,'automaticDiscountReview',jsonb_build_object('discountMinor',0));
+ IF commerce.save_checkout_attempt(customer,req,body)<>1 THEN RAISE EXCEPTION 'Currency review setup failed'; END IF;
+ SELECT available_qty INTO stock_before FROM inventory.stock WHERE id='00000000-0000-4000-8000-000000926006';
+ result:=commerce.create_order_with_tender(customer,926002,req,ARRAY[926002::bigint],ARRAY[1],
+  'delivery',926002,'Address','Recipient','store',NULL,NULL,NULL,'wallet',false);
+ IF result<>-6 OR EXISTS(SELECT FROM commerce.orders WHERE request_id=req)
+  OR (SELECT available_qty FROM inventory.stock WHERE id='00000000-0000-4000-8000-000000926006')<>stock_before
+ THEN RAISE EXCEPTION 'Mismatched fee currency did not roll back: %',result; END IF;
+ UPDATE geography.service_area_geofences SET currency='USD' WHERE service_area_id=926002;
+ result:=commerce.create_order_with_tender(customer,926002,req,ARRAY[926002::bigint],ARRAY[1],
+  'delivery',926002,'Address','Recipient','store',NULL,NULL,NULL,'wallet',false);
+ IF result<=0 OR NOT EXISTS(SELECT FROM commerce.order_delivery_base_fees WHERE order_id=result AND currency='USD')
+ THEN RAISE EXCEPTION 'Matching fee currency failed: %',result; END IF;
+ PERFORM commerce.close_checkout_attempt(customer,req);
+ UPDATE promotions.campaigns SET enabled=id=ANY(enabled_campaigns) WHERE store_id=926002;
  -- The delivery minimum uses the discounted goods subtotal.
  q:=merchants.publish_delivery_threshold_policy('00000000-0000-4000-8000-000000926003',
   '00000000-0000-4000-8000-000000926066',(merchants.public_delivery_thresholds(926002)->>'platformVersion')::bigint,true,true);
