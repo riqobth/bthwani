@@ -20,6 +20,7 @@ import {CustomerArrivalNotice} from '@bthwani/ui/delivery-arrival';
 import {LiveDeliveryLocation} from './LiveDeliveryLocation';
 import {DeliveryTrackingShare} from './DeliveryTrackingShare';
 import {shareOrderReceipt} from './share-order-receipt';
+import {printOrderReceipt} from './print-order-receipt';
 import {GiftReceiptAction} from './GiftReceiptAction';
 import {InspectedRefundReadback} from '@bthwani/ui/inspected-refund';
 import {localSimulation} from '@bthwani/ui/local-simulation';
@@ -46,15 +47,23 @@ function ReceiptDownload({order}:{order:Order}){
  if(localSimulation)return <Stack gap="xs">
   <Button variant="secondary" onPress={()=>setPreview(v=>!v)}>{preview?'إخفاء ملخص الطلب':'عرض ملخص الطلب التجريبي'}</Button>
   {preview?<Body>{orderReceiptText(order)}</Body>:null}
+  <Button variant="secondary" disabled={busy} onPress={()=>void print()}>طباعة ملخص الطلب</Button>
+  {error?<Banner tone="warning" role="alert">تعذّرت طباعة الملخص. أعد المحاولة.</Banner>:null}
  </Stack>;
  async function share(){
   if(busy)return;
   setBusy(true);setError(false);
   try{await shareOrderReceipt(order)}catch{setError(true)}finally{setBusy(false)}
  }
+ async function print(){
+  if(busy)return;
+  setBusy(true);setError(false);
+  try{await printOrderReceipt(order)}catch{setError(true)}finally{setBusy(false)}
+ }
  return <Stack gap="xs">
   <Button variant="secondary" disabled={busy} onPress={()=>void share()}>تنزيل أو مشاركة ملخص الطلب</Button>
-  {error?<Banner tone="warning" role="alert">تعذّر تنزيل الملخص أو مشاركته. أعد المحاولة.</Banner>:null}
+  <Button variant="secondary" disabled={busy} onPress={()=>void print()}>طباعة ملخص الطلب</Button>
+  {error?<Banner tone="warning" role="alert">تعذّر تنزيل الملخص أو مشاركته أو طباعته. أعد المحاولة.</Banner>:null}
  </Stack>;
 }
 
