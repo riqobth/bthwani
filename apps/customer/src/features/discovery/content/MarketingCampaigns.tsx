@@ -83,6 +83,21 @@ function CampaignCard({api,c,discovery,onOpen,initialExpanded=false}:{api:Client
  </Stack>;
 }
 
+function CampaignImagePreview({c,imageUri,onClose}:{c:FeaturedMarketingCampaign;imageUri:string;onClose:()=>void}){
+ const theme=useDesignTheme(),typeStyle=useDesignTypography();
+ return <View role="dialog" accessibilityRole="dialog" accessibilityLabel={`صورة عرض متجر ${c.storeName}`}
+  aria-modal={true} style={{flex:1,backgroundColor:theme.overlay,justifyContent:'center',padding:20,gap:16}}>
+  <Row alignItems="center" justifyContent="space-between" gap="sm">
+   <Text style={[typeStyle('caption'),{color:theme.surface}]}>{`${c.storeName} · ${c.title}`}</Text>
+   <Button compact variant="secondary" onPress={onClose}>إغلاق الصورة</Button>
+  </Row>
+  <View accessible={false} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+   style={{width:'100%',height:'65%'}}>
+   <Image source={{uri:imageUri}} contentFit="contain" accessible={false} style={{width:'100%',height:'100%'}}/>
+  </View>
+ </View>;
+}
+
 function CampaignVisualCard({c,imageUri,selected,onSelect}:{c:FeaturedMarketingCampaign;imageUri?:string;selected:boolean;onSelect:()=>void}){
  const theme=useDesignTheme(),typeStyle=useDesignTypography(),viewportWidth=useWindowDimensions().width;
  const cardWidth=Math.min(300,Math.max(248,viewportWidth-96));
@@ -122,18 +137,13 @@ function CampaignVisualCard({c,imageUri,selected,onSelect}:{c:FeaturedMarketingC
     <Body size="caption" color="muted">{c.storeName}</Body>
    </Stack>
   </Pressable>
-  {imageAvailable?<Modal visible={enlarged} transparent animationType="fade" onRequestClose={()=>setEnlarged(false)}>
-   <View accessibilityViewIsModal style={{flex:1,backgroundColor:theme.overlay,justifyContent:'center',padding:20,gap:16}}>
-    <Row alignItems="center" justifyContent="space-between" gap="sm">
-     <Text style={[typeStyle('caption'),{color:theme.surface}]}>{`${c.storeName} · ${c.title}`}</Text>
-     <Button compact variant="secondary" onPress={()=>setEnlarged(false)}>إغلاق الصورة</Button>
-    </Row>
-    <View accessible={false} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-     style={{width:'100%',height:'65%'}}>
-     <Image source={{uri:imageUri}} contentFit="contain" accessible={false} style={{width:'100%',height:'100%'}}/>
-    </View>
-   </View>
-  </Modal>:null}
+  {imageAvailable&&enlarged?(Platform.OS==='web'?
+   <View style={{position:'fixed' as 'absolute',inset:0,zIndex:10000}}>
+    <CampaignImagePreview c={c} imageUri={imageUri} onClose={()=>setEnlarged(false)}/>
+   </View>:
+   <Modal visible transparent animationType="fade" onRequestClose={()=>setEnlarged(false)}>
+    <CampaignImagePreview c={c} imageUri={imageUri} onClose={()=>setEnlarged(false)}/>
+   </Modal>):null}
  </View>;
 }
 

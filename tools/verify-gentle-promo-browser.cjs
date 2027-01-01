@@ -341,8 +341,10 @@ async function audit(page) {
       .getByText(title, { exact: true })
       .waitFor({ timeout: 60000 });
     const loadedImageCard = mediaSuccessPage
-      .locator('[data-testid^="marketing-campaign-card-"]')
-      .filter({ hasText: title });
+      .getByRole("button", {
+        name: `${title}، ${store.name}، تفاصيل العرض`,
+      })
+      .locator("..");
     const image = loadedImageCard.locator("img");
     await loadedImageCard.waitFor({ timeout: 60000 });
     await image.waitFor({ state: "visible", timeout: 60000 });
@@ -379,9 +381,11 @@ async function audit(page) {
     );
     const imageFailurePage = await imageFailure.newPage();
     await imageFailurePage.goto(origin + "/");
-    const failedImageCard = imageFailurePage.getByTestId(
-      "marketing-campaign-card-" + campaign.id,
-    );
+    const failedImageCard = imageFailurePage
+      .getByRole("button", {
+        name: `${title}، ${store.name}، تفاصيل العرض`,
+      })
+      .locator("..");
     await failedImageCard
       .getByText("عرض من متجر بثواني", { exact: true })
       .waitFor({ timeout: 60000 });
