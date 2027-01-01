@@ -1,27 +1,14 @@
-import {useEffect,useState} from 'react';
 import {router} from 'expo-router';
 import {formatMoney,type ProductClient,type Session,type Order} from '@bthwani/api-client';
 import {Banner,Body,Button,Stack} from '@bthwani/ui/components';
-import {walletFunds} from './wallet-funds';
+import {useWalletFunds} from '../finance/useWalletFunds';
 
 export function OrderWalletReview({client,session,order,busy,onConfirm,onBack}:{
  client:ProductClient;session:Session;order:Order;busy:boolean;onConfirm:()=>void;onBack:()=>void
 }){
- const [result,setResult]=useState<{attempt:number;balance:number|null}>();
- const [attempt,setAttempt]=useState(0);
- const balance=result?.attempt===attempt?result.balance:undefined;
  const currency=order.currency;
+ const {balance,recheck}=useWalletFunds(client,session,currency);
  const amount=order.paymentSplit?.walletMinor??order.totalMinor;
- useEffect(()=>{
-  let active=true;
-  const scope=client.context(session);
-  void client.wallet(session).then(wallets=>{
-   if(active&&client.context(session)===scope)setResult({attempt,balance:walletFunds(wallets,currency)});
-  }).catch(()=>{
-   if(active&&client.context(session)===scope)setResult({attempt,balance:null});
-  });
-  return ()=>{active=false};
- },[client,session,currency,attempt]);
  const insufficient=typeof balance==='number'&&balance<amount;
  return <Stack gap="sm">
   <Body>المبلغ المطلوب حجزه · {formatMoney(amount,currency)}</Body>
@@ -34,9 +21,7 @@ export function OrderWalletReview({client,session,order,busy,onConfirm,onBack}:{
   {insufficient?<Button variant="secondary" disabled={busy} onPress={()=>{
    onBack();router.push({pathname:'/',params:{account:'1',accountSection:'wallet'}});
   }}>عرض المحفظة</Button>:null}
-  {balance===null||insufficient?<Button variant="ghost" disabled={busy} onPress={()=>{
-   setAttempt(value=>value+1);
-  }}>إعادة التحقق من الرصيد</Button>:null}
+  {balance===null||insufficient?<Button variant="ghost" disabled={busy} onPress={recheck}>إعادة التحقق من الرصيد</Button>:null}
   <Button variant="primary" disabled={busy||balance===undefined||insufficient} onPress={onConfirm}>
    {`تأكيد حجز ${formatMoney(amount,currency)}`}
   </Button>

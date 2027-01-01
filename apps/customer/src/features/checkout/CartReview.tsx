@@ -29,6 +29,7 @@ import {destinationReviewBlocks} from './destination-distance';
 import {LocationPinPicker} from '@bthwani/ui/location-pin-picker';
 import {useDeliveryBaseFee,useDeliveryThresholdReview} from './useDeliveryThresholdReview';
 import {reviewPreparationNotes,updatePreparationNote,type PreparationNoteDraft} from './preparation-notes';
+import {CheckoutWalletNotice} from '../finance/CheckoutWalletNotice';
 
 type Review=ReturnType<typeof reviewCart>;
 function useSystemReducedMotion(){
@@ -553,6 +554,11 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
       </Stack>}
     </Stack>:!requiresPickup&&currentAvailability&&'state' in currentAvailability&&currentAvailability.state==='wallet'?
      <Body color="muted">المحفظة · الدفع بعد تأكيد الطلب</Body>:null)}
+   {api&&session&&scope&&review.currency&&payableTotal!==null&&currentAvailability&&
+    'state' in currentAvailability&&
+    (currentAvailability.state==='wallet'||(mixedRequired&&validWalletShare&&walletMinor!==null))?
+    <CheckoutWalletNotice key={`${scope}:${review.currency}`} client={api} session={session}
+     currency={review.currency} amount={mixedRequired&&walletMinor!==null?walletMinor:payableTotal}/>:null}
    </Stack>
    {cashSelected?<Stack gap="sm" testID="checkout-cash-confirmation">
     {!currentQualification?<Body role="status" color="muted">جارٍ التحقق من متطلبات تأكيد الدفع النقدي…</Body>:

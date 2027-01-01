@@ -38,6 +38,15 @@ const {chromium,login,audit}=require('./browser-synthetic-session.cjs');
   await card.getByText('الرصيد المتاح',{exact:false}).waitFor();
   assert.equal(await confirm.isEnabled(),true);
   await card.getByRole('button',{name:'تراجع'}).click();
-  console.log('PASS wallet review, Arabic RTL, scoped axe and cancel without payment');
+  mode='short';
+  await page.goto(origin+'/store/1');
+  await page.getByRole('button',{name:/^إضافة خبز بر · رغيف$/}).click({timeout:60000});
+  const checkout=page.getByTestId('checkout-wallet-balance');
+  const invoice=page.getByRole('button',{name:/عرض الفاتورة/});
+  await checkout.or(invoice).first().waitFor();
+  if(!await checkout.isVisible()&&await invoice.isVisible())await invoice.click();
+  await checkout.getByText('إضافية في المحفظة',{exact:false}).waitFor();
+  await audit(page,checkout);
+  console.log('PASS order and checkout wallet review, shortfall, recovery, Arabic RTL and scoped axe without payment');
  }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});
