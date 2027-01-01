@@ -26,7 +26,10 @@ if(!axe||!state)throw Error('Provide BTHWANI_AXE_PATH and BTHWANI_SYNTHETIC_STAT
   const publicCategories=await publicCategoriesResponse.json();
   assert.ok(publicCategories.some(category=>category.nameAr==='وصل لي'&&category.destination==='parcels'));
   assert.ok(publicCategories.some(category=>category.nameAr==='التسوق من المواقع العالمية'&&category.destination==='shopping'));
-  assert.ok(publicCategories.every(category=>category.destination!=='reservations'));
+  const reservationCategory=publicCategories.find(category=>category.nameAr==='الخدمات التجريبية للحجوزات');
+  assert.ok(reservationCategory&&reservationCategory.destination==='reservations'&&reservationCategory.parentId===null);
+  const reservationChildren=publicCategories.filter(category=>category.parentId===reservationCategory.id);
+  assert.ok(reservationChildren.length>0&&reservationChildren.every(category=>category.destination==='reservations'));
   await page.goto(origin);await page.getByRole('button',{name:'وصل لي',exact:true}).waitFor();
   await page.getByRole('button',{name:'التسوق من المواقع العالمية',exact:true}).waitFor();
   await page.getByText('متجر قريب: سوق الحي التجريبي',{exact:true}).waitFor();

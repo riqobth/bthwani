@@ -91,7 +91,7 @@ async function checkRole(browser, role, navigateAndWait) {
       await checkRole(browser, 'customer', async ({ origin, page }) => {
         await page.goto(`${origin}/?account=1`, { waitUntil: 'domcontentloaded' });
         await page.getByRole('button', { name: 'وصل لي' }).click({ timeout: 30000 });
-        await page.getByText('العودة إلى إدارة الحساب').waitFor({ timeout: 30000 });
+        await page.getByRole('button', { name: 'إدارة الحساب', exact: true }).waitFor({ timeout: 30000 });
         await page.getByText('وصل لي').first().waitFor({ timeout: 30000 });
       }),
       await checkRole(browser, 'captain', async ({ origin, page }) => {
