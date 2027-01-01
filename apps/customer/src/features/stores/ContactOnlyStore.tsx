@@ -60,7 +60,7 @@ export function ContactOnlyStore({api,session,store,contact,offers,complete,onNe
   <Stack background="surface" radius="card" padding="lg" gap="sm">
    <StorefrontIdentity pageTitle name={store.name} subtitle={`${store.activity} · ${store.city}`} shopping/>
    {store.address?<Body color="muted">{store.address}</Body>:null}
-   <StoreBusinessContact contact={contact} api={api} session={session} storeId={store.id} initialInquiryOpen={initialInquiryOpen}/>
+   <StoreBusinessContact contact={contact}/>
   </Stack>
   {cartPanel?<Stack background="surface" radius="card" padding="lg" gap="sm">
    <Body role="status" color="warning">هذا المتجر متاح للتواصل فقط. لا يمكن تأكيد الطلب من السلة.</Body>

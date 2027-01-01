@@ -271,7 +271,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
    {api?<Button variant="secondary" onPress={businessContact.retry}>إعادة التحقق</Button>:null}</>:
    businessContact.contact?.contactOnly&&api?<>
     <Body role="status" color="warning">هذا المتجر متاح للتواصل فقط. لا يمكن تأكيد الطلب من السلة.</Body>
-    <StoreBusinessContact contact={businessContact.contact} api={api} session={session} storeId={store.id}/>
+    <StoreBusinessContact contact={businessContact.contact}/>
    </>:<Body role="status" color="muted">جارٍ التحقق من إمكانية الطلب…</Body>}
   <BlockedStoreCart review={review} fixedItems={fixedItems} busy={busy} locked={locked} onRemove={onRemove} onClear={onClear}/>
  </Stack>;
