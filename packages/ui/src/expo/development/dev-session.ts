@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { useEffect,useMemo,useRef } from 'react';
 import type { ProductClient,Session } from '@bthwani/api-client';
+import { ServiceError } from '@bthwani/api-client';
 import { createNativeSessionSlot } from './dev-session-state';
 import { developmentCredentials as scopedDevelopmentCredentials,nativeDevelopmentScope } from '../../shared/dev-session-config';
 
@@ -34,11 +35,22 @@ export function useDevelopmentAutoLogin(role:Role,client:ProductClient|null,sess
   attempted.current=true;
   let current=true,settled=false;
   callbacks.current.onPendingChange(true);
-  void client.login(credentials.identifier,credentials.password).then(async signedIn=>{
+  void (async()=>{
+   let signedIn:Session|undefined;
+   for(let attempt=0;attempt<4&&current;attempt++){
+    try{
+     signedIn=await client.login(credentials.identifier,credentials.password);
+     break;
+    }catch(error){
+     const transient=error instanceof ServiceError&&[429,502,503,504].includes(error.status);
+     if(!transient||attempt===3)throw error;
+     await new Promise(resolve=>setTimeout(resolve,250*(2**attempt)));
+    }
+   }
    settled=true;
    callbacks.current.onPendingChange(false);
-   if(current)await callbacks.current.onAuthenticated(signedIn);
-  }).catch(()=>{
+   if(current&&signedIn)await callbacks.current.onAuthenticated(signedIn);
+  })().catch(()=>{
    settled=true;
    if(current){
     attempted.current=true;

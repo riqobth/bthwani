@@ -90,6 +90,17 @@ export function createClientContext(
     payload: Record<string, unknown>,
     signal: AbortSignal,
   ): Promise<Session> {
+    if (mode === "browser" && kind === "login") {
+      const current = await fetch(identityUrl + "/sessions/whoami", {
+        signal,
+        credentials,
+        redirect: "error",
+        headers: { Accept: "application/json" },
+      });
+      if (current.ok) return { mode: "browser" };
+      if (current.status !== 401 && current.status !== 403)
+        throw new ServiceError(current.status);
+    }
     const flow = await fetch(
       identityUrl +
         "/self-service/" +
