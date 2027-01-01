@@ -1,0 +1,23 @@
+const assert=require('node:assert/strict');
+const {chromium,login,audit}=require(process.cwd()+'/tools/browser-synthetic-session.cjs');
+(async()=>{const b=await chromium.launch({channel:'chrome',args:['--no-sandbox','--no-proxy-server']});try{
+const {context,page,origin}=await login(b,'customer');
+await page.setViewportSize({width:390,height:844});
+const digest='a'.repeat(64),now=new Date().toISOString();
+await context.route(url=>url.pathname.endsWith('/content/banners')&&url.searchParams.get('placement')==='discovery',route=>route.fulfill({json:[1,2].map(id=>({id,title:'إعلان '+id,subtitle:'',ctaLabel:'',placement:'discovery',destination:{kind:'browse'},tone:'info',status:'published',sortOrder:id,revision:1,createdAt:now,updatedAt:now,image:{digest,alt:'صورة إعلان '+id}}))}));
+await context.route(url=>url.pathname.includes('/content/banners/')&&url.pathname.includes('/images/'),route=>route.fulfill({path:process.cwd()+'/infra/dev/demo/media/bakery-offer.jpg',contentType:'image/jpeg'}));
+await page.goto(origin+'/');
+const rail=page.getByTestId('customer-merchandising-banners');await rail.waitFor({timeout:60000});
+assert.equal(await rail.getByRole('link').count(),2);
+await audit(page,rail);
+await rail.hover();await page.mouse.wheel(-500,0);
+await page.waitForFunction(()=>Math.abs(document.querySelector('[data-testid="customer-merchandising-banners"] [tabindex="0"]').scrollLeft)>0);
+const toggle=rail.getByRole('switch',{name:'التبديل التلقائي لإعلانات الرئيسية'});
+await toggle.click();
+await page.waitForFunction(()=>Math.abs(document.querySelector('[data-testid="customer-merchandising-banners"] [tabindex="0"]').scrollLeft)<5,{},{timeout:12000});
+await toggle.click();
+assert.equal(await toggle.getAttribute('aria-checked'),'false');
+await rail.getByRole('link',{name:'فتح وجهة اللافتة: إعلان 2'}).click();
+await page.waitForURL(/browse=1/);
+console.log('PASS top banner RTL scroll, destination and axe');
+}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});

@@ -6,7 +6,7 @@ import {DiscoveryOfferBanners} from '../content/DiscoveryOfferBanners';
 import {MarketingCampaigns} from '../content/MarketingCampaigns';
 import {GentlePromoPopup} from '../content/GentlePromoPopup';
 import {openDiscoveryBanner} from '../content/DiscoveryBanner';
-import {DiscoveryBannerRail} from '../content/DiscoveryBannerRail';
+import {HomeDiscoveryBannerRail} from '../content/HomeDiscoveryBannerRail';
 import {DiscoveryReelsRail} from '../content/DiscoveryReelsRail';
 import {useDiscoveryFavoritePage} from '../favorites/FavoriteStores';
 import {useStoreMedia} from '../useStoreMedia';
@@ -29,7 +29,6 @@ import {NearbyLocationPicker} from '../locations/NearbyLocationPicker';
 import {localSimulation,syntheticLocation} from '@bthwani/ui/local-simulation';
 import {addressOrigin,compactDistanceLabel,straightLineKm,type NearbyOrigin} from '../locations/nearby-stores';
 import {cityHoursToday} from '../../stores/metadata/city-hours-today';
-import {DiscoveryHero} from '../DiscoveryHero';
 import {NextOpening} from '../../stores/NextOpening';
 const storeReelTargets=['store','product','offer'] as const;
 
@@ -199,11 +198,6 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
  const publicationOrderAvailable=allStores.some(store=>!!store.publishedAt);
  const searching=query.trim().length>0;
  const openStoreCount=allStores.filter(acceptsOrders).length;
- const featuredStore=result.items.find(store=>storeMedia.rows.some(row=>row.storeId===store.id&&(row.cover||row.logo)))??result.items[0];
- const featuredMedia=featuredStore?storeMedia.rows.find(row=>row.storeId===featuredStore.id):undefined;
- const featuredAsset=featuredMedia?.cover??featuredMedia?.logo;
- const featuredMediaKind=featuredMedia?.cover?'cover':featuredMedia?.logo?'logo':undefined;
- const linkedBanners=banners.filter(banner=>banner.destination.kind!=='none');
  const selectedHoursCityId=selectedArea?.cityId??filters.cityId;
  const activeCityHours=cityHours.find(h=>h.cityId===selectedHoursCityId);
  const todayPeriods=activeCityHours?.scheduleEnabled?cityHoursToday(activeCityHours.weeklyHours,hoursClock):[];
@@ -288,13 +282,9 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
   {barcodeOpen?<Stack gap="sm"><Button compact touchTarget variant="ghost" onPress={()=>setBarcodeOpen(false)}>العودة إلى البحث</Button>
    <DiscoveryBarcode api={api} stores={allStores} onOpen={onOpen} onOpenMeasured={(storeId,itemId)=>onOpenProduct(storeId,itemId,true)} busy={busy}/></Stack>:null}
   {!barcodeOpen&&!productSearchOpen?<>
-  {!searchMode&&!browseOnly&&!searching&&!hasFilters&&!filtersOpen&&!barcodeOpen&&!productSearchOpen&&linkedBanners.length===0&&featuredStore&&featuredAsset&&featuredMediaKind?
-   <DiscoveryHero storeName={featuredStore.name}
-    imageUri={api.storeMediaImageUri(featuredStore.id,featuredMediaKind,featuredAsset.digest)}
-    onOpenStore={()=>onOpenCard(featuredStore.id)}/>:null}
-  {!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen&&linkedBanners.length>0?<Stack gap="xs">
-   <DiscoveryBannerRail banners={linkedBanners} imageUri={(id,digest)=>api.publicBannerImageUri(id,digest,'discovery')} onOpen={banner=>openDiscoveryBanner(banner,onOpen)}/>
-  </Stack>:null}
+  {!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen&&banners.length>0?
+   <HomeDiscoveryBannerRail banners={banners} imageUri={(id,digest)=>api.publicBannerImageUri(id,digest,'discovery')}
+    onOpen={banner=>openDiscoveryBanner(banner,onOpen)}/>:null}
   {!browseOnly&&!searching&&!filtersOpen?<Stack gap="xs">
    {discoveryCategories===undefined?<Body role="status">جارٍ تحميل التصنيفات…</Body>:discoveryCategories===null?
     <Button variant="secondary" onPress={()=>setDiscoveryCategoryAttempt(n=>n+1)}>إعادة تحميل التصنيفات</Button>:
