@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { ActiveServiceArea, CustomerAddress } from '@bthwani/api-client';
 import { Banner, Body, Button, Card, Field, Row, SectionTitle, Stack } from '@bthwani/ui/components';
 import { LocationPinPicker } from '@bthwani/ui/location-pin-picker';
@@ -45,6 +46,7 @@ export function ParcelRequestForm({
   description, setDescription, busy, loading, restoring, storageBlocked,
   hasPending, checkpointId, recoveryMessage, notice, error, onSubmit, onRestore,
 }: Props) {
+  const [showAccessNotes, setShowAccessNotes] = useState(false);
   const locked = busy || hasPending;
   const renderStop = (side: 'pickup' | 'dropoff', location: TransportLocation, pin: { lat: number; lng: number } | null) => {
     const pickupStop = side === 'pickup';
@@ -82,8 +84,8 @@ export function ParcelRequestForm({
         </Stack> : null}
         <Field label={pickupStop ? 'عنوان الاستلام' : 'عنوان التسليم'} value={location.address}
           onChangeText={address => onChangeLocation(side, location.areaId, address)} maxLength={240} disabled={locked} />
-        <Field label="ملاحظة وصول (اختياري)" value={location.accessNote}
-          onChangeText={note => onSetAccessNote(side, note)} maxLength={160} disabled={locked} />
+        {showAccessNotes ? <Field label={pickupStop ? 'تفاصيل وصول الاستلام (اختياري)' : 'تفاصيل وصول التسليم (اختياري)'} value={location.accessNote}
+          onChangeText={note => onSetAccessNote(side, note)} maxLength={160} disabled={locked} /> : null}
         <LocationPinPicker locationKey={JSON.stringify([location.areaId, location.address])}
           label={`تحديد موقع ${pickupStop ? 'الاستلام' : 'التسليم'}`}
           latitudeLabel="خط العرض" longitudeLabel="خط الطول" disabled={locked}
@@ -109,6 +111,10 @@ export function ParcelRequestForm({
             تبديل المكانين
           </Button>
         </Row>
+        <Button compact variant="ghost" expanded={showAccessNotes} disabled={locked}
+          onPress={() => setShowAccessNotes(value => !value)}>
+          {showAccessNotes ? 'إخفاء تفاصيل الوصول الاختيارية' : 'إضافة تفاصيل وصول اختيارية'}
+        </Button>
         <Body size="caption" color="muted">بعد التبديل، أدخل اسم المستلم للمكان الجديد.</Body>
         {renderStop('dropoff', dropoff, dropoffPin)}
       </Card>

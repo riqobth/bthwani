@@ -136,6 +136,13 @@ async function checkRole(browser, role, navigateAndWait) {
         for (const section of ['parcel-pickup-section', 'parcel-dropoff-section', 'parcel-details-section']) {
           await page.getByTestId(section).waitFor({ state: 'visible' });
         }
+        const accessNotesToggle = page.getByRole('button', { name: 'إضافة تفاصيل وصول اختيارية', exact: true });
+        assert.equal(await page.getByRole('textbox', { name: 'تفاصيل وصول الاستلام (اختياري)' }).count(), 0,
+          'Optional access notes should not add visual clutter to the default request form');
+        await accessNotesToggle.click();
+        await page.getByRole('textbox', { name: 'تفاصيل وصول الاستلام (اختياري)' }).waitFor({ state: 'visible' });
+        await page.getByRole('textbox', { name: 'تفاصيل وصول التسليم (اختياري)' }).waitFor({ state: 'visible' });
+        await page.getByRole('button', { name: 'إخفاء تفاصيل الوصول الاختيارية', exact: true }).click();
         await page.setViewportSize({ width: 390, height: 844 });
         await page.evaluate(() => window.scrollTo(0, 0));
         const scrollViewport = page.getByTestId('delivery-board-scroll-with-floating-footer');
