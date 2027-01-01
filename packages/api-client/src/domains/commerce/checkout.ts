@@ -261,7 +261,7 @@ export function checkoutOperations(context: ClientContext) {
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return reviewedOrder(r.data, reviewed);
       }),
-    checkoutReceipt: (s: Session, body: Checkout) =>
+    checkoutReceipt: (s: Session, body: Checkout, timeoutMs?: number) =>
       bounded(async (signal) => {
         if (
           !contexts.has(s) ||
@@ -287,7 +287,7 @@ export function checkoutOperations(context: ClientContext) {
         )
           throw new ServiceError(503);
         return reviewedOrder(receipt.order, reviewed);
-      }),
+      }, timeoutMs),
     customerOrderPaymentAttempt: (s: Session, id: number, requestId: string) =>
       bounded(async (signal) => {
         if (!contexts.has(s) || !storeId(id) || !isNonNilUuid(requestId)) throw new ServiceError(400);

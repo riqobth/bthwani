@@ -399,7 +399,7 @@ export function StoreWorkspace({
   const {
     activeAttempts,
     confirmed,
-    setMeasuredRecovery,
+    setLocalRecovery,
     retry,
     localOnly,
     confirmClose,
@@ -407,6 +407,7 @@ export function StoreWorkspace({
     recoveryBlocked,
     showRecovery,
     finishCheckout,
+    checkReceipt,
     reserve,
   } = useStoreCheckout({
     scope,
@@ -748,7 +749,7 @@ export function StoreWorkspace({
         <ItemTitle>محاولة شراء محفوظة</ItemTitle>
         {receiptLink}
         <Body>
-          المتجر رقم {retry.storeId}. سنستعلم عن النتيجة قبل إعادة الحجز.
+          المتجر رقم {retry.storeId}. تحقق أولًا مما إذا كان الطلب قد سُجّل.
         </Body>
         {localOnly ? (
           <Body color="warning" role="status">
@@ -838,6 +839,13 @@ export function StoreWorkspace({
             central={retry.centralPickup}
           />
         ) : null}
+        <Button
+          variant="primary"
+          disabled={busy}
+          onPress={() => checkReceipt(retry)}
+        >
+          التحقق من نتيجة الطلب
+        </Button>
         {recoveryBlocked ? (
           <Body color="warning" role="alert">
             لا يمكن متابعة الحجز بهذه المراجعة. يمكنك إنهاء المحاولة ثم مراجعة
@@ -845,11 +853,11 @@ export function StoreWorkspace({
           </Body>
         ) : (
           <Button
-            variant="primary"
+            variant="secondary"
             disabled={busy}
             onPress={() => reserve(retry, !localOnly)}
           >
-            متابعة الحجز السابق
+            إعادة إرسال المحاولة نفسها
           </Button>
         )}
         {confirmClose ? (
@@ -901,7 +909,7 @@ export function StoreWorkspace({
                       false,
                       true,
                     );
-                  setMeasuredRecovery(undefined);
+                  setLocalRecovery(undefined);
                   setCloseConfirmation(undefined);
                   setRefresh((n) => n + 1);
                   router.replace("/");
@@ -1847,7 +1855,7 @@ export function StoreWorkspace({
               finalSubtotalMinor,
             ) => {
               if (!scope) return;
-              setMeasuredRecovery({
+              setLocalRecovery({
                 scope,
                 body: measuredCheckoutBody(
                   detail.store.id,

@@ -74,14 +74,15 @@ export function CustomerNavigation({page,cartCount,notificationCount=0,operation
   <Feather name="search" size={18} color={t.brand}/>
   {wide?<Body color="brand">{searchLabel}</Body>:null}
  </Pressable>;
- const cartButton=<Pressable accessibilityRole="button" accessibilityLabel={cartCount>0?`السلة (${cartCount})`:'السلة'}
+ const cartBadge=cartCount>99?'99+':String(cartCount);
+ const cartButton=<Pressable accessibilityRole="button" accessibilityLabel={cartCount>0?`${cartBadge}، السلة`:'السلة'}
   aria-pressed={page==='cart'} accessibilityState={{selected:page==='cart'}}
   onPress={()=>onNavigate?onNavigate('cart'):open('cart')}
   style={({pressed})=>({width:36,height:36,borderRadius:18,backgroundColor:page==='cart'||pressed?t.tint:t.control,alignItems:'center',justifyContent:'center'})}>
   <Feather name="shopping-cart" size={18} color={page==='cart'?t.accent:t.text}/>
   {cartCount>0?<View style={{position:'absolute',top:-3,end:-3,minWidth:17,height:17,borderRadius:9,
    backgroundColor:t.accent,alignItems:'center',justifyContent:'center',paddingHorizontal:3}}>
-   <Text style={[typeStyle('caption'),{color:t.surface,fontSize:10,lineHeight:12,fontWeight:'700'}]}>{cartCount>99?'99+':cartCount}</Text>
+   <Text style={[typeStyle('caption'),{color:t.surface,fontSize:10,lineHeight:12,fontWeight:'700'}]}>{cartBadge}</Text>
   </View>:null}
  </Pressable>;
  const locationButton=showBrowsingLocation?<Pressable accessibilityRole="button" accessibilityLabel={onOpenLocation?`اختيار موقع التصفح · ${locationLabel??'الموقع'}`:'مناطق التوصيل'} onPress={location}
