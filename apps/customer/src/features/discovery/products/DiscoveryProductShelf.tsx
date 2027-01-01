@@ -1,20 +1,25 @@
 import {discoveryOfferDetails} from './discovery-offer';
 import {useEffect,useMemo,useState} from 'react';
-import {AppState,Pressable,ScrollView,Text,View} from 'react-native';
+import {AppState,Pressable,ScrollView,Text,View,useWindowDimensions} from 'react-native';
 import {Image} from 'expo-image';
 import Feather from '@expo/vector-icons/Feather';
-import {type DiscoveryOffer,type PublicProductCategory,type PublishedStore,type productClient} from '@bthwani/api-client';
+import {type DiscoveryOffer,type Offer,type PublicProductCategory,type PublishedStore,type productClient} from '@bthwani/api-client';
 import {Body,Button,Row,SectionTitle,Stack} from '@bthwani/ui/components';
 import {useDesignTheme,useDesignTypography} from '@bthwani/ui/theme';
 import {useSearchProductImages} from './SearchProductImages';
+import {draftQuantity,type StoreCarts} from '../../cart/cart';
+import {acceptsOrders} from '../stores/store-search';
 
 // Browse published offers from a real category. Opening an offer uses the same
 // Store route and eligibility checks as discovery search.
-export function DiscoveryProductShelf({api,categories,stores,disabled,onOpen,onCategory}:{
+export function DiscoveryProductShelf({api,categories,stores,disabled,onOpen,onCategory,carts,cartReady,onChangeOffer}:{
  api:ReturnType<typeof productClient>;categories:PublicProductCategory[];stores:PublishedStore[];
  disabled:boolean;onOpen:(storeId:number,itemId:number,measured:boolean)=>void;onCategory:(category:PublicProductCategory)=>void;
+ carts:StoreCarts;cartReady:boolean;onChangeOffer:(offer:Offer,delta:1|-1)=>boolean;
 }){
  const theme=useDesignTheme(),typeStyle=useDesignTypography();
+ const {width}=useWindowDimensions();
+ const wide=width>=850;
  const roots=useMemo(()=>categories.filter(c=>c.parentId===null).sort((a,b)=>a.sortOrder-b.sortOrder||a.id-b.id),[categories]);
  const [selected,setSelected]=useState<number>();
  const category=roots.find(c=>c.id===selected)??roots[0];
@@ -50,6 +55,8 @@ export function DiscoveryProductShelf({api,categories,stores,disabled,onOpen,onC
  const items=current?.items??[];
  const images=useSearchProductImages(api,items.map(item=>({storeId:item.storeId,id:discoveryOfferDetails(item).id})));
  const [failed,setFailed]=useState<Set<string>>(new Set());
+ const [feedback,setFeedback]=useState<boolean>();
+ function change(offer:Offer,delta:1|-1){setFeedback(onChangeOffer(offer,delta))}
  if(!category)return null;
  return <Stack gap="sm" testID="discovery-product-shelf">
   <Row alignItems="center" justifyContent="space-between" gap="sm">
@@ -60,6 +67,9 @@ export function DiscoveryProductShelf({api,categories,stores,disabled,onOpen,onC
    {roots.map(c=><Button key={c.id} compact touchTarget selected={c.id===category.id}
     variant={c.id===category.id?'tonal':'ghost'} onPress={()=>setSelected(c.id)}>{c.nameAr}</Button>)}
   </ScrollView>
+  {feedback!==undefined?<Body role="status" color={feedback?'success':'warning'}>
+   {feedback?'تم تحديث السلة.':'تعذّر تحديث السلة. راجع السعر والكمية أو افتح تفاصيل المنتج.'}
+  </Body>:null}
   {!current?<Body role="status" color="muted">جارٍ تحميل المنتجات…</Body>:current.items===null?<Stack gap="xs">
    <Body role="alert" color="warning">تعذر تحميل المنتجات.</Body>
    <Button variant="secondary" onPress={()=>setAttempt(n=>n+1)}>إعادة تحميل المنتجات</Button>
@@ -68,10 +78,14 @@ export function DiscoveryProductShelf({api,categories,stores,disabled,onOpen,onC
     {items.map(item=>{
      const details=discoveryOfferDetails(item);
      const uri=images?.get(details.id),store=stores.find(s=>s.id===item.storeId);
-     return <Pressable key={details.id} accessibilityRole="button" accessibilityLabel={`فتح المنتج ${item.title} من ${store?.name??'المتجر'}`}
-      disabled={disabled} onPress={()=>onOpen(item.storeId,details.id,details.measured)} style={{width:160,backgroundColor:theme.surface,
+     const line=carts[item.storeId]?.[details.id],quantity=line?draftQuantity(line):0;
+     const canAdd=!disabled&&cartReady&&!!store&&acceptsOrders(store)&&!('itemId' in item)&&
+      item.orderingHoursOpen!==false&&quantity!==null&&quantity<Math.min(item.purchaseLimit??10000,10000);
+     return <View key={details.id} style={{width:wide?210:160,backgroundColor:theme.surface,
        borderWidth:1,borderColor:theme.border,borderRadius:16,overflow:'hidden',padding:8,gap:6}}>
-      <View style={{height:112,borderRadius:12,overflow:'hidden',backgroundColor:theme.tint,alignItems:'center',justifyContent:'center'}}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`فتح المنتج ${item.title} من ${store?.name??'المتجر'}`}
+       disabled={disabled} onPress={()=>onOpen(item.storeId,details.id,details.measured)} style={{gap:6}}>
+      <View style={{height:wide?150:112,borderRadius:12,overflow:'hidden',backgroundColor:theme.tint,alignItems:'center',justifyContent:'center'}}>
        {uri&&!failed.has(uri)?<Image source={{uri}} contentFit="cover" cachePolicy="none"
         accessibilityLabel={item.title} onError={()=>setFailed(old=>new Set(old).add(uri))} style={{width:'100%',height:'100%'}}/>:
         <Feather name="package" size={26} color={theme.accent}/>}
@@ -80,7 +94,16 @@ export function DiscoveryProductShelf({api,categories,stores,disabled,onOpen,onC
       <Text numberOfLines={1} style={[typeStyle('caption'),{color:theme.muted}]}>{store?.name??`متجر #${item.storeId}`}</Text>
       <Text numberOfLines={1} style={[typeStyle('caption'),{color:theme.muted}]}>{details.unit}</Text>
       <Text style={[typeStyle('body'),{color:theme.accent,fontWeight:'700'}]}>{details.price}</Text>
-     </Pressable>;
+      </Pressable>
+      {!('itemId' in item)&&store?<Row gap="xs" alignItems="center">
+       {quantity!==null&&quantity>0?<Button compact variant="secondary" disabled={disabled||!cartReady}
+        aria-label={`تقليل كمية ${item.title}`} onPress={()=>change(item,-1)}>−</Button>:null}
+       {quantity!==null&&quantity>0?<Body>{quantity}</Body>:null}
+       <Button compact variant="tonal" disabled={!canAdd} aria-label={`إضافة ${item.title} للسلة`} onPress={()=>change(item,1)}>
+        {quantity?'＋':'أضف للسلة'}
+       </Button>
+      </Row>:null}
+     </View>;
     })}
    </ScrollView>
    <Button variant="secondary" disabled={disabled} onPress={()=>onCategory(category)}>عرض منتجات التصنيف</Button>

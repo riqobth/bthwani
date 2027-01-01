@@ -1,5 +1,7 @@
 import {DiscoveryBarcode} from '../products/DiscoveryBarcode';
 import {DiscoveryProductSearch,type useDiscoveryProductSearch} from '../products/DiscoveryProductSearch';
+import {DiscoveryProductShelf} from '../products/DiscoveryProductShelf';
+import {useProductCategories} from '../useProductCategories';
 import {MarketingCampaigns} from '../content/MarketingCampaigns';
 import {openDiscoveryBanner} from '../content/DiscoveryBanner';
 import {DiscoveryBannerRail} from '../content/DiscoveryBannerRail';
@@ -91,7 +93,7 @@ function CategoryTile({category,onPress,imageUri,tile=false}:{category:{id:numbe
  </Pressable>;
 }
 
-export function StoreDiscoveryResults({searchMode=false,api,session,scope,allStores,stores,serviceAreas,serviceAreasState='ready',onRetryServiceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onOpenCard,onOpenCampaign,productSearch,productSearchOpen,setProductSearchOpen,onOpenProduct,onChangeOffer,cartReady,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters,order,onOrder,nearby,onNearby,requestedPage,onPage,favoriteOnly,favoriteStatus,onFavoriteOnly,onFavoriteRefresh,onClearFilters}:{
+export function StoreDiscoveryResults({searchMode=false,api,session,scope,allStores,stores,serviceAreas,serviceAreasState='ready',onRetryServiceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onOpenCard,onOpenCampaign,productSearch,productSearchOpen,setProductSearchOpen,onOpenProduct,onOpenDiscoveryProduct,onChangeOffer,cartReady,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters,order,onOrder,nearby,onNearby,requestedPage,onPage,favoriteOnly,favoriteStatus,onFavoriteOnly,onFavoriteRefresh,onClearFilters}:{
  searchMode?:boolean;api:ReturnType<typeof productClient>;filtersOpen:boolean;onToggleFilters:()=>void;browseOnly:boolean;onRefresh:()=>void;refreshing:boolean;allStores:PublishedStore[];filters:StoreFilters;onFilters:(filters:StoreFilters)=>void;
  favoriteOnly:boolean;favoriteStatus:'idle'|'loading'|'ready'|'error';onFavoriteOnly:(value:boolean)=>void;onFavoriteRefresh:()=>void;onClearFilters:()=>void;
  session?:Session;scope?:string;
@@ -100,6 +102,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
  onQuery:(value:string)=>void;onOpen:(id:number,gtin?:string,quantity?:number)=>void;onOpenCard:(id:number)=>void;onOpenCampaign:(id:number,campaignId:number)=>void;
  productSearch:ReturnType<typeof useDiscoveryProductSearch>;productSearchOpen:boolean;setProductSearchOpen:(open:boolean)=>void;onOpenProduct:(storeId:number,itemId:number,measured:boolean)=>void;
  onChangeOffer:(offer:Offer,delta:1|-1)=>boolean;cartReady:boolean;
+ onOpenDiscoveryProduct:(storeId:number,itemId:number,measured:boolean)=>void;
 }){
  const {width}=useWindowDimensions();
  const wide=width>=850;
@@ -107,6 +110,8 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
  const barcodeOpen=searchMode&&barcodeRequested;
  useEffect(()=>{if(!searchMode)setBarcodeOpen(false)},[searchMode]);
  const [categoriesOpen,setCategoriesOpen]=useState(false);
+ const showProductShelf=!searchMode&&!browseOnly&&!query.trim()&&!filtersOpen&&!productSearchOpen&&!favoriteOnly;
+ const productCategories=useProductCategories(api,showProductShelf);
  const [nearbyOpen,setNearbyOpen]=useState(false);
  const result=browsePublishedStores(stores,order,requestedPage,nearby);
  const storeMedia=useStoreMedia(api,result.items.map(store=>store.id),refreshing);
@@ -196,10 +201,10 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
  }
  return <Stack gap="md">
   {availabilityStrip}
-  {searchMode&&!barcodeOpen?<Stack gap="sm" testID="discovery-search-header">
+  {(searchMode||productSearchOpen)&&!barcodeOpen?<Stack gap="sm" testID="discovery-search-header">
    <View style={{flexDirection:'row',alignItems:'center',gap:8,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:16,paddingHorizontal:8,paddingVertical:6}}>
     <Pressable accessibilityRole="button" accessibilityLabel="العودة من البحث"
-     onPress={()=>{onQuery('');setProductSearchOpen(false);if(filtersOpen)onToggleFilters();router.replace('/')}}
+     onPress={()=>{onQuery('');setProductSearchOpen(false);if(filtersOpen)onToggleFilters();if(searchMode)router.replace('/')}}
      style={({pressed})=>({width:36,height:36,borderRadius:18,backgroundColor:pressed?t.tint:t.control,alignItems:'center',justifyContent:'center'})}>
      <Feather name="arrow-right" size={18} color={t.text}/>
     </Pressable>
@@ -453,6 +458,18 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
     <Body role="status">صفحة {result.page+1} من {result.pages}</Body>
     <Button compact variant="secondary" disabled={result.page===result.pages-1} onPress={()=>onPage(result.page+1)}>الصفحة التالية للمتاجر</Button>
    </Row>:null}
+   {showProductShelf&&!hasFilters?<Stack gap="sm">
+    {productCategories.error?<Row gap="sm" alignItems="center" flexWrap="wrap">
+     <Body role="alert" color="warning">تعذّر تحميل أقسام المنتجات.</Body>
+     <Button compact variant="secondary" onPress={productCategories.retry}>إعادة تحميل الأقسام</Button>
+    </Row>:productCategories.loading?<Body role="status" color="muted">جارٍ تحميل أقسام المنتجات…</Body>:
+     <DiscoveryProductShelf api={api} categories={productCategories.items} stores={allStores}
+      disabled={busy} carts={carts} cartReady={cartReady} onChangeOffer={onChangeOffer}
+      onOpen={onOpenDiscoveryProduct} onCategory={category=>{
+       productSearch.openCategory(category.id,category.nameAr);
+       setProductSearchOpen(true);
+      }}/>}
+   </Stack>:null}
    {!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen?<View testID="discovery-reels-section">
     <DiscoveryReelsRail api={api} targetTypes={storeReelTargets} onOpenStore={(storeId)=>onOpen(storeId)}
      onOpenReservationOffer={(storeId,offerId)=>router.replace({pathname:'/',params:{reservations:'1',reservationStoreId:String(storeId),reservationOfferId:String(offerId)}})}/>
