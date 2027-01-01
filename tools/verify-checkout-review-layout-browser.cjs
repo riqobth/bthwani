@@ -1,3 +1,4 @@
+const { screenshotPath } = require('./browser-artifacts.cjs');
 // Run against the local synthetic market with the Merchant Customer wallet funded.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -86,7 +87,7 @@ async function audit(page){
   await page.getByTestId('checkout-price-summary').getByText('الأصناف قبل الخصم',{exact:true}).waitFor();
   assert.ok(await page.getByTestId('checkout-payment-section').count());
   await audit(page);
-  await page.screenshot({path:'/tmp/bthwani-checkout-review-mobile.png'});
+  await page.screenshot({path:screenshotPath('bthwani-checkout-review-mobile.png')});
   for(const mode of ['cash','mixed']){
    const actor=await login(browser,'merchant','customer');
    const p=await actor.context.newPage();

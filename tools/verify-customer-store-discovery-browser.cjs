@@ -1,3 +1,4 @@
+const { screenshotPath } = require('./browser-artifacts.cjs');
 // Verify Store-first discovery and distinct shopping-service routes on the local market.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -192,13 +193,13 @@ if (!axe || !state)
       `Expected published Store media to load, got ${mediaResponses.join(",")}`,
     );
     await page.screenshot({
-      path: "/tmp/bthwani-customer-store-discovery-desktop.png",
+      path: screenshotPath('bthwani-customer-store-discovery-desktop.png'),
       fullPage: true,
     });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByTestId("discovery-store-1").scrollIntoViewIfNeeded();
     await page.screenshot({
-      path: "/tmp/bthwani-customer-store-discovery-mobile.png",
+      path: screenshotPath('bthwani-customer-store-discovery-mobile.png'),
     });
     await page.addScriptTag({ path: axe });
     const violations = await page.evaluate(async () =>
@@ -246,7 +247,7 @@ if (!axe || !state)
       "Store inquiry should be one compact toolbar action",
     );
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: "/tmp/bthwani-storefront-top.png" });
+    await page.screenshot({ path: screenshotPath('bthwani-storefront-top.png') });
     const firstOfferWidth = await storefrontOffers
       .first()
       .evaluate((element) => element.getBoundingClientRect().width);
@@ -276,7 +277,7 @@ if (!axe || !state)
     assert.deepEqual(storefrontViolations, []);
     await storefrontOffers.first().scrollIntoViewIfNeeded();
     await page.screenshot({
-      path: "/tmp/bthwani-storefront-compact-products.png",
+      path: screenshotPath('bthwani-storefront-compact-products.png'),
     });
     const customerInteractions = 1;
     await page.goto(origin);

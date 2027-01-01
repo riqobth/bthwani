@@ -1,3 +1,4 @@
+const { screenshotPath } = require('./browser-artifacts.cjs');
 // Verify Logistics (parcels / «وصل لي») screens across customer, captain, and operator.
 // Checks Arabic RTL, zero WCAG 2.1 AA axe violations, console errors, and 4xx/5xx responses.
 const assert = require('node:assert/strict');
@@ -88,7 +89,7 @@ async function publishFragileDenyingPolicy(browser) {
     await session.page.getByRole('button', { name: 'تأكيد الاعتماد', exact: true }).click();
     await session.page.waitForTimeout(1500);
     const body = await session.page.locator('body').innerText();
-    await session.page.screenshot({ path: '/tmp/bthwani-parcel-policy-operator-result.png', fullPage: true });
+    await session.page.screenshot({ path: screenshotPath('bthwani-parcel-policy-operator-result.png'), fullPage: true });
     assert.match(body, /تم اعتماد إصدار سياسة وصل لي رقم [0-9٠-٩]+\./, 'Operator policy was not published');
     console.log('PASS operator published parcel policy denying fragile requests');
   } finally {
@@ -157,7 +158,7 @@ async function checkRole(browser, role, navigateAndWait) {
           scrollNode.getBoundingClientRect().bottom <= navNode.getBoundingClientRect().top + 1,
         [await scrollViewport.elementHandle(), await bottomNavigation.elementHandle()]);
         assert.equal(contentReserved, true, 'Scrollable content must end above the fixed mobile navigation');
-        await page.screenshot({ path: '/tmp/bthwani-parcel-request-mobile-top.png' });
+        await page.screenshot({ path: screenshotPath('bthwani-parcel-request-mobile-top.png') });
         const submit = page.getByTestId('parcel-details-section').getByRole('button', { name: 'إرسال الطلب' });
         await submit.scrollIntoViewIfNeeded();
         const overlap = await page.evaluate(([submitNode, navNode]) => {
@@ -166,7 +167,7 @@ async function checkRole(browser, role, navigateAndWait) {
           return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
         }, [await submit.elementHandle(), await bottomNavigation.elementHandle()]);
         assert.equal(overlap, false, 'Parcel submit action must remain clear of the mobile navigation');
-        await page.screenshot({ path: '/tmp/bthwani-parcel-request-mobile-review.png' });
+        await page.screenshot({ path: screenshotPath('bthwani-parcel-request-mobile-review.png') });
 
         const pickup = page.getByTestId('parcel-pickup-section');
         const dropoff = page.getByTestId('parcel-dropoff-section');

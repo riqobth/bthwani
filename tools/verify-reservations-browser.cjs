@@ -1,3 +1,4 @@
+const { screenshotPath } = require('./browser-artifacts.cjs');
 // Run after ./dev live up all --reservations-demo.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -746,7 +747,7 @@ async function setOperatorReservationEligibility(operator, storeName, enabled) {
 
     const screenshot =
       process.env.BTHWANI_RESERVATION_SCREENSHOT ||
-      "/tmp/bthwani-reservations-customer.png";
+      screenshotPath('bthwani-reservations-customer.png');
     await customer.page.screenshot({ path: screenshot, fullPage: true });
     console.log(
       "PASS Merchant offer recovery, Customer request/approval/cancellation, Operator eligibility, discovery, RTL and axe",
@@ -760,7 +761,7 @@ async function setOperatorReservationEligibility(operator, storeName, enabled) {
         console.error(
           `Customer page text: ${(await customer.page.locator("body").innerText().catch(() => "<unavailable>")).slice(0, 6000)}`,
         );
-        await customer.page.screenshot({ path: "/tmp/bthwani-reservations-failure.png" }).catch(() => {});
+        await customer.page.screenshot({ path: screenshotPath('bthwani-reservations-failure.png') }).catch(() => {});
       }
     }
     if (stage.startsWith("Operator")) {
@@ -769,7 +770,7 @@ async function setOperatorReservationEligibility(operator, storeName, enabled) {
         console.error(
           `Operator page text: ${(await operator.page.locator("body").innerText().catch(() => "<unavailable>")).slice(0, 5000)}`,
         );
-      await operator?.page.screenshot({ path: "/tmp/bthwani-reservations-operator-failure.png" }).catch(() => {});
+      await operator?.page.screenshot({ path: screenshotPath('bthwani-reservations-operator-failure.png') }).catch(() => {});
     }
     throw error;
   } finally {

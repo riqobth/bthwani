@@ -1,3 +1,4 @@
+const { screenshotPath } = require('./browser-artifacts.cjs');
 // Verify the real Customer variant sheet with an isolated synthetic related-offer projection.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.BTHWANI_PLAYWRIGHT_MODULE||path.join(process.cwd(),'.git/bthwani-browser-tools/node_modules/playwright-core'));
@@ -49,7 +50,7 @@ if(!state||!axe)throw Error('Provide synthetic state and axe path');
   await page.addScriptTag({path:axe});
   const violations=await page.evaluate(async()=>(await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(item=>({id:item.id,nodes:item.nodes.map(node=>({target:node.target,html:node.html,summary:node.failureSummary}))})));
   assert.deepEqual(violations,[],JSON.stringify(violations));
-  await page.screenshot({path:'/tmp/bthwani-store-variant-selection-mobile.png',fullPage:true});
+  await page.screenshot({path:screenshotPath('bthwani-store-variant-selection-mobile.png'),fullPage:true});
   console.log('PASS mobile RTL variant sheet, unique option-specific action names, and axe. Visible action remains one tap per option.');
  }finally{await browser.close()}
 })().catch(error=>{console.error(error.message);process.exitCode=1});

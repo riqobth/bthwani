@@ -68,6 +68,7 @@ jobs:
           python3 -B -m unittest discover -s infra/ci -p 'test_*.py'
           python3 -B -m unittest discover -s infra/dev -p 'test_*.py'
           node --test infra/dev/check-fast.test.cjs
+          node --test tools/browser-artifacts.test.cjs
           python3 -B -c 'import ast,pathlib; [ast.parse(p.read_text(), filename=str(p)) for root in ("infra/dev", "infra/ci") for p in pathlib.Path(root).glob("*.py")]'
 
   backend:
