@@ -308,7 +308,7 @@ export function StorefrontHeader({
           gap: spacing.xs,
           paddingHorizontal: spacing.md,
           paddingTop: spacing.md,
-          paddingBottom: spacing.xs,
+          paddingBottom: spacing.sm,
         }}
       >
         {back}
