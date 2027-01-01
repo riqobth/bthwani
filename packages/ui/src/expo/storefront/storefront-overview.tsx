@@ -35,7 +35,7 @@ export function StoreOverview({store,media,mediaImageUri,onRetry,onRefresh,refre
  const {width}=useWindowDimensions();
  const [failedCover,setFailedCover]=useState<string>();
  const [expandedCover,setExpandedCover]=useState<string>();
- const [details,setDetails]=useState(false);
+ const [details,setDetails]=useState(shopping);
  const cover=media?.cover&&mediaImageUri?mediaImageUri(store.id,'cover',media.cover.digest):undefined;
  return <Stack radius="panel" gap="sm">
    {!shopping&&cover&&failedCover!==cover?<Pressable accessibilityRole="button" accessibilityLabel="تكبير صورة غلاف المتجر"

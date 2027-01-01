@@ -11,10 +11,10 @@ import {Body,Button,Field,ItemTitle,Row,Stack} from '../components/primitives';
 // Measure the available pane so the grid also fits beside the cart on wide screens.
 export function StorefrontOfferGrid({children}:{children:ReactNode}){
  const [width,setWidth]=useState(0);
- const columns=Children.count(children)===1?1:width>=720?3:width>=320?2:1;
+ const columns=1;
  const cellWidth=width>0?(width-spacing.md*(columns-1))/columns:undefined;
  return <View onLayout={event=>setWidth(event.nativeEvent.layout.width)}
-  style={{flexDirection:'row',flexWrap:'wrap',alignItems:'flex-start',gap:spacing.md}}>
+  style={{flexDirection:'column',alignItems:'stretch',gap:spacing.sm}}>
   {Children.map(children,child=><View style={{width:cellWidth??'100%'}}>{child}</View>)}
  </View>;
 }
@@ -46,9 +46,9 @@ export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onC
   disabled={busy||locked||limitReached||issue==='changed'||item.orderingHoursOpen===false} onPress={()=>onChange(1)}>
   {storefront?'+ إضافة':'إضافة للسلة'}
  </Button>;
- return <Stack testID={`market-offer-${item.id}`} padding="sm" radius="card" background="surface" borderWidth={1} borderColor="border" gap="sm">
-  <Row gap="sm" alignItems={storefront?"stretch":"center"} flexDirection={storefront?"column":"row"}>
-   <View style={storefront?{width:"100%",aspectRatio:single?1.9:1.4,maxHeight:single?220:undefined,borderRadius:radii.medium,overflow:"hidden"}:{width:"31%",minWidth:82,maxWidth:160,height:112,borderRadius:radii.medium,overflow:"hidden",flexShrink:0}}>
+ return <Stack testID={`market-offer-${item.id}`} padding="sm" radius="card" background="surface" borderWidth={1} borderColor="border" gap={storefront?"none":"sm"}>
+  <Row gap="sm" alignItems="center" flexDirection="row">
+   <View style={storefront?{width:"30%",minWidth:84,maxWidth:144,height:112,borderRadius:radii.medium,overflow:"hidden",flexShrink:0}:{width:"31%",minWidth:82,maxWidth:160,height:112,borderRadius:radii.medium,overflow:"hidden",flexShrink:0}}>
    <Pressable accessibilityRole="button" accessibilityLabel={`عرض تفاصيل ${item.title}`} onPress={onInspect}
     style={{flex:1,backgroundColor:theme.tint,alignItems:'center',justifyContent:'center'}}>
     {imageUri&&failedImage!==imageUri?<ExpoImage source={{uri:imageUri}} accessibilityLabel={item.title}
@@ -62,7 +62,7 @@ export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onC
     <MaterialCommunityIcons name={favorite?'heart':'heart-outline'} size={18} color={favorite?theme.accent:theme.muted}/>
    </Pressable>:null}
    </View>
-   <Stack {...(storefront?{}:{flex:1})} gap="xs">
+   <Stack flex={1} gap="xs">
     {storefront?<Pressable accessibilityRole="button" accessibilityLabel={`تفاصيل ${item.title}`} onPress={onInspect} style={{minHeight:44,justifyContent:'center'}}>
      <ItemTitle>{offerDisplayTitle(item)}</ItemTitle>
     </Pressable>:<ItemTitle>{item.title}</ItemTitle>}

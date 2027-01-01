@@ -323,8 +323,7 @@ function StoreExperienceContent({discountRevision,contact,retryContact,policies,
  }
  return <Stack gap="lg">
   <StorefrontSurface shopping appearance={storeAppearance}>
-   <StorefrontHeader shopping coverUri={storeMedia.rows[0]?.cover?api.storeMediaImageUri(store.id,'cover',storeMedia.rows[0].cover.digest):undefined}
-    coverAlt={storeMedia.rows[0]?.cover?.alt} name={store.name} subtitle={`${store.activity} · ${store.city}`} appearance={storeAppearance} backLabel={backLabel} onBack={onBack} busy={busy}
+   <StorefrontHeader shopping name={store.name} subtitle={`${store.activity} · ${store.city}`} appearance={storeAppearance} backLabel={backLabel} onBack={onBack} busy={busy}
     logoUri={storeMedia.rows[0]?.logo?api.storeMediaImageUri(store.id,'logo',storeMedia.rows[0].logo.digest):undefined}
     logoAlt={storeMedia.rows[0]?.logo?.alt}
     cartCount={review.lines.reduce((sum,line)=>sum+(draftQuantity(line)??0),0)}

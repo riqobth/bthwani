@@ -18,6 +18,7 @@ export function RelatedStoresPanel({api,session,scope,storeId,origin,onOrigin,on
  const [verified,setVerified]=useState<NearbyOrigin|null>(null);
  const [preview,setPreview]=useState<{id:number;offers:Offer[]|null}|null>(null);
  const [previewAttempt,setPreviewAttempt]=useState(0);
+ const [expanded,setExpanded]=useState(false);
  const current=origin&&origin.scope===scope?origin:null;
  useEffect(()=>{
   let live=true,active=true,generation=0;
@@ -89,12 +90,14 @@ export function RelatedStoresPanel({api,session,scope,storeId,origin,onOrigin,on
  },[api,nearestId,rows,previewAttempt]);
  const currentPreview=preview?.id===nearestId?preview:null;
  if(!failed&&(!rows||!members.length))return null;
- return <Card padding="lg" gap="md">
-  <SectionTitle>متاجر النشاط المرتبطة</SectionTitle>
-  {failed?<Stack gap="sm">
+ return <Card padding="sm" gap="xs">
+  <Button compact variant="ghost" expanded={expanded} onPress={()=>setExpanded(value=>!value)}>
+   {expanded?'إخفاء المتاجر المرتبطة':'متاجر مرتبطة · عرض الاقتراحات'}
+  </Button>
+  {expanded&&failed?<Stack gap="sm">
    <Banner tone="warning" role="alert">تعذر تحميل المتاجر المرتبطة.</Banner>
    <Button onPress={()=>setRequest({id:storeId})}>إعادة المحاولة</Button>
-  </Stack>:<>
+  </Stack>:expanded?<>
    <Body color="muted">لكل متجر عروضه وأسعاره الحالية. اختر متجرًا لمراجعة عروضه.</Body>
    {nearest?<Body emphasis="strong">الأقرب المتاح للطلب حاليًا · {nearest.row.name} · {distanceLabel(nearest.km)}</Body>:null}
    {nearestId!==undefined?<Stack gap="xs">
@@ -116,7 +119,7 @@ export function RelatedStoresPanel({api,session,scope,storeId,origin,onOrigin,on
     {!orderableStoreState(row)?<Body color="muted">الطلبات غير متاحة حاليًا</Body>:null}
     {row.id!==storeId&&row.id!==nearestId?<Button variant="ghost" onPress={()=>onOpen(row.id)}>فتح المتجر</Button>:null}
    </Stack>)}
-  </>}
+  </>:null}
   {picker?<NearbyLocationPicker api={api} session={session} scope={scope} origin={current}
    onSelect={value=>{onOrigin(value);setPicker(false)}} onStale={()=>onOrigin(null)} onClose={()=>setPicker(false)}/>:null}
  </Card>;

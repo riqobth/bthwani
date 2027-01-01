@@ -76,6 +76,14 @@ if(!axe||!state)throw Error('Provide BTHWANI_AXE_PATH and BTHWANI_SYNTHETIC_STAT
   assert.deepEqual(violations,[]);
   await page.getByRole('button',{name:'عرض المتجر',exact:true}).click();
   await page.getByText('حليب',{exact:true}).waitFor();
+  const storefrontOffers=page.getByTestId(/^market-offer-/);
+  assert.ok(await storefrontOffers.count()>0,'Storefront should render its products');
+  const firstOfferWidth=await storefrontOffers.first().evaluate(element=>element.getBoundingClientRect().width);
+  const storefrontWidth=await page.locator('body').evaluate(element=>element.getBoundingClientRect().width);
+  assert.ok(firstOfferWidth>=storefrontWidth*0.75,`Storefront products should use compact single-column rows, got ${firstOfferWidth}/${storefrontWidth}`);
+  const storefrontViolations=await page.evaluate(async()=>(await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>({id:v.id,nodes:v.nodes.map(node=>({target:node.target,summary:node.failureSummary}))})));
+  assert.deepEqual(storefrontViolations,[]);
+  await page.screenshot({path:'/tmp/bthwani-storefront-compact-products.png',fullPage:true});
   const customerInteractions=1;
   await page.goto(origin);
   await page.getByRole('button',{name:'وصل لي',exact:true}).click();
