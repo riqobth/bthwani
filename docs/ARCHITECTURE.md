@@ -954,6 +954,11 @@ code when rights, security, compatibility and lifecycle cost support it. Otherwi
 implement the behavior within BTHWANI's owning domains. Do not inherit a
 reference stack or introduce a competing authority by default.
 
+When evidence comes from reverse-engineering an application or site, follow the
+[reverse-analysis governance](REVERSE-ENGINEERING-GOVERNANCE.ar.md) for
+authorization, coverage and evidence. Architecture and product owners retain
+authority over adoption and implementation decisions.
+
 ### Choosing a coherent responsibility
 
 Fleetbase is the first external reference for responsibilities it covers.

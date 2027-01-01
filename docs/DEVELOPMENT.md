@@ -62,6 +62,11 @@ the blocker and next action. Reuse valid evidence and continue ready work while
 other parts remain under review. An audit inventory does not establish acceptance
 or require a separate backlog.
 
+Reverse-engineering audits use the [canonical reverse-analysis governance](REVERSE-ENGINEERING-GOVERNANCE.ar.md)
+for authorization, dynamic and static evidence, coverage and limits. Carry
+confirmed useful findings through the owning issue into an implemented,
+integrated and verified BTHWANI capability.
+
 ## Delegation and coordination
 
 Use subagents only when necessary to complete work safely or obtain a mandatory
