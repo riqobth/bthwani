@@ -335,17 +335,6 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
   {review.overflow?<Body role="alert" color="danger">خفّض الكمية لتقليل الإجمالي.</Body>:null}
   </Stack>
   <Stack background="surface" radius="card" borderWidth={1} borderColor="border" gap="md" padding="md">
-   {review.valid&&review.total!==null?<ReviewedTotal total={payableTotal??review.total} currency={review.currency}/>:<Body role="alert" color="warning">راجع كميات السلة والعروض قبل التأكيد.</Body>}
-   {review.valid&&review.total!==null&&review.currency&&payableTotal!==null?<Stack gap="xs" testID="checkout-price-summary">
-    <Row justifyContent="space-between"><Body color="muted">الأصناف قبل الخصم</Body><Body>{formatMoney(review.total,review.currency)}</Body></Row>
-    {review.total>payableTotal?<Row justifyContent="space-between"><Body color="success">الخصم</Body>
-     <Body color="success">{formatMoney(review.total-payableTotal,review.currency)}</Body></Row>:null}
-    <Row justifyContent="space-between"><Body color="muted">التسليم</Body>
-     <Body>{effectiveMethod==='pickup'?'استلام من المتجر':effectiveMethod==='delivery'?
-      (effectiveSource==='bthwani'?'كابتن بثواني':effectiveSource==='store'?'كابتن المتجر':'لم يُحدد بعد'):'لم يُحدد بعد'}</Body></Row>
-    {effectiveMethod==='delivery'&&baseFee?.baseFeeMinor===0?<Row justifyContent="space-between">
-     <Body color="muted">أجرة المنطقة الأساسية</Body><Body>لا تُحصّل</Body></Row>:null}
-   </Stack>:null}
    {!fixedItems&&api&&review.valid&&review.currency?<Row gap="xs" flexWrap="wrap" alignItems="center">
     <BasketComparison api={api} storeId={store.id} review={review} disabled={busy||locked}/>
     <BudgetPreview key={`${store.id}:${review.currency}`} api={api} storeId={store.id} review={review} disabled={busy||locked} onApply={onApplyBudget}/>
@@ -364,7 +353,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
     !effectiveMethod?<Body role="alert" color="warning">{fulfillment.deliveryReason==='disabled'
      ?'لا يمكن تأكيد الطلب الآن. الاستلام والتوصيل متوقفان.'
      :'لا يمكن تأكيد الطلب الآن. لا توجد منطقة توصيل متاحة والاستلام من المتجر متوقف.'}</Body>:
-    requiresPickup?<Body color="success">هذا الطلب لا يتطلب دفعًا. الاستلام من المتجر.</Body>:<Body color="muted">{mixedRequired?'اختر مبلغ المحفظة وراجع المبلغ المتبقي للكابتن.':cashRequired?'تأكيد الطلب يحجز المنتجات. تدفع للكابتن عند الاستلام.':'تأكيد الطلب يحجز المنتجات. الدفع من المحفظة خطوة منفصلة.'}</Body>}
+    requiresPickup?<Body color="success">هذا الطلب لا يتطلب دفعًا. الاستلام من المتجر.</Body>:null}
    {effectiveMethod==='pickup'&&!supportsDeliveryChoice&&!requiresPickup?<Body>طريقة التسليم: الاستلام من المتجر</Body>:null}
    {supportsDeliveryChoice?<Stack gap="sm" testID="checkout-handover-choice">
     <Body emphasis="strong">طريقة التسليم</Body>
@@ -529,6 +518,17 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
       {cashConfirmed?<Body role="status" color="success">تم تأكيد تفاصيل الدفع النقدي لهذا الطلب.</Body>:
        <Button compact variant="secondary" disabled={busy||locked||!review.valid||!deliveryValid||staleAddress} onPress={()=>setConfirmedCash(confirmationKey)}>أؤكد تفاصيل الطلب النقدي</Button>}
      </>:null}
+   </Stack>:null}
+   {review.valid&&review.total!==null?<ReviewedTotal total={payableTotal??review.total} currency={review.currency}/>:<Body role="alert" color="warning">راجع كميات السلة والعروض قبل التأكيد.</Body>}
+   {review.valid&&review.total!==null&&review.currency&&payableTotal!==null?<Stack gap="xs" testID="checkout-price-summary">
+    <Row justifyContent="space-between"><Body color="muted">الأصناف قبل الخصم</Body><Body>{formatMoney(review.total,review.currency)}</Body></Row>
+    {review.total>payableTotal?<Row justifyContent="space-between"><Body color="success">الخصم</Body>
+     <Body color="success">{formatMoney(review.total-payableTotal,review.currency)}</Body></Row>:null}
+    <Row justifyContent="space-between"><Body color="muted">التسليم</Body>
+     <Body>{effectiveMethod==='pickup'?'استلام من المتجر':effectiveMethod==='delivery'?
+      (effectiveSource==='bthwani'?'كابتن بثواني':effectiveSource==='store'?'كابتن المتجر':'لم يُحدد بعد'):'لم يُحدد بعد'}</Body></Row>
+    {effectiveMethod==='delivery'&&baseFee?.baseFeeMinor===0?<Row justifyContent="space-between">
+     <Body color="muted">أجرة المنطقة الأساسية</Body><Body>لا تُحصّل</Body></Row>:null}
    </Stack>:null}
    {signedIn&&review.valid?<StorePolicyReview review={policies}/>:null}
    {signedIn?(!setInvoiceFooter?<Button variant="primary" disabled={checkoutDisabled} onPress={submit}>{confirmLabel}</Button>:null):<Body>سجّل الدخول لإتمام الطلب.</Body>}
