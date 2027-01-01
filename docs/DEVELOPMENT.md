@@ -886,23 +886,39 @@ of tier. Reclassify when inspection reveals a shared contract, protected
 boundary or wider journey impact. If two tiers apply, use the stronger
 requirements for the affected responsibility.
 
-For each additional tool, identify the question it will answer and the
-evidence it adds. Prefer existing qualified evidence or a direct owner check
-when it answers the same question. Use a tool when its trigger applies and
-its evidence is needed; if mandatory evidence cannot be obtained, record the
-specific blocker and leave the affected acceptance open. Tool choice never
-authorizes disclosure, spending, external writes or bypassing protections.
+For material and high-risk work, assess the installed tool responsibilities
+against the triggers below before dependent decisions. In the owning issue,
+record each plausible trigger as applicable or not applicable with a brief
+reason. For applicable responsibilities, record the tool or qualified method,
+scope, result, impact on the decision and evidence location. Combine entries
+that share evidence. For focused work, record the direct check and any
+exceptional trigger without a tool inventory.
 
-For a coherent outcome, keep one concise issue record with scope, acceptance, the checks that were actually useful, and their results. Name an omitted tool only when a task-specific trigger might reasonably have applied. Do not create six-tool status inventories or separate reports by default.
+When a trigger applies, perform its responsibility before acceptance.
+Use the named tool when its execution is required by the criterion or when
+it is needed to obtain the evidence. Guidance skills can be applied in the
+working context without a separate CLI. Reuse valid evidence for an unchanged
+candidate and scope. A qualified equivalent is allowed only when the owning
+policy permits it and establishes the same criterion. Record the equivalence
+and limitations. If a required tool or evidence is unavailable, record the
+concrete blocker, continue independent work and leave the affected acceptance
+open. Time pressure, task size and an unrelated passing check do not waive a gate.
 
-| Responsibility | Use when it adds evidence |
+Tool selection never authorizes disclosure, spending, external writes or
+bypassing protections. Reassess triggers when scope or risk changes. Resolve
+material findings at their owners and verify the correction or record the
+remaining gap. A tool invocation without relevant findings and evidence
+does not establish acceptance. Keep the record in the owning issue without
+separate reports or repeated inventories.
+
+| Responsibility | Trigger and required evidence |
 | --- | --- |
-| Graphify | Use when source relationships, dependency reach, or ownership are unclear enough to affect the design. Scope it to a disposable copy of relevant tracked code. Record version, revision, scope, and result. Do not enable external labeling, document or media extraction, hooks, watch, MCP, or database access without separate authorization and need. |
-| Spec Kit | Use when requirements, interfaces, dependencies, or acceptance need a durable structured plan. Keep artifacts proportionate, reuse accepted specifications, and remove temporary files after transferring decisions to their owners. |
-| Ponytail and Superpowers | Apply relevant simplification, debugging, testing, or review guidance during coding when it improves the result. Do not require separate CLI invocations or repeated planning. |
+| Graphify | Run scoped analysis when source relationships, dependency reach, or ownership remain unclear after ordinary navigation and affect the decision. Use a disposable copy of relevant tracked code. Record version, revision, scope, and result. Do not enable external labeling, document or media extraction, hooks, watch, MCP, or database access without separate authorization and need. |
+| Spec Kit | Use a scoped specification and consistency checks when requirements, interfaces, dependencies, or acceptance need a durable structured plan. Reuse accepted specifications and remove temporary files after transferring decisions to their owners. |
+| Ponytail and Superpowers | During coding, apply relevant simplification, debugging, testing and verification guidance. Establish the cause of failures and verify corrections. Use planning or review guidance when ambiguity or risk warrants it. No separate CLI or repeated planning is required. |
 | 100x Engineer | Use for material coding with meaningful correctness, failure, or cross-consumer risks. |
 | Elephant-Goldfish | Use for significant architecture, ambiguous cross-domain contracts, or high-risk decisions that benefit from an independent review. Record reviewer independence and limitations. |
-| Design guidance | Follow existing BTHWANI components and tokens for a localized UI change. Consult UI/UX Pro Max, Brand, Impeccable, or Unslop when the experience, identity, UI-quality, or redesign responsibility calls for them. Reserve the full design council and coverage gate for material interface work. |
+| Design guidance | Follow existing BTHWANI components and tokens for localized UI changes. Apply UI/UX Pro Max for material experience design, Brand for identity changes, Design System for shared system changes, Impeccable for material UI critique and Unslop for major redesigns. Apply the design council and coverage gate for material interface work. |
 | Playwright and axe | Use Playwright when affected web behavior or regression risk benefits from a reproducible journey check. Use axe when the changed scope needs automated accessibility evidence. A localized change can be verified in the live preview. Add manual Arabic/RTL, keyboard, reduced-motion, and rendered inspection when relevant. |
 | Postman | Use for affected HTTP contracts when it adds reproducible evidence beyond owner-native tests. The canonical OpenAPI contract remains authoritative. |
 | k6 | Use for measurable performance work when representative scenarios and objectives exist. Keep usage reporting disabled. |
