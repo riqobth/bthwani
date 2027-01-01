@@ -43,7 +43,7 @@ async function audit(page){
   assert.ok(bakery,'Synthetic owned Store missing');
   const page=await owner.context.newPage();
   await page.goto(owner.origin+'/store/'+bakery.id);
-  await page.getByRole('button',{name:/^إضافة خبز بر · رغيف$/}).click({timeout:60000});
+  await page.getByRole('button',{name:/^إضافة (خبز بر · رغيف|عسل تجريبي · عبوة)$/}).first().click({timeout:60000});
   await page.getByTestId('checkout-price-summary').waitFor({timeout:60000});
   await page.getByTestId('checkout-handover-choice').getByRole('button',{name:'الاستلام من المتجر',exact:true}).click();
   await page.getByTestId('checkout-price-summary').getByText('الأصناف قبل الخصم',{exact:true}).waitFor();
