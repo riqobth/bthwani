@@ -31,3 +31,7 @@ export function distanceLabel(km:number){
  if(km<1)return `نحو ${number.format(Math.round(km*1000/10)*10)} م`;
  return `نحو ${number.format(km)} كم`;
 }
+export function compactDistanceLabel(km:number){
+ if(!Number.isFinite(km)||km<0)return undefined;
+ return `${km.toFixed(2)} كيلو`;
+}

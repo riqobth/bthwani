@@ -22,7 +22,8 @@ import type {StoreCarts} from '../../cart/cart';
 import {acceptsOrders,browsePublishedStores,supportsDelivery,type StoreFilters,type StoreOrder} from './store-search';
 import {serviceCities} from '../../home/browsing-location';
 import {NearbyLocationPicker} from '../locations/NearbyLocationPicker';
-import {distanceLabel,straightLineKm,type NearbyOrigin} from '../locations/nearby-stores';
+import {localSimulation,syntheticLocation} from '@bthwani/ui/local-simulation';
+import {compactDistanceLabel,straightLineKm,type NearbyOrigin} from '../locations/nearby-stores';
 import {cityHoursToday} from '../../stores/metadata/city-hours-today';
 import {DiscoveryHero} from '../DiscoveryHero';
 const storeReelTargets=['store','product','offer'] as const;
@@ -394,7 +395,8 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
      const primaryAlt=logo?.alt;
      const activeCampaign=campaigns.find(c=>c.storeId===store.id);
      const isOpen=acceptsOrders(store);
-     const distanceText=nearby&&store.discoveryLocation?distanceLabel(straightLineKm(nearby.point,store.discoveryLocation)):undefined;
+     const distancePoint=nearby?.point??(localSimulation?syntheticLocation:undefined);
+     const distanceText=distancePoint&&store.discoveryLocation?compactDistanceLabel(straightLineKm(distancePoint,store.discoveryLocation)):undefined;
      return <View key={store.id} testID={`discovery-store-${store.id}`}
       style={{width:wide?(width>=1200?'32%':'49%'):'100%',backgroundColor:t.surface,
        borderWidth:1,borderColor:t.border,borderRadius:radii.card,paddingHorizontal:10,paddingVertical:10,marginBottom:8}}>
