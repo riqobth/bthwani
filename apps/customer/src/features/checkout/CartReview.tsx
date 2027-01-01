@@ -368,7 +368,10 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
     </Row>
     {effectiveMethod==='delivery'?<Stack gap="xs">
      {!storeDeliveryOk?<Body size="caption" color="muted">توصيل المتجر غير متاح لهذا المتجر حاليًا.</Body>:null}
-     <Body size="caption" color="muted">يُسند الطلب إلى كابتن من الجهة المختارة بعد التأكيد، وتظهر بياناته عند الإسناد.</Body>
+     <Body size="caption" color="muted">{effectiveSource==='store'
+      ?'يتولى المتجر التوصيل بكابتنه. يمكنك رفع شكوى من دعم الطلب بعد التأكيد.'
+      :'تتولى بثواني التوصيل. يمكنك رفع شكوى من دعم الطلب بعد التأكيد.'}</Body>
+     <Body size="caption" color="muted">تظهر حالة الإسناد بعد تأكيد الطلب.</Body>
     </Stack>:null}
     {effectiveMethod==='delivery'?<Stack gap="sm">
      {!thresholdResult?<Body color="muted">جارٍ التحقق من شروط التوصيل…</Body>:
