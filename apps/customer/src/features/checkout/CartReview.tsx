@@ -160,7 +160,8 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  const thresholdResult=thresholdReview.result;
  const thresholdPolicy=thresholdResult&&'policy' in thresholdResult?thresholdResult.policy:undefined;
  const thresholdCurrencyMismatch=!!thresholdPolicy?.currency&&thresholdPolicy.currency!==review.currency;
- const belowDeliveryMinimum=thresholdPolicy?.minimumMinor!=null&&payableTotal!==null&&payableTotal<thresholdPolicy.minimumMinor;
+ const belowDeliveryMinimum=!!thresholdPolicy&&!thresholdPolicy.requiresReview&&!thresholdCurrencyMismatch&&
+  thresholdPolicy.minimumMinor!=null&&payableTotal!==null&&payableTotal<thresholdPolicy.minimumMinor;
  const thresholdBlocked=effectiveMethod==='delivery'&&(!thresholdPolicy||thresholdPolicy.requiresReview||thresholdCurrencyMismatch||belowDeliveryMinimum);
  const requestScope=useMemo(()=>eligibilityScope?{key:eligibilityScope,attempt,api}:null,[eligibilityScope,attempt,api]);
  const [availability,setAvailability]=useState<{scope:NonNullable<typeof requestScope>;state:'wallet'|'cash'|'mixed'|'agreement_gap'}|{scope:NonNullable<typeof requestScope>;failed:true}|null>(null);
@@ -380,6 +381,8 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
        {thresholdPolicy.minimumMinor!==null&&thresholdPolicy.currency?<Body color={belowDeliveryMinimum?'warning':'muted'}>
         الحد الأدنى للطلب مع التوصيل {formatMoney(thresholdPolicy.minimumMinor,thresholdPolicy.currency)}
        </Body>:null}
+       {belowDeliveryMinimum&&thresholdPolicy.minimumMinor!==null&&thresholdPolicy.currency&&payableTotal!==null?
+        <Body color="warning">أضف أصنافًا بقيمة {formatMoney(thresholdPolicy.minimumMinor-payableTotal,thresholdPolicy.currency)} لبلوغ حد التوصيل.</Body>:null}
        {belowDeliveryMinimum&&store.pickupEnabled?<Button compact variant="secondary" disabled={busy}
         onPress={()=>setHandoverMethod('pickup')}>اختر الاستلام من المتجر</Button>:null}
        {thresholdPolicy.freeThresholdMinor!==null&&thresholdPolicy.currency?<Body color="muted">
