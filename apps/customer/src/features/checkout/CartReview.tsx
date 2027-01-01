@@ -66,7 +66,7 @@ function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}
   pulse.start();
   return ()=>pulse.stop();
  },[total,reduced,scale]);
- return <Animated.View style={{alignSelf:'flex-end',transform:[{scale}]}}><SectionTitle>الإجمالي {currency?formatMoney(total,currency):'—'}</SectionTitle></Animated.View>;
+ return <Animated.View style={{alignSelf:'flex-end',transform:[{scale}]}}><SectionTitle>إجمالي الأصناف {currency?formatMoney(total,currency):'—'}</SectionTitle></Animated.View>;
 }
 
 export type CheckoutChoice={automaticDiscountReview?:ReviewedCheckout['automaticDiscountReview'];quantityDiscountFingerprint?:string;gift?:ReviewedCheckout['gift'];deliveryThresholdReview?:ReviewedCheckout['deliveryThresholdReview'];items?:ReviewedCheckout['items'];storePolicyRevisions?:StorePolicyRevisions;campaignId?:number;expectedTotalMinor?:number;savedAddressId?:number;handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection;couponCode?:string;paymentMode?:'cash'|'wallet'|'mixed';walletMinor?:number;riskConfirmed?:boolean};
@@ -318,6 +318,16 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
   {review.overflow?<Body role="alert" color="danger">خفّض الكمية لتقليل الإجمالي.</Body>:null}
   <Stack borderTopWidth={1} borderColor="border" gap="md" padding="md">
    {review.valid&&review.total!==null?<ReviewedTotal total={payableTotal??review.total} currency={review.currency}/>:<Body role="alert" color="warning">راجع كميات السلة والعروض قبل التأكيد.</Body>}
+   {review.valid&&review.total!==null&&review.currency&&payableTotal!==null?<Stack gap="xs" testID="checkout-price-summary">
+    <Row justifyContent="space-between"><Body color="muted">الأصناف قبل الخصم</Body><Body>{formatMoney(review.total,review.currency)}</Body></Row>
+    {review.total>payableTotal?<Row justifyContent="space-between"><Body color="success">الخصم</Body>
+     <Body color="success">{formatMoney(review.total-payableTotal,review.currency)}</Body></Row>:null}
+    <Row justifyContent="space-between"><Body color="muted">التسليم</Body>
+     <Body>{effectiveMethod==='pickup'?'استلام من المتجر':effectiveMethod==='delivery'?
+      (effectiveSource==='bthwani'?'كابتن بثواني':effectiveSource==='store'?'كابتن المتجر':'لم يُحدد بعد'):'لم يُحدد بعد'}</Body></Row>
+    {effectiveMethod==='delivery'&&baseFee?.baseFeeMinor===0?<Row justifyContent="space-between">
+     <Body color="muted">أجرة المنطقة الأساسية</Body><Body>لا تُحصّل</Body></Row>:null}
+   </Stack>:null}
    {!fixedItems&&api&&review.valid&&review.currency?<Row gap="xs" flexWrap="wrap" alignItems="center">
     <BasketComparison api={api} storeId={store.id} review={review} disabled={busy||locked}/>
     <BudgetPreview key={`${store.id}:${review.currency}`} api={api} storeId={store.id} review={review} disabled={busy||locked} onApply={onApplyBudget}/>

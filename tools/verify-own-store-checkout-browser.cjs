@@ -45,7 +45,8 @@ async function audit(page){
   await page.goto(owner.origin+'/store/'+bakery.id);
   await page.getByRole('button',{name:/^إضافة خبز بر · رغيف$/}).click({timeout:60000});
   await page.getByText('سلة المتجر',{exact:true}).waitFor({timeout:60000});
-  await page.getByRole('button',{name:'الاستلام من المتجر',exact:true}).click();
+  await page.getByTestId('checkout-handover-choice').getByRole('button',{name:'الاستلام من المتجر',exact:true}).click();
+  await page.getByTestId('checkout-price-summary').getByText('الأصناف قبل الخصم',{exact:true}).waitFor();
   await audit(page);
   const submitted=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/orders',{timeout:60000});
   await page.getByRole('button',{name:/^تأكيد الطلب(?: وفق الشروط المعروضة)?$/}).click();

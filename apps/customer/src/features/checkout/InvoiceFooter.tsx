@@ -8,7 +8,7 @@ export function InvoiceFooter({action}:{action:InvoiceAction|null}){
  if(!action)return null;
  return <Stack background="surface" borderTopWidth={1} borderColor="border" padding="md" gap="sm">
   <Row alignItems="center" justifyContent="space-between">
-   <Body color="muted">الإجمالي</Body><Body emphasis="strong">{action.total}</Body>
+   <Body color="muted">إجمالي الأصناف</Body><Body emphasis="strong">{action.total}</Body>
   </Row>
   <Button variant="primary" disabled={action.disabled} onPress={action.submit}>{action.label??'تأكيد الطلب'}</Button>
  </Stack>;
