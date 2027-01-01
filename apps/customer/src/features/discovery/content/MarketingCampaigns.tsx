@@ -98,7 +98,7 @@ function CampaignImagePreview({c,imageUri,onClose}:{c:FeaturedMarketingCampaign;
  </View>;
 }
 
-function CampaignVisualCard({c,imageUri,selected,onSelect}:{c:FeaturedMarketingCampaign;imageUri?:string;selected:boolean;onSelect:()=>void}){
+function CampaignVisualCard({c,imageUri,logoUri,selected,onSelect}:{c:FeaturedMarketingCampaign;imageUri?:string;logoUri?:string;selected:boolean;onSelect:()=>void}){
  const theme=useDesignTheme(),typeStyle=useDesignTypography(),viewportWidth=useWindowDimensions().width;
  const cardWidth=Math.min(300,Math.max(248,viewportWidth-96));
  const [failedUri,setFailedUri]=useState<string>();
@@ -112,7 +112,7 @@ function CampaignVisualCard({c,imageUri,selected,onSelect}:{c:FeaturedMarketingC
  },[enlarged]);
  return <View testID={`marketing-campaign-card-${c.id}`} style={{width:cardWidth,borderRadius:radii.card,overflow:'hidden',
   borderWidth:1,borderColor:selected?theme.accent:theme.border,backgroundColor:theme.surface}}>
-  <View style={{aspectRatio:16/9,backgroundColor:theme.tint,overflow:'hidden',alignItems:'center',justifyContent:'center'}}>
+  <View style={{aspectRatio:1.18,backgroundColor:theme.tint,overflow:'hidden',alignItems:'center',justifyContent:'center'}}>
    {imageAvailable?<View accessible={false} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
     style={{width:'100%',height:'100%'}}><Image source={{uri:imageUri}} contentFit="cover" accessible={false}
     onError={()=>setFailedUri(imageUri)} style={{width:'100%',height:'100%'}}/></View>:
@@ -123,11 +123,26 @@ function CampaignVisualCard({c,imageUri,selected,onSelect}:{c:FeaturedMarketingC
      </View>
      <Text style={[typeStyle('caption'),{color:theme.accent,fontWeight:'700'}]}>عرض من متجر بثواني</Text>
     </View>}
-   {imageAvailable?<Pressable accessibilityRole="button" accessibilityLabel={`تكبير صورة متجر ${c.storeName}`}
-    onPress={()=>setEnlarged(true)} style={({pressed})=>({position:'absolute',bottom:0,end:0,width:48,height:48,
+   {imageAvailable?<>
+    <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+     style={{position:'absolute',top:10,end:10,start:10,alignItems:'flex-end'}}>
+     <View style={{maxWidth:'88%',paddingHorizontal:10,paddingVertical:6,borderRadius:radii.control,backgroundColor:theme.surface}}>
+      <Text numberOfLines={2} style={[typeStyle('caption'),{color:theme.accent,fontWeight:'700'}]}>{c.title}</Text>
+     </View>
+    </View>
+    <View accessible={false} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+     style={{position:'absolute',bottom:10,start:10,end:54,flexDirection:'row',alignItems:'center',gap:8,
+      alignSelf:'flex-start',backgroundColor:theme.overlay,borderRadius:radii.control,padding:6}}>
+     {logoUri?<Image source={{uri:logoUri}} contentFit="cover" accessible={false}
+      style={{width:36,height:36,borderRadius:18,backgroundColor:theme.surface}}/>:null}
+     <Text numberOfLines={1} style={[typeStyle('caption'),{color:theme.onBrand,fontWeight:'700',flexShrink:1}]}>{c.storeName}</Text>
+    </View>
+    <Pressable accessibilityRole="button" accessibilityLabel={`تكبير صورة متجر ${c.storeName}`}
+     onPress={()=>setEnlarged(true)} style={({pressed})=>({position:'absolute',bottom:0,end:0,width:48,height:48,
      alignItems:'center',justifyContent:'center',backgroundColor:theme.overlay,opacity:pressed?0.75:1})}>
     <Feather name="zoom-in" size={22} color={theme.onBrand} accessible={false}/>
-   </Pressable>:null}
+    </Pressable>
+   </>:null}
   </View>
   <Pressable accessible accessibilityRole="button" accessibilityLabel={`${c.title}، ${c.storeName}، تفاصيل العرض`}
    accessibilityHint="عرض تفاصيل الحملة" accessibilityState={{expanded:selected}} aria-expanded={selected} onPress={onSelect}
@@ -153,13 +168,16 @@ export function MarketingCampaigns({api,rows,discovery,onOpen}:{api:Client;rows:
  const mediaIds=discovery?[...new Set(rows.map(row=>row.storeId))]:[];
  const publicMedia=useStoreMedia(api,mediaIds);
  const covers=new Map(publicMedia.rows.map(row=>[row.storeId,row.cover]));
+ const logos=new Map(publicMedia.rows.map(row=>[row.storeId,row.logo]));
  if(!rows.length)return null;
  if(discovery)return <Stack gap="sm" testID="customer-promo-campaigns-strip">
   {!campaign?<GentlePromoPopup campaigns={rows} onOpen={onOpen}/>:null}
   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:12,alignItems:'stretch',paddingHorizontal:2,paddingVertical:2}}>
    {rows.map(c=>{
-    const cover=covers.get(c.storeId);
-    return <CampaignVisualCard key={c.id} c={c} imageUri={cover?api.storeMediaImageUri(c.storeId,'cover',cover.digest):undefined}
+    const cover=covers.get(c.storeId),logo=logos.get(c.storeId);
+    return <CampaignVisualCard key={c.id} c={c}
+     imageUri={cover?api.storeMediaImageUri(c.storeId,'cover',cover.digest):undefined}
+     logoUri={logo?api.storeMediaImageUri(c.storeId,'logo',logo.digest):undefined}
      selected={selected===c.id} onSelect={()=>setSelected(c.id)}/>;
    })}
   </ScrollView>

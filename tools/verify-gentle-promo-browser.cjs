@@ -312,6 +312,7 @@ async function audit(page) {
       viewport: { width: 390, height: 844 },
     });
     const coverDigest = "a".repeat(64);
+    const logoDigest = "b".repeat(64);
     await mediaSuccess.route("**/store-media/public/*", (route) =>
       route.fulfill({
         status: 200,
@@ -319,7 +320,7 @@ async function audit(page) {
         body: JSON.stringify([
           {
             storeId: store.id,
-            logo: null,
+            logo: { digest: logoDigest, alt: "شعار المتجر التجريبي" },
             cover: { digest: coverDigest, alt: "صورة عرض تجريبية" },
           },
         ]),
@@ -332,6 +333,15 @@ async function audit(page) {
           status: 200,
           contentType: "image/svg+xml",
           body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="#e2f2ec"/><circle cx="320" cy="160" r="88" fill="#147a55"/><text x="320" y="305" text-anchor="middle" font-size="36" fill="#123b2d">عرض تجريبي</text></svg>',
+        }),
+    );
+    await mediaSuccess.route(
+      `**/store-media/${store.id}/logo/${logoDigest}`,
+      (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "image/svg+xml",
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><circle cx="64" cy="64" r="64" fill="#147a55"/></svg>',
         }),
     );
     const mediaSuccessPage = await mediaSuccess.newPage();
@@ -362,9 +372,14 @@ async function audit(page) {
         name: `${title}، ${store.name}، تفاصيل العرض`,
       })
       .locator("..");
-    const image = loadedImageCard.locator("img");
+    const image = loadedImageCard.locator("img").first();
     await loadedImageCard.waitFor({ timeout: 60000 });
     await image.waitFor({ state: "visible", timeout: 60000 });
+    await mediaSuccessPage.waitForFunction(
+      (selector) => document.querySelectorAll(`${selector} img`).length >= 2,
+      `[data-testid="marketing-campaign-card-${campaign.id}"]`,
+      { timeout: 60000 },
+    );
     await mediaSuccessPage.waitForFunction(
       (selector) => {
         const element = document.querySelector(`${selector} img`);
