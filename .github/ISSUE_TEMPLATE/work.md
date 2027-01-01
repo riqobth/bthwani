@@ -13,8 +13,7 @@ List the observable behavior, dependencies and required evidence.
 
 ## Tier and gate record
 
-For each coherent outcome, add one concise line to this issue before dependent work and reuse it across related steps. For material work, list Ponytail, 100x Engineer, Superpowers, Spec Kit, Graphify, and EGM with `used`, `N/A(reason)`, or `blocked(fallback)` status. Include scope/acceptance and focused results. Reassess when scope or risk changes, and update the same line with acceptance evidence.
-
+Use the [canonical risk-based verification policy](https://github.com/riqobth/bthwani/blob/main/docs/DEVELOPMENT.md#risk-based-verification-and-tool-triggers). Add one line per coherent outcome, reuse it across related steps, and update results at acceptance. Material outcomes list Ponytail, 100x Engineer, Superpowers, Spec Kit, Graphify, and EGM with `used`, `N/A(reason)`, or `blocked(fallback)` status.
 For settings or rule changes, record the kind, responsible domain, scope, write authority and affected enforcement points under [platform policy ownership](https://github.com/riqobth/bthwani/blob/main/docs/ARCHITECTURE.md#platform-policy-ownership). Name the owner and affected domains for shared rules.
 
 ## Structural review
