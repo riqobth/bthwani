@@ -16,6 +16,7 @@ import {splitPaymentLabel,orderStatusLabel as status,orderPaymentLabel as paymen
 import {canWithdrawPlatformDelivery,customerOrderGuidance,customerOrderMilestones} from './order-guidance';
 import {canRequestPickupReplacement} from './pickup-journey';
 import {canCancelOrder,type OrderActionKind} from './order-action';
+import {OrderWalletReview} from './OrderWalletReview';
 
 const statusTone={pending:'warning',accepted:'accent',ready:'accent',completed:'success',rejected:'danger',cancelled:'neutral'} as const;
 const progress={withdrawn:'تم سحب عرض التوصيل.',expired:'انتهت مهلة عرض التوصيل دون قبول.',offered:'بانتظار كابتن',assigned:'قَبِل الكابتن المهمة',authorized:'بانتظار الاستلام من المتجر',picked_up:'مع الكابتن',delivered:'تم التسليم',returned:'أُعيد الطلب إلى المتجر للمراجعة'};
@@ -92,16 +93,13 @@ export function CustomerOrder({client,session,order,send,busy,actionPending,onAc
    onBack={()=>setConfirm(undefined)} onConfirm={preview=>{setConfirm(undefined);onAction(order,'cancel',preview)}}/>:null}
   {canWithdrawPlatformDelivery(order)?<Button disabled={busy} onPress={()=>send(id,{action:'withdraw',revision})}>سحب طلب التوصيل</Button>:null}
   <OrderSafetyGate client={client} session={session} id={id} revision={revision} enabled={['pending','accepted','ready'].includes(order.status)}>
-  {!confirm?<CustomerItemRemoval key={client.context(session)+':'+order.id} client={client} session={session} order={order} busy={busy||actionPending} onChanged={onChanged} onRefresh={onRefresh}/>:null}
-  {!confirm?<CustomerDeliveryReschedule key={'reschedule:'+client.context(session)+':'+order.id} client={client} session={session} order={order} busy={busy||actionPending} onChanged={onRefresh} onRefresh={onRefresh} onDecision={onRescheduleDecision}/>:null}
+  {!confirm?<CustomerItemRemoval key={`${client.context(session)}:${order.id}`} client={client} session={session} order={order} busy={busy||actionPending} onChanged={onChanged} onRefresh={onRefresh}/>:null}
+  {!confirm?<CustomerDeliveryReschedule key={`reschedule:${client.context(session)}:${order.id}`} client={client} session={session} order={order} busy={busy||actionPending} onChanged={onRefresh} onRefresh={onRefresh} onDecision={onRescheduleDecision}/>:null}
   {!confirm&&order.paymentStatus==='unpaid'&&(!order.paymentSplit||order.paymentSplit.state==='unpaid')&&order.totalMinor>0&&['pending','accepted','ready'].includes(order.status)?
    <Button disabled={busy||actionPending} onPress={()=>setConfirm('pay')}>الدفع بالمحفظة</Button>:null}
-  {confirm==='pay'&&!actionPending?<Stack gap="sm">
-   <Button disabled={busy} variant="primary" onPress={()=>{
-    setConfirm(undefined);onAction(order,'pay');
-   }}>{`تأكيد حجز ${formatMoney(order.paymentSplit?.walletMinor??order.totalMinor,order.currency)}`}</Button>
-   <Button disabled={busy} onPress={()=>setConfirm(undefined)}>تراجع</Button>
-  </Stack>:null}
+  {confirm==='pay'&&!actionPending?<OrderWalletReview key={`${client.context(session)}:${order.id}:${order.revision}`}
+   client={client} session={session} order={order} busy={busy} onBack={()=>setConfirm(undefined)}
+   onConfirm={()=>{setConfirm(undefined);onAction(order,'pay')}}/>:null}
   {order.status==='ready'&&!stage&&(order.paymentStatus==='held'||order.paymentStatus==='cash_due')&&order.handoverMethod!=='pickup'?(storeManagedDelivery?<Body color="muted">يتولى المتجر توصيل الطلب. تابع حالته هنا أو تواصل مع دعم الطلب.</Body>:canRequestDelivery?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>{order.paymentSplit?'طلب التوصيل وتحصيل حصة النقد':order.paymentStatus==='cash_due'?'طلب التوصيل للدفع نقدًا':'طلب توصيل بعد الدفع'}</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك مراجعة إمكانية الإلغاء أو التنسيق للاستلام من المتجر.</Body>):null}
   {stage==='expired'?(storeManagedDelivery?<Body color="muted">يتولى المتجر توصيل الطلب. تابع حالته هنا أو تواصل مع دعم الطلب.</Body>:canRequestDelivery?<Button disabled={busy} variant="primary" onPress={()=>send(id,{action:'request',revision})}>إعادة طلب التوصيل</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك مراجعة إمكانية الإلغاء أو التنسيق للاستلام من المتجر.</Body>):null}
   {stage==='picked_up'?<>

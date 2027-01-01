@@ -112,7 +112,13 @@ export function useOrderActions(client: Client, session: Session, scope: string)
         classifyOrderAction(command, latest);
       // A changed projection needs a fresh review. The saved command remains
       // available for explicit recovery when its original terms still apply.
-      if (result !== 'retry' || !latest || order.revision !== latest.revision) return;
+      if (result !== 'retry' || !latest || order.revision !== latest.revision) {
+        // A newly saved command has never been sent. Retain checkpoints only
+        // for retries, where an earlier write may still have an unknown result.
+        if (!retrying) removeOrderAction(slot, scope, partition, command);
+        if (current()) setNotice({text:'تغيّرت حالة الطلب أو شروطه. راجع الإيصال قبل المتابعة.',warning:true});
+        return;
+      }
       if(command.kind==='cancel') {
         const fresh=await client.customerOrderCancellationPreview(session,command.orderId);
         if(!current()||!preview||!fresh.allowed||fresh.orderId!==command.orderId||fresh.revision!==latest.revision||
