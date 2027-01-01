@@ -7,8 +7,8 @@ import {
   type ProductClient as Client,
   type Session,
 } from '@bthwani/api-client';
-import { Alert, Button, Card, Form, Modal, Segmented, Space, Table, Tag, Typography } from 'antd';
-import { BannerFormFields, bannerToneMeta as toneMeta } from './BannerFormFields';
+import { Alert, Button, Card, Form, Modal, Segmented, Space, Table, Tabs, Tag, Typography } from 'antd';
+import { BannerFormFields, bannerRouteOptions, bannerToneMeta as toneMeta } from './BannerFormFields';
 import { BannerImageEditor } from './BannerImageEditor';
 import { BannerScheduleModal } from './BannerScheduleModal';
 import { sortBanners } from './banner-order';
@@ -40,6 +40,17 @@ type Props = {
   onUnauthorized: () => void;
   onForbidden: () => void;
 };
+
+const placementMeta:Record<MerchandisingBanner['placement'],{label:string;description:string}>={
+  discovery:{label:'اللافتات العلوية',description:'إعلانات المنصة الأفقية بين الدوام والتصنيفات، مثل الاشتراكات وإطلاق الخدمات.'},
+  discovery_offers:{label:'عروض التسوق السفلية',description:'صور عروض المتاجر الكبيرة تحت التصنيفات. يفتح الضغط متجر العرض.'},
+  reservations:{label:'عروض الحجوزات',description:'لافتات صفحة الحجوزات ووجهاتها الخاصة بها.'},
+};
+const placements=['discovery','discovery_offers','reservations'] as const;
+function bannerDefaults(placement:MerchandisingBanner['placement']):Partial<BannerFormValues>{
+  return {placement,routeKind:placement==='reservations'?'none':placement==='discovery_offers'?'store':'browse',
+    tone:'highlight',status:'draft',sortOrder:100};
+}
 
 function buildDestination(values:BannerFormValues):MerchandisingBanner['destination']{
   if(values.routeKind==='store'&&values.storeId)return {kind:'store',storeId:values.storeId};
@@ -76,6 +87,8 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
   const [reservationTargets,setReservationTargets]=useState<{value:string;label:string}[]>([]);
   const reservationSearchGeneration=useRef(0);
   const [rows, setRows] = useState<MerchandisingBanner[]>([]);
+  const [activePlacement,setActivePlacement]=useState<MerchandisingBanner['placement']>('discovery');
+  const unfinishedForms=useRef<Partial<Record<MerchandisingBanner['placement'],Partial<BannerFormValues>>>>({});
   const [filterStatus, setFilterStatus] = useState<'all' | BannerStatus>('all');
   const [imageBanner,setImageBanner]=useState<MerchandisingBanner|null>(null);
   const [scheduling,setScheduling]=useState<MerchandisingBanner|null>(null);
@@ -109,16 +122,28 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
     void load();
   }, [load]);
 
+  const placementRows=useMemo(()=>rows.filter(row=>row.placement===activePlacement),[rows,activePlacement]);
   const counts = useMemo(() => {
-    const result = { all: rows.length, published: 0, draft: 0, archived: 0 };
-    for (const row of rows) result[row.status] += 1;
+    const result = { all: placementRows.length, published: 0, draft: 0, archived: 0 };
+    for (const row of placementRows) result[row.status] += 1;
     return result;
-  }, [rows]);
+  }, [placementRows]);
 
   const visibleRows = useMemo(
-    () => (filterStatus === 'all' ? rows : rows.filter(r => r.status === filterStatus)),
-    [rows, filterStatus],
+    () => (filterStatus === 'all' ? placementRows : placementRows.filter(r => r.status === filterStatus)),
+    [placementRows, filterStatus],
   );
+
+  function changePlacement(value:string){
+    const next=placements.find(item=>item===value);
+    if(!next||next===activePlacement)return;
+    unfinishedForms.current[activePlacement]=createForm.getFieldsValue(true);
+    createForm.resetFields();
+    createForm.setFieldsValue({...bannerDefaults(next),...unfinishedForms.current[next],placement:next});
+    setActivePlacement(next);
+    setFilterStatus('all');
+    setNotice('');setError('');
+  }
 
   const refreshReservationTargets=useCallback(async(query='')=>{
     const generation=++reservationSearchGeneration.current;
@@ -186,6 +211,8 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
       }catch{}
       if(checkpoint&&checkpoint.fingerprint!==fingerprint){
         const destination=checkpoint.payload.destination;
+        setActivePlacement(checkpoint.payload.placement);
+        setFilterStatus('all');
         createForm.setFieldsValue({...checkpoint.payload,routeKind:destination.kind,
           storeId:destination.kind==='store'?destination.storeId:undefined,
           reservationTarget:destination.kind==='reservation_offer'?`${destination.storeId}:${destination.offerId}`:undefined});
@@ -197,7 +224,10 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
       localStorage.removeItem(storageKey);
       setRows(prev => sortBanners([created, ...prev]));
       createForm.resetFields();
+      createForm.setFieldsValue(bannerDefaults(values.placement));
+      delete unfinishedForms.current[values.placement];
       setNotice(`تم إنشاء اللافتة #${created.id}.`);
+      if(created.status==='draft')setImageBanner(created);
     } catch (e) {
       if (e instanceof ServiceError && (e.status === 401 || e.status === 403)) {
         try{localStorage.removeItem('bthwani.content.banner.create.checkpoint')}catch{}
@@ -252,8 +282,8 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
 
   async function moveBanner(banner:MerchandisingBanner,direction:'up'|'down'){
     if(saving)return;
-    const index=rows.findIndex(row=>row.id===banner.id);
-    const neighbor=rows[index+(direction==='up'?-1:1)];
+    const index=placementRows.findIndex(row=>row.id===banner.id);
+    const neighbor=placementRows[index+(direction==='up'?-1:1)];
     if(index<0||!neighbor)return;
     setSaving(true);setError('');setNotice('');
     try{
@@ -366,23 +396,23 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
     {
       title: 'الوجهة',
       dataIndex: 'destination',
-      render: (destination:MerchandisingBanner['destination'],record) => <Tag>{record.placement==='reservations'?'الحجوزات':record.placement==='discovery_offers'?'عروض التسوق':'الاكتشاف'} · {destination.kind==='store'?`متجر #${destination.storeId}`:destination.kind==='reservation_offer'?`عرض #${destination.offerId}`:destination.kind}</Tag>,
+      render: (destination:MerchandisingBanner['destination']) => <Tag>{destination.kind==='store'?`متجر #${destination.storeId}`:destination.kind==='reservation_offer'?`عرض #${destination.offerId}`:bannerRouteOptions.find(option=>option.value===destination.kind)?.label??destination.kind}</Tag>,
     },
-    {
+    ...(activePlacement==='reservations'?[{
       title: 'النمط',
       dataIndex: 'tone',
       render: (tone: BannerTone) => toneMeta[tone],
-    },
+    }]:[]),
     {
       title: 'الترتيب',
       dataIndex: 'sortOrder',
-      width: 140,
+      width: 165,
       render: (sortOrder: number, record) => (
-        <Space size={4}>
-          <Typography.Text>{sortOrder}</Typography.Text>
+        <Space size={4} wrap>
+          <Typography.Text style={{whiteSpace:'nowrap'}}>{sortOrder}</Typography.Text>
           <Button
             size="small"
-            disabled={saving || filterStatus!=='all' || rows[0]?.id===record.id}
+            disabled={saving || filterStatus!=='all' || placementRows[0]?.id===record.id}
             aria-label={`تقديم اللافتة ${record.title}`}
             onClick={() => void moveBanner(record,'up')}
           >
@@ -390,7 +420,7 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
           </Button>
           <Button
             size="small"
-            disabled={saving || filterStatus!=='all' || rows.at(-1)?.id===record.id}
+            disabled={saving || filterStatus!=='all' || placementRows.at(-1)?.id===record.id}
             aria-label={`تأخير اللافتة ${record.title}`}
             onClick={() => void moveBanner(record,'down')}
           >
@@ -456,24 +486,27 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
     <Space orientation="vertical" size="large" style={{ width: '100%' }}>
       {notice ? <Alert type="success" showIcon title={notice} /> : null}
       {error ? <Alert type="warning" showIcon title={error} /> : null}
-      <Card title="إضافة لافتة واجهة جديدة">
+      <Tabs activeKey={activePlacement} onChange={changePlacement}
+        items={placements.map(placement=>({key:placement,label:placementMeta[placement].label,disabled:saving}))}/>
+      <Typography.Text type="secondary">{placementMeta[activePlacement].description}</Typography.Text>
+      <Card title={`إضافة · ${placementMeta[activePlacement].label}`}>
         <Form
           form={createForm}
           name="createBanner"
           layout="vertical"
-          initialValues={{ placement:'discovery',routeKind: 'browse', tone: 'highlight', status: 'draft', sortOrder: 100 }}
+          initialValues={bannerDefaults('discovery')}
           onValuesChange={changed=>{if('placement' in changed){createForm.setFieldsValue({routeKind:changed.placement==='reservations'?'none':changed.placement==='discovery_offers'?'store':'browse',storeId:undefined,reservationTarget:undefined});if(changed.placement==='reservations')void refreshReservationTargets();}}}
           onFinish={values => void onCreate(values)}
         >
-          <BannerFormFields routeKind={createRouteKind} placement={createPlacement} reservationTargets={reservationTargets} onSearchReservationTargets={q=>void refreshReservationTargets(q)} statusLabel="الحالة الأولية" withPlaceholders />
+          <BannerFormFields routeKind={createRouteKind} placement={createPlacement} reservationTargets={reservationTargets} onSearchReservationTargets={q=>void refreshReservationTargets(q)} statusLabel="الحالة الأولية" withPlaceholders fixedPlacement />
           <Button type="primary" htmlType="submit" loading={saving}>
-            إنشاء اللافتة
+            إنشاء مسودة
           </Button>
         </Form>
       </Card>
 
       <Card
-        title="لافتات الواجهة المسجّلة"
+        title={`المسجّلة · ${placementMeta[activePlacement].label}`}
         extra={
           <Space wrap>
             <Segmented

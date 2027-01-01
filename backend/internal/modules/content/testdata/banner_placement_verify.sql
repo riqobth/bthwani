@@ -22,6 +22,7 @@ DECLARE
  banner_request uuid:='00000000-0000-4000-8000-000000987612';
  offer_result jsonb; offer_id bigint; created jsonb; replay jsonb; banners jsonb; detail jsonb;
  reservation_banner_id bigint; image_data bytea:=decode('ffd8ffe000104a46494600010100000100010000ffd9','hex'); image_digest text; image_result jsonb; publish_result jsonb;
+ first_offer bigint; second_offer bigint; discovery_id bigint; before_discovery jsonb; after_discovery jsonb;
 BEGIN
  offer_result:=reservations.create_offer(merchant_subject,900000000001,offer_request,
   jsonb_build_object('requestId',offer_request,'title','عرض حجز للافتة','description','وصف اختبار','terms','شروط اختبار',
@@ -69,6 +70,26 @@ BEGIN
  IF created->>'outcome'<>'created' OR created->'banner'->>'placement'<>'discovery_offers' OR
   jsonb_array_length(content.list_published_banners('discovery_offers'))<>0 THEN
   RAISE EXCEPTION 'Offer placement draft isolation failed: %',created;
+ END IF;
+ first_offer:=(content.operator_create_banner(operator_subject,'00000000-0000-4000-8000-000000987616','discovery_offers',
+  'عرض أول','','',jsonb_build_object('kind','store','storeId',900000000001),'highlight','draft',9000)->'banner'->>'id')::bigint;
+ second_offer:=(content.operator_create_banner(operator_subject,'00000000-0000-4000-8000-000000987617','discovery_offers',
+  'عرض ثان','','',jsonb_build_object('kind','store','storeId',900000000001),'highlight','draft',9000)->'banner'->>'id')::bigint;
+ discovery_id:=(content.operator_create_banner(operator_subject,'00000000-0000-4000-8000-000000987618','discovery',
+  'إعلان مستقل','','',jsonb_build_object('kind','browse'),'info','draft',9000)->'banner'->>'id')::bigint;
+ SELECT item INTO before_discovery FROM jsonb_array_elements(content.operator_list_banners()) item
+  WHERE (item->>'id')::bigint=discovery_id;
+ BEGIN
+  PERFORM content.move_operator_banner(first_offer,1,discovery_id,1,'up');
+  RAISE EXCEPTION 'Cross-placement move was accepted';
+ EXCEPTION WHEN SQLSTATE '40001' THEN NULL;
+ END;
+ banners:=content.move_operator_banner(first_offer,1,second_offer,1,'up');
+ SELECT item INTO after_discovery FROM jsonb_array_elements(banners) item WHERE (item->>'id')::bigint=discovery_id;
+ IF before_discovery IS NULL OR before_discovery IS DISTINCT FROM after_discovery OR
+  (SELECT ordinality FROM jsonb_array_elements(banners) WITH ORDINALITY WHERE (value->>'id')::bigint=first_offer)>=
+  (SELECT ordinality FROM jsonb_array_elements(banners) WITH ORDINALITY WHERE (value->>'id')::bigint=second_offer) THEN
+  RAISE EXCEPTION 'Placement-local order or isolation failed';
  END IF;
 
  banners:=content.list_published_banners('reservations');
