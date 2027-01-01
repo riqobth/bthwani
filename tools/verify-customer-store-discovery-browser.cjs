@@ -107,9 +107,6 @@ if (!axe || !state)
     await page
       .getByRole("button", { name: "التسوق من المواقع العالمية", exact: true })
       .waitFor();
-    await page
-      .getByText("متجر قريب: سوق الحي التجريبي", { exact: true })
-      .waitFor();
     const store = page
       .getByTestId("discovery-store-2")
       .getByRole("button")
@@ -142,23 +139,23 @@ if (!axe || !state)
           Node.DOCUMENT_POSITION_FOLLOWING
         );
       return {
-        availabilityBeforePromotion: follows(availability, promotion),
+        noUnconfiguredAvailability: !availability,
         promotionBeforeCategories: follows(promotion, categories),
         categoriesBeforeTabs: follows(categories, tabs),
         tabsBeforeStores: follows(tabs, firstStore),
-        storesBeforeReels: follows(firstStore, reels),
+        reelsBeforeTabs: follows(reels, tabs),
       };
     });
     assert.deepEqual(
       discoveryOrder,
       {
-        availabilityBeforePromotion: true,
+        noUnconfiguredAvailability: true,
         promotionBeforeCategories: true,
         categoriesBeforeTabs: true,
         tabsBeforeStores: true,
-        storesBeforeReels: true,
+        reelsBeforeTabs: true,
       },
-      "Home order should show availability, promotion, categories, Store tabs, Stores and secondary Reels",
+      "Home order should show promotion, categories, Reels, Store tabs and Stores",
     );
     const cardText = await page.getByTestId("discovery-store-1").innerText();
     assert.match(
@@ -178,7 +175,11 @@ if (!axe || !state)
       compactCardHeight <= 112,
       `Store card should stay compact, got ${compactCardHeight}px`,
     );
-    await page.getByRole("button", { name: "إظهار المسافة" }).click();
+    await page.getByRole("tab", { name: "الأقرب" }).click();
+    const locationHeading = page.getByRole("heading", { name: "موقع ترتيب المتاجر" });
+    const changeLocation = page.getByRole("button", { name: "تغيير موقع الترتيب" });
+    await Promise.any([locationHeading.waitFor(), changeLocation.waitFor()]);
+    if (await changeLocation.isVisible()) await changeLocation.click();
     await page.getByRole("heading", { name: "موقع ترتيب المتاجر" }).waitFor();
     await page
       .getByText("نحسب المسافة التقريبية بخط مستقيم من الموقع الذي تختاره.")
@@ -217,7 +218,7 @@ if (!axe || !state)
       })),
     );
     assert.deepEqual(violations, []);
-    await page.getByRole("button", { name: "عرض المتجر", exact: true }).click();
+    await store.click();
     await page.getByText("حليب", { exact: true }).waitFor();
     const storefrontOffers = page.getByTestId(/^market-offer-/);
     assert.ok(

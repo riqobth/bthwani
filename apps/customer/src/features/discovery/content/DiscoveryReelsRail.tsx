@@ -3,8 +3,10 @@ import { Image, Pressable, ScrollView, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { spacing } from '@bthwani/design-system';
 import type { DiscoveryReelTargetType, PublicDiscoveryReel, productClient } from '@bthwani/api-client';
-import { Badge, Body, Button, Card, Row, SectionTitle, Stack } from '@bthwani/ui/components';
+import { Body, Button, Stack } from '@bthwani/ui/components';
 import { useDesignTheme } from '@bthwani/ui/theme';
+import { BannerMotionControl } from './BannerMotionControl';
+import { useBannerCarousel } from './useBannerCarousel';
 import { ReelViewerModal } from './ReelViewerModal';
 
 type Api = ReturnType<typeof productClient>;
@@ -14,14 +16,19 @@ interface DiscoveryReelsRailProps {
   onOpenStore: (storeId: number, itemId?: number) => void;
   onOpenReservationOffer: (storeId: number, offerId: number) => void;
   targetTypes: readonly DiscoveryReelTargetType[];
+  compact?: boolean;
 }
 
-export function DiscoveryReelsRail({ api, onOpenStore, onOpenReservationOffer, targetTypes }: DiscoveryReelsRailProps) {
+export function DiscoveryReelsRail({ api, onOpenStore, onOpenReservationOffer, targetTypes, compact=false }: DiscoveryReelsRailProps) {
   const theme = useDesignTheme();
   const [reels, setReels] = useState<PublicDiscoveryReel[]>([]);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [feedState, setFeedState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [reload, setReload] = useState(0);
+  const [railWidth,setRailWidth]=useState(0);
+  const carousel=useBannerCarousel(compact?reels.length:0,6000);
+  const setPaused=carousel.setPaused;
+  useEffect(()=>{setPaused(activeIndex!==null)},[activeIndex,setPaused]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reload intentionally retries this request effect
   useEffect(() => {
@@ -54,39 +61,44 @@ export function DiscoveryReelsRail({ api, onOpenStore, onOpenReservationOffer, t
   if (!reels.length) return null;
 
   return (
-    <Stack gap="sm">
-      <Row justifyContent="space-between" alignItems="center">
-        <SectionTitle>ريلز الاكتشاف</SectionTitle>
-        <Badge tone="neutral">{reels.length}</Badge>
-      </Row>
+    <Stack gap="xs">
       <ScrollView
+        ref={carousel.scroll}
+        {...carousel.scrollEvents}
+        onLayout={e=>{setRailWidth(e.nativeEvent.layout.width);carousel.setStride(e.nativeEvent.layout.width+8)}}
+        snapToInterval={compact&&railWidth?railWidth+8:undefined}
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: spacing.sm, paddingVertical: spacing.xs }}>
+        contentContainerStyle={compact?{gap:8,paddingEnd:reels.length>1?8:0}:{gap:spacing.sm,paddingVertical:spacing.xs}}>
         {reels.map((reel, idx) => (
           <Pressable
             key={reel.id}
             accessibilityRole="button"
             accessibilityLabel={`${reel.coverSha256 ? '' : 'فيديو '}${reel.title} ${reel.storeName || `متجر #${reel.storeId}`}، مشاهدة ريل`}
             onPress={() => setActiveIndex(idx)}>
-            <View style={{ width: 168 }}>
-              <Card padding="sm" gap="xs">
+            <View style={{ width: compact?(railWidth||1):148, gap: spacing.xs }}>
                 <View
                   style={{
                     width: '100%',
-                    height: 112,
-                    borderRadius: 10,
+                    height: compact?168:232,
+                    borderRadius: 16,
                     overflow: 'hidden',
                     backgroundColor: theme.brand,
                     justifyContent: 'center',
                     alignItems: 'center',
                   }}>
                   {reel.coverSha256 ? (
-                    <Image
-                      source={{ uri: api.publishedReelCoverUrl(reel.id, reel.coverSha256) }}
-                      style={{ width: '100%', height: '100%' }}
-                      resizeMode="cover"
-                    />
+                    <>
+                      <Image
+                        source={{ uri: api.publishedReelCoverUrl(reel.id, reel.coverSha256) }}
+                        style={{ width: '100%', height: '100%' }}
+                        resizeMode="cover"
+                      />
+                      <View pointerEvents="none" style={{position:'absolute',width:40,height:40,borderRadius:20,
+                        backgroundColor:theme.overlay,alignItems:'center',justifyContent:'center'}}>
+                        <Feather name="play" size={20} color={theme.onBrand} accessible={false}/>
+                      </View>
+                    </>
                   ) : (
                     <View style={{alignItems:'center',gap:spacing.xs}}>
                       <View style={{width:40,height:40,borderRadius:20,borderWidth:1,borderColor:theme.onBrandMuted,
@@ -97,13 +109,11 @@ export function DiscoveryReelsRail({ api, onOpenStore, onOpenReservationOffer, t
                     </View>
                   )}
                 </View>
-                <Body emphasis="strong">{reel.title}</Body>
-                <Body color="muted">{reel.storeName || `متجر #${reel.storeId}`}</Body>
-              </Card>
             </View>
           </Pressable>
         ))}
       </ScrollView>
+      {carousel.canControl?<BannerMotionControl automatic={carousel.automatic} label="التبديل التلقائي للريلز" onToggle={carousel.toggle}/>:null}
       {activeIndex !== null ? (
         <ReelViewerModal
           reels={reels}

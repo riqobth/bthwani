@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="240" viewBox="0 0 1200 240">
+ <defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#f6d9a5"/><stop offset="1" stop-color="#f4bb70"/></linearGradient>
+ <linearGradient id="gold" x2=".8" y2="1"><stop stop-color="#ffe4a4"/><stop offset="1" stop-color="#e9a34d"/></linearGradient>
+ <linearGradient id="paper" x2=".7" y2="1"><stop stop-color="#fffdf3"/><stop offset="1" stop-color="#d9e9df"/></linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="9"/></filter>
+ <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.4" fill="#70432d" opacity=".16"/></pattern>
+ </defs><rect width="1200" height="240" rx="24" fill="url(#bg)"/>
+ <path d="M0 0h480q-95 100-30 240H0Z" fill="#70432d" opacity=".07"/>
+ <rect width="470" height="240" fill="url(#dots)"/>
+ <circle cx="420" cy="42" r="35" fill="none" stroke="#70432d" opacity=".15" stroke-width="2"/>
+ <path d="M390 201q38-44 78-37" fill="none" stroke="#70432d" stroke-width="3" opacity=".2"/>
+ <g transform="translate(75 7) rotate(-5 150 110)">
+ <ellipse cx="182" cy="209" rx="143" ry="17" fill="#122c3b" opacity=".2" filter="url(#shadow)"/>
+ <path d="M45 89L177 55 310 88 181 124Z" fill="#ffe3a4"/>
+ <path d="M45 89V170L181 207V124Z" fill="#d98a40"/>
+ <path d="M181 124V207L310 168V88Z" fill="url(#gold)"/>
+ <path d="M45 89L181 124 310 88 178 55Z" fill="#f7bc65"/>
+ <path d="M102 73L237 107 266 99 132 65Z" fill="#fff2ce"/>
+ <path d="M237 107V143L266 134V99Z" fill="#fff2ce"/>
+ <path d="M72 147L111 158M72 157L100 165" stroke="#8a552f" stroke-width="4" stroke-linecap="round"/>
+ <circle cx="313" cy="54" r="20" fill="#fbf5da"/><path d="M304 54l6 6 12-14" fill="none" stroke="#30746c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+ </g>
+ <g fill="#70432d" font-family="DejaVu Sans, sans-serif" direction="rtl" text-anchor="start">
+ <text x="1127" y="48" font-size="20" font-weight="700">بثواني · وصل لي</text>
+ <text x="1127" y="112" font-size="46" font-weight="700">وصل أغراضك مع وصل لي</text>
+ <text x="1127" y="159" font-size="25">أنشئ طلب توصيل من موقعك</text>
+ </g><path d="M1125 185h-54" stroke="#70432d" stroke-width="4" stroke-linecap="round" opacity=".45"/>
+ </svg>

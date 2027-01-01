@@ -8,7 +8,7 @@ export function NativeReelPlayer({ source, title }: { source: string; title: str
     current.loop = false;
     current.staysActiveInBackground = false;
     current.showNowPlayingNotification = false;
-    current.pause();
+    current.play();
   });
   const [status, setStatus] = useState(player.status);
 
@@ -23,7 +23,7 @@ export function NativeReelPlayer({ source, title }: { source: string; title: str
       <VideoView
         player={player}
         nativeControls
-        contentFit="cover"
+        contentFit="contain"
         playsInline
         accessibilityLabel={title}
         style={{ width: '100%', height: '100%' }}

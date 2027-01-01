@@ -26,7 +26,7 @@ const {chromium,login,audit}=require('./browser-synthetic-session.cjs');
   await page.getByRole('button',{name:'إنشاء مسودة'}).click();
   const modal=page.getByRole('dialog');
   await modal.waitFor();
-  await modal.locator('input[type=file]').setInputFiles('infra/dev/demo/media/top-0.jpg');
+  await modal.locator('input[type=file]').setInputFiles('infra/dev/demo/media/home-parcels.jpg');
   await modal.getByLabel('وصف الصورة لقراء الشاشة').fill('إعلان اختباري');
   await modal.getByLabel('مرجع حق الاستخدام').fill('صورة تجريبية مملوكة لبثواني');
   await modal.getByRole('checkbox').check();

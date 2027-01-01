@@ -1019,15 +1019,6 @@ export function StoreWorkspace({
       },
     });
   }
-  function openDiscoveryProduct(storeId:number,itemId:number,measured:boolean){
-    setDiscard(undefined);
-    setReviewFlow(undefined);
-    setOpenedDiscoveryStore(storeId);
-    router.push({pathname:"/store/[id]",params:{
-      id:String(storeId),from:"discovery",
-      ...(measured?{measuredItem:String(itemId)}:{item:String(itemId)}),
-    }});
-  }
   const fromProductSearch =
     from === "product-search" &&
     productSearchOpen &&
@@ -1694,7 +1685,6 @@ export function StoreWorkspace({
           productSearchOpen={productSearchOpen}
           setProductSearchOpen={setProductSearchOpen}
           onOpenProduct={openProduct}
-          onOpenDiscoveryProduct={openDiscoveryProduct}
           cartReady={draftReady}
           onChangeOffer={(offer,delta)=>{
             if(!draftReady||busy||!stores?.some(store=>store.id===offer.storeId&&acceptsOrders(store))&&delta===1)return false;

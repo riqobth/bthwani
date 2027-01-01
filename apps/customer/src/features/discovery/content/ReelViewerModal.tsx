@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Platform, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
-import { spacing } from '@bthwani/design-system';
 import type { PublicDiscoveryReel } from '@bthwani/api-client';
-import { Badge, Banner, Body, Button, Card, Row, Stack, Title } from '@bthwani/ui/components';
+import { Banner, Body, Button, Row, Stack } from '@bthwani/ui/components';
 import { useDesignTheme } from '@bthwani/ui/theme';
 import { NativeReelPlayer } from './NativeReelPlayer';
 
@@ -65,94 +64,46 @@ export function ReelViewerModal({
   const poster = reel.coverSha256 ? coverUrl(reel.id, reel.coverSha256) : undefined;
 
   return (
-    <Modal visible transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={onClose}>
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: theme.brand,
-          opacity: 0.98,
-          justifyContent: 'center',
-          alignItems: 'center',
-          padding: spacing.lg,
-        }}
-        onTouchStart={(e) => {
-          touchStartY.current = e.nativeEvent.pageY;
-        }}
-        onTouchEnd={(e) => {
-          if (touchStartY.current === null) return;
-          const delta = touchStartY.current - e.nativeEvent.pageY;
-          touchStartY.current = null;
-          if (delta > 50 && canNext) onIndexChange(index + 1);
-          else if (delta < -50 && canPrev) onIndexChange(index - 1);
+    <Modal visible transparent={false} presentationStyle="fullScreen"
+      animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={onClose}>
+      <View style={{flex:1,backgroundColor:theme.brand}}
+        onTouchStart={e=>{touchStartY.current=e.nativeEvent.pageY}}
+        onTouchEnd={e=>{
+          if(touchStartY.current===null)return;
+          const delta=touchStartY.current-e.nativeEvent.pageY;
+          touchStartY.current=null;
+          if(delta>70&&canNext)onIndexChange(index+1);
+          else if(delta< -70&&canPrev)onIndexChange(index-1);
         }}>
-        <View style={{ width: '100%', maxWidth: 420, maxHeight: '92%' }}>
-          <Card padding="lg" gap="md">
-          <Row justifyContent="space-between" alignItems="center" gap="sm">
-            <Badge tone="neutral">{`${index + 1} / ${reels.length}`}</Badge>
-            <Button compact variant="ghost" onPress={onClose}>
-              إغلاق
-            </Button>
+        <View style={{position:'absolute',top:0,bottom:0,left:0,right:0}}>
+          {Platform.OS==='web'&&!mediaError?(
+            // biome-ignore lint/a11y/useMediaCaption: uploaded reels have no caption track in the content contract
+            <video key={reelKey??undefined} src={src} poster={poster} controls playsInline autoPlay
+              aria-label={reel.title} onError={()=>setMediaErrorKey(reelKey)}
+              style={{width:'100%',height:'100%',objectFit:'contain',background:theme.brand}}/>
+          ):Platform.OS!=='web'?(
+            <NativeReelPlayer key={reelKey??undefined} source={src} title={reel.title}/>
+          ):(
+            <View style={{flex:1,justifyContent:'center',padding:24}}>
+              <Banner tone="warning">تعذّر تشغيل الفيديو حاليًا. يمكنك فتح الوجهة المرتبطة.</Banner>
+            </View>
+          )}
+        </View>
+        <View pointerEvents="box-none" style={{position:'absolute',top:0,left:0,right:0,padding:16}}>
+          <Row justifyContent="space-between" alignItems="center">
+            <Button variant="secondary" compact onPress={onClose}>إغلاق</Button>
+            <Body color="onBrand">{index+1} / {reels.length}</Body>
           </Row>
-
-          <View
-            style={{
-              width: '100%',
-              aspectRatio: 9 / 12,
-              maxHeight: 360,
-              borderRadius: 12,
-              overflow: 'hidden',
-              backgroundColor: theme.surface,
-              justifyContent: 'center',
-              alignItems: 'center',
-            }}>
-            {Platform.OS === 'web' && !mediaError ? (
-              // biome-ignore lint/a11y/useMediaCaption: uploaded Reel captions are not available in the current content contract
-              <video
-                key={reelKey ?? undefined}
-                src={src}
-                poster={poster}
-                controls
-                playsInline
-                preload="metadata"
-                aria-label={reel.title}
-                onError={() => setMediaErrorKey(reelKey)}
-                style={{ width: '100%', height: '100%', objectFit: 'cover', background: theme.canvas }}>
-              </video>
-            ) : Platform.OS !== 'web' ? (
-              <NativeReelPlayer key={reelKey ?? undefined} source={src} title={reel.title} />
-            ) : (
-              <Stack padding="md" gap="sm" alignItems="center">
-                <Banner tone="warning">
-                  {mediaError
-                    ? 'تعذّر تشغيل هذا الفيديو حاليًا. يمكنك فتح الوجهة المرتبطة مباشرة.'
-                    : 'يتطلب تشغيل الفيديو مشغّل وسائط متوافقًا. يمكنك فتح الوجهة المرتبطة مباشرة.'}
-                </Banner>
-              </Stack>
-            )}
-          </View>
-
-          <Stack gap="xs">
-            <Title>{reel.title}</Title>
-            {reel.description ? <Body color="muted">{reel.description}</Body> : null}
-            {reel.storeName ? <Body emphasis="strong">{reel.storeName}</Body> : null}
-          </Stack>
-
+        </View>
+        <View pointerEvents="box-none" style={{position:'absolute',bottom:0,left:0,right:0,padding:16,
+          backgroundColor:theme.overlay,gap:8}}>
+          <Body color="onBrand" emphasis="strong">{reel.title}</Body>
+          {reel.storeName?<Body color="onBrand">{reel.storeName}</Body>:null}
           <Row gap="sm" flexWrap="wrap">
-            <Button variant="primary" onPress={() => onOpenDestination(reel)}>
-              {targetActionLabels[reel.targetType]}
-            </Button>
-            {canPrev ? (
-              <Button compact variant="secondary" onPress={() => onIndexChange(index - 1)}>
-                السابق
-              </Button>
-            ) : null}
-            {canNext ? (
-              <Button compact variant="secondary" onPress={() => onIndexChange(index + 1)}>
-                التالي
-              </Button>
-            ) : null}
+            <Button variant="primary" onPress={()=>onOpenDestination(reel)}>{targetActionLabels[reel.targetType]}</Button>
+            {canPrev?<Button compact variant="secondary" onPress={()=>onIndexChange(index-1)}>السابق</Button>:null}
+            {canNext?<Button compact variant="secondary" onPress={()=>onIndexChange(index+1)}>التالي</Button>:null}
           </Row>
-          </Card>
         </View>
       </View>
     </Modal>
