@@ -63,7 +63,7 @@ other parts remain under review. An audit inventory does not establish acceptanc
 or require a separate backlog.
 
 Reverse-engineering audits use the [canonical reverse-analysis governance](REVERSE-ENGINEERING-GOVERNANCE.ar.md)
-for authorization, dynamic and static evidence, coverage and limits. Carry
+for safe inspection, dynamic and static evidence, coverage and limits. Carry
 confirmed useful findings through the owning issue into an implemented,
 integrated and verified BTHWANI capability.
 
