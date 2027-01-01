@@ -27,17 +27,6 @@ import {cityHoursToday} from '../../stores/metadata/city-hours-today';
 import {DiscoveryHero} from '../DiscoveryHero';
 const storeReelTargets=['store','product','offer'] as const;
 
-function StoreCover({uri,alt,onPress,disabled}:{uri:string;alt:string;onPress:()=>void;disabled:boolean}){
- const t=useDesignTheme();
- const [failed,setFailed]=useState<string>();
- if(failed===uri)return null;
- return <Pressable accessibilityRole="button" accessibilityLabel={`فتح ${alt}`} disabled={disabled} onPress={onPress}
-  style={{width:'38%',maxWidth:200,height:100,borderRadius:radii.medium,overflow:'hidden',backgroundColor:t.tint}}>
-  <Image source={{uri}} accessibilityLabel={alt} onError={()=>setFailed(uri)} contentFit="cover" cachePolicy="none"
-   style={{width:'100%',height:'100%'}}/>
- </Pressable>;
-}
-
 function StoreAvatar({name,imageUri,imageAlt,size=88}:{name:string;imageUri?:string;imageAlt?:string;size?:number}){
  const t=useDesignTheme(),typeStyle=useDesignTypography();
  const [failed,setFailed]=useState<string>();
@@ -169,11 +158,28 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
    :undefined;
  const stripOpen=activeCityHours?.scheduleEnabled?activeCityHours.openNow:openStoreCount>0;
  const stripKnown=!!activeCityHours?.scheduleEnabled||allStores.length>0;
+ const availabilityStrip=!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen?
+  <View testID="discovery-availability-strip"
+   style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,
+    backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:14,paddingHorizontal:12,paddingVertical:8}}>
+   <Text numberOfLines={1} style={[typeStyle('caption'),{color:t.text,fontWeight:'600',flexShrink:1}]}>
+    {cityHoursLabel
+     ??(allStores.length===0
+      ?(selectedCity?`دوام ${selectedCity.cityName}: غير محدد بعد`:'أوقات دوام المدينة غير محددة بعد')
+      :openStoreCount>0?`متاجر مفتوحة الآن: ${openStoreCount} من ${allStores.length}`:'جميع المتاجر المنشورة مغلقة حاليًا')}
+   </Text>
+   <View style={{backgroundColor:stripOpen?t.tint:t.control,borderRadius:999,paddingHorizontal:10,paddingVertical:3}}>
+    <Text style={[typeStyle('caption'),{color:stripOpen?t.accent:t.muted,fontWeight:'700'}]}>
+     {!stripKnown?'غير محدد':stripOpen?'مفتوح':'مغلق'}
+    </Text>
+   </View>
+  </View>:null;
  function returnToStoreSearch(){
   onQuery(productSearch.term);
   setProductSearchOpen(false);
  }
  return <Stack gap="md">
+  {availabilityStrip}
   {searchMode&&!barcodeOpen?<Stack gap="sm" testID="discovery-search-header">
    <View style={{flexDirection:'row',alignItems:'center',gap:8,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:16,paddingHorizontal:8,paddingVertical:6}}>
     <Pressable accessibilityRole="button" accessibilityLabel="العودة من البحث"
@@ -225,6 +231,14 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
   {barcodeOpen?<Stack gap="sm"><Button compact touchTarget variant="ghost" onPress={()=>setBarcodeOpen(false)}>العودة إلى البحث</Button>
    <DiscoveryBarcode api={api} stores={allStores} onOpen={onOpen} onOpenMeasured={(storeId,itemId)=>onOpenProduct(storeId,itemId,true)} busy={busy}/></Stack>:null}
   {!barcodeOpen&&!productSearchOpen?<>
+  {!searchMode&&!browseOnly&&!searching&&!hasFilters&&!filtersOpen&&!barcodeOpen&&!productSearchOpen&&linkedBanners.length===0&&featuredStore&&featuredAsset&&featuredMediaKind?
+   <DiscoveryHero storeName={featuredStore.name}
+    imageUri={api.storeMediaImageUri(featuredStore.id,featuredMediaKind,featuredAsset.digest)}
+    onOpenStore={()=>onOpenCard(featuredStore.id)}/>:null}
+  {!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen&&linkedBanners.length>0?<Stack gap="xs">
+   <DiscoveryBannerRail banners={linkedBanners} imageUri={(id,digest)=>api.publicBannerImageUri(id,digest,'discovery')} onOpen={banner=>openDiscoveryBanner(banner,onOpen)}/>
+   <Button compact variant="ghost" onPress={()=>router.replace({pathname:'/',params:{bannerOffers:'1'}})}>جميع اللافتات المصوّرة</Button>
+  </Stack>:null}
   {!browseOnly&&!searching&&!filtersOpen?<Stack gap="xs">
    {discoveryCategories===undefined?<Body role="status">جارٍ تحميل التصنيفات…</Body>:discoveryCategories===null?
     <Button variant="secondary" onPress={()=>setDiscoveryCategoryAttempt(n=>n+1)}>إعادة تحميل التصنيفات</Button>:
@@ -255,20 +269,10 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
     </View>
    </Modal>
   </Stack>:null}
-  {!searchMode&&!browseOnly&&!searching&&!hasFilters&&!filtersOpen&&!barcodeOpen&&!productSearchOpen&&linkedBanners.length===0&&featuredStore&&featuredAsset&&featuredMediaKind?
-   <DiscoveryHero storeName={featuredStore.name}
-    imageUri={api.storeMediaImageUri(featuredStore.id,featuredMediaKind,featuredAsset.digest)}
-    onOpenStore={()=>onOpenCard(featuredStore.id)}/>:null}
-  {!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen&&linkedBanners.length>0?<Stack gap="xs">
-   <DiscoveryBannerRail banners={linkedBanners} imageUri={(id,digest)=>api.publicBannerImageUri(id,digest,'discovery')} onOpen={banner=>openDiscoveryBanner(banner,onOpen)}/>
-   <Button compact variant="ghost" onPress={()=>router.replace({pathname:'/',params:{bannerOffers:'1'}})}>جميع اللافتات المصوّرة</Button>
-  </Stack>:null}
   {!searchMode&&!browseOnly&&!searching&&!filtersOpen?<MarketingCampaigns api={api}
    rows={filters.serviceAreaId!==undefined||filters.cityId!==undefined
     ?campaigns.filter(c=>stores.some(store=>store.id===c.storeId)):campaigns}
    discovery onOpen={onOpenCampaign}/>:null}
-  {!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen?<DiscoveryReelsRail api={api} targetTypes={storeReelTargets} onOpenStore={(storeId)=>onOpen(storeId)}
-   onOpenReservationOffer={(storeId,offerId)=>router.replace({pathname:'/',params:{reservations:'1',reservationStoreId:String(storeId),reservationOfferId:String(offerId)}})}/>:null}
   {filtersOpen?<Stack gap="sm">
    <Body emphasis="strong">تصفية حسب الخدمة</Body>
    <Row gap="sm" flexWrap="wrap">
@@ -370,7 +374,6 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
      const saved=favorites.saved?.has(store.id);
      const media=storeMedia.rows.find(row=>row.storeId===store.id);
      const logo=media?.logo;
-     const cover=media?.cover;
      const primaryImage=logo?api.storeMediaImageUri(store.id,'logo',logo.digest):undefined;
      const primaryAlt=logo?.alt;
      const activeCampaign=campaigns.find(c=>c.storeId===store.id);
@@ -381,14 +384,14 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
        borderWidth:1,borderColor:t.border,padding:10,...elevation.card}}>
       <View style={{flexDirection:'row',alignItems:'stretch',gap:10}}>
        <View style={{flex:1,minWidth:0,gap:6}}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`فتح ${store.name}`} disabled={busy} onPress={()=>onOpenCard(store.id)}
+        <Pressable accessibilityRole="button" disabled={busy} onPress={()=>onOpenCard(store.id)}
          style={{flexDirection:'row',alignItems:'center',gap:8}}>
-         <StoreAvatar name={store.name} imageAlt={primaryAlt} imageUri={primaryImage} size={cover?44:64}/>
+         <StoreAvatar name={store.name} imageAlt={primaryAlt} imageUri={primaryImage} size={64}/>
          <View style={{flex:1,minWidth:0,gap:2}}>
           <Text numberOfLines={2} style={[typeStyle('body'),{color:t.text,fontWeight:'700'}]}>{store.name}</Text>
           <Text numberOfLines={1} style={[typeStyle('caption'),{color:t.muted}]}>{`${store.activity} · ${store.city}`}</Text>
           {store.rating&&store.rating.count>0?<Text style={[typeStyle('caption'),{color:t.accent,fontWeight:'700'}]}>
-           {`★ ${(store.rating.total/store.rating.count).toFixed(1)}`}{distanceText?` · ${distanceText}`:''}
+           {`★ ${(store.rating.total/store.rating.count).toFixed(1)} · ${new Intl.NumberFormat('ar').format(store.rating.count)} تقييم`}{distanceText?` · ${distanceText}`:''}
           </Text>:distanceText?<Text style={[typeStyle('caption'),{color:t.muted}]}>{distanceText}</Text>:null}
          </View>
         </Pressable>
@@ -396,11 +399,9 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
          {store.pickupEnabled?<Badge tone="neutral">استلام</Badge>:null}
          {supportsDelivery(store)?<Badge tone="neutral">توصيل</Badge>:null}
          {cartItemsCount>0?<Badge tone="accent">{`في السلة (${cartItemsCount})`}</Badge>:null}
-         {activeCampaign?<Badge tone="accent">{activeCampaign.code}</Badge>:null}
+         {activeCampaign?<Badge tone="accent">{activeCampaign.title}</Badge>:null}
         </Row>
        </View>
-       {cover?<StoreCover uri={api.storeMediaImageUri(store.id,'cover',cover.digest)} alt={store.name}
-        disabled={busy} onPress={()=>onOpenCard(store.id)}/>:null}
        <View style={{alignItems:'flex-end',justifyContent:'space-between',gap:4}}>
         <View style={{flexDirection:'row',alignItems:'center',gap:4,backgroundColor:isOpen?t.tint:t.control,borderRadius:999,paddingHorizontal:9,paddingVertical:3}}>
          <View style={{width:6,height:6,borderRadius:3,backgroundColor:isOpen?t.accent:t.muted}}/>
@@ -424,22 +425,11 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
     <Body role="status">صفحة {result.page+1} من {result.pages}</Body>
     <Button compact variant="secondary" disabled={result.page===result.pages-1} onPress={()=>onPage(result.page+1)}>الصفحة التالية للمتاجر</Button>
    </Row>:null}
+   {!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen?<View testID="discovery-reels-section">
+    <DiscoveryReelsRail api={api} targetTypes={storeReelTargets} onOpenStore={(storeId)=>onOpen(storeId)}
+     onOpenReservationOffer={(storeId,offerId)=>router.replace({pathname:'/',params:{reservations:'1',reservationStoreId:String(storeId),reservationOfferId:String(offerId)}})}/>
+   </View>:null}
   </Stack>
-  {!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen?<View testID="discovery-availability-strip"
-   style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,
-    backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:14,paddingHorizontal:12,paddingVertical:8}}>
-   <Text numberOfLines={1} style={[typeStyle('caption'),{color:t.text,fontWeight:'600',flexShrink:1}]}>
-    {cityHoursLabel
-     ??(allStores.length===0
-      ?(selectedCity?`دوام ${selectedCity.cityName}: غير محدد بعد`:'أوقات دوام المدينة غير محددة بعد')
-      :openStoreCount>0?`متاجر مفتوحة الآن: ${openStoreCount} من ${allStores.length}`:'جميع المتاجر المنشورة مغلقة حاليًا')}
-   </Text>
-   <View style={{backgroundColor:stripOpen?t.tint:t.control,borderRadius:999,paddingHorizontal:10,paddingVertical:3}}>
-    <Text style={[typeStyle('caption'),{color:stripOpen?t.accent:t.muted,fontWeight:'700'}]}>
-     {!stripKnown?'غير محدد':stripOpen?'مفتوح':'مغلق'}
-    </Text>
-   </View>
-  </View>:null}
   </>:null}
  </Stack>;
 }

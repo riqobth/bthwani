@@ -19,6 +19,12 @@ if(!axe||!state)throw Error('Provide BTHWANI_AXE_PATH and BTHWANI_SYNTHETIC_STAT
    headers:{Accept:'application/json',Origin:origin,Referer:origin+'/'},data:{method:'password',identifier,password,csrf_token},maxRedirects:0});
   assert.ok(login.ok()||login.status()===303);
   const page=await context.newPage();page.setDefaultTimeout(60000);
+  await context.route('**/public/stores',async route=>{
+   const response=await route.fetch(),rows=await response.json();
+   const first=rows.find(store=>store.id===1);
+   if(first)first.rating={total:536,count:113};
+   await route.fulfill({response,json:rows});
+  });
   const mediaResponses=[];
   page.on('response',response=>{if(response.url().includes('/store-media/'))mediaResponses.push(response.status())});
   const publicCategoriesResponse=await context.request.get(apiOrigin+'/discovery-categories');
@@ -33,16 +39,34 @@ if(!axe||!state)throw Error('Provide BTHWANI_AXE_PATH and BTHWANI_SYNTHETIC_STAT
   await page.goto(origin);await page.getByRole('button',{name:'وصل لي',exact:true}).waitFor();
   await page.getByRole('button',{name:'التسوق من المواقع العالمية',exact:true}).waitFor();
   await page.getByText('متجر قريب: سوق الحي التجريبي',{exact:true}).waitFor();
-  const store=page.getByRole('button',{name:/^فتح سوق الحي التجريبي$/}).first();
+  const store=page.getByTestId('discovery-store-2').getByRole('button').first();
   await store.waitFor();
+  const discoveryOrder=await page.evaluate(()=>{
+   const availability=document.querySelector('[data-testid="discovery-availability-strip"]');
+   const promotion=document.querySelector('[data-testid="customer-merchandising-banners"]')??
+    Array.from(document.querySelectorAll('button')).find(item=>item.textContent?.trim()==='عرض المتجر');
+   const categories=document.querySelector('[aria-label="كل التصنيفات"]');
+   const tabs=document.querySelector('[role="tab"][aria-label="الكل"]');
+   const firstStore=document.querySelector('[data-testid^="discovery-store-"]');
+   const reels=document.querySelector('[data-testid="discovery-reels-section"]');
+   const follows=(before,after)=>!!before&&!!after&&!!(before.compareDocumentPosition(after)&Node.DOCUMENT_POSITION_FOLLOWING);
+   return {availabilityBeforePromotion:follows(availability,promotion),promotionBeforeCategories:follows(promotion,categories),
+    categoriesBeforeTabs:follows(categories,tabs),tabsBeforeStores:follows(tabs,firstStore),storesBeforeReels:follows(firstStore,reels)};
+  });
+  assert.deepEqual(discoveryOrder,{availabilityBeforePromotion:true,promotionBeforeCategories:true,categoriesBeforeTabs:true,tabsBeforeStores:true,storesBeforeReels:true},
+   'Home order should show availability, promotion, categories, Store tabs, Stores and secondary Reels');
+  const cardText=await page.getByTestId('discovery-store-1').innerText();
+  assert.match(cardText,/تقييم/,'Rated Store cards should show the real review count');
+  assert.match(cardText,/(113|١١٣)/,'Store rating count should match its synthetic public projection');
   assert.equal(await page.locator('html').getAttribute('dir'),'rtl');
   assert.equal(await page.getByText('استكشف الأقسام والمنتجات').count(),0);
   assert.ok(mediaResponses.includes(200),`Expected published Store media to load, got ${mediaResponses.join(',')}`);
   await page.screenshot({path:'/tmp/bthwani-customer-store-discovery-desktop.png',fullPage:true});
   await page.setViewportSize({width:390,height:844});
-  await page.screenshot({path:'/tmp/bthwani-customer-store-discovery-mobile.png',fullPage:true});
+  await page.getByTestId('discovery-store-1').scrollIntoViewIfNeeded();
+  await page.screenshot({path:'/tmp/bthwani-customer-store-discovery-mobile.png'});
   await page.addScriptTag({path:axe});
-  const violations=await page.evaluate(async()=>(await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>v.id));
+  const violations=await page.evaluate(async()=>(await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>({id:v.id,nodes:v.nodes.map(node=>({target:node.target,summary:node.failureSummary}))})));
   assert.deepEqual(violations,[]);
   await page.getByRole('button',{name:'عرض المتجر',exact:true}).click();
   await page.getByText('حليب',{exact:true}).waitFor();
@@ -59,7 +83,7 @@ if(!axe||!state)throw Error('Provide BTHWANI_AXE_PATH and BTHWANI_SYNTHETIC_STAT
   await mediaFailureContext.route('**/store-media/public/**',route=>route.fulfill({status:503,contentType:'application/json',body:'{}'}));
   const mediaFailurePage=await mediaFailureContext.newPage();mediaFailurePage.setDefaultTimeout(60000);
   await mediaFailurePage.goto(origin);
-  await mediaFailurePage.getByRole('button',{name:/^فتح سوق الحي التجريبي$/}).first().waitFor();
+  await mediaFailurePage.getByTestId('discovery-store-2').getByRole('button').first().waitFor();
   assert.equal(await mediaFailurePage.getByRole('button',{name:'عرض المتجر',exact:true}).count(),0);
   await mediaFailureContext.close();
   console.log(`PASS Store-first home, published Store media route, parcel and global-shopping routes, RTL and axe; ${customerInteractions} click from contextual banner to Store`);
