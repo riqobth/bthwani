@@ -9,8 +9,7 @@
       "{workspaceRoot}/package.json",
       "{workspaceRoot}/pnpm-lock.yaml",
       "{workspaceRoot}/pnpm-workspace.yaml",
-      "{workspaceRoot}/nx.json",
-      "{workspaceRoot}/backend/contracts/http/openapi.json"
+      "{workspaceRoot}/nx.json"
     ]
   },
   "targetDefaults": {

@@ -9,14 +9,21 @@ const { filenameConventionViolation, importViolation } = require("./check-worksp
 
 const ids = (files) => planChecks(files).map((step) => step.id);
 
-test("workspace changes run the unit suites owned by project manifests", () => {
+test("workspace changes run affected or full unit suites owned by project manifests", () => {
   for (const file of [
     "apps/merchant/src/features/inventory/merchant-stock-readback.ts",
     "apps/customer/src/features/transport/transport-locations.ts",
     "packages/api-client/src/transport/request.ts",
     "packages/ui/src/expo/theme/provider.tsx",
+  ]) {
+    const step = planChecks([file]).find((step) => step.id === "workspace-unit-tests");
+    assert.ok(step, file);
+    assert.deepEqual(step.args, ["exec", "nx", "affected", "-t", "check:unit", "--base=main"]);
+  }
+  for (const file of [
     "pnpm-lock.yaml",
     "infra/dev/check-fast.cjs",
+    "backend/contracts/http/openapi.json",
   ]) {
     const step = planChecks([file]).find((step) => step.id === "workspace-unit-tests");
     assert.ok(step, file);

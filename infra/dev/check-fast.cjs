@@ -245,11 +245,19 @@ function planChecks(files, options = {}) {
     });
   }
   if (files.some(jsWorkspaceFile) || files.includes('infra/dev/check-fast.cjs')) {
+    const broadUnitTests = files.some(
+      (file) =>
+        ROOT_BUILD_FILES.has(file) ||
+        file === 'infra/dev/check-fast.cjs' ||
+        file === 'backend/contracts/http/openapi.json',
+    );
     steps.push({
       id: 'workspace-unit-tests',
-      label: 'Workspace unit tests',
+      label: broadUnitTests ? 'Workspace unit tests' : 'Nx affected unit tests',
       cmd: 'pnpm',
-      args: ['exec', 'nx', 'run-many', '-t', 'check:unit'],
+      args: broadUnitTests
+        ? ['exec', 'nx', 'run-many', '-t', 'check:unit']
+        : ['exec', 'nx', 'affected', '-t', 'check:unit', `--base=${base}`],
     });
   }
   if (files.includes('infra/dev/check-fast.cjs') || files.includes('infra/dev/check-fast.test.cjs')) {
