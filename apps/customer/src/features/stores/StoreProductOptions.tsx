@@ -66,7 +66,8 @@ export function StoreProductOptions({api,storeId,anchor,cart,busy,locked,selecti
      <Button compact touchTarget variant="tonal" aria-label={`إضافة ${offer.title} من التفاصيل`} disabled={disabled} onPress={()=>onChange(offer,1)}>+</Button>
      <Body emphasis="strong">{String(quantity??'—')}</Body>
      <Button compact touchTarget variant="tonal" aria-label={`إنقاص ${offer.title} من التفاصيل`} disabled={busy||locked||status!=='ready'||quantity===null||quantity===0||changed} onPress={()=>onChange(offer,-1)}>−</Button>
-    </Row>:<Button compact variant="primary" disabled={disabled} onPress={()=>onChange(offer,1)}>إضافة للسلة</Button>}
+    </Row>:<Button compact variant="primary" aria-label={`إضافة ${offer.optionLabel??offer.title} إلى السلة بسعر ${formatMoney(offer.priceMinor,offer.currency)} لكل ${offer.unit}`}
+     disabled={disabled} onPress={()=>onChange(offer,1)}>إضافة للسلة</Button>}
     {line?<Button compact variant="ghost" disabled={busy||locked} onPress={()=>onRemove(offer.id)}>إزالة من السلة</Button>:null}
     {selectionSheet||offer.id!==anchor.id?<ProductReportButton storeId={storeId} offerId={offer.id}/>:null}
     {(selectionSheet||offer.id!==anchor.id)?<OptionAllergens api={api} store={storeId} offer={offer} onReload={()=>void load(0)}/>:null}

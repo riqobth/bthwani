@@ -518,7 +518,7 @@ function StoreExperienceContent({discountRevision,contact,retryContact,policies,
    </View>
   </Modal>:null}
   {searchOpen||inspectedOffer?<Modal visible transparent animationType="fade" onRequestClose={closeProductDialog}>
-   <View accessibilityViewIsModal role="dialog" accessibilityLabel={searchOpen?'بحث منتجات المتجر':optionsMode?'الخيارات المتاحة':'تفاصيل المنتج'}
+   <View accessibilityViewIsModal accessibilityRole="dialog" accessibilityLabel={searchOpen?'بحث منتجات المتجر':optionsMode?'الخيارات المتاحة':'تفاصيل المنتج'}
     style={{flex:1,justifyContent:detailSheet?'flex-end':'center',alignItems:'center',padding:detailSheet?0:spacing.lg,backgroundColor:theme.overlay}}>
     <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={closeProductDialog}/>
     <SafeAreaView edges={detailSheet?['bottom']:[]} testID={searchOpen?'store-product-search':'store-offer-details'} style={{width:'100%',maxWidth:520,maxHeight:'90%',overflow:'hidden',
