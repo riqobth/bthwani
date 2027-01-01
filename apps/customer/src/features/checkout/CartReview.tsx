@@ -353,12 +353,15 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
     <Row gap="xs" flexWrap="wrap">
      {platformDeliveryOk?<Button compact flex={1} selected={effectiveMethod==='delivery'&&effectiveSource==='bthwani'} variant={effectiveMethod==='delivery'&&effectiveSource==='bthwani'?'primary':'secondary'}
       disabled={busy} onPress={()=>{setHandoverMethod('delivery');setDeliverySource('bthwani')}}>كابتن بثواني</Button>:null}
-     {storeDeliveryOk?<Button compact flex={1} selected={effectiveMethod==='delivery'&&effectiveSource==='store'} variant={effectiveMethod==='delivery'&&effectiveSource==='store'?'primary':'secondary'}
-      disabled={busy} onPress={()=>{setHandoverMethod('delivery');setDeliverySource('store')}}>كابتن المتجر</Button>:null}
+     <Button compact flex={1} selected={effectiveMethod==='delivery'&&effectiveSource==='store'} variant={effectiveMethod==='delivery'&&effectiveSource==='store'?'primary':'secondary'}
+      disabled={busy||!storeDeliveryOk} onPress={()=>{setHandoverMethod('delivery');setDeliverySource('store')}}>كابتن المتجر</Button>
      {store.pickupEnabled?<Button compact flex={1} aria-label="الاستلام من المتجر" selected={effectiveMethod==='pickup'} variant={effectiveMethod==='pickup'?'primary':'secondary'}
       disabled={busy} onPress={()=>setHandoverMethod('pickup')}>استلام شخصي</Button>:null}
     </Row>
-    {effectiveMethod==='delivery'?<Body size="caption" color="muted">يُسند الطلب إلى كابتن من الجهة المختارة بعد التأكيد، وتظهر بياناته عند الإسناد.</Body>:null}
+    {effectiveMethod==='delivery'?<Stack gap="xs">
+     {!storeDeliveryOk?<Body size="caption" color="muted">توصيل المتجر غير متاح لهذا المتجر حاليًا.</Body>:null}
+     <Body size="caption" color="muted">يُسند الطلب إلى كابتن من الجهة المختارة بعد التأكيد، وتظهر بياناته عند الإسناد.</Body>
+    </Stack>:null}
     {effectiveMethod==='delivery'?<Stack gap="sm">
      {!thresholdResult?<Body color="muted">جارٍ التحقق من شروط التوصيل…</Body>:
       'failed' in thresholdResult?<Stack gap="xs">
