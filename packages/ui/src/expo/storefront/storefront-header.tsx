@@ -14,7 +14,7 @@ export function StorefrontIdentity({name,subtitle,appearance,logoUri,logoAlt,sho
  const {width}=useWindowDimensions();
  const [failedLogo,setFailedLogo]=useState<string>();
  const featured=appearance?.template==='featured';
- const foreground=featured&&(!shopping||featuredBackground)?onColor(appearance.accent):shopping?theme.text:theme.onBrand;
+ const foreground=featured&&(!shopping||featuredBackground)?onColor(appearance.accent):shopping?theme.onBrand:theme.onBrand;
  return <Row flex={1} alignItems="center" gap="xs">
   {logoUri&&failedLogo!==logoUri?<Image source={{uri:logoUri}} accessibilityLabel={logoAlt||name} cachePolicy="none"
    onError={()=>setFailedLogo(logoUri)} style={{width:shopping?56:36,height:shopping?56:36,borderRadius:radii.medium}}/>:
@@ -57,37 +57,14 @@ export function StorefrontHeader({name,subtitle,appearance,logoUri,logoAlt,cartC
    </View>:null}
   </View>;
  const showCover=!!coverUri&&failedCover!==coverUri;
- if(shopping)return <Stack gap="sm">
-  {showCover&&coverUri?<View><Pressable accessibilityRole="button" accessibilityLabel="تكبير صورة غلاف المتجر"
-   onPress={()=>setExpandedCover(true)} style={{width:'100%',aspectRatio:width>=850?2.8:1.9,maxHeight:400}}>
-   <Image source={{uri:coverUri}} accessibilityLabel={coverAlt||name} contentFit="cover" contentPosition={width>=850?'top':'center'} cachePolicy="none"
-    onError={()=>setFailedCover(coverUri)} style={{width:'100%',height:'100%'}}/>
-  </Pressable>
-   <View pointerEvents="box-none" style={{position:'absolute',top:spacing.sm,start:spacing.sm,end:spacing.sm,flexDirection:'row',justifyContent:'space-between'}}>
-    {coverAction(backLabel,'arrow-right',onBack)}{coverAction('عرض فاتورة المتجر','shopping-cart',onCart,cartCount)}
-   </View>
-  </View>:null}
-  {coverUri?<Modal visible={expandedCover} transparent animationType="fade" onRequestClose={()=>setExpandedCover(false)}>
-   <View accessibilityViewIsModal style={{flex:1,backgroundColor:theme.overlay,justifyContent:'center',padding:spacing.lg,gap:spacing.lg}}>
-    <Image source={{uri:coverUri}} accessibilityLabel={coverAlt||name} contentFit="contain" cachePolicy="none"
-     style={{width:'100%',height:'65%'}}/>
-    <Button onPress={()=>setExpandedCover(false)}>إغلاق الصورة</Button>
-   </View>
-  </Modal>:null}
-  <Stack padding="md" gap="sm">
-   {showCover?<View style={appearance?.template==='featured'?{backgroundColor:appearance.accent,borderRadius:radii.medium,padding:spacing.sm}:undefined}>
-    <Row alignItems="center" gap="xs">{title}{shareAction}
-     <BrandIconAction label="حسابي" onPress={onAccount} icon={<Feather name="user" size={21} color={theme.onBrand}/>}/>
-    </Row></View>:<><View style={appearance?.template==='featured'?{backgroundColor:appearance.accent,borderRadius:radii.medium,padding:spacing.sm}:undefined}>
-     <Row alignItems="center" gap="sm">{title}</Row></View>
-    <Row alignItems="center" flexWrap="wrap" gap="xs">{back}{actions}</Row></>}
+ if(shopping)return <Stack background="brand" radius="panel" padding="md" gap="sm">
+  <Row alignItems="center" gap="xs">{back}{title}{actions}</Row>
    <Pressable accessibilityRole="button" accessibilityLabel="البحث في المنتجات" onPress={onSearch}
     style={({pressed})=>({minHeight:44,flexDirection:'row',alignItems:'center',gap:spacing.sm,
      paddingHorizontal:spacing.md,borderRadius:radii.control,backgroundColor:pressed?theme.tint:theme.control,
      borderWidth:1,borderColor:theme.border})}>
     <Feather name="search" size={20} color={theme.muted}/><Body color="muted">ابحث داخل المتجر</Body>
    </Pressable>
-  </Stack>
  </Stack>;
  return width<360?<Stack gap="xs"><Row alignItems="center" gap="sm">{back}{title}</Row>{actions}</Stack>:
   <Row alignItems="center" gap="xs">{back}{title}{actions}</Row>;

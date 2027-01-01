@@ -329,7 +329,7 @@ function StoreExperienceContent({discountRevision,contact,retryContact,policies,
     cartCount={review.lines.reduce((sum,line)=>sum+(draftQuantity(line)??0),0)}
     onSearch={()=>setSearchOpen(true)} onCart={openInvoice} onAccount={()=>router.push({pathname:'/',params:{account:'1'}})}
     shareAction={<StoreShare storeId={store.id} iconOnly statusColor={storeAppearance?.template==='featured'?onColor(storeAppearance.accent):theme.onBrand}/>}/>
-  <StoreOverview shopping store={store} mapNavigation onRefresh={onRefresh} refreshDisabled={refreshDisabled} handoverMethod={availableMethod} onHandoverMethodChange={chooseHandover} handoverDisabled={busy||locked} media={storeMedia.rows[0]} mediaFailed={storeMedia.failed} onMediaRetry={storeMedia.retry}
+  <StoreOverview shopping store={store} mapNavigation handoverMethod={availableMethod} onHandoverMethodChange={chooseHandover} handoverDisabled={busy||locked} media={storeMedia.rows[0]} mediaFailed={storeMedia.failed} onMediaRetry={storeMedia.retry}
    mediaImageUri={api.storeMediaImageUri}
    onRetry={appearance===null?()=>setAppearanceRetry(n=>n+1):undefined}>
    {ratingControl}{favoriteControl}
@@ -338,7 +338,7 @@ function StoreExperienceContent({discountRevision,contact,retryContact,policies,
   {pickupWarning}
   </StorefrontSurface>
   {contact?<StoreBusinessContact contact={contact} api={api} session={session} storeId={store.id} initialInquiryOpen={initialInquiryOpen}/>:<>
-   <StoreInquiry client={api} session={session} storeId={store.id} initialOpen={initialInquiryOpen}
+   <StoreInquiry client={api} session={session} storeId={store.id} iconOnly initialOpen={initialInquiryOpen}
     onSignIn={()=>router.push({pathname:'/',params:{account:'1'}})}/>
    {contact===null?<Stack gap="xs">
     <Body role="alert" color="warning">تعذّر التحقق من إمكانية الطلب من المتجر.</Body>

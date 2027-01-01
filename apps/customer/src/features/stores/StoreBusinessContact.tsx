@@ -19,7 +19,7 @@ export function StoreBusinessContact({contact,api,session,storeId,initialInquiry
  }
  return <Stack gap="sm">
   {contact.contactOnly?<Body emphasis="strong">متجر للتواصل فقط</Body>:null}
-  <StoreInquiry client={api} session={session} storeId={storeId} initialOpen={initialInquiryOpen}
+  <StoreInquiry client={api} session={session} storeId={storeId} iconOnly initialOpen={initialInquiryOpen}
    onSignIn={()=>router.push({pathname:'/',params:{account:'1'}})}/>
   {phone||whatsapp?<Row gap="sm" flexWrap="wrap">
    {phone?<Button variant="secondary" onPress={()=>open(phone)}>اتصال بالمتجر · {contact.phone}</Button>:null}

@@ -1,5 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {AppState} from 'react-native';
+import {Pressable} from 'react-native';
+import Feather from '@expo/vector-icons/Feather';
 import {uuid} from 'expo';
 import {isDefiniteWriteRejection,ServiceError,validOrderMessageBody,type InquiryCommand,type OrderAudio,type OrderDocument,type ConversationVisual,type InquiryPage,type ProductClient,type Session} from '@bthwani/api-client';
 import {Body,Button,Field,Row,Stack} from '../../components/primitives';
@@ -10,20 +12,24 @@ import {VisualPicker,VisualPlayback} from '../order-conversation/VisualMessage';
 import {ConversationVisualAttachment} from '../order-conversation/ConversationVisualAttachment';
 import {pickOrderDocument} from '../order-conversation/document-file';
 import {shareOrderDocument} from '../order-conversation/share-document';
+import {useDesignTheme} from '../../theme/provider';
 
-type Props={client:ProductClient;session?:Session;storeId:number;thread?:number;itemId?:number;itemTitle?:string;initialOpen?:boolean;onSignIn?:()=>void};
+type Props={client:ProductClient;session?:Session;storeId:number;thread?:number;itemId?:number;itemTitle?:string;initialOpen?:boolean;onSignIn?:()=>void;iconOnly?:boolean};
 
 export function StoreInquiry(props:Props){
- const {client,session,storeId,thread,itemId,onSignIn}=props;
+ const {client,session,storeId,thread,itemId,onSignIn,iconOnly=false}=props;
  const identity=session?client.context(session):undefined;
- if(!session||!identity)return thread===undefined&&onSignIn?
-  <Button variant="secondary" onPress={onSignIn}>مراسلة المتجر</Button>:null;
+ const theme=useDesignTheme();
+ if(!session||!identity)return thread===undefined&&onSignIn?(iconOnly?<Pressable accessibilityRole="button" accessibilityLabel="مراسلة المتجر وتسجيل الدخول" onPress={onSignIn}
+  style={{width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center',backgroundColor:theme.tint}}><Feather name="message-circle" size={20} color={theme.accent}/></Pressable>:
+  <Button variant="secondary" onPress={onSignIn}>مراسلة المتجر</Button>):null;
  const scope=[identity,storeId,thread??'customer',itemId??'store'].join(':');
  return <InquiryPanel key={scope} {...props} session={session} scope={scope}/>;
 }
 
-function InquiryPanel({client,session,storeId,thread,itemId,itemTitle,initialOpen=false,scope}:{client:ProductClient;session:Session;storeId:number;thread?:number;itemId?:number;itemTitle?:string;initialOpen?:boolean;scope:string}){
+function InquiryPanel({client,session,storeId,thread,itemId,itemTitle,initialOpen=false,iconOnly=false,scope}:{client:ProductClient;session:Session;storeId:number;thread?:number;itemId?:number;itemTitle?:string;initialOpen?:boolean;iconOnly?:boolean;scope:string}){
  const date=useProductDateTime();
+ const theme=useDesignTheme();
  const [open,setOpen]=useState(thread!==undefined||initialOpen);
  const [draft,setDraft]=useState(()=>inquiryDrafts.get(scope)??'');
  const [pending,setPending]=useState<InquiryCommand|null>(()=>inquiryCommands.get(scope)??null);
@@ -120,7 +126,10 @@ function InquiryPanel({client,session,storeId,thread,itemId,itemTitle,initialOpe
   setOpen(v=>!v);setPage(undefined);setFailed(false);setBefore(undefined);setBack([]);setNotice('');epoch.current++;
  }
  return <Stack gap="sm">
-  {thread===undefined?<Button variant="secondary" expanded={open} onPress={toggle}>{open?'إغلاق محادثة المتجر':'مراسلة المتجر'}</Button>:null}
+  {thread===undefined?(iconOnly?<Pressable accessibilityRole="button" accessibilityLabel={open?'إغلاق محادثة المتجر':'مراسلة المتجر'} accessibilityState={{expanded:open}} onPress={toggle}
+   style={{width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center',backgroundColor:open?theme.tint:'transparent'}}>
+   <Feather name={open?'x':'message-circle'} size={20} color={theme.accent}/>
+  </Pressable>:<Button variant="secondary" expanded={open} onPress={toggle}>{open?'إغلاق محادثة المتجر':'مراسلة المتجر'}</Button>):null}
   {open&&active?<Stack testID="store-inquiry-panel" gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
    {notice?<Body role="status">{notice}</Body>:null}
    {failed?<Stack gap="xs"><Body role="alert">تعذّر تحميل المحادثة.</Body>
