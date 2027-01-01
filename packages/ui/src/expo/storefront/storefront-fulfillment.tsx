@@ -8,7 +8,6 @@ import {radii,spacing} from '@bthwani/design-system';
 import {useDesignTheme} from '../theme/provider';
 
 export function preferredHandover(store:PublishedStore):HandoverMethod{
- const theme=useDesignTheme();
  const options=storeFulfillment(store);
  return options.delivery&&(options.platformDelivery||options.storeDelivery)?'delivery':options.pickup?'pickup':'delivery';
 }

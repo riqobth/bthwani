@@ -8,7 +8,7 @@ import {DiscoveryBannerRail} from '../content/DiscoveryBannerRail';
 import {DiscoveryReelsRail} from '../content/DiscoveryReelsRail';
 import {useDiscoveryFavoritePage} from '../favorites/FavoriteStores';
 import {useStoreMedia} from '../useStoreMedia';
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {categoryIconDigest,isBuiltinProductCategoryIcon,isBuiltinDiscoveryCategoryIcon,type DiscoveryCategoryIcon,type DiscoveryCategory} from '@bthwani/api-client';
 import type {productClient,ActiveServiceArea,CityOperatingHours,FeaturedMarketingCampaign,MerchandisingBanner,Offer,PublishedStore,Session} from '@bthwani/api-client';
 import {Badge,Body,Button,EmptyState,Row,SearchField,SectionTitle,Stack} from '@bthwani/ui/components';
@@ -25,7 +25,7 @@ import {acceptsOrders,browsePublishedStores,supportsDelivery,type StoreFilters,t
 import {serviceCities} from '../../home/browsing-location';
 import {NearbyLocationPicker} from '../locations/NearbyLocationPicker';
 import {localSimulation,syntheticLocation} from '@bthwani/ui/local-simulation';
-import {compactDistanceLabel,straightLineKm,type NearbyOrigin} from '../locations/nearby-stores';
+import {addressOrigin,compactDistanceLabel,straightLineKm,type NearbyOrigin} from '../locations/nearby-stores';
 import {cityHoursToday} from '../../stores/metadata/city-hours-today';
 import {DiscoveryHero} from '../DiscoveryHero';
 import {NextOpening} from '../../stores/NextOpening';
@@ -93,11 +93,11 @@ function CategoryTile({category,onPress,imageUri,tile=false}:{category:{id:numbe
  </Pressable>;
 }
 
-export function StoreDiscoveryResults({searchMode=false,api,session,scope,allStores,stores,serviceAreas,serviceAreasState='ready',onRetryServiceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onOpenCard,onOpenCampaign,productSearch,productSearchOpen,setProductSearchOpen,onOpenProduct,onOpenDiscoveryProduct,onChangeOffer,cartReady,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters,order,onOrder,nearby,onNearby,requestedPage,onPage,favoriteOnly,favoriteStatus,onFavoriteOnly,onFavoriteRefresh,onClearFilters}:{
+export function StoreDiscoveryResults({searchMode=false,api,session,scope,allStores,stores,serviceAreas,serviceAreasState='ready',onRetryServiceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onOpenCard,onOpenCampaign,productSearch,productSearchOpen,setProductSearchOpen,onOpenProduct,onOpenDiscoveryProduct,onChangeOffer,cartReady,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters,order,onOrder,nearby,browsingAddressId,browsingAreaId,onNearby,requestedPage,onPage,favoriteOnly,favoriteStatus,onFavoriteOnly,onFavoriteRefresh,onClearFilters}:{
  searchMode?:boolean;api:ReturnType<typeof productClient>;filtersOpen:boolean;onToggleFilters:()=>void;browseOnly:boolean;onRefresh:()=>void;refreshing:boolean;allStores:PublishedStore[];filters:StoreFilters;onFilters:(filters:StoreFilters)=>void;
  favoriteOnly:boolean;favoriteStatus:'idle'|'loading'|'ready'|'error';onFavoriteOnly:(value:boolean)=>void;onFavoriteRefresh:()=>void;onClearFilters:()=>void;
  session?:Session;scope?:string;
- order:StoreOrder;onOrder:(order:StoreOrder)=>void;nearby:NearbyOrigin|null;onNearby:(origin:NearbyOrigin|null)=>void;requestedPage:number;onPage:(page:number)=>void;
+ order:StoreOrder;onOrder:(order:StoreOrder)=>void;nearby:NearbyOrigin|null;browsingAddressId?:number;browsingAreaId?:number;onNearby:(origin:NearbyOrigin|null)=>void;requestedPage:number;onPage:(page:number)=>void;
  stores:PublishedStore[];serviceAreas:ActiveServiceArea[];serviceAreasState?:'loading'|'ready'|'error';onRetryServiceAreas?:()=>void;banners?:MerchandisingBanner[];campaigns?:FeaturedMarketingCampaign[];carts:StoreCarts;query:string;busy:boolean;
  onQuery:(value:string)=>void;onOpen:(id:number,gtin?:string,quantity?:number)=>void;onOpenCard:(id:number)=>void;onOpenCampaign:(id:number,campaignId:number)=>void;
  productSearch:ReturnType<typeof useDiscoveryProductSearch>;productSearchOpen:boolean;setProductSearchOpen:(open:boolean)=>void;onOpenProduct:(storeId:number,itemId:number,measured:boolean)=>void;
@@ -113,6 +113,39 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
  const showProductShelf=!searchMode&&!browseOnly&&!query.trim()&&!filtersOpen&&!productSearchOpen&&!favoriteOnly;
  const productCategories=useProductCategories(api,showProductShelf);
  const [nearbyOpen,setNearbyOpen]=useState(false);
+ const nearbyRequest=useRef(0);
+ const [resolvingNearby,setResolvingNearby]=useState(false);
+ // biome-ignore lint/correctness/useExhaustiveDependencies: invalidate pending reads when their authorization or selected address changes.
+ useEffect(()=>{
+  setResolvingNearby(false);
+  return ()=>{nearbyRequest.current++};
+ },[api,session,scope,browsingAddressId,browsingAreaId]);
+ function cancelNearbyRequest(){
+  nearbyRequest.current++;
+  setResolvingNearby(false);
+ }
+ function changeOrder(next:StoreOrder){
+  cancelNearbyRequest();
+  onOrder(next);
+ }
+ async function chooseNearby(){
+  cancelNearbyRequest();
+  if(nearby){onOrder('nearby');return}
+  if(!session||!scope||browsingAddressId===undefined){setNearbyOpen(true);return}
+  const request=nearbyRequest.current;
+  setResolvingNearby(true);
+  let origin:NearbyOrigin|null=null;
+  try{
+   const addresses=await api.customerAddresses(session);
+   const address=addresses.find(item=>item.id===browsingAddressId);
+   if(address&&address.serviceAreaId===browsingAreaId)origin=addressOrigin(address,scope);
+  }catch{/* The picker offers a retry or device location. */}
+  if(request!==nearbyRequest.current)return;
+  setResolvingNearby(false);
+  if(origin)onNearby(origin);
+  else setNearbyOpen(true);
+ }
+
  const result=browsePublishedStores(stores,order,requestedPage,nearby);
  const storeMedia=useStoreMedia(api,result.items.map(store=>store.id),refreshing);
  const favorites=useDiscoveryFavoritePage(api,session,scope,
@@ -339,10 +372,10 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
   <Stack gap="sm">
    <View accessibilityRole="tablist" style={{flexDirection:'row',borderBottomWidth:1,borderBottomColor:t.border}}>
     {([
-     ['all','الكل',!favoriteOnly&&order==='original',()=>{setFavoritePrompt(false);onFavoriteOnly(false);onOrder('original')}],
-     ['nearby','الأقرب',!favoriteOnly&&order==='nearby',()=>{setFavoritePrompt(false);onFavoriteOnly(false);if(!nearby)setNearbyOpen(true);else onOrder('nearby')}],
-     ['recent','الجديدة',!favoriteOnly&&order==='recent',()=>{setFavoritePrompt(false);onFavoriteOnly(false);onOrder('recent')}],
-     ['favorites','المفضلة',favoriteOnly,()=>{if(!session||!scope){setFavoritePrompt(true);return}setFavoritePrompt(false);onFavoriteOnly(true)}],
+     ['all','الكل',!favoriteOnly&&order==='original',()=>{setFavoritePrompt(false);onFavoriteOnly(false);changeOrder('original')}],
+     ['nearby','الأقرب',!favoriteOnly&&order==='nearby',()=>{setFavoritePrompt(false);onFavoriteOnly(false);void chooseNearby()}],
+     ['recent','الجديدة',!favoriteOnly&&order==='recent',()=>{setFavoritePrompt(false);onFavoriteOnly(false);changeOrder('recent')}],
+     ['favorites','المفضلة',favoriteOnly,()=>{cancelNearbyRequest();if(!session||!scope){setFavoritePrompt(true);return}setFavoritePrompt(false);onFavoriteOnly(true)}],
     ] as const).filter(([id])=>id!=='recent'||publicationOrderAvailable||order==='recent').map(([id,label,selected,action])=>(
      <Pressable key={id} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{selected}}
       onPress={action}
@@ -373,8 +406,9 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
     {([['original','الترتيب الافتراضي'],['name','حسب الاسم'],['available','المتاح أولاً'],['recent','الأحدث نشرًا'],['nearby','الأقرب']] as const)
      .filter(([value])=>(value!=='recent'||publicationOrderAvailable||order==='recent')&&(value!=='nearby'||allStores.length>0||order==='nearby')).map(([value,label])=>
      <Button key={value} compact selected={order===value} variant={order===value?'tonal':'secondary'}
-      onPress={()=>value==='nearby'&&!nearby?setNearbyOpen(true):onOrder(value)}>{label}</Button>)}
+      onPress={()=>value==='nearby'?void chooseNearby():changeOrder(value)}>{label}</Button>)}
    </ScrollView>:null}
+   {resolvingNearby?<Body role="status" color="muted">جارٍ التحقق من عنوان التصفح…</Body>:null}
    {nearby?<Row alignItems="center" gap="sm" flexWrap="wrap">
     <Body color="muted">المسافة من {nearby.label} · خط مستقيم تقريبي</Body>
     <Button compact variant="secondary" onPress={()=>setNearbyOpen(true)}>تغيير موقع الترتيب</Button>

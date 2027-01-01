@@ -1677,6 +1677,8 @@ export function StoreWorkspace({
           order={visibleOrder}
           onOrder={setStoreOrder}
           nearby={visibleNearby}
+          browsingAddressId={browsingLocation?.address?.scope===scope?browsingLocation?.address?.id:undefined}
+          browsingAreaId={browsingLocation?.address?.scope===scope?browsingLocation?.area?.serviceAreaId:undefined}
           onNearby={selectNearby}
           requestedPage={storePage.key === storePageKey ? storePage.page : 0}
           onPage={(page) => setStorePage({ key: storePageKey, page })}
