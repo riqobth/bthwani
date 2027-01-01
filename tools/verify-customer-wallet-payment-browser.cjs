@@ -58,16 +58,25 @@ const {chromium,login,audit}=require('./browser-synthetic-session.cjs');
    return;
   }
   assert.ok(await confirm.isEnabled(),'Fund the local synthetic customer wallet before this test');
+  const lostResponse=process.argv.includes('--lost-response');
+  let committedReceipt,writeCount=0;
+  if(lostResponse)await page.route('**/orders/'+order.id+'/pay',async route=>{
+   writeCount++;
+   const response=await route.fetch();
+   assert.equal(response.status(),200);
+   committedReceipt=await response.json();
+   await route.fulfill({status:503,json:{code:'unavailable'}});
+  });
   const payment=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/orders/'+order.id+'/pay');
   await confirm.click();
   const paid=await payment;
-  assert.equal(paid.status(),200);
+  assert.equal(paid.status(),lostResponse?503:200);
   if(receipt)await card.getByText('المبلغ محجوز في المحفظة',{exact:true}).waitFor();
   const request=paid.request(),headers=await request.allHeaders();
   for(const key of ['cookie','host','content-length','connection'])delete headers[key];
   const replay=await context.request.post(origin+'/orders/'+order.id+'/pay',{headers,data:request.postDataJSON()});
   assert.equal(replay.status(),200);
-  assert.equal((await replay.json()).entryId,(await paid.json()).entryId);
+  assert.equal((await replay.json()).entryId,(lostResponse?committedReceipt:await paid.json()).entryId);
   const original=request.postDataJSON();
   const conflict=await context.request.post(origin+'/orders/'+order.id+'/pay',{headers,
    data:{...original,terms:{...original.terms,totalMinor:original.terms.totalMinor+1}}});
@@ -75,6 +84,11 @@ const {chromium,login,audit}=require('./browser-synthetic-session.cjs');
   const read=await context.request.get(origin+'/orders/'+order.id+'/payment-attempts/'+request.postDataJSON().requestId);
   assert.equal(read.status(),200);
   assert.equal((await read.json()).state,'held');
-  console.log('PASS synthetic payment, exact replay, conflicting terms and durable held readback');
+  if(lostResponse){
+   await page.waitForFunction(()=>!Object.keys(sessionStorage).some(key=>key.startsWith('bthwani.customer.order-actions.v1.')));
+   assert.equal(writeCount,1,'Recovery must not submit another payment');
+  }
+  console.log('PASS synthetic payment, exact replay, conflicting terms and durable held readback'+
+   (lostResponse?', recovered interrupted response':''));
  }finally{await browser.close()}
 })().catch(error=>{console.error(error.message);process.exitCode=1});
