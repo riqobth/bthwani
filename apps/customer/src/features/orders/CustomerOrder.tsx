@@ -58,7 +58,8 @@ export function CustomerOrder({client,session,order,send,busy,actionPending,onAc
  const {id,revision,deliveryStatus:stage}=order;
  const provedCode=parseHandoffProofInput(code);
  const canCancel=canCancelOrder(order);
- const canRequestDelivery=order.handoverMethod==='delivery';
+ const canRequestDelivery=order.handoverMethod==='delivery'&&order.deliverySource==='bthwani';
+ const storeManagedDelivery=order.handoverMethod==='delivery'&&order.deliverySource==='store';
  const guidance=customerOrderGuidance(order);
  return <Card padding="lg" gap="md">
   <CustomerOrderSummary order={order} compact={!details}/>
@@ -84,8 +85,8 @@ export function CustomerOrder({client,session,order,send,busy,actionPending,onAc
    }}>{`تأكيد حجز ${formatMoney(order.paymentSplit?.walletMinor??order.totalMinor,order.currency)}`}</Button>
    <Button disabled={busy} onPress={()=>setConfirm(undefined)}>تراجع</Button>
   </Stack>:null}
-  {order.status==='ready'&&!stage&&(order.paymentStatus==='held'||order.paymentStatus==='cash_due')&&order.handoverMethod!=='pickup'?(canRequestDelivery?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>{order.paymentSplit?'طلب التوصيل وتحصيل حصة النقد':order.paymentStatus==='cash_due'?'طلب التوصيل للدفع نقدًا':'طلب توصيل بعد الدفع'}</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك مراجعة إمكانية الإلغاء أو التنسيق للاستلام من المتجر.</Body>):null}
-  {stage==='expired'?(canRequestDelivery?<Button disabled={busy} variant="primary" onPress={()=>send(id,{action:'request',revision})}>إعادة طلب التوصيل</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك مراجعة إمكانية الإلغاء أو التنسيق للاستلام من المتجر.</Body>):null}
+  {order.status==='ready'&&!stage&&(order.paymentStatus==='held'||order.paymentStatus==='cash_due')&&order.handoverMethod!=='pickup'?(storeManagedDelivery?<Body color="muted">يتولى المتجر توصيل الطلب. تابع حالته هنا أو تواصل مع دعم الطلب.</Body>:canRequestDelivery?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>{order.paymentSplit?'طلب التوصيل وتحصيل حصة النقد':order.paymentStatus==='cash_due'?'طلب التوصيل للدفع نقدًا':'طلب توصيل بعد الدفع'}</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك مراجعة إمكانية الإلغاء أو التنسيق للاستلام من المتجر.</Body>):null}
+  {stage==='expired'?(storeManagedDelivery?<Body color="muted">يتولى المتجر توصيل الطلب. تابع حالته هنا أو تواصل مع دعم الطلب.</Body>:canRequestDelivery?<Button disabled={busy} variant="primary" onPress={()=>send(id,{action:'request',revision})}>إعادة طلب التوصيل</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك مراجعة إمكانية الإلغاء أو التنسيق للاستلام من المتجر.</Body>):null}
   {stage==='picked_up'?<>
    <Body>بعد استلام طلبك، أدخل الرمز المعروض لدى الكابتن لتأكيد التسليم.</Body>
    <Field aria-label="رمز التسليم" placeholder="رمز التسليم" align="center" autoCapitalize="none"
