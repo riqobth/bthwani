@@ -911,12 +911,30 @@ remaining gap. A tool invocation without relevant findings and evidence
 does not establish acceptance. Keep the record in the owning issue without
 separate reports or repeated inventories.
 
+Before declaring a material or high-risk outcome verified, review the actual
+candidate against the recorded trigger decisions. For each applicable check,
+link its command or guidance used, scope, candidate revision and any working
+tree changes, observed result, findings and resulting action. For guidance,
+identify the relevant decision and how it changed implementation or review.
+For a tool that did not run, record the specific reason and any permitted
+equivalent. A version check, installation check, help output or generic review
+cannot stand in for the triggered responsibility.
+
+Reconcile this record with the source and acceptance criteria before marking
+the outcome verified, pushing it as a verified outcome or closing the issue.
+If a mandatory check, independent review or required correction is missing,
+failed or stale, leave the affected acceptance open and name the next action.
+Continue independent authorized work. Never label same-context review as
+independent or infer a cloud quality gate from a local test. If the owning
+issue is unavailable, keep the evidence in an authorized local work record and
+link it when access returns.
+
 | Responsibility | Trigger and required evidence |
 | --- | --- |
 | Graphify | Run scoped analysis when source relationships, dependency reach, or ownership remain unclear after ordinary navigation and affect the decision. Use a disposable copy of relevant tracked code. Record version, revision, scope, and result. Do not enable external labeling, document or media extraction, hooks, watch, MCP, or database access without separate authorization and need. |
 | Spec Kit | Use a scoped specification and consistency checks when requirements, interfaces, dependencies, or acceptance need a durable structured plan. Reuse accepted specifications and remove temporary files after transferring decisions to their owners. |
 | Ponytail and Superpowers | During coding, apply relevant simplification, debugging, testing and verification guidance. Establish the cause of failures and verify corrections. Use planning or review guidance when ambiguity or risk warrants it. No separate CLI or repeated planning is required. |
-| 100x Engineer | Use for material coding with meaningful correctness, failure, or cross-consumer risks. |
+| 100x Engineer | Apply its guidance to material coding with meaningful correctness, failure, or cross-consumer risks. Record the invariants challenged, findings and verification. Running the CLI version or skill validator alone does not satisfy this responsibility. |
 | Elephant-Goldfish | Use for significant architecture, ambiguous cross-domain contracts, or high-risk decisions that benefit from an independent review. Record reviewer independence and limitations. |
 | Design guidance | Follow existing BTHWANI components and tokens for localized UI changes. Apply UI/UX Pro Max for material experience design, Brand for identity changes, Design System for shared system changes, Impeccable for material UI critique and Unslop for major redesigns. Apply the design council and coverage gate for material interface work. |
 | Playwright and axe | Use Playwright when affected web behavior or regression risk benefits from a reproducible journey check. Use axe when the changed scope needs automated accessibility evidence. A localized change can be verified in the live preview. Add manual Arabic/RTL, keyboard, reduced-motion, and rendered inspection when relevant. |
