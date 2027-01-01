@@ -4,9 +4,10 @@ import type {
   PublishedStore,
   StoreMediaKind,
 } from "@bthwani/api-client";
+import Feather from "@expo/vector-icons/Feather";
 import { Image } from "expo-image";
 import { type ReactNode, useState } from "react";
-import { Modal, Pressable, useWindowDimensions, View } from "react-native";
+import { Modal, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { Badge, Body, Button, Row, Stack } from "../components/primitives";
 import { localSimulation } from "../development/local-simulation";
 import { useDesignTheme } from "../theme/provider";
@@ -85,6 +86,8 @@ export function StoreOverview({
   mapNavigation = false,
   shopping = false,
   distanceText,
+  preparationControl,
+  storeActions,
   children,
 }: {
   store: PublishedStore;
@@ -99,6 +102,8 @@ export function StoreOverview({
   mapNavigation?: boolean;
   shopping?: boolean;
   distanceText?: string;
+  preparationControl?: ReactNode;
+  storeActions?: ReactNode;
   children?: ReactNode;
 }) {
   const theme = useDesignTheme();
@@ -109,6 +114,187 @@ export function StoreOverview({
     media?.cover && mediaImageUri
       ? mediaImageUri(store.id, "cover", media.cover.digest)
       : undefined;
+  const isOpen =
+    store.acceptingOrders && (!store.scheduleEnabled || store.openNow);
+  if (shopping) {
+    const locationLine =
+      [store.city, store.address].filter(Boolean).join(" - ") || store.city;
+    return (
+      <View style={{ gap: 10 }}>
+        <View style={{ paddingHorizontal: 14, gap: 10, paddingBottom: 6 }}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              backgroundColor: "rgba(255,255,255,0.13)",
+              borderRadius: 24,
+              paddingHorizontal: 14,
+              paddingVertical: 10,
+              gap: 10,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 8,
+                flexShrink: 0,
+              }}
+            >
+              {children}
+            </View>
+            <View
+              style={{
+                width: 2,
+                height: 28,
+                backgroundColor: "#DF5C13",
+                borderRadius: 2,
+              }}
+            />
+            <View style={{ flex: 1, alignItems: "center", gap: 6 }}>
+              {storeActions ? (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  {storeActions}
+                </View>
+              ) : (
+                <Text
+                  numberOfLines={2}
+                  style={{
+                    color: "#FFFFFF",
+                    fontSize: 13,
+                    fontWeight: "600",
+                    textAlign: "center",
+                  }}
+                >
+                  {store.activity || "الطلب مباشرة من المتجر"}
+                </Text>
+              )}
+            </View>
+          </View>
+          <StoreFulfillment
+            store={store}
+            method={handoverMethod}
+            onMethodChange={onHandoverMethodChange}
+            disabled={handoverDisabled}
+            hero
+          />
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              backgroundColor: "rgba(255,255,255,0.13)",
+              borderRadius: 999,
+              paddingHorizontal: 12,
+              paddingVertical: 7,
+              gap: 8,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                flex: 1,
+                minWidth: 0,
+              }}
+            >
+              <Feather
+                name="map-pin"
+                size={18}
+                color="#FFFFFF"
+                accessible={false}
+              />
+              <Text
+                numberOfLines={1}
+                style={{
+                  color: "#FFFFFF",
+                  fontSize: 14,
+                  fontWeight: "600",
+                  flexShrink: 1,
+                }}
+              >
+                {locationLine}
+              </Text>
+            </View>
+            {distanceText ? (
+              <View
+                style={{
+                  backgroundColor: "#DF5C13",
+                  borderRadius: 999,
+                  paddingHorizontal: 14,
+                  paddingVertical: 5,
+                }}
+              >
+                <Text
+                  style={{
+                    color: "#FFFFFF",
+                    fontSize: 13,
+                    fontWeight: "700",
+                  }}
+                >
+                  {distanceText}
+                </Text>
+              </View>
+            ) : !localSimulation ? (
+              <StoreMapAction
+                store={store}
+                preview={!mapNavigation}
+                compact
+              />
+            ) : null}
+          </View>
+          {onRetry ? (
+            <Button variant="ghost" onPress={onRetry}>
+              إعادة تحميل المظهر
+            </Button>
+          ) : null}
+        </View>
+        <View
+          style={{
+            backgroundColor: "#F8FAFD",
+            borderTopLeftRadius: 40,
+            minHeight: 54,
+            justifyContent: "center",
+            paddingLeft: 92,
+            paddingRight: 16,
+            paddingTop: 12,
+            paddingBottom: 12,
+            position: "relative",
+            overflow: "hidden",
+          }}
+        >
+          <View
+            accessibilityLabel={isOpen ? "مفتوح للطلبات" : "مغلق حاليًا"}
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              backgroundColor: isOpen ? "#DF5C13" : "#64748B",
+              paddingTop: 14,
+              paddingBottom: 14,
+              paddingLeft: 18,
+              paddingRight: 20,
+              borderBottomRightRadius: 44,
+              minWidth: 82,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Text
+              style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "700" }}
+            >
+              {isOpen ? "مفتوح" : "مغلق"}
+            </Text>
+          </View>
+          <View style={{ alignItems: "center" }}>
+            {preparationControl}
+          </View>
+        </View>
+      </View>
+    );
+  }
   return (
     <Stack radius="panel" gap={shopping ? "xs" : "sm"}>
       {!shopping && cover && failedCover !== cover ? (

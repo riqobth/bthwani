@@ -82,13 +82,14 @@ export function Button({children,onPress,disabled=false,selected,expanded,varian
   </Pressable>
  </Animated.View>;
 }
-export function BrandIconAction({label,icon,onPress,badge,disabled=false}:{label:string;icon:ReactNode;onPress:()=>void;badge?:number;disabled?:boolean}){
+export function BrandIconAction({label,icon,onPress,badge,disabled=false,circular=false,surfaceColor}:{label:string;icon:ReactNode;onPress:()=>void;badge?:number;disabled?:boolean;circular?:boolean;surfaceColor?:string}){
  const theme=useDesignTheme();
  return <View>
  <Pressable accessibilityRole="button" accessibilityLabel={badge!==undefined&&badge>0?`${label} (${badge})`:label} accessibilityState={{disabled}} disabled={disabled} onPress={onPress}
-  style={({pressed})=>({width:controlMetrics.minWidth,height:controlMetrics.compactHeight,
-   alignItems:'center',justifyContent:'center',borderRadius:controlMetrics.radius,
-   opacity:disabled?0.55:1,backgroundColor:pressed?theme.brand:theme.brandActive})}>
+  hitSlop={circular?4:undefined}
+  style={({pressed})=>({width:circular?40:controlMetrics.minWidth,height:circular?40:controlMetrics.compactHeight,
+   alignItems:'center',justifyContent:'center',borderRadius:circular?radii.pill:controlMetrics.radius,
+   opacity:disabled?0.55:pressed?0.8:1,backgroundColor:surfaceColor??(pressed?theme.brand:theme.brandActive)})}>
   <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{icon}</View>
  </Pressable>
   {badge!==undefined&&badge>0?<View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"

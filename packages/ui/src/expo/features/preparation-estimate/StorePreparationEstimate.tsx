@@ -1,10 +1,12 @@
+import Feather from '@expo/vector-icons/Feather';
 import {useEffect,useState} from 'react';
+import {Text,View} from 'react-native';
 import {Body,Button,Stack} from '../../components/primitives';
 import {currentPreparationEstimate,preparationEstimateLabel,type PreparationEstimateRead,type StorePreparationEstimate as PreparationEstimateValue} from './preparation-estimate';
 
 type Reader={publicStorePreparationEstimate:(storeId:number)=>Promise<PreparationEstimateValue|null>};
 
-export function StorePreparationEstimate({client,storeId}:{client:Reader;storeId:number}){
+export function StorePreparationEstimate({client,storeId,hero=false}:{client:Reader;storeId:number;hero?:boolean}){
  const [attempt,setAttempt]=useState(0);
  const [read,setRead]=useState<PreparationEstimateRead>();
  const current=currentPreparationEstimate(read,client,storeId,attempt);
@@ -17,6 +19,17 @@ export function StorePreparationEstimate({client,storeId}:{client:Reader;storeId
   });
   return ()=>{active=false};
  },[client,storeId,attempt]);
+ if(hero){
+  const text=current?.kind==='ready'&&current.value?.minutes!=null
+   ?`الطلب يستغرق ${current.value.minutes} دقيقة`
+   :current?.kind==='failed'
+    ?'تعذّر تحميل وقت التجهيز'
+    :'متاح للطلب الآن';
+  return <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+   <Feather name="clock" size={20} color="#172F49" accessible={false}/>
+   <Text numberOfLines={1} style={{color:'#172F49',fontSize:15,fontWeight:'700'}}>{text}</Text>
+  </View>;
+ }
  if(!current)return null;
  if(current.kind==='failed')return <Stack gap="xs">
   <Body role="status" color="muted">تعذّر تحميل تقدير وقت التجهيز.</Body>

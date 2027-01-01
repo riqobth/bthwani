@@ -5,7 +5,7 @@ import {CustomerReviewPanel,StoreReviewList} from './StoreReviews';
 import type { ProductClient as Client } from '@bthwani/api-client';
 import {StorefrontRatingButton,StorefrontRatingDialog} from '@bthwani/ui/storefront-rating';
 
-export function StoreRatingSummary({client,id,compact=false}:{client:Client;id:number;compact?:boolean}){
+export function StoreRatingSummary({client,id,compact=false,hero=false}:{client:Client;id:number;compact?:boolean;hero?:boolean}){
  const [rating,setRating]=useState<Awaited<ReturnType<Client['storeRating']>>|null>();
  const [version,setVersion]=useState(0);
  const [open,setOpen]=useState(false);
@@ -14,10 +14,10 @@ export function StoreRatingSummary({client,id,compact=false}:{client:Client;id:n
   void client.storeRating(id).then(r=>{if(live)setRating(r)}).catch(()=>{if(live)setRating(null)});
   return ()=>{live=false};
  },[client,id,version]);
- if(rating===undefined)return <Body role="status" color="muted">جارٍ تحميل التقييم…</Body>;
+ if(rating===undefined)return <Body role="status" color={hero?'onBrandMuted':'muted'}>جارٍ تحميل التقييم…</Body>;
  if(rating===null)return <Button variant="ghost" onPress={()=>setVersion(v=>v+1)}>إعادة تحميل تقييم المتجر</Button>;
  return <>
-  <StorefrontRatingButton count={rating.count} total={rating.total} compact={compact} onPress={()=>setOpen(true)}/>
+  <StorefrontRatingButton count={rating.count} total={rating.total} compact={compact} hero={hero} onPress={()=>setOpen(true)}/>
   {open?<StorefrontRatingDialog rating={rating} onClose={()=>setOpen(false)}>
    <StoreReviewList client={client} id={id}/>
   </StorefrontRatingDialog>:null}

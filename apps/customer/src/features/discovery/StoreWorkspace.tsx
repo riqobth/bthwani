@@ -1727,12 +1727,18 @@ export function StoreWorkspace({
             scope={scope}
             key={`${String(owner ?? "guest")}:${detail.store.id}:${sharedId ?? ""}:${sharedCampaignId ?? ""}:${gtin ?? ""}:${requestedQuantity ?? ""}:${measuredItem ?? ""}:${openInquiry ?? ""}:${pickupPage ?? ""}`}
             ratingControl={
-              <StoreRatingSummary compact client={api} id={detail.store.id} />
+              <StoreRatingSummary
+                compact
+                hero
+                client={api}
+                id={detail.store.id}
+              />
             }
             favoriteControl={
               <Row gap="xs" alignItems="center" flexWrap="nowrap">
                 <FavoriteButton
                   compact
+                  hero
                   key={`${scope ?? "guest"}:${detail.store.id}`}
                   client={api}
                   session={session}
@@ -1742,6 +1748,7 @@ export function StoreWorkspace({
                   }
                 />
                 <StoreOfferFollowControl
+                  hero
                   key={`${scope ?? "guest"}:${detail.store.id}:follow`}
                   client={api}
                   session={session}

@@ -155,7 +155,25 @@ export function StorefrontHeader({
   const { width } = useWindowDimensions();
   const [failedCover, setFailedCover] = useState<string>();
   const [expandedCover, setExpandedCover] = useState(false);
-  const back = (
+  const back = shopping ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={backLabel}
+      disabled={busy}
+      accessibilityState={{ disabled: busy }}
+      onPress={onBack}
+      hitSlop={6}
+      style={({ pressed }) => ({
+        width: 36,
+        height: 40,
+        alignItems: "center",
+        justifyContent: "center",
+        opacity: busy ? 0.55 : pressed ? 0.72 : 1,
+      })}
+    >
+      <Feather name="arrow-right" size={24} color="#FFFFFF" />
+    </Pressable>
+  ) : (
     <BrandIconAction
       label={backLabel}
       disabled={busy}
@@ -175,15 +193,39 @@ export function StorefrontHeader({
       featuredBackground={shopping && appearance?.template === "featured"}
     />
   );
-  const actions = (
+  const actions = shopping ? (
+    <Row alignItems="center" gap="xs">
+      <BrandIconAction
+        circular
+        surfaceColor="rgba(255,255,255,0.18)"
+        label="البحث في المنتجات"
+        onPress={onSearch}
+        icon={<Feather name="search" size={19} color="#FFFFFF" />}
+      />
+      <BrandIconAction
+        circular
+        surfaceColor="rgba(255,255,255,0.18)"
+        label="عرض فاتورة المتجر"
+        onPress={onCart}
+        badge={cartCount}
+        icon={<Feather name="shopping-cart" size={19} color="#FFFFFF" />}
+      />
+      {shareAction}
+      <BrandIconAction
+        circular
+        surfaceColor="rgba(255,255,255,0.18)"
+        label="حسابي"
+        onPress={onAccount}
+        icon={<Feather name="user" size={19} color="#FFFFFF" />}
+      />
+    </Row>
+  ) : (
     <Row alignItems="center" gap="xxs">
-      {!shopping ? (
-        <BrandIconAction
-          label="البحث في المنتجات"
-          onPress={onSearch}
-          icon={<Feather name="search" size={21} color={theme.onBrand} />}
-        />
-      ) : null}
+      <BrandIconAction
+        label="البحث في المنتجات"
+        onPress={onSearch}
+        icon={<Feather name="search" size={21} color={theme.onBrand} />}
+      />
       <BrandIconAction
         label="عرض فاتورة المتجر"
         onPress={onCart}
@@ -259,32 +301,20 @@ export function StorefrontHeader({
   const showCover = !!coverUri && failedCover !== coverUri;
   if (shopping)
     return (
-      <Stack background="brand" radius="panel" padding="md" gap="sm">
-        <Row alignItems="center" gap="xs">
-          {back}
-          {title}
-          {actions}
-        </Row>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="البحث في المنتجات"
-          onPress={onSearch}
-          style={({ pressed }) => ({
-            minHeight: 44,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: spacing.sm,
-            paddingHorizontal: spacing.md,
-            borderRadius: radii.control,
-            backgroundColor: pressed ? theme.tint : theme.control,
-            borderWidth: 1,
-            borderColor: theme.border,
-          })}
-        >
-          <Feather name="search" size={20} color={theme.muted} />
-          <Body color="muted">ابحث داخل المتجر</Body>
-        </Pressable>
-      </Stack>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: spacing.xs,
+          paddingHorizontal: spacing.md,
+          paddingTop: spacing.md,
+          paddingBottom: spacing.xs,
+        }}
+      >
+        {back}
+        {title}
+        {actions}
+      </View>
     );
   return width < 360 ? (
     <Stack gap="xs">
@@ -313,17 +343,17 @@ export function StorefrontSurface({
   shopping?: boolean;
 }) {
   const theme = useDesignTheme();
+  const { width } = useWindowDimensions();
   if (shopping)
     return (
       <View
         style={{
-          backgroundColor: theme.surface,
-          borderRadius: radii.panel,
+          backgroundColor: "#0D2542",
+          borderTopLeftRadius: width < 600 ? 0 : radii.panel,
+          borderTopRightRadius: width < 600 ? 0 : radii.panel,
+          borderBottomLeftRadius: 0,
+          borderBottomRightRadius: 0,
           overflow: "hidden",
-          borderWidth: 1,
-          borderColor: theme.border,
-          gap: spacing.sm,
-          paddingBottom: spacing.md,
         }}
       >
         {children}

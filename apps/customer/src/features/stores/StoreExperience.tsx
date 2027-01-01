@@ -47,6 +47,7 @@ import {
 import { StoreOverview } from "@bthwani/ui/storefront-overview";
 import { useDesignTheme } from "@bthwani/ui/theme";
 import Feather from "@expo/vector-icons/Feather";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Image as ExpoImage } from "expo-image";
 import { router } from "expo-router";
 import {
@@ -961,6 +962,7 @@ function StoreExperienceContent({
             <StoreShare
               storeId={store.id}
               iconOnly
+              circular
               statusColor={
                 storeAppearance?.template === "featured"
                   ? onColor(storeAppearance.accent)
@@ -993,6 +995,25 @@ function StoreExperienceContent({
           mediaFailed={storeMedia.failed}
           onMediaRetry={storeMedia.retry}
           mediaImageUri={api.storeMediaImageUri}
+          preparationControl={
+            <StorePreparationEstimate hero client={api} storeId={store.id} />
+          }
+          storeActions={
+            <Row gap="xs" alignItems="center" flexWrap="nowrap">
+              {favoriteControl}
+              <StoreInquiry
+                client={api}
+                session={session}
+                storeId={store.id}
+                iconOnly
+                hero
+                initialOpen={initialInquiryOpen}
+                onSignIn={() =>
+                  router.push({ pathname: "/", params: { account: "1" } })
+                }
+              />
+            </Row>
+          }
           onRetry={
             appearance === null
               ? () => setAppearanceRetry((n) => n + 1)
@@ -1000,9 +1021,7 @@ function StoreExperienceContent({
           }
         >
           {ratingControl}
-          {favoriteControl}
         </StoreOverview>
-        <StorePreparationEstimate client={api} storeId={store.id} />
         {pickupWarning}
       </StorefrontSurface>
       {contact ? (
@@ -1134,12 +1153,51 @@ function StoreExperienceContent({
             </Body>
           ) : null}
           {collection !== "all" || categoryId !== null ? (
-            <Row alignItems="center" justifyContent="space-between" gap="sm">
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                backgroundColor: "#E7F0FA",
+                borderRadius: 18,
+                paddingHorizontal: 14,
+                paddingVertical: 10,
+                gap: 12,
+                minHeight: 54,
+              }}
+            >
+              <View
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: radii.pill,
+                  backgroundColor:
+                    collection === "favorites"
+                      ? "#FCE4EC"
+                      : collection === "popular"
+                        ? "#FFF0E6"
+                        : "#DCEBFA",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                {collection === "favorites" ? (
+                  <MaterialCommunityIcons
+                    name="heart"
+                    size={21}
+                    color="#E92F5B"
+                  />
+                ) : collection === "popular" ? (
+                  <MaterialCommunityIcons
+                    name="fire"
+                    size={22}
+                    color="#F06423"
+                  />
+                ) : (
+                  <Feather name="grid" size={19} color="#123B65" />
+                )}
+              </View>
               <SectionTitle>{sectionTitle}</SectionTitle>
-              <Body color="muted" size="caption">
-                {`${results.count} منتج`}
-              </Body>
-            </Row>
+            </View>
           ) : null}
           {categoriesOpen ? (
             <Stack gap="sm">
@@ -1266,10 +1324,10 @@ function StoreExperienceContent({
               (measuredSearch.current?.failed === false &&
                 !measuredSearch.current.loading &&
                 !measuredSearch.current.rows.length)) ? (
-            <Stack background="surface" radius="card" padding="lg">
-              <Body role="status" color="muted">
+            <View style={{ paddingVertical: 20, alignItems: "center" }}>
+              <Body role="status" color="text" align="center">
                 {collection === "favorites"
-                  ? "لا توجد منتجات مفضلة متاحة في هذا المتجر."
+                  ? "لا يوجد منتجات في هذا التصنيف"
                   : collection === "popular"
                     ? "لا توجد منتجات متاحة لها طلبات مكتملة خلال آخر 30 يومًا."
                     : collection === "newest"
@@ -1280,7 +1338,7 @@ function StoreExperienceContent({
                           ? "لا توجد منتجات مطابقة للبحث."
                           : "لا توجد منتجات متاحة حاليًا."}
               </Body>
-            </Stack>
+            </View>
           ) : null}
           {normalizedQuery && collection === "all"
             ? measuredSearchResults

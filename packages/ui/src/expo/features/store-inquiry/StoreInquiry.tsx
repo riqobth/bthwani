@@ -40,6 +40,7 @@ type Props = {
   initialOpen?: boolean;
   onSignIn?: () => void;
   iconOnly?: boolean;
+  hero?: boolean;
 };
 
 export function StoreInquiry(props: Props) {
@@ -51,6 +52,7 @@ export function StoreInquiry(props: Props) {
     itemId,
     onSignIn,
     iconOnly = false,
+    hero = false,
   } = props;
   const identity = session ? client.context(session) : undefined;
   const theme = useDesignTheme();
@@ -62,15 +64,19 @@ export function StoreInquiry(props: Props) {
           accessibilityLabel="مراسلة المتجر وتسجيل الدخول"
           onPress={onSignIn}
           style={{
-            width: 44,
-            height: 44,
+            width: hero ? 38 : 44,
+            height: hero ? 38 : 44,
             borderRadius: 22,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: theme.tint,
+            backgroundColor: hero ? "rgba(255,255,255,0.18)" : theme.tint,
           }}
         >
-          <Feather name="message-circle" size={20} color={theme.accent} />
+          <Feather
+            name="message-circle"
+            size={hero ? 18 : 20}
+            color={hero ? "#FFFFFF" : theme.accent}
+          />
         </Pressable>
       ) : (
         <Button variant="secondary" onPress={onSignIn}>
@@ -98,6 +104,7 @@ function InquiryPanel({
   itemTitle,
   initialOpen = false,
   iconOnly = false,
+  hero = false,
   scope,
 }: {
   client: ProductClient;
@@ -108,6 +115,7 @@ function InquiryPanel({
   itemTitle?: string;
   initialOpen?: boolean;
   iconOnly?: boolean;
+  hero?: boolean;
   scope: string;
 }) {
   const date = useProductDateTime();
@@ -353,18 +361,24 @@ function InquiryPanel({
             accessibilityState={{ expanded: open }}
             onPress={toggle}
             style={{
-              width: 44,
-              height: 44,
+              width: hero ? 38 : 44,
+              height: hero ? 38 : 44,
               borderRadius: 22,
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: open ? theme.tint : "transparent",
+              backgroundColor: hero
+                ? open
+                  ? "#DF5C13"
+                  : "rgba(255,255,255,0.18)"
+                : open
+                  ? theme.tint
+                  : "transparent",
             }}
           >
             <Feather
               name={open ? "x" : "message-circle"}
-              size={20}
-              color={theme.accent}
+              size={hero ? 18 : 20}
+              color={hero ? "#FFFFFF" : theme.accent}
             />
           </Pressable>
         ) : (

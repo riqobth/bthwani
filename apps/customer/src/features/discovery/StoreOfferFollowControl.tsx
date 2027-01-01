@@ -15,10 +15,12 @@ export function StoreOfferFollowControl({
   client,
   session,
   storeId,
+  hero = false,
 }: {
   client: ProductClient;
   session?: Session;
   storeId: number;
+  hero?: boolean;
 }) {
   const theme = useDesignTheme();
   const [state, setState] = useState<StoreOfferFollow>();
@@ -87,15 +89,19 @@ export function StoreOfferFollowControl({
             router.push({ pathname: "/", params: { account: "1" } })
           }
           style={{
-            width: 40,
-            height: 40,
+            width: hero ? 38 : 40,
+            height: hero ? 38 : 40,
             borderRadius: 20,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: theme.tint,
+            backgroundColor: hero ? "rgba(255,255,255,0.18)" : theme.tint,
           }}
         >
-          <Feather name="bell" size={19} color={theme.accent} />
+          <Feather
+            name="bell"
+            size={hero ? 18 : 19}
+            color={hero ? "#FFFFFF" : theme.accent}
+          />
         </Pressable>
       ) : state && (state.marketingEnabled || state.following) ? (
         <Pressable
@@ -111,18 +117,24 @@ export function StoreOfferFollowControl({
           disabled={pending}
           onPress={() => void change()}
           style={{
-            width: 40,
-            height: 40,
+            width: hero ? 38 : 40,
+            height: hero ? 38 : 40,
             borderRadius: 20,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: state.following ? theme.tint : "transparent",
+            backgroundColor: hero
+              ? state.following
+                ? "#DF5C13"
+                : "rgba(255,255,255,0.18)"
+              : state.following
+                ? theme.tint
+                : "transparent",
           }}
         >
           <Feather
             name={state.following ? "bell" : "bell-off"}
-            size={19}
-            color={theme.accent}
+            size={hero ? 18 : 19}
+            color={hero ? "#FFFFFF" : theme.accent}
           />
         </Pressable>
       ) : null}

@@ -1,13 +1,27 @@
 import {useEffect,type ReactNode} from 'react';
-import {Modal,Platform,Pressable,ScrollView,StyleSheet,View} from 'react-native';
+import {Modal,Platform,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {Body,Button,Row,SectionTitle,Stack} from '../components/primitives';
 import {useDesignTheme} from '../theme/provider';
 
-export function StorefrontRatingButton({count,total,onPress,compact=false}:{count:number;total:number;onPress:()=>void;compact?:boolean}){
+export function StorefrontRatingButton({count,total,onPress,compact=false,hero=false}:{count:number;total:number;onPress:()=>void;compact?:boolean;hero?:boolean}){
  const theme=useDesignTheme();
  const average=count?total/count:0;
  const label=count?`تقييم المتجر ${average.toFixed(2)} من 5 · ${count} تقييم`:'لا توجد تقييمات للمتجر بعد.';
+ if(hero){
+  return <Pressable accessibilityRole="button" accessibilityLabel={`${label}، عرض توزيع التقييمات`}
+   onPress={onPress} style={{flexDirection:'row',alignItems:'center',gap:10,minHeight:44,paddingVertical:2}}>
+   <View style={{alignItems:'center'}}>
+    <Text style={{color:'rgba(255,255,255,0.9)',fontSize:11,lineHeight:15,fontWeight:'500',textAlign:'center'}}>{'عدد\nالتقييمات'}</Text>
+    <Text style={{color:'#FFFFFF',fontSize:12,lineHeight:16,fontWeight:'700'}}>{`( ${count.toLocaleString('en-US')} )`}</Text>
+   </View>
+   <View style={{flexDirection:'row',alignItems:'center',gap:2}}>
+    {[1,2,3,4,5].map(n=><MaterialCommunityIcons key={n}
+     name={count?(average>=n?'star':average>=n-0.5?'star-half-full':'star-outline'):'star-outline'}
+     size={19} color="#FFFFFF" accessible={false}/>)}
+   </View>
+  </Pressable>;
+ }
  return <Pressable accessibilityRole="button" accessibilityLabel={`${label}، عرض توزيع التقييمات`}
   onPress={onPress} style={{minHeight:44,justifyContent:'center',borderRadius:12,
    paddingHorizontal:compact?6:12,paddingVertical:6,backgroundColor:compact?'transparent':theme.tint}}>
