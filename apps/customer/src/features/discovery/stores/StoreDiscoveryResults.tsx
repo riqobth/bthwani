@@ -27,6 +27,19 @@ import {cityHoursToday} from '../../stores/metadata/city-hours-today';
 import {DiscoveryHero} from '../DiscoveryHero';
 const storeReelTargets=['store','product','offer'] as const;
 
+function StoreCardStars({rating}:{rating?:{total:number;count:number}}){
+ const t=useDesignTheme();
+ const count=rating?.count??0;
+ const filled=count>0?Math.max(0,Math.min(5,Math.round(rating!.total/count))):0;
+ return <View accessible accessibilityLabel={count>0?`التقييم ${(rating!.total/count).toFixed(1)} من 5، ${count} تقييم`:'لا توجد تقييمات بعد'}
+  style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:1}}>
+  {[1,2,3,4,5].map(star=>(
+   <MaterialCommunityIcons key={star} name={star<=filled?'star':'star-outline'} size={12}
+    color={star<=filled?t.accent:t.muted} accessible={false}/>
+  ))}
+ </View>;
+}
+
 function StoreAvatar({name,imageUri,imageAlt,size=88}:{name:string;imageUri?:string;imageAlt?:string;size?:number}){
  const t=useDesignTheme(),typeStyle=useDesignTypography();
  const [failed,setFailed]=useState<string>();
@@ -385,21 +398,24 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
      return <View key={store.id} testID={`discovery-store-${store.id}`}
       style={{width:wide?(width>=1200?'32%':'49%'):'100%',backgroundColor:t.surface,
        borderWidth:1,borderColor:t.border,borderRadius:radii.card,paddingHorizontal:10,paddingVertical:10,marginBottom:8}}>
-      <View style={{flexDirection:'row',alignItems:'stretch',gap:8,minHeight:64}}>
+      <View style={{flexDirection:'row',alignItems:'stretch',gap:8,minHeight:72}}>
        <View style={{flex:1,minWidth:0,gap:4}}>
         <Pressable accessibilityRole="button" disabled={busy} onPress={()=>onOpenCard(store.id)}
          style={{flexDirection:'row',alignItems:'center',gap:10}}>
-         <View style={{alignItems:'center',gap:2}}>
-          <StoreAvatar name={store.name} imageAlt={primaryAlt} imageUri={primaryImage} size={60}/>
-          {distanceText?<Text numberOfLines={1} style={[typeStyle('caption'),{color:t.muted,fontSize:11,fontWeight:'600'}]}>{distanceText}</Text>:null}
+         <View style={{width:68,alignItems:'center',gap:3,flexShrink:0}}>
+          <StoreAvatar name={store.name} imageAlt={primaryAlt} imageUri={primaryImage} size={58}/>
+          {distanceText?<Text numberOfLines={1} style={[typeStyle('caption'),{color:t.text,fontSize:11,fontWeight:'700',textAlign:'center'}]}>{distanceText}</Text>:
+           store.discoveryLocation?<Pressable accessibilityRole="button" accessibilityLabel={`حساب المسافة إلى ${store.name}`}
+            onPress={()=>setNearbyOpen(true)} hitSlop={4} style={{flexDirection:'row',alignItems:'center',gap:2}}>
+            <Feather name="map-pin" size={10} color={t.accent}/>
+            <Text numberOfLines={1} style={[typeStyle('caption'),{color:t.accent,fontSize:10,fontWeight:'600'}]}>المسافة</Text>
+           </Pressable>:null}
+          <StoreCardStars rating={store.rating}/>
          </View>
-         <View style={{flex:1,minWidth:0,gap:3}}>
+         <View style={{flex:1,minWidth:0,gap:4}}>
           <Text numberOfLines={1} style={[typeStyle('body'),{color:t.text,fontWeight:'700',fontSize:15}]}>{store.name}</Text>
           <Text numberOfLines={1} style={[typeStyle('caption'),{color:t.muted,fontSize:12}]}>{`${store.activity} · ${store.city}`}</Text>
-          {store.rating&&store.rating.count>0?<Text numberOfLines={1} style={[typeStyle('caption'),{color:t.accent,fontWeight:'700',fontSize:11}]}>
-           {`★ ${(store.rating.total/store.rating.count).toFixed(1)} · ${new Intl.NumberFormat('ar').format(store.rating.count)} تقييم`}
-          </Text>:null}
-          <Row gap="xs" alignItems="center" flexWrap="nowrap">
+          <Row gap="xs" alignItems="center" flexWrap="wrap">
            {store.pickupEnabled?<Badge tone="neutral">استلام</Badge>:null}
            {supportsDelivery(store)?<Badge tone="neutral">توصيل</Badge>:null}
            {cartItemsCount>0?<Badge tone="accent">{`في السلة (${cartItemsCount})`}</Badge>:null}
