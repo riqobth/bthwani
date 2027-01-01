@@ -39,55 +39,55 @@ export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onC
  if(storefront){
   const disabled=!onOptions&&(busy||locked||limitReached||issue==='changed'||item.orderingHoursOpen===false);
   return <View testID={`market-offer-${item.id}`} style={{
-   backgroundColor:'#FFFFFF',
+   backgroundColor:theme.surface,
    borderRadius:20,
    borderWidth:1,
-   borderColor:'#EDF1F6',
+   borderColor:theme.border,
    padding:10,
    gap:spacing.xs,
-   shadowColor:'#123B65',
+   shadowColor:theme.brand,
    shadowOffset:{width:0,height:3},
    shadowOpacity:0.05,
    shadowRadius:10,
    elevation:2,
   }}>
    <View style={{flexDirection:'row',gap:12,alignItems:'stretch'}}>
-    <View style={{width:112,height:112,borderRadius:16,overflow:'hidden',flexShrink:0,position:'relative',backgroundColor:'#F1F5F9'}}>
+    <View style={{width:112,height:112,borderRadius:16,overflow:'hidden',flexShrink:0,position:'relative',backgroundColor:theme.tint}}>
      <Pressable accessibilityRole="button" accessibilityLabel={`عرض تفاصيل ${item.title}`} onPress={onInspect}
       style={{flex:1,alignItems:'center',justifyContent:'center'}}>
       {imageUri&&failedImage!==imageUri?<ExpoImage source={{uri:imageUri}} accessibilityLabel={item.title}
        onError={()=>setFailedImage(imageUri)} contentFit="cover" cachePolicy="none" style={{width:'100%',height:'100%'}}/>:
-       <Feather name="package" size={28} color="#94A3B8"/>}
+       <Feather name="package" size={28} color={theme.muted}/>}
      </Pressable>
      {onFavorite?<Pressable accessibilityRole="button" accessibilityState={{selected:favorite===true,disabled:favoriteBusy===true}}
       accessibilityLabel={favorite?`إزالة ${item.title} من المفضلة`:`حفظ ${item.title} في المفضلة`}
       disabled={favoriteBusy} hitSlop={8} onPress={onFavorite} style={{
        position:'absolute',top:0,start:0,width:34,height:34,
-       borderBottomEndRadius:14,backgroundColor:'#DF5C13',
+       borderBottomEndRadius:14,backgroundColor:theme.storeAccent,
        alignItems:'center',justifyContent:'center',
       }}>
-      <MaterialCommunityIcons name={favorite?'heart':'heart-outline'} size={18} color="#FFFFFF"/>
+      <MaterialCommunityIcons name={favorite?'heart':'heart-outline'} size={18} color={theme.onBrand}/>
      </Pressable>:null}
     </View>
     <View style={{flex:1,justifyContent:'space-between',paddingVertical:2,gap:6}}>
      <View style={{flexDirection:'row',alignItems:'flex-start',justifyContent:'space-between',gap:8}}>
       <Pressable accessibilityRole="button" accessibilityLabel={`تفاصيل ${item.title}`} onPress={onInspect} style={{flex:1}}>
-       <Text numberOfLines={2} style={{color:'#111827',fontSize:16,lineHeight:22,fontWeight:'700'}}>
+       <Text numberOfLines={2} style={{color:theme.text,fontSize:16,lineHeight:22,fontWeight:'700'}}>
         {offerDisplayTitle(item)}
        </Text>
       </Pressable>
-      <Text style={{color:'#111827',fontSize:15,lineHeight:22,fontWeight:'700',flexShrink:0}}>
+      <Text style={{color:theme.text,fontSize:15,lineHeight:22,fontWeight:'700',flexShrink:0}}>
        {formatMoney(item.priceMinor,item.currency)}
       </Text>
      </View>
      <View style={{flexDirection:'row',alignItems:'flex-end',justifyContent:'space-between',gap:8}}>
-      <Text numberOfLines={2} style={{flex:1,color:'#5E6B7B',fontSize:12,lineHeight:18}}>
+      <Text numberOfLines={2} style={{flex:1,color:theme.muted,fontSize:12,lineHeight:18}}>
        {description}
       </Text>
       {!line?<Pressable accessibilityRole="button" accessibilityLabel={onOptions?`عرض خيارات ${item.title}`:`إضافة ${item.title}`}
        accessibilityState={{disabled}} disabled={disabled} onPress={onOptions??(()=>onChange(1))}
        style={({pressed})=>({
-        backgroundColor:pressed?'#C24D0E':'#DF5C13',
+        backgroundColor:pressed?theme.storeAccentPressed:theme.storeAccent,
         borderRadius:radii.pill,
         paddingHorizontal:14,
         minHeight:36,
@@ -96,7 +96,7 @@ export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onC
         opacity:disabled?0.5:1,
         flexShrink:0,
        })}>
-       <Text style={{color:'#FFFFFF',fontSize:13,fontWeight:'700'}}>{onOptions?'عرض الخيارات':'إضافة'}</Text>
+       <Text style={{color:theme.onBrand,fontSize:13,fontWeight:'700'}}>{onOptions?'عرض الخيارات':'إضافة'}</Text>
       </Pressable>:null}
      </View>
      {item.orderingHoursOpen===false?<Body size="caption" color="warning">خارج ساعات الطلب المحددة</Body>:null}

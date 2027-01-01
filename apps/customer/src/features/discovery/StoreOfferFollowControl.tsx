@@ -94,13 +94,13 @@ export function StoreOfferFollowControl({
             borderRadius: 20,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: hero ? "rgba(255,255,255,0.18)" : theme.tint,
+            backgroundColor: hero ? theme.onBrandOverlay : theme.tint,
           }}
         >
           <Feather
             name="bell"
             size={hero ? 18 : 19}
-            color={hero ? "#FFFFFF" : theme.accent}
+            color={hero ? theme.onBrand : theme.accent}
           />
         </Pressable>
       ) : state && (state.marketingEnabled || state.following) ? (
@@ -124,8 +124,8 @@ export function StoreOfferFollowControl({
             justifyContent: "center",
             backgroundColor: hero
               ? state.following
-                ? "#DF5C13"
-                : "rgba(255,255,255,0.18)"
+                ? theme.storeAccent
+                : theme.onBrandOverlay
               : state.following
                 ? theme.tint
                 : "transparent",
@@ -134,7 +134,7 @@ export function StoreOfferFollowControl({
           <Feather
             name={state.following ? "bell" : "bell-off"}
             size={hero ? 18 : 19}
-            color={hero ? "#FFFFFF" : theme.accent}
+            color={hero ? theme.onBrand : theme.accent}
           />
         </Pressable>
       ) : null}

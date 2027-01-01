@@ -1157,7 +1157,7 @@ function StoreExperienceContent({
               style={{
                 flexDirection: "row",
                 alignItems: "center",
-                backgroundColor: "#E7F0FA",
+                backgroundColor: theme.tint,
                 borderRadius: 18,
                 paddingHorizontal: 14,
                 paddingVertical: 10,
@@ -1172,10 +1172,10 @@ function StoreExperienceContent({
                   borderRadius: radii.pill,
                   backgroundColor:
                     collection === "favorites"
-                      ? "#FCE4EC"
+                      ? theme.favoriteSurface
                       : collection === "popular"
-                        ? "#FFF0E6"
-                        : "#DCEBFA",
+                        ? theme.popularSurface
+                        : theme.infoSurface,
                   alignItems: "center",
                   justifyContent: "center",
                 }}
@@ -1184,16 +1184,16 @@ function StoreExperienceContent({
                   <MaterialCommunityIcons
                     name="heart"
                     size={21}
-                    color="#E92F5B"
+                    color={theme.favoriteAccent}
                   />
                 ) : collection === "popular" ? (
                   <MaterialCommunityIcons
                     name="fire"
                     size={22}
-                    color="#F06423"
+                    color={theme.popularAccent}
                   />
                 ) : (
-                  <Feather name="grid" size={19} color="#123B65" />
+                  <Feather name="grid" size={19} color={theme.brand} />
                 )}
               </View>
               <SectionTitle>{sectionTitle}</SectionTitle>

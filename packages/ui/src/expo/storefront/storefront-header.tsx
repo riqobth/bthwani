@@ -171,7 +171,7 @@ export function StorefrontHeader({
         opacity: busy ? 0.55 : pressed ? 0.72 : 1,
       })}
     >
-      <Feather name="arrow-right" size={24} color="#FFFFFF" />
+      <Feather name="arrow-right" size={24} color={theme.onBrand} />
     </Pressable>
   ) : (
     <BrandIconAction
@@ -197,26 +197,26 @@ export function StorefrontHeader({
     <Row alignItems="center" gap="xs">
       <BrandIconAction
         circular
-        surfaceColor="rgba(255,255,255,0.18)"
+        surfaceColor={theme.onBrandOverlay}
         label="البحث في المنتجات"
         onPress={onSearch}
-        icon={<Feather name="search" size={19} color="#FFFFFF" />}
+        icon={<Feather name="search" size={19} color={theme.onBrand} />}
       />
       <BrandIconAction
         circular
-        surfaceColor="rgba(255,255,255,0.18)"
+        surfaceColor={theme.onBrandOverlay}
         label="عرض فاتورة المتجر"
         onPress={onCart}
         badge={cartCount}
-        icon={<Feather name="shopping-cart" size={19} color="#FFFFFF" />}
+        icon={<Feather name="shopping-cart" size={19} color={theme.onBrand} />}
       />
       {shareAction}
       <BrandIconAction
         circular
-        surfaceColor="rgba(255,255,255,0.18)"
+        surfaceColor={theme.onBrandOverlay}
         label="حسابي"
         onPress={onAccount}
-        icon={<Feather name="user" size={19} color="#FFFFFF" />}
+        icon={<Feather name="user" size={19} color={theme.onBrand} />}
       />
     </Row>
   ) : (
@@ -348,7 +348,7 @@ export function StorefrontSurface({
     return (
       <View
         style={{
-          backgroundColor: "#0D2542",
+          backgroundColor: theme.brandDeep,
           borderTopLeftRadius: width < 600 ? 0 : radii.panel,
           borderTopRightRadius: width < 600 ? 0 : radii.panel,
           borderBottomLeftRadius: 0,

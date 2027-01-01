@@ -127,7 +127,7 @@ export function StoreOverview({
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
-              backgroundColor: "rgba(255,255,255,0.13)",
+              backgroundColor: theme.onBrandSurface,
               borderRadius: 24,
               paddingHorizontal: 14,
               paddingVertical: 10,
@@ -148,7 +148,7 @@ export function StoreOverview({
               style={{
                 width: 2,
                 height: 28,
-                backgroundColor: "#DF5C13",
+                backgroundColor: theme.storeAccent,
                 borderRadius: 2,
               }}
             />
@@ -161,7 +161,7 @@ export function StoreOverview({
                 <Text
                   numberOfLines={2}
                   style={{
-                    color: "#FFFFFF",
+                    color: theme.onBrand,
                     fontSize: 13,
                     fontWeight: "600",
                     textAlign: "center",
@@ -184,7 +184,7 @@ export function StoreOverview({
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
-              backgroundColor: "rgba(255,255,255,0.13)",
+              backgroundColor: theme.onBrandSurface,
               borderRadius: 999,
               paddingHorizontal: 12,
               paddingVertical: 7,
@@ -203,13 +203,13 @@ export function StoreOverview({
               <Feather
                 name="map-pin"
                 size={18}
-                color="#FFFFFF"
+                color={theme.onBrand}
                 accessible={false}
               />
               <Text
                 numberOfLines={1}
                 style={{
-                  color: "#FFFFFF",
+                  color: theme.onBrand,
                   fontSize: 14,
                   fontWeight: "600",
                   flexShrink: 1,
@@ -221,7 +221,7 @@ export function StoreOverview({
             {distanceText ? (
               <View
                 style={{
-                  backgroundColor: "#DF5C13",
+                  backgroundColor: theme.storeAccent,
                   borderRadius: 999,
                   paddingHorizontal: 14,
                   paddingVertical: 5,
@@ -229,7 +229,7 @@ export function StoreOverview({
               >
                 <Text
                   style={{
-                    color: "#FFFFFF",
+                    color: theme.onBrand,
                     fontSize: 13,
                     fontWeight: "700",
                   }}
@@ -253,7 +253,7 @@ export function StoreOverview({
         </View>
         <View
           style={{
-            backgroundColor: "#F8FAFD",
+            backgroundColor: theme.canvas,
             borderTopLeftRadius: 40,
             minHeight: 54,
             justifyContent: "center",
@@ -271,7 +271,7 @@ export function StoreOverview({
               position: "absolute",
               top: 0,
               left: 0,
-              backgroundColor: isOpen ? "#DF5C13" : "#64748B",
+              backgroundColor: isOpen ? theme.storeAccent : theme.muted,
               paddingTop: 14,
               paddingBottom: 14,
               paddingLeft: 18,
@@ -283,7 +283,7 @@ export function StoreOverview({
             }}
           >
             <Text
-              style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "700" }}
+              style={{ color: theme.onBrand, fontSize: 13, fontWeight: "700" }}
             >
               {isOpen ? "مفتوح" : "مغلق"}
             </Text>

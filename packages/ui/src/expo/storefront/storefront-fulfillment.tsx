@@ -5,8 +5,10 @@ import {useState,type ReactNode} from 'react';
 import {Pressable,Text,View} from 'react-native';
 import {availableHandover,storeFulfillment} from '@bthwani/api-client';
 import {radii,spacing} from '@bthwani/design-system';
+import {useDesignTheme} from '../theme/provider';
 
 export function preferredHandover(store:PublishedStore):HandoverMethod{
+ const theme=useDesignTheme();
  const options=storeFulfillment(store);
  return options.delivery&&(options.platformDelivery||options.storeDelivery)?'delivery':options.pickup?'pickup':'delivery';
 }
@@ -14,6 +16,7 @@ export function preferredHandover(store:PublishedStore):HandoverMethod{
 export function StoreFulfillment({store,method,onMethodChange,disabled=false,compact=false,hero=false,mapAction}:{
  store:PublishedStore;method?:HandoverMethod;onMethodChange?:(method:HandoverMethod)=>void;disabled?:boolean;compact?:boolean;hero?:boolean;mapAction?:ReactNode;
 }){
+ const theme=useDesignTheme();
  const options=storeFulfillment(store);
  const [localMethod,setLocalMethod]=useState<HandoverMethod>(()=>preferredHandover(store));
  const canDeliver=options.delivery&&(options.platformDelivery||options.storeDelivery);
@@ -23,7 +26,7 @@ export function StoreFulfillment({store,method,onMethodChange,disabled=false,com
   return <View testID="store-handover-choice" style={{
    flexDirection:'row',
    alignItems:'center',
-   backgroundColor:'rgba(255,255,255,0.13)',
+   backgroundColor:theme.onBrandSurface,
    borderRadius:radii.pill,
    padding:4,
    gap:4,
@@ -32,24 +35,24 @@ export function StoreFulfillment({store,method,onMethodChange,disabled=false,com
     accessibilityState={{selected:selected==='delivery',disabled}} disabled={disabled}
     onPress={()=>change('delivery')} style={({pressed})=>({
      flex:1,minHeight:40,borderRadius:radii.pill,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:spacing.xs,
-     backgroundColor:selected==='delivery'?'#DF5C13':pressed?'rgba(255,255,255,0.08)':'transparent',
+     backgroundColor:selected==='delivery'?theme.storeAccent:pressed?theme.onBrandPressed:'transparent',
      opacity:disabled?0.6:1,
     })}>
-    <MaterialCommunityIcons name="moped" size={20} color="#FFFFFF" accessible={false}/>
-    <Text style={{color:'#FFFFFF',fontSize:14,fontWeight:'700'}}>توصيل</Text>
+    <MaterialCommunityIcons name="moped" size={20} color={theme.onBrand} accessible={false}/>
+    <Text style={{color:theme.onBrand,fontSize:14,fontWeight:'700'}}>توصيل</Text>
    </Pressable>:null}
    {options.pickup?<Pressable accessibilityRole="button" accessibilityLabel="الاستلام من المتجر"
     accessibilityState={{selected:selected==='pickup',disabled}} disabled={disabled}
     onPress={()=>change('pickup')} style={({pressed})=>({
      flex:1,minHeight:40,borderRadius:radii.pill,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:spacing.xs,
-     backgroundColor:selected==='pickup'?'#DF5C13':pressed?'rgba(255,255,255,0.08)':'transparent',
+     backgroundColor:selected==='pickup'?theme.storeAccent:pressed?theme.onBrandPressed:'transparent',
      opacity:disabled?0.6:1,
     })}>
-    <MaterialCommunityIcons name="storefront-outline" size={19} color="#FFFFFF" accessible={false}/>
-    <Text style={{color:'#FFFFFF',fontSize:14,fontWeight:'700'}}>استلم بنفسك</Text>
+    <MaterialCommunityIcons name="storefront-outline" size={19} color={theme.onBrand} accessible={false}/>
+    <Text style={{color:theme.onBrand,fontSize:14,fontWeight:'700'}}>استلم بنفسك</Text>
    </Pressable>:null}
    {!canDeliver&&!options.pickup?<View style={{flex:1,paddingVertical:8,paddingHorizontal:12,alignItems:'center'}}>
-    <Text style={{color:'rgba(255,255,255,0.85)',fontSize:13}}>{options.deliveryReason==='disabled'
+    <Text style={{color:theme.onBrandSubtle,fontSize:13}}>{options.deliveryReason==='disabled'
      ?'التوصيل والاستلام غير متاحين حاليًا':'لا توجد منطقة توصيل نشطة أو استلام متاح حاليًا'}</Text>
    </View>:null}
   </View>;

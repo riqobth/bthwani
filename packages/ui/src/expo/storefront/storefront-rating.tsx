@@ -12,13 +12,13 @@ export function StorefrontRatingButton({count,total,onPress,compact=false,hero=f
   return <Pressable accessibilityRole="button" accessibilityLabel={`${label}، عرض توزيع التقييمات`}
    onPress={onPress} style={{flexDirection:'row',alignItems:'center',gap:10,minHeight:44,paddingVertical:2}}>
    <View style={{alignItems:'center'}}>
-    <Text style={{color:'rgba(255,255,255,0.9)',fontSize:11,lineHeight:15,fontWeight:'500',textAlign:'center'}}>{'عدد\nالتقييمات'}</Text>
-    <Text style={{color:'#FFFFFF',fontSize:12,lineHeight:16,fontWeight:'700'}}>{`( ${count.toLocaleString('en-US')} )`}</Text>
+    <Text style={{color:theme.onBrandSubtle,fontSize:11,lineHeight:15,fontWeight:'500',textAlign:'center'}}>{'عدد\nالتقييمات'}</Text>
+    <Text style={{color:theme.onBrand,fontSize:12,lineHeight:16,fontWeight:'700'}}>{`( ${count.toLocaleString('en-US')} )`}</Text>
    </View>
    <View style={{flexDirection:'row',alignItems:'center',gap:2}}>
     {[1,2,3,4,5].map(n=><MaterialCommunityIcons key={n}
      name={count?(average>=n?'star':average>=n-0.5?'star-half-full':'star-outline'):'star-outline'}
-     size={19} color="#FFFFFF" accessible={false}/>)}
+     size={19} color={theme.onBrand} accessible={false}/>)}
    </View>
   </Pressable>;
  }

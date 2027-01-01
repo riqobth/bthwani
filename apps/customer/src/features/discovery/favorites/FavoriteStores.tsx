@@ -74,8 +74,8 @@ export function FavoriteButton({client,session,id,compact=false,hero=false,onSig
  return <Stack gap="xs">
   {!session||saved!==undefined?(compact?<Pressable accessibilityRole="button" accessibilityLabel={saved?'إزالة من المفضلة':'حفظ في المفضلة'}
    accessibilityState={{selected:saved,disabled:busy}} disabled={busy} onPress={()=>void change()}
-   style={{width:hero?38:44,height:hero?38:44,borderRadius:hero?999:12,backgroundColor:hero?(saved?'#DF5C13':'rgba(255,255,255,0.18)'):theme.tint,alignItems:'center',justifyContent:'center'}}>
-   <Feather name="heart" size={hero?18:22} color={hero?'#FFFFFF':saved?theme.action:theme.accent}/>
+   style={{width:hero?38:44,height:hero?38:44,borderRadius:hero?999:12,backgroundColor:hero?(saved?theme.storeAccent:theme.onBrandOverlay):theme.tint,alignItems:'center',justifyContent:'center'}}>
+   <Feather name="heart" size={hero?18:22} color={hero?theme.onBrand:saved?theme.action:theme.accent}/>
   </Pressable>:<Button variant="secondary" selected={saved??false} disabled={busy} onPress={()=>void change()}>{saved?'إزالة من المفضلة':'حفظ في المفضلة'}</Button>):null}
   {error?<Banner tone="warning">{error}</Banner>:null}
   {error?<Button onPress={()=>setVersion(v=>v+1)}>تحديث المفضلة</Button>:null}

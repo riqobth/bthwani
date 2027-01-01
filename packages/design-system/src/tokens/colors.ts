@@ -2,10 +2,19 @@
 // in application-appearance.ts; status roles remain independent of brand.
 const brand = {
   brand: '#123B65',
+  brandDeep: '#0D2542',
   brandActive: '#28679C',
   brandHighlight: '#F76B3C',
   onBrand: '#FFFFFF',
   onBrandMuted: '#DCECF8',
+  onBrandSubtle: 'rgba(255,255,255,0.85)',
+  onBrandOverlay: 'rgba(255,255,255,0.18)',
+  onBrandSurface: 'rgba(255,255,255,0.13)',
+  onBrandPressed: 'rgba(255,255,255,0.08)',
+  storeAccent: '#DF5C13',
+  storeAccentPressed: '#C24D0E',
+  favoriteAccent: '#E92F5B',
+  popularAccent: '#F06423',
 } as const;
 
 const light = {
@@ -38,6 +47,8 @@ const light = {
   warningSurface: '#FFF4E0',
   danger: '#9B1222',
   dangerSurface: '#FDF0F1',
+  favoriteSurface: '#FCE4EC',
+  popularSurface: '#FFF0E6',
   info: '#174CA8',
   infoSurface: '#EAF1FD',
   overlay: 'rgba(0,0,0,0.46)',
@@ -77,6 +88,8 @@ const dark = {
   warningSurface: '#392D17',
   danger: '#F87171',
   dangerSurface: '#3B2433',
+  favoriteSurface: '#3B2433',
+  popularSurface: '#392D17',
   info: '#A3DCEB',
   infoSurface: '#213B56',
   overlay: 'rgba(0,0,0,0.72)',

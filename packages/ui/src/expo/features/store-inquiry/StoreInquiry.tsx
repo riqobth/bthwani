@@ -69,13 +69,13 @@ export function StoreInquiry(props: Props) {
             borderRadius: 22,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: hero ? "rgba(255,255,255,0.18)" : theme.tint,
+            backgroundColor: hero ? theme.onBrandOverlay : theme.tint,
           }}
         >
           <Feather
             name="message-circle"
             size={hero ? 18 : 20}
-            color={hero ? "#FFFFFF" : theme.accent}
+            color={hero ? theme.onBrand : theme.accent}
           />
         </Pressable>
       ) : (
@@ -368,8 +368,8 @@ function InquiryPanel({
               justifyContent: "center",
               backgroundColor: hero
                 ? open
-                  ? "#DF5C13"
-                  : "rgba(255,255,255,0.18)"
+                  ? theme.storeAccent
+                  : theme.onBrandOverlay
                 : open
                   ? theme.tint
                   : "transparent",
@@ -378,7 +378,7 @@ function InquiryPanel({
             <Feather
               name={open ? "x" : "message-circle"}
               size={hero ? 18 : 20}
-              color={hero ? "#FFFFFF" : theme.accent}
+              color={hero ? theme.onBrand : theme.accent}
             />
           </Pressable>
         ) : (
