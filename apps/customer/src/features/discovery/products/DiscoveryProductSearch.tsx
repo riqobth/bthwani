@@ -7,6 +7,9 @@ import {Banner,Body,Button,EmptyState,ItemTitle,Row,Stack} from '@bthwani/ui/com
 import {useDesignTheme} from '@bthwani/ui/theme';
 import Feather from '@expo/vector-icons/Feather';
 import {router} from 'expo-router';
+import type {Offer} from '@bthwani/api-client';
+import {draftQuantity,type StoreCarts} from '../../cart/cart';
+import {acceptsOrders} from '../stores/store-search';
 
 type SearchResults={offset:number;items:DiscoveryOffer[]};
 type ProductSearchPage={status:'loading'|'error';offset:number;previous?:SearchResults}|({status:'ready'}&SearchResults);
@@ -47,16 +50,22 @@ export function useDiscoveryProductSearch(api:ReturnType<typeof productClient>){
  return {term,category,page,valid,change,run,submit,openCategory};
 }
 
-export function DiscoveryProductSearch({api,search,stores,busy,onOpen,onBarcode}:{
+export function DiscoveryProductSearch({api,search,stores,busy,onOpen,onBarcode,carts,onChangeOffer,cartReady}:{
  api:ReturnType<typeof productClient>;
  search:ReturnType<typeof useDiscoveryProductSearch>;
  stores:PublishedStore[];
  busy:boolean;
  onOpen:(storeId:number,itemId:number,measured:boolean)=>void;
  onBarcode?:()=>void;
+ carts:StoreCarts;cartReady:boolean;onChangeOffer:(offer:Offer,delta:1|-1)=>boolean;
 }){
  const theme=useDesignTheme();
  const [selected,setSelected]=useState<ComparisonSelection[]>([]);
+ const [cartFeedback,setCartFeedback]=useState<{ok:boolean;title:string}>();
+ function changeCart(offer:Offer,delta:1|-1){
+  const ok=onChangeOffer(offer,delta);
+  setCartFeedback({ok,title:offer.title});
+ }
  function toggle(item:ComparisonSelection){
   setSelected(previous=>previous.some(x=>comparisonKey(x)===comparisonKey(item))?
    previous.filter(x=>comparisonKey(x)!==comparisonKey(item)):previous.length<3?[...previous,item]:previous);
@@ -80,7 +89,7 @@ export function DiscoveryProductSearch({api,search,stores,busy,onOpen,onBarcode}
   {term.trim()&&!valid?<Body color="warning">اختصر عبارة البحث إلى 120 حرفًا أو أقل.</Body>:null}
   {page?.status==='error'?<Banner tone="warning" role="alert">
    تعذّر البحث عن المنتجات الآن. أعد المحاولة.
-   {page.previous?<Button compact variant="secondary" disabled={busy} onPress={()=>void run(page.offset)}>إعادة محاولة الصفحة</Button>:null}
+   <Button compact variant="secondary" disabled={busy} onPress={()=>void run(page.offset)}>إعادة محاولة البحث</Button>
   </Banner>:null}
   {page?.status==='ready'&&!results.length?<Stack gap="sm"><EmptyState align="center" icon={<Feather name="search" size={22} color={theme.accent}/>}
    title={offset>0?'لا توجد نتائج إضافية.':'لا توجد منتجات مطابقة في المتاجر المشاركة.'}
@@ -92,6 +101,12 @@ export function DiscoveryProductSearch({api,search,stores,busy,onOpen,onBarcode}
    </Stack>:null}
   </Stack>:null}
   <OfferComparisonPanel api={api} selected={selected} onRemove={toggle} onOpen={onOpen}/>
+  {cartFeedback?<Stack gap="xs">
+   <Body role="status" color={cartFeedback.ok?'success':'warning'}>
+    {cartFeedback.ok?`تم تحديث كمية ${cartFeedback.title} في السلة.`:'تعذّر تحديث السلة. راجع السعر والكمية أو افتح تفاصيل المنتج.'}
+   </Body>
+   {cartFeedback.ok?<Button compact variant="secondary" onPress={()=>router.push({pathname:'/',params:{cart:'1'}})}>عرض السلة</Button>:null}
+  </Stack>:null}
   {results.length>0?<Stack gap="sm">
    <Body role="status" color="muted">{`عرض ${results.length} نتيجة${offset>0?` (بدءًا من ${offset+1})`:''}`}</Body>
    {results.map(item=>{
@@ -100,6 +115,11 @@ export function DiscoveryProductSearch({api,search,stores,busy,onOpen,onBarcode}
     const choice:ComparisonSelection={storeId:item.storeId,itemId:details.id,title:item.title,
      storeName:store?.name??`متجر #${item.storeId}`,measured:details.measured};
     const chosen=selected.some(x=>comparisonKey(x)===comparisonKey(choice));
+    const line=carts[item.storeId]?.[details.id];
+    const quantity=line?draftQuantity(line):0;
+    const canAdd=!busy&&cartReady&&!!store&&acceptsOrders(store)&&!details.measured&&
+     !('itemId' in item)&&item.orderingHoursOpen!==false&&quantity!==null&&
+     quantity<Math.min(item.purchaseLimit??10000,10000);
     return <Stack key={details.id} borderTopWidth={1} borderColor="border" padding="sm" gap="xs">
      <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
       <ProductThumbnail key={images?.get(details.id)??'placeholder'} uri={images?.get(details.id)} title={item.title}/>
@@ -110,6 +130,13 @@ export function DiscoveryProductSearch({api,search,stores,busy,onOpen,onBarcode}
       <Body emphasis="strong">{details.price}</Body>
      </Row>
      <Row alignItems="center" gap="xs" flexWrap="wrap">
+      {!('itemId' in item)&&store?<Row alignItems="center" gap="xs">
+       {quantity!==null&&quantity>0?<Button compact variant="secondary" disabled={busy||!cartReady}
+        aria-label={`تقليل كمية ${item.title}`} onPress={()=>changeCart(item,-1)}>−</Button>:null}
+       {quantity!==null&&quantity>0?<Body>{quantity}</Body>:null}
+       <Button compact variant="primary" disabled={!canAdd} aria-label={`إضافة ${item.title} للسلة`}
+        onPress={()=>changeCart(item,1)}>{quantity?'＋':'أضف للسلة'}</Button>
+      </Row>:null}
       <Button compact variant="tonal" aria-label={`عرض تفاصيل ${item.title}`} disabled={busy}
        onPress={()=>onOpen(item.storeId,details.id,details.measured)}>عرض التفاصيل</Button>
       <Button compact variant="ghost" selected={chosen} disabled={busy||(!chosen&&selected.length>=3)}

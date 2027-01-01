@@ -53,6 +53,22 @@ export function reviewLine(cart:Cart,offer:Offer):Cart{
  return line?{...cart,[offer.id]:{...line,expected:expectedOffer(offer)}}:cart;
 }
 
+// Apply a discovery card action to the current draft without changing the
+// reviewed price or merging incompatible currencies.
+export function changeDiscoveryOffer(cart:Cart,offer:Offer,delta:1|-1):Cart|null{
+ const previous=cart[offer.id];
+ const quantity=previous?draftQuantity(previous):0;
+ if(quantity===null||quantity+delta<0||quantity+delta>10000)return null;
+ if(delta===1){
+  if(offer.orderingHoursOpen===false||(previous&&!sameOffer(previous,offer))||
+   (offer.purchaseLimit!==undefined&&quantity+delta>offer.purchaseLimit)||
+   Object.values(cart).some(line=>line.expected.currency!==offer.currency)||
+   (!previous&&Object.keys(cart).length>=50))return null;
+ }
+ if(!previous&&delta===-1)return null;
+ return editLine(cart,offer,String(quantity+delta));
+}
+
 export function reviewCart(cart:Cart,offers:Offer[]){
  const lines=Object.values(cart);
  const byId=new Map(offers.map(o=>[o.id,o]));

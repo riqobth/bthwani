@@ -25,6 +25,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { applyBudgetPlan } from "../cart/budget-plan";
 import {
   addBundleToCart,
+  changeDiscoveryOffer,
   type Cart,
   draftQuantity,
   editLine,
@@ -1673,6 +1674,14 @@ export function StoreWorkspace({
           productSearchOpen={productSearchOpen}
           setProductSearchOpen={setProductSearchOpen}
           onOpenProduct={openProduct}
+          cartReady={draftReady}
+          onChangeOffer={(offer,delta)=>{
+            if(!draftReady||busy||!stores?.some(store=>store.id===offer.storeId&&acceptsOrders(store))&&delta===1)return false;
+            return editMany(owner,stores=>{
+              const next=changeDiscoveryOffer(stores[offer.storeId]??{},offer,delta);
+              return next?{...stores,[offer.storeId]:next}:null;
+            });
+          }}
         />
       ) : detail && String(detail.store.id) === shop ? (
         <Stack gap="md">
