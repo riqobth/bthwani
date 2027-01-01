@@ -87,7 +87,7 @@ export function StorefrontIdentity({
         <Text
           accessibilityRole="header"
           {...(pageTitle ? { role: "heading" as const, "aria-level": 1 } : {})}
-          numberOfLines={1}
+          numberOfLines={shopping ? 2 : 1}
           ellipsizeMode="tail"
           style={[
             typography(shopping ? "item" : "section"),
