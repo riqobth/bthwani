@@ -15,6 +15,7 @@ DOCUMENTS = {"README.md", "AGENTS.md", "SECURITY.md", "THIRD_PARTY_NOTICES.md"}
 SHARED_INPUTS = {
     "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "nx.json", "biome.json",
     "dev", "infra/ci/scope.py", "infra/ci/gate.py",
+    "tools/ci-coverage.py", "sonar-project.properties",
 }
 SQL_GENERATION = {
     "tools/generate-sqlc.py",

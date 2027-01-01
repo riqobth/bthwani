@@ -189,8 +189,8 @@ export default function Customer() {
   if(draftOrderToken!==undefined)return <DraftOrderReview key={String(draftOrderToken)} token={String(draftOrderToken)} onLogout={onLogout}/>;
   if(conversation!==undefined)return <CustomerConversation key={String(conversation)} rawID={conversation} onLogout={onLogout} fromNotifications={fromNotifications==='1'}/>;
   if(supportOffer!==undefined||supportStore!==undefined){
-    const offer=supportOffer&&/^[1-9][0-9]*$/.test(supportOffer)?Number(supportOffer):NaN;
-    const store=supportStore&&/^[1-9][0-9]*$/.test(supportStore)?Number(supportStore):NaN;
+    const offer=supportOffer&&/^[1-9][0-9]*$/.test(supportOffer)?Number(supportOffer):Number.NaN;
+    const store=supportStore&&/^[1-9][0-9]*$/.test(supportStore)?Number(supportStore):Number.NaN;
     if(!Number.isSafeInteger(offer)||!Number.isSafeInteger(store))return <Body role="alert">رابط بلاغ المنتج غير صالح.</Body>;
     return <CustomerSupportPage key={String(store)+':'+String(offer)} productOffer={{storeId:store,offerId:offer}} onLogout={onLogout}/>;
   }
