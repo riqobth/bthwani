@@ -24,12 +24,13 @@ BEGIN
     OR has_table_privilege('scope_runtime','finance.store_commissions','INSERT')
  THEN RAISE EXCEPTION 'Policy authority too broad'; END IF;
  BEGIN
-  PERFORM logistics.publish_parcel_policy(customer,gen_random_uuid(),0,ARRAY['documents'],ARRAY['small'],1000,ARRAY['other']);
+  PERFORM logistics.publish_parcel_policy(customer,gen_random_uuid(),0,ARRAY['documents'],ARRAY['small'],1000,true,ARRAY['other']);
   RAISE EXCEPTION 'Customer published parcel policy';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
- parcel:=logistics.publish_parcel_policy(publisher,parcel_request,0,ARRAY['documents'],ARRAY['small'],1000,ARRAY['other']);
+ parcel:=logistics.publish_parcel_policy(publisher,parcel_request,0,ARRAY['documents'],ARRAY['small'],1000,false,ARRAY['other']);
  IF logistics.get_parcel_policy(publisher,true)<>parcel
-    OR logistics.publish_parcel_policy(publisher,parcel_request,0,ARRAY['documents'],ARRAY['small'],1000,ARRAY['other'])<>parcel
+    OR parcel->>'allowFragile'<>'false'
+    OR logistics.publish_parcel_policy(publisher,parcel_request,0,ARRAY['documents'],ARRAY['small'],1000,false,ARRAY['other'])<>parcel
  THEN RAISE EXCEPTION 'Parcel readback or replay failed'; END IF;
  INSERT INTO logistics.parcel_requests
   (id,customer_person_id,pickup_area_id,pickup_address,dropoff_area_id,dropoff_address,
@@ -37,22 +38,45 @@ BEGIN
   OVERRIDING SYSTEM VALUE VALUES
   (934010,934001,934001,'Pickup',934001,'Dropoff','Recipient','Documents','documents','small',900);
  BEGIN
+  INSERT INTO logistics.parcel_requests
+   (id,customer_person_id,pickup_area_id,pickup_address,dropoff_area_id,dropoff_address,
+    recipient_name,parcel_description,item_type,size_class,weight_grams,fragile)
+   OVERRIDING SYSTEM VALUE VALUES
+   (934011,934001,934001,'Pickup',934001,'Dropoff','Recipient','Glass','other','small',900,true);
+  RAISE EXCEPTION 'Fragile parcel accepted by denying policy';
+ EXCEPTION WHEN SQLSTATE '22023' THEN NULL; END;
+ IF EXISTS(SELECT FROM logistics.parcel_requests WHERE id=934011)
+ THEN RAISE EXCEPTION 'Rejected fragile parcel was stored'; END IF;
+ BEGIN
   PERFORM logistics.get_parcel_policy(customer,true);
   RAISE EXCEPTION 'Customer read operator policy';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN
-  PERFORM logistics.publish_parcel_policy(publisher,parcel_request,0,ARRAY['documents'],ARRAY['small'],2000,ARRAY['other']);
+  PERFORM logistics.publish_parcel_policy(publisher,parcel_request,0,ARRAY['documents'],ARRAY['small'],2000,true,ARRAY['other']);
   RAISE EXCEPTION 'Changed parcel replay accepted';
  EXCEPTION WHEN unique_violation THEN NULL; END;
  BEGIN
-  PERFORM logistics.publish_parcel_policy(publisher,gen_random_uuid(),0,ARRAY['documents'],ARRAY['small'],2000,ARRAY['other']);
+  PERFORM logistics.publish_parcel_policy(publisher,gen_random_uuid(),0,ARRAY['documents'],ARRAY['small'],2000,true,ARRAY['other']);
   RAISE EXCEPTION 'Stale parcel revision accepted';
  EXCEPTION WHEN serialization_failure THEN NULL; END;
  later:=logistics.publish_parcel_policy(publisher,gen_random_uuid(),(parcel->>'version')::bigint,
-   ARRAY['documents'],ARRAY['small'],2000,ARRAY['damaged']);
- IF later->>'version'=parcel->>'version'
-    OR logistics.publish_parcel_policy(publisher,parcel_request,0,ARRAY['documents'],ARRAY['small'],1000,ARRAY['other'])<>parcel
+   ARRAY['documents','other'],ARRAY['small'],2000,true,ARRAY['damaged']);
+ IF later->>'version'=parcel->>'version' OR later->>'allowFragile'<>'true'
+    OR logistics.publish_parcel_policy(publisher,parcel_request,0,ARRAY['documents'],ARRAY['small'],1000,false,ARRAY['other'])<>parcel
  THEN RAISE EXCEPTION 'Parcel history changed'; END IF;
+ INSERT INTO logistics.parcel_requests
+  (id,customer_person_id,pickup_area_id,pickup_address,dropoff_area_id,dropoff_address,
+   recipient_name,parcel_description,item_type,size_class,weight_grams,fragile)
+  OVERRIDING SYSTEM VALUE VALUES
+  (934012,934001,934001,'Pickup',934001,'Dropoff','Recipient','Glass','other','small',900,true);
+ IF NOT EXISTS(SELECT FROM logistics.parcel_requests WHERE id=934012 AND fragile AND parcel_policy_version=(later->>'version')::bigint)
+ THEN RAISE EXCEPTION 'Fragile parcel was not committed to the allowing policy'; END IF;
+ BEGIN
+  UPDATE logistics.parcel_requests SET fragile=false WHERE id=934012;
+  RAISE EXCEPTION 'Committed fragile state was mutable';
+ EXCEPTION WHEN serialization_failure THEN NULL; END;
+ IF NOT EXISTS(SELECT FROM logistics.parcel_requests WHERE id=934012 AND fragile)
+ THEN RAISE EXCEPTION 'Committed fragile state changed'; END IF;
  IF NOT EXISTS(SELECT FROM logistics.parcel_requests WHERE id=934010 AND parcel_policy_version=(parcel->>'version')::bigint)
  THEN RAISE EXCEPTION 'Parcel commitment changed'; END IF;
  -- The original return permission remains applicable after a new policy is published.

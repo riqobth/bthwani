@@ -240,7 +240,7 @@ export default function Customer() {
       renderWorkspace={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session, retryRead) => <>
        {reservations!==undefined?<CustomerReservationsContent key={`${scope??'guest'}:${reservationStoreId??''}:${reservationOfferId??''}`} client={api} session={session}
         directOffer={reservationDirectOffer} directOfferInvalid={reservationDirectOfferInvalid}/>:null}
-       {currentCustomerService==='shopping'?<VerifiedBasketReminder client={api} session={session} scope={scope} owner={draftOwner} canEdit={canEditDraft} book={draftBook}
+       {currentCustomerService==='shopping'&&!showOrders&&!showSubscriptions&&parcels===undefined&&rides===undefined&&market===undefined&&reservations===undefined&&account!=='1'?<VerifiedBasketReminder client={api} session={session} scope={scope} owner={draftOwner} canEdit={canEditDraft} book={draftBook}
         onOpen={items=>{if(scope){setBasketRestore({scope,items});router.replace({pathname:'/',params:{basketReminderRestore:'1'}})}}}/>:null}
        {currentCustomerService==='shopping'&&basketReminderRestore==='1'&&basketRestore&&basketRestore.scope===scope&&scope?
         <BasketReminderRestore key={scope} client={api} scope={scope} book={draftBook} items={basketRestore.items} busy={busy}

@@ -146,6 +146,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         if (policy) {
           setItemType(value => value && !policy.allowedItemTypes.includes(value) ? null : value);
           setSizeClass(value => value && !policy.allowedSizeClasses.includes(value) ? null : value);
+          if (!policy.allowFragile) setFragile(false);
         }
       } else {
         errors.push('تعذّر تحميل سياسة وصل لي.');
@@ -227,7 +228,8 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     }
     if (!pending && parcelPolicy && (!itemType || !parcelPolicy.allowedItemTypes.includes(itemType) ||
         !sizeClass || !parcelPolicy.allowedSizeClasses.includes(sizeClass) ||
-        parsedWeight === null || parsedWeight === 'invalid' || parsedWeight > parcelPolicy.maxWeightGrams)) {
+        parsedWeight === null || parsedWeight === 'invalid' || parsedWeight > parcelPolicy.maxWeightGrams ||
+        (fragile && !parcelPolicy.allowFragile))) {
       setError('اختر النوع والحجم المسموحين وأدخل وزنًا ضمن الحد المحدد.');
       return;
     }

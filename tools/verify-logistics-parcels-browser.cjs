@@ -63,6 +63,30 @@ async function audit(page, label) {
   return { label, dir, violations };
 }
 
+async function publishFragileDenyingPolicy(browser) {
+  const session = await login(browser, 'operator');
+  try {
+    await session.page.goto(`${session.origin}/#/logistics`, { waitUntil: 'domcontentloaded' });
+    await session.page.getByRole('link', { name: 'شروط خدمة وصل لي', exact: true }).click();
+    await session.page.getByRole('button', { name: 'إنشاء إصدار سياسة', exact: true }).waitFor({ timeout: 30000 });
+    await session.page.getByRole('button', { name: 'إنشاء إصدار سياسة', exact: true }).click();
+    await session.page.getByRole('checkbox', { name: 'وثائق', exact: true }).check();
+    await session.page.getByRole('checkbox', { name: 'صغير', exact: true }).check();
+    await session.page.locator('#parcel-policy-weight').fill('2');
+    await session.page.getByRole('checkbox', { name: 'السماح بطلب شحن غرض قابل للكسر', exact: true }).uncheck();
+    await session.page.getByRole('button', { name: 'مراجعة الإصدار', exact: true }).click();
+    await session.page.getByRole('dialog', { name: 'تأكيد اعتماد سياسة وصل لي' }).waitFor();
+    await session.page.getByRole('button', { name: 'تأكيد الاعتماد', exact: true }).click();
+    await session.page.waitForTimeout(1500);
+    const body = await session.page.locator('body').innerText();
+    await session.page.screenshot({ path: '/tmp/bthwani-parcel-policy-operator-result.png', fullPage: true });
+    assert.match(body, /تم اعتماد إصدار سياسة وصل لي رقم [0-9٠-٩]+\./, 'Operator policy was not published');
+    console.log('PASS operator published parcel policy denying fragile requests');
+  } finally {
+    await session.context.close();
+  }
+}
+
 async function checkRole(browser, role, navigateAndWait) {
   const session = await login(browser, role);
   const entry = { role, url: '', dir: null, violations: [], consoleErrors: [], httpErrors: [], error: null };
@@ -87,12 +111,72 @@ async function checkRole(browser, role, navigateAndWait) {
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox', '--no-proxy-server'] });
   try {
+    await publishFragileDenyingPolicy(browser);
     const results = [
       await checkRole(browser, 'customer', async ({ origin, page }) => {
         await page.goto(`${origin}/?account=1`, { waitUntil: 'domcontentloaded' });
         await page.getByRole('button', { name: 'وصل لي' }).click({ timeout: 30000 });
         await page.getByRole('button', { name: 'إدارة الحساب', exact: true }).waitFor({ timeout: 30000 });
         await page.getByText('وصل لي').first().waitFor({ timeout: 30000 });
+        await page.getByTestId('customer-parcel-request-form').waitFor({ timeout: 30000 });
+        await page.getByText(/سياسة الخدمة الحالية لا تقبل الشحنات القابلة للكسر/).waitFor();
+        console.log('PASS customer received denying parcel policy');
+        assert.equal(await page.getByRole('button', { name: 'قابل للكسر', exact: true }).count(), 0,
+          'Customer must not be able to select a fragile parcel under the published denying policy');
+        assert.equal(await page.getByText('تذكير سلتك', { exact: true }).count(), 0,
+          'Shopping basket reminders must not appear on the parcel request route');
+        for (const section of ['parcel-pickup-section', 'parcel-dropoff-section', 'parcel-details-section', 'parcel-review-section']) {
+          await page.getByTestId(section).waitFor({ state: 'visible' });
+        }
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        const scrollViewport = page.getByTestId('delivery-board-scroll-with-floating-footer');
+        const bottomNavigation = page.getByRole('button', { name: 'الرئيسية', exact: true }).last();
+        await page.waitForFunction(() => {
+          const scroll = document.querySelector('[data-testid="delivery-board-scroll-with-floating-footer"]');
+          const nav = Array.from(document.querySelectorAll('[role="button"]')).find(el => el.getAttribute('aria-label') === 'الرئيسية');
+          if (!scroll || !nav) return false;
+          return scroll.getBoundingClientRect().bottom <= nav.getBoundingClientRect().top + 1;
+        }, null, { timeout: 10000 });
+        const contentReserved = await page.evaluate(([scrollNode, navNode]) =>
+          scrollNode.getBoundingClientRect().bottom <= navNode.getBoundingClientRect().top + 1,
+        [await scrollViewport.elementHandle(), await bottomNavigation.elementHandle()]);
+        assert.equal(contentReserved, true, 'Scrollable content must end above the fixed mobile navigation');
+        await page.screenshot({ path: '/tmp/bthwani-parcel-request-mobile-top.png' });
+        const submit = page.getByTestId('parcel-review-section').getByRole('button', { name: 'إرسال طلب وصل لي' });
+        await submit.scrollIntoViewIfNeeded();
+        const overlap = await page.evaluate(([submitNode, navNode]) => {
+          const a = submitNode.getBoundingClientRect();
+          const b = navNode.getBoundingClientRect();
+          return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        }, [await submit.elementHandle(), await bottomNavigation.elementHandle()]);
+        assert.equal(overlap, false, 'Parcel submit action must remain clear of the mobile navigation');
+        await page.screenshot({ path: '/tmp/bthwani-parcel-request-mobile-review.png' });
+
+        const pickup = page.getByTestId('parcel-pickup-section');
+        const dropoff = page.getByTestId('parcel-dropoff-section');
+        const pickupArea = pickup.getByRole('button').filter({ hasText: / — / }).first();
+        const dropoffArea = dropoff.getByRole('button').filter({ hasText: / — / }).first();
+        await pickupArea.click();
+        await dropoffArea.click();
+        await page.getByRole('textbox', { name: 'عنوان الاستلام' }).fill('مدخل الحي التجريبي');
+        await page.getByRole('textbox', { name: 'عنوان التسليم' }).fill('مكتب الاستلام التجريبي');
+        await page.getByRole('textbox', { name: 'اسم المستلم' }).fill('مستلم تجريبي');
+        await page.getByRole('textbox', { name: 'وصف الغرض' }).fill('مستندات اختبار محلية');
+        await page.getByRole('button', { name: 'مستندات', exact: true }).click();
+        await page.getByRole('button', { name: 'صغير', exact: true }).click();
+        await page.getByRole('textbox', { name: /الوزن بالكيلوجرام/ }).fill('1');
+        await page.getByTestId('parcel-review-section').screenshot({ path: '/tmp/bthwani-parcel-review-policy-debug.png' });
+        console.log('PARCEL_REVIEW=' + await page.getByTestId('parcel-review-section').innerText());
+        await page.getByText('تفاصيل الغرض مطابقة لسياسة الخدمة.', { exact: true }).waitFor();
+        await page.screenshot({ path: '/tmp/bthwani-parcel-request-policy-ready.png' });
+        const syntheticPins = page.getByRole('button', { name: 'استخدام نقطة تجريبية' });
+        assert.equal(await syntheticPins.count(), 2, 'Pickup and dropoff each need an independent synthetic pin action');
+        await syntheticPins.nth(0).click();
+        await syntheticPins.nth(1).click();
+        await submit.click();
+        await page.getByText(/^تم تأكيد طلب وصل لي #/).waitFor({ timeout: 30000 });
+        console.log('PASS customer completed synthetic parcel request with policy and two pins');
       }),
       await checkRole(browser, 'captain', async ({ origin, page }) => {
         await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });

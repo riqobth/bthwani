@@ -117146,6 +117146,7 @@
           "allowedItemTypes",
           "allowedSizeClasses",
           "maxWeightGrams",
+          "allowFragile",
           "returnReasons",
           "publishedAt"
         ],
@@ -117179,6 +117180,10 @@
             "minimum": 1,
             "maximum": 500000
           },
+          "allowFragile": {
+            "type": "boolean",
+            "description": "Whether new requests may include fragile parcels."
+          },
           "returnReasons": {
             "type": "array",
             "items": {
@@ -117202,6 +117207,7 @@
           "allowedItemTypes",
           "allowedSizeClasses",
           "maxWeightGrams",
+          "allowFragile",
           "returnReasons"
         ],
         "properties": {
@@ -117237,6 +117243,10 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 500000
+          },
+          "allowFragile": {
+            "type": "boolean",
+            "description": "Whether new requests may include fragile parcels."
           },
           "returnReasons": {
             "type": "array",

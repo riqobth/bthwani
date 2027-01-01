@@ -100,5 +100,6 @@ SELECT logistics.publish_parcel_policy(
     sqlc.arg(allowed_item_types)::text[],
     sqlc.arg(allowed_size_classes)::text[],
     sqlc.arg(max_weight_grams)::integer,
+    sqlc.arg(allow_fragile)::boolean,
     sqlc.arg(return_reasons)::text[]
 )::jsonb AS policy;

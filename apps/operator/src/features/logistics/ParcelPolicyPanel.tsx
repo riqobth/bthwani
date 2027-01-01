@@ -164,6 +164,15 @@ function Workspace({client,session,onUnauthorized,onForbidden,scope}:Props&{scop
           <Input id="parcel-policy-weight" inputMode="decimal" value={draft.weight} disabled={busy}
             onChange={e=>update('weight',e.target.value)}/>
         </Form.Item>
+        <Form.Item label="الشحنات القابلة للكسر">
+          <Checkbox checked={draft.allowFragile} disabled={busy}
+            onChange={e=>update('allowFragile',e.target.checked)}>
+            السماح بطلب شحن غرض قابل للكسر
+          </Checkbox>
+          <Typography.Text type="secondary" style={{display:'block',marginTop:8}}>
+            يؤثر هذا الخيار على الطلبات الجديدة. تبقى الطلبات القائمة مرتبطة بإصدار السياسة الذي استقبلها.
+          </Typography.Text>
+        </Form.Item>
         <Form.Item label="أسباب الإرجاع المسموحة">
           <Checkbox.Group options={parcelReturnReasons.map(value=>({value,label:reasonLabels[value]}))} value={draft.reasons}
             disabled={busy} onChange={v=>update('reasons',selected(v,parcelReturnReasons))}/>

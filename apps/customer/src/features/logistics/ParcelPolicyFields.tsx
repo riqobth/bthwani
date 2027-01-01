@@ -40,7 +40,7 @@ export function ParcelPolicyFields({
     <>
       {parcelPolicy !== undefined ? (
         <Stack gap="xs">
-          <Body size="caption" color="muted">{parcelPolicy ? 'نوع الشحنة' : 'نوع الشحنة (اختياري)'}</Body>
+          <Body size="caption" color="muted">{parcelPolicy ? 'نوع الشحنة · مطلوب' : 'نوع الشحنة · اختياري'}</Body>
           <Row gap="xs" flexWrap="wrap">
             {itemTypeOptions.filter(opt => !parcelPolicy || parcelPolicy.allowedItemTypes.includes(opt.value)).map(opt => (
               <Button key={opt.value} compact selected={itemType === opt.value}
@@ -54,7 +54,7 @@ export function ParcelPolicyFields({
       ) : null}
       {parcelPolicy !== undefined ? (
         <Stack gap="xs">
-          <Body size="caption" color="muted">{parcelPolicy ? 'الحجم التقريبي' : 'الحجم التقريبي (اختياري)'}</Body>
+          <Body size="caption" color="muted">{parcelPolicy ? 'الحجم التقريبي · مطلوب' : 'الحجم التقريبي · اختياري'}</Body>
           <Row gap="xs" flexWrap="wrap">
             {sizeClassOptions.filter(opt => !parcelPolicy || parcelPolicy.allowedSizeClasses.includes(opt.value)).map(opt => (
               <Button key={opt.value} compact selected={sizeClass === opt.value}
@@ -67,13 +67,14 @@ export function ParcelPolicyFields({
         </Stack>
       ) : null}
       <Row gap="sm" alignItems="flex-end" flexWrap="wrap">
-        <Field label={parcelPolicy ? 'الوزن بالكيلوجرام' : 'الوزن بالكيلوجرام (اختياري)'} value={weightKg} onChangeText={setWeightKg}
+        <Field label={parcelPolicy ? 'الوزن بالكيلوجرام · مطلوب' : 'الوزن بالكيلوجرام · اختياري'} value={weightKg} onChangeText={setWeightKg}
           keyboardType="decimal-pad" maxLength={8} disabled={disabled} />
-        <Button compact selected={fragile} variant={fragile ? 'tonal' : 'secondary'} disabled={disabled}
+        {parcelPolicy?.allowFragile !== false ? <Button compact selected={fragile} variant={fragile ? 'tonal' : 'secondary'} disabled={disabled}
           onPress={() => setFragile(prev => !prev)}>
           {fragile ? 'قابل للكسر ✓' : 'قابل للكسر'}
-        </Button>
+        </Button> : null}
       </Row>
+      {parcelPolicy?.allowFragile === false ? <Body size="caption" color="warning">سياسة الخدمة الحالية لا تقبل الشحنات القابلة للكسر.</Body> : null}
       {parcelPolicy ? (
         <Body size="caption" color="muted">
           {`الحد الأقصى للوزن · ${formatParcelWeight(parcelPolicy.maxWeightGrams)}`}

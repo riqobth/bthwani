@@ -16881,6 +16881,8 @@ export interface components {
             allowedItemTypes: components["schemas"]["ParcelItemType"][];
             allowedSizeClasses: components["schemas"]["ParcelSizeClass"][];
             maxWeightGrams: number;
+            /** @description Whether new requests may include fragile parcels. */
+            allowFragile: boolean;
             returnReasons: components["schemas"]["ParcelExceptionReason"][];
             /** Format: date-time */
             publishedAt: string;
@@ -16893,6 +16895,8 @@ export interface components {
             allowedItemTypes: components["schemas"]["ParcelItemType"][];
             allowedSizeClasses: components["schemas"]["ParcelSizeClass"][];
             maxWeightGrams: number;
+            /** @description Whether new requests may include fragile parcels. */
+            allowFragile: boolean;
             returnReasons: components["schemas"]["ParcelExceptionReason"][];
         };
         RegisteredVehicle: {

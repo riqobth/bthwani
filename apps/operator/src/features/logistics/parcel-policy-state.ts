@@ -12,6 +12,7 @@ export type ParcelPolicyDraft = {
   items: Item[];
   sizes: Size[];
   weight: string;
+  allowFragile: boolean;
   reasons: Reason[];
 };
 
@@ -21,8 +22,9 @@ export function policyDraft(policy: ParcelPolicy | null): ParcelPolicyDraft {
     items: [...policy.allowedItemTypes],
     sizes: [...policy.allowedSizeClasses],
     weight: (policy.maxWeightGrams / 1000).toFixed(3).replace(/\.?0+$/, ''),
+    allowFragile: policy.allowFragile,
     reasons: [...policy.returnReasons],
-  } : {version:0, items:[], sizes:[], weight:'', reasons:[]};
+  } : {version:0, items:[], sizes:[], weight:'', allowFragile:true, reasons:[]};
 }
 
 // Parse kilograms exactly to grams. Arabic and Persian digits are accepted.
@@ -52,26 +54,28 @@ export function policyInput(draft: ParcelPolicyDraft, requestId: string): Publis
     requestId, expectedVersion:draft.version,
     allowedItemTypes:[...draft.items].sort(),
     allowedSizeClasses:[...draft.sizes].sort(),
-    maxWeightGrams:weight, returnReasons:[...draft.reasons].sort(),
+    maxWeightGrams:weight, allowFragile:draft.allowFragile, returnReasons:[...draft.reasons].sort(),
   };
 }
 
 export function validPolicyCheckpoint(value: unknown): value is PublishParcelPolicyInput {
   if (!value || typeof value!=='object' || Array.isArray(value)) return false;
   const v=value as Record<string,unknown>;
-  return Object.keys(v).length===6 && typeof v.requestId==='string' &&
+  return Object.keys(v).length===7 && typeof v.requestId==='string' &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v.requestId) &&
     v.requestId!=='00000000-0000-0000-0000-000000000000' &&
     typeof v.expectedVersion==='number' && Number.isSafeInteger(v.expectedVersion) &&
     v.expectedVersion>=0 && v.expectedVersion<Number.MAX_SAFE_INTEGER &&
     choices(v.allowedItemTypes,parcelItems,true) && choices(v.allowedSizeClasses,parcelSizes,true) &&
     typeof v.maxWeightGrams==='number' && Number.isInteger(v.maxWeightGrams) &&
-    v.maxWeightGrams>=1 && v.maxWeightGrams<=500000 && choices(v.returnReasons,parcelReturnReasons,false);
+    v.maxWeightGrams>=1 && v.maxWeightGrams<=500000 && typeof v.allowFragile==='boolean' &&
+    choices(v.returnReasons,parcelReturnReasons,false);
 }
 
 export function matchesPublishedPolicy(policy: ParcelPolicy, input: PublishParcelPolicyInput): boolean {
   const same=(a:string[], b:string[]) => JSON.stringify([...a].sort())===JSON.stringify([...b].sort());
   return policy.version>input.expectedVersion && policy.maxWeightGrams===input.maxWeightGrams &&
-    same(policy.allowedItemTypes,input.allowedItemTypes) && same(policy.allowedSizeClasses,input.allowedSizeClasses) &&
+    policy.allowFragile===input.allowFragile && same(policy.allowedItemTypes,input.allowedItemTypes) &&
+    same(policy.allowedSizeClasses,input.allowedSizeClasses) &&
     same(policy.returnReasons,input.returnReasons);
 }

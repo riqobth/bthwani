@@ -361,7 +361,8 @@ SELECT logistics.publish_parcel_policy(
     $4::text[],
     $5::text[],
     $6::integer,
-    $7::text[]
+    $7::boolean,
+    $8::text[]
 )::jsonb AS policy
 `
 
@@ -372,6 +373,7 @@ type PublishParcelPolicyParams struct {
 	AllowedItemTypes   []string
 	AllowedSizeClasses []string
 	MaxWeightGrams     int32
+	AllowFragile       bool
 	ReturnReasons      []string
 }
 
@@ -383,6 +385,7 @@ func (q *Queries) PublishParcelPolicy(ctx context.Context, arg PublishParcelPoli
 		arg.AllowedItemTypes,
 		arg.AllowedSizeClasses,
 		arg.MaxWeightGrams,
+		arg.AllowFragile,
 		arg.ReturnReasons,
 	)
 	var policy []byte
