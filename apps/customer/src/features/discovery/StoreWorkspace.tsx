@@ -1730,7 +1730,7 @@ export function StoreWorkspace({
               <StoreRatingSummary compact client={api} id={detail.store.id} />
             }
             favoriteControl={
-              <Stack gap="sm">
+              <Row gap="xs" alignItems="center" flexWrap="nowrap">
                 <FavoriteButton
                   compact
                   key={`${scope ?? "guest"}:${detail.store.id}`}
@@ -1747,7 +1747,7 @@ export function StoreWorkspace({
                   session={session}
                   storeId={detail.store.id}
                 />
-              </Stack>
+              </Row>
             }
             store={detail.store}
             offers={detail.offers}
