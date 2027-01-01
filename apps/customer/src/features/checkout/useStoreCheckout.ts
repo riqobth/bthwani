@@ -9,6 +9,7 @@ import { recordRecoveredReviewOutcome, recordReviewOutcome, type BasketReviewFlo
 import { closeAndReadCheckout } from './close-checkout';
 import { recoverCheckoutReceipt } from './recover-checkout';
 import type { CustomerPage } from '../home/CustomerNavigation';
+import { openOrderReceipt } from '../orders/CustomerOrderReceipt';
 
 type JourneyList = Awaited<ReturnType<Client['checkoutJourneyHistory']>>;
 
@@ -101,15 +102,22 @@ export function useStoreCheckout({
    changedCart = next === current && Object.keys(current).length > 0;
    return next;
   });
-  router.replace('/');
-  onRefresh();
-  const confirmedText = `تم تسجيل الطلب رقم ${orderId} • راجع تفاصيله في طلباتي.`;
-  if (!retiredCart) return `${confirmedText} لم يتأكد حذف مسودة السلة من هذا الجهاز؛ أبقينا محاولة الاسترجاع.`;
+  const confirmedText = `تم تسجيل الطلب رقم ${orderId}.`;
+  function returnToWorkspace(message: string) {
+   router.replace('/');
+   onRefresh();
+   return message;
+  }
+  if (!retiredCart) return returnToWorkspace(`${confirmedText} لم يتأكد حذف مسودة السلة من هذا الجهاز؛ أبقينا محاولة الاسترجاع.`);
   if (closeAttempt) {
    try { await client.closeCheckoutAttempt(session, reviewed.requestId); }
-   catch { return `${confirmedText} إذا بقيت المحاولة المحفوظة، استعلم عن نتيجتها قبل المتابعة.`; }
+   catch { return returnToWorkspace(`${confirmedText} إذا بقيت المحاولة المحفوظة، استعلم عن نتيجتها قبل المتابعة.`); }
   }
-  return changedCart ? `${confirmedText} أبقينا السلة المعدّلة؛ راجعها قبل أي طلب جديد.` : confirmedText;
+  if (changedCart) return returnToWorkspace(`${confirmedText} أبقينا السلة المعدّلة؛ راجعها قبل أي طلب جديد.`);
+  if (reviewFlow?.owner === scope || activeAttempts.some(attempt => attempt.requestId !== reviewed.requestId))
+   return returnToWorkspace(confirmedText);
+  openOrderReceipt(orderId);
+  return confirmedText;
  }
 
  function reserve(body: ReviewedCheckout, reconcile = false) {

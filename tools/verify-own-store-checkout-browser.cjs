@@ -6,6 +6,7 @@ const {chromium}=require(process.env.BTHWANI_PLAYWRIGHT_MODULE||path.join(proces
 const state=process.env.BTHWANI_SYNTHETIC_STATE,axe=process.env.BTHWANI_AXE_PATH,port=process.env.BTHWANI_PORT||'60279';
 const recoveryMode=process.env.CHECKOUT_RECOVERY;
 const draftCheckout=process.argv.includes('--draft');
+const basketReview=process.argv.includes('--basket-review');
 if(!state||!axe||!/^\d+$/.test(port))throw Error('Provide synthetic state, axe path and local port');
 async function login(browser,role,host){
  const context=await browser.newContext({locale:'ar',viewport:{width:1440,height:1000}});
@@ -45,6 +46,14 @@ async function audit(page){
   assert.ok(bakery,'Synthetic owned Store missing');
   const page=await owner.context.newPage();
   if(recoveryMode)await page.setViewportSize({width:390,height:844});
+  let sibling;
+  if(basketReview){
+   const published=await (await owner.context.request.get(owner.origin+'/public/stores')).json();
+   sibling=published.find(store=>store.id!==bakery.id&&store.pickupEnabled);
+   assert.ok(sibling,'Second synthetic Store missing');
+   await page.goto(owner.origin+'/store/'+sibling.id);
+   await page.getByRole('button',{name:/^إضافة (حليب|لبن تجريبي) · عبوة$/}).first().click({timeout:60000});
+  }
   if(draftCheckout){
    const offers=await (await owner.context.request.get(owner.origin+'/public/stores/'+bakery.id+'/items')).json();
    const item=offers.find(offer=>offer.centralPickup||offer.pickupBranchIds.length);
@@ -61,6 +70,11 @@ async function audit(page){
   }else{
    await page.goto(owner.origin+'/store/'+bakery.id);
    await page.getByRole('button',{name:/^إضافة (خبز بر · رغيف|عسل تجريبي · عبوة)$/}).first().click({timeout:60000});
+   if(basketReview){
+    await page.goto(owner.origin+'/?cart=1');
+    await page.getByRole('button',{name:'مراجعة سلال المتاجر',exact:true}).click({timeout:30000});
+    await page.getByTestId('basket-review-'+bakery.id).getByRole('button',{name:'فتح سلة المتجر'}).click({timeout:30000});
+   }
    const invoice=page.getByRole('button',{name:/عرض الفاتورة/});
    const summary=page.getByTestId('checkout-price-summary');
    await summary.or(invoice).first().waitFor();
@@ -110,7 +124,7 @@ async function audit(page){
    await check.click();
   }
   if(recoveryMode){
-   const recorded=draftCheckout?page.getByTestId('customer-order-receipt'):page.getByText(/تم تسجيل الطلب رقم/).first();
+   const recorded=basketReview?page.getByText(/تم تسجيل الطلب رقم/).first():page.getByTestId('customer-order-receipt');
    await recorded.waitFor({timeout:30000});
    assert.equal(browserPosts,1);
    assert.equal(receiptReads,recoveryMode==='manual'?4:3);
@@ -129,8 +143,14 @@ async function audit(page){
   const replay=await owner.context.request.post(owner.origin+'/orders',{headers,data:sent?.body??request.postDataJSON()});
   assert.equal(replay.status(),200,'Checkout replay failed');
   assert.equal((await replay.json()).id,order.id);
-  await page.goto(owner.origin+'/?orders=1');
-  const orderCard=page.getByTestId('customer-history-order-'+order.id);
+  if(basketReview){
+   const result=page.getByTestId('basket-review-order-'+order.id);
+   await result.waitFor({timeout:30000});
+   assert.ok(await page.getByTestId('basket-review-'+sibling.id).isVisible());
+   assert.equal(await page.getByTestId('customer-order-receipt').count(),0);
+   await result.getByRole('button',{name:'عرض إيصال الطلب'}).click();
+  }
+  const orderCard=page.getByTestId('customer-order-receipt');
   await orderCard.waitFor({timeout:60000});
   await orderCard.getByRole('button',{name:'الدفع بالمحفظة',exact:true}).click({timeout:60000});
   const payment=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/orders/'+order.id+'/pay',{timeout:60000});
@@ -139,6 +159,8 @@ async function audit(page){
   const receipt=await owner.context.request.get(owner.origin+'/orders/'+order.id);
   assert.equal(receipt.status(),200);
   assert.equal((await receipt.json()).paymentStatus,'held');
+  await page.goto(owner.origin+'/?orders=1');
+  await page.getByTestId('customer-history-order-'+order.id).waitFor({timeout:30000});
   const merchantReceipt=await merchant.context.request.get(merchant.origin+'/stores/'+bakery.id+'/orders/'+order.id,{
    headers:{'X-Merchant-Context':scope}});
   assert.equal(merchantReceipt.status(),200);
