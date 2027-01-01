@@ -1,10 +1,16 @@
 // Creates and pays one disposable order in the local synthetic market.
 const assert=require('node:assert/strict');
+const {randomUUID}=require('node:crypto');
 const {chromium,login}=require('./browser-synthetic-session.cjs');
 (async()=>{
  const browser=await chromium.launch({channel:'chrome',args:['--no-sandbox','--no-proxy-server']});
  try{
-  const {origin,context,page}=await login(browser,'customer');
+  const insufficient=process.argv.includes('--insufficient');
+  const {origin,context,page}=await login(browser,'customer',insufficient?'merchant':'customer');
+  if(insufficient){
+   const wallets=await(await context.request.get(origin+'/wallet')).json();
+   assert.ok(!wallets.some(w=>w.currency==='YER'&&w.balanceMinor>0),'Use an unfunded synthetic Merchant Customer');
+  }
   await page.goto(origin+'/store/1');
   await page.getByRole('button',{name:/^إضافة خبز بر · رغيف$/}).click({timeout:60000});
   const invoice=page.getByRole('button',{name:/عرض الفاتورة/});
@@ -22,6 +28,33 @@ const {chromium,login}=require('./browser-synthetic-session.cjs');
   await card.getByRole('button',{name:'الدفع بالمحفظة'}).click();
   const confirm=card.getByRole('button',{name:/تأكيد حجز/});
   await confirm.waitFor();
+  if(insufficient){
+   await card.getByText('الرصيد غير كافٍ',{exact:false}).waitFor();
+   assert.equal(await confirm.isDisabled(),true);
+   const requestId=randomUUID();
+   const rejected=await context.request.post(origin+'/orders/'+order.id+'/pay',{
+    headers:{Origin:origin,Referer:origin+'/'},
+    data:{requestId,terms:{revision:order.revision,totalMinor:order.totalMinor,currency:order.currency}},
+   });
+   assert.equal(rejected.status(),409);
+   assert.equal((await rejected.json()).code,'insufficient_wallet_balance');
+   const read=await context.request.get(origin+'/orders/'+order.id+'/payment-attempts/'+requestId);
+   assert.equal(read.status(),200);
+   assert.equal((await read.json()).state,'absent');
+   // Simulate a stale balance so the authoritative server rejects the write.
+   await page.route('**/wallet',route=>route.fulfill({status:200,json:[
+    {accountId:1,currency:order.currency,balanceMinor:order.totalMinor},
+   ]}));
+   await card.getByRole('button',{name:'تراجع'}).click();
+   await card.getByRole('button',{name:'الدفع بالمحفظة'}).click();
+   await confirm.waitFor();
+   const failedPayment=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/orders/'+order.id+'/pay');
+   await confirm.click();
+   assert.equal((await failedPayment).status(),409);
+   await page.getByText('الرصيد غير كافٍ لحجز المبلغ. اشحن المحفظة ثم أعد الدفع.').waitFor();
+   console.log('PASS insufficient balance, stale balance rejection, specific guidance and no payment attempt');
+   return;
+  }
   assert.ok(await confirm.isEnabled(),'Fund the local synthetic customer wallet before this test');
   const payment=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/orders/'+order.id+'/pay');
   await confirm.click();

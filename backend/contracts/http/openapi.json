@@ -13426,7 +13426,7 @@
             }
           },
           "409": {
-            "description": "Insufficient wallet balance, invalid order status, or missing historical order terms",
+            "description": "Insufficient wallet balance (insufficient_wallet_balance), invalid order status, or conflicting payment terms",
             "content": {
               "application/json": {
                 "schema": {
@@ -101901,6 +101901,7 @@
               "unavailable",
               "conflict",
               "captain_pay_unavailable",
+              "insufficient_wallet_balance",
               "rate_limited"
             ]
           }

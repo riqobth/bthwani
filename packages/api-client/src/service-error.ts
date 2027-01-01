@@ -1,6 +1,9 @@
 export class ServiceError extends Error {
  constructor(public readonly status:number, public readonly giftRequestFenced = false) { super('request failed'); }
 }
+export class InsufficientWalletBalanceError extends ServiceError {
+ constructor(){super(409);}
+}
 
 // These responses reject the current write. Network errors and other statuses
 // leave its outcome unknown and require the caller's domain-specific readback.

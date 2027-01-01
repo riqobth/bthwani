@@ -123,6 +123,8 @@ func (a Finance) PayCustomerOrder(w http.ResponseWriter, r *http.Request, id int
 		httpapi.WriteError(w, 503)
 	case entryID == 0:
 		httpapi.WriteError(w, 404)
+	case entryID == -3:
+		httpapi.WriteJSON(w, 409, httpapi.Error{Code: httpapi.ErrorCodeInsufficientWalletBalance})
 	case entryID < 0:
 		httpapi.WriteError(w, 409)
 	default:

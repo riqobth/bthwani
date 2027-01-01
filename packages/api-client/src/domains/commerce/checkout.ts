@@ -2,7 +2,7 @@ import type { ClientContext } from "../../client-context";
 import type {Checkout,Order,ReviewedCheckout} from './contracts';
 import type {Session} from '../identity/contracts';
 import type { components } from "../../generated/api.generated.ts";
-import { ServiceError } from "../../service-error";
+import { ServiceError,InsufficientWalletBalanceError } from "../../service-error";
 import {
 customerOrder,
 parseReviewedCheckout,
@@ -312,6 +312,7 @@ export function checkoutOperations(context: ClientContext) {
           params: { path: { id: order.id } },
           body: { requestId, terms: { revision: order.revision, totalMinor: order.totalMinor, currency: order.currency } },
         });
+        if (r.response.status===409&&r.error?.code==='insufficient_wallet_balance')throw new InsufficientWalletBalanceError();
         if (!r.response.ok) throw new ServiceError(r.response.status);
         const entry = r.data;
         if (!matchesOrderHold(order,entry))

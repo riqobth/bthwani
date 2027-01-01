@@ -214,7 +214,7 @@ export type { PushRole } from "./domains/notifications/push-devices";
 export type {CustomerStoreReview,OperatorStoreReview,OperatorStoreReviewReport,PublicStoreReview,MerchantStoreReview} from "./domains/discovery/store-reviews";
 export type { ConversationVisual, OrderAudio, OrderDocument, OrderMessage, OrderMessagePage,OrderMessageNotification,OrderMessageNotifications,OrderMessageHistory,OrderMessageHistoryItem } from "./domains/commerce/messages";
 export { validConversationVisual, validOrderMessageBody, validOrderDocument } from "./domains/commerce/messages";
-export { ServiceError, isDefiniteWriteRejection } from "./service-error";
+export { ServiceError, InsufficientWalletBalanceError, isDefiniteWriteRejection } from "./service-error";
 export {rememberRecoveryFlow,consumeRecoveryFlow} from "./domains/identity/recovery-binding";
 export { parseHandoffProofInput } from "./domains/fulfillment/fulfillment-validation";
 export { nativeSessionFromToken } from "./domains/identity/identity-validation";

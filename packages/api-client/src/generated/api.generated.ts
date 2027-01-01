@@ -12867,7 +12867,7 @@ export interface components {
         };
         Error: {
             /** @enum {string} */
-            code: "invalid_input" | "unauthorized" | "forbidden" | "not_found" | "unavailable" | "conflict" | "captain_pay_unavailable" | "rate_limited";
+            code: "invalid_input" | "unauthorized" | "forbidden" | "not_found" | "unavailable" | "conflict" | "captain_pay_unavailable" | "insufficient_wallet_balance" | "rate_limited";
         };
         StoreDraftInput: {
             /** @description Trimmed text without control characters or Unicode replacement character U+FFFD. */
@@ -30644,7 +30644,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Insufficient wallet balance, invalid order status, or missing historical order terms */
+            /** @description Insufficient wallet balance (insufficient_wallet_balance), invalid order status, or conflicting payment terms */
             409: {
                 headers: {
                     "Cache-Control"?: "no-store";
