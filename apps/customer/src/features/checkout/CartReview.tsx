@@ -121,6 +121,8 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  api?:ReturnType<typeof productClient>;session?:Session;scope?:string;review:Review;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;store:PublishedStore;handoverMethod:HandoverMethod;onHandoverMethodChange:(method:HandoverMethod)=>void;savedAddresses:CustomerAddress[];onRefreshSavedAddresses:()=>void;onRemove:(id:number)=>void;onClear:()=>void;onApplyBudget:(quantities:BudgetQuantities,budget:number)=>boolean;onCheckout:(choice:CheckoutChoice)=>void;
 }){
  const [confirmClear,setConfirmClear]=useState(false);
+ const [editingAddress,setEditingAddress]=useState(false);
+ const [openNotes,setOpenNotes]=useState<Set<number>>(new Set());
  const businessContact=useStoreBusinessContact(api,store.id);
  const fulfillment=storeFulfillment(store);
  const storeDeliveryOk=fulfillment.storeDelivery;
@@ -285,9 +287,10 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
    </>:<Body role="status" color="muted">جارٍ التحقق من إمكانية الطلب…</Body>}
   <BlockedStoreCart review={review} fixedItems={fixedItems} busy={busy} locked={locked} onRemove={onRemove} onClear={onClear}/>
  </Stack>;
- return <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="lg" gap="lg">
+ return <Stack gap="md">
+  <Stack background="surface" radius="card" borderWidth={1} borderColor="border" padding="md" gap="sm">
   <Stack gap="xs">
-   <SectionTitle>{fixedItems?"أصناف المسودة":"سلة المتجر"}</SectionTitle>
+   <SectionTitle>{store.name}</SectionTitle>
    <Body color="muted">{cartItemsCountLabel(review.lines.length)}</Body>
   </Stack>
   {draft.noteOwner?<Stack gap="xs">
@@ -312,9 +315,13 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
     {!fixedItems?<Button compact variant="danger" disabled={busy||locked} onPress={()=>onRemove(line.itemId)}>إزالة العرض من السلة</Button>:null}
    </Stack>:null}
    {fixedItems&&review.errors[line.itemId]==='changed'?<Body role="alert" color="warning">تغيّر العرض منذ إنشاء المسودة. اطلب من المتجر إنشاء مسودة محدثة.</Body>:null}
-   {draft.noteOwner&&review.preparationNoteAllowed.has(line.itemId)?<Field label={`ملاحظة تحضير اختيارية · ${line.expected.title}`}
-    value={noteValues[line.itemId]?.text??''} maxLength={600} disabled={busy||locked}
-    onChangeText={value=>draft.setPreparationNote(line.itemId,value,review.preparationNoteAllowed.get(line.itemId)??'')}/>:null}
+   {draft.noteOwner&&review.preparationNoteAllowed.has(line.itemId)?<>
+    {openNotes.has(line.itemId)||noteValues[line.itemId]?.text||notes.blocked.includes(line.itemId)?
+     <Field label={`ملاحظة تحضير اختيارية · ${line.expected.title}`}
+      value={noteValues[line.itemId]?.text??''} maxLength={600} disabled={busy||locked}
+      onChangeText={value=>draft.setPreparationNote(line.itemId,value,review.preparationNoteAllowed.get(line.itemId)??'')}/>:
+     <Button compact variant="ghost" disabled={busy||locked} onPress={()=>setOpenNotes(old=>new Set(old).add(line.itemId))}>إضافة ملاحظة تحضير</Button>}
+   </>:null}
    {notes.blocked.includes(line.itemId)?<Stack gap="xs">
     <Body role="alert" color="warning">{!review.preparationNoteAllowed.has(line.itemId)?'لم يعد المتجر يسمح بملاحظة هذا الصنف. أزلها للمتابعة.':
      noteValues[line.itemId]?.identityVersion!==review.preparationNoteAllowed.get(line.itemId)?'تغيّرت هوية الصنف. راجع الملاحظة وأكّدها للصنف الحالي.':'اكتب ملاحظة صالحة لا تتجاوز 300 حرف.'}</Body>
@@ -326,7 +333,8 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
   {review.mixed?<Body role="alert" color="danger">اختر عروضًا بعملة واحدة في الطلب.</Body>:null}
   {review.tooMany?<Body role="alert" color="danger">لا يمكن أن يتجاوز الطلب 50 صنفًا.</Body>:null}
   {review.overflow?<Body role="alert" color="danger">خفّض الكمية لتقليل الإجمالي.</Body>:null}
-  <Stack borderTopWidth={1} borderColor="border" gap="md" padding="md">
+  </Stack>
+  <Stack background="surface" radius="card" borderWidth={1} borderColor="border" gap="md" padding="md">
    {review.valid&&review.total!==null?<ReviewedTotal total={payableTotal??review.total} currency={review.currency}/>:<Body role="alert" color="warning">راجع كميات السلة والعروض قبل التأكيد.</Body>}
    {review.valid&&review.total!==null&&review.currency&&payableTotal!==null?<Stack gap="xs" testID="checkout-price-summary">
     <Row justifyContent="space-between"><Body color="muted">الأصناف قبل الخصم</Body><Body>{formatMoney(review.total,review.currency)}</Body></Row>
@@ -382,8 +390,9 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
         <Button compact variant="secondary" onPress={thresholdReview.retry}>إعادة التحقق من شروط التوصيل</Button></>:null}
        {thresholdPolicy.minimumMinor!==null&&thresholdPolicy.currency?<Body color={belowDeliveryMinimum?'warning':'muted'}>
         الحد الأدنى للطلب مع التوصيل {formatMoney(thresholdPolicy.minimumMinor,thresholdPolicy.currency)}
-        {belowDeliveryMinimum?' · أضف أصنافًا أو اختر الاستلام':''}
        </Body>:null}
+       {belowDeliveryMinimum&&store.pickupEnabled?<Button compact variant="secondary" disabled={busy}
+        onPress={()=>setHandoverMethod('pickup')}>اختر الاستلام من المتجر</Button>:null}
        {thresholdPolicy.freeThresholdMinor!==null&&thresholdPolicy.currency?<Body color="muted">
         حد التوصيل المجاني {formatMoney(thresholdPolicy.freeThresholdMinor,thresholdPolicy.currency)} · {payableTotal!==null&&payableTotal>=thresholdPolicy.freeThresholdMinor?'بلغت الحد':'لم تبلغ الحد'}. يُفعّل الإعفاء عند اعتماد تمويل الأجرة.
        </Body>:null}
@@ -412,7 +421,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
         const selected=eligible&&selectedAddress?.id===item.id;
         return <Button key={item.id} compact selected={selected} variant={selected?'primary':'secondary'}
          disabled={busy||!eligible}
-         onPress={()=>{setSavedSelection({scope,address:item});setSelectedAreaId(item.serviceAreaId);setRecipientName(item.recipientName);setStreet({areaId:item.serviceAreaId,value:item.address});setSelectedPin(item.latitude!=null&&item.longitude!=null?
+         onPress={()=>{setEditingAddress(false);setSavedSelection({scope,address:item});setSelectedAreaId(item.serviceAreaId);setRecipientName(item.recipientName);setStreet({areaId:item.serviceAreaId,value:item.address});setSelectedPin(item.latitude!=null&&item.longitude!=null?
           {scope,areaId:item.serviceAreaId,address:item.address,latitude:String(item.latitude),longitude:String(item.longitude)}:undefined)}}>
          {eligible?`${item.label} (${item.serviceAreaName})${item.isDefault?' · افتراضي':''}`:`${item.label} — خارج نطاق المتجر`}
         </Button>;
@@ -423,7 +432,13 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
       <Body role="alert" color="warning">تغيّر العنوان المحفوظ أو لم يعد متاحًا. اختر عنوانًا محدثًا أو استخدم البيانات يدويًا.</Body>
       <Button compact variant="secondary" disabled={busy} onPress={()=>setSavedSelection(undefined)}>استخدام البيانات يدويًا</Button>
      </Stack>:null}
-     <Body color="muted">اختر منطقة التوصيل وأدخل بيانات المستلم. عند تغيير المنطقة، اكتب عنوان الشارع من جديد.</Body>
+     {selectedAddress&&!editingAddress?<Stack gap="xs">
+      <Body emphasis="strong">عنوان التوصيل</Body>
+      <Body>{selectedAddress.cityName} · {selectedAddress.serviceAreaName}</Body>
+      <Body color="muted">{selectedAddress.recipientName} · {selectedAddress.address}</Body>
+      <Button compact variant="ghost" onPress={()=>setEditingAddress(true)}>تعديل العنوان</Button>
+     </Stack>:<>
+     <Body color="muted">اختر منطقة التوصيل وأدخل بيانات المستلم.</Body>
      <Row gap="sm" flexWrap="wrap">
       {store.serviceAreas.map(area=>{
        const selected=effectiveAreaId===area.serviceAreaId;
@@ -438,6 +453,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
      </Row>
      <Field aria-label="اسم المستلم" placeholder="اسم المستلم" maxLength={100} value={recipientName} disabled={busy} onChangeText={value=>{setRecipientName(value);setSavedSelection(undefined)}}/>
      <Field aria-label="عنوان التوصيل" placeholder="عنوان التوصيل" maxLength={240} value={address} disabled={busy||effectiveAreaId===undefined} onChangeText={value=>{setSelectedPin(undefined);setSavedSelection(undefined);if(effectiveAreaId!==undefined)setStreet({areaId:effectiveAreaId,value})}}/>
+     {selectedAddress&&editingAddress?<Button compact variant="ghost" onPress={()=>setEditingAddress(false)}>العودة للعنوان المحفوظ</Button>:null}
      {effectiveAreaId!==undefined?<AddressLocation key={effectiveAreaId} disabled={busy}
       expectedCity={store.serviceAreas.find(area=>area.serviceAreaId===effectiveAreaId)?.cityName}
       onApply={value=>{setSelectedPin(undefined);setSavedSelection(undefined);setStreet({areaId:effectiveAreaId,value})}}/>:null}
@@ -456,6 +472,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
        onReview={required=>setLocationReview(required?{key:locationKey,confirmed:false}:null)}
        onEdit={()=>setShowDestinationPin(true)}/>:null}
      </Stack>:null}
+     </>}
     </Stack>:null}
    </Stack>:null}
    {effectiveMethod==='pickup'&&(branches.length>0||pickupSelection)?<Stack gap="sm" testID="checkout-pickup-branches">
@@ -468,6 +485,8 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
      {location.name} · {location.cityName} — {location.serviceAreaName} · {location.address}
     </Button>)}
    </Stack>:null}
+   <Stack gap="sm" testID="checkout-payment-section">
+   <Body emphasis="strong">طريقة الدفع</Body>
    {eligibilityScope&&(!currentAvailability?<Body color="muted">جارٍ التحقق من طريقة الدفع…</Body>:
     'failed' in currentAvailability?<Stack gap="xs">
      <Body role="alert" color="warning">تعذّر التحقق من طريقة الدفع. احتفظنا بسلتك وعنوانك.</Body>
@@ -490,7 +509,6 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
       </>:<Body color="muted">أدخل مبلغًا أكبر من صفر وأقل من إجمالي الطلب.</Body>}
      </>}
     </Stack>:cashRequired?<Stack gap="sm" testID="checkout-payment-choice">
-     <Body emphasis="strong">طريقة الدفع</Body>
      {selectionScope?<><Button compact selected={cashSelection===selectionScope} variant={cashSelection===selectionScope?'primary':'secondary'}
       disabled={busy||locked} onPress={()=>{
        if(cashSelection!==selectionScope){setQualification(undefined);setConfirmedCash(null)}
@@ -498,7 +516,9 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
       }}>الدفع نقدًا عند الاستلام</Button>
       <Body color="muted">سلّم المبلغ للكابتن عند استلام الطلب.</Body></>:
       <Body role="alert" color="warning">{platformDeliveryOk?'الدفع النقدي متاح مع كابتن بثواني فقط. اختره لإكمال الطلب.':'هذا المتجر يتطلب التوصيل بكابتن بثواني للطلبات المدفوعة.'}</Body>}
-    </Stack>:null)}
+    </Stack>:!requiresPickup&&currentAvailability&&'state' in currentAvailability&&currentAvailability.state==='wallet'?
+     <Body color="muted">المحفظة · الدفع بعد تأكيد الطلب</Body>:null)}
+   </Stack>
    {cashSelected?<Stack gap="sm" testID="checkout-cash-confirmation">
     {!currentQualification?<Body role="status" color="muted">جارٍ التحقق من متطلبات تأكيد الدفع النقدي…</Body>:
      'failed' in currentQualification?<>
