@@ -103271,6 +103271,10 @@
           "gift": {
             "$ref": "#/components/schemas/OrderGift"
           },
+          "deliveryReschedulePending": {
+            "type": "boolean",
+            "description": "A current delivery rescheduling proposal awaits the customer decision."
+          },
           "itemRemovalPending": {
             "type": "boolean",
             "description": "An authorized item removal proposal awaits the payer's decision at the current order revision."

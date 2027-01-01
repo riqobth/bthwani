@@ -45,6 +45,10 @@ func (a Commerce) readCustomerOrderRows(ctx context.Context, params commercequer
 			order.Gift = &gift
 			order.GiftReceiptAvailable = &row.GiftReceiptAvailable
 		}
+		if row.DeliveryReschedulePending {
+			pending := true
+			order.DeliveryReschedulePending = &pending
+		}
 		if row.ItemRemovalPending {
 			pending := true
 			order.ItemRemovalPending = &pending

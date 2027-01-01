@@ -104,6 +104,8 @@ export function parseOrder(value:unknown):Order{
  const payment=value.paymentStatus;
  const itemRemovalPending=value.itemRemovalPending;
  if(itemRemovalPending!==undefined&&(itemRemovalPending!==true||!['accepted','ready'].includes(String(value.status))))throw new ServiceError(503);
+ const deliveryReschedulePending=value.deliveryReschedulePending;
+ if(deliveryReschedulePending!==undefined&&(deliveryReschedulePending!==true||value.handoverMethod!=='delivery'||!['pending','accepted','ready'].includes(String(value.status))))throw new ServiceError(503);
  const acceptanceReady=value.acceptanceReady;
  if(acceptanceReady!==undefined&&(typeof acceptanceReady!=='boolean'||value.status!=='pending'))throw new ServiceError(503);
  const paymentSplit=value.paymentSplit===undefined?undefined:parseOrderTenderSplit(value.paymentSplit,value.totalMinor,value.currency);
@@ -131,7 +133,7 @@ export function parseOrder(value:unknown):Order{
  const review=value.afterDeliveryReview===undefined?undefined:parseAfterDeliveryReview(value.afterDeliveryReview);
  if(review&&(value.status!=='completed'||review.orderId!==value.id))throw new ServiceError(503);
  const appliedCoupon=value.appliedCoupon===undefined?undefined:parseAppliedOrderCoupon(value.appliedCoupon);
- if(Object.keys(value).length!==7+Number(gift!==undefined)+Number(giftReceiptAvailable!==undefined)+Number(itemRemovalPending!==undefined)+Number(acceptanceReady!==undefined)+Number(storePolicies!==undefined)+Number(review!==undefined)+Number(value.returnedItems!==undefined)+Number(delivery!==undefined)+Number(payment!==undefined)+Number(handoverMethod!==undefined)+Number(hasDestination)+Number(deliverySource!==undefined)+Number(pickupLocation!==undefined)+Number(centralPickup!==undefined)+Number(appliedCoupon!==undefined)+Number(assignedVehicle!==undefined)+Number(paymentSplit!==undefined)||
+ if(Object.keys(value).length!==7+Number(deliveryReschedulePending!==undefined)+Number(gift!==undefined)+Number(giftReceiptAvailable!==undefined)+Number(itemRemovalPending!==undefined)+Number(acceptanceReady!==undefined)+Number(storePolicies!==undefined)+Number(review!==undefined)+Number(value.returnedItems!==undefined)+Number(delivery!==undefined)+Number(payment!==undefined)+Number(handoverMethod!==undefined)+Number(hasDestination)+Number(deliverySource!==undefined)+Number(pickupLocation!==undefined)+Number(centralPickup!==undefined)+Number(appliedCoupon!==undefined)+Number(assignedVehicle!==undefined)+Number(paymentSplit!==undefined)||
   !storeId(value.id)||!storeId(value.storeId)||!nonnegativeMinor(value.totalMinor)||
   typeof value.status!=='string'||!orderStatuses.has(value.status)||
   typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
@@ -159,6 +161,7 @@ export function parseOrder(value:unknown):Order{
   storeId:value.storeId,
   ...(gift===undefined?{}:{gift,giftReceiptAvailable:giftReceiptAvailable as boolean}),
   ...(itemRemovalPending===undefined?{}:{itemRemovalPending:true}),
+  ...(deliveryReschedulePending===undefined?{}:{deliveryReschedulePending:true}),
   ...(acceptanceReady===undefined?{}:{acceptanceReady:acceptanceReady as boolean}),
   ...(storePolicies===undefined?{}:{storePolicies}),
   ...(assignedVehicle===undefined?{}:{assignedVehicle}),

@@ -13253,6 +13253,8 @@ export interface components {
             /** @description Whether the purchaser may share a price-free gift receipt for the current order. */
             giftReceiptAvailable?: boolean;
             gift?: components["schemas"]["OrderGift"];
+            /** @description A current delivery rescheduling proposal awaits the customer decision. */
+            deliveryReschedulePending?: boolean;
             /** @description An authorized item removal proposal awaits the payer's decision at the current order revision. */
             itemRemovalPending?: boolean;
             /** @description For pending Store orders, whether payment and reserved stock permit manual acceptance. */

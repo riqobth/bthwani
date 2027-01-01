@@ -47,9 +47,9 @@ export function CustomerOrderSummary({order,showPrices=false,compact=false}:{ord
  </>;
 }
 
-export function CustomerOrder({client,session,order,send,busy,actionPending,onAction,onChanged,onRefresh}:{
+export function CustomerOrder({client,session,order,send,busy,actionPending,onAction,onChanged,onRefresh,onRescheduleDecision}:{
  client:ProductClient;session:Session;
- order:Order;send:Send;busy:boolean;actionPending:boolean;onChanged?:(outcome:ItemRemovalOutcome)=>void;onRefresh?:()=>void;onAction:(order:Order,kind:OrderActionKind,preview?:OrderCancellationPreview)=>void
+ order:Order;send:Send;busy:boolean;actionPending:boolean;onChanged?:(outcome:ItemRemovalOutcome)=>void;onRefresh?:()=>void;onRescheduleDecision?:(orderId:number,accepted:boolean)=>void;onAction:(order:Order,kind:OrderActionKind,preview?:OrderCancellationPreview)=>void
 }){
  const [details,setDetails]=useState(false);
  const [confirm,setConfirm]=useState<'pay'|'cancel'|'pickup'>();
@@ -75,7 +75,7 @@ export function CustomerOrder({client,session,order,send,busy,actionPending,onAc
   {stage==='offered'||stage==='expired'?<Button disabled={busy} onPress={()=>send(id,{action:'withdraw',revision})}>سحب طلب التوصيل</Button>:null}
   <OrderSafetyGate client={client} session={session} id={id} revision={revision} enabled={['pending','accepted','ready'].includes(order.status)}>
   {!confirm?<CustomerItemRemoval key={client.context(session)+':'+order.id} client={client} session={session} order={order} busy={busy||actionPending} onChanged={onChanged} onRefresh={onRefresh}/>:null}
-  {!confirm?<CustomerDeliveryReschedule key={'reschedule:'+client.context(session)+':'+order.id} client={client} session={session} order={order} busy={busy||actionPending} onChanged={onRefresh} onRefresh={onRefresh}/>:null}
+  {!confirm?<CustomerDeliveryReschedule key={'reschedule:'+client.context(session)+':'+order.id} client={client} session={session} order={order} busy={busy||actionPending} onChanged={onRefresh} onRefresh={onRefresh} onDecision={onRescheduleDecision}/>:null}
   {!confirm&&order.paymentStatus==='unpaid'&&(!order.paymentSplit||order.paymentSplit.state==='unpaid')&&order.totalMinor>0&&['pending','accepted','ready'].includes(order.status)?
    <Button disabled={busy||actionPending} onPress={()=>setConfirm('pay')}>الدفع بالمحفظة</Button>:null}
   {confirm==='pay'&&!actionPending?<Stack gap="sm">

@@ -103,7 +103,7 @@ async function audit(page){
   const customer=await login(b,'customer');
   await customer.page.goto(`${customer.origin}/?orders=1`);
   const card=customer.page.getByTestId(`customer-history-order-${order}`);
-  await card.getByRole('button',{name:'مراجعة إعادة جدولة التوصيل'}).click();
+  await card.getByRole('button',{name:'مراجعة موعد التوصيل المقترح'}).click();
   await customer.page.getByRole('button',{name:'رفض الموعد البديل'}).waitFor({timeout:60000});
   await audit(customer.page);
   if(process.env.CAPTAIN_COORDINATION){

@@ -12,6 +12,7 @@ import {ReorderButton} from './ReorderReview';
 import type {CartDraftBook} from '../cart/useCartDraftBook';
 import { CustomerOrderSummary } from './CustomerOrder';
 import {CustomerItemRemoval} from './CustomerItemRemoval';
+import {CustomerDeliveryReschedule} from './CustomerDeliveryReschedule';
 import {ItemRemovalNotice,type ItemRemovalOutcome} from './ItemRemovalNotice';
 import {CustomerCaptainTip} from '../finance/CustomerCaptainTip';
 import {OrderConversation} from '@bthwani/ui/order-conversation';
@@ -58,6 +59,8 @@ function ReceiptDownload({order}:{order:Order}){
 
 export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,fromNotifications=false,book}:{rawID:unknown;onLogout:()=>void;fromBasket?:boolean;fromNotifications?:boolean;book:CartDraftBook}){
  const [change,setChange]=useState(0);
+ const [rescheduleDecision,setRescheduleDecision]=useState<boolean>();
+ const recordRescheduleDecision=useCallback((_id:number,accepted:boolean)=>setRescheduleDecision(accepted),[]);
  const refreshOrder=useCallback(()=>setChange(n=>n+1),[]);
  const [itemRemovalNotice,setItemRemovalNotice]=useState<ItemRemovalOutcome>();
  const refreshItemRemoval=useCallback((outcome:ItemRemovalOutcome)=>{
@@ -88,12 +91,16 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,fromNotifi
    {entry==='unavailable'?<Banner tone="warning" role="status">تعذّر تحميل الإيصال. حاول التحديث.</Banner>:
     !entry||entry==='missing'?<Banner tone="info" role="status">هذا الطلب غير متاح لهذا الحساب.</Banner>:
     <>
+     {rescheduleDecision!==undefined?<Banner tone="info" role="status">{rescheduleDecision?'تم قبول الموعد البديل وتحديث الطلب.':'تم رفض الموعد البديل.'}</Banner>:null}
      {itemRemovalNotice?<ItemRemovalNotice outcome={itemRemovalNotice}/>:null}
      <CustomerOrderSummary order={entry} showPrices/>
      <OrderSafetyGate client={reader.client} session={reader.session} id={entry.id} revision={entry.revision}
       enabled={['pending','accepted','ready'].includes(entry.status)}>
       <CustomerItemRemoval key={reader.scope+':'+entry.id} client={reader.client} session={reader.session} order={entry} busy={busy} onChanged={refreshItemRemoval} onRefresh={refreshOrder}/>
      </OrderSafetyGate>
+     {['pending','accepted','ready'].includes(entry.status)?<CustomerDeliveryReschedule
+      key={reader.scope+':reschedule:'+entry.id} client={reader.client} session={reader.session}
+      order={entry} busy={busy} onChanged={refreshOrder} onRefresh={refreshOrder} onDecision={recordRescheduleDecision}/>:null}
      <OrderPreparationEstimate client={reader.client} session={reader.session} orderId={entry.id}/>
      {reader.scope&&entry.status==='completed'&&entry.deliveryStatus==='delivered'?
       <CustomerCaptainTip key={reader.scope+':delivery:'+entry.id} client={reader.client} session={reader.session} scope={reader.scope} kind="delivery" id={entry.id}/>:null}

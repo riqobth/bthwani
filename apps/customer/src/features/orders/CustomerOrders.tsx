@@ -47,6 +47,8 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
  const refreshItemRemoval=useCallback((outcome:ItemRemovalOutcome)=>{
   setItemRemovalNotice(outcome);setRetry(n=>n+1);
  },[]);
+ const [rescheduleDecision,setRescheduleDecision]=useState<{id:number;accepted:boolean}>();
+ const recordRescheduleDecision=useCallback((id:number,accepted:boolean)=>setRescheduleDecision({id,accepted}),[]);
  const [read,setRead]=useState<PageRead>();
  const before=cursors.at(-1);
  const key=`${filter}:${handover??'all'}:${before??'newest'}:${search}:${retry}:${actions.version}`;
@@ -118,8 +120,12 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
   {page?.items.length===0?<EmptyState icon={<Feather name="clipboard" size={24} color={theme.accent}/>} role="status"
    title={search?'لا توجد طلبات مطابقة للبحث.':before===undefined?(filters.find(([id])=>id===filter)?.[2]??'لا توجد طلبات بعد.'):'لا توجد طلبات أقدم في هذه الصفحة.'}/>:null}
   {page?.items.map(order=><Stack key={order.id} gap="xs" testID={`customer-history-order-${order.id}`}>
+  {rescheduleDecision?.id===order.id?<Banner tone="info" role="status">
+   <Body>{rescheduleDecision.accepted?'تم قبول الموعد البديل وتحديث الطلب.':'تم رفض الموعد البديل.'}</Body>
+   <Button variant="ghost" onPress={()=>setRescheduleDecision(undefined)}>إغلاق الإشعار</Button>
+  </Banner>:null}
    <CustomerOrder key={`${order.revision}:${order.paymentStatus}`} client={client} session={session} order={order} send={send} busy={busy||actions.busy}
-    actionPending={!actions.ready||actions.commands.some(a=>a.orderId===order.id)} onAction={actions.start} onChanged={refreshItemRemoval} onRefresh={refreshOrder}/>
+    actionPending={!actions.ready||actions.commands.some(a=>a.orderId===order.id)} onAction={actions.start} onChanged={refreshItemRemoval} onRefresh={refreshOrder} onRescheduleDecision={recordRescheduleDecision}/>
    {scope&&order.status==='completed'&&order.deliveryStatus==='delivered'?
     <CustomerCaptainTip key={`${scope}:delivery:${order.id}`} client={client} session={session} scope={scope} kind="delivery" id={order.id}/>:null}
    {order.status==='ready'&&['authorized','picked_up'].includes(order.deliveryStatus??'')?
