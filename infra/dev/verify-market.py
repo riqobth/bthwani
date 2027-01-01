@@ -62,6 +62,11 @@ def main():
             sql(delivery)
             sql(staff_policy)
             sql(market)
+            if sql("""SELECT NOT EXISTS(SELECT FROM merchants.store_drafts
+              WHERE request_id='00000000-0000-4000-8000-00000000d031');""") != "t":
+                raise AssertionError("Contact-only test Store leaked into the daily market")
+            contact_fixture = (ROOT / "infra/dev/testdata/contact-only-store.sql").read_text()
+            sql(contact_fixture)
             if sql("""SELECT bool_and(shopping.has_grant(
               (SELECT provider_subject FROM identity.identity_links WHERE person_id=5), capability))
               AND shopping.site_operator((SELECT provider_subject FROM identity.identity_links WHERE person_id=5))

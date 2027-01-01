@@ -247,11 +247,10 @@ review the current identity and change permission, and the Customer can enter
 an optional note during checkout. Market replay preserves later permission
 changes. Use a scoped reset to restore the initial example.
 
-The synthetic market includes «ورشة التواصل التجريبية», a published
-contact-only profile with explicitly published fictional business numbers.
-Its marketplace consent and contact settings can be changed in Store settings.
-Market replay preserves those changes. New orders are blocked while contact-only
-mode is enabled, and existing order history remains available.
+The daily synthetic market excludes contact-only test Stores. The isolated
+[contact fixture](../infra/dev/testdata/contact-only-store.sql) exercises
+published fictional business numbers and contact-only behavior during market
+verification. Contact-only publication remains available to eligible Merchants.
 
 The synthetic bakery starts with a 25-minute preparation estimate. New orders
 capture the configured version, and market replay preserves subsequent edits.
