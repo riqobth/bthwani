@@ -348,6 +348,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
      {store.pickupEnabled?<Button compact flex={1} aria-label="الاستلام من المتجر" selected={effectiveMethod==='pickup'} variant={effectiveMethod==='pickup'?'primary':'secondary'}
       disabled={busy} onPress={()=>setHandoverMethod('pickup')}>استلام شخصي</Button>:null}
     </Row>
+    {effectiveMethod==='delivery'?<Body size="caption" color="muted">يُسند الطلب إلى كابتن من الجهة المختارة بعد التأكيد، وتظهر بياناته عند الإسناد.</Body>:null}
     {effectiveMethod==='delivery'?<Stack gap="sm">
      {!thresholdResult?<Body color="muted">جارٍ التحقق من شروط التوصيل…</Body>:
       'failed' in thresholdResult?<Stack gap="xs">
