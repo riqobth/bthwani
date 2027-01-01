@@ -126,6 +126,18 @@ func (a Finance) PayCustomerOrder(w http.ResponseWriter, r *http.Request, id int
 	case entryID < 0:
 		httpapi.WriteError(w, 409)
 	default:
+		// A returned journal ID alone cannot establish a valid hold on replay.
+		// Read the Finance-owned posting evidence before reporting success.
+		if input.Terms != nil {
+			raw, readErr := a.queries.ReadOrderPaymentAttempt(r.Context(), financequeries.ReadOrderPaymentAttemptParams{
+				Subject: linked, TargetOrder: id, RequestKey: pgtype.UUID{Bytes: input.RequestId, Valid: true},
+			})
+			attempt, valid := decodeOrderPaymentAttempt(raw, id, input.RequestId)
+			if readErr != nil || !matchesOrderHoldAttempt(attempt, valid, entryID, *input.Terms) {
+				httpapi.WriteError(w, 503)
+				return
+			}
+		}
 		a.respondLedgerEntry(w, r, entryID)
 	}
 }
@@ -138,6 +150,12 @@ type orderPaymentAttempt struct {
 	HoldEntryID       *int64             `json:"holdEntryId"`
 	ReleaseEntryID    *int64             `json:"releaseEntryId"`
 	SettlementEntryID *int64             `json:"settlementEntryId"`
+}
+
+func matchesOrderHoldAttempt(attempt orderPaymentAttempt, valid bool, entryID int64, terms orderPaymentTerms) bool {
+	return valid && attempt.Terms != nil && *attempt.Terms == terms &&
+		attempt.HoldEntryID != nil && *attempt.HoldEntryID == entryID &&
+		(attempt.State == "held" || attempt.State == "released" || attempt.State == "settled")
 }
 
 func validOrderPaymentAttempt(p orderPaymentAttempt, id int64, request uuid.UUID) bool {

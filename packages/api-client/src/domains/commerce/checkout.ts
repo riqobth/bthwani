@@ -10,6 +10,7 @@ reviewedOrder,
 } from "./commerce-validation";
 import { isNonNilUuid,record,storeId,validCurrencyCode } from "../../validation/primitives";
 import { parseCheckoutPaymentReadiness } from "../finance/payment-readiness-validation";
+import {matchesOrderHold} from './order-hold-receipt';
 
 type OrderPaymentAttempt = components["schemas"]["OrderPaymentAttempt"];
 function validOrderPaymentRevision(value: unknown): value is string {
@@ -313,14 +314,7 @@ export function checkoutOperations(context: ClientContext) {
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         const entry = r.data;
-        if (
-          !entry ||
-          !storeId(entry.entryId) ||
-          entry.referenceType !== "order_hold" ||
-          entry.referenceId !== order.id ||
-          entry.amountMinor !== order.totalMinor ||
-          entry.currency !== order.currency
-        )
+        if (!matchesOrderHold(order,entry))
           throw new ServiceError(503);
       }),
     cancel: (s: Session, order: Order) =>

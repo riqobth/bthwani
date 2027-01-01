@@ -1,0 +1,44 @@
+// Creates and pays one disposable order in the local synthetic market.
+const assert=require('node:assert/strict');
+const {chromium,login}=require('./browser-synthetic-session.cjs');
+(async()=>{
+ const browser=await chromium.launch({channel:'chrome',args:['--no-sandbox','--no-proxy-server']});
+ try{
+  const {origin,context,page}=await login(browser,'customer');
+  await page.goto(origin+'/store/1');
+  await page.getByRole('button',{name:/^إضافة خبز بر · رغيف$/}).click({timeout:60000});
+  const invoice=page.getByRole('button',{name:/عرض الفاتورة/});
+  const summary=page.getByTestId('checkout-price-summary');
+  await summary.or(invoice).first().waitFor();
+  if(!await summary.isVisible())await invoice.click();
+  await page.getByTestId('checkout-handover-choice').getByRole('button',{name:'الاستلام من المتجر',exact:true}).click();
+  const submitted=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/orders');
+  await page.getByRole('button',{name:/^تأكيد الطلب(?: وفق الشروط المعروضة)?$/}).click();
+  const response=await submitted;
+  assert.ok(response.ok(),'Checkout '+response.status());
+  const order=await response.json();
+  await page.goto(origin+'/?orders=1');
+  const card=page.getByTestId('customer-history-order-'+order.id);
+  await card.getByRole('button',{name:'الدفع بالمحفظة'}).click();
+  const confirm=card.getByRole('button',{name:/تأكيد حجز/});
+  await confirm.waitFor();
+  assert.ok(await confirm.isEnabled(),'Fund the local synthetic customer wallet before this test');
+  const payment=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/orders/'+order.id+'/pay');
+  await confirm.click();
+  const paid=await payment;
+  assert.equal(paid.status(),200);
+  const request=paid.request(),headers=await request.allHeaders();
+  for(const key of ['cookie','host','content-length','connection'])delete headers[key];
+  const replay=await context.request.post(origin+'/orders/'+order.id+'/pay',{headers,data:request.postDataJSON()});
+  assert.equal(replay.status(),200);
+  assert.equal((await replay.json()).entryId,(await paid.json()).entryId);
+  const original=request.postDataJSON();
+  const conflict=await context.request.post(origin+'/orders/'+order.id+'/pay',{headers,
+   data:{...original,terms:{...original.terms,totalMinor:original.terms.totalMinor+1}}});
+  assert.equal(conflict.status(),409,'Reusing the request with different terms must fail');
+  const read=await context.request.get(origin+'/orders/'+order.id+'/payment-attempts/'+request.postDataJSON().requestId);
+  assert.equal(read.status(),200);
+  assert.equal((await read.json()).state,'held');
+  console.log('PASS synthetic payment, exact replay, conflicting terms and durable held readback');
+ }finally{await browser.close()}
+})().catch(error=>{console.error(error.message);process.exitCode=1});
