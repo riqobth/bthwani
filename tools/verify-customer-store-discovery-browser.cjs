@@ -58,6 +58,12 @@ if(!axe||!state)throw Error('Provide BTHWANI_AXE_PATH and BTHWANI_SYNTHETIC_STAT
   const cardText=await page.getByTestId('discovery-store-1').innerText();
   assert.match(cardText,/تقييم/,'Rated Store cards should show the real review count');
   assert.match(cardText,/(113|١١٣)/,'Store rating count should match its synthetic public projection');
+  const compactCardHeight=await page.getByTestId('discovery-store-1').evaluate(element=>element.getBoundingClientRect().height);
+  assert.ok(compactCardHeight<=112,`Store card should stay compact, got ${compactCardHeight}px`);
+  await page.getByRole('button',{name:'إظهار المسافة'}).click();
+  await page.getByRole('heading',{name:'موقع ترتيب المتاجر'}).waitFor();
+  await page.getByText('نحسب المسافة التقريبية بخط مستقيم من الموقع الذي تختاره.').waitFor();
+  await page.getByRole('button',{name:'إغلاق'}).click();
   assert.equal(await page.locator('html').getAttribute('dir'),'rtl');
   assert.equal(await page.getByText('استكشف الأقسام والمنتجات').count(),0);
   assert.ok(mediaResponses.includes(200),`Expected published Store media to load, got ${mediaResponses.join(',')}`);

@@ -338,6 +338,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
     <Button compact variant="secondary" onPress={onFavoriteRefresh}>إعادة تحميل قائمة المفضلة</Button>
    </Row>:<Body role="status" color="muted">جارٍ تحميل المتاجر المفضلة…</Body>:
     <Body role="status" color="muted">{result.count} متجر</Body>}
+   {!nearby&&!favoriteUnavailable?<Button compact variant="ghost" onPress={()=>setNearbyOpen(true)}>إظهار المسافة</Button>:null}
    {storeMedia.failed?<Row gap="sm" alignItems="center"><Body color="warning">تعذر تحميل صور المتاجر.</Body>
     <Button compact variant="secondary" onPress={storeMedia.retry}>إعادة تحميل الصور</Button></Row>:null}
    {favorites.failed?<Row alignItems="center" gap="sm" flexWrap="wrap">
@@ -368,7 +369,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
      <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{parcels:'1'}})}>فتح وصل لي</Button>
     </Stack>:null}
    </Stack>:null}
-   <View style={{flexDirection:wide?'row':'column',flexWrap:'wrap',gap:12}}>
+   <View style={{flexDirection:wide?'row':'column',flexWrap:'wrap',columnGap:12}}>
     {result.items.map(store=>{
      const cartItemsCount=Object.keys(carts[store.id]??{}).length;
      const saved=favorites.saved?.has(store.id);
@@ -380,22 +381,22 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
      const isOpen=acceptsOrders(store);
      const distanceText=nearby&&store.discoveryLocation?distanceLabel(straightLineKm(nearby.point,store.discoveryLocation)):undefined;
      return <View key={store.id} testID={`discovery-store-${store.id}`}
-      style={{width:wide?(width>=1200?'32%':'49%'):'100%',borderRadius:radii.card,backgroundColor:t.surface,
-       borderWidth:1,borderColor:t.border,padding:10,...elevation.card}}>
-      <View style={{flexDirection:'row',alignItems:'stretch',gap:10}}>
-       <View style={{flex:1,minWidth:0,gap:6}}>
+      style={{width:wide?(width>=1200?'32%':'49%'):'100%',backgroundColor:t.surface,
+       borderBottomWidth:1,borderColor:t.border,paddingHorizontal:8,paddingVertical:7}}>
+      <View style={{flexDirection:'row',alignItems:'center',gap:6,minHeight:48}}>
+       <View style={{flex:1,minWidth:0,gap:2}}>
         <Pressable accessibilityRole="button" disabled={busy} onPress={()=>onOpenCard(store.id)}
          style={{flexDirection:'row',alignItems:'center',gap:8}}>
-         <StoreAvatar name={store.name} imageAlt={primaryAlt} imageUri={primaryImage} size={64}/>
+         <StoreAvatar name={store.name} imageAlt={primaryAlt} imageUri={primaryImage} size={40}/>
          <View style={{flex:1,minWidth:0,gap:2}}>
-          <Text numberOfLines={2} style={[typeStyle('body'),{color:t.text,fontWeight:'700'}]}>{store.name}</Text>
-          <Text numberOfLines={1} style={[typeStyle('caption'),{color:t.muted}]}>{`${store.activity} · ${store.city}`}</Text>
-          {store.rating&&store.rating.count>0?<Text style={[typeStyle('caption'),{color:t.accent,fontWeight:'700'}]}>
+          <Text numberOfLines={1} style={[typeStyle('body'),{color:t.text,fontWeight:'700',fontSize:15}]}>{store.name}</Text>
+          <Text numberOfLines={1} style={[typeStyle('caption'),{color:t.muted,fontSize:12}]}>{`${store.activity} · ${store.city}`}</Text>
+          {store.rating&&store.rating.count>0?<Text numberOfLines={1} style={[typeStyle('caption'),{color:t.accent,fontWeight:'700',fontSize:11}]}>
            {`★ ${(store.rating.total/store.rating.count).toFixed(1)} · ${new Intl.NumberFormat('ar').format(store.rating.count)} تقييم`}{distanceText?` · ${distanceText}`:''}
           </Text>:distanceText?<Text style={[typeStyle('caption'),{color:t.muted}]}>{distanceText}</Text>:null}
          </View>
         </Pressable>
-        <Row gap="xs" alignItems="center" flexWrap="wrap">
+        <Row gap="xs" alignItems="center" flexWrap="nowrap">
          {store.pickupEnabled?<Badge tone="neutral">استلام</Badge>:null}
          {supportsDelivery(store)?<Badge tone="neutral">توصيل</Badge>:null}
          {cartItemsCount>0?<Badge tone="accent">{`في السلة (${cartItemsCount})`}</Badge>:null}
@@ -412,8 +413,8 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
         {saved!==undefined?<Pressable accessibilityRole="button" accessibilityState={{selected:saved,disabled:busy||favorites.isPending(store.id)}}
          accessibilityLabel={saved?`إزالة ${store.name} من المفضلة`:`حفظ ${store.name} في المفضلة`}
          disabled={busy||favorites.isPending(store.id)} onPress={()=>void favorites.toggle(store.id)}
-         style={{width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center'}}>
-         <Feather name="heart" size={20} color={saved?t.accent:t.muted}/>
+         style={{width:32,height:32,borderRadius:16,alignItems:'center',justifyContent:'center'}}>
+         <Feather name="heart" size={18} color={saved?t.accent:t.muted}/>
         </Pressable>:null}
        </View>
       </View>
