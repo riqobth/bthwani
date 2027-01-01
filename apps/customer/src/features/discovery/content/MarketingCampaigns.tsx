@@ -170,8 +170,12 @@ export function MarketingCampaigns({api,rows,discovery,onOpen}:{api:Client;rows:
  const covers=new Map(publicMedia.rows.map(row=>[row.storeId,row.cover]));
  const logos=new Map(publicMedia.rows.map(row=>[row.storeId,row.logo]));
  if(!rows.length)return null;
- if(discovery)return <Stack gap="sm" testID="customer-promo-campaigns-strip">
+ if(discovery)return <Stack gap="xs" testID="customer-promo-campaigns-strip">
   {!campaign?<GentlePromoPopup campaigns={rows} onOpen={onOpen}/>:null}
+  <Row alignItems="center" justifyContent="space-between" gap="sm">
+   <Body emphasis="strong" size="caption">العروض والخصومات</Body>
+   <Button compact variant="ghost" onPress={()=>router.push({pathname:'/',params:{campaigns:'1'}})}>جميع العروض المروّجة</Button>
+  </Row>
   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:12,alignItems:'stretch',paddingHorizontal:2,paddingVertical:2}}>
    {rows.map(c=>{
     const cover=covers.get(c.storeId),logo=logos.get(c.storeId);
@@ -186,7 +190,6 @@ export function MarketingCampaigns({api,rows,discovery,onOpen}:{api:Client;rows:
    <CampaignCard key={campaign.id} api={api} c={campaign} discovery onOpen={onOpen} initialExpanded/>
    <Button compact variant="ghost" onPress={()=>setSelected(null)}>إغلاق تفاصيل الحملة</Button>
   </Stack>:null}
-  <Button compact variant="ghost" onPress={()=>router.push({pathname:'/',params:{campaigns:'1'}})}>جميع العروض المروّجة</Button>
  </Stack>;
  return <Stack gap="sm">
   <SectionTitle>العروض المروّجة</SectionTitle>

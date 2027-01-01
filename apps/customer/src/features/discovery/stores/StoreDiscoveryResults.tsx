@@ -49,14 +49,14 @@ function CategoryTile({category,onPress,imageUri,tile=false}:{category:{id:numbe
  const digest=categoryIconDigest(icon);
  const uri=digest?imageUri(digest):null;
  const [failedUri,setFailedUri]=useState<string|null>(null);
- const boxSize=tile?64:58;
+ const boxSize=tile?64:56;
  const glyph=uri&&failedUri!==uri?<Image source={{uri}} contentFit="contain" cachePolicy="none"
-   onError={()=>setFailedUri(uri)} style={{width:tile?34:28,height:tile?34:28}}/>:
+   onError={()=>setFailedUri(uri)} style={{width:tile?34:26,height:tile?34:26}}/>:
   isBuiltinProductCategoryIcon(icon)?
-   <Feather name={icon==='shirt'?'shopping-bag':icon} size={tile?28:24} color={t.accent}/>:
+   <Feather name={icon==='shirt'?'shopping-bag':icon} size={tile?28:22} color={t.accent}/>:
   isBuiltinDiscoveryCategoryIcon(icon)&&!digest?
-   <MaterialCommunityIcons name={discoveryCategoryGlyphs[icon as keyof typeof discoveryCategoryGlyphs]} size={tile?30:26} color={t.accent}/>:
-   <Feather name="grid" size={tile?28:24} color={t.accent}/>;
+   <MaterialCommunityIcons name={discoveryCategoryGlyphs[icon as keyof typeof discoveryCategoryGlyphs]} size={tile?30:24} color={t.accent}/>:
+   <Feather name="grid" size={tile?28:22} color={t.accent}/>;
  if(tile)return <Pressable accessibilityRole="button" accessibilityLabel={category.nameAr} onPress={onPress}
   style={({pressed})=>({backgroundColor:pressed?t.tint:t.control,borderColor:t.border,borderWidth:1,
    borderRadius:14,padding:10,flexBasis:'30%',flexGrow:1,maxWidth:'33.333%',minHeight:98,justifyContent:'center',
@@ -65,13 +65,13 @@ function CategoryTile({category,onPress,imageUri,tile=false}:{category:{id:numbe
   <Text numberOfLines={2} ellipsizeMode="tail" style={[typeStyle('caption'),{textAlign:'center',color:t.text,fontWeight:'600'}]}>{category.nameAr}</Text>
  </Pressable>;
  return <Pressable accessibilityRole="button" accessibilityLabel={category.nameAr} onPress={onPress}
-  style={{width:86,alignItems:'center',gap:6}}>
+  style={{width:82,alignItems:'center',gap:5}}>
   {({pressed})=><>
    <View style={{width:boxSize,height:boxSize,borderRadius:16,backgroundColor:pressed?t.tint:t.surface,
     borderColor:t.border,borderWidth:1,alignItems:'center',justifyContent:'center'}}>
     {glyph}
    </View>
-   <Text numberOfLines={2} ellipsizeMode="tail" style={[typeStyle('caption'),{textAlign:'center',color:t.text,fontWeight:'600',lineHeight:16,width:'100%'}]}>{category.nameAr}</Text>
+   <Text numberOfLines={2} ellipsizeMode="tail" style={[typeStyle('caption'),{textAlign:'center',color:t.text,fontWeight:'600',lineHeight:15,width:'100%'}]}>{category.nameAr}</Text>
   </>}
  </Pressable>;
 }
@@ -244,11 +244,11 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
     <Button variant="secondary" onPress={()=>setDiscoveryCategoryAttempt(n=>n+1)}>إعادة تحميل التصنيفات</Button>:
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:10,paddingVertical:4,alignItems:'flex-start'}}>
      <Pressable accessibilityRole="button" accessibilityLabel="كل التصنيفات" onPress={()=>setCategoriesOpen(true)}
-      style={{width:86,alignItems:'center',gap:6}}>
-      <View style={{width:58,height:58,borderRadius:16,backgroundColor:t.tint,alignItems:'center',justifyContent:'center'}}>
-       <Feather name="grid" size={24} color={t.accent}/>
+      style={{width:82,alignItems:'center',gap:5}}>
+      <View style={{width:56,height:56,borderRadius:16,backgroundColor:t.tint,alignItems:'center',justifyContent:'center'}}>
+       <Feather name="grid" size={22} color={t.accent}/>
       </View>
-      <Text numberOfLines={2} ellipsizeMode="tail" style={[typeStyle('caption'),{textAlign:'center',color:t.accent,fontWeight:'700',lineHeight:16,width:'100%'}]}>كل التصنيفات</Text>
+      <Text numberOfLines={2} ellipsizeMode="tail" style={[typeStyle('caption'),{textAlign:'center',color:t.accent,fontWeight:'700',lineHeight:15,width:'100%'}]}>كل التصنيفات</Text>
      </Pressable>
      {discoveryCategories.map(c=><CategoryTile key={c.id} category={c} imageUri={api.categoryIconImageUri} onPress={()=>openDiscoveryCategory(c)}/>)}
     </ScrollView>}
@@ -337,8 +337,10 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
     <Body role="alert" color="warning">تعذر تحميل المتاجر المفضلة.</Body>
     <Button compact variant="secondary" onPress={onFavoriteRefresh}>إعادة تحميل قائمة المفضلة</Button>
    </Row>:<Body role="status" color="muted">جارٍ تحميل المتاجر المفضلة…</Body>:
-    <Body role="status" color="muted">{result.count} متجر</Body>}
-   {!nearby&&!favoriteUnavailable?<Button compact variant="ghost" onPress={()=>setNearbyOpen(true)}>إظهار المسافة</Button>:null}
+    <Row alignItems="center" justifyContent="space-between" gap="sm">
+     <Body role="status" size="caption" color="muted">{result.count} متجر</Body>
+     {!nearby?<Button compact variant="ghost" onPress={()=>setNearbyOpen(true)}>إظهار المسافة</Button>:null}
+    </Row>}
    {storeMedia.failed?<Row gap="sm" alignItems="center"><Body color="warning">تعذر تحميل صور المتاجر.</Body>
     <Button compact variant="secondary" onPress={storeMedia.retry}>إعادة تحميل الصور</Button></Row>:null}
    {favorites.failed?<Row alignItems="center" gap="sm" flexWrap="wrap">
@@ -382,28 +384,31 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
      const distanceText=nearby&&store.discoveryLocation?distanceLabel(straightLineKm(nearby.point,store.discoveryLocation)):undefined;
      return <View key={store.id} testID={`discovery-store-${store.id}`}
       style={{width:wide?(width>=1200?'32%':'49%'):'100%',backgroundColor:t.surface,
-       borderBottomWidth:1,borderColor:t.border,paddingHorizontal:8,paddingVertical:7}}>
-      <View style={{flexDirection:'row',alignItems:'center',gap:6,minHeight:48}}>
-       <View style={{flex:1,minWidth:0,gap:2}}>
+       borderWidth:1,borderColor:t.border,borderRadius:radii.card,paddingHorizontal:10,paddingVertical:10,marginBottom:8}}>
+      <View style={{flexDirection:'row',alignItems:'stretch',gap:8,minHeight:64}}>
+       <View style={{flex:1,minWidth:0,gap:4}}>
         <Pressable accessibilityRole="button" disabled={busy} onPress={()=>onOpenCard(store.id)}
-         style={{flexDirection:'row',alignItems:'center',gap:8}}>
-         <StoreAvatar name={store.name} imageAlt={primaryAlt} imageUri={primaryImage} size={40}/>
-         <View style={{flex:1,minWidth:0,gap:2}}>
+         style={{flexDirection:'row',alignItems:'center',gap:10}}>
+         <View style={{alignItems:'center',gap:2}}>
+          <StoreAvatar name={store.name} imageAlt={primaryAlt} imageUri={primaryImage} size={60}/>
+          {distanceText?<Text numberOfLines={1} style={[typeStyle('caption'),{color:t.muted,fontSize:11,fontWeight:'600'}]}>{distanceText}</Text>:null}
+         </View>
+         <View style={{flex:1,minWidth:0,gap:3}}>
           <Text numberOfLines={1} style={[typeStyle('body'),{color:t.text,fontWeight:'700',fontSize:15}]}>{store.name}</Text>
           <Text numberOfLines={1} style={[typeStyle('caption'),{color:t.muted,fontSize:12}]}>{`${store.activity} · ${store.city}`}</Text>
           {store.rating&&store.rating.count>0?<Text numberOfLines={1} style={[typeStyle('caption'),{color:t.accent,fontWeight:'700',fontSize:11}]}>
-           {`★ ${(store.rating.total/store.rating.count).toFixed(1)} · ${new Intl.NumberFormat('ar').format(store.rating.count)} تقييم`}{distanceText?` · ${distanceText}`:''}
-          </Text>:distanceText?<Text style={[typeStyle('caption'),{color:t.muted}]}>{distanceText}</Text>:null}
+           {`★ ${(store.rating.total/store.rating.count).toFixed(1)} · ${new Intl.NumberFormat('ar').format(store.rating.count)} تقييم`}
+          </Text>:null}
+          <Row gap="xs" alignItems="center" flexWrap="nowrap">
+           {store.pickupEnabled?<Badge tone="neutral">استلام</Badge>:null}
+           {supportsDelivery(store)?<Badge tone="neutral">توصيل</Badge>:null}
+           {cartItemsCount>0?<Badge tone="accent">{`في السلة (${cartItemsCount})`}</Badge>:null}
+           {activeCampaign?<Badge tone="accent">{activeCampaign.title}</Badge>:null}
+          </Row>
          </View>
         </Pressable>
-        <Row gap="xs" alignItems="center" flexWrap="nowrap">
-         {store.pickupEnabled?<Badge tone="neutral">استلام</Badge>:null}
-         {supportsDelivery(store)?<Badge tone="neutral">توصيل</Badge>:null}
-         {cartItemsCount>0?<Badge tone="accent">{`في السلة (${cartItemsCount})`}</Badge>:null}
-         {activeCampaign?<Badge tone="accent">{activeCampaign.title}</Badge>:null}
-        </Row>
        </View>
-       <View style={{alignItems:'flex-end',justifyContent:'space-between',gap:4}}>
+       <View style={{alignItems:'flex-end',justifyContent:'space-between',gap:6}}>
         <View style={{flexDirection:'row',alignItems:'center',gap:4,backgroundColor:isOpen?t.tint:t.control,borderRadius:999,paddingHorizontal:9,paddingVertical:3}}>
          <View style={{width:6,height:6,borderRadius:3,backgroundColor:isOpen?t.accent:t.muted}}/>
          <Text style={[typeStyle('caption'),{color:isOpen?t.accent:t.muted,fontWeight:'700'}]}>
@@ -413,7 +418,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
         {saved!==undefined?<Pressable accessibilityRole="button" accessibilityState={{selected:saved,disabled:busy||favorites.isPending(store.id)}}
          accessibilityLabel={saved?`إزالة ${store.name} من المفضلة`:`حفظ ${store.name} في المفضلة`}
          disabled={busy||favorites.isPending(store.id)} onPress={()=>void favorites.toggle(store.id)}
-         style={{width:32,height:32,borderRadius:16,alignItems:'center',justifyContent:'center'}}>
+         style={{width:34,height:34,borderRadius:17,backgroundColor:t.control,alignItems:'center',justifyContent:'center'}}>
          <Feather name="heart" size={18} color={saved?t.accent:t.muted}/>
         </Pressable>:null}
        </View>
