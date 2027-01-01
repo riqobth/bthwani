@@ -6,6 +6,7 @@ import { parseCoordinatePairInput } from '@bthwani/api-client';
 import { LocationPinFields } from './LocationPinFields';
 import type { LocationPinPickerProps } from './location-pin-types';
 import { localSimulation, syntheticLocation } from '../../development/local-simulation';
+import { DevicePositionButton } from './DevicePositionButton';
 
 type Point = { latitude: number; longitude: number };
 
@@ -30,6 +31,7 @@ export function LocationPinPicker(props: LocationPinPickerProps) {
 function DeviceLocationPinPicker(props: LocationPinPickerProps) {
   const { label, disabled, latitude, longitude, locationKey, onSelect } = props;
   const previousLocation = useRef(locationKey);
+  const locationLabel = label.replace(/^تحديد /, '');
   const [manual, setManual] = useState(false);
   const [open, setOpen] = useState(false);
   const [point, setPoint] = useState<Point>();
@@ -42,7 +44,15 @@ function DeviceLocationPinPicker(props: LocationPinPickerProps) {
     }
   }, [locationKey]);
   if (!open) {
-    return <Stack gap="xs"><Button variant="secondary" disabled={disabled} onPress={() => {
+    return <Stack gap="xs">
+      <DevicePositionButton disabled={disabled} label={`استخدام ${locationLabel} الحالي`}
+        deniedMessage={`لم يُسمح باستخدام الموقع. اختر ${locationLabel} من الخريطة أو أدخله يدويًا.`}
+        onLocation={current => {
+          setPoint(current);
+          setCenter(current);
+          onSelect(current.latitude.toFixed(7), current.longitude.toFixed(7));
+        }} />
+      <Button variant="secondary" disabled={disabled} onPress={() => {
       const current = pointFromFields(latitude, longitude);
       setPoint(current);
       setCenter(current ?? { latitude: 15.3694, longitude: 44.191 });

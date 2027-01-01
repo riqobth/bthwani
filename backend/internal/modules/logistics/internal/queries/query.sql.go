@@ -324,7 +324,11 @@ SELECT logistics.operator_update_parcel_expiry(
     $4::bigint,
     $5::text,
     $6::text,
-    $7::timestamptz
+    $7::timestamptz,
+    $8::text,
+    $9::text,
+    $10::integer,
+    $11::boolean
 )::jsonb AS parcel
 `
 
@@ -336,6 +340,10 @@ type OperatorUpdateParcelParams struct {
 	QuoteCurrency    pgtype.Text
 	OperatorNote     string
 	QuoteExpiresAt   pgtype.Timestamptz
+	ItemType         pgtype.Text
+	SizeClass        pgtype.Text
+	WeightGrams      pgtype.Int4
+	Fragile          pgtype.Bool
 }
 
 func (q *Queries) OperatorUpdateParcel(ctx context.Context, arg OperatorUpdateParcelParams) ([]byte, error) {
@@ -347,6 +355,10 @@ func (q *Queries) OperatorUpdateParcel(ctx context.Context, arg OperatorUpdatePa
 		arg.QuoteCurrency,
 		arg.OperatorNote,
 		arg.QuoteExpiresAt,
+		arg.ItemType,
+		arg.SizeClass,
+		arg.WeightGrams,
+		arg.Fragile,
 	)
 	var parcel []byte
 	err := row.Scan(&parcel)

@@ -110429,6 +110429,29 @@
             "format": "date-time",
             "nullable": true,
             "description": "Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant."
+          },
+          "itemType": {
+            "$ref": "#/components/schemas/ParcelItemType",
+            "nullable": true,
+            "description": "Required when publishing a quote. Classified by order management."
+          },
+          "sizeClass": {
+            "$ref": "#/components/schemas/ParcelSizeClass",
+            "nullable": true,
+            "description": "Required when publishing a quote. Classified by order management."
+          },
+          "weightGrams": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 500000,
+            "nullable": true,
+            "description": "Required when publishing a quote."
+          },
+          "fragile": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Required when publishing a quote."
           }
         }
       },

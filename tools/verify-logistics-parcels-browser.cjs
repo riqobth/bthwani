@@ -35,14 +35,23 @@ async function login(browser, role) {
   const page = await context.newPage();
   const consoleErrors = [];
   const httpErrors = [];
+  let expectedPolicyRejection = false;
+  let expectedPolicyConsoleError = false;
   page.on('console', (msg) => {
-    if (msg.type() === 'error') consoleErrors.push(msg.text());
+    if (msg.type() === 'error') {
+      if (expectedPolicyConsoleError && msg.text().includes('400')) expectedPolicyConsoleError = false;
+      else consoleErrors.push(msg.text());
+    }
   });
   page.on('response', (response) => {
     const status = response.status();
-    if (status >= 400) httpErrors.push(`${status} ${response.request().method()} ${response.url()}`);
+    const expected = expectedPolicyRejection && status === 400 && response.request().method() === 'POST' &&
+      response.url().includes('/operator/logistics/parcels/');
+    if (expected) expectedPolicyRejection = false;
+    else if (status >= 400) httpErrors.push(`${status} ${response.request().method()} ${response.url()}`);
   });
-  return { context, origin, page, consoleErrors, httpErrors };
+  return { context, origin, page, consoleErrors, httpErrors,
+    allowNextPolicyRejection: () => { expectedPolicyRejection = true; expectedPolicyConsoleError = true; } };
 }
 
 async function audit(page, label) {
@@ -119,13 +128,12 @@ async function checkRole(browser, role, navigateAndWait) {
         await page.getByRole('button', { name: 'إدارة الحساب', exact: true }).waitFor({ timeout: 30000 });
         await page.getByText('وصل لي').first().waitFor({ timeout: 30000 });
         await page.getByTestId('customer-parcel-request-form').waitFor({ timeout: 30000 });
-        await page.getByText(/سياسة الخدمة الحالية لا تقبل الشحنات القابلة للكسر/).waitFor();
-        console.log('PASS customer received denying parcel policy');
-        assert.equal(await page.getByRole('button', { name: 'قابل للكسر', exact: true }).count(), 0,
-          'Customer must not be able to select a fragile parcel under the published denying policy');
         assert.equal(await page.getByText('تذكير سلتك', { exact: true }).count(), 0,
           'Shopping basket reminders must not appear on the parcel request route');
-        for (const section of ['parcel-pickup-section', 'parcel-dropoff-section', 'parcel-details-section', 'parcel-review-section']) {
+        assert.equal(await page.getByText('طرود', { exact: true }).count(), 0, 'Customer copy must avoid the prohibited term');
+        assert.equal(await page.getByRole('textbox', { name: 'خط العرض' }).count(), 0,
+          'Manual coordinate inputs should stay tucked away until requested');
+        for (const section of ['parcel-pickup-section', 'parcel-dropoff-section', 'parcel-details-section']) {
           await page.getByTestId(section).waitFor({ state: 'visible' });
         }
         await page.setViewportSize({ width: 390, height: 844 });
@@ -143,7 +151,7 @@ async function checkRole(browser, role, navigateAndWait) {
         [await scrollViewport.elementHandle(), await bottomNavigation.elementHandle()]);
         assert.equal(contentReserved, true, 'Scrollable content must end above the fixed mobile navigation');
         await page.screenshot({ path: '/tmp/bthwani-parcel-request-mobile-top.png' });
-        const submit = page.getByTestId('parcel-review-section').getByRole('button', { name: 'إرسال طلب وصل لي' });
+        const submit = page.getByTestId('parcel-details-section').getByRole('button', { name: 'إرسال الطلب' });
         await submit.scrollIntoViewIfNeeded();
         const overlap = await page.evaluate(([submitNode, navNode]) => {
           const a = submitNode.getBoundingClientRect();
@@ -157,26 +165,52 @@ async function checkRole(browser, role, navigateAndWait) {
         const dropoff = page.getByTestId('parcel-dropoff-section');
         const pickupArea = pickup.getByRole('button').filter({ hasText: / — / }).first();
         const dropoffArea = dropoff.getByRole('button').filter({ hasText: / — / }).first();
-        await pickupArea.click();
-        await dropoffArea.click();
+        if (await pickupArea.count()) await pickupArea.click();
+        if (await dropoffArea.count()) await dropoffArea.click();
         await page.getByRole('textbox', { name: 'عنوان الاستلام' }).fill('مدخل الحي التجريبي');
         await page.getByRole('textbox', { name: 'عنوان التسليم' }).fill('مكتب الاستلام التجريبي');
         await page.getByRole('textbox', { name: 'اسم المستلم' }).fill('مستلم تجريبي');
-        await page.getByRole('textbox', { name: 'وصف الغرض' }).fill('مستندات اختبار محلية');
-        await page.getByRole('button', { name: 'مستندات', exact: true }).click();
-        await page.getByRole('button', { name: 'صغير', exact: true }).click();
-        await page.getByRole('textbox', { name: /الوزن بالكيلوجرام/ }).fill('1');
-        await page.getByTestId('parcel-review-section').screenshot({ path: '/tmp/bthwani-parcel-review-policy-debug.png' });
-        console.log('PARCEL_REVIEW=' + await page.getByTestId('parcel-review-section').innerText());
-        await page.getByText('تفاصيل الغرض مطابقة لسياسة الخدمة.', { exact: true }).waitFor();
-        await page.screenshot({ path: '/tmp/bthwani-parcel-request-policy-ready.png' });
-        const syntheticPins = page.getByRole('button', { name: 'استخدام نقطة تجريبية' });
+        await page.getByRole('textbox', { name: 'ماذا تريد إرساله؟' }).fill('مستندات اختبار محلية');
+        const syntheticPins = page.getByRole('button', { name: 'استخدام موقع تجريبي', exact: true });
         assert.equal(await syntheticPins.count(), 2, 'Pickup and dropoff each need an independent synthetic pin action');
         await syntheticPins.nth(0).click();
         await syntheticPins.nth(1).click();
         await submit.click();
         await page.getByText(/^تم تأكيد طلب وصل لي #/).waitFor({ timeout: 30000 });
-        console.log('PASS customer completed synthetic parcel request with policy and two pins');
+        console.log('PASS customer submitted a lightweight synthetic request with two pins');
+      }),
+      await checkRole(browser, 'operator', async ({ origin, page, allowNextPolicyRejection }) => {
+        await page.goto(`${origin}/#/logistics`, { waitUntil: 'domcontentloaded' });
+        await page.getByText('طلبات وصل لي').waitFor({ timeout: 30000 });
+        const row = page.locator('tr').filter({ hasText: 'مستندات اختبار محلية' }).first();
+        await row.getByRole('button', { name: 'تسعير / تحديث' }).click();
+        await page.getByRole('dialog').waitFor();
+        const itemType = page.getByRole('combobox', { name: 'نوع الغرض' });
+        await itemType.click();
+        await itemType.press('Home');
+        await itemType.press('Enter');
+        const sizeClass = page.getByRole('combobox', { name: 'الحجم التقريبي' });
+        await sizeClass.click();
+        await sizeClass.press('Home');
+        await sizeClass.press('Enter');
+        await page.getByRole('textbox', { name: 'الوزن التقريبي بالكيلوجرام' }).fill('1');
+        await page.getByRole('checkbox', { name: 'قابل للكسر', exact: true }).check();
+        await page.getByRole('textbox', { name: 'قيمة عرض السعر بالوحدة الصغرى' }).fill('250');
+        await page.getByRole('textbox', { name: 'عملة العرض' }).fill('YER');
+        allowNextPolicyRejection();
+        await page.getByRole('button', { name: 'حفظ التحديث' }).click();
+        await page.getByText(/تحقق من السعر وتصنيف الغرض وفق سياسة وصل لي الحالية/).waitFor();
+        await page.getByRole('checkbox', { name: 'قابل للكسر', exact: true }).uncheck();
+        await page.getByRole('button', { name: 'حفظ التحديث' }).click();
+        await row.getByText('تم التسعير').waitFor({ timeout: 30000 });
+        await page.getByRole('dialog').waitFor({ state: 'hidden' });
+        await row.getByRole('button', { name: 'تسعير / تحديث' }).click();
+        await page.getByText(/التصنيف المثبت وفق السياسة رقم/).waitFor();
+        assert.equal(await page.getByRole('combobox', { name: 'نوع الغرض' }).isDisabled(), true,
+          'Committed cargo classification must remain read-only during later quote edits');
+        await page.getByRole('button', { name: 'إلغاء' }).click();
+        await page.getByRole('dialog').waitFor({ state: 'hidden' });
+        console.log('PASS operator classified request and policy rejected fragile cargo before quote');
       }),
       await checkRole(browser, 'captain', async ({ origin, page }) => {
         await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });

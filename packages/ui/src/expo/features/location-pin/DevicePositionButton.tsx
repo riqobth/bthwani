@@ -6,8 +6,8 @@ import {freshDevicePosition,type DevicePositionSnapshot} from './device-position
 import {localSimulation} from '../../development/local-simulation';
 export {requestDevicePosition} from './device-position';
 
-export function DevicePositionButton({disabled,onLocation,label='استخدام موقع الجهاز'}:{
- disabled?:boolean;onLocation:(point:StoreDiscoveryPoint,snapshot:DevicePositionSnapshot)=>void;label?:string;
+export function DevicePositionButton({disabled,onLocation,label='استخدام موقع الجهاز',deniedMessage='لم يُسمح باستخدام الموقع. يمكنك المتابعة دون تحديده.'}:{
+ disabled?:boolean;onLocation:(point:StoreDiscoveryPoint,snapshot:DevicePositionSnapshot)=>void;label?:string;deniedMessage?:string;
 }){
  const generation=useRef(0),running=useRef(false);
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
@@ -19,7 +19,7 @@ export function DevicePositionButton({disabled,onLocation,label='استخدام 
   try{
    const snapshot=await requestDevicePosition();
    if(current!==generation.current)return;
-   if(snapshot===null)setMessage('لم يُسمح باستخدام الموقع. يمكنك المتابعة دون تحديده.');
+   if(snapshot===null)setMessage(deniedMessage);
    else if(isStoreDiscoveryPoint(snapshot.point)&&freshDevicePosition(snapshot,Date.now()))onLocation(snapshot.point,snapshot);
    else setMessage('تعذّر تحديد موقع صالح. أعد المحاولة.');
   }catch{

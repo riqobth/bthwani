@@ -15112,6 +15112,17 @@ export interface components {
              * @description Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant.
              */
             quoteExpiresAt?: string | null;
+            /** @description Required when publishing a quote. Classified by order management. */
+            itemType?: components["schemas"]["ParcelItemType"];
+            /** @description Required when publishing a quote. Classified by order management. */
+            sizeClass?: components["schemas"]["ParcelSizeClass"];
+            /**
+             * Format: int32
+             * @description Required when publishing a quote.
+             */
+            weightGrams?: number | null;
+            /** @description Required when publishing a quote. */
+            fragile?: boolean | null;
         };
         /** @enum {string} */
         RideVehicleClass: "economy" | "comfort" | "motorcycle";

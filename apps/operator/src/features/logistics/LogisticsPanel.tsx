@@ -1,6 +1,6 @@
 import { RouteMapPreview } from '../geography/RouteMapPreview';
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Button, Card, Empty, Input, Modal, Segmented, Select, Space, Table, Tag, Typography } from "antd";
+import { Alert, Button, Card, Checkbox, Empty, Input, Modal, Segmented, Select, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
   ServiceError,
@@ -13,6 +13,7 @@ import {
   parcelReturnAllowed,
   type ParcelExceptionReason,
   type ParcelItemType,
+  type ParcelPolicy,
   type ParcelRequest,
   type ParcelSizeClass,
   type ParcelStatus,
@@ -79,6 +80,7 @@ type Props = {
 export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }: Props) {
   const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [rows, setRows] = useState<ParcelRequest[]>([]);
+  const [policy, setPolicy] = useState<ParcelPolicy | null>(null);
   const [statusFilter, setStatusFilter] = useState<"all" | ParcelStatus>("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +90,10 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
   const [currencyInput, setCurrencyInput] = useState("YER");
   const [noteInput, setNoteInput] = useState("");
   const [expiryInput, setExpiryInput] = useState("");
+  const [itemTypeInput, setItemTypeInput] = useState<ParcelItemType | undefined>();
+  const [sizeClassInput, setSizeClassInput] = useState<ParcelSizeClass | undefined>();
+  const [weightKgInput, setWeightKgInput] = useState("");
+  const [fragileInput, setFragileInput] = useState(false);
   const [saving, setSaving] = useState(false);
   const [resolving, setResolving] = useState<ParcelRequest | null>(null);
   const [resolveStatus, setResolveStatus] = useState<ResolveOperatorParcelExceptionInput["status"]>("returned");
@@ -118,6 +124,16 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
     void load();
   }, [load]);
 
+  useEffect(() => {
+    let active = true;
+    void client.operatorParcelPolicy(session).then(value => {
+      if (active) setPolicy(value);
+    }).catch(() => {
+      if (active) setPolicy(null);
+    });
+    return () => { active = false; };
+  }, [client, session]);
+
   function openEdit(row: ParcelRequest) {
     setError(null);
     setEditing(row);
@@ -126,6 +142,10 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
     setCurrencyInput(row.quoteCurrency ?? "YER");
     setNoteInput(row.operatorNote ?? "");
     setExpiryInput(parcelQuoteTimeInput(row.quoteExpiresAt));
+    setItemTypeInput(row.itemType ?? undefined);
+    setSizeClassInput(row.sizeClass ?? undefined);
+    setWeightKgInput(row.weightGrams ? String(row.weightGrams / 1000) : "");
+    setFragileInput(row.fragile ?? false);
   }
 
   async function saveUpdate() {
@@ -134,6 +154,12 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
     const parsedQuote = trimmedQuote ? parseIntegerInput(trimmedQuote, 0, Number.MAX_SAFE_INTEGER) : null;
     if (nextStatus === "quoted" && parsedQuote === null) {
       setError("أدخل قيمة عرض سعر صالحة.");
+      return;
+    }
+    const parsedWeightKg = weightKgInput.trim() ? Number(weightKgInput.trim()) : NaN;
+    const parsedWeightGrams = Number.isFinite(parsedWeightKg) ? Math.round(parsedWeightKg * 1000) : 0;
+    if (nextStatus === "quoted" && (!itemTypeInput || !sizeClassInput || parsedWeightGrams < 1 || parsedWeightGrams > 500000)) {
+      setError("أكمل نوع الغرض وحجمه ووزنه التقريبي قبل إرسال السعر.");
       return;
     }
     const curr = trimmedQuote ? currencyInput.trim().toUpperCase() : null;
@@ -156,6 +182,7 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
         quoteCurrency: curr,
         operatorNote: noteInput.trim(),
         ...(expiresAt?{quoteExpiresAt:expiresAt}:{}),
+        ...(nextStatus === "quoted" ? {itemType:itemTypeInput,sizeClass:sizeClassInput,weightGrams:parsedWeightGrams,fragile:fragileInput} : {}),
       });
       setRows((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
       setEditing(null);
@@ -168,7 +195,9 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
             : "تغيّرت بيانات الغرض. تم تحديث القائمة.",
         );
       } else {
-        setError("تعذر تحديث حالة طلب وصل لي.");
+        setError(err instanceof ServiceError && err.status === 400
+          ? "تحقق من السعر وتصنيف الغرض وفق سياسة وصل لي الحالية."
+          : "تعذر تحديث حالة طلب وصل لي.");
       }
     } finally {
       setSaving(false);
@@ -396,6 +425,25 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
         <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
           {error?<Alert type="warning" showIcon title={error}/>:null}
           <Select aria-label="حالة طلب وصل لي" style={{ width: "100%" }} value={nextStatus} onChange={setNextStatus} options={statusOptions} />
+          {nextStatus === "quoted" ? <>
+            {editing?.parcelPolicyVersion != null ? <Alert type="info" showIcon
+              title={`التصنيف المثبت وفق السياسة رقم ${editing.parcelPolicyVersion}`}
+              description={`${editing.itemType ? itemTypeLabels[editing.itemType] : 'النوع غير محدد'} · ${editing.sizeClass ? sizeClassLabels[editing.sizeClass] : 'الحجم غير محدد'} · ${editing.weightGrams ? formatParcelWeight(editing.weightGrams) : 'الوزن غير محدد'} · ${editing.fragile ? 'قابل للكسر' : 'غير قابل للكسر'}`} />
+              : policy ? <Alert type="info" showIcon title="حدود السياسة التي ستطبق قبل إرسال السعر"
+                description={`الأنواع المسموحة: ${policy.allowedItemTypes.map(value=>itemTypeLabels[value]).join('، ')} · الأحجام: ${policy.allowedSizeClasses.map(value=>sizeClassLabels[value]).join('، ')} · الحد ${formatParcelWeight(policy.maxWeightGrams)} · ${policy.allowFragile?'تقبل القابل للكسر':'لا تقبل القابل للكسر'}`} /> : null}
+            <Select aria-label="نوع الغرض" placeholder="نوع الغرض" value={itemTypeInput}
+              disabled={editing?.parcelPolicyVersion != null}
+              onChange={value=>setItemTypeInput(value as ParcelItemType)}
+              options={Object.entries(itemTypeLabels).map(([value,label])=>({value,label}))}/>
+            <Select aria-label="الحجم التقريبي" placeholder="الحجم التقريبي" value={sizeClassInput}
+              disabled={editing?.parcelPolicyVersion != null}
+              onChange={value=>setSizeClassInput(value as ParcelSizeClass)}
+              options={Object.entries(sizeClassLabels).map(([value,label])=>({value,label}))}/>
+            <Input aria-label="الوزن التقريبي بالكيلوجرام" inputMode="decimal" placeholder="الوزن التقريبي بالكيلوجرام"
+              disabled={editing?.parcelPolicyVersion != null}
+              value={weightKgInput} onChange={e=>setWeightKgInput(e.target.value)}/>
+            <Checkbox disabled={editing?.parcelPolicyVersion != null} checked={fragileInput} onChange={e=>setFragileInput(e.target.checked)}>قابل للكسر</Checkbox>
+          </> : null}
           <Input aria-label="قيمة عرض السعر بالوحدة الصغرى" disabled={nextStatus !== "quoted"} placeholder="قيمة عرض السعر بالوحدة الصغرى (إلزامي عند التسعير)" value={quoteInput} onChange={(e) => setQuoteInput(e.target.value)} />
           <Input aria-label="عملة العرض" disabled={nextStatus !== "quoted"} placeholder="العملة (مثل YER)" maxLength={3} value={currencyInput} onChange={(e) => setCurrencyInput(e.target.value)} />
           <label htmlFor="parcel-quote-expiry">انتهاء العرض اختياريًا بتوقيت اليمن

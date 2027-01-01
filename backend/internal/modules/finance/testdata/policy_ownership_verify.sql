@@ -79,6 +79,27 @@ BEGIN
  THEN RAISE EXCEPTION 'Committed fragile state changed'; END IF;
  IF NOT EXISTS(SELECT FROM logistics.parcel_requests WHERE id=934010 AND parcel_policy_version=(parcel->>'version')::bigint)
  THEN RAISE EXCEPTION 'Parcel commitment changed'; END IF;
+ INSERT INTO logistics.parcel_requests
+  (id,customer_person_id,pickup_area_id,pickup_address,dropoff_area_id,dropoff_address,
+   recipient_name,parcel_description)
+  OVERRIDING SYSTEM VALUE VALUES
+  (934013,934001,934001,'Pickup',934001,'Dropoff','Recipient','Quick request');
+ IF EXISTS(SELECT FROM logistics.parcel_requests WHERE id=934013 AND parcel_policy_version IS NOT NULL)
+ THEN RAISE EXCEPTION 'Unclassified request captured policy too early'; END IF;
+ BEGIN
+  UPDATE logistics.parcel_requests SET item_type='documents',size_class='small',weight_grams=900,
+   fragile=true,parcel_policy_version=(parcel->>'version')::bigint WHERE id=934013;
+  RAISE EXCEPTION 'Operator classification bypassed fragile policy';
+ EXCEPTION WHEN SQLSTATE '22023' THEN NULL; END;
+ UPDATE logistics.parcel_requests SET item_type='documents',size_class='small',weight_grams=900,
+  fragile=false,parcel_policy_version=(parcel->>'version')::bigint WHERE id=934013;
+ IF NOT EXISTS(SELECT FROM logistics.parcel_requests WHERE id=934013
+   AND item_type='documents' AND parcel_policy_version=(parcel->>'version')::bigint)
+ THEN RAISE EXCEPTION 'Operator classification did not capture current policy'; END IF;
+ BEGIN
+  UPDATE logistics.parcel_requests SET fragile=true WHERE id=934013;
+  RAISE EXCEPTION 'Operator-classified cargo state was mutable';
+ EXCEPTION WHEN serialization_failure THEN NULL; END;
  -- The original return permission remains applicable after a new policy is published.
  UPDATE logistics.parcel_requests SET status='returned',exception_reason='other',
   exception_count=1,exception_at=clock_timestamp() WHERE id=934010;
