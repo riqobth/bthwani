@@ -65,6 +65,17 @@ INSERT INTO finance.order_beneficiaries(order_id,merchant_id)
 SELECT id,910002 FROM commerce.orders WHERE id BETWEEN 910101 AND 910109;
 SET LOCAL session_replication_role=origin;
 
+DO $allocation$
+BEGIN
+ IF finance.exact_tender_allocation(200,250,150,250,150) IS DISTINCT FROM '{"walletMinor":125,"cashMinor":75}'::jsonb
+  OR finance.exact_tender_allocation(1,250,150,250,150) IS NOT NULL
+  OR finance.exact_tender_allocation(200,250,150,124,150) IS NOT NULL
+  OR finance.exact_tender_allocation(200,250,150,250,74) IS NOT NULL
+  OR finance.exact_tender_allocation(401,250,150,250,150) IS NOT NULL
+  OR finance.exact_tender_allocation(1,0,0,0,0) IS NOT NULL
+ THEN RAISE EXCEPTION 'Exact tender allocation invariant failed'; END IF;
+END $allocation$;
+
 DO $$
 DECLARE q jsonb; p uuid; n bigint; k bigint; prior jsonb;
 BEGIN

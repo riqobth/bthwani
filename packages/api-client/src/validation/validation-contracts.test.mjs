@@ -161,6 +161,14 @@ test("mixed return evidence preserves and validates the original payment shares"
   };
   const page = { items: [row], more: false };
   assert.deepEqual(parseReturnPaymentEvidence(page), page);
+  const preview = { amountMinor: 200, walletMinor: 125, cashMinor: 75 };
+  const withPreview = { ...page, items: [{ ...row, refundAllocationPreview: preview }] };
+  assert.deepEqual(parseReturnPaymentEvidence(withPreview), withPreview);
+  invalid(() => parseReturnPaymentEvidence({ ...page, items: [{ ...row,
+    refundAllocationPreview: { ...preview, walletMinor: 124, cashMinor: 76 } }] }));
+  invalid(() => parseReturnPaymentEvidence({ ...page, items: [{ ...row, paymentState: "held",
+    settlementEntryId: null, refundAllocationPreview: preview }] }));
+
   invalid(() => parseReturnPaymentEvidence({ ...page, items: [{ ...row,
     paymentAllocation: { ...row.paymentAllocation, cashMinor: 151 } }] }));
   invalid(() => parseReturnPaymentEvidence({ ...page, items: [{ ...row,

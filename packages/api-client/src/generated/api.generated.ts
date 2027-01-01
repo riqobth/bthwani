@@ -13964,6 +13964,15 @@ export interface components {
             measurement?: components["schemas"]["MeasuredReturnReceiptInput"];
         };
         ReturnPaymentEvidence: {
+            /** @description Exact proportional estimate for a verified mixed payment. Review only; does not authorize or record a refund. */
+            refundAllocationPreview?: {
+                /** Format: int64 */
+                amountMinor: number;
+                /** Format: int64 */
+                walletMinor: number;
+                /** Format: int64 */
+                cashMinor: number;
+            };
             /** @description Captured cash and wallet payment shares and verified cash collection reference. */
             paymentAllocation?: {
                 /** Format: int64 */
