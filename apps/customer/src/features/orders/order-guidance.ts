@@ -1,5 +1,9 @@
 import type {Order} from '@bthwani/api-client';
 
+export function canWithdrawPlatformDelivery(order:Pick<Order,'handoverMethod'|'deliverySource'|'deliveryStatus'>){
+ return order.handoverMethod==='delivery'&&order.deliverySource==='bthwani'&&order.deliveryStatus==='offered';
+}
+
 // Explain only the recorded state. The order screen and server still decide
 // which actions are available and validate every commitment.
 export function customerOrderGuidance(order:Pick<Order,'status'|'deliveryStatus'|'handoverMethod'|'paymentStatus'|'deliverySource'>):string|undefined{

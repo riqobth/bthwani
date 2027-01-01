@@ -13,7 +13,7 @@ import { formatMoney,parseHandoffProofInput, type Order } from '@bthwani/api-cli
 import type { Send } from '@bthwani/ui/delivery-board';
 import {DeliveryCodeScanner,deliveryScannerAvailable} from './DeliveryCodeScanner';
 import {splitPaymentLabel,orderStatusLabel as status,orderPaymentLabel as payment} from './order-receipt-text';
-import {customerOrderGuidance} from './order-guidance';
+import {canWithdrawPlatformDelivery,customerOrderGuidance} from './order-guidance';
 import {canRequestPickupReplacement} from './pickup-journey';
 import {canCancelOrder,type OrderActionKind} from './order-action';
 
@@ -73,7 +73,7 @@ export function CustomerOrder({client,session,order,send,busy,actionPending,onAc
   {confirm==='pickup'&&!actionPending?<Body color="muted">يتطلب الاستلام طلبًا جديدًا. راجع أثر إلغاء الطلب الحالي أولًا، ثم اختر الأصناف والاستلام في الطلب الجديد. لن تُنقل المدفوعات أو الأصناف تلقائيًا.</Body>:null}
   {(confirm==='cancel'||confirm==='pickup')&&!actionPending?<CancellationReview client={client} session={session} order={order} busy={busy}
    onBack={()=>setConfirm(undefined)} onConfirm={preview=>{setConfirm(undefined);onAction(order,'cancel',preview)}}/>:null}
-  {stage==='offered'||stage==='expired'?<Button disabled={busy} onPress={()=>send(id,{action:'withdraw',revision})}>سحب طلب التوصيل</Button>:null}
+  {canWithdrawPlatformDelivery(order)?<Button disabled={busy} onPress={()=>send(id,{action:'withdraw',revision})}>سحب طلب التوصيل</Button>:null}
   <OrderSafetyGate client={client} session={session} id={id} revision={revision} enabled={['pending','accepted','ready'].includes(order.status)}>
   {!confirm?<CustomerItemRemoval key={client.context(session)+':'+order.id} client={client} session={session} order={order} busy={busy||actionPending} onChanged={onChanged} onRefresh={onRefresh}/>:null}
   {!confirm?<CustomerDeliveryReschedule key={'reschedule:'+client.context(session)+':'+order.id} client={client} session={session} order={order} busy={busy||actionPending} onChanged={onRefresh} onRefresh={onRefresh} onDecision={onRescheduleDecision}/>:null}
