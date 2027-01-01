@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ScrollView, View } from 'react-native';
 import type {
   ActiveServiceArea,
   CustomerAddress,
@@ -64,6 +65,7 @@ type Props = {
   fareEstimateBusy: boolean;
   fareEstimateError: string;
   onEstimateFare: () => void;
+  onOpenHistory: () => void;
 };
 
 export function RideRequestForm({
@@ -106,11 +108,12 @@ export function RideRequestForm({
   fareEstimateBusy,
   fareEstimateError,
   onEstimateFare,
+  onOpenHistory,
 }: Props) {
   const locked = busy || hasPending;
   const [detailsExpanded, setDetailsExpanded] = useState(false);
   return (
-    <Stack gap="xs">
+    <View style={{ flex: 1, position: 'relative' }}>
       <RideRouteMap
         pickup={pickup}
         intermediate={intermediate}
@@ -127,8 +130,12 @@ export function RideRequestForm({
         requestLabel={hasPending ? 'إعادة المحاولة' : 'طلب الرحلة'}
         onRequest={onSubmit}
         onOpenDetails={() => setDetailsExpanded(value => !value)}
+        onOpenHistory={onOpenHistory}
       />
-    {detailsExpanded ? <Card elevated>
+    {detailsExpanded ? <View style={{ position: 'absolute', top: 8, start: 8, end: 8, bottom: 108, zIndex: 3 }}>
+    <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12 }}>
+    <Card elevated>
+      <Button compact variant="ghost" onPress={() => setDetailsExpanded(false)}>إغلاق تفاصيل الرحلة</Button>
       <TransportAreaStatus read={areaRead} disabled={busy} onRetry={onReload} />
       <ServiceAddressChoices
         addresses={savedAddresses.addresses}
@@ -269,8 +276,9 @@ export function RideRequestForm({
         <Button variant="secondary" onPress={onReload}>إعادة تحميل بيانات الرحلات</Button>
       ) : null}
       </Card>
-      : null}
-    </Stack>
+    </ScrollView>
+    </View> : null}
+    </View>
   );
 }
 

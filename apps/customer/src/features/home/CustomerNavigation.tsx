@@ -3,7 +3,7 @@ import Feather from '@expo/vector-icons/Feather';
 import {router} from 'expo-router';
 import {Pressable,Text,View,useWindowDimensions} from 'react-native';
 import {AccountPageHeading,Body,Stack} from '@bthwani/ui/components';
-import {controlMetrics,elevation,radii,spacing} from '@bthwani/design-system';
+import {controlMetrics,elevation,radii,spacing,themes} from '@bthwani/design-system';
 import {useDesignTheme,useDesignTypography} from '@bthwani/ui/theme';
 import {BrandSignature,BrandSurface,FrostedNavigation} from '@bthwani/ui/brand-signature';
 import type {CustomerServiceKey} from './customer-service-selection';
@@ -14,8 +14,8 @@ const links=[['home','الرئيسية','home'],['browse','المتاجر','grid
 function open(next:CustomerPage){
  router.replace(next==='home'?'/':{pathname:'/',params:next==='orders'?{orders:'1'}:next==='subscriptions'?{subscriptions:'1'}:next==='cart'?{cart:'1'}:next==='browse'?{browse:'1'}:next==='favorites'?{favorites:'1'}:{account:'1'}});
 }
-function Links({page,mobile,cartCount,onNavigate}:{page:CustomerPage;mobile:boolean;cartCount:number;onNavigate?:(p:CustomerPage)=>void}){
- const t=useDesignTheme();
+function Links({page,mobile,cartCount,onNavigate,mapBackground=false}:{page:CustomerPage;mobile:boolean;cartCount:number;onNavigate?:(p:CustomerPage)=>void;mapBackground?:boolean}){
+ const baseTheme=useDesignTheme(),t=mapBackground?themes.dark:baseTheme;
  return <Stack flexDirection="row" flexWrap={mobile?undefined:"wrap"} alignItems="center" gap="xs">
   {links.filter(([id])=>!mobile||!['favorites','browse','cart'].includes(id)).map(([id,label,icon])=><Pressable key={id} accessibilityRole="button" accessibilityLabel={label}
    aria-pressed={page===id} accessibilityState={{selected:page===id}} onPress={()=>onNavigate?onNavigate(id):open(id)}
@@ -29,8 +29,8 @@ function Links({page,mobile,cartCount,onNavigate}:{page:CustomerPage;mobile:bool
  </Stack>;
 }
 type Utility='notifications'|'support';
-export function CustomerNavigation({page,cartCount,notificationCount=0,operationalNotifications=false,onNavigate,onOpenUtility,locationLabel,onOpenLocation,showBrowsingLocation=true,accountSectionOpen=false,onAccountBack,currentService,onSelectService}:{page:CustomerPage;cartCount:number;notificationCount?:number;operationalNotifications?:boolean;onNavigate?:(p:CustomerPage)=>void;onOpenUtility?:(p:Utility)=>void;locationLabel?:string;onOpenLocation?:()=>void;showBrowsingLocation?:boolean;accountSectionOpen?:boolean;onAccountBack?:()=>void;currentService?:CustomerServiceKey;onSelectService?:(service:CustomerServiceKey)=>void}){
- const t=useDesignTheme();
+export function CustomerNavigation({page,cartCount,notificationCount=0,operationalNotifications=false,onNavigate,onOpenUtility,locationLabel,onOpenLocation,showBrowsingLocation=true,accountSectionOpen=false,onAccountBack,currentService,onSelectService,mapBackground=false}:{page:CustomerPage;cartCount:number;notificationCount?:number;operationalNotifications?:boolean;onNavigate?:(p:CustomerPage)=>void;onOpenUtility?:(p:Utility)=>void;locationLabel?:string;onOpenLocation?:()=>void;showBrowsingLocation?:boolean;accountSectionOpen?:boolean;onAccountBack?:()=>void;currentService?:CustomerServiceKey;onSelectService?:(service:CustomerServiceKey)=>void;mapBackground?:boolean}){
+ const baseTheme=useDesignTheme(),t=mapBackground?themes.dark:baseTheme;
  const typeStyle=useDesignTypography();
  const {width}=useWindowDimensions();
  const wide=width>=850;
@@ -97,11 +97,11 @@ export function CustomerNavigation({page,cartCount,notificationCount=0,operation
    {!accountSectionOpen?<Stack flexDirection="row" alignItems="center" gap="sm">{utilities}{locationButton}</Stack>:null}
   </Stack>
  </>;
- if(!wide)return <Stack gap="xs"><View style={[elevation.card,{backgroundColor:t.surface,
-  backgroundImage:`linear-gradient(to left, ${t.surface}, ${t.tint})`,borderColor:t.border,
+ if(!wide)return <Stack gap="xs"><View style={[elevation.card,{backgroundColor:mapBackground?themes.dark.glassSurface:t.surface,
+  backgroundImage:mapBackground?undefined:`linear-gradient(to left, ${t.surface}, ${t.tint})`,borderColor:mapBackground?themes.dark.glassBorder:t.border,
   borderWidth:1,borderRadius:radii.panel,padding:spacing.md,gap:spacing.md}]}>
   <Stack flexDirection="row" alignItems="center" justifyContent="space-between" gap="xs">
-   <BrandSignature appRole="customer" compact/>
+   <BrandSignature appRole="customer" compact inverse={mapBackground}/>
    <Stack flexDirection="row" alignItems="center" gap="xs">{utilities}{cartButton}</Stack>
   </Stack>
   {showServiceSearch||(!accountLocation&&locationButton)?<Stack flexDirection="row" alignItems="center" gap="sm">
@@ -127,11 +127,11 @@ export function CustomerNavigation({page,cartCount,notificationCount=0,operation
   </Stack>
  </BrandSurface>
   <Stack background="surface" borderWidth={1} borderColor="border" radius="control" padding="xs">
-  <Links page={page} mobile={false} cartCount={cartCount} onNavigate={onNavigate}/>
+   <Links page={page} mobile={false} cartCount={cartCount} onNavigate={onNavigate} mapBackground={mapBackground}/>
   {accountLocation?locationButton:null}
  </Stack></Stack>;
 }
-export function CustomerMobileNavigation({page,cartCount,onNavigate}:{page:CustomerPage;cartCount:number;onNavigate?:(p:CustomerPage)=>void}){
+export function CustomerMobileNavigation({page,cartCount,onNavigate,mapBackground=false}:{page:CustomerPage;cartCount:number;onNavigate?:(p:CustomerPage)=>void;mapBackground?:boolean}){
  const {width}=useWindowDimensions();
- return width<850?<FrostedNavigation><Links page={page} mobile cartCount={cartCount} onNavigate={onNavigate}/></FrostedNavigation>:null;
+ return width<850?<FrostedNavigation transparent={mapBackground}><Links page={page} mobile cartCount={cartCount} onNavigate={onNavigate} mapBackground={mapBackground}/></FrostedNavigation>:null;
 }

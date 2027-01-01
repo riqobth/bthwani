@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { AppleMaps, GoogleMaps } from 'expo-maps';
-import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Platform, StatusBar, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { parseCoordinatePairInput } from '@bthwani/api-client';
-import { Body, Button, Row, Stack } from '@bthwani/ui/components';
-import { radii, spacing } from '@bthwani/design-system';
+import { Body, Row } from '@bthwani/ui/components';
+import { radii, spacing, themes } from '@bthwani/design-system';
 import { useDesignTheme } from '@bthwani/ui/theme';
 import { syntheticLocation } from '@bthwani/ui/local-simulation';
 import type { TransportLocation } from '../transport/transport-locations';
-import { RideRouteInputs } from './RideRouteInputs';
+import { RideMapButton, RideRouteInputs } from './RideRouteInputs';
 import { rideMapCameraCenter, type RideMapCoordinate } from './ride-map';
 
 type RideStop = 'pickup' | 'intermediate' | 'dropoff';
@@ -28,6 +28,7 @@ type Props = {
   requestLabel: string;
   onRequest: () => void;
   onOpenDetails: () => void;
+  onOpenHistory: () => void;
 };
 
 function coordinateOf(location: TransportLocation): RideMapCoordinate | undefined {
@@ -52,10 +53,11 @@ export function RideRouteMap({
   requestLabel,
   onRequest,
   onOpenDetails,
+  onOpenHistory,
 }: Props) {
   const theme = useDesignTheme();
   const { height } = useWindowDimensions();
-  const mapHeight = Math.max(520, height - 130);
+  const mapHeight = Math.max(520, height + (Platform.OS === 'android' ? StatusBar.currentHeight ?? 24 : 0));
   const [activeStop, setActiveStop] = useState<RideStop>('pickup');
   const [mapEnabled, setMapEnabled] = useState(false);
   const [pendingPoint, setPendingPoint] = useState<RideMapCoordinate>();
@@ -107,58 +109,65 @@ export function RideRouteMap({
       compassEnabled: false,
       myLocationButtonEnabled: false,
     },
+    ...(Platform.OS === 'android' ? { contentPadding: { top: (StatusBar.currentHeight ?? 24) + 96, bottom: 180 } } : {}),
     ...(mapEnabled && !disabled ? { onMapClick: ({ coordinates }: { coordinates: { latitude?: number; longitude?: number } }) => choosePoint(coordinates.latitude, coordinates.longitude) } : {}),
   };
 
   return (
     <View testID="ride-route-map" style={{ height: mapHeight, width: '100%', position: 'relative', overflow: 'hidden', backgroundColor: theme.canvas }}>
       {Platform.OS === 'android' ? <GoogleMaps.View {...mapProps} /> : <AppleMaps.View {...mapProps} />}
-      <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { padding: spacing.sm, paddingTop: spacing.md, paddingBottom: spacing.md + 84, justifyContent: 'space-between' }]}>
+      <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { padding: spacing.sm, paddingTop: (Platform.OS === 'android' ? StatusBar.currentHeight ?? 24 : 0) + 88, paddingBottom: spacing.md + 84, justifyContent: 'space-between' }]}>
         <View style={{ gap: spacing.sm, alignItems: 'stretch' }}>
           <RideRouteInputs pickup={pickup} dropoff={dropoff} vehicleClass={vehicleClass} setVehicleClass={setVehicleClass} disabled={disabled} onChangeLocation={onChangeLocation} />
           {!mapEnabled ? (
-            <Stack gap="xs" padding="sm" background="surface" borderColor="border" borderWidth={1} radius="card">
-              <Body size="caption" color="muted">عرض تقريبي لصنعاء. لا نطلب موقع الجهاز، ولن نرسل نقاط رحلتك قبل موافقتك.</Body>
-              <Button compact variant="secondary" disabled={disabled} onPress={() => setMapEnabled(true)}>
+            <MapOverlayPanel>
+              <Body size="caption" color="onBrandMuted">عرض تقريبي لصنعاء. لا نطلب موقع الجهاز، ولن نرسل نقاط رحلتك قبل موافقتك.</Body>
+              <RideMapButton disabled={disabled} onPress={() => setMapEnabled(true)}>
                 عرض نقاط الرحلة على الخريطة
-              </Button>
-            </Stack>
+              </RideMapButton>
+            </MapOverlayPanel>
           ) : (
-            <Stack gap="xs" padding="sm" background="surface" borderColor="border" borderWidth={1} radius="card">
-              <Body size="caption" color="muted" role="status">حدّد {activeLabel} ثم المس الخريطة لمعاينة الدبوس.</Body>
+            <MapOverlayPanel>
+              <Body size="caption" color="onBrandMuted" role="status">حدّد {activeLabel} ثم المس الخريطة لمعاينة الدبوس.</Body>
               <Row gap="xs" flexWrap="wrap">
-                <Button compact selected={activeStop === 'pickup'} variant={activeStop === 'pickup' ? 'tonal' : 'secondary'} disabled={disabled} onPress={() => { setActiveStop('pickup'); setPendingPoint(undefined); }}>
+                <RideMapButton selected={activeStop === 'pickup'} disabled={disabled} onPress={() => { setActiveStop('pickup'); setPendingPoint(undefined); }}>
                   انطلاق
-                </Button>
+                </RideMapButton>
                 {intermediateEnabled ? (
-                  <Button compact selected={activeStop === 'intermediate'} variant={activeStop === 'intermediate' ? 'tonal' : 'secondary'} disabled={disabled} onPress={() => { setActiveStop('intermediate'); setPendingPoint(undefined); }}>
+                  <RideMapButton selected={activeStop === 'intermediate'} disabled={disabled} onPress={() => { setActiveStop('intermediate'); setPendingPoint(undefined); }}>
                     وقفة
-                  </Button>
+                  </RideMapButton>
                 ) : null}
-                <Button compact selected={activeStop === 'dropoff'} variant={activeStop === 'dropoff' ? 'tonal' : 'secondary'} disabled={disabled} onPress={() => { setActiveStop('dropoff'); setPendingPoint(undefined); }}>
+                <RideMapButton selected={activeStop === 'dropoff'} disabled={disabled} onPress={() => { setActiveStop('dropoff'); setPendingPoint(undefined); }}>
                   وصول
-                </Button>
+                </RideMapButton>
               </Row>
-            </Stack>
+            </MapOverlayPanel>
           )}
         </View>
         {pendingPoint ? (
-          <Stack gap="xs" padding="sm" background="surface" borderColor="border" borderWidth={1} radius="card">
-            <Body size="caption" color="muted">المعاينة لا تغيّر العنوان حتى تعتمد الدبوس.</Body>
+          <MapOverlayPanel>
+            <Body size="caption" color="onBrandMuted">المعاينة لا تغيّر العنوان حتى تعتمد الدبوس.</Body>
             <Row gap="xs" flexWrap="wrap">
-              <Button compact variant="primary" disabled={disabled} onPress={confirmPoint}>اعتماد دبوس {activeLabel}</Button>
-              <Button compact variant="secondary" disabled={disabled} onPress={() => setPendingPoint(undefined)}>إلغاء</Button>
+              <RideMapButton primary disabled={disabled} onPress={confirmPoint}>اعتماد دبوس {activeLabel}</RideMapButton>
+              <RideMapButton disabled={disabled} onPress={() => setPendingPoint(undefined)}>إلغاء</RideMapButton>
             </Row>
-          </Stack>
+          </MapOverlayPanel>
         ) : (
-          <Stack gap="xs" padding="xs" background="surface" borderColor="border" borderWidth={1} radius="card">
+          <MapOverlayPanel compact>
             <Row gap="xs" flexWrap="wrap">
-              <Button compact variant="secondary" disabled={disabled} onPress={onOpenDetails}>تفاصيل الرحلة</Button>
-              <Button compact flex={1} variant="primary" disabled={requestDisabled} onPress={onRequest}>{requestLabel}</Button>
+              <RideMapButton disabled={disabled} onPress={onOpenHistory}>السجل</RideMapButton>
+              <RideMapButton disabled={disabled} onPress={onOpenDetails}>تفاصيل الرحلة</RideMapButton>
+              <RideMapButton flex={1} primary disabled={requestDisabled} onPress={onRequest}>{requestLabel}</RideMapButton>
             </Row>
-          </Stack>
+          </MapOverlayPanel>
         )}
       </View>
     </View>
   );
+}
+
+function MapOverlayPanel({ children, compact = false }: { children: ReactNode; compact?: boolean }) {
+  return <View style={{ gap: spacing.xs, padding: compact ? spacing.xs : spacing.sm, backgroundColor: themes.dark.glassSurface,
+    borderColor: themes.dark.glassBorder, borderWidth: 1, borderRadius: radii.card }}>{children}</View>;
 }

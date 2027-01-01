@@ -15,10 +15,10 @@ type LocationRead={
  areas:ActiveServiceArea[]|null;addresses:CustomerAddress[]|null;
 };
 
-export function CustomerBrowsingHeader({client,session,scope,page,cartCount,currentService,onSelectService,location,onChange,accountSectionOpen}:{
+export function CustomerBrowsingHeader({client,session,scope,page,cartCount,currentService,onSelectService,location,onChange,accountSectionOpen,mapBackground=false}:{
  client:Client;session:Session|undefined;scope:string|undefined;page:CustomerPage;cartCount:number;
  currentService:CustomerServiceKey;onSelectService:(service:CustomerServiceKey)=>void;
- location:BrowsingLocation|null;onChange:(location:BrowsingLocation|null)=>void;accountSectionOpen?:boolean;
+ location:BrowsingLocation|null;onChange:(location:BrowsingLocation|null)=>void;accountSectionOpen?:boolean;mapBackground?:boolean;
 }){
  const theme=useDesignTheme();
  const notifications=useCustomerNotifications(client,session,scope);
@@ -64,7 +64,7 @@ export function CustomerBrowsingHeader({client,session,scope,page,cartCount,curr
  return <>
   <CustomerNavigation page={page} cartCount={cartCount} currentService={currentService} onSelectService={onSelectService}
    notificationCount={notifications?.offerCount??0} operationalNotifications={notifications?.operational??false} locationLabel={label} accountSectionOpen={accountSectionOpen}
-   showBrowsingLocation={currentService==='shopping'}
+   showBrowsingLocation={currentService==='shopping'} mapBackground={mapBackground}
    onOpenLocation={()=>{setNotice('');setAttempt(n=>n+1);setOpen(true)}}/>
   <Modal visible={open} transparent animationType="fade" onRequestClose={()=>setOpen(false)}>
    <View style={{flex:1,backgroundColor:theme.overlay,alignItems:'center',justifyContent:'center',padding:16}}>

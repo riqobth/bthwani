@@ -19,9 +19,10 @@ type Props = {
   requestLabel: string;
   onRequest: () => void;
   onOpenDetails: () => void;
+  onOpenHistory: () => void;
 };
 
-export function RideRouteMap({ pickup, dropoff, vehicleClass, setVehicleClass, disabled, onChangeLocation, requestDisabled, requestLabel, onRequest, onOpenDetails }: Props) {
+export function RideRouteMap({ pickup, dropoff, vehicleClass, setVehicleClass, disabled, onChangeLocation, requestDisabled, requestLabel, onRequest, onOpenDetails, onOpenHistory }: Props) {
   return (
     <Stack gap="sm" testID="ride-route-map-web-fallback">
       <RideRouteInputs pickup={pickup} dropoff={dropoff} vehicleClass={vehicleClass} setVehicleClass={setVehicleClass} disabled={disabled} onChangeLocation={onChangeLocation} />
@@ -35,6 +36,7 @@ export function RideRouteMap({ pickup, dropoff, vehicleClass, setVehicleClass, d
           لم نستخدم مفتاح خرائط مخصصًا لصفحة العميل. تبقى مراجعة الرحلة وإرسالها متاحة من هذه الصفحة.
         </Body>
         <Button compact variant="secondary" disabled={disabled} onPress={onOpenDetails}>تفاصيل الرحلة</Button>
+        <Button compact variant="ghost" disabled={disabled} onPress={onOpenHistory}>سجل الرحلات</Button>
         <Button variant="primary" disabled={requestDisabled} onPress={onRequest}>{requestLabel}</Button>
       </Stack>
       </Card>

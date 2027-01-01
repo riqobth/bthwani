@@ -1,6 +1,6 @@
 import {useEffect,useState,type ReactNode} from 'react';
 import { layout,spacing } from '@bthwani/design-system';
-import { ScrollView,View,useWindowDimensions } from 'react-native';
+import { ScrollView,StatusBar,View,useWindowDimensions } from 'react-native';
 import { useDesignTheme } from '../../theme/provider';
 import { Banner,Button,Title,Field,Body,Loading,Stack } from '../../components/primitives';
 import type { Session } from '@bthwani/api-client';
@@ -53,10 +53,11 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
  },[visible,session,rows,onBoardRead]);
  const showWorkspaceChrome=!!session||!!renderWorkspace;
  const hasWorkspaceHeader=showWorkspaceChrome&&!!workspaceHeader;
- const board=<View style={{flex:1,flexDirection:showWorkspaceChrome&&workspaceSidebar?"row":"column"}}>{session&&client&&!logoutPending?<PushDeviceRegistration appRole={role} client={client} session={session}/>:null}{session&&client&&!logoutPending?<ForegroundAlertMonitor appRole={role} client={client} session={session}/>:null}{showWorkspaceChrome?workspaceSidebar:null}<View style={{flex:1}}><ScrollView style={{flex:1,backgroundColor:theme.canvas}} keyboardShouldPersistTaps="handled"
+ const workspaceHeaderContent=hasWorkspaceHeader?(typeof workspaceHeader==='function'?(client?workspaceHeader(client,logoutPending?undefined:session??undefined,logoutPending?undefined:verifiedScope):null):workspaceHeader):null;
+ const board=<View style={{flex:1,flexDirection:showWorkspaceChrome&&workspaceSidebar?"row":"column"}}>{session&&client&&!logoutPending?<PushDeviceRegistration appRole={role} client={client} session={session}/>:null}{session&&client&&!logoutPending?<ForegroundAlertMonitor appRole={role} client={client} session={session}/>:null}{showWorkspaceChrome?workspaceSidebar:null}<View style={{flex:1,position:'relative'}}><ScrollView key={workspaceFullscreen?'workspace-fullscreen':'workspace-scroll'} scrollEnabled={!workspaceFullscreen} style={{flex:1,backgroundColor:theme.canvas}} keyboardShouldPersistTaps="handled"
   contentContainerStyle={workspaceFullscreen?{flexGrow:1,padding:0}:{paddingHorizontal:spacing.lg,paddingTop:hasWorkspaceHeader?spacing.lg:spacing.xxl,paddingBottom:floating?Math.max(spacing.page,footerHeight+spacing.xl):spacing.page}}>
-  <Stack width="100%" maxWidth={workspaceFullscreen?undefined:hasWorkspaceHeader?layout.workspace.maxContent:layout.mobile.maxContent} alignSelf="center" gap={workspaceFullscreen?"xs":"lg"}>
-   {hasWorkspaceHeader?(typeof workspaceHeader==='function'?(client?workspaceHeader(client,logoutPending?undefined:session??undefined,logoutPending?undefined:verifiedScope):null):workspaceHeader):<Stack background="brand" radius="panel" padding="xl" gap="sm">
+  <Stack flex={workspaceFullscreen?1:undefined} width="100%" maxWidth={workspaceFullscreen?undefined:hasWorkspaceHeader?layout.workspace.maxContent:layout.mobile.maxContent} alignSelf="center" gap={workspaceFullscreen?"xs":"lg"}>
+   {hasWorkspaceHeader?(workspaceFullscreen?null:workspaceHeaderContent):<Stack background="brand" radius="panel" padding="xl" gap="sm">
     <Body color="onBrand" emphasis="wordmark">BTHWANI</Body>
     <Title color="onBrand">{title}</Title>
     <Body color="onBrandMuted">{subtitle}</Body>
@@ -96,7 +97,7 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
      {showLogout&&(!workspaceHeader||workspaceAccount)?<Button disabled={busy} onPress={()=>{onLogout?.();void act('logout')}}>تسجيل الخروج</Button>:null}
     </>}
   </Stack>
- </ScrollView>{floating?<View onLayout={event=>setFooterHeight(event.nativeEvent.layout.height)}
+ </ScrollView>{workspaceFullscreen&&workspaceHeaderContent?<View style={{position:'absolute',top:StatusBar.currentHeight??spacing.sm,start:spacing.sm,end:spacing.sm,zIndex:8}}>{workspaceHeaderContent}</View>:null}{floating?<View onLayout={event=>setFooterHeight(event.nativeEvent.layout.height)}
   style={{position:'absolute',bottom:spacing.sm,start:spacing.md,end:spacing.md}}>{workspaceFooter}</View>:workspaceFooter}</View></View>;
  return role==='captain'?<DevicePrivacyProvider appRole="captain" hasSession={!!session}>
   {visible?<DevicePrivacyGate onRecover={async()=>{onLogout?.();await act('logout');}}>{board}</DevicePrivacyGate>:null}

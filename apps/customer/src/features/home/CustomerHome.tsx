@@ -226,12 +226,12 @@ export default function Customer() {
     <CustomerCartDockProvider><DeliveryBoard<Account|null> showAccountSecurity={accountPanel==='security'} showLogout={!accountPanel}
       showRefresh={!showSubscriptions&&(page!=='account'||accountPanel==='addresses'||accountPanel==='wallet')}
       workspaceNotices={(client,session)=><CustomerArrivalInbox key={client.context(session)} client={client} session={session} onOpen={openOrderReceipt}/>}
-      workspaceHeader={(client,session,scope)=>storeRoute||searchMode||rides!==undefined?null:<CustomerBrowsingHeader client={client} session={session} scope={scope} page={page} cartCount={cartCount}
+      workspaceHeader={(client,session,scope)=>storeRoute||searchMode?null:<CustomerBrowsingHeader client={client} session={session} scope={scope} page={page} cartCount={cartCount}
        currentService={currentCustomerService} onSelectService={selectCustomerService}
-       location={browsingLocation} onChange={setBrowsingLocation} accountSectionOpen={!!accountPanel}/>}
+       location={browsingLocation} onChange={setBrowsingLocation} accountSectionOpen={!!accountPanel} mapBackground={rides!==undefined}/>}
       floatingFooter={!storeRoute}
       workspaceFullscreen={rides!==undefined}
-      workspaceFooter={<><CustomerCartDock/>{storeRoute?null:<CustomerMobileNavigation page={page} cartCount={cartCount}/>}</>}
+      workspaceFooter={<><CustomerCartDock/>{storeRoute?null:<CustomerMobileNavigation page={page} cartCount={cartCount} mapBackground={rides!==undefined}/>}</>}
       workspacePage={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||market!==undefined||reservations!==undefined||!!accountPanel} workspaceAccount={account==='1'&&(!accountPanel||accountPanel==='security')}
       enrollmentRole="customer"
       title={showOrders?'طلباتي':showSubscriptions?'الاشتراكات':market!==undefined?'السوق المفتوح':reservations!==undefined?'العروض والحجوزات':'المتاجر'}

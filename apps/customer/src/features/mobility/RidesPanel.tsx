@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ScrollView, View } from 'react-native';
 import { uuid } from 'expo';
 import {
   ServiceError,
@@ -38,6 +39,7 @@ import { RideRequestForm } from './RideRequestForm';
 type PendingRide = RequestRideInput & { requestId: string };
 
 export function RidesContent({ client, session, scope }: { client: Client; session: Session; scope: string }) {
+  const [showHistory, setShowHistory] = useState(false);
   const [rows, setRows] = useState<Ride[] | null>(null);
   const [areaRead, setAreaRead] = useState<TransportAreaRead<ActiveServiceArea>>({ status: 'loading', areas: [] });
   const areas = areaRead.areas;
@@ -376,7 +378,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
   }
 
   return (
-    <Stack gap="lg" testID="customer-rides-panel">
+    <View testID="customer-rides-panel" style={{ flex: 1, position: 'relative' }}>
       <RideRequestForm
         vehicleClass={vehicleClass}
         setVehicleClass={setVehicleClass}
@@ -417,12 +419,18 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
         fareEstimateBusy={fareEstimateBusy}
         fareEstimateError={fareEstimateError}
         onEstimateFare={() => void requestFareEstimate()}
+        onOpenHistory={() => setShowHistory(true)}
       />
 
-      <Card>
+      {showHistory ? <View style={{ position: 'absolute', top: 8, start: 8, end: 8, bottom: 108, zIndex: 4 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12 }}>
+      <Card elevated>
         <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
           <SectionTitle>سجل الرحلات</SectionTitle>
-          <Button compact variant="ghost" disabled={loading || busy} onPress={() => void load()}>تحديث</Button>
+          <Row gap="xs" alignItems="center">
+            <Button compact variant="ghost" disabled={loading || busy} onPress={() => void load()}>تحديث</Button>
+            <Button compact variant="secondary" onPress={() => setShowHistory(false)}>إغلاق</Button>
+          </Row>
         </Row>
         {trackingStale ? <Banner tone="warning" role="status">تعذّر تحديث حالة الرحلات. أعد المحاولة أو انتظر التحديث التلقائي.</Banner> : null}
         {history.denied ? <Stack gap="xs"><Body role="alert" color="warning">انتهت صلاحية الوصول إلى سجل الرحلات.</Body>
@@ -463,6 +471,8 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
         {history.pageError ? <Body role="alert" color="warning">تعذّر تحميل سجل إضافي. أعد المحاولة.</Body> : null}
         {!historyQuery && history.more ? <Button variant="secondary" disabled={history.loadingMore} onPress={() => void history.loadMore()}>عرض رحلات سابقة إضافية</Button> : null}
       </Card>
-    </Stack>
+      </ScrollView>
+      </View> : null}
+    </View>
   );
 }
