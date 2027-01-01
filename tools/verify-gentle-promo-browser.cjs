@@ -340,6 +340,23 @@ async function audit(page) {
       .getByTestId("gentle-promo-popup")
       .getByText(title, { exact: true })
       .waitFor({ timeout: 60000 });
+    const categoryBounds = await mediaSuccessPage
+        .getByRole("button", { name: "كل التصنيفات" })
+        .boundingBox(),
+      campaignRailBounds = await mediaSuccessPage
+        .getByTestId("customer-promo-campaigns-strip")
+        .boundingBox(),
+      discoveryTabBounds = await mediaSuccessPage
+        .getByRole("tab", { name: "الكل" })
+        .boundingBox();
+    assert.ok(
+      categoryBounds &&
+        campaignRailBounds &&
+        discoveryTabBounds &&
+        categoryBounds.y < campaignRailBounds.y &&
+        campaignRailBounds.y < discoveryTabBounds.y,
+      "Promotional campaign rail must appear on the shopping home between categories and store tabs",
+    );
     const loadedImageCard = mediaSuccessPage
       .getByRole("button", {
         name: `${title}، ${store.name}، تفاصيل العرض`,
