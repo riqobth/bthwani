@@ -96,21 +96,14 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
    onOpen={id=>router.replace({pathname:'/',params:{conversation:String(id)}})}/>
   <BasketReminderManage client={client} session={session} scope={scope} busy={busy}/>
   <BasketReminderHistory client={client} session={session} busy={busy} onOpen={onReminderOpen}/>
-  <Card padding="md" gap="xs" testID="customer-order-lookup">
-   <Field label="رقم الطلب" aria-label="رقم الطلب" keyboardType="numeric"
-    returnKeyType="search" onSubmitEditing={()=>{if(!busy&&orderNumber!==null)onReceipt(orderNumber)}}
-    value={lookup} onChangeText={setLookup} disabled={busy}/>
-   <Button variant="secondary" disabled={busy||orderNumber===null}
-    onPress={()=>{if(orderNumber!==null)onReceipt(orderNumber)}}>البحث عن إيصال الطلب</Button>
-  </Card>
   <Row gap="xs" flexWrap="wrap">
-   {filters.map(([id,label])=><Button key={id} selected={id===filter} disabled={busy}
+   {filters.map(([id,label])=><Button key={id} compact selected={id===filter} disabled={busy}
     variant={id===filter?'tonal':'secondary'} onPress={()=>{setCursors([]);onFilter(id)}}>{label}</Button>)}
   </Row>
   <Row gap="xs" flexWrap="wrap" testID="customer-order-handover-filter">
    {([['all','كل طرق التسليم'],['delivery','التوصيل'],['pickup','الاستلام من المتجر']] as const).map(([id,label])=>{
     const selected=id==='all'?handover===undefined:handover===id;
-    return <Button key={id} selected={selected} disabled={busy}
+    return <Button key={id} compact selected={selected} disabled={busy}
      variant={selected?'tonal':'secondary'} onPress={()=>{setCursors([]);setHandover(id==='all'?undefined:id)}}>{label}</Button>;
    })}
   </Row>
@@ -124,11 +117,6 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
   </Banner>:null}
   {page?.items.length===0?<EmptyState icon={<Feather name="clipboard" size={24} color={theme.accent}/>} role="status"
    title={search?'لا توجد طلبات مطابقة للبحث.':before===undefined?(filters.find(([id])=>id===filter)?.[2]??'لا توجد طلبات بعد.'):'لا توجد طلبات أقدم في هذه الصفحة.'}/>:null}
-  <Stack gap="xs">
-   <Field label="البحث في طلبات الحالة" value={query} maxLength={80} onChangeText={setQuery}/>
-   {query?<Button compact variant="ghost" onPress={()=>setQuery('')}>مسح بحث الطلبات</Button>:null}
-   {invalid?<Body role="alert" color="warning">استخدم حتى ٨ كلمات للبحث.</Body>:null}
-  </Stack>
   {page?.items.map(order=><Stack key={order.id} gap="xs" testID={`customer-history-order-${order.id}`}>
    <CustomerOrder key={`${order.revision}:${order.paymentStatus}`} client={client} session={session} order={order} send={send} busy={busy||actions.busy}
     actionPending={!actions.ready||actions.commands.some(a=>a.orderId===order.id)} onAction={actions.start} onChanged={refreshItemRemoval} onRefresh={refreshOrder}/>
@@ -144,5 +132,17 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
    {before!==undefined?<Button disabled={busy} variant="ghost" onPress={()=>setCursors(value=>value.slice(0,-1))}>الصفحة الأحدث</Button>:null}
    {next!==undefined?<Button disabled={busy} onPress={()=>setCursors(value=>value.at(-1)===next?value:[...value,next])}>عرض طلبات أقدم</Button>:null}
   </Row>:null}
+  <Stack gap="xs">
+   <Field label="البحث في طلبات الحالة" value={query} maxLength={80} onChangeText={setQuery}/>
+   {query?<Button compact variant="ghost" onPress={()=>setQuery('')}>مسح بحث الطلبات</Button>:null}
+   {invalid?<Body role="alert" color="warning">استخدم حتى ٨ كلمات للبحث.</Body>:null}
+  </Stack>
+  <Card padding="md" gap="xs" testID="customer-order-lookup">
+   <Field label="رقم الطلب" aria-label="رقم الطلب" keyboardType="numeric"
+    returnKeyType="search" onSubmitEditing={()=>{if(!busy&&orderNumber!==null)onReceipt(orderNumber)}}
+    value={lookup} onChangeText={setLookup} disabled={busy}/>
+   <Button variant="secondary" disabled={busy||orderNumber===null}
+    onPress={()=>{if(orderNumber!==null)onReceipt(orderNumber)}}>البحث عن إيصال الطلب</Button>
+  </Card>
  </Stack>;
 }
