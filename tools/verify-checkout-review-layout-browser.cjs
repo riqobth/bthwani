@@ -42,10 +42,24 @@ async function audit(page){
   assert.ok(bakery,'Synthetic owned Store missing');
   const page=await owner.context.newPage();
   await page.setViewportSize({width:390,height:844});
+  let positiveFee=true;
+  await page.route('**/service-areas/*/delivery-base-fee',async route=>{
+   const response=await route.fetch();
+   const fee=await response.json();
+   await route.fulfill({response,json:positiveFee?{...fee,baseFeeMinor:500,currency:'YER',revision:'1'}:fee});
+  });
   await page.goto(owner.origin+'/store/'+bakery.id);
   await page.getByRole('button',{name:/^إضافة خبز بر · رغيف$/}).click({timeout:60000});
   await page.getByRole('button',{name:/عرض الفاتورة/}).click({timeout:15000});
   await page.getByTestId('checkout-price-summary').waitFor({timeout:15000});
+  await page.getByText(/أجرة المنطقة الأساسية .*التوصيل غير متاح/).waitFor();
+  assert.ok(await page.getByRole('button',{name:/^تأكيد الطلب/}).isDisabled());
+  positiveFee=false;
+  await page.getByRole('button',{name:'إعادة التحقق من الأجرة'}).click();
+  const storeCaptain=page.getByTestId('checkout-handover-choice').getByRole('button',{name:'كابتن المتجر',exact:true});
+  await storeCaptain.click();
+  await page.getByText('يتولى المتجر التوصيل بكابتنه. يمكنك رفع شكوى من دعم الطلب بعد التأكيد.').waitFor();
+  await page.getByText('رسوم التوصيل',{exact:true}).first().waitFor();
   await page.getByRole('button',{name:'لديك رمز كوبون؟',exact:true}).click();
   await page.getByLabel('رمز الكوبون').waitFor();
   await page.getByRole('button',{name:'إخفاء حقل الكوبون',exact:true}).click();

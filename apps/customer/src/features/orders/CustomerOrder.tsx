@@ -13,13 +13,29 @@ import { formatMoney,parseHandoffProofInput, type Order } from '@bthwani/api-cli
 import type { Send } from '@bthwani/ui/delivery-board';
 import {DeliveryCodeScanner,deliveryScannerAvailable} from './DeliveryCodeScanner';
 import {splitPaymentLabel,orderStatusLabel as status,orderPaymentLabel as payment} from './order-receipt-text';
-import {canWithdrawPlatformDelivery,customerOrderGuidance} from './order-guidance';
+import {canWithdrawPlatformDelivery,customerOrderGuidance,customerOrderMilestones} from './order-guidance';
 import {canRequestPickupReplacement} from './pickup-journey';
 import {canCancelOrder,type OrderActionKind} from './order-action';
 
 const statusTone={pending:'warning',accepted:'accent',ready:'accent',completed:'success',rejected:'danger',cancelled:'neutral'} as const;
 const progress={withdrawn:'تم سحب عرض التوصيل.',expired:'انتهت مهلة عرض التوصيل دون قبول.',offered:'بانتظار كابتن',assigned:'قَبِل الكابتن المهمة',authorized:'بانتظار الاستلام من المتجر',picked_up:'مع الكابتن',delivered:'تم التسليم',returned:'أُعيد الطلب إلى المتجر للمراجعة'};
 const progressTone={withdrawn:'neutral',expired:'warning',offered:'warning',assigned:'accent',authorized:'accent',picked_up:'accent',delivered:'success',returned:'warning'} as const;
+
+function OrderMilestones({order}:{order:Order}){
+ const milestones=customerOrderMilestones(order);
+ if(!milestones.length)return null;
+ return <Stack gap="sm" padding="md" background="tint" radius="card">
+  <ItemTitle>مسار الطلب</ItemTitle>
+  {milestones.map(step=><Row key={step.label} alignItems="center" justifyContent="space-between" gap="sm">
+   <Body color={step.state==='current'?'accent':step.state==='done'?'success':'muted'} emphasis={step.state==='current'?'strong':undefined}>
+    {step.label}
+   </Body>
+   <Body size="caption" color={step.state==='current'?'accent':step.state==='done'?'success':'muted'}>
+    {step.state==='current'?'الآن':step.state==='done'?'مكتمل':'لاحقًا'}
+   </Body>
+  </Row>)}
+ </Stack>;
+}
 
 export function CustomerOrderSummary({order,showPrices=false,compact=false}:{order:Order;showPrices?:boolean;compact?:boolean}){
  const {id,deliveryStatus:stage}=order;
@@ -63,6 +79,7 @@ export function CustomerOrder({client,session,order,send,busy,actionPending,onAc
  const guidance=customerOrderGuidance(order);
  return <Card padding="lg" gap="md">
   <CustomerOrderSummary order={order} compact={!details}/>
+  {details?<OrderMilestones order={order}/>:null}
   {details?<OrderPreparationEstimate client={client} session={session} orderId={id}/>:null}
   <Button compact variant="ghost" expanded={details} onPress={()=>setDetails(value=>!value)}>
    {details?'إخفاء تفاصيل الطلب':'عرض تفاصيل الطلب'}

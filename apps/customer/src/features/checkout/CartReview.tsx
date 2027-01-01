@@ -159,6 +159,10 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  const baseFeeResult=baseFeeReview.result;
  const baseFee=baseFeeResult&&'fee' in baseFeeResult?baseFeeResult.fee:undefined;
  const baseFeeBlocked=effectiveMethod==='delivery'&&(!baseFee||((baseFee.baseFeeMinor??0)>0));
+ const deliveryFeeLabel=effectiveAreaId===undefined?'اختر منطقة التوصيل':
+  !baseFeeResult?'جارٍ التحقق…':'failed' in baseFeeResult?'تعذّر التحقق':
+  !baseFee||((baseFee.baseFeeMinor??0)>0)?'غير متاحة للتأكيد':
+  review.currency?formatMoney(0,review.currency):'لا تُحصّل';
  const thresholdResult=thresholdReview.result;
  const thresholdPolicy=thresholdResult&&'policy' in thresholdResult?thresholdResult.policy:undefined;
  const thresholdCurrencyMismatch=!!thresholdPolicy?.currency&&thresholdPolicy.currency!==review.currency;
@@ -383,19 +387,22 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
     <Row gap="xs" flexWrap="wrap">
      {platformDeliveryOk?<Button compact touchTarget flex={1} selected={effectiveMethod==='delivery'&&effectiveSource==='bthwani'} variant={effectiveMethod==='delivery'&&effectiveSource==='bthwani'?'tonal':'secondary'}
       disabled={busy} onPress={()=>{setHandoverMethod('delivery');setDeliverySource('bthwani')}}>كابتن بثواني</Button>:null}
-     <Button compact touchTarget flex={1} selected={effectiveMethod==='delivery'&&effectiveSource==='store'} variant={effectiveMethod==='delivery'&&effectiveSource==='store'?'tonal':'secondary'}
-      disabled={busy||!storeDeliveryOk} onPress={()=>{setHandoverMethod('delivery');setDeliverySource('store')}}>كابتن المتجر</Button>
+     {storeDeliveryOk?<Button compact touchTarget flex={1} selected={effectiveMethod==='delivery'&&effectiveSource==='store'} variant={effectiveMethod==='delivery'&&effectiveSource==='store'?'tonal':'secondary'}
+      disabled={busy} onPress={()=>{setHandoverMethod('delivery');setDeliverySource('store')}}>كابتن المتجر</Button>:null}
      {store.pickupEnabled?<Button compact touchTarget flex={1} aria-label="الاستلام من المتجر" selected={effectiveMethod==='pickup'} variant={effectiveMethod==='pickup'?'tonal':'secondary'}
       disabled={busy} onPress={()=>setHandoverMethod('pickup')}>استلام شخصي</Button>:null}
     </Row>
+    {!storeDeliveryOk?<Body size="caption" color="muted">توصيل المتجر غير مفعّل لهذا المتجر.</Body>:null}
     {effectiveMethod==='delivery'?<Stack gap="xs">
-     {!storeDeliveryOk?<Body size="caption" color="muted">توصيل المتجر غير متاح لهذا المتجر حاليًا.</Body>:null}
      <Body size="caption" color="muted">{effectiveSource==='store'
       ?'يتولى المتجر التوصيل بكابتنه. يمكنك رفع شكوى من دعم الطلب بعد التأكيد.'
       :'تتولى بثواني التوصيل. يمكنك رفع شكوى من دعم الطلب بعد التأكيد.'}</Body>
      <Body size="caption" color="muted">تظهر حالة الإسناد بعد تأكيد الطلب.</Body>
     </Stack>:null}
     {effectiveMethod==='delivery'?<Stack gap="sm">
+     <Row justifyContent="space-between" alignItems="center" gap="sm" flexWrap="wrap">
+      <Body emphasis="strong">رسوم التوصيل</Body><Body emphasis="strong">{deliveryFeeLabel}</Body>
+     </Row>
      {!thresholdResult?<Body color="muted">جارٍ التحقق من شروط التوصيل…</Body>:
       'failed' in thresholdResult?<Stack gap="xs">
        <Body role="alert" color="warning">تعذّر التحقق من شروط التوصيل. يمكنك إعادة المحاولة أو اختيار الاستلام.</Body>
@@ -422,8 +429,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
        baseFee.baseFeeMinor>0?<Stack gap="xs">
         <Body role="alert" color="warning">أجرة المنطقة الأساسية {formatMoney(baseFee.baseFeeMinor,baseFee.currency)} · التوصيل غير متاح حتى تتحدد جهة تحمل الأجرة. اختر الاستلام أو أعد التحقق.</Body>
         <Button compact variant="secondary" onPress={baseFeeReview.retry}>إعادة التحقق من الأجرة</Button>
-       </Stack>:<Body color="muted">أجرة المنطقة الأساسية {formatMoney(0,baseFee.currency)} · لا تُحصّل أجرة أساسية لهذا الطلب.</Body>:
-       <Body color="muted">لم تُحدد أجرة أساسية لهذه المنطقة. لن تُحصّل أجرة أساسية لهذا الطلب.</Body>}
+       </Stack>:null:null}
      {effectiveSource===undefined?<Body role="alert" color="warning">
       جهة التوصيل المختارة لم تعد متاحة. اختر طريقة تسليم متاحة.
      </Body>:null}
@@ -558,8 +564,8 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
     <Row justifyContent="space-between"><Body color="muted">التسليم</Body>
      <Body>{effectiveMethod==='pickup'?'استلام من المتجر':effectiveMethod==='delivery'?
       (effectiveSource==='bthwani'?'كابتن بثواني':effectiveSource==='store'?'كابتن المتجر':'لم يُحدد بعد'):'لم يُحدد بعد'}</Body></Row>
-    {effectiveMethod==='delivery'&&baseFee?.baseFeeMinor===0?<Row justifyContent="space-between">
-     <Body color="muted">أجرة المنطقة الأساسية</Body><Body>لا تُحصّل</Body></Row>:null}
+    {effectiveMethod==='delivery'?<Row justifyContent="space-between" gap="sm" flexWrap="wrap">
+     <Body color="muted">رسوم التوصيل</Body><Body>{deliveryFeeLabel}</Body></Row>:null}
    </Stack>:null}
    </Stack>
    {signedIn&&review.valid?<StorePolicyReview review={policies}/>:null}
