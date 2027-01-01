@@ -4,16 +4,13 @@ import Feather from "@expo/vector-icons/Feather";
 import { Image } from "expo-image";
 import { type ReactNode, useState } from "react";
 import {
-  Modal,
   Pressable,
   Text,
   useWindowDimensions,
   View,
 } from "react-native";
 import {
-  Body,
   BrandIconAction,
-  Button,
   Row,
   Stack,
 } from "../components/primitives";
@@ -46,9 +43,7 @@ export function StorefrontIdentity({
   const foreground =
     featured && (!shopping || featuredBackground)
       ? onColor(appearance.accent)
-      : shopping
-        ? theme.onBrand
-        : theme.onBrand;
+      : theme.onBrand;
   return (
     <Row flex={1} alignItems="center" gap="xs">
       {!shopping && logoUri && failedLogo !== logoUri ? (
@@ -130,8 +125,6 @@ export function StorefrontHeader({
   inquiryAction,
   busy,
   shopping = false,
-  coverUri,
-  coverAlt,
 }: {
   name: string;
   subtitle: string;
@@ -148,13 +141,9 @@ export function StorefrontHeader({
   inquiryAction?: ReactNode;
   busy: boolean;
   shopping?: boolean;
-  coverUri?: string;
-  coverAlt?: string;
 }) {
   const theme = useDesignTheme();
   const { width } = useWindowDimensions();
-  const [failedCover, setFailedCover] = useState<string>();
-  const [expandedCover, setExpandedCover] = useState(false);
   const back = shopping ? (
     <Pressable
       accessibilityRole="button"
@@ -241,64 +230,6 @@ export function StorefrontHeader({
       />
     </Row>
   );
-  const coverAction = (
-    label: string,
-    icon: "arrow-right" | "shopping-cart",
-    onPress: () => void,
-    badge = 0,
-  ) => (
-    <View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={badge > 0 ? `${label} (${badge})` : label}
-        disabled={busy}
-        accessibilityState={{ disabled: busy }}
-        onPress={onPress}
-        style={{
-          width: 44,
-          height: 44,
-          borderRadius: radii.pill,
-          backgroundColor: theme.surface,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <View
-          aria-hidden
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        >
-          <Feather name={icon} size={21} color={theme.text} />
-        </View>
-      </Pressable>
-      {badge > 0 ? (
-        <View
-          pointerEvents="none"
-          aria-hidden
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          style={{
-            position: "absolute",
-            top: -3,
-            end: -3,
-            minWidth: 20,
-            height: 20,
-            borderRadius: radii.pill,
-            backgroundColor: theme.action,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Text
-            style={{ color: theme.onAction, fontSize: 12, fontWeight: "700" }}
-          >
-            {badge}
-          </Text>
-        </View>
-      ) : null}
-    </View>
-  );
-  const showCover = !!coverUri && failedCover !== coverUri;
   if (shopping)
     return (
       <View
