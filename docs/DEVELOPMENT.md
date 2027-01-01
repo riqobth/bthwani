@@ -894,12 +894,12 @@ scope, result, impact on the decision and evidence location. Combine entries
 that share evidence. For focused work, record the direct check and any
 exceptional trigger without a tool inventory.
 
-When a trigger applies, perform its responsibility before acceptance.
-Use the named tool when its execution is required by the criterion or when
-it is needed to obtain the evidence. Guidance skills can be applied in the
-working context without a separate CLI. Reuse valid evidence for an unchanged
-candidate and scope. A qualified equivalent is allowed only when the owning
-policy permits it and establishes the same criterion. Record the equivalence
+When a trigger applies, perform its responsibility before acceptance. Run the
+named tool for triggered executable checks. Apply triggered guidance skills
+in the working context without a separate CLI unless execution is required.
+Reuse valid evidence for an unchanged candidate and scope. A qualified
+equivalent is allowed only when the owning policy permits it and establishes
+the same criterion. Record the equivalence
 and limitations. If a required tool or evidence is unavailable, record the
 concrete blocker, continue independent work and leave the affected acceptance
 open. Time pressure, task size and an unrelated passing check do not waive a gate.
