@@ -49,10 +49,12 @@ async function audit(page){
    await route.fulfill({response,json:positiveFee?{...fee,baseFeeMinor:500,currency:'YER',revision:'1'}:fee});
   });
   await page.goto(owner.origin+'/store/'+bakery.id);
-  await page.getByRole('button',{name:/^إضافة خبز بر · رغيف$/}).click({timeout:60000});
+  await page.getByRole('button',{name:/^إضافة (خبز بر · رغيف|عسل تجريبي · عبوة)$/}).click({timeout:60000});
   await page.getByRole('button',{name:/عرض الفاتورة/}).click({timeout:15000});
   await page.getByTestId('checkout-price-summary').waitFor({timeout:15000});
-  await page.getByText(/أجرة المنطقة الأساسية .*التوصيل غير متاح/).waitFor();
+  await page.getByTestId('checkout-handover-choice').getByRole('button',{name:'كابتن بثواني',exact:true}).click();
+  await page.getByTestId('checkout-price-summary').getByText(/أجرة المنطقة الأساسية .*5\.00 YER/).waitFor();
+  await page.getByText('الأجرة الأساسية غير معتمدة للتحصيل بعد. اختر الاستلام أو أعد التحقق من جهة تحمّل الأجرة.').waitFor();
   assert.ok(await page.getByRole('button',{name:/^تأكيد الطلب/}).isDisabled());
   positiveFee=false;
   await page.getByRole('button',{name:'إعادة التحقق من الأجرة'}).click();
@@ -82,7 +84,7 @@ async function audit(page){
     await route.fulfill({response,json:{...body,state:mode}});
    });
    await p.goto(actor.origin+'/store/'+bakery.id);
-   await p.getByRole('button',{name:/^إضافة خبز بر · رغيف$/}).click({timeout:60000});
+   await p.getByRole('button',{name:/^إضافة (خبز بر · رغيف|عسل تجريبي · عبوة)$/}).click({timeout:60000});
    await p.getByRole('button',{name:/عرض الفاتورة/}).click();
    const choice=p.getByTestId('checkout-handover-choice');
    const storeChoice=choice.getByRole('button',{name:'كابتن المتجر',exact:true});
