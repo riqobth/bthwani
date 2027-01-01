@@ -26,6 +26,7 @@ import {localSimulation,syntheticLocation} from '@bthwani/ui/local-simulation';
 import {compactDistanceLabel,straightLineKm,type NearbyOrigin} from '../locations/nearby-stores';
 import {cityHoursToday} from '../../stores/metadata/city-hours-today';
 import {DiscoveryHero} from '../DiscoveryHero';
+import {NextOpening} from '../../stores/NextOpening';
 const storeReelTargets=['store','product','offer'] as const;
 
 function StoreCardStars({rating}:{rating?:{total:number;count:number}}){
@@ -416,7 +417,8 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
          </View>
          <View style={{flex:1,minWidth:0,gap:4}}>
           <Text numberOfLines={1} style={[typeStyle('body'),{color:t.text,fontWeight:'700',fontSize:15}]}>{store.name}</Text>
-          <Text numberOfLines={1} style={[typeStyle('caption'),{color:t.muted,fontSize:12}]}>{`${store.activity} · ${store.city}`}</Text>
+          <Text numberOfLines={2} style={[typeStyle('caption'),{color:t.muted,fontSize:12}]}>{[store.address,store.city].filter(Boolean).join(' · ')||store.activity}</Text>
+          {!isOpen&&store.scheduleEnabled&&store.nextOpeningAt?<NextOpening instant={store.nextOpeningAt}/>:null}
           <Row gap="xs" alignItems="center" flexWrap="wrap">
            {store.pickupEnabled?<Badge tone="neutral">استلام</Badge>:null}
            {supportsDelivery(store)?<Badge tone="neutral">توصيل</Badge>:null}
