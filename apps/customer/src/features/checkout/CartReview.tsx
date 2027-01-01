@@ -203,6 +203,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  const currentAvailability=availability?.scope===requestScope?availability:null;
  const agreementGap=!!currentAvailability&&'state' in currentAvailability&&currentAvailability.state==='agreement_gap';
  const cashRequired=payableTotal!==null&&payableTotal>0&&!!currentAvailability&&'state' in currentAvailability&&currentAvailability.state==='cash';
+ const platformCollectionRequired=cashRequired||mixedRequired;
  const eligibilityBlocked=signedIn&&review.valid&&(!eligibilityScope||!currentAvailability||'failed' in currentAvailability||agreementGap||
   ((cashRequired||mixedRequired)&&(!selectionScope||cashSelection!==selectionScope)));
 
@@ -388,11 +389,14 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
      {platformDeliveryOk?<Button compact touchTarget flex={1} selected={effectiveMethod==='delivery'&&effectiveSource==='bthwani'} variant={effectiveMethod==='delivery'&&effectiveSource==='bthwani'?'tonal':'secondary'}
       disabled={busy} onPress={()=>{setHandoverMethod('delivery');setDeliverySource('bthwani')}}>كابتن بثواني</Button>:null}
      {storeDeliveryOk?<Button compact touchTarget flex={1} selected={effectiveMethod==='delivery'&&effectiveSource==='store'} variant={effectiveMethod==='delivery'&&effectiveSource==='store'?'tonal':'secondary'}
-      disabled={busy} onPress={()=>{setHandoverMethod('delivery');setDeliverySource('store')}}>كابتن المتجر</Button>:null}
+      disabled={busy||platformCollectionRequired} onPress={()=>{setHandoverMethod('delivery');setDeliverySource('store')}}>كابتن المتجر</Button>:null}
      {store.pickupEnabled?<Button compact touchTarget flex={1} aria-label="الاستلام من المتجر" selected={effectiveMethod==='pickup'} variant={effectiveMethod==='pickup'?'tonal':'secondary'}
       disabled={busy} onPress={()=>setHandoverMethod('pickup')}>استلام شخصي</Button>:null}
     </Row>
     {!storeDeliveryOk?<Body size="caption" color="muted">توصيل المتجر غير مفعّل لهذا المتجر.</Body>:null}
+    {storeDeliveryOk&&platformCollectionRequired?<Body size="caption" color="muted">
+     الدفع النقدي أو المختلط متاح حاليًا مع كابتن بثواني عند التوصيل.
+    </Body>:null}
     {effectiveMethod==='delivery'?<Stack gap="xs">
      <Body size="caption" color="muted">{effectiveSource==='store'
       ?'يتولى المتجر التوصيل بكابتنه. يمكنك رفع شكوى من دعم الطلب بعد التأكيد.'
@@ -521,7 +525,10 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
     </Stack>:mixedRequired?<Stack gap="sm" testID="checkout-mixed-payment">
      <Body emphasis="strong">الدفع بالمحفظة والنقد</Body>
      {!effectiveSource||effectiveSource!=='bthwani'||effectiveMethod!=='delivery'?
-      <Body role="alert" color="warning">اختر التوصيل بكابتن بثواني لإكمال الدفع.</Body>:<>
+      <Stack gap="xs"><Body role="alert" color="warning">اختر التوصيل بكابتن بثواني لإكمال الدفع.</Body>
+       {platformDeliveryOk?<Button compact variant="secondary" disabled={busy||locked}
+        onPress={()=>{setHandoverMethod('delivery');setDeliverySource('bthwani')}}>اختيار كابتن بثواني</Button>:null}
+      </Stack>:<>
       <Field label="المبلغ من المحفظة" aria-label="المبلغ من المحفظة" keyboardType="decimal-pad"
        value={walletInput} disabled={busy||locked} onChangeText={value=>{setWalletInput(value);setCashSelection(null);setConfirmedCash(null)}}/>
       {validWalletShare&&walletMinor!==null&&payableTotal!==null&&review.currency?<>
@@ -539,7 +546,11 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
        setCashSelection(selectionScope);
       }}>الدفع نقدًا عند الاستلام</Button>
       <Body color="muted">سلّم المبلغ للكابتن عند استلام الطلب.</Body></>:
-      <Body role="alert" color="warning">{platformDeliveryOk?'الدفع النقدي متاح مع كابتن بثواني فقط. اختره لإكمال الطلب.':'هذا المتجر يتطلب التوصيل بكابتن بثواني للطلبات المدفوعة.'}</Body>}
+      <Stack gap="xs">
+       <Body role="alert" color="warning">{platformDeliveryOk?'الدفع النقدي متاح مع كابتن بثواني فقط.':'الدفع النقدي غير متاح مع توصيل المتجر حاليًا.'}</Body>
+       {platformDeliveryOk?<Button compact variant="secondary" disabled={busy||locked}
+        onPress={()=>{setHandoverMethod('delivery');setDeliverySource('bthwani')}}>اختيار كابتن بثواني</Button>:null}
+      </Stack>}
     </Stack>:!requiresPickup&&currentAvailability&&'state' in currentAvailability&&currentAvailability.state==='wallet'?
      <Body color="muted">المحفظة · الدفع بعد تأكيد الطلب</Body>:null)}
    </Stack>

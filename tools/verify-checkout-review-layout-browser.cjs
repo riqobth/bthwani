@@ -73,6 +73,27 @@ async function audit(page){
   assert.ok(await page.getByTestId('checkout-payment-section').count());
   await audit(page);
   await page.screenshot({path:'/tmp/bthwani-checkout-review-mobile.png'});
+  for(const mode of ['cash','mixed']){
+   const actor=await login(browser,'merchant','customer');
+   const p=await actor.context.newPage();
+   await p.setViewportSize({width:390,height:844});
+   await p.route('**/public/stores/*/checkout-payment-readiness*',async route=>{
+    const response=await route.fetch(),body=await response.json();
+    await route.fulfill({response,json:{...body,state:mode}});
+   });
+   await p.goto(actor.origin+'/store/'+bakery.id);
+   await p.getByRole('button',{name:/^إضافة خبز بر · رغيف$/}).click({timeout:60000});
+   await p.getByRole('button',{name:/عرض الفاتورة/}).click();
+   const choice=p.getByTestId('checkout-handover-choice');
+   const storeChoice=choice.getByRole('button',{name:'كابتن المتجر',exact:true});
+   await choice.getByText('الدفع النقدي أو المختلط متاح حاليًا مع كابتن بثواني عند التوصيل.').waitFor();
+   assert.ok(await storeChoice.isDisabled());
+   await choice.getByRole('button',{name:'الاستلام من المتجر',exact:true}).click();
+   await p.getByRole('button',{name:'اختيار كابتن بثواني',exact:true}).click();
+   await p.getByTestId(mode==='cash'?'checkout-payment-choice':'checkout-mixed-payment').waitFor();
+   await audit(p);
+   await actor.context.close();
+  }
   console.log('PASS checkout review summary, handover, Arabic RTL and axe');
  } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1});
