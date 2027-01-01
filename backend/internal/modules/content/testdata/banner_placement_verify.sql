@@ -59,6 +59,18 @@ BEGIN
  EXCEPTION WHEN SQLSTATE '22023' THEN NULL;
  END;
 
+ IF NOT content.valid_banner_destination('discovery_offers',jsonb_build_object('kind','store','storeId',900000000001)) OR
+  content.valid_banner_destination('discovery_offers',jsonb_build_object('kind','browse')) OR
+  content.valid_banner_destination('discovery_offers',jsonb_build_object('kind','store','storeId',900000000001,'offerId',offer_id)) THEN
+  RAISE EXCEPTION 'Offer placement destination validation failed';
+ END IF;
+ created:=content.operator_create_banner(operator_subject,'00000000-0000-4000-8000-000000987615','discovery_offers',
+  'عرض متجر','','',jsonb_build_object('kind','store','storeId',900000000001),'highlight','draft',1);
+ IF created->>'outcome'<>'created' OR created->'banner'->>'placement'<>'discovery_offers' OR
+  jsonb_array_length(content.list_published_banners('discovery_offers'))<>0 THEN
+  RAISE EXCEPTION 'Offer placement draft isolation failed: %',created;
+ END IF;
+
  banners:=content.list_published_banners('reservations');
  IF jsonb_array_length(banners)<>0 OR
   jsonb_array_length(content.list_published_banners('discovery'))<>1 THEN

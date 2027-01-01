@@ -88,7 +88,7 @@ function CampaignImagePreview({c,imageUri,onClose}:{c:FeaturedMarketingCampaign;
  return <View role="dialog" accessibilityRole="dialog" accessibilityLabel={`صورة عرض متجر ${c.storeName}`}
   aria-modal={true} style={{flex:1,backgroundColor:theme.overlay,justifyContent:'center',padding:20,gap:16}}>
   <Row alignItems="center" justifyContent="space-between" gap="sm">
-   <Text style={[typeStyle('caption'),{color:theme.surface}]}>{`${c.storeName} · ${c.title}`}</Text>
+   <Text style={[typeStyle('caption'),{color:theme.text,backgroundColor:theme.surface,padding:6}]}>{`${c.storeName} · ${c.title}`}</Text>
    <Button compact variant="secondary" onPress={onClose}>إغلاق الصورة</Button>
   </Row>
   <View accessible={false} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"

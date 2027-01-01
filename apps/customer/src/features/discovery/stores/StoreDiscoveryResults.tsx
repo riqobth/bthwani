@@ -2,7 +2,9 @@ import {DiscoveryBarcode} from '../products/DiscoveryBarcode';
 import {DiscoveryProductSearch,type useDiscoveryProductSearch} from '../products/DiscoveryProductSearch';
 import {DiscoveryProductShelf} from '../products/DiscoveryProductShelf';
 import {useProductCategories} from '../useProductCategories';
+import {DiscoveryOfferBanners} from '../content/DiscoveryOfferBanners';
 import {MarketingCampaigns} from '../content/MarketingCampaigns';
+import {GentlePromoPopup} from '../content/GentlePromoPopup';
 import {openDiscoveryBanner} from '../content/DiscoveryBanner';
 import {DiscoveryBannerRail} from '../content/DiscoveryBannerRail';
 import {DiscoveryReelsRail} from '../content/DiscoveryReelsRail';
@@ -12,7 +14,7 @@ import {useEffect,useRef,useState} from 'react';
 import {categoryIconDigest,isBuiltinProductCategoryIcon,isBuiltinDiscoveryCategoryIcon,type DiscoveryCategoryIcon,type DiscoveryCategory} from '@bthwani/api-client';
 import type {productClient,ActiveServiceArea,CityOperatingHours,FeaturedMarketingCampaign,MerchandisingBanner,Offer,PublishedStore,Session} from '@bthwani/api-client';
 import {Badge,Body,Button,EmptyState,Row,SearchField,SectionTitle,Stack} from '@bthwani/ui/components';
-import {elevation,radii} from '@bthwani/design-system';
+import {radii} from '@bthwani/design-system';
 import {useDesignTheme,useDesignTypography} from '@bthwani/ui/theme';
 import Feather from '@expo/vector-icons/Feather';
 import {Image} from 'expo-image';
@@ -93,12 +95,12 @@ function CategoryTile({category,onPress,imageUri,tile=false}:{category:{id:numbe
  </Pressable>;
 }
 
-export function StoreDiscoveryResults({searchMode=false,api,session,scope,allStores,stores,serviceAreas,serviceAreasState='ready',onRetryServiceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onOpenCard,onOpenCampaign,productSearch,productSearchOpen,setProductSearchOpen,onOpenProduct,onOpenDiscoveryProduct,onChangeOffer,cartReady,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters,order,onOrder,nearby,browsingAddressId,browsingAreaId,onNearby,requestedPage,onPage,favoriteOnly,favoriteStatus,onFavoriteOnly,onFavoriteRefresh,onClearFilters}:{
+export function StoreDiscoveryResults({searchMode=false,api,session,scope,allStores,stores,serviceAreas,serviceAreasState='ready',onRetryServiceAreas,banners=[],offerBanners=[],offerBannersFailed=false,onRetryOfferBanners,campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onOpenCard,onOpenCampaign,productSearch,productSearchOpen,setProductSearchOpen,onOpenProduct,onOpenDiscoveryProduct,onChangeOffer,cartReady,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters,order,onOrder,nearby,browsingAddressId,browsingAreaId,onNearby,requestedPage,onPage,favoriteOnly,favoriteStatus,onFavoriteOnly,onFavoriteRefresh,onClearFilters}:{
  searchMode?:boolean;api:ReturnType<typeof productClient>;filtersOpen:boolean;onToggleFilters:()=>void;browseOnly:boolean;onRefresh:()=>void;refreshing:boolean;allStores:PublishedStore[];filters:StoreFilters;onFilters:(filters:StoreFilters)=>void;
  favoriteOnly:boolean;favoriteStatus:'idle'|'loading'|'ready'|'error';onFavoriteOnly:(value:boolean)=>void;onFavoriteRefresh:()=>void;onClearFilters:()=>void;
  session?:Session;scope?:string;
  order:StoreOrder;onOrder:(order:StoreOrder)=>void;nearby:NearbyOrigin|null;browsingAddressId?:number;browsingAreaId?:number;onNearby:(origin:NearbyOrigin|null)=>void;requestedPage:number;onPage:(page:number)=>void;
- stores:PublishedStore[];serviceAreas:ActiveServiceArea[];serviceAreasState?:'loading'|'ready'|'error';onRetryServiceAreas?:()=>void;banners?:MerchandisingBanner[];campaigns?:FeaturedMarketingCampaign[];carts:StoreCarts;query:string;busy:boolean;
+ stores:PublishedStore[];serviceAreas:ActiveServiceArea[];serviceAreasState?:'loading'|'ready'|'error';onRetryServiceAreas?:()=>void;banners?:MerchandisingBanner[];offerBanners?:MerchandisingBanner[];offerBannersFailed?:boolean;onRetryOfferBanners?:()=>void;campaigns?:FeaturedMarketingCampaign[];carts:StoreCarts;query:string;busy:boolean;
  onQuery:(value:string)=>void;onOpen:(id:number,gtin?:string,quantity?:number)=>void;onOpenCard:(id:number)=>void;onOpenCampaign:(id:number,campaignId:number)=>void;
  productSearch:ReturnType<typeof useDiscoveryProductSearch>;productSearchOpen:boolean;setProductSearchOpen:(open:boolean)=>void;onOpenProduct:(storeId:number,itemId:number,measured:boolean)=>void;
  onChangeOffer:(offer:Offer,delta:1|-1)=>boolean;cartReady:boolean;
@@ -292,7 +294,6 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
     onOpenStore={()=>onOpenCard(featuredStore.id)}/>:null}
   {!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen&&linkedBanners.length>0?<Stack gap="xs">
    <DiscoveryBannerRail banners={linkedBanners} imageUri={(id,digest)=>api.publicBannerImageUri(id,digest,'discovery')} onOpen={banner=>openDiscoveryBanner(banner,onOpen)}/>
-   <Button compact variant="ghost" onPress={()=>router.replace({pathname:'/',params:{bannerOffers:'1'}})}>جميع اللافتات المصوّرة</Button>
   </Stack>:null}
   {!browseOnly&&!searching&&!filtersOpen?<Stack gap="xs">
    {discoveryCategories===undefined?<Body role="status">جارٍ تحميل التصنيفات…</Body>:discoveryCategories===null?
@@ -324,10 +325,20 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
     </View>
    </Modal>
   </Stack>:null}
-  {!searchMode&&!browseOnly&&!searching&&!filtersOpen?<MarketingCampaigns api={api}
-   rows={filters.serviceAreaId!==undefined||filters.cityId!==undefined
-    ?campaigns.filter(c=>stores.some(store=>store.id===c.storeId)):campaigns}
-   discovery onOpen={onOpenCampaign}/>:null}
+  {!searchMode&&!browseOnly&&!searching&&!filtersOpen?<>
+   {offerBannersFailed&&onRetryOfferBanners?<Row alignItems="center" gap="sm" flexWrap="wrap">
+    <Body role="alert" color="warning">تعذّر تحميل بنرات عروض التسوق.</Body>
+    <Button compact variant="ghost" onPress={onRetryOfferBanners}>إعادة المحاولة</Button>
+   </Row>:null}
+   {offerBanners.length>0?<Stack gap="xs">
+    <GentlePromoPopup campaigns={campaigns} onOpen={onOpenCampaign}/>
+    <DiscoveryOfferBanners api={api} banners={offerBanners} onOpen={onOpenCard}
+     onCampaigns={campaigns.length?()=>router.push({pathname:'/',params:{campaigns:'1'}}):undefined}/>
+   </Stack>:<MarketingCampaigns api={api}
+    rows={filters.serviceAreaId!==undefined||filters.cityId!==undefined
+     ?campaigns.filter(c=>stores.some(store=>store.id===c.storeId)):campaigns}
+    discovery onOpen={onOpenCampaign}/>}
+  </>:null}
   {filtersOpen?<Stack gap="sm">
    <Body emphasis="strong">تصفية حسب الخدمة</Body>
    <Row gap="sm" flexWrap="wrap">

@@ -1,6 +1,6 @@
 import {discoveryOfferDetails} from './discovery-offer';
 import {useEffect,useMemo,useState} from 'react';
-import {AppState,Pressable,ScrollView,Text,View,useWindowDimensions} from 'react-native';
+import {AppState,Platform,Pressable,ScrollView,Text,View,useWindowDimensions} from 'react-native';
 import {Image} from 'expo-image';
 import Feather from '@expo/vector-icons/Feather';
 import {type DiscoveryOffer,type Offer,type PublicProductCategory,type PublishedStore,type productClient} from '@bthwani/api-client';
@@ -63,7 +63,7 @@ export function DiscoveryProductShelf({api,categories,stores,disabled,onOpen,onC
    <SectionTitle>استكشف الأقسام والمنتجات</SectionTitle>
    <Button compact variant="ghost" disabled={disabled} onPress={()=>onCategory(category)}>عرض الكل</Button>
   </Row>
-  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8}}>
+  <ScrollView horizontal tabIndex={Platform.OS==='web'?0:undefined} showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8}}>
    {roots.map(c=><Button key={c.id} compact touchTarget selected={c.id===category.id}
     variant={c.id===category.id?'tonal':'ghost'} onPress={()=>setSelected(c.id)}>{c.nameAr}</Button>)}
   </ScrollView>
@@ -74,7 +74,7 @@ export function DiscoveryProductShelf({api,categories,stores,disabled,onOpen,onC
    <Body role="alert" color="warning">تعذر تحميل المنتجات.</Body>
    <Button variant="secondary" onPress={()=>setAttempt(n=>n+1)}>إعادة تحميل المنتجات</Button>
   </Stack>:!items.length?<Body color="muted">لا توجد منتجات منشورة في هذا التصنيف حاليًا.</Body>:<>
-   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:10}}>
+   <ScrollView horizontal tabIndex={Platform.OS==='web'?0:undefined} showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:10}}>
     {items.map(item=>{
      const details=discoveryOfferDetails(item);
      const uri=images?.get(details.id),store=stores.find(s=>s.id===item.storeId);

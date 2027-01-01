@@ -26,7 +26,7 @@ func decodeBannerBody(w http.ResponseWriter, r *http.Request, dst any) bool {
 }
 
 func validBannerPlacement(placement httpapi.BannerPlacement) bool {
-	return placement == httpapi.BannerPlacementDiscovery || placement == httpapi.BannerPlacementReservations
+	return placement == httpapi.BannerPlacementDiscovery || placement == httpapi.BannerPlacementDiscoveryOffers || placement == httpapi.BannerPlacementReservations
 }
 
 func validBannerDestination(placement httpapi.BannerPlacement, destination httpapi.BannerDestination) bool {
@@ -41,6 +41,8 @@ func validBannerDestination(placement httpapi.BannerPlacement, destination httpa
 		case httpapi.BannerDestinationKindStore:
 			return validID(destination.StoreId) && destination.OfferId == nil
 		}
+	case httpapi.BannerPlacementDiscoveryOffers:
+		return destination.Kind == httpapi.BannerDestinationKindStore && validID(destination.StoreId) && destination.OfferId == nil
 	case httpapi.BannerPlacementReservations:
 		switch destination.Kind {
 		case httpapi.BannerDestinationKindNone:

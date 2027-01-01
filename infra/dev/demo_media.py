@@ -6,6 +6,8 @@ from pathlib import Path
 def with_market_media_assets(sql: str, root: Path) -> str:
     media = root / "infra/dev/demo/media"
     replacements = {
+        "__BTHWANI_DEMO_BAKERY_OFFER_BASE64__": "bakery-offer.jpg",
+        "__BTHWANI_DEMO_MARKET_OFFER_BASE64__": "market-offer.jpg",
         "__BTHWANI_DEMO_STORE_LOGO_BASE64__": "bakery-store-logo.png",
         "__BTHWANI_DEMO_STORE_COVER_BASE64__": "bakery-store-cover.jpg",
     }

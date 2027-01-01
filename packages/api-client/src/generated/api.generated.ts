@@ -22011,7 +22011,7 @@ export interface components {
             p95Millis: number | null;
         };
         /** @enum {string} */
-        BannerPlacement: "discovery" | "reservations";
+        BannerPlacement: "discovery" | "discovery_offers" | "reservations";
         /** @enum {string} */
         BannerDestinationKind: "none" | "browse" | "parcels" | "rides" | "reservations" | "store" | "reservation_offer";
         /** @description Closed destination object. Discovery allows none, browse, parcels, rides, reservations or store with storeId. Reservation placement allows none or reservation_offer with both storeId and offerId. */

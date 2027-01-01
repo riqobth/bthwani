@@ -1,5 +1,5 @@
 import { Form, Input, InputNumber, Select } from 'antd';
-import type { BannerTone } from '@bthwani/api-client';
+import type { BannerTone, MerchandisingBanner } from '@bthwani/api-client';
 
 export const bannerToneMeta: Record<BannerTone, string> = {
   accent: 'أساسي (أخضر)',
@@ -27,7 +27,7 @@ export function BannerFormFields({
   withPlaceholders = false,
 }: {
   routeKind: string | undefined;
-  placement: 'discovery'|'reservations'|undefined;
+  placement: MerchandisingBanner['placement']|undefined;
   reservationTargets?: {value:string;label:string}[];
   onSearchReservationTargets?: (query:string)=>void;
   statusLabel: string;
@@ -89,7 +89,7 @@ function BannerGridTail({
   withPlaceholders,
 }: {
   routeKind: string | undefined;
-  placement: 'discovery'|'reservations'|undefined;
+  placement: MerchandisingBanner['placement']|undefined;
   reservationTargets: {value:string;label:string}[];
   onSearchReservationTargets?: (query:string)=>void;
   statusLabel: string;
@@ -99,12 +99,13 @@ function BannerGridTail({
   return (
     <>
       <Form.Item name="placement" label="موضع اللافتة" rules={[{ required: true }]}>
-        <Select options={[{value:'discovery',label:'اكتشاف المتاجر'},{value:'reservations',label:'عروض الحجوزات'}]} />
+        <Select options={[{value:'discovery',label:'اكتشاف المتاجر'},{value:'discovery_offers',label:'بنرات عروض التسوق'},{value:'reservations',label:'عروض الحجوزات'}]} />
       </Form.Item>
+      {placement==='discovery_offers'?<p>احفظ اللافتة كمسودة، ثم ارفع صورة العرض وانشرها لتظهر في الرئيسية.</p>:null}
       <Form.Item name="routeKind" label="الوجهة" rules={[{ required: true }]}>
-        <Select options={bannerRouteOptions.filter(option=>placement==='reservations'?['none','reservation_offer'].includes(option.value):option.value!=='reservation_offer')} />
+        <Select options={bannerRouteOptions.filter(option=>placement==='reservations'?['none','reservation_offer'].includes(option.value):placement==='discovery_offers'?option.value==='store':option.value!=='reservation_offer')} />
       </Form.Item>
-      {routeKind === 'store' && placement==='discovery' ? (
+      {routeKind === 'store' && (placement==='discovery'||placement==='discovery_offers') ? (
         <Form.Item name="storeId" label="رقم المتجر" rules={[{ required: true, message: 'أدخل رقم المتجر' }]}>
           <InputNumber
             min={1}

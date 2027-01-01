@@ -13,8 +13,16 @@ const state = process.env.BTHWANI_SYNTHETIC_STATE,
   axe = process.env.BTHWANI_AXE_PATH,
   port = process.env.BTHWANI_PORT || "60279";
 if (!state || !axe) throw Error("Provide synthetic state and axe path");
+// Exercise the campaign fallback when no illustrated offer banners are published.
+// The illustrated banner journey is verified separately against the live market.
+async function campaignContext(browser,options){
+  const context=await browser.newContext(options);
+  await context.route(url=>url.pathname.endsWith("/content/banners")&&url.searchParams.get("placement")==="discovery_offers",
+    route=>route.fulfill({status:200,contentType:"application/json",body:"[]"}));
+  return context;
+}
 async function login(browser, identity, host) {
-  const context = await browser.newContext({
+  const context = await campaignContext(browser,{
     locale: "ar",
     viewport: { width: 1440, height: 1000 },
   });
@@ -161,7 +169,7 @@ async function audit(page) {
       );
       assert.ok(stopped.ok(), "Stop synthetic campaign " + stopped.status());
     };
-    const context = await browser.newContext({
+    const context = await campaignContext(browser,{
       locale: "ar",
       viewport: { width: 1440, height: 1000 },
     });
@@ -222,7 +230,7 @@ async function audit(page) {
         url.searchParams.get("campaign") === String(campaign.id),
     );
     await context.close();
-    const linked = await browser.newContext({ locale: "ar" }),
+    const linked = await campaignContext(browser,{ locale: "ar" }),
       linkedPage = await linked.newPage();
     await linkedPage.goto(origin + "/");
     await linkedPage
@@ -235,7 +243,7 @@ async function audit(page) {
         url.searchParams.get("campaign") === String(campaign.id),
     );
     await linked.close();
-    const narrow = await browser.newContext({
+    const narrow = await campaignContext(browser,{
       locale: "ar",
       viewport: { width: 390, height: 844 },
     });
@@ -276,7 +284,7 @@ async function audit(page) {
         .getByTestId("customer-promo-campaigns-strip")
         .screenshot({ path: process.env.BTHWANI_CAMPAIGN_NARROW_SCREENSHOT });
     await narrow.close();
-    const mediaFailure = await browser.newContext({
+    const mediaFailure = await campaignContext(browser,{
       locale: "ar",
       viewport: { width: 390, height: 844 },
     });
@@ -307,7 +315,7 @@ async function audit(page) {
       .getByRole("button", { name: "زيارة المتجر" })
       .waitFor({ timeout: 60000 });
     await mediaFailure.close();
-    const mediaSuccess = await browser.newContext({
+    const mediaSuccess = await campaignContext(browser,{
       locale: "ar",
       viewport: { width: 390, height: 844 },
     });
@@ -404,7 +412,7 @@ async function audit(page) {
         .getByTestId("customer-promo-campaigns-strip")
         .screenshot({ path: process.env.BTHWANI_CAMPAIGN_MEDIA_SCREENSHOT });
     await mediaSuccess.close();
-    const imageFailure = await browser.newContext({
+    const imageFailure = await campaignContext(browser,{
       locale: "ar",
       viewport: { width: 390, height: 844 },
     });

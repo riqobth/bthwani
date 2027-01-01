@@ -26,6 +26,9 @@ func TestValidBannerDestinationMatrix(t *testing.T) {
 		{"reservation offer rejects missing offer", httpapi.BannerPlacementReservations, httpapi.BannerDestination{Kind: httpapi.BannerDestinationKindReservationOffer, StoreId: &storeID}, false},
 		{"reservation placement rejects discovery destination", httpapi.BannerPlacementReservations, httpapi.BannerDestination{Kind: httpapi.BannerDestinationKindBrowse}, false},
 		{"Store destination rejects unsafe ID", httpapi.BannerPlacementDiscovery, httpapi.BannerDestination{Kind: httpapi.BannerDestinationKindStore, StoreId: &unsafeID}, false},
+		{"offer requires Store", httpapi.BannerPlacementDiscoveryOffers, httpapi.BannerDestination{Kind: httpapi.BannerDestinationKindStore, StoreId: &storeID}, true},
+		{"offer rejects unrelated destination", httpapi.BannerPlacementDiscoveryOffers, httpapi.BannerDestination{Kind: httpapi.BannerDestinationKindBrowse}, false},
+		{"offer rejects missing Store", httpapi.BannerPlacementDiscoveryOffers, httpapi.BannerDestination{Kind: httpapi.BannerDestinationKindStore}, false},
 		{"unknown placement rejected", httpapi.BannerPlacement("unknown"), httpapi.BannerDestination{Kind: httpapi.BannerDestinationKindNone}, false},
 	}
 	for _, tc := range cases {

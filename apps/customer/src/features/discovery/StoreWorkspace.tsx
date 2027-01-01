@@ -289,6 +289,12 @@ export function StoreWorkspace({
   );
   const bannerFeed = usePublicContentPage(readBanners, refresh);
   const banners = bannerFeed.state === "ready" ? bannerFeed.page.items : [];
+  const readOfferBanners = useCallback(async()=>({
+    items:shop===undefined&&sharedList===undefined&&savedLists!=="1"
+      ?await api.publishedBanners("discovery_offers"):[] as MerchandisingBanner[],
+  }),[api,shop,sharedList,savedLists]);
+  const offerFeed=usePublicContentPage(readOfferBanners,refresh);
+  const offerBanners=offerFeed.state==="ready"?offerFeed.page.items:[];
   const campaigns = useFeaturedCampaigns(api, refresh, savedLists !== "1");
   const [discard, setDiscard] = useState<{
     owner: string | undefined;
@@ -1654,6 +1660,9 @@ export function StoreWorkspace({
           onRetryServiceAreas={() => setServiceAreasRefresh((n) => n + 1)}
           campaigns={campaigns}
           banners={banners}
+          offerBanners={offerBanners}
+          offerBannersFailed={offerFeed.state==="failed"}
+          onRetryOfferBanners={()=>setRefresh(n=>n+1)}
           carts={storesForScope}
           query={query}
           busy={busy}

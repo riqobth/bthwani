@@ -22,7 +22,7 @@ const statusMeta: Record<BannerStatus, { label: string; color: string }> = {
 };
 
 type BannerFormValues = {
-  placement:'discovery'|'reservations';
+  placement:MerchandisingBanner['placement'];
   title: string;
   subtitle?: string;
   ctaLabel?: string;
@@ -50,16 +50,17 @@ function buildDestination(values:BannerFormValues):MerchandisingBanner['destinat
   return {kind:values.routeKind as 'none'|'browse'|'parcels'|'rides'|'reservations'};
 }
 
-function validPendingBannerPayload(value:{title:string;subtitle:string;ctaLabel:string;placement:'discovery'|'reservations';destination:MerchandisingBanner['destination'];tone:BannerTone;status:BannerStatus;sortOrder:number}):boolean{
+function validPendingBannerPayload(value:{title:string;subtitle:string;ctaLabel:string;placement:MerchandisingBanner['placement'];destination:MerchandisingBanner['destination'];tone:BannerTone;status:BannerStatus;sortOrder:number}):boolean{
   if(!value||typeof value!=='object'||!value.destination||typeof value.destination!=='object')return false;
   const destination=value.destination;
   const destinationStoreId=destination.storeId;
   const destinationOfferId=destination.offerId;
   const validDestination=value.placement==='discovery'
     ?(['none','browse','parcels','rides','reservations'].includes(destination.kind)||(destination.kind==='store'&&destinationStoreId!==undefined&&Number.isSafeInteger(destinationStoreId)&&destinationStoreId>0))
+    :value.placement==='discovery_offers'?(destination.kind==='store'&&destinationStoreId!==undefined&&Number.isSafeInteger(destinationStoreId)&&destinationStoreId>0)
     :(destination.kind==='none'||(destination.kind==='reservation_offer'&&destinationStoreId!==undefined&&destinationOfferId!==undefined&&Number.isSafeInteger(destinationStoreId)&&destinationStoreId>0&&Number.isSafeInteger(destinationOfferId)&&destinationOfferId>0));
   return typeof value.title==='string'&&typeof value.subtitle==='string'&&typeof value.ctaLabel==='string'&&
-    (value.placement==='discovery'||value.placement==='reservations')&&validDestination&&
+    (value.placement==='discovery'||value.placement==='discovery_offers'||value.placement==='reservations')&&validDestination&&
     ['accent','highlight','success','info'].includes(value.tone)&&['draft','published','archived'].includes(value.status)&&
     Number.isInteger(value.sortOrder)&&value.sortOrder>=0&&value.sortOrder<=10000;
 }
@@ -281,7 +282,7 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
       title: string;
       subtitle: string;
       ctaLabel: string;
-      placement:'discovery'|'reservations';
+      placement:MerchandisingBanner['placement'];
       destination:MerchandisingBanner['destination'];
       tone: BannerTone;
       status: BannerStatus;
@@ -365,7 +366,7 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
     {
       title: 'الوجهة',
       dataIndex: 'destination',
-      render: (destination:MerchandisingBanner['destination'],record) => <Tag>{record.placement==='reservations'?'الحجوزات':'الاكتشاف'} · {destination.kind==='store'?`متجر #${destination.storeId}`:destination.kind==='reservation_offer'?`عرض #${destination.offerId}`:destination.kind}</Tag>,
+      render: (destination:MerchandisingBanner['destination'],record) => <Tag>{record.placement==='reservations'?'الحجوزات':record.placement==='discovery_offers'?'عروض التسوق':'الاكتشاف'} · {destination.kind==='store'?`متجر #${destination.storeId}`:destination.kind==='reservation_offer'?`عرض #${destination.offerId}`:destination.kind}</Tag>,
     },
     {
       title: 'النمط',
@@ -461,7 +462,7 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
           name="createBanner"
           layout="vertical"
           initialValues={{ placement:'discovery',routeKind: 'browse', tone: 'highlight', status: 'draft', sortOrder: 100 }}
-          onValuesChange={changed=>{if('placement' in changed){createForm.setFieldsValue({routeKind:changed.placement==='reservations'?'none':'browse',storeId:undefined,reservationTarget:undefined});if(changed.placement==='reservations')void refreshReservationTargets();}}}
+          onValuesChange={changed=>{if('placement' in changed){createForm.setFieldsValue({routeKind:changed.placement==='reservations'?'none':changed.placement==='discovery_offers'?'store':'browse',storeId:undefined,reservationTarget:undefined});if(changed.placement==='reservations')void refreshReservationTargets();}}}
           onFinish={values => void onCreate(values)}
         >
           <BannerFormFields routeKind={createRouteKind} placement={createPlacement} reservationTargets={reservationTargets} onSearchReservationTargets={q=>void refreshReservationTargets(q)} statusLabel="الحالة الأولية" withPlaceholders />
@@ -529,7 +530,7 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
         onOk={() => editForm.submit()}
         destroyOnHidden
       >
-        <Form form={editForm} name="editBanner" layout="vertical" onValuesChange={changed=>{if('placement' in changed){editForm.setFieldsValue({routeKind:changed.placement==='reservations'?'none':'browse',storeId:undefined,reservationTarget:undefined});if(changed.placement==='reservations')void refreshReservationTargets();}}} onFinish={values => void onEditSubmit(values)}>
+        <Form form={editForm} name="editBanner" layout="vertical" onValuesChange={changed=>{if('placement' in changed){editForm.setFieldsValue({routeKind:changed.placement==='reservations'?'none':changed.placement==='discovery_offers'?'store':'browse',storeId:undefined,reservationTarget:undefined});if(changed.placement==='reservations')void refreshReservationTargets();}}} onFinish={values => void onEditSubmit(values)}>
           <BannerFormFields routeKind={editRouteKind} placement={editPlacement} reservationTargets={reservationTargets} onSearchReservationTargets={q=>void refreshReservationTargets(q)} statusLabel="الحالة" includeArchived />
         </Form>
       </Modal>

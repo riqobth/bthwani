@@ -10,7 +10,7 @@ const digestPattern=/^[0-9a-f]{64}$/;
 const requestIdPattern=/^(?!00000000-0000-0000-0000-000000000000$)[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const tones = new Set(["accent", "highlight", "success", "info"]);
 const statuses = new Set(["draft", "published", "archived"]);
-const placements = new Set(["discovery", "reservations"]);
+const placements = new Set(["discovery", "discovery_offers", "reservations"]);
 
 function validDestination(placement: string, value: unknown): boolean {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
@@ -18,7 +18,7 @@ function validDestination(placement: string, value: unknown): boolean {
   if (placement === "discovery" && ["none", "browse", "parcels", "rides", "reservations"].includes(String(d.kind))) {
     return Object.keys(d).length === 1;
   }
-  if (placement === "discovery" && d.kind === "store") {
+  if ((placement === "discovery" || placement === "discovery_offers") && d.kind === "store") {
     return Object.keys(d).length === 2 && storeId(d.storeId);
   }
   if (placement === "reservations" && d.kind === "none") return Object.keys(d).length === 1;
@@ -83,7 +83,7 @@ export function contentOperations(context: ClientContext) {
   const { api, apiUrl, headers, writeHeaders, bounded } = context;
   return {
     ...reelOperations(context),
-    publicBannerPage:(placement:'discovery'|'reservations',before?:number)=>bounded(async signal=>{
+    publicBannerPage:(placement:MerchandisingBanner['placement'],before?:number)=>bounded(async signal=>{
       if(before!==undefined&&!storeId(before))throw new ServiceError(400);
       const r=await api.GET("/content/banners/page",{signal,params:{query:{placement,before}}});
       if(!r.response.ok)throw new ServiceError(r.response.status);
@@ -94,7 +94,7 @@ export function contentOperations(context: ClientContext) {
         (page.nextBefore!==null&&(items.length!==24||items.at(-1)?.id!==page.nextBefore)))throw new ServiceError(503);
       return {items,nextBefore:page.nextBefore};
     }),
-    publicBannerImageUri:(id:number,digest:string,placement:'discovery'|'reservations')=>{
+    publicBannerImageUri:(id:number,digest:string,placement:MerchandisingBanner['placement'])=>{
       if(!storeId(id)||!digestPattern.test(digest)||!placements.has(placement))throw new ServiceError(400);
       return `${apiUrl}/content/banners/${id}/images/${digest}?placement=${placement}`;
     },
@@ -118,7 +118,7 @@ export function contentOperations(context: ClientContext) {
       if(banner.id!==id)throw new ServiceError(503);
       return banner;
     }),
-    publishedBanners: (placement:'discovery'|'reservations') =>
+    publishedBanners: (placement:MerchandisingBanner['placement']) =>
       bounded(async (signal): Promise<MerchandisingBanner[]> => {
         const r = await api.GET("/content/banners", { signal, params:{query:{placement}} });
         if (!r.response.ok) throw new ServiceError(r.response.status);

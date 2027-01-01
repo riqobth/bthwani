@@ -137256,6 +137256,7 @@
         "type": "string",
         "enum": [
           "discovery",
+          "discovery_offers",
           "reservations"
         ]
       },
