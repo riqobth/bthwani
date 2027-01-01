@@ -27,9 +27,13 @@ export function OrderActionRecovery({ actions, busy, onReceipt,client,session }:
       const result = readback?.result;
       const unidentifiedPayment = command.kind === 'pay' && readback?.attempt?.state === 'absent' &&
         readback.order?.paymentStatus !== 'unpaid';
+      const reviewedOrder=readback?.order;
+      const split=reviewedOrder?.revision===command.revision&&reviewedOrder.totalMinor===command.totalMinor&&
+        reviewedOrder.currency===command.currency?reviewedOrder.paymentSplit:undefined;
       return <Card key={command.requestId} gap="sm" testID={`customer-order-recovery-${command.orderId}`}>
-        <Body emphasis="strong">{command.kind === 'pay' ? 'حجز مبلغ' : 'إلغاء'} الطلب رقم {command.orderId}</Body>
-        {command.kind === 'pay' ? <Body>{formatMoney(command.totalMinor, command.currency)}</Body> : null}
+        <Body emphasis="strong">{command.kind === 'pay' ? 'متابعة دفع' : 'إلغاء'} الطلب رقم {command.orderId}</Body>
+        {command.kind === 'pay' ? <Body>إجمالي الطلب · {formatMoney(command.totalMinor, command.currency)}</Body> : null}
+        {command.kind==='pay'&&split?<Body>حصة المحفظة · {formatMoney(split.walletMinor,command.currency)}</Body>:null}
         <Banner tone="warning" role="status">
           {actions.reading ? 'جارٍ قراءة حالة الطلب الأصلية…' :
             result === 'retry' ? 'لم تتأكد النتيجة بعد. يمكنك إعادة إرسال الإجراء الأصلي بعد مراجعة الحالة.' :
