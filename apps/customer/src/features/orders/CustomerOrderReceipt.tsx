@@ -25,6 +25,7 @@ import {InspectedRefundReadback} from '@bthwani/ui/inspected-refund';
 import {localSimulation} from '@bthwani/ui/local-simulation';
 import {StorePageContent,storePageLabels} from '@bthwani/ui/store-page-content';
 import {orderReceiptText} from './order-receipt-text';
+import {ReceiptPaymentActions} from './ReceiptPaymentActions';
 
 type Receipt = Order | 'missing' | 'unavailable';
 
@@ -94,6 +95,8 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,fromNotifi
      {rescheduleDecision!==undefined?<Banner tone="info" role="status">{rescheduleDecision?'تم قبول الموعد البديل وتحديث الطلب.':'تم رفض الموعد البديل.'}</Banner>:null}
      {itemRemovalNotice?<ItemRemovalNotice outcome={itemRemovalNotice}/>:null}
      <CustomerOrderSummary order={entry} showPrices/>
+     {reader.scope?<ReceiptPaymentActions key={`${reader.scope}:payment:${entry.id}`}
+      client={reader.client} session={reader.session} scope={reader.scope} order={entry} busy={busy} onRefresh={refreshOrder}/>:null}
      <OrderSafetyGate client={reader.client} session={reader.session} id={entry.id} revision={entry.revision}
       enabled={['pending','accepted','ready'].includes(entry.status)}>
       <CustomerItemRemoval key={reader.scope+':'+entry.id} client={reader.client} session={reader.session} order={entry} busy={busy} onChanged={refreshItemRemoval} onRefresh={refreshOrder}/>

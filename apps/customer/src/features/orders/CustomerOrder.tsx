@@ -15,7 +15,7 @@ import {DeliveryCodeScanner,deliveryScannerAvailable} from './DeliveryCodeScanne
 import {splitPaymentLabel,orderStatusLabel as status,orderPaymentLabel as payment} from './order-receipt-text';
 import {canWithdrawPlatformDelivery,customerOrderGuidance,customerOrderMilestones} from './order-guidance';
 import {canRequestPickupReplacement} from './pickup-journey';
-import {canCancelOrder,type OrderActionKind} from './order-action';
+import {canCancelOrder,canPayOrder,type OrderActionKind} from './order-action';
 import {OrderWalletReview} from './OrderWalletReview';
 
 const statusTone={pending:'warning',accepted:'accent',ready:'accent',completed:'success',rejected:'danger',cancelled:'neutral'} as const;
@@ -95,7 +95,7 @@ export function CustomerOrder({client,session,order,send,busy,actionPending,onAc
   <OrderSafetyGate client={client} session={session} id={id} revision={revision} enabled={['pending','accepted','ready'].includes(order.status)}>
   {!confirm?<CustomerItemRemoval key={`${client.context(session)}:${order.id}`} client={client} session={session} order={order} busy={busy||actionPending} onChanged={onChanged} onRefresh={onRefresh}/>:null}
   {!confirm?<CustomerDeliveryReschedule key={`reschedule:${client.context(session)}:${order.id}`} client={client} session={session} order={order} busy={busy||actionPending} onChanged={onRefresh} onRefresh={onRefresh} onDecision={onRescheduleDecision}/>:null}
-  {!confirm&&order.paymentStatus==='unpaid'&&(!order.paymentSplit||order.paymentSplit.state==='unpaid')&&order.totalMinor>0&&['pending','accepted','ready'].includes(order.status)?
+  {!confirm&&canPayOrder(order)?
    <Button disabled={busy||actionPending} onPress={()=>setConfirm('pay')}>الدفع بالمحفظة</Button>:null}
   {confirm==='pay'&&!actionPending?<OrderWalletReview key={`${client.context(session)}:${order.id}:${order.revision}`}
    client={client} session={session} order={order} busy={busy} onBack={()=>setConfirm(undefined)}

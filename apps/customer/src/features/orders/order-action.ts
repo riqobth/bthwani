@@ -29,6 +29,11 @@ const revisionPattern = /^[1-9][0-9]{0,18}$/;
 const safeId = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) > 0;
 const activeOrder = (order: OrderFacts) => ['pending', 'accepted', 'ready'].includes(order.status);
 
+export function canPayOrder(order:Order):boolean {
+  return activeOrder(order)&&order.paymentStatus==='unpaid'&&order.totalMinor>0&&
+    (!order.paymentSplit||order.paymentSplit.state==='unpaid');
+}
+
 export function canCancelOrder(order: OrderFacts): boolean {
   // The server checks the captured policy, custody and financial evidence.
   return activeOrder(order);

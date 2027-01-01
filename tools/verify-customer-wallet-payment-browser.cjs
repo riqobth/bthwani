@@ -1,7 +1,7 @@
 // Creates and pays one disposable order in the local synthetic market.
 const assert=require('node:assert/strict');
 const {randomUUID}=require('node:crypto');
-const {chromium,login}=require('./browser-synthetic-session.cjs');
+const {chromium,login,audit}=require('./browser-synthetic-session.cjs');
 (async()=>{
  const browser=await chromium.launch({channel:'chrome',args:['--no-sandbox','--no-proxy-server']});
  try{
@@ -12,7 +12,7 @@ const {chromium,login}=require('./browser-synthetic-session.cjs');
    assert.ok(!wallets.some(w=>w.currency==='YER'&&w.balanceMinor>0),'Use an unfunded synthetic Merchant Customer');
   }
   await page.goto(origin+'/store/1');
-  await page.getByRole('button',{name:/^إضافة خبز بر · رغيف$/}).click({timeout:60000});
+  await page.getByRole('button',{name:/^إضافة (خبز بر · رغيف|عسل تجريبي · عبوة)$/}).first().click({timeout:60000});
   const invoice=page.getByRole('button',{name:/عرض الفاتورة/});
   const summary=page.getByTestId('checkout-price-summary');
   await summary.or(invoice).first().waitFor();
@@ -23,11 +23,13 @@ const {chromium,login}=require('./browser-synthetic-session.cjs');
   const response=await submitted;
   assert.ok(response.ok(),'Checkout '+response.status());
   const order=await response.json();
-  await page.goto(origin+'/?orders=1');
-  const card=page.getByTestId('customer-history-order-'+order.id);
+  const receipt=process.argv.includes('--receipt');
+  await page.goto(origin+(receipt?'/?order='+order.id:'/?orders=1'));
+  const card=page.getByTestId(receipt?'customer-order-receipt':'customer-history-order-'+order.id);
   await card.getByRole('button',{name:'الدفع بالمحفظة'}).click();
   const confirm=card.getByRole('button',{name:/تأكيد حجز/});
   await confirm.waitFor();
+  if(receipt)await audit(page,card);
   if(insufficient){
    await card.getByText('الرصيد غير كافٍ',{exact:false}).waitFor();
    assert.equal(await confirm.isDisabled(),true);
@@ -60,6 +62,7 @@ const {chromium,login}=require('./browser-synthetic-session.cjs');
   await confirm.click();
   const paid=await payment;
   assert.equal(paid.status(),200);
+  if(receipt)await card.getByText('المبلغ محجوز في المحفظة',{exact:true}).waitFor();
   const request=paid.request(),headers=await request.allHeaders();
   for(const key of ['cookie','host','content-length','connection'])delete headers[key];
   const replay=await context.request.post(origin+'/orders/'+order.id+'/pay',{headers,data:request.postDataJSON()});
