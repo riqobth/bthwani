@@ -611,6 +611,8 @@ def ensure_shared(selected_roles):
         account_roles.add("operator")
     if args.order_safety_demo:
         account_roles.update(("merchant", "customer"))
+    if args.own_store_checkout_demo:
+        account_roles.update(("merchant", "operator"))
     subjects = provision_accounts(account_roles, state, keys["password"], register, execute_seed_sql)
     if "operator" in account_roles:
         execute_seed_sql(Path("infra/dev/demo/system-observability.sql").read_text())
@@ -637,6 +639,8 @@ def ensure_shared(selected_roles):
         execute_seed_sql(Path("infra/dev/demo/delivery-funding.sql").read_text())
     if args.order_safety_demo:
         execute_seed_sql(Path("infra/dev/demo/order-safety.sql").read_text())
+    if args.own_store_checkout_demo:
+        execute_seed_sql(Path("infra/dev/demo/own-store-checkout.sql").read_text())
     if args.reschedule_demo:
         execute_seed_sql(Path("infra/dev/demo/delivery-reschedule.sql").read_text())
     if args.gift_credits_demo:
@@ -849,6 +853,8 @@ market_options = parser.add_mutually_exclusive_group()
 market_options.add_argument("--market", action="store_true", help="Initialize the daily synthetic market in this profile")
 market_options.add_argument("--no-market", action="store_true", help="Skip market initialization without deleting existing data")
 parser.add_argument("--wallet-demo", action="store_true", help="Seed local synthetic Customer wallet transfers")
+parser.add_argument("--own-store-checkout-demo", action="store_true",
+                    help="Fund the synthetic Merchant owner Customer account for own-Store checkout")
 parser.add_argument("--delivery-demo", action="store_true", help="Seed a synthetic paid order for the Customer and Captain previews")
 parser.add_argument("--shift-demo", action="store_true", help="Prepare a synthetic active Captain shift and its delivery scenario")
 parser.add_argument("--fare-demo", action="store_true", help="Prepare a synthetic requested ride for Captain fare offers")
@@ -893,6 +899,8 @@ if (args.market or args.no_market) and args.action != "up":
     parser.error("market options require up")
 if args.wallet_demo and args.action != "up":
     parser.error("--wallet-demo requires up")
+if args.own_store_checkout_demo and args.action != "up":
+    parser.error("--own-store-checkout-demo requires up")
 if args.delivery_demo and args.action != "up":
     parser.error("--delivery-demo requires up")
 if args.shift_demo and args.action != "up":
