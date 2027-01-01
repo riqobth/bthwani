@@ -35,7 +35,7 @@
 بعد تأهيل دورة صغيرة والحقوق والتكلفة. لم تُشغّل الأنظمة المرجعية ولم يُعتمد
 استيراد شفرتها أو تشغيل خدمة إضافية.
 
-تتوفر [متابعة فحص توصيل ون بتاريخ 2027-01-01](TAWSEELONE-2027-01-01.ar.md)
+يتوفر [تدقيق توصيل ون الموحد](COMPETITOR-TAWSEELONE.ar.md) ويضم متابعة 2027-01-01
 بحدود المشاهدة والتحليل الثابت ونتيجة التكييف المحلي.
 
 ## إعادة مطابقة الجولة الختامية · 2026-12-28
@@ -256,7 +256,7 @@
 | لوحة إيلين | [`COMPETITOR-ELLEEN-MERCHANT-2026-12-21.ar.md`](COMPETITOR-ELLEEN-MERCHANT-2026-12-21.ar.md) |
 | كيو | [`COMPETITOR-Q-2026-12-21.ar.md`](COMPETITOR-Q-2026-12-21.ar.md) |
 | شوالك | [`COMPETITOR-SHEWALAK-2026-12-21.ar.md`](COMPETITOR-SHEWALAK-2026-12-21.ar.md) |
-| توصيل ون | [`COMPETITOR-TAWSEELONE-2026-12-21.ar.md`](COMPETITOR-TAWSEELONE-2026-12-21.ar.md) |
+| توصيل ون | [`COMPETITOR-TAWSEELONE-2026-12-21.ar.md`](COMPETITOR-TAWSEELONE.ar.md#historical-2026-12-21) |
 | وصلني | [`COMPETITOR-WASLNY-2026-12-22.ar.md`](COMPETITOR-WASLNY-2026-12-22.ar.md) |
 | Samrim وSambthwani | [`REFERENCE-SAMRIM-SAMBTHWANI-2026-12-21.ar.md`](REFERENCE-SAMRIM-SAMBTHWANI-2026-12-21.ar.md) |
 | التجربة والذكاء | [`UX-INTELLIGENCE-REVIEW-2026-12-26.ar.md`](UX-INTELLIGENCE-REVIEW-2026-12-26.ar.md) |
