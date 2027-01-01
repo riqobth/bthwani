@@ -71,7 +71,7 @@ function CategoryTile({category,onPress,imageUri,tile=false}:{category:{id:numbe
     borderColor:t.border,borderWidth:1,alignItems:'center',justifyContent:'center'}}>
     {glyph}
    </View>
-   <Text numberOfLines={2} ellipsizeMode="tail" style={[typeStyle('caption'),{textAlign:'center',color:t.text,fontWeight:'600',lineHeight:15,width:'100%'}]}>{category.nameAr}</Text>
+   <Text numberOfLines={2} ellipsizeMode="tail" style={[typeStyle('caption'),{textAlign:'center',color:t.text,fontWeight:'600',lineHeight:17,width:'100%'}]}>{category.nameAr}</Text>
   </>}
  </Pressable>;
 }
@@ -248,7 +248,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
       <View style={{width:56,height:56,borderRadius:16,backgroundColor:t.tint,alignItems:'center',justifyContent:'center'}}>
        <Feather name="grid" size={22} color={t.accent}/>
       </View>
-      <Text numberOfLines={2} ellipsizeMode="tail" style={[typeStyle('caption'),{textAlign:'center',color:t.accent,fontWeight:'700',lineHeight:15,width:'100%'}]}>كل التصنيفات</Text>
+      <Text numberOfLines={2} ellipsizeMode="tail" style={[typeStyle('caption'),{textAlign:'center',color:t.accent,fontWeight:'700',lineHeight:17,width:'100%'}]}>كل التصنيفات</Text>
      </Pressable>
      {discoveryCategories.map(c=><CategoryTile key={c.id} category={c} imageUri={api.categoryIconImageUri} onPress={()=>openDiscoveryCategory(c)}/>)}
     </ScrollView>}

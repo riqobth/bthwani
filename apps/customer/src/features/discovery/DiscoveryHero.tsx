@@ -17,7 +17,7 @@ export function DiscoveryHero({storeName,imageUri,onBrowse,onOpenStore}:{storeNa
   <View style={{overflow:'hidden',borderRadius:radii.panel,flexDirection:'row',alignItems:'stretch'}}>
   <View style={{width:wide?'56%':'60%',justifyContent:'center',
    backgroundColor:t.tint,backgroundImage:`linear-gradient(to left, ${t.surface}, ${t.tint})`}}>
-   <Stack padding={wide?'section':'md'} gap={wide?'md':'sm'}>
+   <Stack padding={wide?'section':'sm'} gap={wide?'md':'xs'}>
      {wide?<Title color="text">{linked?`متجر قريب: ${storeName}`:'اكتشف متاجرك القريبة'}</Title>:<SectionTitle color="text">{linked?`متجر قريب: ${storeName}`:'اكتشف متاجرك القريبة'}</SectionTitle>}
      <Body size={wide?'body':'caption'} color="muted">{linked?'ابدأ التسوق من متجر متاح الآن.':'تصفح المتاجر المتاحة لك.'}</Body>
     <View style={{alignSelf:'flex-start'}}>
@@ -27,7 +27,7 @@ export function DiscoveryHero({storeName,imageUri,onBrowse,onOpenStore}:{storeNa
   </View>
   <Image source={linked?{uri:imageUri}:wide?foodWide:foodMobile} contentFit="cover"
    accessibilityLabel={linked?`صورة ${storeName}`:'صورة توضيحية للمقاضي الطازجة'}
-   style={{width:wide?'44%':'40%',minHeight:wide?240:180,backgroundColor:scheme==='dark'?t.surface:t.tint}}/>
+   style={{width:wide?'44%':'40%',minHeight:wide?240:144,backgroundColor:scheme==='dark'?t.surface:t.tint}}/>
   </View>
  </View>;
 }
