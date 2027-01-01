@@ -284,3 +284,29 @@ func (q *Queries) OperatorReviewReel(ctx context.Context, arg OperatorReviewReel
 	err := row.Scan(&result)
 	return result, err
 }
+
+const operatorServiceReels = `-- name: OperatorServiceReels :one
+SELECT content.operator_list_service_reels($1::uuid,$2::text,
+ $3::text,$4::integer,$5::bigint)::jsonb AS result
+`
+
+type OperatorServiceReelsParams struct {
+	Subject    pgtype.UUID
+	Service    string
+	Status     pgtype.Text
+	LimitCount int32
+	BeforeID   pgtype.Int8
+}
+
+func (q *Queries) OperatorServiceReels(ctx context.Context, arg OperatorServiceReelsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorServiceReels,
+		arg.Subject,
+		arg.Service,
+		arg.Status,
+		arg.LimitCount,
+		arg.BeforeID,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}

@@ -14,6 +14,8 @@ import { BannerScheduleModal } from './BannerScheduleModal';
 import { sortBanners } from './banner-order';
 import type { ColumnsType } from 'antd/es/table';
 import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
+import { ServiceFilterControl, type ServiceFilter } from '../../ui/service-filter';
+import { bannerServices } from './banner-service';
 
 const statusMeta: Record<BannerStatus, { label: string; color: string }> = {
   draft: { label: 'مسودة', color: 'default' },
@@ -58,7 +60,7 @@ function buildDestination(values:BannerFormValues):MerchandisingBanner['destinat
     const [storeId,offerId]=values.reservationTarget.split(':').map(Number);
     if(storeId!==undefined&&offerId!==undefined&&Number.isSafeInteger(storeId)&&storeId>0&&Number.isSafeInteger(offerId)&&offerId>0)return {kind:'reservation_offer',storeId,offerId};
   }
-  return {kind:values.routeKind as 'none'|'browse'|'parcels'|'rides'|'reservations'};
+  return {kind:values.routeKind as 'none'|'browse'|'parcels'|'rides'|'market'|'reservations'};
 }
 
 function validPendingBannerPayload(value:{title:string;subtitle:string;ctaLabel:string;placement:MerchandisingBanner['placement'];destination:MerchandisingBanner['destination'];tone:BannerTone;status:BannerStatus;sortOrder:number}):boolean{
@@ -67,7 +69,7 @@ function validPendingBannerPayload(value:{title:string;subtitle:string;ctaLabel:
   const destinationStoreId=destination.storeId;
   const destinationOfferId=destination.offerId;
   const validDestination=value.placement==='discovery'
-    ?(['none','browse','parcels','rides','reservations'].includes(destination.kind)||(destination.kind==='store'&&destinationStoreId!==undefined&&Number.isSafeInteger(destinationStoreId)&&destinationStoreId>0))
+    ?(['none','browse','parcels','rides','market','reservations'].includes(destination.kind)||(destination.kind==='store'&&destinationStoreId!==undefined&&Number.isSafeInteger(destinationStoreId)&&destinationStoreId>0))
     :value.placement==='discovery_offers'?(destination.kind==='store'&&destinationStoreId!==undefined&&Number.isSafeInteger(destinationStoreId)&&destinationStoreId>0)
     :(destination.kind==='none'||(destination.kind==='reservation_offer'&&destinationStoreId!==undefined&&destinationOfferId!==undefined&&Number.isSafeInteger(destinationStoreId)&&destinationStoreId>0&&Number.isSafeInteger(destinationOfferId)&&destinationOfferId>0));
   return typeof value.title==='string'&&typeof value.subtitle==='string'&&typeof value.ctaLabel==='string'&&
@@ -88,6 +90,7 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
   const reservationSearchGeneration=useRef(0);
   const [rows, setRows] = useState<MerchandisingBanner[]>([]);
   const [activePlacement,setActivePlacement]=useState<MerchandisingBanner['placement']>('discovery');
+  const [serviceFilter,setServiceFilter]=useState<ServiceFilter>('all');
   const unfinishedForms=useRef<Partial<Record<MerchandisingBanner['placement'],Partial<BannerFormValues>>>>({});
   const [filterStatus, setFilterStatus] = useState<'all' | BannerStatus>('all');
   const [imageBanner,setImageBanner]=useState<MerchandisingBanner|null>(null);
@@ -122,16 +125,16 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
     void load();
   }, [load]);
 
-  const placementRows=useMemo(()=>rows.filter(row=>row.placement===activePlacement),[rows,activePlacement]);
+  const serviceRows=useMemo(()=>serviceFilter==='all'?rows:rows.filter(row=>bannerServices(row).includes(serviceFilter)),[rows,serviceFilter]);
   const counts = useMemo(() => {
-    const result = { all: placementRows.length, published: 0, draft: 0, archived: 0 };
-    for (const row of placementRows) result[row.status] += 1;
+    const result = { all: serviceRows.length, published: 0, draft: 0, archived: 0 };
+    for (const row of serviceRows) result[row.status] += 1;
     return result;
-  }, [placementRows]);
+  }, [serviceRows]);
 
   const visibleRows = useMemo(
-    () => (filterStatus === 'all' ? placementRows : placementRows.filter(r => r.status === filterStatus)),
-    [placementRows, filterStatus],
+    () => (filterStatus === 'all' ? serviceRows : serviceRows.filter(r => r.status === filterStatus)),
+    [serviceRows, filterStatus],
   );
 
   function changePlacement(value:string){
@@ -281,7 +284,8 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
   }
 
   async function moveBanner(banner:MerchandisingBanner,direction:'up'|'down'){
-    if(saving)return;
+    if(saving||serviceFilter!=='all'||filterStatus!=='all')return;
+    const placementRows=rows.filter(row=>row.placement===banner.placement);
     const index=placementRows.findIndex(row=>row.id===banner.id);
     const neighbor=placementRows[index+(direction==='up'?-1:1)];
     if(index<0||!neighbor)return;
@@ -394,15 +398,20 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
       ),
     },
     {
+      title: 'موضع الظهور',
+      dataIndex: 'placement',
+      render: (placement: MerchandisingBanner['placement']) => placementMeta[placement].label,
+    },
+    {
       title: 'الوجهة',
       dataIndex: 'destination',
       render: (destination:MerchandisingBanner['destination']) => <Tag>{destination.kind==='store'?`متجر #${destination.storeId}`:destination.kind==='reservation_offer'?`عرض #${destination.offerId}`:bannerRouteOptions.find(option=>option.value===destination.kind)?.label??destination.kind}</Tag>,
     },
-    ...(activePlacement==='reservations'?[{
+    {
       title: 'النمط',
       dataIndex: 'tone',
       render: (tone: BannerTone) => toneMeta[tone],
-    }]:[]),
+    },
     {
       title: 'الترتيب',
       dataIndex: 'sortOrder',
@@ -412,7 +421,7 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
           <Typography.Text style={{whiteSpace:'nowrap'}}>{sortOrder}</Typography.Text>
           <Button
             size="small"
-            disabled={saving || filterStatus!=='all' || placementRows[0]?.id===record.id}
+            disabled={saving || filterStatus!=='all' || serviceFilter!=='all' || rows.filter(row=>row.placement===record.placement)[0]?.id===record.id}
             aria-label={`تقديم اللافتة ${record.title}`}
             onClick={() => void moveBanner(record,'up')}
           >
@@ -420,7 +429,7 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
           </Button>
           <Button
             size="small"
-            disabled={saving || filterStatus!=='all' || placementRows.at(-1)?.id===record.id}
+            disabled={saving || filterStatus!=='all' || serviceFilter!=='all' || rows.filter(row=>row.placement===record.placement).at(-1)?.id===record.id}
             aria-label={`تأخير اللافتة ${record.title}`}
             onClick={() => void moveBanner(record,'down')}
           >
@@ -486,6 +495,7 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
     <Space orientation="vertical" size="large" style={{ width: '100%' }}>
       {notice ? <Alert type="success" showIcon title={notice} /> : null}
       {error ? <Alert type="warning" showIcon title={error} /> : null}
+      <Typography.Title level={4}>إنشاء لافتة حسب موضع الظهور</Typography.Title>
       <Tabs activeKey={activePlacement} onChange={changePlacement}
         items={placements.map(placement=>({key:placement,label:placementMeta[placement].label,disabled:saving}))}/>
       <Typography.Text type="secondary">{placementMeta[activePlacement].description}</Typography.Text>
@@ -506,7 +516,7 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
       </Card>
 
       <Card
-        title={`المسجّلة · ${placementMeta[activePlacement].label}`}
+        title="اللافتات المسجّلة"
         extra={
           <Space wrap>
             <Segmented
@@ -525,15 +535,20 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
           </Space>
         }
       >
-        {filterStatus!=='all'?<Typography.Text type="secondary">اختر الكل لتغيير ترتيب اللافتات.</Typography.Text>:null}
+        <Space orientation="vertical" style={{width:'100%'}}>
+        <ServiceFilterControl value={serviceFilter} onChange={setServiceFilter} disabled={saving}/>
+        <Typography.Text type="secondary">تُعرض اللافتات المرتبطة بالخدمة من موضع ظهورها أو وجهتها. تشمل «الكل» اللافتات العامة أيضًا.</Typography.Text>
+        {filterStatus!=='all'||serviceFilter!=='all'?<Typography.Text type="secondary">اختر الكل في فلتر الخدمة والحالة لتغيير الترتيب داخل موضع الظهور.</Typography.Text>:null}
         <Table
           rowKey="id"
           columns={columns}
           dataSource={visibleRows}
           loading={loading}
+          locale={{emptyText:'لا توجد لافتات مطابقة.'}}
           scroll={{ x: 720 }}
           pagination={{ pageSize: 10, hideOnSinglePage: true }}
         />
+        </Space>
       </Card>
 
       {imageBanner?<BannerImageEditor key={imageBanner.id} client={client} session={session} banner={imageBanner}

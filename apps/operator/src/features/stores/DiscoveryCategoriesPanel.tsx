@@ -5,8 +5,14 @@ import {discoveryIconLabels,discoveryIconOptions,suggestDiscoveryIcon} from '../
 import {CategoryIconPreview} from '../../ui/CategoryIconPreview';
 import {CategoryIconField} from '../../ui/CategoryIconField';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
+import {ServiceFilterControl,type ServiceFilter} from '../../ui/service-filter';
 
 const destinationLabels={stores:'المتاجر',parcels:'وصل لي',rides:'نقل الركاب',shopping:'الشراء من المواقع العالمية',reservations:'العروض والحجوزات'};
+function categoryService(destination:DiscoveryDestination):ServiceFilter|undefined{
+ if(destination==='stores')return 'shopping';
+ if(destination==='rides'||destination==='reservations')return destination;
+ return undefined;
+}
 type Fields={nameAr:string;destination:DiscoveryDestination;icon:DiscoveryCategoryIcon;sortOrder:number;active:boolean;parentId:number|null};
 export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbidden}:{
  client:ReturnType<typeof productClient>;session:Session;onUnauthorized:()=>void;onForbidden:()=>void;
@@ -22,6 +28,7 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
  const [selected,setSelected]=useState<number|null>(null);
  const [reservationSelected,setReservationSelected]=useState<number|null>(null);
  const [search,setSearch]=useState('');
+ const [service,setService]=useState<ServiceFilter>('all');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [reservationBusy,setReservationBusy]=useState(false),[reservationError,setReservationError]=useState(''),[reservationNotice,setReservationNotice]=useState('');
  const [reservationCursor,setReservationCursor]=useState(0),[reservationPrevious,setReservationPrevious]=useState<number[]>([]);
@@ -156,18 +163,19 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
    {notice?<Alert type="success" title={notice} closable={{onClose:()=>setNotice('')}} showIcon/>:null}
   <Tabs activeKey={tab} onChange={(next:string)=>{setTab(next);if(next==='reservation-assign'&&reservationStores.length===0)void loadReservationStores(0)}} items={[
     {key:'categories',label:'التصنيفات',children:<Space orientation="vertical" style={{width:'100%'}}>
+     <ServiceFilterControl value={service} onChange={setService} services={['shopping','rides','reservations']} disabled={busy}/>
      <Space wrap><Button type="primary" disabled={busy} onClick={()=>edit('new')}>{pending.current?'استعادة الإنشاء':'إضافة تصنيف'}</Button>
       <Input allowClear aria-label="البحث في التصنيفات" placeholder="ابحث في التصنيفات" value={search} onChange={e=>setSearch(e.target.value)}/>
       <Button disabled={busy} onClick={()=>void load(cursors.at(-1)??0)}>تحديث</Button></Space>
      <Table<DiscoveryCategory> rowKey="id" loading={busy} dataSource={categories.filter(c=>
-      (c.nameAr+' '+destinationLabels[c.destination]).includes(search.trim()))} pagination={false} columns={[
+      (service==='all'||categoryService(c.destination)===service)&&(c.nameAr+' '+destinationLabels[c.destination]).includes(search.trim()))} pagination={false} columns={[
       {title:'التصنيف',dataIndex:'nameAr'},{title:'الوجهة',render:(_,c)=>destinationLabels[c.destination]},
       {title:'الأيقونة',render:(_,c)=><Space><CategoryIconPreview name={c.icon} imageUri={client.operatorCategoryIconImageUri}/>{categoryIconDigest(c.icon)?'أيقونة مخصصة':discoveryIconLabels[c.icon as keyof typeof discoveryIconLabels]}</Space>},
       {title:'الترتيب',render:(_,c)=>{
        const index=categories.findIndex(row=>row.id===c.id);
        return <Space>
-        <Button size="small" disabled={busy||index===0} aria-label={'تقديم '+c.nameAr} onClick={()=>void move(index,-1)}>أعلى</Button>
-        <Button size="small" disabled={busy||index===categories.length-1} aria-label={'تأخير '+c.nameAr} onClick={()=>void move(index,1)}>أسفل</Button>
+        <Button size="small" disabled={busy||service!=='all'||!!search.trim()||index===0} aria-label={'تقديم '+c.nameAr} onClick={()=>void move(index,-1)}>أعلى</Button>
+        <Button size="small" disabled={busy||service!=='all'||!!search.trim()||index===categories.length-1} aria-label={'تأخير '+c.nameAr} onClick={()=>void move(index,1)}>أسفل</Button>
        </Space>
       }},
       {title:'الظهور',render:(_,c)=><Popconfirm title={c.active?'إخفاء التصنيف من العملاء؟':'إظهار التصنيف للعملاء؟'}

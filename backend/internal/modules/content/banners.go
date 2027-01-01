@@ -36,7 +36,7 @@ func validBannerDestination(placement httpapi.BannerPlacement, destination httpa
 	case httpapi.BannerPlacementDiscovery:
 		switch destination.Kind {
 		case httpapi.BannerDestinationKindNone, httpapi.BannerDestinationKindBrowse, httpapi.BannerDestinationKindParcels,
-			httpapi.BannerDestinationKindRides, httpapi.BannerDestinationKindReservations:
+			httpapi.BannerDestinationKindRides, httpapi.BannerDestinationKindMarket, httpapi.BannerDestinationKindReservations:
 			return noIDs
 		case httpapi.BannerDestinationKindStore:
 			return validID(destination.StoreId) && destination.OfferId == nil

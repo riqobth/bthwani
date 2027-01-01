@@ -24,6 +24,11 @@ DECLARE
  reservation_banner_id bigint; image_data bytea:=decode('ffd8ffe000104a46494600010100000100010000ffd9','hex'); image_digest text; image_result jsonb; publish_result jsonb;
  first_offer bigint; second_offer bigint; discovery_id bigint; before_discovery jsonb; after_discovery jsonb;
 BEGIN
+ IF NOT content.valid_banner_destination('discovery','{"kind":"market"}'::jsonb) OR
+  content.valid_banner_destination('reservations','{"kind":"market"}'::jsonb) OR
+  content.valid_banner_destination('discovery','{"kind":"market","storeId":1}'::jsonb) THEN
+  RAISE EXCEPTION 'Market banner destination validation failed';
+ END IF;
  offer_result:=reservations.create_offer(merchant_subject,900000000001,offer_request,
   jsonb_build_object('requestId',offer_request,'title','عرض حجز للافتة','description','وصف اختبار','terms','شروط اختبار',
    'categoryId',900000000010,'mode','date_range','appointmentDurationMinutes',NULL,'priceUnit','day',

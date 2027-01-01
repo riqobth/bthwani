@@ -26,6 +26,7 @@ import {
   type productClient,
 } from '@bthwani/api-client';
 import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
+import { ServiceFilterControl } from '../../ui/service-filter';
 
 type OperatorClient = ReturnType<typeof productClient>;
 
@@ -116,6 +117,7 @@ export function ReelsPanel({
     onForbidden,
   );
   const [filter, setFilter] = useState<'all' | DiscoveryReelStatus>('all');
+  const [service, setService] = useState<'all' | 'shopping' | 'reservations'>('all');
   const [rows, setRows] = useState<ManagedDiscoveryReel[]>([]);
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -200,6 +202,8 @@ export function ReelsPanel({
         session,
         filter === 'all' ? undefined : filter,
         50,
+        undefined,
+        service === 'all' ? undefined : service,
       );
       if (read !== reelRead.current) return;
       setRows(list);
@@ -212,7 +216,7 @@ export function ReelsPanel({
     } finally {
       if (read === reelRead.current) setLoading(false);
     }
-  }, [client, filter, handleError, session]);
+  }, [client, filter, service, handleError, session]);
 
   useEffect(() => {
     void loadReels();
@@ -225,7 +229,7 @@ export function ReelsPanel({
     const read = ++reelRead.current;
     setLoading(true);
     try {
-      const list = await client.listOperatorReels(session, filter === 'all' ? undefined : filter, 50, before);
+      const list = await client.listOperatorReels(session, filter === 'all' ? undefined : filter, 50, before, service === 'all' ? undefined : service);
       if (read !== reelRead.current) return;
       setRows(previous => [...previous, ...list]);
       setHasMore(list.length === 50);
@@ -566,6 +570,9 @@ export function ReelsPanel({
           </Space>
         }
       >
+        <ServiceFilterControl value={service} services={['shopping','reservations']} onChange={value=>{
+          if(value==='all'||value==='shopping'||value==='reservations')setService(value);
+        }}/>
         <Table<ManagedDiscoveryReel>
           rowKey="id"
           columns={columns}

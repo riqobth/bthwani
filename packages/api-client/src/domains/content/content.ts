@@ -15,7 +15,7 @@ const placements = new Set(["discovery", "discovery_offers", "reservations"]);
 function validDestination(placement: string, value: unknown): boolean {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const d = value as Record<string, unknown>;
-  if (placement === "discovery" && ["none", "browse", "parcels", "rides", "reservations"].includes(String(d.kind))) {
+  if (placement === "discovery" && ["none", "browse", "parcels", "rides", "market", "reservations"].includes(String(d.kind))) {
     return Object.keys(d).length === 1;
   }
   if ((placement === "discovery" || placement === "discovery_offers") && d.kind === "store") {

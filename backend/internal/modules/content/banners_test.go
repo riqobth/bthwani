@@ -16,6 +16,8 @@ func TestValidBannerDestinationMatrix(t *testing.T) {
 		valid     bool
 	}{
 		{"discovery without destination", httpapi.BannerPlacementDiscovery, httpapi.BannerDestination{Kind: httpapi.BannerDestinationKindNone}, true},
+		{"discovery market destination", httpapi.BannerPlacementDiscovery, httpapi.BannerDestination{Kind: httpapi.BannerDestinationKindMarket}, true},
+		{"reservation placement rejects market", httpapi.BannerPlacementReservations, httpapi.BannerDestination{Kind: httpapi.BannerDestinationKindMarket}, false},
 		{"discovery reservations destination", httpapi.BannerPlacementDiscovery, httpapi.BannerDestination{Kind: httpapi.BannerDestinationKindReservations}, true},
 		{"discovery Store destination", httpapi.BannerPlacementDiscovery, httpapi.BannerDestination{Kind: httpapi.BannerDestinationKindStore, StoreId: &storeID}, true},
 		{"discovery rejects reservation offer", httpapi.BannerPlacementDiscovery, httpapi.BannerDestination{Kind: httpapi.BannerDestinationKindReservationOffer, StoreId: &storeID, OfferId: &offerID}, false},

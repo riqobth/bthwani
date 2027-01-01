@@ -132,3 +132,7 @@ SELECT support.captain_ride_case_by_request(sqlc.arg(subject)::uuid,sqlc.arg(req
 
 -- name: CaptainRideReplyByRequest :one
 SELECT support.captain_ride_reply_by_request(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(request_key)::uuid)::jsonb AS result;
+
+-- name: OperatorServiceQueue :one
+SELECT support.operator_service_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint,
+ sqlc.arg(filter_state)::text,sqlc.arg(service)::text)::jsonb AS result;

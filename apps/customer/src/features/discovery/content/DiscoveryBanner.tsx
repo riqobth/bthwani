@@ -58,6 +58,7 @@ export function openDiscoveryBanner(banner:PreviewBanner,onOpenStore:(id:number)
  if(destination.kind==='browse')router.replace({pathname:'/',params:{browse:'1'}});
  else if(destination.kind==='parcels')router.replace({pathname:'/',params:{parcels:'1'}});
  else if(destination.kind==='rides')router.replace({pathname:'/',params:{rides:'1'}});
+ else if(destination.kind==='market')router.replace({pathname:'/',params:{market:'1'}});
  else if(destination.kind==='reservations')router.replace({pathname:'/',params:{reservations:'1'}});
  else if(destination.kind==='reservation_offer'&&destination.storeId&&destination.offerId)router.replace({pathname:'/',params:{reservations:'1',reservationStoreId:String(destination.storeId),reservationOfferId:String(destination.offerId)}});
  else if(destination.kind==='store'&&destination.storeId)onOpenStore(destination.storeId);

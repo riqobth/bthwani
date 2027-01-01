@@ -13,6 +13,8 @@ export const bannerRouteOptions = [
   { value: 'browse', label: 'تصفح المتاجر' },
   { value: 'parcels', label: 'وصل لي' },
   { value: 'rides', label: 'نقل الركاب' },
+  { value: 'market', label: 'السوق المفتوح' },
+  { value: 'reservations', label: 'العروض والحجوزات' },
   { value: 'store', label: 'متجر محدد' },
   { value: 'reservation_offer', label: 'عرض حجز محدد' },
 ];

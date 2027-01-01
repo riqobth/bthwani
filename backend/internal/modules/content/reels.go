@@ -216,12 +216,23 @@ func (a Content) ListOperatorReels(w http.ResponseWriter, r *http.Request, param
 		}
 		status = pgtype.Text{String: s, Valid: true}
 	}
-	raw, err := a.queries.OperatorListReels(r.Context(), queries.OperatorListReelsParams{
-		Subject:    pgtype.UUID{Bytes: subject, Valid: true},
-		Status:     status,
-		LimitCount: limit,
-		BeforeID:   before,
-	})
+	var raw []byte
+	var err error
+	if params.Service != nil {
+		service := string(*params.Service)
+		if len(r.URL.Query()["service"]) != 1 || (service != "shopping" && service != "reservations") {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		raw, err = a.queries.OperatorServiceReels(r.Context(), queries.OperatorServiceReelsParams{
+			Subject: pgtype.UUID{Bytes: subject, Valid: true}, Service: service,
+			Status: status, LimitCount: limit, BeforeID: before,
+		})
+	} else {
+		raw, err = a.queries.OperatorListReels(r.Context(), queries.OperatorListReelsParams{
+			Subject: pgtype.UUID{Bytes: subject, Valid: true}, Status: status, LimitCount: limit, BeforeID: before,
+		})
+	}
 	writeReelJSON[[]httpapi.ManagedDiscoveryReel](w, raw, err)
 }
 

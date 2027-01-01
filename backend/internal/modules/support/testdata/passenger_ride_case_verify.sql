@@ -33,6 +33,12 @@ BEGIN
   RAISE EXCEPTION 'Another passenger could read a case'; END IF;
  detail:=support.read_case(operator,true,(created->>'id')::bigint,NULL);
  IF detail#>>'{case,rideId}' IS DISTINCT FROM ride::text THEN RAISE EXCEPTION 'Operator lost ride reference'; END IF;
+ detail:=support.operator_service_queue(operator,NULL,'all','rides');
+ IF NOT EXISTS(SELECT FROM jsonb_array_elements(detail->'items') c WHERE c->>'id'=created->>'id') OR
+  EXISTS(SELECT FROM jsonb_array_elements(support.operator_service_queue(operator,NULL,'all','shopping')->'items') c WHERE c->>'id'=created->>'id') OR
+  support.operator_service_queue(passenger,NULL,'all','rides')<>'404'::jsonb OR
+  support.operator_service_queue(operator,NULL,'all','unknown')<>'400'::jsonb
+ THEN RAISE EXCEPTION 'Service support queue scope or authorization failed'; END IF;
 END;
 $test$;
 RESET ROLE;

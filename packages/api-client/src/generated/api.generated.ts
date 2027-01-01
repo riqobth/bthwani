@@ -22013,8 +22013,8 @@ export interface components {
         /** @enum {string} */
         BannerPlacement: "discovery" | "discovery_offers" | "reservations";
         /** @enum {string} */
-        BannerDestinationKind: "none" | "browse" | "parcels" | "rides" | "reservations" | "store" | "reservation_offer";
-        /** @description Closed destination object. Discovery allows none, browse, parcels, rides, reservations or store with storeId. Reservation placement allows none or reservation_offer with both storeId and offerId. */
+        BannerDestinationKind: "none" | "browse" | "parcels" | "rides" | "market" | "reservations" | "store" | "reservation_offer";
+        /** @description Closed destination object. Discovery allows none, browse, parcels, rides, market, reservations or store with storeId. Reservation placement allows none or reservation_offer with both storeId and offerId. */
         BannerDestination: {
             kind: components["schemas"]["BannerDestinationKind"];
             /** Format: int64 */
@@ -35836,6 +35836,7 @@ export interface operations {
     ListOperatorSupportCases: {
         parameters: {
             query?: {
+                service?: "shopping" | "rides";
                 /** @description Exact order ID */
                 orderId?: number;
                 /** @description Exclusive latest message ID for activity ordering */
@@ -68648,6 +68649,7 @@ export interface operations {
     ListOperatorReels: {
         parameters: {
             query?: {
+                service?: "shopping" | "reservations";
                 status?: components["schemas"]["DiscoveryReelStatus"];
                 before?: number;
                 limit?: number;

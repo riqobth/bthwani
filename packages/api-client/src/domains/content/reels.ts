@@ -84,19 +84,21 @@ export function reelOperations(context: ClientContext) {
         if (!Array.isArray(r.data)) throw new ServiceError(503);
         return r.data.map(parsePublicDiscoveryReel);
       }),
-    listOperatorReels: (s: Session, status?: DiscoveryReelStatus, limit = 50, before?: number) =>
+    listOperatorReels: (s: Session, status?: DiscoveryReelStatus, limit = 50, before?: number, service?: 'shopping' | 'reservations') =>
       bounded(async (signal) => {
-        if ((status !== undefined && !statuses.has(status)) || !Number.isInteger(limit) || limit < 1 || limit > 100 || (before !== undefined && !storeId(before))) {
+        if ((status !== undefined && !statuses.has(status)) || (service !== undefined && service !== 'shopping' && service !== 'reservations') || !Number.isInteger(limit) || limit < 1 || limit > 100 || (before !== undefined && !storeId(before))) {
           throw new ServiceError(400);
         }
         const r = await api.GET("/operator/content/reels", {
           signal,
           headers: headers(s),
-          params: { query: { status, limit, before } },
+          params: { query: { status, limit, before, ...(service ? { service } : {}) } },
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         if (!Array.isArray(r.data)) throw new ServiceError(503);
-        return r.data.map(parseManagedDiscoveryReel);
+        const rows = r.data.map(parseManagedDiscoveryReel);
+        if (service && rows.some(row => (row.targetType === 'reservation_offer') !== (service === 'reservations'))) throw new ServiceError(503);
+        return rows;
       }),
     createOperatorReel: (s: Session, body: CreateOperatorReelInput) =>
       bounded(async (signal) => {

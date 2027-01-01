@@ -79,3 +79,7 @@ SELECT content.merchant_submit_store_reel(
     sqlc.arg(rights_reference)::text,
     sqlc.arg(rights_confirmed)::boolean
 )::jsonb AS result;
+
+-- name: OperatorServiceReels :one
+SELECT content.operator_list_service_reels(sqlc.arg(subject)::uuid,sqlc.arg(service)::text,
+ sqlc.narg(status)::text,sqlc.arg(limit_count)::integer,sqlc.narg(before_id)::bigint)::jsonb AS result;

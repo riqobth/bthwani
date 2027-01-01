@@ -23646,6 +23646,15 @@
         },
         "parameters": [
           {
+            "name": "service",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["shopping", "rides"]
+            }
+          },
+          {
             "name": "orderId",
             "in": "query",
             "schema": {
@@ -74200,6 +74209,15 @@
           }
         ],
         "parameters": [
+          {
+            "name": "service",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["shopping", "reservations"]
+            }
+          },
           {
             "name": "status",
             "in": "query",
@@ -137267,6 +137285,7 @@
           "browse",
           "parcels",
           "rides",
+          "market",
           "reservations",
           "store",
           "reservation_offer"
@@ -137275,7 +137294,7 @@
       "BannerDestination": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Closed destination object. Discovery allows none, browse, parcels, rides, reservations or store with storeId. Reservation placement allows none or reservation_offer with both storeId and offerId.",
+        "description": "Closed destination object. Discovery allows none, browse, parcels, rides, market, reservations or store with storeId. Reservation placement allows none or reservation_offer with both storeId and offerId.",
         "required": [
           "kind"
         ],

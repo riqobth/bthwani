@@ -108,14 +108,16 @@ export function supportOperations({api,writeHeaders,bounded}:ClientContext){
    if(m.role!=='captain'||m.body!==body)throw new ServiceError(503);
    return m;
   }),
-  supportCases:(s:Session,operator=false,before?:number,state?:'all'|'open'|'resolved'|'escalated',orderId?:number)=>bounded(async(signal):Promise<SupportCaseList>=>{
+  supportCases:(s:Session,operator=false,before?:number,state?:'all'|'open'|'resolved'|'escalated',orderId?:number,service?:'shopping'|'rides')=>bounded(async(signal):Promise<SupportCaseList>=>{
    ids(orderId,before);
    if(state!==undefined&&(!operator||!['all','open','resolved','escalated'].includes(state)))throw new ServiceError(400);
+   if(service!==undefined&&(!operator||orderId!==undefined||!['shopping','rides'].includes(service)))throw new ServiceError(400);
    const params={query:{...(before===undefined?{}:{before}),...(orderId===undefined?{}:{orderId})}};const headers=writeHeaders(s);
-   const r=operator?await api.GET('/operator/support/cases',{signal,headers,params:{query:{...params.query,...(state?{state}:{})}}}):await api.GET('/me/support/cases',{signal,headers,params});
+   const r=operator?await api.GET('/operator/support/cases',{signal,headers,params:{query:{...params.query,...(state?{state}:{}),...(service?{service}:{})}}}):await api.GET('/me/support/cases',{signal,headers,params});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const result=page(r.data,parseCase,before,c=>c.latestMessageId);
    if((!operator&&result.items.some(c=>c.reporterRole!==undefined))||!supportOrderMatches(result.items,orderId))throw new ServiceError(503);
+   if(service&&result.items.some(c=>(c.rideId!==undefined)!==(service==='rides')))throw new ServiceError(503);
    if(state&&state!=='all'&&result.items.some(c=>c.state!==(state==='escalated'?'open':state)))throw new ServiceError(503);
    return result;
   }),

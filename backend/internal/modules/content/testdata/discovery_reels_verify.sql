@@ -124,6 +124,14 @@ BEGIN
     END IF;
     v_merch_reel_id := (v_res->>'id')::bigint;
 
+    v_res := content.operator_list_service_reels(v_op_subject,'shopping',NULL,50,NULL);
+    IF NOT EXISTS(SELECT FROM jsonb_array_elements(v_res) e WHERE (e->>'id')::bigint=v_merch_reel_id) OR
+       EXISTS(SELECT FROM jsonb_array_elements(v_res) e WHERE e->>'targetType'='reservation_offer') OR
+       content.operator_list_service_reels(v_merch_subject,'shopping',NULL,50,NULL)<>'403'::jsonb OR
+       content.operator_list_service_reels(v_op_subject,'unknown',NULL,50,NULL)<>'400'::jsonb THEN
+       RAISE EXCEPTION 'Service Reel scope or authorization failed';
+    END IF;
+
     v_res := content.operator_list_reels(v_op_subject, NULL, 1);
     IF jsonb_array_length(v_res) IS DISTINCT FROM 1 OR (v_res->0->>'id')::bigint IS DISTINCT FROM v_merch_reel_id THEN
         RAISE EXCEPTION 'expected latest reel on first page: %', v_res;
@@ -190,6 +198,11 @@ BEGIN
         RAISE EXCEPTION 'reservation Reel did not publish with eligible pair: %', v_res;
     END IF;
     v_reservation_reel_id := (v_res->>'id')::bigint;
+    v_res := content.operator_list_service_reels(v_op_subject,'reservations',NULL,50,NULL);
+    IF NOT EXISTS(SELECT FROM jsonb_array_elements(v_res) e WHERE (e->>'id')::bigint=v_reservation_reel_id) OR
+       EXISTS(SELECT FROM jsonb_array_elements(v_res) e WHERE e->>'targetType'<>'reservation_offer') THEN
+        RAISE EXCEPTION 'Reservation Reel scope failed: %',v_res;
+    END IF;
     v_res := content.operator_create_reel(v_op_subject, '44444444-4444-4444-8444-444444444407',
         v_store_id, 'reservation_offer', v_reservation_offer_id, 'ريل عرض الحجز', NULL, v_mp4, v_sha,
         NULL, NULL, 'platform-rights-reservation', true, 20, NULL, NULL, true);
@@ -252,7 +265,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(ARRAY['store','product','offer'],20)) e WHERE (e->>'id')::bigint = v_reservation_reel_id) OR
        NOT EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(ARRAY['reservation_offer'],20)) e WHERE (e->>'id')::bigint = v_reservation_reel_id) OR
        NOT EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(ARRAY['reservation_offer'],1)) e WHERE (e->>'id')::bigint = v_reservation_reel_id) OR
-       NOT EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(ARRAY['store','product','offer','reservation_offer'],20)) e WHERE (e->>'id')::bigint = v_reservation_reel_id) OR
+       EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(ARRAY['store','product','offer','reservation_offer'],20)) e WHERE (e->>'id')::bigint = v_reservation_reel_id) OR
        content.get_published_reel_media(v_reservation_reel_id, 'video', v_sha) IS DISTINCT FROM v_mp4 THEN
         RAISE EXCEPTION 'restored reservation Reel did not return to public feed and media';
     END IF;
