@@ -1133,6 +1133,14 @@ function StoreExperienceContent({
               الطلب.
             </Body>
           ) : null}
+          {collection !== "all" || categoryId !== null ? (
+            <Row alignItems="center" justifyContent="space-between" gap="sm">
+              <SectionTitle>{sectionTitle}</SectionTitle>
+              <Body color="muted" size="caption">
+                {`${results.count} منتج`}
+              </Body>
+            </Row>
+          ) : null}
           {categoriesOpen ? (
             <Stack gap="sm">
               {categoriesBusy || categoryRead.loading ? (
