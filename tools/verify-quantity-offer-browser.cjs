@@ -47,6 +47,7 @@ async function audit(page){
   const add=cp.getByRole('button',{name:/^إضافة عسل تجريبي · عبوة$/});
   await add.click({timeout:60000});await add.click();
   await cp.getByRole('button',{name:'الاستلام من المتجر',exact:true}).click();
+  await cp.getByRole('button',{name:'لديك رمز كوبون؟',exact:true}).click();
   await cp.getByLabel('رمز الكوبون').fill(code);
   const quoted=cp.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/me/stores/'+bakery.id+'/coupons/validate');
   await cp.getByRole('button',{name:'تحقق من الكوبون'}).click();

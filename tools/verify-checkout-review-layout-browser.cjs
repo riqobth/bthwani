@@ -46,6 +46,11 @@ async function audit(page){
   await page.getByRole('button',{name:/^إضافة خبز بر · رغيف$/}).click({timeout:60000});
   await page.getByRole('button',{name:/عرض الفاتورة/}).click({timeout:15000});
   await page.getByTestId('checkout-price-summary').waitFor({timeout:15000});
+  await page.getByRole('button',{name:'لديك رمز كوبون؟',exact:true}).click();
+  await page.getByLabel('رمز الكوبون').waitFor();
+  await page.getByRole('button',{name:'إخفاء حقل الكوبون',exact:true}).click();
+  await page.getByRole('button',{name:'مقارنة الأسعار والميزانية',exact:true}).click();
+  await page.getByRole('button',{name:'إخفاء المقارنات',exact:true}).click();
   await page.getByText(/أضف أصنافًا بقيمة .* لبلوغ حد التوصيل/).waitFor({timeout:15000});
   await page.getByTestId('checkout-handover-choice').getByRole('button',{name:'الاستلام من المتجر',exact:true}).click();
   await page.getByTestId('checkout-price-summary').getByText('الأصناف قبل الخصم',{exact:true}).waitFor();

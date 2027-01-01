@@ -1608,14 +1608,7 @@ function StoreExperienceContent({
                   }}
                   contentContainerStyle={{ paddingVertical: 8 }}
                 >
-                  <Stack
-                    background="surface"
-                    radius="panel"
-                    borderWidth={1}
-                    borderColor="border"
-                    padding="lg"
-                    gap="md"
-                  >
+                  <Stack padding="md" gap="lg">
                     <Row
                       alignItems="center"
                       justifyContent="space-between"
@@ -1625,7 +1618,8 @@ function StoreExperienceContent({
                         {cartPanel ? "تأكيد الطلب" : "فاتورة المتجر"}
                       </SectionTitle>
                       <Button
-                        variant="secondary"
+                        compact
+                        variant="ghost"
                         onPress={() => setInvoiceOpen(false)}
                       >
                         إغلاق الفاتورة

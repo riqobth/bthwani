@@ -121,6 +121,8 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  api?:ReturnType<typeof productClient>;session?:Session;scope?:string;review:Review;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;store:PublishedStore;handoverMethod:HandoverMethod;onHandoverMethodChange:(method:HandoverMethod)=>void;savedAddresses:CustomerAddress[];onRefreshSavedAddresses:()=>void;onRemove:(id:number)=>void;onClear:()=>void;onApplyBudget:(quantities:BudgetQuantities,budget:number)=>boolean;onCheckout:(choice:CheckoutChoice)=>void;
 }){
  const [confirmClear,setConfirmClear]=useState(false);
+ const [showCoupon,setShowCoupon]=useState(false);
+ const [showComparisons,setShowComparisons]=useState(false);
  const [editingAddress,setEditingAddress]=useState(false);
  const [openNotes,setOpenNotes]=useState<Set<number>>(new Set());
  const businessContact=useStoreBusinessContact(api,store.id);
@@ -290,22 +292,18 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  </Stack>;
  return <Stack gap="md">
   <Stack background="surface" radius="card" borderWidth={1} borderColor="border" padding="md" gap="sm">
-  <Stack gap="xs">
+  <Stack gap="xs" padding="md" background="tint" radius="control">
+   <Body size="caption" color="muted">سلة المتجر · {cartItemsCountLabel(review.lines.length)}</Body>
    <SectionTitle>{store.name}</SectionTitle>
-   <Body color="muted">{cartItemsCountLabel(review.lines.length)}</Body>
   </Stack>
-  {draft.noteOwner?<Stack gap="xs">
-   <Button variant="secondary" expanded={!!draft.gift} disabled={busy||locked} onPress={draft.toggleGift}>
-    {draft.gift?'إزالة خيار هدية المنتجات':'إضافة خيار هدية المنتجات'}
-   </Button>
-   {draft.gift?<Field label="رسالة شخصية اختيارية لمستلم الهدية" value={draft.gift.message} maxLength={600}
-    disabled={busy||locked} error={giftInvalid?'اكتب رسالة صالحة لا تتجاوز 300 حرف.':undefined} onChangeText={draft.setGiftMessage}/>:null}
-  </Stack>:null}
   {review.lines.map(line=><Stack key={line.itemId} testID={`cart-line-${line.itemId}`} borderTopWidth={1} borderColor="border" padding="sm" gap="xs">
-   <Body emphasis="strong">{line.expected.title} × {line.raw} {line.expected.unit}</Body>
-   {(()=>{const lineTotal=review.lineTotals[line.itemId];return lineTotal!==undefined&&!review.overflow?<Body color="muted">
-    {`سعر الوحدة \u2066${formatMoney(line.expected.priceMinor,line.expected.currency)}\u2069 · المجموع \u2066${formatMoney(lineTotal,line.expected.currency)}\u2069`}
-   </Body>:null;})()}
+   <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
+    <Stack flex={1} gap="xs">
+     <Body emphasis="strong">{line.expected.title}</Body>
+     <Body size="caption" color="muted">{line.raw} × {line.expected.unit} · {`\u2066${formatMoney(line.expected.priceMinor,line.expected.currency)}\u2069`} للوحدة</Body>
+    </Stack>
+    {review.lineTotals[line.itemId]!==undefined&&!review.overflow?<Body emphasis="strong">{formatMoney(review.lineTotals[line.itemId]!,line.expected.currency)}</Body>:null}
+   </Row>
    {review.errors[line.itemId]==='missing'?<>
     <Body role="alert" color="danger">هذا العرض غير متاح الآن.</Body>
     {!fixedItems?<Button variant="danger" compact disabled={busy||locked} onPress={()=>onRemove(line.itemId)}>إزالة العرض غير المتاح</Button>:null}
@@ -321,7 +319,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
      <Field label={`ملاحظة تحضير اختيارية · ${line.expected.title}`}
       value={noteValues[line.itemId]?.text??''} maxLength={600} disabled={busy||locked}
       onChangeText={value=>draft.setPreparationNote(line.itemId,value,review.preparationNoteAllowed.get(line.itemId)??'')}/>:
-     <Button compact variant="ghost" disabled={busy||locked} onPress={()=>setOpenNotes(old=>new Set(old).add(line.itemId))}>إضافة ملاحظة تحضير</Button>}
+     <Stack alignItems="flex-start"><Button compact variant="ghost" disabled={busy||locked} onPress={()=>setOpenNotes(old=>new Set(old).add(line.itemId))}>إضافة ملاحظة تحضير</Button></Stack>}
    </>:null}
    {notes.blocked.includes(line.itemId)?<Stack gap="xs">
     <Body role="alert" color="warning">{!review.preparationNoteAllowed.has(line.itemId)?'لم يعد المتجر يسمح بملاحظة هذا الصنف. أزلها للمتابعة.':
@@ -331,18 +329,42 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
     <Button compact variant="secondary" disabled={busy||locked} onPress={()=>draft.setPreparationNote(line.itemId,'','')}>إزالة ملاحظة الصنف</Button>
    </Stack>:null}
   </Stack>)}
+  {draft.noteOwner?<Stack gap="xs">
+   <Stack alignItems="flex-start"><Button variant="ghost" compact expanded={!!draft.gift} disabled={busy||locked} onPress={draft.toggleGift}>
+    {draft.gift?'إزالة خيار هدية المنتجات':'إضافة خيار هدية المنتجات'}
+   </Button></Stack>
+   {draft.gift?<Field label="رسالة شخصية اختيارية لمستلم الهدية" value={draft.gift.message} maxLength={600}
+    disabled={busy||locked} error={giftInvalid?'اكتب رسالة صالحة لا تتجاوز 300 حرف.':undefined} onChangeText={draft.setGiftMessage}/>:null}
+  </Stack>:null}
   {review.mixed?<Body role="alert" color="danger">اختر عروضًا بعملة واحدة في الطلب.</Body>:null}
   {review.tooMany?<Body role="alert" color="danger">لا يمكن أن يتجاوز الطلب 50 صنفًا.</Body>:null}
   {review.overflow?<Body role="alert" color="danger">خفّض الكمية لتقليل الإجمالي.</Body>:null}
   </Stack>
-  <Stack background="surface" radius="card" borderWidth={1} borderColor="border" gap="md" padding="md">
-   {!fixedItems&&api&&review.valid&&review.currency?<Row gap="xs" flexWrap="wrap" alignItems="center">
+  <Stack gap="lg">
+   <Stack gap="sm" padding="md" borderTopWidth={1} borderColor="border">
+   {review.valid?<SectionTitle>الخصومات</SectionTitle>:null}
+   {!fixedItems&&api&&review.valid&&review.currency?<Stack gap="xs">
+    <Stack alignItems="flex-start"><Button compact variant="ghost" expanded={showComparisons} onPress={()=>setShowComparisons(v=>!v)}>
+     {showComparisons?'إخفاء المقارنات':'مقارنة الأسعار والميزانية'}
+    </Button></Stack>
+    {showComparisons?<Row gap="xs" flexWrap="wrap" alignItems="center">
     <BasketComparison api={api} storeId={store.id} review={review} disabled={busy||locked}/>
     <BudgetPreview key={`${store.id}:${review.currency}`} api={api} storeId={store.id} review={review} disabled={busy||locked} onApply={onApplyBudget}/>
-   </Row>:null}
+    </Row>:null}
+   </Stack>:null}
    {!appliedCoupon&&review.valid?<PublicDiscountNotice review={autoDiscount} currency={review.currency} itemNames={Object.fromEntries(review.items.map(i=>[i.itemId,i.expected.title]))}/>:null}
-   {autoDiscount.quote?.discount&&!appliedCoupon?<Body color="muted">يمكن لرمز خاص تختاره أن يحل محل الخصم التلقائي.</Body>:null}
-   {api&&review.valid&&review.total!==null&&review.total>0&&review.currency?<CouponPreview api={api} session={session} storeId={store.id} subtotalMinor={review.total} currency={review.currency} items={review.items.map(i=>({itemId:i.itemId,quantity:i.quantity}))} itemNames={Object.fromEntries(review.items.map(i=>[i.itemId,i.expected.title]))} disabled={busy||locked} onApplied={coupon=>setCouponState(coupon?{scope:couponScope,coupon}:null)}/>:null}
+   {api&&review.valid&&review.total!==null&&review.total>0&&review.currency?<>
+    <Stack alignItems="flex-start"><Button compact variant="ghost" expanded={showCoupon||!!appliedCoupon} onPress={()=>setShowCoupon(v=>!v)} disabled={!!appliedCoupon}>
+     {appliedCoupon?'الكوبون مطبّق':showCoupon?'إخفاء حقل الكوبون':'لديك رمز كوبون؟'}
+    </Button></Stack>
+    {showCoupon||appliedCoupon?<>
+     {autoDiscount.quote?.discount&&!appliedCoupon?<Body color="muted">يمكن للكوبون الخاص أن يحل محل الخصم التلقائي.</Body>:null}
+     <CouponPreview api={api} session={session} storeId={store.id} subtotalMinor={review.total} currency={review.currency} items={review.items.map(i=>({itemId:i.itemId,quantity:i.quantity}))} itemNames={Object.fromEntries(review.items.map(i=>[i.itemId,i.expected.title]))} disabled={busy||locked} onApplied={coupon=>setCouponState(coupon?{scope:couponScope,coupon}:null)}/>
+    </>:null}
+   </>:null}
+   </Stack>
+   <Stack gap="sm" padding="md" borderTopWidth={1} borderColor="border">
+   <SectionTitle>التسليم والعنوان</SectionTitle>
    {!store.acceptingOrders?<Stack gap="xs">
     <Body role="alert" color="warning">المتجر لا يستقبل طلبات جديدة حاليًا.</Body>
     {store.pauseReason?<Body color="muted">{store.pauseReason}</Body>:null}
@@ -359,11 +381,11 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
    {supportsDeliveryChoice?<Stack gap="sm" testID="checkout-handover-choice">
     <Body emphasis="strong">طريقة التسليم</Body>
     <Row gap="xs" flexWrap="wrap">
-     {platformDeliveryOk?<Button compact flex={1} selected={effectiveMethod==='delivery'&&effectiveSource==='bthwani'} variant={effectiveMethod==='delivery'&&effectiveSource==='bthwani'?'primary':'secondary'}
+     {platformDeliveryOk?<Button compact touchTarget flex={1} selected={effectiveMethod==='delivery'&&effectiveSource==='bthwani'} variant={effectiveMethod==='delivery'&&effectiveSource==='bthwani'?'tonal':'secondary'}
       disabled={busy} onPress={()=>{setHandoverMethod('delivery');setDeliverySource('bthwani')}}>كابتن بثواني</Button>:null}
-     <Button compact flex={1} selected={effectiveMethod==='delivery'&&effectiveSource==='store'} variant={effectiveMethod==='delivery'&&effectiveSource==='store'?'primary':'secondary'}
+     <Button compact touchTarget flex={1} selected={effectiveMethod==='delivery'&&effectiveSource==='store'} variant={effectiveMethod==='delivery'&&effectiveSource==='store'?'tonal':'secondary'}
       disabled={busy||!storeDeliveryOk} onPress={()=>{setHandoverMethod('delivery');setDeliverySource('store')}}>كابتن المتجر</Button>
-     {store.pickupEnabled?<Button compact flex={1} aria-label="الاستلام من المتجر" selected={effectiveMethod==='pickup'} variant={effectiveMethod==='pickup'?'primary':'secondary'}
+     {store.pickupEnabled?<Button compact touchTarget flex={1} aria-label="الاستلام من المتجر" selected={effectiveMethod==='pickup'} variant={effectiveMethod==='pickup'?'tonal':'secondary'}
       disabled={busy} onPress={()=>setHandoverMethod('pickup')}>استلام شخصي</Button>:null}
     </Row>
     {effectiveMethod==='delivery'?<Stack gap="xs">
@@ -480,8 +502,9 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
      {location.name} · {location.cityName} — {location.serviceAreaName} · {location.address}
     </Button>)}
    </Stack>:null}
-   <Stack gap="sm" testID="checkout-payment-section">
-   <Body emphasis="strong">طريقة الدفع</Body>
+   </Stack>
+   <Stack gap="sm" padding="md" borderTopWidth={1} borderColor="border" testID="checkout-payment-section">
+   <SectionTitle>طريقة الدفع</SectionTitle>
    {eligibilityScope&&(!currentAvailability?<Body color="muted">جارٍ التحقق من طريقة الدفع…</Body>:
     'failed' in currentAvailability?<Stack gap="xs">
      <Body role="alert" color="warning">تعذّر التحقق من طريقة الدفع. احتفظنا بسلتك وعنوانك.</Body>
@@ -525,6 +548,8 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
        <Button compact variant="secondary" disabled={busy||locked||!review.valid||!deliveryValid||staleAddress} onPress={()=>setConfirmedCash(confirmationKey)}>أؤكد تفاصيل الطلب النقدي</Button>}
      </>:null}
    </Stack>:null}
+   <Stack gap="sm" padding="md" background="tint" radius="card">
+   <SectionTitle>ملخص الفاتورة</SectionTitle>
    {review.valid&&review.total!==null?<ReviewedTotal total={payableTotal??review.total} currency={review.currency}/>:<Body role="alert" color="warning">راجع كميات السلة والعروض قبل التأكيد.</Body>}
    {review.valid&&review.total!==null&&review.currency&&payableTotal!==null?<Stack gap="xs" testID="checkout-price-summary">
     <Row justifyContent="space-between"><Body color="muted">الأصناف قبل الخصم</Body><Body>{formatMoney(review.total,review.currency)}</Body></Row>
@@ -536,6 +561,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
     {effectiveMethod==='delivery'&&baseFee?.baseFeeMinor===0?<Row justifyContent="space-between">
      <Body color="muted">أجرة المنطقة الأساسية</Body><Body>لا تُحصّل</Body></Row>:null}
    </Stack>:null}
+   </Stack>
    {signedIn&&review.valid?<StorePolicyReview review={policies}/>:null}
    {signedIn?(!setInvoiceFooter?<Button variant="primary" disabled={checkoutDisabled} onPress={submit}>{confirmLabel}</Button>:null):<Body>سجّل الدخول لإتمام الطلب.</Body>}
   </Stack>
