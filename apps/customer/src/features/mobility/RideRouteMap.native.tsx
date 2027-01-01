@@ -122,25 +122,17 @@ export function RideRouteMap({
           {!mapEnabled ? (
             <MapOverlayPanel>
               <Body size="caption" color="onBrandMuted">عرض تقريبي لصنعاء. لا نطلب موقع الجهاز، ولن نرسل نقاط رحلتك قبل موافقتك.</Body>
-              <RideMapButton disabled={disabled} onPress={() => setMapEnabled(true)}>
-                عرض نقاط الرحلة على الخريطة
-              </RideMapButton>
+              <RideMapButton label="عرض نقاط الرحلة على الخريطة" disabled={disabled} onPress={() => setMapEnabled(true)} />
             </MapOverlayPanel>
           ) : (
             <MapOverlayPanel>
               <Body size="caption" color="onBrandMuted" role="status">حدّد {activeLabel} ثم المس الخريطة لمعاينة الدبوس.</Body>
               <Row gap="xs" flexWrap="wrap">
-                <RideMapButton selected={activeStop === 'pickup'} disabled={disabled} onPress={() => { setActiveStop('pickup'); setPendingPoint(undefined); }}>
-                  انطلاق
-                </RideMapButton>
+                <RideMapButton label="انطلاق" selected={activeStop === 'pickup'} disabled={disabled} onPress={() => { setActiveStop('pickup'); setPendingPoint(undefined); }} />
                 {intermediateEnabled ? (
-                  <RideMapButton selected={activeStop === 'intermediate'} disabled={disabled} onPress={() => { setActiveStop('intermediate'); setPendingPoint(undefined); }}>
-                    وقفة
-                  </RideMapButton>
+                  <RideMapButton label="وقفة" selected={activeStop === 'intermediate'} disabled={disabled} onPress={() => { setActiveStop('intermediate'); setPendingPoint(undefined); }} />
                 ) : null}
-                <RideMapButton selected={activeStop === 'dropoff'} disabled={disabled} onPress={() => { setActiveStop('dropoff'); setPendingPoint(undefined); }}>
-                  وصول
-                </RideMapButton>
+                <RideMapButton label="وصول" selected={activeStop === 'dropoff'} disabled={disabled} onPress={() => { setActiveStop('dropoff'); setPendingPoint(undefined); }} />
               </Row>
             </MapOverlayPanel>
           )}
@@ -149,16 +141,16 @@ export function RideRouteMap({
           <MapOverlayPanel>
             <Body size="caption" color="onBrandMuted">المعاينة لا تغيّر العنوان حتى تعتمد الدبوس.</Body>
             <Row gap="xs" flexWrap="wrap">
-              <RideMapButton primary disabled={disabled} onPress={confirmPoint}>اعتماد دبوس {activeLabel}</RideMapButton>
-              <RideMapButton disabled={disabled} onPress={() => setPendingPoint(undefined)}>إلغاء</RideMapButton>
+              <RideMapButton label={`اعتماد دبوس ${activeLabel}`} primary disabled={disabled} onPress={confirmPoint} />
+              <RideMapButton label="إلغاء" disabled={disabled} onPress={() => setPendingPoint(undefined)} />
             </Row>
           </MapOverlayPanel>
         ) : (
           <MapOverlayPanel compact>
             <Row gap="xs" flexWrap="wrap">
-              <RideMapButton disabled={disabled} onPress={onOpenHistory}>السجل</RideMapButton>
-              <RideMapButton disabled={disabled} onPress={onOpenDetails}>تفاصيل الرحلة</RideMapButton>
-              <RideMapButton flex={1} primary disabled={requestDisabled} onPress={onRequest}>{requestLabel}</RideMapButton>
+              <RideMapButton label="السجل" disabled={disabled} onPress={onOpenHistory} />
+              <RideMapButton label="تفاصيل الرحلة" disabled={disabled} onPress={onOpenDetails} />
+              <RideMapButton label={requestLabel} flex={1} primary disabled={requestDisabled} onPress={onRequest} />
             </Row>
           </MapOverlayPanel>
         )}

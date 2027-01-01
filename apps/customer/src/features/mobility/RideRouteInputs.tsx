@@ -1,5 +1,4 @@
 import type { RideVehicleClass } from '@bthwani/api-client';
-import type { ReactNode } from 'react';
 import { Field, Row } from '@bthwani/ui/components';
 import { Pressable, Text, View } from 'react-native';
 import { controlMetrics, radii, spacing, themes } from '@bthwani/design-system';
@@ -13,8 +12,8 @@ const classLabels: Record<RideVehicleClass, string> = {
 };
 const classOptions: RideVehicleClass[] = ['economy', 'comfort', 'motorcycle'];
 
-export function RideMapButton({ children, selected = false, primary = false, disabled = false, flex, onPress }: {
-  children: ReactNode;
+export function RideMapButton({ label, selected = false, primary = false, disabled = false, flex, onPress }: {
+  label: string;
   selected?: boolean;
   primary?: boolean;
   disabled?: boolean;
@@ -31,7 +30,7 @@ export function RideMapButton({ children, selected = false, primary = false, dis
           borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', borderWidth: 1,
           borderColor: selected ? themes.dark.accent : themes.dark.glassBorder,
           backgroundColor: disabled ? themes.dark.disabled : pressed ? themes.dark.brandActive : fill })}>
-        <Text style={[typeStyle('caption'), { color: disabled ? themes.dark.disabledText : color, textAlign: 'center' }]}>{children}</Text>
+        <Text style={[typeStyle('caption'), { color: disabled ? themes.dark.disabledText : color, textAlign: 'center' }]}>{label}</Text>
       </Pressable>
     </View>
   );
@@ -80,12 +79,11 @@ export function RideRouteInputs({
         {classOptions.map(option => (
           <RideMapButton
             key={option}
+            label={classLabels[option]}
             selected={vehicleClass === option}
             disabled={disabled}
             onPress={() => setVehicleClass(option)}
-          >
-            {classLabels[option]}
-          </RideMapButton>
+          />
         ))}
       </Row>
     </View>
