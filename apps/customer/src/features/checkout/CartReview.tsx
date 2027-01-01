@@ -255,6 +255,16 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  const setInvoiceFooter=useContext(InvoiceFooterContext);
  const contactBlocked=!businessContact.contact||businessContact.contact.contactOnly;
  const checkoutDisabled=!autoDiscount.ready||giftInvalid||contactBlocked||!policies.ready||busy||locked||!canCheckout||!review.valid||notes.blocked.length>0||!canOrder||pickupBlocked||stalePickup||thresholdBlocked||baseFeeBlocked||eligibilityBlocked||riskBlocked||destinationReviewBlocks(locationReview,locationKey)||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress));
+ const checkoutHint=belowDeliveryMinimum?'أضف أصنافًا لبلوغ حد التوصيل أو اختر الاستلام.':
+  agreementGap?'اتفاقية الدفع لهذا المتجر غير متاحة حاليًا.':
+  !!currentAvailability&&'failed' in currentAvailability?'تعذّر التحقق من الدفع. أعد التحقق في قسم الدفع.':
+  eligibilityBlocked?'راجع طريقة الدفع قبل التأكيد.':
+  effectiveMethod==='delivery'&&(!deliveryValid||staleAddress)?'أكمل عنوان المستلم وراجع موقع التوصيل.':
+  stalePickup?'اختر موقع استلام متاحًا.':
+  thresholdBlocked||baseFeeBlocked?'راجع شروط التوصيل وأجرة المنطقة.':
+  riskBlocked?'أكّد تفاصيل الدفع النقدي.':
+  giftInvalid?'راجع رسالة الهدية.':
+  notes.blocked.length?'راجع ملاحظات التحضير.':undefined;
  const submitRef=useRef(()=>{});
  submitRef.current=()=>{if(!checkoutDisabled)onCheckout(checkoutChoice)};
  const submit=useMemo(()=>()=>submitRef.current(),[]);
@@ -262,9 +272,9 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  const footerTotal=review.currency&&payableTotal!==null?formatMoney(payableTotal,review.currency):'—';
  useEffect(()=>{
   if(!setInvoiceFooter)return;
-  setInvoiceFooter(signedIn&&review.lines.length&&!contactBlocked?{total:footerTotal,disabled:checkoutDisabled,submit,label:confirmLabel}:null);
+  setInvoiceFooter(signedIn&&review.lines.length&&!contactBlocked?{total:footerTotal,disabled:checkoutDisabled,submit,label:confirmLabel,hint:checkoutHint}:null);
   return ()=>setInvoiceFooter(null);
- },[setInvoiceFooter,signedIn,review.lines.length,footerTotal,checkoutDisabled,contactBlocked,submit,confirmLabel]);
+ },[setInvoiceFooter,signedIn,review.lines.length,footerTotal,checkoutDisabled,contactBlocked,submit,confirmLabel,checkoutHint]);
  if(!review.lines.length)return null;
  if(contactBlocked)return <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="lg" gap="md">
   {businessContact.contact===null?<><Body role="alert" color="warning">تعذّر التحقق من إمكانية الطلب من المتجر.</Body>
