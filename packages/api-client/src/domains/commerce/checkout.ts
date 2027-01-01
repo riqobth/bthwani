@@ -46,7 +46,9 @@ export function checkoutOperations(context: ClientContext) {
       bounded(async signal => {
         if (!storeId(id) || !validCurrencyCode(currency)) throw new ServiceError(400);
         const r = await api.GET("/public/stores/{id}/checkout-payment-readiness", {
-          signal, cache: "no-store", params: { path: { id }, query: { currency } },
+          // React Native's fetch adds a cache-busting query parameter for
+          // no-store. This endpoint accepts only currency and returns no-store.
+          signal, params: { path: { id }, query: { currency } },
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseCheckoutPaymentReadiness(r.data, id, currency);
