@@ -162,8 +162,9 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  const baseFeeBlocked=effectiveMethod==='delivery'&&(!baseFee||((baseFee.baseFeeMinor??0)>0));
  const deliveryFeeLabel=effectiveAreaId===undefined?'اختر منطقة التوصيل':
   !baseFeeResult?'جارٍ التحقق…':'failed' in baseFeeResult?'تعذّر التحقق':
-  !baseFee||((baseFee.baseFeeMinor??0)>0)?'غير متاحة للتأكيد':
-  review.currency?formatMoney(0,review.currency):'لا تُحصّل';
+  !baseFee||baseFee.baseFeeMinor===null||!baseFee.currency?'لم تُحدد أجرة للمنطقة':
+  baseFee.baseFeeMinor>0?`أجرة المنطقة الأساسية · ${formatMoney(baseFee.baseFeeMinor,baseFee.currency)}`:
+  formatMoney(0,baseFee.currency);
  const thresholdResult=thresholdReview.result;
  const thresholdPolicy=thresholdResult&&'policy' in thresholdResult?thresholdResult.policy:undefined;
  const thresholdCurrencyMismatch=!!thresholdPolicy?.currency&&thresholdPolicy.currency!==review.currency;
@@ -432,7 +433,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
        <Button compact variant="secondary" onPress={baseFeeReview.retry}>إعادة التحقق من الأجرة</Button>
       </Stack>:baseFee&&baseFee.baseFeeMinor!==null&&baseFee.currency?
        baseFee.baseFeeMinor>0?<Stack gap="xs">
-        <Body role="alert" color="warning">أجرة المنطقة الأساسية {formatMoney(baseFee.baseFeeMinor,baseFee.currency)} · التوصيل غير متاح حتى تتحدد جهة تحمل الأجرة. اختر الاستلام أو أعد التحقق.</Body>
+        <Body role="alert" color="warning">الأجرة الأساسية غير معتمدة للتحصيل بعد. اختر الاستلام أو أعد التحقق من جهة تحمّل الأجرة.</Body>
         <Button compact variant="secondary" onPress={baseFeeReview.retry}>إعادة التحقق من الأجرة</Button>
        </Stack>:null:null}
      {effectiveSource===undefined?<Body role="alert" color="warning">
