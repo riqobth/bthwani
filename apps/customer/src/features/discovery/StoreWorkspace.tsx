@@ -794,15 +794,8 @@ export function StoreWorkspace({
         ))}
         {retry.items[0] ? (
           <Body>
-            الإجمالي{" "}
-            {formatMoney(
-              retry.items.reduce(
-                (sum, i) =>
-                  sum + BigInt(i.quantity) * BigInt(i.expected.priceMinor),
-                0n,
-              ),
-              retry.items[0].expected.currency,
-            )}
+            إجمالي الطلب عند المراجعة{" "}
+            {formatMoney(retry.expectedTotalMinor, retry.items[0].expected.currency)}
           </Body>
         ) : null}
         {retry.handoverMethod === "delivery" ? (

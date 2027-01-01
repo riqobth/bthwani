@@ -50,7 +50,7 @@ function useSystemReducedMotion(){
  },[]);
  return reduced;
 }
-function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}){
+function ReviewedTotal({label,total,currency}:{label:string;total:number;currency:string|undefined}){
  const [scale]=useState(()=>new Animated.Value(1));
  const reduced=useSystemReducedMotion();
  const previous=useRef(total);
@@ -67,7 +67,10 @@ function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}
   pulse.start();
   return ()=>pulse.stop();
  },[total,reduced,scale]);
- return <Animated.View style={{alignSelf:'flex-end',transform:[{scale}]}}><SectionTitle>إجمالي الأصناف {currency?formatMoney(total,currency):'—'}</SectionTitle></Animated.View>;
+ return <Row testID="checkout-reviewed-amount" alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
+  <Body emphasis="strong">{label}</Body>
+  <Animated.View style={{transform:[{scale}]}}><SectionTitle>{currency?formatMoney(total,currency):'—'}</SectionTitle></Animated.View>
+ </Row>;
 }
 
 export type CheckoutChoice={automaticDiscountReview?:ReviewedCheckout['automaticDiscountReview'];quantityDiscountFingerprint?:string;gift?:ReviewedCheckout['gift'];deliveryThresholdReview?:ReviewedCheckout['deliveryThresholdReview'];items?:ReviewedCheckout['items'];storePolicyRevisions?:StorePolicyRevisions;campaignId?:number;expectedTotalMinor?:number;savedAddressId?:number;handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection;couponCode?:string;paymentMode?:'cash'|'wallet'|'mixed';walletMinor?:number;riskConfirmed?:boolean};
@@ -163,10 +166,12 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  const baseFeeBlocked=effectiveMethod==='delivery'&&(!baseFee||baseFeeCurrencyMismatch||((baseFee.baseFeeMinor??0)>0));
  const deliveryFeeLabel=effectiveAreaId===undefined?'اختر منطقة التوصيل':
   !baseFeeResult?'جارٍ التحقق…':'failed' in baseFeeResult?'تعذّر التحقق':
-  !baseFee||baseFee.baseFeeMinor===null||!baseFee.currency?'لم تُحدد أجرة للمنطقة':
+  !baseFee||baseFee.baseFeeMinor===null||!baseFee.currency?'لا رسوم حاليًا · أجرة المنطقة غير محددة':
   baseFeeCurrencyMismatch?'عملة الأجرة لا تطابق عملة الطلب':
   baseFee.baseFeeMinor>0?`أجرة المنطقة الأساسية · ${formatMoney(baseFee.baseFeeMinor,baseFee.currency)}`:
   formatMoney(0,baseFee.currency);
+ const amountLabel=autoDiscount.ready&&effectiveMethod&&!baseFeeBlocked?'إجمالي الطلب':
+  review.total!==null&&payableTotal!==null&&payableTotal<review.total?'إجمالي الأصناف بعد الخصم':'إجمالي الأصناف';
  const thresholdResult=thresholdReview.result;
  const thresholdPolicy=thresholdResult&&'policy' in thresholdResult?thresholdResult.policy:undefined;
  const thresholdCurrencyMismatch=!!thresholdPolicy?.currency&&thresholdPolicy.currency!==review.currency;
@@ -286,9 +291,9 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  const footerTotal=review.currency&&payableTotal!==null?formatMoney(payableTotal,review.currency):'—';
  useEffect(()=>{
   if(!setInvoiceFooter)return;
-  setInvoiceFooter(signedIn&&review.lines.length&&!contactBlocked?{total:footerTotal,disabled:checkoutDisabled,submit,label:confirmLabel,hint:checkoutHint}:null);
+  setInvoiceFooter(signedIn&&review.lines.length&&!contactBlocked?{total:footerTotal,amountLabel,disabled:checkoutDisabled,submit,label:confirmLabel,hint:checkoutHint}:null);
   return ()=>setInvoiceFooter(null);
- },[setInvoiceFooter,signedIn,review.lines.length,footerTotal,checkoutDisabled,contactBlocked,submit,confirmLabel,checkoutHint]);
+ },[setInvoiceFooter,signedIn,review.lines.length,footerTotal,amountLabel,checkoutDisabled,contactBlocked,submit,confirmLabel,checkoutHint]);
  if(!review.lines.length)return null;
  if(contactBlocked)return <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="lg" gap="md">
   {businessContact.contact===null?<><Body role="alert" color="warning">تعذّر التحقق من إمكانية الطلب من المتجر.</Body>
@@ -579,7 +584,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
    </Stack>:null}
    <Stack gap="sm" padding="md" background="tint" radius="card">
    <SectionTitle>ملخص الفاتورة</SectionTitle>
-   {review.valid&&review.total!==null?<ReviewedTotal total={payableTotal??review.total} currency={review.currency}/>:<Body role="alert" color="warning">راجع كميات السلة والعروض قبل التأكيد.</Body>}
+   {review.valid&&review.total!==null?<ReviewedTotal label={amountLabel} total={payableTotal??review.total} currency={review.currency}/>:<Body role="alert" color="warning">راجع كميات السلة والعروض قبل التأكيد.</Body>}
    {review.valid&&review.total!==null&&review.currency&&payableTotal!==null?<Stack gap="xs" testID="checkout-price-summary">
     <Row justifyContent="space-between"><Body color="muted">الأصناف قبل الخصم</Body><Body>{formatMoney(review.total,review.currency)}</Body></Row>
     {review.total>payableTotal?<Row justifyContent="space-between"><Body color="success">الخصم</Body>

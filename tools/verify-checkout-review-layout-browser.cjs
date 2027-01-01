@@ -46,7 +46,10 @@ async function audit(page){
   await page.route('**/service-areas/*/delivery-base-fee',async route=>{
    const response=await route.fetch();
    const fee=await response.json();
-   await route.fulfill({response,json:feeMode==='positive'?{...fee,baseFeeMinor:500,currency:'YER',revision:'1'}:feeMode==='mismatch'?{...fee,baseFeeMinor:0,currency:'EUR',revision:'1'}:fee});
+   const quote=feeMode==='positive'?{...fee,baseFeeMinor:500,currency:'YER',revision:'1'}:
+    feeMode==='mismatch'?{...fee,baseFeeMinor:0,currency:'EUR',revision:'1'}:
+    feeMode==='unconfigured'?{...fee,baseFeeMinor:null,currency:null,revision:null}:fee;
+   await route.fulfill({response,json:quote});
   });
   await page.goto(owner.origin+'/store/'+bakery.id);
   await page.getByRole('button',{name:/^إضافة (خبز بر · رغيف|عسل تجريبي · عبوة)$/}).click({timeout:60000});
@@ -56,12 +59,16 @@ async function audit(page){
   await page.getByTestId('checkout-price-summary').getByText(/أجرة المنطقة الأساسية .*5\.00 YER/).waitFor();
   await page.getByText('الأجرة الأساسية غير معتمدة للتحصيل بعد. اختر الاستلام أو أعد التحقق من جهة تحمّل الأجرة.').waitFor();
   assert.ok(await page.getByRole('button',{name:/^تأكيد الطلب/}).isDisabled());
+  assert.equal(await page.getByText(/^إجمالي الطلب/).count(),0);
   feeMode='mismatch';
   await page.getByRole('button',{name:'إعادة التحقق من الأجرة'}).click();
   await page.getByText('عملة أجرة المنطقة تختلف عن عملة الطلب. أعد التحقق أو اختر الاستلام.').waitFor();
   assert.ok(await page.getByRole('button',{name:/^تأكيد الطلب/}).isDisabled());
-  feeMode='normal';
+  feeMode='unconfigured';
   await page.getByRole('button',{name:'إعادة التحقق من الأجرة'}).click();
+  await page.getByTestId('checkout-price-summary').getByText('لا رسوم حاليًا · أجرة المنطقة غير محددة').waitFor();
+  await page.getByTestId('checkout-reviewed-amount').getByText('إجمالي الطلب',{exact:true}).waitFor();
+  feeMode='normal';
   const storeCaptain=page.getByTestId('checkout-handover-choice').getByRole('button',{name:'كابتن المتجر',exact:true});
   await storeCaptain.click();
   await page.getByText('يتولى المتجر التوصيل بكابتنه. يمكنك رفع شكوى من دعم الطلب بعد التأكيد.').waitFor();
@@ -73,6 +80,7 @@ async function audit(page){
   await page.getByRole('button',{name:'إخفاء المقارنات',exact:true}).click();
   await page.getByText(/أضف أصنافًا بقيمة .* لبلوغ حد التوصيل/).waitFor({timeout:15000});
   await page.getByTestId('checkout-handover-choice').getByRole('button',{name:'الاستلام من المتجر',exact:true}).click();
+  await page.getByTestId('checkout-reviewed-amount').getByText('إجمالي الطلب',{exact:true}).waitFor();
   await page.getByTestId('checkout-price-summary').getByText('الأصناف قبل الخصم',{exact:true}).waitFor();
   await audit(page);
   await page.getByTestId('checkout-price-summary').getByText('الأصناف قبل الخصم',{exact:true}).waitFor();

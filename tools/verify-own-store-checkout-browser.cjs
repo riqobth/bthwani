@@ -100,6 +100,12 @@ async function audit(page){
    if(!draftCheckout)await page.reload();
    const check=page.getByRole('button',{name:'التحقق من نتيجة الطلب',exact:true});
    await check.waitFor({timeout:30000});
+   if(!draftCheckout){
+    const expected=sent.body.expectedTotalMinor;
+    const goods=sent.body.items.reduce((sum,item)=>sum+item.quantity*item.expected.priceMinor,0);
+    if(process.env.CHECKOUT_EXPECT_DISCOUNT)assert.ok(expected<goods);
+    await page.getByText(`إجمالي الطلب عند المراجعة ${(expected/100).toFixed(2)} YER`,{exact:true}).waitFor();
+   }
    await audit(page);
    await check.click();
   }
