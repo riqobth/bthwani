@@ -12,7 +12,7 @@ import {draftQuantity,type StoreCarts} from '../../cart/cart';
 import {acceptsOrders} from '../stores/store-search';
 
 type SearchResults={offset:number;items:DiscoveryOffer[]};
-type ProductSearchPage={status:'loading'|'error';offset:number;previous?:SearchResults}|({status:'ready'}&SearchResults);
+type ProductSearchPage={key:string}&({status:'loading'|'error';offset:number;previous?:SearchResults}|({status:'ready'}&SearchResults));
 
 export function useDiscoveryProductSearch(api:ReturnType<typeof productClient>){
  const [term,setTerm]=useState('');
@@ -30,13 +30,14 @@ export function useDiscoveryProductSearch(api:ReturnType<typeof productClient>){
  async function run(nextOffset=0,categoryId:number|null=category?.id??null,searchTerm=term){
   if(categoryId===null&&(!searchTerm.trim()||[...searchTerm.trim()].length>120))return;
   const current=++generation.current;
-  const previous=page?.status==='ready'?{offset:page.offset,items:page.items}:page?.previous;
-  setPage({status:'loading',offset:nextOffset,previous});
+  const key=JSON.stringify([categoryId,categoryId===null?searchTerm.trim():null]);
+  const previous=page?.key===key?(page.status==='ready'?{offset:page.offset,items:page.items}:page.previous):undefined;
+  setPage({key,status:'loading',offset:nextOffset,previous});
   try{
    const items=categoryId===null?await api.searchDiscoveryOffers(searchTerm.trim(),nextOffset):await api.browseDiscoveryCategoryOffers(categoryId,nextOffset);
-   if(current===generation.current)setPage({status:'ready',offset:nextOffset,items});
+   if(current===generation.current)setPage({key,status:'ready',offset:nextOffset,items});
   }catch{
-   if(current===generation.current)setPage({status:'error',offset:nextOffset,previous});
+   if(current===generation.current)setPage({key,status:'error',offset:nextOffset,previous});
   }
  }
  function submit(value=term){
