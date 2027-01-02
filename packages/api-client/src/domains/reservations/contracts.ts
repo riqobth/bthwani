@@ -9,6 +9,7 @@ export type ReservationOfferPackage = {
   originalPriceMinor: number | null;
   discountPercent: number | null;
   maxGuests: number | null;
+  loyaltyPoints?: number | null;
 };
 
 export type ReservationOffer = components['schemas']['ReservationOfferCard'] & {
@@ -23,6 +24,12 @@ export type ReservationOffer = components['schemas']['ReservationOfferCard'] & {
 export type ReservationOfferDetail = components['schemas']['ReservationOfferDetail'] & {
   coverImageUrl?: string | null;
   amenities?: string[];
+  roomsSummary?: string;
+  extraGuestFeeMinor?: number | null;
+  lateCheckoutFeeMinor?: number | null;
+  childrenPolicy?: string;
+  locationLat?: number | null;
+  locationLng?: number | null;
   bookingDepositMinor?: number | null;
   securityDepositMinor?: number | null;
   securityDepositNote?: string;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { Linking, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { Image as ExpoImage } from "expo-image";
 import Feather from "@expo/vector-icons/Feather";
 import { useDesignTheme } from "@bthwani/ui/theme";
@@ -772,6 +772,12 @@ export function CustomerReservationsContent({
           </Row>
           {detailTab === "details" ? (
             <Stack gap="sm">
+              {selected.roomsSummary ? (
+                <Row alignItems="center" gap="sm" padding="md" background="tint" radius="card">
+                  <Feather name="layout" size={18} color={theme.accent} accessible={false} />
+                  <Body emphasis="strong">{selected.roomsSummary}</Body>
+                </Row>
+              ) : null}
               {selected.amenities && selected.amenities.length > 0 ? (
                 <Stack background="surface" radius="card" padding="md" gap="xs" borderWidth={1} borderColor="border">
                   <Body emphasis="strong">وسائل الراحة والمرافق</Body>
@@ -805,6 +811,36 @@ export function CustomerReservationsContent({
                   <Body emphasis="strong">زيادة نهاية الأسبوع (الخميس والجمعة)</Body>
                   <Body emphasis="strong" color="warning">+{formatMoney(selected.weekendSurchargeMinor, selected.currency)}</Body>
                 </Row>
+              ) : null}
+              {selected.extraGuestFeeMinor != null && selected.extraGuestFeeMinor > 0 ? (
+                <Row alignItems="center" justifyContent="space-between" gap="sm" padding="md" background="surface" radius="card" borderWidth={1} borderColor="border">
+                  <Body emphasis="strong">رسوم الشخص الإضافي</Body>
+                  <Body emphasis="strong">{formatMoney(selected.extraGuestFeeMinor, selected.currency)}</Body>
+                </Row>
+              ) : null}
+              {selected.lateCheckoutFeeMinor != null && selected.lateCheckoutFeeMinor > 0 ? (
+                <Row alignItems="center" justifyContent="space-between" gap="sm" padding="md" background="surface" radius="card" borderWidth={1} borderColor="border">
+                  <Body emphasis="strong">رسوم التأخير بالخروج</Body>
+                  <Body emphasis="strong">{formatMoney(selected.lateCheckoutFeeMinor, selected.currency)}</Body>
+                </Row>
+              ) : null}
+              {selected.childrenPolicy ? (
+                <Stack background="surface" radius="card" padding="md" gap="xxs" borderWidth={1} borderColor="border">
+                  <Body emphasis="strong">سياسة الأطفال</Body>
+                  <Body size="caption" color="muted">{selected.childrenPolicy}</Body>
+                </Stack>
+              ) : null}
+              {selected.locationLat != null && selected.locationLng != null ? (
+                <Button
+                  compact
+                  variant="secondary"
+                  onPress={() => void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${selected.locationLat},${selected.locationLng}`)}
+                >
+                  <Row alignItems="center" gap="xs">
+                    <Feather name="map-pin" size={16} color={theme.accent} accessible={false} />
+                    <Body color="accent" emphasis="strong">فتح الموقع على الخريطة</Body>
+                  </Row>
+                </Button>
               ) : null}
               {selected.description ? (
                 <Stack background="tint" radius="card" padding="md" gap="xs">
@@ -847,6 +883,9 @@ export function CustomerReservationsContent({
                         <Body emphasis="strong">{pkg.title}</Body>
                         {pkg.timeWindow ? <Body size="caption" color="muted">{pkg.timeWindow}</Body> : null}
                         {pkg.maxGuests ? <Body size="caption" color="muted">{`حتى ${pkg.maxGuests} أشخاص`}</Body> : null}
+                        {pkg.loyaltyPoints != null && pkg.loyaltyPoints > 0 ? (
+                          <Body size="caption" color="warning">{`★ نقاط الولاء ${pkg.loyaltyPoints.toFixed(2)}`}</Body>
+                        ) : null}
                       </Stack>
                       <Stack alignItems="flex-end" gap="xxs">
                         <Body emphasis="strong" color="accent">{formatMoney(pkg.priceMinor, selected.currency)}</Body>

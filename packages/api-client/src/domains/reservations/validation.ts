@@ -55,14 +55,31 @@ export function parseReservationOfferDetail(value: unknown): ReservationOfferDet
           originalPriceMinor: typeof p.originalPriceMinor === 'number' && nonnegativeMinor(p.originalPriceMinor) ? p.originalPriceMinor : null,
           discountPercent: typeof p.discountPercent === 'number' && Number.isInteger(p.discountPercent) ? p.discountPercent : null,
           maxGuests: typeof p.maxGuests === 'number' && Number.isInteger(p.maxGuests) ? p.maxGuests : null,
+          loyaltyPoints: typeof p.loyaltyPoints === 'number' && Number.isFinite(p.loyaltyPoints) && p.loyaltyPoints >= 0 ? p.loyaltyPoints : null,
         }))
     : undefined;
   const coverImageUrl = typeof value.coverImageUrl === 'string' && value.coverImageUrl.length > 0 ? value.coverImageUrl : null;
+  const roomsSummary = typeof value.roomsSummary === 'string' ? value.roomsSummary.trim() : '';
+  const extraGuestFeeMinor = typeof value.extraGuestFeeMinor === 'number' && Number.isSafeInteger(value.extraGuestFeeMinor) && value.extraGuestFeeMinor >= 0
+    ? value.extraGuestFeeMinor : null;
+  const lateCheckoutFeeMinor = typeof value.lateCheckoutFeeMinor === 'number' && Number.isSafeInteger(value.lateCheckoutFeeMinor) && value.lateCheckoutFeeMinor >= 0
+    ? value.lateCheckoutFeeMinor : null;
+  const childrenPolicy = typeof value.childrenPolicy === 'string' ? value.childrenPolicy.trim() : '';
+  const locationLat = typeof value.locationLat === 'number' && Number.isFinite(value.locationLat) && value.locationLat >= -90 && value.locationLat <= 90
+    ? value.locationLat : null;
+  const locationLng = typeof value.locationLng === 'number' && Number.isFinite(value.locationLng) && value.locationLng >= -180 && value.locationLng <= 180
+    ? value.locationLng : null;
   return {
     ...card,
     description: value.description,
     terms: value.terms,
     coverImageUrl,
+    roomsSummary,
+    extraGuestFeeMinor,
+    lateCheckoutFeeMinor,
+    childrenPolicy,
+    locationLat,
+    locationLng,
     ...(amenities ? { amenities } : {}),
     bookingDepositMinor,
     securityDepositMinor,
