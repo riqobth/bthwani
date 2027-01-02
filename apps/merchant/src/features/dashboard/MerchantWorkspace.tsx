@@ -38,7 +38,6 @@ import {useMerchantNotifications} from './useMerchantNotifications';
 import { StaffWorkspace } from '../staff/StaffWorkspace';
 import {readWorkspaceAccess,type WorkspaceAccess} from '../staff/workspace-access';
 import { StoreInvitationInbox } from '../staff/StoreInvitationInbox';
-import { StoreTransferInbox } from '../stores/ownership/StoreTransferInbox';
 import { MerchantWorkspaceSections } from './MerchantWorkspaceSections';
 import type { StoreSettingsSection } from './StoreSettingsNavigation';
 import { useStoreOrderSummary } from './useStoreOrderSummary';
@@ -551,7 +550,6 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
           <Stack {...(wide ? {flex: 1} : {})} gap="lg">
            {header}
            {!logoutPending && client && session ? <Row gap="sm" flexWrap="wrap">
-            {account.merchantState==='active'?<StoreTransferInbox key={'transfer:'+account.personId} client={client} session={session} disabled={busy}/>:null}
             <StoreInvitationInbox key={'invitation:'+account.personId} client={client} session={session} disabled={busy} onChanged={()=>void refresh()}/>
            </Row>:null}
            {account.merchantState === 'active' && (!selected?[...access.values()].includes('owner'):access.get(selected.id)==='owner') && client && session && walletScope?.client === client && walletScope.session === session ? <Stack gap="md">

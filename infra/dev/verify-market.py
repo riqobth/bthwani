@@ -272,28 +272,20 @@ def main():
             sql("BEGIN;" + safety + safety + safety_review + safety + safety_replay + "ROLLBACK;")
             ownership = (ROOT / "infra/dev/demo/store-ownership-transfer.sql").read_text()
             ownership_check = """DO $$ DECLARE op uuid; old_owner bigint; new_owner bigint; shop bigint;
-              evidence jsonb; r jsonb; proposal jsonb; req uuid:=gen_random_uuid(); old_subject uuid; new_subject uuid; BEGIN
+              evidence jsonb; r jsonb; req uuid:=gen_random_uuid(); BEGIN
               SELECT provider_subject INTO STRICT op FROM identity.identity_links WHERE person_id=5;
               SELECT merchant_id INTO STRICT old_owner FROM merchants.store_owners o JOIN merchants.store_drafts d
                ON d.store_id=o.store_id WHERE d.original_name='مخبز التجربة';
               SELECT store_id INTO STRICT shop FROM merchants.store_drafts WHERE original_name='مخبز التجربة';
               SELECT id INTO STRICT new_owner FROM merchants.merchants WHERE person_id=7101 AND state='active';
-              evidence:=jsonb_build_object('fromVerificationRef',gen_random_uuid(),'fromConsentRef',gen_random_uuid(),
-               'toVerificationRef',gen_random_uuid(),'toConsentRef',gen_random_uuid(),'obligationsReviewRef',gen_random_uuid());
-              SELECT l.provider_subject INTO STRICT old_subject FROM merchants.merchants m
-               JOIN identity.identity_links l ON l.person_id=m.person_id WHERE m.id=old_owner;
-              SELECT l.provider_subject INTO STRICT new_subject FROM merchants.merchants m
-               JOIN identity.identity_links l ON l.person_id=m.person_id WHERE m.id=new_owner;
-              proposal:=merchants.propose_store_transfer(op,shop,req,0,old_owner,new_owner,
-               (evidence->>'fromVerificationRef')::uuid,(evidence->>'toVerificationRef')::uuid,
-               (evidence->>'obligationsReviewRef')::uuid,'Synthetic review',
-               merchants.transfer_obligations_preview(op,shop)->>'obligationsSnapshot');
-              IF proposal->>'requestId' IS DISTINCT FROM req::text THEN RAISE EXCEPTION 'Synthetic proposal failed: %',proposal; END IF;
-              PERFORM merchants.consent_store_transfer(old_subject,req);
-              proposal:=merchants.consent_store_transfer(new_subject,req);
-              evidence:=evidence || jsonb_build_object('fromConsentRef',proposal->>'fromConsentRef','toConsentRef',proposal->>'toConsentRef');
+              evidence:=jsonb_build_object('operatorConfirmed',true,
+               'obligationsSnapshot',finance.store_transfer_obligations(shop,old_owner)::text);
               r:=merchants.transfer_store_ownership(op,shop,req,0,old_owner,new_owner,evidence,'Synthetic review');
-              IF r->>'revision' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'Synthetic ownership transfer failed: %',r; END IF;
+              IF r->>'revision' IS DISTINCT FROM '1' OR r->>'operatorConfirmed' IS DISTINCT FROM 'true'
+               OR r->>'obligationsSnapshot' IS DISTINCT FROM evidence->>'obligationsSnapshot'
+              THEN RAISE EXCEPTION 'Synthetic direct ownership transfer failed: %',r; END IF;
+              IF to_regprocedure('merchants.propose_store_transfer(uuid,bigint,uuid,bigint,bigint,bigint,uuid,uuid,uuid,text,text)') IS NOT NULL
+              THEN RAISE EXCEPTION 'Obsolete ownership proposal procedure remains'; END IF;
               END $$;"""
             ownership_replay = """DO $$ BEGIN
               IF (SELECT count(*) FROM merchants.store_ownership_transfers)<>1 OR NOT EXISTS(

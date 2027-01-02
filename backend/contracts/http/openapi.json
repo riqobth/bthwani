@@ -5,168 +5,168 @@
     "version": "0.2.0"
   },
   "paths": {
-      "/merchant/pickup-commission": {
-        "get": {
-          "operationId": "GetMerchantPickupCommission",
-          "responses": {
-            "200": {
-              "description": "Outstanding pickup commissions by currency",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/MerchantPickupCommissionBalances"
-                  }
-                }
-              },
-              "headers": {
-                "Cache-Control": {
-                  "schema": {
-                    "type": "string",
-                    "enum": [
-                      "no-store"
-                    ]
-                  }
-                }
-              }
-            },
-            "400": {
-              "description": "Invalid input",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "401": {
-              "description": "Authentication required",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "403": {
-              "description": "Merchant access required",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "409": {
-              "description": "Insufficient funds or conflicting request",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "503": {
-              "description": "Service unavailable",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "post": {
-          "operationId": "RemitMerchantPickupCommission",
-          "requestBody": {
-            "required": true,
+    "/merchant/pickup-commission": {
+      "get": {
+        "operationId": "GetMerchantPickupCommission",
+        "responses": {
+          "200": {
+            "description": "Outstanding pickup commissions by currency",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MerchantPickupCommissionRequest"
+                  "$ref": "#/components/schemas/MerchantPickupCommissionBalances"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
                 }
               }
             }
           },
-          "responses": {
-            "200": {
-              "description": "Recorded commission remittance",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/MerchantPickupCommissionReceipt"
-                  }
-                }
-              },
-              "headers": {
-                "Cache-Control": {
-                  "schema": {
-                    "type": "string",
-                    "enum": [
-                      "no-store"
-                    ]
-                  }
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "400": {
-              "description": "Invalid input",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "401": {
-              "description": "Authentication required",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "403": {
+            "description": "Merchant access required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "403": {
-              "description": "Merchant access required",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "409": {
+            "description": "Insufficient funds or conflicting request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "409": {
-              "description": "Insufficient funds or conflicting request",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "503": {
-              "description": "Service unavailable",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
           }
         }
       },
+      "post": {
+        "operationId": "RemitMerchantPickupCommission",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MerchantPickupCommissionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Recorded commission remittance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantPickupCommissionReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Merchant access required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Insufficient funds or conflicting request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/operator/review-photo-takedowns": {
       "get": {
         "operationId": "ListOperatorReviewPhotoTakedowns",
@@ -82690,380 +82690,6 @@
         }
       }
     },
-    "/operator/stores/{storeId}/ownership-transfer/proposals": {
-      "post": {
-        "operationId": "ProposeStoreOwnershipTransfer",
-        "parameters": [
-          {
-            "name": "storeId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StoreOwnershipTransferProposalInput"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Recorded result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StoreOwnershipTransferProposal"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthenticated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/operator/stores/{storeId}/ownership-transfer/proposals/{requestId}": {
-      "get": {
-        "operationId": "GetStoreOwnershipTransferProposal",
-        "parameters": [
-          {
-            "name": "storeId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "requestId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Recorded result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StoreOwnershipTransferProposal"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthenticated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/merchant/store-ownership-transfer/proposal": {
-      "get": {
-        "operationId": "GetMerchantStoreOwnershipTransferProposal",
-        "responses": {
-          "200": {
-            "description": "Recorded result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StoreOwnershipTransferProposal"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthenticated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/merchant/store-ownership-transfer/proposals/{requestId}/consent": {
-      "post": {
-        "operationId": "ConsentStoreOwnershipTransfer",
-        "parameters": [
-          {
-            "name": "requestId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StoreOwnershipTransferConsentInput"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Recorded result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StoreOwnershipTransferProposal"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthenticated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/operator/cod-discrepancies/{id}/reviews": {
       "get": {
         "operationId": "ListCodDiscrepancyReviews",
@@ -131297,11 +130923,8 @@
           "revision",
           "fromMerchantId",
           "toMerchantId",
-          "fromVerificationRef",
-          "fromConsentRef",
-          "toVerificationRef",
-          "toConsentRef",
-          "obligationsReviewRef",
+          "operatorConfirmed",
+          "obligationsSnapshot",
           "reason"
         ],
         "properties": {
@@ -131325,25 +130948,16 @@
             "minimum": 1,
             "maximum": 9007199254740991
           },
-          "fromVerificationRef": {
-            "type": "string",
-            "format": "uuid"
+          "operatorConfirmed": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
           },
-          "fromConsentRef": {
+          "obligationsSnapshot": {
             "type": "string",
-            "format": "uuid"
-          },
-          "toVerificationRef": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "toConsentRef": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "obligationsReviewRef": {
-            "type": "string",
-            "format": "uuid"
+            "minLength": 1,
+            "maxLength": 1000000
           },
           "reason": {
             "type": "string",
@@ -131359,11 +130973,6 @@
           "requestId",
           "fromMerchantId",
           "toMerchantId",
-          "fromVerificationRef",
-          "fromConsentRef",
-          "toVerificationRef",
-          "toConsentRef",
-          "obligationsReviewRef",
           "reason",
           "storeId",
           "revision",
@@ -131389,23 +130998,28 @@
           },
           "fromVerificationRef": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true
           },
           "fromConsentRef": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true
           },
           "toVerificationRef": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true
           },
           "toConsentRef": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true
           },
           "obligationsReviewRef": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true
           },
           "reason": {
             "type": "string",
@@ -131431,6 +131045,16 @@
           "recordedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "operatorConfirmed": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "obligationsSnapshot": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000000,
+            "nullable": true
           }
         }
       },
@@ -131624,64 +131248,6 @@
           }
         }
       },
-      "StoreOwnershipTransferProposalInput": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "requestId",
-          "revision",
-          "fromMerchantId",
-          "toMerchantId",
-          "fromVerificationRef",
-          "toVerificationRef",
-          "obligationsReviewRef",
-          "reason",
-          "obligationsSnapshot"
-        ],
-        "properties": {
-          "requestId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "revision": {
-            "type": "string",
-            "pattern": "^[0-9]+$"
-          },
-          "fromMerchantId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "toMerchantId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "fromVerificationRef": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "toVerificationRef": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "obligationsReviewRef": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "reason": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 500
-          },
-          "obligationsSnapshot": {
-            "type": "string",
-            "minLength": 1
-          }
-        }
-      },
       "StoreOwnershipTransferObligations": {
         "type": "object",
         "additionalProperties": false,
@@ -131704,116 +131270,6 @@
           "obligationsSnapshot": {
             "type": "string",
             "minLength": 1
-          }
-        }
-      },
-      "StoreOwnershipTransferProposal": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "requestId",
-          "revision",
-          "fromMerchantId",
-          "toMerchantId",
-          "fromVerificationRef",
-          "toVerificationRef",
-          "obligationsReviewRef",
-          "reason",
-          "verifiedByPersonId",
-          "createdAt",
-          "fromConsentRef",
-          "toConsentRef",
-          "storeId",
-          "obligationsSnapshot",
-          "storeName"
-        ],
-        "properties": {
-          "requestId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "revision": {
-            "type": "string",
-            "pattern": "^[0-9]+$"
-          },
-          "fromMerchantId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "toMerchantId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "fromVerificationRef": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "toVerificationRef": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "obligationsReviewRef": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "reason": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 500
-          },
-          "verifiedByPersonId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "fromConsentRef": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "toConsentRef": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "storeId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "obligationsSnapshot": {
-            "type": "string",
-            "minLength": 1
-          },
-          "storeName": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
-          }
-        }
-      },
-      "StoreOwnershipTransferConsentInput": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "accept"
-        ],
-        "properties": {
-          "accept": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
           }
         }
       },

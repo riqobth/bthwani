@@ -14,7 +14,7 @@ import {orderSafetyOperations} from './domains/commerce/order-safety';
 export type {ParticipantOrderSafety,OperatorOrderSafety,OrderSafetyReceipt,OrderSafetyCommandInput,OrderSafetyEscalation,OrderSafetyQueue,OrderSafetyResolutionInput} from './domains/commerce/order-safety';
 import {storeSuspensionOperations} from './domains/merchants/store-suspension';
 import {storeOwnershipTransferOperations} from './domains/merchants/store-ownership-transfer';
-export {validStoreOwnershipTransferInput,validStoreOwnershipTransferProposalInput,type StoreOwnershipTransferProposal,type StoreOwnershipTransferProposalInput,type StoreOwnershipTransferStatus,type StoreOwnershipTransferInput,type StoreOwnershipTransferReceipt} from './domains/merchants/store-ownership-transfer';
+export {validStoreOwnershipTransferInput,type StoreOwnershipTransferStatus,type StoreOwnershipTransferInput,type StoreOwnershipTransferReceipt} from './domains/merchants/store-ownership-transfer';
 export {validSetStoreSuspensionInput,type StoreSuspension,type SetStoreSuspensionInput} from './domains/merchants/store-suspension';
 import {preparationEstimateOperations} from './domains/merchants/preparation-estimate';
 export {validSaveStorePreparationEstimate,type StorePreparationEstimate,type OrderStorePreparationEstimate,type SaveStorePreparationEstimateInput} from './domains/merchants/preparation-estimate';

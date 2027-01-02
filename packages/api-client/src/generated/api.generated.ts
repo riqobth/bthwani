@@ -9709,70 +9709,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/operator/stores/{storeId}/ownership-transfer/proposals": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["ProposeStoreOwnershipTransfer"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/operator/stores/{storeId}/ownership-transfer/proposals/{requestId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetStoreOwnershipTransferProposal"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/merchant/store-ownership-transfer/proposal": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetMerchantStoreOwnershipTransferProposal"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/merchant/store-ownership-transfer/proposals/{requestId}/consent": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["ConsentStoreOwnershipTransfer"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/operator/cod-discrepancies/{id}/reviews": {
         parameters: {
             query?: never;
@@ -20322,16 +20258,9 @@ export interface components {
             fromMerchantId: number;
             /** Format: int64 */
             toMerchantId: number;
-            /** Format: uuid */
-            fromVerificationRef: string;
-            /** Format: uuid */
-            fromConsentRef: string;
-            /** Format: uuid */
-            toVerificationRef: string;
-            /** Format: uuid */
-            toConsentRef: string;
-            /** Format: uuid */
-            obligationsReviewRef: string;
+            /** @enum {boolean} */
+            operatorConfirmed: true;
+            obligationsSnapshot: string;
             reason: string;
         };
         StoreOwnershipTransferReceipt: {
@@ -20342,15 +20271,15 @@ export interface components {
             /** Format: int64 */
             toMerchantId: number;
             /** Format: uuid */
-            fromVerificationRef: string;
+            fromVerificationRef?: string | null;
             /** Format: uuid */
-            fromConsentRef: string;
+            fromConsentRef?: string | null;
             /** Format: uuid */
-            toVerificationRef: string;
+            toVerificationRef?: string | null;
             /** Format: uuid */
-            toConsentRef: string;
+            toConsentRef?: string | null;
             /** Format: uuid */
-            obligationsReviewRef: string;
+            obligationsReviewRef?: string | null;
             reason: string;
             /** Format: int64 */
             storeId: number;
@@ -20359,6 +20288,8 @@ export interface components {
             actorPersonId: number;
             /** Format: date-time */
             recordedAt: string;
+            operatorConfirmed?: boolean | null;
+            obligationsSnapshot?: string | null;
         };
         StoreOwnershipTransferStatus: {
             /** Format: int64 */
@@ -20399,60 +20330,11 @@ export interface components {
             body: string;
             revision: string;
         };
-        StoreOwnershipTransferProposalInput: {
-            /** Format: uuid */
-            requestId: string;
-            revision: string;
-            /** Format: int64 */
-            fromMerchantId: number;
-            /** Format: int64 */
-            toMerchantId: number;
-            /** Format: uuid */
-            fromVerificationRef: string;
-            /** Format: uuid */
-            toVerificationRef: string;
-            /** Format: uuid */
-            obligationsReviewRef: string;
-            reason: string;
-            obligationsSnapshot: string;
-        };
         StoreOwnershipTransferObligations: {
             /** Format: int64 */
             storeId: number;
             revision: string;
             obligationsSnapshot: string;
-        };
-        StoreOwnershipTransferProposal: {
-            /** Format: uuid */
-            requestId: string;
-            revision: string;
-            /** Format: int64 */
-            fromMerchantId: number;
-            /** Format: int64 */
-            toMerchantId: number;
-            /** Format: uuid */
-            fromVerificationRef: string;
-            /** Format: uuid */
-            toVerificationRef: string;
-            /** Format: uuid */
-            obligationsReviewRef: string;
-            reason: string;
-            /** Format: int64 */
-            verifiedByPersonId: number;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: uuid */
-            fromConsentRef: string | null;
-            /** Format: uuid */
-            toConsentRef: string | null;
-            /** Format: int64 */
-            storeId: number;
-            obligationsSnapshot: string;
-            storeName: string;
-        };
-        StoreOwnershipTransferConsentInput: {
-            /** @enum {boolean} */
-            accept: true;
         };
         CodDiscrepancyReviewInput: {
             /** Format: uuid */
@@ -74054,317 +73936,6 @@ export interface operations {
                 };
             };
             /** @description Unavailable */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    ProposeStoreOwnershipTransfer: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                storeId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StoreOwnershipTransferProposalInput"];
-            };
-        };
-        responses: {
-            /** @description Recorded result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StoreOwnershipTransferProposal"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unauthenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    GetStoreOwnershipTransferProposal: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                storeId: number;
-                requestId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Recorded result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StoreOwnershipTransferProposal"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unauthenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    GetMerchantStoreOwnershipTransferProposal: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Recorded result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StoreOwnershipTransferProposal"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unauthenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    ConsentStoreOwnershipTransfer: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                requestId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StoreOwnershipTransferConsentInput"];
-            };
-        };
-        responses: {
-            /** @description Recorded result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StoreOwnershipTransferProposal"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unauthenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Conflict */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -255,20 +255,5 @@ SELECT merchants.transfer_store_ownership(sqlc.arg(subject)::uuid,sqlc.arg(targe
  sqlc.arg(expected)::bigint,sqlc.arg(from_merchant)::bigint,sqlc.arg(to_merchant)::bigint,
  sqlc.arg(evidence)::text::jsonb,sqlc.arg(reason)::text)::jsonb AS result;
 
--- name: ProposeStoreTransfer :one
-SELECT merchants.propose_store_transfer(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
- sqlc.arg(request_key)::uuid,sqlc.arg(expected)::bigint,sqlc.arg(from_merchant)::bigint,
- sqlc.arg(to_merchant)::bigint,sqlc.arg(from_ref)::uuid,sqlc.arg(to_ref)::uuid,
- sqlc.arg(obligations_ref)::uuid,sqlc.arg(reason)::text,sqlc.arg(snapshot)::text)::jsonb AS result;
-
--- name: OperatorTransferProposal :one
-SELECT merchants.operator_transfer_proposal(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(request_key)::uuid)::jsonb AS result;
-
--- name: MerchantTransferProposal :one
-SELECT merchants.merchant_transfer_proposal(sqlc.arg(subject)::uuid)::jsonb AS result;
-
--- name: ConsentStoreTransfer :one
-SELECT merchants.consent_store_transfer(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid)::jsonb AS result;
-
 -- name: TransferObligationsPreview :one
 SELECT merchants.transfer_obligations_preview(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
