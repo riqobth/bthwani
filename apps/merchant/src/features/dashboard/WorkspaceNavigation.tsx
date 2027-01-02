@@ -1,6 +1,7 @@
-import {useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState,type ComponentProps} from 'react';
 import Feather from '@expo/vector-icons/Feather';
-import {Platform,Pressable,ScrollView,View} from 'react-native';
+import {Modal,Platform,Pressable,ScrollView,StyleSheet,View} from 'react-native';
+import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {elevation,radii,spacing} from '@bthwani/design-system';
 import {Body,Field,Stack} from '@bthwani/ui/components';
 import {useDesignTheme} from '@bthwani/ui/theme';
@@ -25,6 +26,7 @@ function readPreferences(personId:number|undefined):NavigationPreferences {
 export function WorkspaceNavigation({section,onChange,wide,disabled,personId,pendingOrderCount=0,pendingReservationCount=0,reservationEligible=false,shoppingEnabled=true}:{section:WorkspaceSection;onChange:(section:WorkspaceSection)=>void;wide:boolean;disabled:boolean;personId?:number;pendingOrderCount?:number;pendingReservationCount?:number;reservationEligible?:boolean;shoppingEnabled?:boolean}){
  const t=useDesignTheme();
  const [more,setMore]=useState(false);
+ const [quickAdd,setQuickAdd]=useState(false);
  const [navQuery,setNavQuery]=useState('');
  const [preferences,setPreferences]=useState(()=>readPreferences(personId));
  const [storageFailed,setStorageFailed]=useState(false);
@@ -152,15 +154,62 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,personId,pen
    </ScrollView>
   </View>;
  }
+ const mobilePrimary=visibleSections.filter(([id])=>['overview','orders','catalog','reservations'].includes(id)).slice(0,3);
+ const quickActions:{id:WorkspaceSection;label:string;subtitle:string;icon:ComponentProps<typeof Feather>['name']}[]=[
+  ...(shoppingEnabled?[{id:'catalog' as const,label:'منتج أو عرض جديد',subtitle:'أضف صنفًا أو حدّث السعر والمخزون',icon:'box' as const}]:[]),
+  {id:'promotions',label:'كوبون أو حملة',subtitle:'أنشئ خصمًا جديدًا لعملاء متجرك',icon:'tag'},
+  {id:'staff',label:'دعوة موظف',subtitle:'أرسل دعوة محددة الدور والمدة',icon:'user-plus'},
+  {id:'store',label:'إعدادات ومظهر المتجر',subtitle:'خصص الواجهة وساعات العمل والتوصيل',icon:'layout'},
+ ];
  return <View style={{marginHorizontal:spacing.md,marginVertical:spacing.sm}}>
   <NavigationDirectory visible={more} groups={groups} current={section} disabled={disabled}
    onClose={()=>setMore(false)} onSelect={id=>{onChange(id);setMore(false)}}/>
+  <Modal visible={quickAdd} transparent animationType="slide" statusBarTranslucent={false} onRequestClose={()=>setQuickAdd(false)}>
+   <SafeAreaProvider>
+    <SafeAreaView edges={['bottom','left','right']} style={{flex:1,justifyContent:'flex-end',backgroundColor:t.overlay}}>
+     <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={()=>setQuickAdd(false)}/>
+     <View style={{backgroundColor:t.canvas,borderTopLeftRadius:radii.card,borderTopRightRadius:radii.card,
+      paddingHorizontal:spacing.lg,paddingTop:spacing.sm,paddingBottom:Platform.OS==='android'?spacing.xl:spacing.lg,
+      gap:spacing.sm,...elevation.floating}}>
+      <View style={{alignSelf:'center',width:40,height:4,borderRadius:radii.pill,backgroundColor:t.border}}/>
+      <Body emphasis="strong">إضافة سريعة</Body>
+      <Stack gap="xs">
+       {quickActions.map(action=><Pressable key={action.id} accessibilityRole="button" accessibilityLabel={action.label}
+        onPress={()=>{setQuickAdd(false);onChange(action.id)}}
+        style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:spacing.sm,padding:spacing.md,
+         borderRadius:radii.card,borderWidth:1,borderColor:t.border,backgroundColor:pressed?t.tint:t.surface})}>
+        <View style={{width:38,height:38,borderRadius:radii.pill,backgroundColor:t.tint,alignItems:'center',justifyContent:'center'}}>
+         <Feather name={action.icon} size={18} color={t.accent}/>
+        </View>
+        <Stack flex={1} gap="xxs">
+         <Body emphasis="strong">{action.label}</Body>
+         <Body size="caption" color="muted">{action.subtitle}</Body>
+        </Stack>
+        <Feather name="chevron-left" size={16} color={t.muted}/>
+       </Pressable>)}
+      </Stack>
+     </View>
+    </SafeAreaView>
+   </SafeAreaProvider>
+  </Modal>
   <FrostedNavigation><Stack flexDirection="row" alignItems="center">
-   {visibleSections.filter(([id])=>['overview','orders','catalog','reservations'].includes(id)).slice(0,3).map(item=>link(item,true))}
+   {mobilePrimary.slice(0,2).map(item=>link(item,true))}
+   <View style={{width:58,alignItems:'center',justifyContent:'center'}}>
+    <Pressable accessibilityRole="button" accessibilityLabel="إضافة سريعة" disabled={disabled}
+     onPress={()=>setQuickAdd(true)}
+     style={({pressed})=>({
+      width:48,height:48,borderRadius:24,marginTop:-18,
+      backgroundColor:t.action,alignItems:'center',justifyContent:'center',
+      borderWidth:3,borderColor:t.surface,opacity:pressed?0.88:1,...elevation.floating,
+     })}>
+     <Feather name="plus" size={24} color={t.onAction}/>
+    </Pressable>
+   </View>
+   {mobilePrimary.slice(2,3).map(item=>link(item,true))}
    <Pressable accessibilityRole="button" accessibilityLabel="المزيد" aria-pressed={secondaryActive} aria-expanded={more} accessibilityState={{expanded:more,selected:secondaryActive,disabled}}
     disabled={disabled} onPress={()=>setMore(!more)}
     style={{flex:1,alignItems:'center',justifyContent:'center',gap:spacing.xxs,paddingVertical:spacing.sm,minHeight:54,borderRadius:radii.control,backgroundColor:secondaryActive?t.tint:undefined}}>
-    <Feather name="more-horizontal" size={20} color={secondaryActive?t.accent:t.muted}/>
+    <Feather name="grid" size={20} color={secondaryActive?t.accent:t.muted}/>
     <Body size="caption" align="center" color={secondaryActive?'accent':'muted'}>المزيد</Body>
    </Pressable>
   </Stack></FrostedNavigation>
