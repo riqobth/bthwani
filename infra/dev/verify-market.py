@@ -62,6 +62,8 @@ def main():
             sql(delivery)
             sql(staff_policy)
             sql(market)
+            sql("BEGIN;" + (ROOT / "infra/dev/demo/checkout-payment-choice.sql").read_text()
+                + (ROOT / "backend/internal/modules/commerce/testdata/explicit_payment_choice_verify.sql").read_text() + "ROLLBACK;")
             shopping_sites = (ROOT / "infra/dev/demo/shopping-sites.sql").read_text()
             sql(shopping_sites)
             if sql("""SELECT count(*)=4 FROM shopping.sites

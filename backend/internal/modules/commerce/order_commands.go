@@ -215,7 +215,7 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	if input.AutomaticDiscountReview != nil && input.AutomaticDiscountReview.Code != nil {
 		couponCode = pgtype.Text{String: *input.AutomaticDiscountReview.Code, Valid: true}
 	}
-	tender := "wallet"
+	tender := ""
 	if input.PaymentMode != nil {
 		tender = string(*input.PaymentMode)
 	}
