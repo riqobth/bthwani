@@ -11699,6 +11699,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finance/subscriptions/{subscriptionId}/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListSubscriptionFeatureEntitlements"];
+        put: operations["UpsertSubscriptionFeatureEntitlement"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -22109,6 +22125,34 @@ export interface components {
         };
         /** @enum {string} */
         StoreReelTargetType: "store" | "product" | "offer";
+        SubscriptionFeatureEntitlement: {
+            featureCode: string;
+            /** @enum {string} */
+            kind: "metered" | "capacity" | "toggle";
+            available: boolean;
+            /** Format: int64 */
+            freeQuota: number | null;
+            /** Format: int64 */
+            usedCount: number;
+            overageRateBps: number | null;
+            /** Format: int64 */
+            overageUnitMinor: number | null;
+            overageCurrency: string | null;
+        };
+        SubscriptionFeatureEntitlementInput: {
+            featureCode: string;
+            /** @enum {string} */
+            kind: "metered" | "capacity" | "toggle";
+            available: boolean;
+            /** Format: int64 */
+            freeQuota?: number | null;
+            /** Format: int64 */
+            usedCount?: number | null;
+            overageRateBps?: number | null;
+            /** Format: int64 */
+            overageUnitMinor?: number | null;
+            overageCurrency?: string | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -84444,6 +84488,156 @@ export interface operations {
                 };
             };
             /** @description Diagnostics unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListSubscriptionFeatureEntitlements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feature entitlements for the subscription */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionFeatureEntitlement"][];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Subscription not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    UpsertSubscriptionFeatureEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubscriptionFeatureEntitlementInput"];
+            };
+        };
+        responses: {
+            /** @description Updated feature entitlement */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionFeatureEntitlement"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Subscription not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
             503: {
                 headers: {
                     "Cache-Control"?: "no-store";
