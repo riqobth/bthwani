@@ -6642,22 +6642,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/operator/finance/shopping-payment-policy": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetOperatorShoppingPaymentPolicy"];
-        put: operations["SetOperatorShoppingPaymentPolicy"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/operator/finance/shopping-evidence/{id}/clear": {
         parameters: {
             query?: never;
@@ -6668,6 +6652,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["ClearOperatorShoppingDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/finance/shopping-payment-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOperatorShoppingPaymentPolicy"];
+        put: operations["SetOperatorShoppingPaymentPolicy"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -15531,7 +15531,23 @@ export interface components {
             /** Format: uuid */
             supplierId?: string;
         };
-        PurchaseOrderProgress: components["schemas"]["PurchaseOrder"] & {
+        PurchaseOrderProgress: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            /** Format: uuid */
+            stockId: string;
+            supplier: string;
+            /** Format: int32 */
+            quantity: number;
+            unit: string;
+            /** Format: uuid */
+            supplierId?: string;
             /** Format: int32 */
             received: number;
             /** Format: int32 */
@@ -17787,31 +17803,6 @@ export interface components {
         DeveloperDeliveryList: {
             items: components["schemas"]["DeveloperDelivery"][];
         };
-        ShoppingBalanceInput: {
-            /** Format: int64 */
-            revision: number;
-            /** Format: int64 */
-            amountMinor: number;
-        };
-        ShoppingPaymentPolicy: {
-            /** Format: int64 */
-            revision: number;
-            initialBps: number;
-            canPublish: boolean;
-        };
-        SetShoppingPaymentPolicyInput: {
-            /** Format: int64 */
-            revision: number;
-            initialBps: number;
-            /** Format: uuid */
-            requestId: string;
-        };
-        ShoppingClearingReceipt: {
-            /** Format: int64 */
-            evidenceId: number;
-            /** Format: int64 */
-            entryId: number;
-        };
         ShoppingQuote: {
             /** Format: int64 */
             initialMinor?: number;
@@ -17847,6 +17838,31 @@ export interface components {
             amountMinor: number;
             /** Format: int64 */
             quoteRevision: number;
+        };
+        ShoppingClearingReceipt: {
+            /** Format: int64 */
+            evidenceId: number;
+            /** Format: int64 */
+            entryId: number;
+        };
+        ShoppingPaymentPolicy: {
+            /** Format: int64 */
+            revision: number;
+            initialBps: number;
+            canPublish: boolean;
+        };
+        SetShoppingPaymentPolicyInput: {
+            /** Format: int64 */
+            revision: number;
+            initialBps: number;
+            /** Format: uuid */
+            requestId: string;
+        };
+        ShoppingBalanceInput: {
+            /** Format: int64 */
+            revision: number;
+            /** Format: int64 */
+            amountMinor: number;
         };
         ShoppingSite: {
             /** Format: int64 */
@@ -57453,6 +57469,56 @@ export interface operations {
             };
         };
     };
+    ClearOperatorShoppingDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Internal clearing receipt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingClearingReceipt"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery or payment conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     GetOperatorShoppingPaymentPolicy: {
         parameters: {
             query?: never;
@@ -57552,56 +57618,6 @@ export interface operations {
                 content?: never;
             };
             /** @description Policy revision conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    ClearOperatorShoppingDelivery: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Internal clearing receipt */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShoppingClearingReceipt"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Delivery or payment conflict */
             409: {
                 headers: {
                     [name: string]: unknown;

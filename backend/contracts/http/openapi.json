@@ -57747,6 +57747,48 @@
         }
       }
     },
+    "/operator/finance/shopping-evidence/{id}/clear": {
+      "post": {
+        "operationId": "ClearOperatorShoppingDelivery",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Internal clearing receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingClearingReceipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "Delivery or payment conflict"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
     "/operator/finance/shopping-payment-policy": {
       "get": {
         "operationId": "GetOperatorShoppingPaymentPolicy",
@@ -57812,48 +57854,6 @@
           },
           "409": {
             "description": "Policy revision conflict"
-          },
-          "503": {
-            "description": "Unavailable"
-          }
-        }
-      }
-    },
-    "/operator/finance/shopping-evidence/{id}/clear": {
-      "post": {
-        "operationId": "ClearOperatorShoppingDelivery",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Internal clearing receipt",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ShoppingClearingReceipt"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "403": {
-            "description": "Forbidden"
-          },
-          "409": {
-            "description": "Delivery or payment conflict"
           },
           "503": {
             "description": "Unavailable"
@@ -94461,6 +94461,7 @@
     "/classifieds/categories": {
       "get": {
         "operationId": "listClassifiedCategories",
+        "security": [],
         "responses": {
           "200": {
             "description": "OK",
@@ -94484,6 +94485,7 @@
     "/classifieds/listings": {
       "get": {
         "operationId": "listPublicClassifiedListings",
+        "security": [],
         "parameters": [
           {
             "name": "categoryId",
@@ -94563,6 +94565,7 @@
     "/classifieds/listings/{id}": {
       "get": {
         "operationId": "getPublicClassifiedListing",
+        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -112013,32 +112016,78 @@
         }
       },
       "PurchaseOrderProgress": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/PurchaseOrder"
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "requestId",
+          "storeId",
+          "itemId",
+          "stockId",
+          "supplier",
+          "quantity",
+          "unit",
+          "received",
+          "cancelled"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
           },
-          {
-            "type": "object",
-            "required": [
-              "received",
-              "cancelled"
-            ],
-            "properties": {
-              "received": {
-                "type": "integer",
-                "format": "int32",
-                "minimum": 0,
-                "maximum": 2147483647
-              },
-              "cancelled": {
-                "type": "integer",
-                "format": "int32",
-                "minimum": 0,
-                "maximum": 2147483647
-              }
-            }
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "itemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "stockId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplier": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "supplierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "received": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "cancelled": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647
           }
-        ]
+        }
       },
       "ApproveParcelQuoteInput": {
         "type": "object",
@@ -116138,7 +116187,8 @@
             "enum": [
               400,
               404,
-              409
+              409,
+              null
             ]
           },
           "closed": {
@@ -120662,101 +120712,6 @@
           }
         }
       },
-      "ShoppingBalanceInput": {
-        "type": "object",
-        "required": [
-          "revision",
-          "amountMinor"
-        ],
-        "additionalProperties": false,
-        "properties": {
-          "revision": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "amountMinor": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          }
-        }
-      },
-      "ShoppingPaymentPolicy": {
-        "type": "object",
-        "required": [
-          "revision",
-          "initialBps",
-          "canPublish"
-        ],
-        "additionalProperties": false,
-        "properties": {
-          "revision": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "initialBps": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 10000
-          },
-          "canPublish": {
-            "type": "boolean"
-          }
-        }
-      },
-      "SetShoppingPaymentPolicyInput": {
-        "type": "object",
-        "required": [
-          "revision",
-          "initialBps",
-          "requestId"
-        ],
-        "additionalProperties": false,
-        "properties": {
-          "revision": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "initialBps": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 10000
-          },
-          "requestId": {
-            "type": "string",
-            "format": "uuid"
-          }
-        }
-      },
-      "ShoppingClearingReceipt": {
-        "type": "object",
-        "required": [
-          "evidenceId",
-          "entryId"
-        ],
-        "additionalProperties": false,
-        "properties": {
-          "evidenceId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "entryId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          }
-        }
-      },
       "ShoppingQuote": {
         "type": "object",
         "required": [
@@ -120856,6 +120811,101 @@
           "paymentMode": {"type": "string", "enum": ["split", "full"]},
           "amountMinor": {"type": "integer", "format": "int64", "minimum": 1, "maximum": 9007199254740991},
           "quoteRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "ShoppingClearingReceipt": {
+        "type": "object",
+        "required": [
+          "evidenceId",
+          "entryId"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "evidenceId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "entryId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "ShoppingPaymentPolicy": {
+        "type": "object",
+        "required": [
+          "revision",
+          "initialBps",
+          "canPublish"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "initialBps": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "canPublish": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SetShoppingPaymentPolicyInput": {
+        "type": "object",
+        "required": [
+          "revision",
+          "initialBps",
+          "requestId"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "initialBps": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ShoppingBalanceInput": {
+        "type": "object",
+        "required": [
+          "revision",
+          "amountMinor"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "amountMinor": {
             "type": "integer",
             "format": "int64",
             "minimum": 1,
