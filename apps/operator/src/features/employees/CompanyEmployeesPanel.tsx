@@ -66,8 +66,11 @@ export function CompanyEmployeesPanel({
   const [wageSummary, setWageSummary] = useState<AccountingEmployeeWageSummary | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<WorkforceEmployee | null>(null);
-  const [endOpen, setEndOpen] = useState(false);
-  const [shiftOpen, setShiftOpen] = useState(false);
+  const [actionTarget, setActionTarget] = useState<{
+    kind: "end" | "shift";
+    employee: WorkforceEmployee;
+    commandId: string;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
   const [editorError, setEditorError] = useState<string | null>(null);
   const [editConflict, setEditConflict] = useState(false);
@@ -233,19 +236,20 @@ export function CompanyEmployeesPanel({
   };
 
   const submitEnd = async () => {
-    if (!selected) return;
+    if (actionTarget?.kind !== "end") return;
+    const employee = actionTarget.employee;
     try {
       const values = await endForm.validateFields();
       setSaving(true);
       setError(null);
-      const updated = await client.endCompanyEmployee(session, selected.id, {
-        commandId: newCommandId(),
-        expectedRevision: selected.revision,
+      const updated = await client.endCompanyEmployee(session, employee.id, {
+        commandId: actionTarget.commandId,
+        expectedRevision: employee.revision,
         endDate: values.endDate.trim(),
         reason: values.reason?.trim() || "",
       });
-      setEndOpen(false);
-      setSelected(updated);
+      setActionTarget(null);
+      setSelected((current) => current?.id === employee.id ? updated : current);
       await load();
     } catch (err) {
       if (err && typeof err === "object" && "errorFields" in err) return;
@@ -256,22 +260,28 @@ export function CompanyEmployeesPanel({
   };
 
   const submitShift = async () => {
-    if (!selected) return;
+    if (actionTarget?.kind !== "shift") return;
+    const employee = actionTarget.employee;
     try {
       const values = await shiftForm.validateFields();
       setSaving(true);
       setError(null);
-      await client.createCompanyEmployeeShift(session, selected.id, {
-        commandId: newCommandId(),
+      await client.createCompanyEmployeeShift(session, employee.id, {
+        commandId: actionTarget.commandId,
         dayOfWeek: values.dayOfWeek,
         startTime: values.startTime.trim(),
         endTime: values.endTime.trim(),
         label: values.label?.trim() || "",
         active: true,
       });
-      setShiftOpen(false);
+      setActionTarget(null);
       shiftForm.resetFields();
-      await openDetail(selected.id);
+      try {
+        const refreshed = await client.getCompanyEmployee(session, employee.id);
+        setSelected((current) => current?.id === employee.id ? refreshed : current);
+      } catch (err) {
+        handleFailure(err, "حُفظت المناوبة، وتعذر تحديث تفاصيل الموظف.");
+      }
       await load();
     } catch (err) {
       if (err && typeof err === "object" && "errorFields" in err) return;
@@ -371,7 +381,7 @@ export function CompanyEmployeesPanel({
                     onClick={() => {
                       shiftForm.resetFields();
                       shiftForm.setFieldsValue({ dayOfWeek: 0, startTime: "09:00", endTime: "17:00" });
-                      setShiftOpen(true);
+                      setActionTarget({ kind: "shift", employee: selected, commandId: newCommandId() });
                     }}
                   >
                     إضافة مناوبة
@@ -381,7 +391,7 @@ export function CompanyEmployeesPanel({
                     onClick={() => {
                       endForm.resetFields();
                       endForm.setFieldsValue({ endDate: new Date().toISOString().slice(0, 10) });
-                      setEndOpen(true);
+                      setActionTarget({ kind: "end", employee: selected, commandId: newCommandId() });
                     }}
                   >
                     إنهاء الخدمة
@@ -512,9 +522,9 @@ export function CompanyEmployeesPanel({
       </Modal>
 
       <Modal
-        title="إنهاء خدمة الموظف (مع حفظ التاريخ)"
-        open={endOpen}
-        onCancel={() => setEndOpen(false)}
+        title={`إنهاء خدمة الموظف (مع حفظ التاريخ) — ${actionTarget?.kind === "end" ? actionTarget.employee.fullName : ""}`}
+        open={actionTarget?.kind === "end"}
+        onCancel={() => setActionTarget(null)}
         onOk={() => void submitEnd()}
         confirmLoading={saving}
         okText="تأكيد الإنهاء"
@@ -532,9 +542,9 @@ export function CompanyEmployeesPanel({
       </Modal>
 
       <Modal
-        title="إضافة مناوبة عمل"
-        open={shiftOpen}
-        onCancel={() => setShiftOpen(false)}
+        title={`إضافة مناوبة عمل — ${actionTarget?.kind === "shift" ? actionTarget.employee.fullName : ""}`}
+        open={actionTarget?.kind === "shift"}
+        onCancel={() => setActionTarget(null)}
         onOk={() => void submitShift()}
         confirmLoading={saving}
         okText="حفظ المناوبة"

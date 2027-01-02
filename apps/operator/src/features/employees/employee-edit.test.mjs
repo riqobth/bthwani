@@ -27,6 +27,7 @@ test("an unchanged uncertain submission retains its command ID", () => {
   const first = employeeCommand(null, fields, employee, () => "first");
   const retry = employeeCommand(first, fields, employee, () => "second");
   assert.equal(retry.commandId, "first");
+  assert.equal(employeeCommand(first, { ...fields, fullName: "أحمد", jobTitle: "محاسب" }, employee, () => "new").commandId, "first");
   assert.equal(employeeCommand(retry, { ...fields, notes: "جديد" }, employee, () => "third").commandId, "third");
   assert.equal(employeeCommand(retry, fields, { ...employee, revision: "8" }, () => "fourth").commandId, "fourth");
 });

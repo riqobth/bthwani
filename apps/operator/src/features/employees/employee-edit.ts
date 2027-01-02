@@ -51,9 +51,9 @@ export function companyEmployeeRequest(
 export function employeeCommand(
   previous: Command | null,
   fields: CompanyEmployeeFields,
-  employee: Pick<EmployeeVersion, "id" | "revision"> | null,
+  employee: EmployeeVersion | null,
   newId: () => string,
 ): Command {
-  const signature = JSON.stringify([employee?.id, employee?.revision, fields]);
+  const signature = JSON.stringify([employee?.id, companyEmployeeRequest(fields, employee, "")]);
   return previous?.signature === signature ? previous : { signature, commandId: newId() };
 }
