@@ -12,7 +12,7 @@ import {uuid} from 'expo';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {validPreparationNote} from '../checkout/preparation-notes';
 import {appendMeasuredPage,hasNextMeasuredPage} from '../discovery/products/measured-pagination';
-import type {MeasuredPayment} from '../checkout/measured-checkout';
+import {measuredPaymentModes,type MeasuredPayment} from '../checkout/measured-checkout';
 import {CheckoutWalletNotice} from '../finance/CheckoutWalletNotice';
 import {PaymentMethodChoice} from '../checkout/PaymentMethodChoice';
 import {StorePolicyReview,type useStorePolicyReview} from '../checkout/StorePolicyReview';
@@ -110,8 +110,10 @@ export function MeasuredOffers({session,discountRevision=0,policies,api,store,sc
  const base=offer?measurementUnit(offer.kind):'';
  const standard=offer?.kind==='mass'?'كغ':offer?.kind==='volume'?'لتر':'متر';
  const total=autoDiscount.quote?.finalSubtotalMinor??measurement?.amountMinor;
- const selectedMode=paymentState==='wallet'?'wallet':paymentState==='pickup_cash'?'cash':selection?.key===choiceKey?selection?.mode:undefined;
- const cashAllowed=paymentState==='pickup_choice';
+ const modes=measuredPaymentModes(paymentState,autoDiscount.quote?.discount?.fundingSource==='platform');
+ const selectedMode=paymentState==='wallet'||paymentState==='pickup_cash'?modes[0]:
+  selection?.key===choiceKey&&selection&&modes.includes(selection.mode)?selection.mode:undefined;
+ const cashAllowed=modes.includes('mixed');
  const walletMinor=measurement?parseMoneyInput(walletInput,measurement.currency):null;
  const validSplit=walletMinor!==null&&walletMinor>0&&total!==undefined&&walletMinor<total;
  const cashSelected=selectedMode==='cash'||selectedMode==='mixed'&&validSplit;
@@ -127,7 +129,7 @@ export function MeasuredOffers({session,discountRevision=0,policies,api,store,sc
  },[api,session,qualificationKey,qualificationRetry]);
  const currentQualification=qualification?.key===qualificationKey?qualification:undefined;
  const riskReady=!cashSelected||!!currentQualification&&'required' in currentQualification&&(!currentQualification.required||confirmed===confirmationKey);
- const paymentValid=selectedMode==='wallet'||paymentState==='pickup_cash'&&selectedMode==='cash'||cashAllowed&&(selectedMode==='cash'||selectedMode==='mixed'&&validSplit);
+ const paymentValid=!!selectedMode&&modes.includes(selectedMode)&&(selectedMode!=='mixed'||validSplit);
  const chosenPayment:MeasuredPayment={paymentMode:selectedMode??'wallet',
   ...(selectedMode==='mixed'&&validSplit&&walletMinor!==null?{walletMinor}:{}),
   ...(cashSelected&&currentQualification&&'required' in currentQualification&&currentQualification.required&&confirmed===confirmationKey?{riskConfirmed:true}:{})};
@@ -228,9 +230,9 @@ export function MeasuredOffers({session,discountRevision=0,policies,api,store,sc
       <Body role="alert" color="warning">{paymentState==='failed'?'تعذر التحقق من أهلية الدفع.':'الدفع غير متاح لهذا العرض حاليًا.'}</Body>
       <Button variant="secondary" disabled={busy} onPress={()=>{setPayment(undefined);setPaymentRetry(n=>n+1)}}>إعادة التحقق من الدفع</Button>
      </Stack>:paymentState==='wallet'?<Body color="muted">طريقة الدفع المتاحة لهذا الطلب هي المحفظة.</Body>:
-      paymentState==='pickup_cash'?<Body>الدفع نقدًا للمتجر عند الاستلام.</Body>:<Stack gap="xs">
+      paymentState==='pickup_cash'?<Body role="status">{modes.length?'الدفع نقدًا للمتجر عند الاستلام.':'طريقة الدفع لا تتوافق مع العرض الممول.'}</Body>:<Stack gap="xs">
        <Body emphasis="strong">طريقة الدفع</Body>
-       {(cashAllowed?(['cash','mixed','wallet'] as const):(['wallet'] as const)).map(mode=>
+       {modes.map(mode=>
         <PaymentMethodChoice key={mode} label={mode==='cash'?'الدفع نقدًا عند الاستلام':mode==='mixed'?'المحفظة والنقد':'المحفظة'}
          shortLabel={mode==='cash'?'كاش':mode==='mixed'?'مختلط':'المحفظة'} compact={false} selected={selectedMode===mode}
          disabled={busy||!!submitted} onPress={()=>{if(choiceKey)setSelection({key:choiceKey,mode});setConfirmed(undefined)}}/>)}

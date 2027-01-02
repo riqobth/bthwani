@@ -3,7 +3,7 @@ BEGIN;
 DO $$
 DECLARE shop bigint; item bigint; owner uuid; customer uuid; version uuid:=gen_random_uuid();
  ord bigint; rev bigint; wallet bigint; expense bigint; funding bigint; held bigint; total bigint;
- mode text; receipt finance.store_pickup_cash_receipts%ROWTYPE; key uuid;
+ mode text; cancellation bigint; replay bigint; preview jsonb; reviewer uuid; policy jsonb; receipt finance.store_pickup_cash_receipts%ROWTYPE; key uuid;
 BEGIN
  SELECT store_id INTO STRICT shop FROM merchants.store_drafts WHERE original_name='سوق الحي التجريبي';
  SELECT id INTO STRICT item FROM catalog.store_items WHERE store_id=shop ORDER BY id LIMIT 1;
@@ -56,5 +56,32 @@ BEGIN
    RAISE EXCEPTION 'Wallet incorrectly collected cash';
   END IF;
  END LOOP;
+ SELECT provider_subject INTO STRICT reviewer FROM identity.identity_links WHERE person_id=5;
+ policy:=commerce.publish_cancellation_policy(reviewer,gen_random_uuid(),
+   coalesce((SELECT h.version FROM commerce.order_cancellation_policy_head h WHERE h.singleton),0),true,true,true,true);
+ IF policy->>'version' IS NULL THEN RAISE EXCEPTION 'Cancellation policy setup failed'; END IF;
+ FOREACH mode IN ARRAY ARRAY['cash','mixed'] LOOP
+  key:=gen_random_uuid();
+  IF mode='mixed' THEN
+   ord:=commerce.create_order_with_mixed_tender(customer,shop,key,ARRAY[item],ARRAY[1],'pickup',NULL,NULL,NULL,NULL,NULL,NULL,NULL,true,NULL,NULL,NULL,1);
+  ELSE
+   ord:=commerce.create_order_with_tender(customer,shop,key,ARRAY[item],ARRAY[1],'pickup',NULL,NULL,NULL,NULL,NULL,NULL,NULL,mode,true);
+  END IF;
+  IF ord<=0 THEN RAISE EXCEPTION 'Cancellation checkout % failed: %',mode,ord; END IF;
+  SELECT total_minor,revision INTO total,rev FROM commerce.orders WHERE id=ord;
+  IF mode='mixed' THEN
+   held:=finance.hold_order_payment_fenced(customer,ord,gen_random_uuid(),rev,total,'YER');
+   IF held<=0 THEN RAISE EXCEPTION 'Cancellation hold failed'; END IF;
+  END IF;
+  preview:=commerce.order_cancellation_preview(customer,ord,NULL);
+  cancellation:=commerce.cancel_customer_order(customer,ord,rev);
+  replay:=commerce.cancel_customer_order(customer,ord,rev);
+  IF cancellation<>rev+1 OR replay<>rev+1
+   OR EXISTS(SELECT FROM finance.store_pickup_cash_receipts WHERE order_id=ord)
+   OR (mode='mixed' AND NOT finance.mixed_wallet_release_evidence(ord))
+  THEN RAISE EXCEPTION 'Pickup % cancellation % replay % evidence % preview % failed',mode,cancellation,replay,
+   finance.mixed_wallet_release_evidence(ord),preview; END IF;
+ END LOOP;
+
 END $$;
 ROLLBACK;

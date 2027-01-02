@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {measuredCheckoutBody} from './measured-checkout.ts';
+import {measuredCheckoutBody,measuredPaymentModes} from './measured-checkout.ts';
 
 test('measured checkout and recovery retain the reviewed preparation note and identity',()=>{
  const offer={itemId:9,title:'Dates',currency:'YER'};
@@ -23,4 +23,13 @@ test('measured checkout preserves the reviewed pickup payment split on recovery'
  assert.equal(body.paymentMode,'mixed');
  assert.equal(body.walletMinor,40);
  assert.equal(body.riskConfirmed,true);
+});
+
+test('measured payment options follow current readiness and funding',()=>{
+ assert.deepEqual(measuredPaymentModes('pickup_choice',false),['cash','mixed','wallet']);
+ assert.deepEqual(measuredPaymentModes('pickup_choice',true),['wallet']);
+ assert.deepEqual(measuredPaymentModes('pickup_cash',true),[]);
+ assert.deepEqual(measuredPaymentModes('choice',false),['wallet']);
+ for(const state of [undefined,'failed','agreement_gap','mixed','cash'])
+  assert.deepEqual(measuredPaymentModes(state,false),[]);
 });

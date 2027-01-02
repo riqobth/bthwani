@@ -40,3 +40,12 @@ export function measuredCheckoutBody(
    : { centralPickup: { name: pickup.name, city: pickup.city, address: pickup.address } }),
  };
 }
+
+// Only a current readiness response can authorize a previously selected method.
+export function measuredPaymentModes(state:string|undefined,platformFunded:boolean):readonly MeasuredPayment['paymentMode'][] {
+ if(state==='wallet')return ['wallet'];
+ if(state==='pickup_cash')return platformFunded?[]:['cash'];
+ if(state==='choice')return ['wallet'];
+ if(state==='pickup_choice')return platformFunded?['wallet']:['cash','mixed','wallet'];
+ return [];
+}
