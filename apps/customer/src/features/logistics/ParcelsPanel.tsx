@@ -41,7 +41,7 @@ function requiredParcelPin(latitude: string, longitude: string): { lat: number; 
 }
 
 type PendingParcel = CreateParcelRequestInput;
-export function ParcelsContent({ client, session, scope }: { client: Client; session: Session; scope: string }) {
+export function ParcelsContent({ client, session, scope, historyOnly=false }: { client: Client; session: Session; scope: string; historyOnly?: boolean }) {
   const verifyDeviceAction=useDeviceActionVerification();
   const [pending, setPending] = useState<PendingParcel>();
   const [checkpointId, setCheckpointId] = useState<string>();
@@ -363,8 +363,8 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
   function searchHistory(value:string) { history.setQuery(value); }
 
   return (
-    <Stack gap="lg" testID="customer-parcels-panel">
-      <ParcelRequestForm
+    <Stack flex={historyOnly?undefined:1} gap="sm" testID="customer-parcels-panel">
+      {!historyOnly?<ParcelRequestForm
         areaRead={areaRead}
         areas={areas}
         savedAddresses={savedAddresses}
@@ -398,9 +398,9 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         error={error}
         onSubmit={() => void submit()}
         onRestore={() => void restore(checkpointId)}
-      />
+      />:null}
 
-      <Card>
+      {historyOnly?<Card>
         <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
           <SectionTitle>طلبات وصل لي السابقة</SectionTitle>
           <Button compact variant="ghost" disabled={loading || busy} onPress={() => void load()}>تحديث</Button>
@@ -441,7 +441,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         )}
         {history.pageError ? <Body role="alert" color="warning">تعذّر تحميل سجل إضافي. أعد المحاولة.</Body> : null}
         {!historyQuery && history.more ? <Button variant="secondary" disabled={history.loadingMore} onPress={() => void history.loadMore()}>عرض طلبات وصل لي سابقة إضافية</Button> : null}
-      </Card>
+      </Card>:null}
     </Stack>
   );
 }
