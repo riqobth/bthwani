@@ -604,7 +604,7 @@ def ensure_shared(selected_roles):
         account_roles.add("merchant")
     if args.loyalty_earning_demo or args.delivery_demo or args.shift_demo or args.tip_demo or args.fare_demo or args.custody_return_demo or args.reschedule_demo or args.cod_discrepancy_demo or args.delivery_tracking_demo or args.ride_tracking_demo or initialize_market:
         account_roles.update(("merchant", "customer", "captain"))
-    if args.reservations_demo:
+    if args.reservations_demo or (profile == "development" and not args.no_market):
         account_roles.update(("merchant", "customer", "operator"))
     if args.loyalty_earning_demo or initialize_market or args.store_ownership_demo or args.staff_policy_demo or args.shift_demo or args.tip_demo or args.fare_demo or args.custody_return_demo or args.reschedule_demo or args.cod_discrepancy_demo or args.delivery_tracking_demo or args.ride_tracking_demo:
         account_roles.add("operator")
@@ -666,7 +666,7 @@ def ensure_shared(selected_roles):
         execute_seed_sql(Path("infra/dev/demo/support-temp-access.sql").read_text())
     if args.support_conversations_demo:
         execute_seed_sql(Path("infra/dev/demo/support-conversations.sql").read_text())
-    if args.reservations_demo:
+    if args.reservations_demo or (profile == "development" and not args.no_market):
         execute_seed_sql(Path("infra/dev/demo/reservations.sql").read_text())
     if args.developer_demo:
         key_path = state / "developer-webhook-key"

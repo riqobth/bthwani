@@ -213,7 +213,7 @@ The following explicit synthetic scenario files extend the daily market without 
 - `infra/dev/demo/external-delivery.sql` (`--external-delivery-demo`): seeds an external delivery fee quote for `مخبز التجربة` owned by `person_id=1` with zero external goods value stored.
 - `infra/dev/demo/support-temp-access.sql` (`--support-temp-access-demo`): seeds an active temporary read-only support access grant issued by `person_id=5` targeting `person_id=7101` (`account` scope, 7200s TTL).
 - `infra/dev/demo/support-conversations.sql` (`--support-conversations-demo`): creates one synthetic Customer order conversation through Support. Replay preserves subsequent replies and resolution. The browser verification opens this case from the all-cases list.
-- `infra/dev/demo/reservations.sql` (`--reservations-demo`): prepares one fictional lodging Store and published date-range offer through the existing Merchant and Operator domain operations. Replay preserves later category, Store and offer edits. Use `./dev live up all --reservations-demo` to exercise Customer request and Merchant confirmation in the existing apps.
+- `infra/dev/demo/reservations.sql` (included in the default `development` profile, or selected with `--reservations-demo` for another profile): prepares fictional booking Stores and published offers through the existing Merchant and Operator domain operations. Replay preserves later category, Store and offer edits. The default `./dev live up all` profile includes these offers so the Customer reservations discovery route has usable local content. Use `--no-market` to suppress default synthetic market preparation.
 
 With a fresh local profile prepared using `--support-conversations-demo`, set
 `BTHWANI_SUPPORT_WRITE_DEMO=1` when running
