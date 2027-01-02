@@ -124,7 +124,7 @@ func (a Content) CreateOperatorBanner(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, 503)
 		return
 	}
-	if string(raw) == `"409"` {
+	if string(raw) == "409" {
 		httpapi.WriteError(w, 409)
 		return
 	}
@@ -189,7 +189,7 @@ func (a Content) UpdateOperatorBanner(w http.ResponseWriter, r *http.Request, id
 		}
 		return
 	}
-	if string(raw) == `"409"` {
+	if string(raw) == "409" {
 		httpapi.WriteError(w, 409)
 		return
 	}
