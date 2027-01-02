@@ -43,13 +43,16 @@ export function DraftEditor({ client, profile, busy, change, save, contact, open
  const previous = setupSteps[index - 1];
 
  useEffect(() => {
-  if (!client || locked) return;
+  if (!client) return;
   let live = true;
   void client.publicDiscoveryCategories().then(items => {
    if (live) setRead({client, attempt, items: items.filter(c => c.active && (c.destination === 'stores' || c.destination === 'reservations'))});
   }, () => { if (live) setRead({client, attempt, items: null}); });
   return () => { live = false; };
  }, [client, attempt, locked]);
+ const category = categories?.find(c => c.id === profile.categoryId);
+ const activityLabel = category?.destination === 'stores' ? 'التسوق والتوصيل'
+  : category?.destination === 'reservations' ? 'العروض والحجوزات' : undefined;
 
  async function next() {
   if (saving.current || busy || !canContinueSetup(step, profile, activeIds) || point === 'invalid') return;
@@ -81,12 +84,13 @@ export function DraftEditor({ client, profile, busy, change, save, contact, open
   <Banner tone={profile.stage === 'published' ? 'success' : 'warning'}>
    {profile.stage === 'published' ? 'بيانات المتجر للعرض فقط.' : 'اسحب الطلب لتعديل البيانات قبل إعادة الإرسال.'}
   </Banner>
-  {([['name', 'اسم المتجر'], ['activity', 'التصنيف'], ['city', 'المدينة'], ['address', 'العنوان']] as const)
+  {activityLabel ? <Stack gap="xs"><Body emphasis="strong">النشاط الأساسي</Body><Body>{activityLabel}</Body></Stack> : null}
+  {([['name', 'اسم المتجر'], ['city', 'المدينة'], ['address', 'العنوان']] as const)
    .map(([key, label]) => <Stack key={key} gap="xs"><Body emphasis="strong">{label}</Body><Body>{profile[key] || 'غير محدد'}</Body></Stack>)}
+  <Stack gap="xs"><Body emphasis="strong">التصنيف</Body><Body>{category?.nameAr ?? (profile.activity || 'غير محدد')}</Body></Stack>
   {profile.stage === 'submitted' ? <Button disabled={busy} onPress={() => save({...profile, stage: 'draft', publishLocation: false})}>سحب طلب المراجعة</Button> : null}
  </Card>;
 
- const category = categories?.find(c => c.id === profile.categoryId);
  const activity = activityChoice ?? (category?.destination === 'stores' || category?.destination === 'reservations' ? category.destination : undefined);
  function chooseActivity(nextActivity: StoreActivity) {
   setActivityChoice(nextActivity);

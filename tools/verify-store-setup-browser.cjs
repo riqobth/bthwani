@@ -109,6 +109,8 @@ if (!state || !axe || !Number.isSafeInteger(id) || id < 1 || !name) throw Error(
   await consent.click();
   await click(page.getByRole('button',{name:'إرسال للمراجعة'}));
   await page.getByRole('button',{name:'سحب طلب المراجعة'}).waitFor({timeout:30000});
+  await page.getByText('النشاط الأساسي',{exact:true}).waitFor({timeout:30000});
+  await page.getByText(category.nameAr,{exact:true}).first().waitFor({timeout:30000});
   const submitted = await read();
   assert.equal(submitted.stage,'submitted');
   assert.equal(submitted.latitude,15.3694); assert.equal(submitted.longitude,44.191);
