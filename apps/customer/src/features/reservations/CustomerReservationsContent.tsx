@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
-import { Image as ExpoImage } from "expo-image";
+import { Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { useDesignTheme } from "@bthwani/ui/theme";
 import { radii, spacing } from "@bthwani/design-system";
@@ -22,7 +21,6 @@ import {
 import { DiscoveryBannerRail } from "../discovery/content/DiscoveryBannerRail";
 import { DiscoveryReelsRail } from "../discovery/content/DiscoveryReelsRail";
 import { HomeDiscoveryBannerRail } from "../discovery/content/HomeDiscoveryBannerRail";
-import { useStoreMedia } from "../discovery/useStoreMedia";
 import {
   clearPendingReservation,
   readPendingReservation,
@@ -153,7 +151,17 @@ function reservationCategoryIcon(name: string): keyof typeof Feather.glyphMap {
   if (name.includes("مزرع") || name.includes("منتزه") || name.includes("حديق")) return "compass";
   if (name.includes("قاع") || name.includes("صالة") || name.includes("مناسب")) return "calendar";
   if (name.includes("فرق") || name.includes("موسيق")) return "music";
+  if (name.includes("طيرمان")) return "coffee";
   return "grid";
+}
+
+function reservationCategoryPalette(name: string): { bg: string; fg: string } {
+  if (name.includes("فندق") || name.includes("شقق")) return { bg: "#0F172A", fg: "#BAE6FD" };
+  if (name.includes("شالي") || name.includes("مسبح")) return { bg: "#0F766E", fg: "#CCFBF1" };
+  if (name.includes("مزرع") || name.includes("منتزه") || name.includes("حديق")) return { bg: "#15803D", fg: "#DCFCE7" };
+  if (name.includes("قاع") || name.includes("صالة") || name.includes("مناسب")) return { bg: "#4338CA", fg: "#E0E7FF" };
+  if (name.includes("طيرمان")) return { bg: "#92400E", fg: "#FEF3C7" };
+  return { bg: "#0F766E", fg: "#CCFBF1" };
 }
 
 function estimateReservationTotal(
@@ -221,8 +229,6 @@ export function CustomerReservationsContent({
   const { width } = useWindowDimensions();
   const theme = useDesignTheme();
   const offerColumns = width >= 900 ? 3 : width >= 340 ? 2 : 1;
-  const offerStoreIds = offers ? [...new Set(offers.map((offer) => offer.storeId))] : [];
-  const storeMedia = useStoreMedia(client, offerStoreIds);
   const pendingCommand = useRef<CreateReservationInput | null>(null);
   const [hasPendingRetry, setHasPendingRetry] = useState(false);
   useEffect(() => {
@@ -871,10 +877,7 @@ export function CustomerReservationsContent({
               {Array.from({ length: Math.ceil(offers.length / offerColumns) }, (_, rowIndex) => (
                 <Row key={`offer-row-${rowIndex}`} gap="sm" alignItems="stretch">
                   {offers.slice(rowIndex * offerColumns, rowIndex * offerColumns + offerColumns).map((offer) => {
-                    const media = storeMedia.rows.find((item) => item.storeId === offer.storeId);
-                    const visual = media?.cover ?? media?.logo;
-                    const imageKind = media?.cover ? "cover" : "logo";
-                    const imageUri = visual ? client.storeMediaImageUri(offer.storeId, imageKind, visual.digest) : undefined;
+                    const palette = reservationCategoryPalette(offer.categoryName);
                     return (
                     <Stack key={offer.id} flex={1}>
                       <Card
@@ -883,21 +886,22 @@ export function CustomerReservationsContent({
                         gap="xs"
                         flex={1}
                       >
-                        <View style={{ borderRadius: radii.control, overflow: "hidden", backgroundColor: theme.tint }}>
-                          {imageUri ? (
-                            <ExpoImage
-                              source={{ uri: imageUri }}
-                              accessibilityLabel={visual?.alt || offer.title}
-                              contentFit="cover"
-                              style={{ width: "100%", height: 112 }}
-                            />
-                          ) : (
-                            <Stack background="tint" padding="md" alignItems="center" justifyContent="center" gap="xxs">
-                              <Feather name={reservationCategoryIcon(offer.categoryName)} size={24} color={theme.accent} accessible={false} />
-                              <Body size="caption" color="muted">{offer.categoryName}</Body>
-                            </Stack>
-                          )}
-                          <View style={{ position: "absolute", top: 6, right: 6 }}>
+                        <View
+                          style={{
+                            borderRadius: radii.control,
+                            overflow: "hidden",
+                            backgroundColor: palette.bg,
+                            height: 108,
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: 6,
+                          }}
+                        >
+                          <Feather name={reservationCategoryIcon(offer.categoryName)} size={32} color={palette.fg} accessible={false} />
+                          <Text style={{ color: palette.fg, fontSize: 13, fontWeight: "700" }}>
+                            {offer.categoryName}
+                          </Text>
+                          <View style={{ position: "absolute", top: 8, right: 8 }}>
                             <Badge tone="accent">
                               {offer.mode === "date_range" ? "إقامة" : "موعد"}
                             </Badge>
