@@ -1,3 +1,5 @@
+import {ScrollView} from 'react-native';
+import {spacing} from '@bthwani/design-system';
 import {StoreShare} from '@bthwani/ui/store-share';
 import {ServiceError} from '@bthwani/api-client';
 import {couponLimitLabel,discountLabel} from './coupon-display';
@@ -21,10 +23,10 @@ export function MarketingWorkspace(props:Props){
  const [tab,setTab]=useState<Tab>('coupons');
  return <Stack gap="lg">
   <SectionTitle>التسويق</SectionTitle>
-  <Stack flexDirection="row" flexWrap="wrap" gap="sm">
+  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:spacing.xs,paddingVertical:spacing.xxs}}>
    {([['coupons','العروض والكوبونات'],['campaigns','الحملات'],['delivery','اشتراكات التوصيل'],['loyalty','الولاء'],['platform','تمويل المنصة'],['results','النتائج'],['share','مشاركة المتجر']] as const).map(([key,label])=>
-    <Button key={key} compact selected={tab===key} variant={tab===key?'tonal':'ghost'} onPress={()=>setTab(key)}>{label}</Button>)}
-  </Stack>
+    <Button key={key} compact selected={tab===key} variant={tab===key?'tonal':'secondary'} onPress={()=>setTab(key)}>{label}</Button>)}
+  </ScrollView>
   {tab==='platform'?<StorePlatformOffers client={props.client} session={props.session} storeId={props.storeId} disabled={props.disabled}/>:tab==='share'?(props.active?<PublishedLink {...props}/>:null):tab==='coupons'?<CouponsPanel {...props}/>:tab==='campaigns'?<Campaigns {...props}/>:tab==='loyalty'?<MerchantLoyaltyProgram client={props.client} session={props.session} storeId={props.storeId} disabled={props.disabled}/>:tab==='delivery'?<MerchantDeliveryStudyPlans client={props.client} session={props.session} storeId={props.storeId}/>:<Results {...props}/>}
  </Stack>;
 }

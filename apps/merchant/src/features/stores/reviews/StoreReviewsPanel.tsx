@@ -1,27 +1,29 @@
 import {useEffect,useRef,useState} from 'react';
 import {isDefiniteWriteRejection,validDraftText,type MerchantStoreReview,type productClient,type Session} from '@bthwani/api-client';
-import {Banner,Body,Button,Field,SectionTitle,Stack} from '@bthwani/ui/components';
+import {Banner,Body,Button,Card,EmptyState,Field,Row,SectionTitle,Stack} from '@bthwani/ui/components';
 
 type Client=ReturnType<typeof productClient>;
 export function StoreReviewsPanel({client,session,storeId,busy}:{client:Client;session:Session;storeId:number;busy:boolean}){
- const [open,setOpen]=useState(false),[before,setBefore]=useState<number>(),[back,setBack]=useState<(number|undefined)[]>([]);
+ const [before,setBefore]=useState<number>(),[back,setBack]=useState<(number|undefined)[]>([]);
  const [page,setPage]=useState<{items:MerchantStoreReview[];more:boolean}>(),[error,setError]=useState(''),[version,setVersion]=useState(0);
  useEffect(()=>{
-  if(!open)return;
   void version;let live=true;setPage(undefined);setError('');
   void client.merchantStoreReviews(session,storeId,before).then(p=>{if(live)setPage(p)}).catch(()=>{if(live)setError('تعذّر تحميل مراجعات المتجر.')});
   return ()=>{live=false};
- },[client,session,storeId,before,open,version]);
+ },[client,session,storeId,before,version]);
  return <Stack gap="md">
-  <Button variant="ghost" disabled={busy} expanded={open} onPress={()=>{setOpen(v=>!v);setBefore(undefined);setBack([])}}>{open?'إغلاق مراجعات المتجر':'مراجعات المتجر'}</Button>
-  {open?<><SectionTitle>مراجعات المتجر</SectionTitle>
-   {error?<Banner tone="warning">{error}</Banner>:null}
-   <Button variant="ghost" onPress={()=>setVersion(v=>v+1)}>تحديث المراجعات</Button>
-   {page?.items.length===0?<Body>لا توجد مراجعات منشورة.</Body>:null}
-   {page?.items.map(v=><ReviewResponse key={v.id+':'+v.revision+':'+String(v.reply)+':'+v.reported} client={client} session={session} storeId={storeId} review={v} onDone={()=>setVersion(n=>n+1)}/>)}
-   {back.length?<Button variant="ghost" onPress={()=>{setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>الأحدث</Button>:null}
-   {page?.more?<Button variant="ghost" onPress={()=>{setBack(v=>[...v,before]);setBefore(page.items.at(-1)?.id)}}>الأقدم</Button>:null}
-  </>:null}
+  <Row alignItems="center" justifyContent="space-between" gap="sm">
+   <SectionTitle>مراجعات المتجر</SectionTitle>
+   <Button compact variant="secondary" disabled={busy} onPress={()=>setVersion(v=>v+1)}>تحديث</Button>
+  </Row>
+  {error?<Banner tone="warning">{error}</Banner>:null}
+  {!error&&page===undefined?<Body role="status" color="muted">جارٍ تحميل مراجعات المتجر…</Body>:null}
+  {page?.items.length===0?<Card><EmptyState title="لا توجد مراجعات منشورة." /></Card>:null}
+  {page?.items.map(v=><ReviewResponse key={v.id+':'+v.revision+':'+String(v.reply)+':'+v.reported} client={client} session={session} storeId={storeId} review={v} onDone={()=>setVersion(n=>n+1)}/>)}
+  {back.length||page?.more?<Row gap="sm">
+   {back.length?<Button flex={1} compact variant="secondary" onPress={()=>{setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>الأحدث</Button>:null}
+   {page?.more?<Button flex={1} compact variant="secondary" onPress={()=>{setBack(v=>[...v,before]);setBefore(page.items.at(-1)?.id)}}>الأقدم</Button>:null}
+  </Row>:null}
  </Stack>;
 }
 function ReviewResponse({client,session,storeId,review,onDone}:{client:Client;session:Session;storeId:number;review:MerchantStoreReview;onDone:()=>void}){

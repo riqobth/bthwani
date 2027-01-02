@@ -2,7 +2,7 @@ import type {CatalogPreviewOffer} from '../../catalog/offers/CatalogExperience';
 import {CatalogExperience} from '../../catalog/offers/CatalogExperience';
 import {useEffect,useRef,useState} from 'react';
 import {allowedStoreSections,defaultStoreAppearance,storeSectionLabels,storeSections,sameStoreAppearance,moveStoreSection,toggleStoreSection,ServiceError,validStoreAppearance,type Session,type StoreAppearance,type StoreAppearanceState,type productClient,type PublishedStore,type PublicStoreMedia} from '@bthwani/api-client';
-import {Badge,Banner,Body,Button,Card,Field,ItemTitle,Row} from '@bthwani/ui/components';
+import {Badge,Banner,Body,Button,Card,Field,ItemTitle,Row,Stack} from '@bthwani/ui/components';
 import {StorefrontIdentity,StorefrontSurface} from '@bthwani/ui/storefront-header';
 import {AccentPresets} from '../../appearance/AccentPresets';
 
@@ -106,16 +106,20 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
        const pos=storeSections(next).indexOf(section)+1;
        setReorderMessage(`أصبح قسم ${label} في الموضع ${pos} من ${sections.length}`);
       };
-      return <Row key={section} gap="sm" alignItems="center" flexWrap="wrap">
-       <Badge tone="neutral">{`${index+1}`}</Badge>
-       <Body>{label}</Body>
-       <Button compact variant="secondary" disabled={locked||index===0} onPress={()=>move(-1)}>تقديم</Button>
-       <Button compact variant="secondary" disabled={locked||index===sections.length-1} onPress={()=>move(1)}>تأخير</Button>
-       <Button compact variant="ghost" disabled={locked||sections.length<=1} onPress={()=>{
-        setDraft(toggleStoreSection(draft,section));
-        setReorderMessage(`أُخفي قسم ${label} من المسودة.`);
-       }}>إخفاء</Button>
-      </Row>;
+      return <Stack key={section} gap="xs" padding="sm" background="canvas" radius="medium" borderWidth={1} borderColor="border">
+       <Row gap="xs" alignItems="center">
+        <Badge tone="neutral">{`${index+1}`}</Badge>
+        <Body emphasis="strong">{label}</Body>
+       </Row>
+       <Row gap="xs" flexWrap="wrap">
+        <Button compact variant="secondary" disabled={locked||index===0} onPress={()=>move(-1)}>تقديم</Button>
+        <Button compact variant="secondary" disabled={locked||index===sections.length-1} onPress={()=>move(1)}>تأخير</Button>
+        <Button compact variant="ghost" disabled={locked||sections.length<=1} onPress={()=>{
+         setDraft(toggleStoreSection(draft,section));
+         setReorderMessage(`أُخفي قسم ${label} من المسودة.`);
+        }}>إخفاء</Button>
+       </Row>
+      </Stack>;
      })}
      {available.length>0?<Row gap="xs" alignItems="center" flexWrap="wrap">
       <Body size="caption" color="muted">إضافة قسم:</Body>

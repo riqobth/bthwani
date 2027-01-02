@@ -523,7 +523,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  ) : null;
  // biome-ignore lint/a11y/useValidAriaRole: EnrollmentPanel role is an enrollment domain prop.
  const enrollment=![...access.values()].some(role=>role!=='owner')?<EnrollmentPanel account={account} role="merchant" busy={busy} onEnroll={enroll}/>:null;
- const pendingOrderCount = orderSummary.summary ? orderSummary.summary.pending + orderSummary.summary.accepted + orderSummary.summary.ready : 0;
+ const pendingOrderCount = orderSummary.summary ? orderSummary.summary.pending : 0;
 
  return (
   <DevicePrivacyGate onRecover={logout}>

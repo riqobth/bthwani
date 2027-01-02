@@ -14,7 +14,6 @@ import {DraftOrdersPanel} from './DraftOrdersPanel';
 import {ExternalDeliveryPanel} from './ExternalDeliveryPanel';
 import {OrderStockReview} from './OrderStockReview';
 import {merchantOrderGuidance} from './order-priority';
-import {StoreOrderAttentionPanel} from './StoreOrderAttentionPanel';
 import { useState } from 'react';
 import { ScrollView } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
@@ -103,8 +102,6 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
    </Row>
    {lookup!==null?<Body size="caption" role="status">نتيجة البحث عن الطلب رقم {lookup}</Body>:
     filter==='follow_up'?<Body size="caption" color="muted">بلاغات بانتظار تأكيد الاستلام، ومرتجعات مستلمة بانتظار الفحص.</Body>:null}
-   {lookup===null&&attentionActive?<StoreOrderAttentionPanel client={client} session={session} storeId={storeId}
-    revision={attentionRevision} active={attentionActive} busy={busy} onLookup={onLookup}/>:null}
    {orders===null?(busy?<Stack gap="sm">
     <Body role="status" color="muted">جارٍ قراءة طلبات المتجر…</Body>
     <SkeletonCard lines={3}/>

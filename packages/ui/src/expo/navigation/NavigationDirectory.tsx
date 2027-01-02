@@ -47,7 +47,7 @@ export function NavigationDirectory<T extends string>({
   const sheetContent = (
     <View
       style={{
-        height: Math.max(180, height * (Platform.OS === "android" ? 0.82 : 0.88)),
+        height: Math.max(240, height * (Platform.OS === "android" ? 0.78 : 0.86)),
         gap: spacing.md,
       }}
     >
@@ -59,8 +59,9 @@ export function NavigationDirectory<T extends string>({
       ) : null}
       <ScrollView
         style={{ flex: 1 }}
+        showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ gap: spacing.lg }}
+        contentContainerStyle={{ gap: spacing.lg, paddingBottom: spacing.sm }}
       >
         {groups.map((group) => (
           <Stack key={group.label} gap="sm">

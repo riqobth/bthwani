@@ -14,7 +14,6 @@ export function FinancePanel({wallets,walletState,busy,onWallets,versions,failur
    <Title>الاتفاقيات والمالية</Title>
    <Body color="muted">راجع محفظة حساب التاجر وشروط المتجر المحدد.</Body>
   </Stack>
-  {children}
   <Card padding="lg" gap="md">
    <Stack flexDirection="row" alignItems="center" gap="sm">
     <Stack flex={1} gap="xs">
@@ -29,5 +28,6 @@ export function FinancePanel({wallets,walletState,busy,onWallets,versions,failur
     </Row>:<Body color="muted">لا توجد محافظ معروضة لهذا الحساب.</Body>}
   </Card>
   <AgreementPanel versions={versions} failure={failure} busy={busy} onLoad={onLoad} onConsent={onConsent}/>
+  {children}
  </Stack>;
 }
