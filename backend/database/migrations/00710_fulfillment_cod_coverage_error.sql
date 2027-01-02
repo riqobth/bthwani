@@ -3,8 +3,7 @@
 SET LOCAL check_function_bodies = off;
 
 -- +goose StatementBegin
-CREATE OR REPLACE FUNCTION fulfillment.transition_with_vehicle(subject uuid, target_order bigint, expected bigint, action text, target_store bigint, p_vehicle_id bigint, p_selection_revision bigint, p_identity_revision bigint)
- RETURNS bigint
+CREATE OR REPLACE FUNCTION fulfillment.transition_with_vehicle(subject uuid, target_order bigint, expected bigint, action text, target_store bigint, p_vehicle_id bigint, p_selection_revision bigint, p_identity_revision bigint) RETURNS bigint
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog'
@@ -237,8 +236,8 @@ BEGIN
 END;
 $function$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION fulfillment.transition_with_vehicle(uuid, bigint, bigint, text, bigint, bigint, bigint, bigint) FROM PUBLIC;
-GRANT ALL ON FUNCTION fulfillment.transition_with_vehicle(uuid, bigint, bigint, text, bigint, bigint, bigint, bigint) TO scope_runtime;
+REVOKE ALL ON FUNCTION fulfillment.transition_with_vehicle(subject uuid, target_order bigint, expected bigint, action text, target_store bigint, p_vehicle_id bigint, p_selection_revision bigint, p_identity_revision bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION fulfillment.transition_with_vehicle(subject uuid, target_order bigint, expected bigint, action text, target_store bigint, p_vehicle_id bigint, p_selection_revision bigint, p_identity_revision bigint) TO scope_runtime;
 
 -- +goose Down
 -- Reversible via prior migration function definition.
