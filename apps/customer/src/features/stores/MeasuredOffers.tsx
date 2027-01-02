@@ -41,7 +41,7 @@ export function MeasuredOffers({session,discountRevision=0,policies,api,store,sc
  const [noteDraft,setNoteDraft]=useState<{owner:string;values:Record<number,{text:string;identityVersion:string}>}>();
  const noteOwner=scope?`${scope}:${store.id}`:undefined;
  useEffect(()=>{setNoteDraft(current=>current?.owner===noteOwner?current:undefined);setSubmitted(undefined)},[noteOwner]);
- const [payment,setPayment]=useState<{key:string;state:'wallet'|'cash'|'mixed'|'choice'|'agreement_gap'|'failed'}>();
+ const [payment,setPayment]=useState<{key:string;state:'wallet'|'cash'|'pickup_cash'|'mixed'|'choice'|'agreement_gap'|'failed'}>();
  const [paymentRetry,setPaymentRetry]=useState(0);
  const [walletChoice,setWalletChoice]=useState<string>();
  const reading=useRef(false);

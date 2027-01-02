@@ -12848,7 +12848,7 @@ export interface components {
             storeId: number;
             currency: string;
             /** @enum {string} */
-            state: "wallet" | "cash" | "mixed" | "choice" | "agreement_gap";
+            state: "wallet" | "cash" | "pickup_cash" | "mixed" | "choice" | "agreement_gap";
         };
         BudgetPreviewLine: {
             /** Format: int64 */
@@ -13609,7 +13609,7 @@ export interface components {
             /** @enum {string} */
             commissionBasis: "order_total";
             /** @enum {string} */
-            collector: "platform";
+            collector: "platform" | "store";
             /** @enum {string} */
             paymentMode: "wallet" | "cash" | "mixed" | "choice";
             /** @enum {string} */

@@ -189,7 +189,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
   thresholdPolicy.minimumMinor!=null&&payableTotal!==null&&payableTotal<thresholdPolicy.minimumMinor;
  const thresholdBlocked=effectiveMethod==='delivery'&&(!thresholdPolicy||thresholdPolicy.requiresReview||thresholdCurrencyMismatch||belowDeliveryMinimum);
  const requestScope=useMemo(()=>eligibilityScope?{key:eligibilityScope,attempt,api}:null,[eligibilityScope,attempt,api]);
- const [availability,setAvailability]=useState<{scope:NonNullable<typeof requestScope>;state:'wallet'|'cash'|'mixed'|'choice'|'agreement_gap'}|{scope:NonNullable<typeof requestScope>;failed:true}|null>(null);
+ const [availability,setAvailability]=useState<{scope:NonNullable<typeof requestScope>;state:'wallet'|'cash'|'pickup_cash'|'mixed'|'choice'|'agreement_gap'}|{scope:NonNullable<typeof requestScope>;failed:true}|null>(null);
  const [paymentSelection,setPaymentSelection]=useState<{scope:string;mode:'wallet'|'cash'|'mixed'}>();
  const currentAvailability=availability?.scope===requestScope?availability:null;
  const availableMode=currentAvailability&&'state' in currentAvailability?currentAvailability.state:undefined;
@@ -197,13 +197,13 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  const selectedMode=availableMode==='choice'
   ? (paymentSelection&&paymentSelection.scope===eligibilityScope&&
      (paymentSelection.mode==='wallet'||platformDelivery)?paymentSelection.mode:undefined)
-  : availableMode;
+  : availableMode==='pickup_cash'?(effectiveMethod==='pickup'?'cash':undefined):availableMode;
  const walletMinor=review.currency?parseMoneyInput(walletInput,review.currency):null;
  const mixedRequired=selectedMode==='mixed'&&payableTotal!==null&&payableTotal>0;
  const validWalletShare=walletMinor!==null&&walletMinor>0&&payableTotal!==null&&walletMinor<payableTotal;
- const selectionScope=eligibilityScope&&payableTotal!==null&&payableTotal>0&&effectiveMethod==='delivery'&&effectiveSource==='bthwani'&&(!mixedRequired||validWalletShare)
+ const selectionScope=eligibilityScope&&payableTotal!==null&&payableTotal>0&&((effectiveMethod==='delivery'&&effectiveSource==='bthwani')||(availableMode==='pickup_cash'&&effectiveMethod==='pickup'))&&(!mixedRequired||validWalletShare)
   ? JSON.stringify([eligibilityScope,payableTotal,mixedRequired?walletMinor:'cash',review.items,
-     effectiveAreaId,address,recipientName,selectedPin,savedSelection]) : null;
+     effectiveAreaId,address,recipientName,selectedPin,savedSelection,pickupSelection,effectiveMethod]) : null;
  const cashScope=eligibilityScope&&payableTotal!==null&&payableTotal>0&&platformDelivery
   ? JSON.stringify([eligibilityScope,payableTotal,'cash',review.items,
      effectiveAreaId,address,recipientName,selectedPin,savedSelection]):null;
@@ -242,7 +242,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  const cashRequired=payableTotal!==null&&payableTotal>0&&selectedMode==='cash';
  const platformCollectionRequired=cashRequired||mixedRequired;
  const eligibilityBlocked=signedIn&&review.valid&&(!eligibilityScope||!currentAvailability||'failed' in currentAvailability||agreementGap||
-  (availableMode==='choice'&&!requiresPickup&&!selectedMode)||
+  (availableMode==='choice'&&!requiresPickup&&!selectedMode)||(availableMode==='pickup_cash'&&effectiveMethod!=='pickup')||
   ((cashRequired||mixedRequired)&&(!selectionScope||cashSelection!==selectionScope)));
 
  useEffect(()=>{
@@ -642,7 +642,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
        if(cashSelection!==selectionScope){setQualification(undefined);setConfirmedCash(null)}
        setCashSelection(selectionScope);
       }}>الدفع نقدًا عند الاستلام</Button>:null}
-      <Body color="muted">سلّم المبلغ للكابتن عند استلام الطلب.</Body></>:
+      <Body color="muted">{effectiveMethod==='pickup'?'ادفع المبلغ للمتجر عند استلام الطلب.':'سلّم المبلغ للكابتن عند استلام الطلب.'}</Body></>:
       <Stack gap="xs">
        <Body role="alert" color="warning">{platformDeliveryOk?'الدفع النقدي متاح مع كابتن بثواني فقط.':'الدفع النقدي غير متاح مع توصيل المتجر حاليًا.'}</Body>
        {platformDeliveryOk?<Button compact variant="secondary" disabled={busy||locked}
@@ -665,9 +665,9 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
       <Body role="alert" color="warning">تعذّر التحقق من متطلبات التأكيد. احتفظنا بسلتك.</Body>
       <Button compact variant="secondary" disabled={busy} onPress={()=>{setQualification(undefined);setQualificationRetry(n=>n+1)}}>إعادة التحقق</Button>
      </>:needsCashConfirmation?<>
-      <Body color="muted">قبل اكتمال تأهيل حسابك، أكّد تفاصيل الطلب والمبلغ النقدي المستحق للكابتن عند الاستلام.</Body>
+      <Body color="muted">{effectiveMethod==='pickup'?'أكّد تفاصيل الطلب والمبلغ النقدي المستحق للمتجر عند الاستلام.':'قبل اكتمال تأهيل حسابك، أكّد تفاصيل الطلب والمبلغ النقدي المستحق للكابتن عند الاستلام.'}</Body>
       {cashConfirmed?<Body role="status" color="success">تم تأكيد تفاصيل الدفع النقدي لهذا الطلب.</Body>:
-       <Button compact variant="secondary" disabled={busy||locked||!review.valid||!deliveryValid||staleAddress} onPress={()=>setConfirmedCash(confirmationKey)}>أؤكد تفاصيل الطلب النقدي</Button>}
+       <Button compact variant="secondary" disabled={busy||locked||!review.valid||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress))} onPress={()=>setConfirmedCash(confirmationKey)}>أؤكد تفاصيل الطلب النقدي</Button>}
      </>:null}
    </Stack>:null}
    <Stack gap="sm" padding="sm" background="tint" radius="card">

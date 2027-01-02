@@ -101855,6 +101855,7 @@
             "enum": [
               "wallet",
               "cash",
+              "pickup_cash",
               "mixed",
               "choice",
               "agreement_gap"
@@ -104646,7 +104647,8 @@
           "collector": {
             "type": "string",
             "enum": [
-              "platform"
+              "platform",
+              "store"
             ]
           },
           "paymentMode": {

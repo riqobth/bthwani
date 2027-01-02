@@ -62,6 +62,7 @@ def main():
             sql(delivery)
             sql(staff_policy)
             sql(market)
+            sql((ROOT / "backend/internal/modules/finance/testdata/store_pickup_cash_checkout_verify.sql").read_text())
             sql((ROOT / "backend/internal/modules/finance/testdata/store_pickup_cash_verify.sql").read_text())
             sql((ROOT / "backend/internal/modules/commerce/testdata/measured_public_discount_verify.sql").read_text())
             sql("BEGIN;" + (ROOT / "infra/dev/demo/checkout-payment-choice.sql").read_text()
