@@ -544,10 +544,10 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
         {!logoutPending ? (<>
          {enrollment}
         </>) : null}
-        {!logoutPending && account ? <Stack gap="lg">
-         <Stack flexDirection={wide ? 'row' : 'column'} minHeight={wide ? Math.max(480, height - 40) : undefined} gap="lg">
+        {!logoutPending && account ? <Stack gap="md">
+         <Stack flexDirection={wide ? 'row' : 'column'} minHeight={wide ? Math.max(480, height - 40) : undefined} gap="md">
           {wide&&(!selected||access.get(selected.id)==='owner') ? (selected ? <WorkspaceNavigation key={account.personId} personId={account.personId} section={section} onChange={next => {setWalletScope(undefined); setSection(next);}} wide disabled={busy} pendingOrderCount={pendingOrderCount} pendingReservationCount={pendingReservationCount} reservationEligible={reservationEligible} shoppingEnabled={shoppingEnabled} /> : <StoreChooserNavigation />) : null}
-          <Stack {...(wide ? {flex: 1} : {})} gap="lg">
+          <Stack {...(wide ? {flex: 1} : {})} gap="md">
            {header}
            {!logoutPending && client && session ? <Row gap="sm" flexWrap="wrap">
             <StoreInvitationInbox key={'invitation:'+account.personId} client={client} session={session} disabled={busy} onChanged={()=>void refresh()}/>

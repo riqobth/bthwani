@@ -79,7 +79,9 @@ function Editor(props:Props){
   }finally{writing.current=false;setBusy(false)}
  }
  return <Stack gap="sm">
-  <Button variant="ghost" expanded={open} onPress={()=>setOpen(v=>!v)}>وصول الدعم المؤقت</Button>
+  <Stack alignSelf="flex-start">
+   <Button compact variant="tonal" expanded={open} onPress={()=>setOpen(v=>!v)}>وصول الدعم المؤقت</Button>
+  </Stack>
   {open?<>
    <Body>راجع طلبات موظفي الدعم أو أدخل رقم حالة معروفًا. يشمل الوصول حالة الطلب وأصنافه وكمياتها للمدة المحددة.</Body>
    {message?<Banner tone="info" role="status">{message}</Banner>:null}
