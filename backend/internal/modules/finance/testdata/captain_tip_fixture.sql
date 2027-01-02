@@ -5,7 +5,7 @@ INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
  ('00000000-0000-4000-8000-000000918001',918001),
  ('00000000-0000-4000-8000-000000918002',918002),
  ('00000000-0000-4000-8000-000000918003',918003);
-INSERT INTO fulfillment.captains(person_id,active,availability_revision) VALUES (918002,true,1);
+INSERT INTO fulfillment.captains(person_id,active,availability_revision,service) VALUES (918002,true,1,'passenger');
 -- Construct terminal historical journeys without replaying unrelated checkout and custody workflows.
 SET LOCAL session_replication_role=replica;
 INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor,handover_method,

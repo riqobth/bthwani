@@ -1289,6 +1289,7 @@ def main():
                 "INSERT INTO merchants.stores(id, name) OVERRIDING SYSTEM VALUE VALUES (912002, 'Peak Race Store');"
                 "INSERT INTO merchants.store_owners(store_id, merchant_id) VALUES (912002, 912002);"
                 "INSERT INTO fulfillment.captains(person_id, active, available_until, availability_revision) VALUES (912004, true, clock_timestamp() + interval '2 hours', 1);"
+                "SELECT public.prepare_test_captain(912004,'delivery');"
                 "INSERT INTO geography.cities(id, country_code, name, active, revision, created_by) OVERRIDING SYSTEM VALUE VALUES (912091, 'YE', 'Sanaa', true, 1, 912001);"
                 "INSERT INTO geography.service_areas(id, city_id, name, active, revision, created_by) OVERRIDING SYSTEM VALUE VALUES (912091, 912091, 'Sabeen', true, 1, 912001);"
                 "SET session_replication_role = replica;"

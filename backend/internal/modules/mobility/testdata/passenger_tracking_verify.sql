@@ -1,7 +1,7 @@
 BEGIN;
 INSERT INTO identity.people(id) OVERRIDING SYSTEM VALUE VALUES (930010);
 INSERT INTO operators.operators(id,person_id,state) OVERRIDING SYSTEM VALUE VALUES (930010,930010,'active');
-INSERT INTO fulfillment.captains(person_id,active,availability_revision) VALUES (930010,true,1);
+INSERT INTO fulfillment.captains(person_id,active,availability_revision,service) VALUES (930010,true,1,'passenger');
 SET LOCAL session_replication_role=replica;
 UPDATE mobility.rides SET status='in_progress',captain_person_id=930010
  WHERE request_id='00000000-0000-4000-8000-000000916003';

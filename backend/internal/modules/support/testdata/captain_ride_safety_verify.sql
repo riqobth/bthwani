@@ -3,7 +3,7 @@ INSERT INTO identity.people(id) OVERRIDING SYSTEM VALUE VALUES (916010),(916012)
 INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
  ('00000000-0000-4000-8000-000000916010',916010),('00000000-0000-4000-8000-000000916012',916012);
 INSERT INTO operators.operators(id,person_id,state) OVERRIDING SYSTEM VALUE VALUES (916010,916010,'active');
-INSERT INTO fulfillment.captains(person_id,active,availability_revision) VALUES (916010,true,1),(916012,true,1);
+INSERT INTO fulfillment.captains(person_id,active,availability_revision,service) VALUES (916010,true,1,'passenger'),(916012,true,1,'passenger');
 SET LOCAL session_replication_role=replica;
 UPDATE mobility.rides SET status='in_progress',captain_person_id=916010
  WHERE request_id='00000000-0000-4000-8000-000000916003';

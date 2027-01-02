@@ -9,7 +9,7 @@ BEGIN
  INSERT INTO identity.people(id) OVERRIDING SYSTEM VALUE VALUES(919001),(919002),(919003);
  INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
   ('00000000-0000-4000-8000-000000919001',919001),(captain,919002),(other,919003);
- INSERT INTO fulfillment.captains(person_id,active,availability_revision) VALUES(919002,true,1),(919003,true,1);
+ INSERT INTO fulfillment.captains(person_id,active,availability_revision,service) VALUES(919002,true,1,'passenger'),(919003,true,1,'passenger');
  PERFORM set_config('session_replication_role','replica',true);
  INSERT INTO mobility.rides(id,customer_person_id,captain_person_id,pickup_area_id,pickup_address,dropoff_area_id,
   dropoff_address,vehicle_class,status,request_id,rating) OVERRIDING SYSTEM VALUE
