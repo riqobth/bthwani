@@ -52285,12 +52285,21 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "allOf": [
+                  "anyOf": [
                     {
                       "$ref": "#/components/schemas/ParcelPolicy"
+                    },
+                    {
+                      "type": "object",
+                      "nullable": true,
+                      "enum": [
+                        null
+                      ]
                     }
                   ],
-                  "nullable": true
+                  "x-go-type": "*ParcelPolicy",
+                  "x-go-type-skip-optional-pointer": true,
+                  "x-omitempty": false
                 }
               }
             },
@@ -52438,12 +52447,21 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "allOf": [
+                  "anyOf": [
                     {
                       "$ref": "#/components/schemas/ParcelPolicy"
+                    },
+                    {
+                      "type": "object",
+                      "nullable": true,
+                      "enum": [
+                        null
+                      ]
                     }
                   ],
-                  "nullable": true
+                  "x-go-type": "*ParcelPolicy",
+                  "x-go-type-skip-optional-pointer": true,
+                  "x-omitempty": false
                 }
               }
             },
@@ -77730,12 +77748,21 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "nullable": true,
-                  "allOf": [
+                  "anyOf": [
                     {
                       "$ref": "#/components/schemas/BasketReminder"
+                    },
+                    {
+                      "type": "object",
+                      "nullable": true,
+                      "enum": [
+                        null
+                      ]
                     }
-                  ]
+                  ],
+                  "x-go-type": "*BasketReminder",
+                  "x-go-type-skip-optional-pointer": true,
+                  "x-omitempty": false
                 }
               }
             },
@@ -79854,12 +79881,21 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "allOf": [
+                  "anyOf": [
                     {
                       "$ref": "#/components/schemas/OrderAttentionPolicy"
+                    },
+                    {
+                      "type": "object",
+                      "nullable": true,
+                      "enum": [
+                        null
+                      ]
                     }
                   ],
-                  "nullable": true
+                  "x-go-type": "*OrderAttentionPolicy",
+                  "x-go-type-skip-optional-pointer": true,
+                  "x-omitempty": false
                 }
               }
             },
@@ -80304,12 +80340,21 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "allOf": [
+                  "anyOf": [
                     {
                       "$ref": "#/components/schemas/CancellationPolicy"
+                    },
+                    {
+                      "type": "object",
+                      "nullable": true,
+                      "enum": [
+                        null
+                      ]
                     }
                   ],
-                  "nullable": true
+                  "x-go-type": "*CancellationPolicy",
+                  "x-go-type-skip-optional-pointer": true,
+                  "x-omitempty": false
                 }
               }
             },
@@ -98897,20 +98942,38 @@
             ]
           },
           "request": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/StoreCustodyReturnReceipt"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*StoreCustodyReturnReceipt",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           },
           "confirmation": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/StoreCustodyReturnReceipt"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*StoreCustodyReturnReceipt",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           }
         }
       },
@@ -106000,12 +106063,21 @@
             }
           },
           "lastTransfer": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/StockTransferReceipt"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*StockTransferReceipt",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           }
         }
       },
@@ -106876,12 +106948,21 @@
             "maxLength": 1000
           },
           "current": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/ProductReportSnapshot"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*ProductReportSnapshot",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           },
           "createdAt": {
             "type": "string",
@@ -106921,24 +107002,42 @@
             "format": "date-time"
           },
           "current": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/ProductReportSnapshot"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*ProductReportSnapshot",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           },
           "version": {
             "type": "string",
             "pattern": "^[a-f0-9]{64}$"
           },
           "review": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/ProductReportReview"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*ProductReportReview",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           }
         }
       },
@@ -107024,12 +107123,21 @@
             "maximum": 9007199254740991
           },
           "declaration": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/AllergenDeclaration"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*AllergenDeclaration",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           }
         }
       },
@@ -107140,12 +107248,21 @@
             "maximum": 9007199254740991
           },
           "declaration": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/AllergenDeclaration"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*AllergenDeclaration",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           },
           "stale": {
             "type": "boolean"
@@ -107180,12 +107297,21 @@
             "pattern": "^[a-f0-9]{64}$"
           },
           "declaration": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/AllergenDeclaration"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*AllergenDeclaration",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           }
         }
       },
@@ -107208,12 +107334,21 @@
             "$ref": "#/components/schemas/PublicCatalogItem"
           },
           "declaration": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/AllergenDeclaration"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*AllergenDeclaration",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           }
         }
       },
@@ -107236,12 +107371,21 @@
             "$ref": "#/components/schemas/VariableOffer"
           },
           "declaration": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/AllergenDeclaration"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*AllergenDeclaration",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           }
         }
       },
@@ -109905,12 +110049,21 @@
             "pattern": "^[A-Z]{3}$"
           },
           "myOffer": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/RideFareOffer"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*RideFareOffer",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           }
         }
       },
@@ -110057,20 +110210,38 @@
             "pattern": "^[0-9a-f]{8}$"
           },
           "itemType": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/ParcelItemType"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*ParcelItemType",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           },
           "sizeClass": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/ParcelSizeClass"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*ParcelSizeClass",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           },
           "weightGrams": {
             "type": "integer",
@@ -110239,20 +110410,38 @@
             "description": "Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant."
           },
           "itemType": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/ParcelItemType"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*ParcelItemType",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           },
           "sizeClass": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/ParcelSizeClass"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*ParcelSizeClass",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           },
           "weightGrams": {
             "type": "integer",
@@ -110403,12 +110592,21 @@
             "description": "Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant."
           },
           "exceptionReason": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/ParcelExceptionReason"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*ParcelExceptionReason",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           },
           "exceptionNote": {
             "type": "string",
@@ -110424,20 +110622,38 @@
             "nullable": true
           },
           "itemType": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/ParcelItemType"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*ParcelItemType",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           },
           "sizeClass": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/ParcelSizeClass"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*ParcelSizeClass",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           },
           "weightGrams": {
             "type": "integer",
@@ -110562,20 +110778,38 @@
             "description": "Nonzero idempotency key. Reuse the same ID with the same request details when retrying an uncertain submission."
           },
           "itemType": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/ParcelItemType"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*ParcelItemType",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           },
           "sizeClass": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/ParcelSizeClass"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*ParcelSizeClass",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           },
           "weightGrams": {
             "type": "integer",
@@ -111800,12 +112034,21 @@
             "maxLength": 500
           },
           "variant": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/CatalogueVariant"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*CatalogueVariant",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           },
           "promotionVariants": {
             "type": "array",
@@ -117017,12 +117260,21 @@
             ]
           },
           "offer": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/PublicCatalogItem"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*PublicCatalogItem",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           }
         }
       },
@@ -118222,12 +118474,21 @@
             "description": "Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant."
           },
           "exceptionReason": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/ParcelExceptionReason"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*ParcelExceptionReason",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           },
           "exceptionNote": {
             "type": "string",
@@ -118243,20 +118504,38 @@
             "nullable": true
           },
           "itemType": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/ParcelItemType"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*ParcelItemType",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           },
           "sizeClass": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/ParcelSizeClass"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*ParcelSizeClass",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           },
           "weightGrams": {
             "type": "integer",
@@ -118895,12 +119174,21 @@
             "maximum": 9007199254740991
           },
           "policy": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/VehicleServicePolicyRules"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*VehicleServicePolicyRules",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           },
           "publishedAt": {
             "type": "string",
@@ -119706,12 +119994,21 @@
             }
           },
           "lastTransfer": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/StockTransferReceipt"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*StockTransferReceipt",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           },
           "kind": {
             "$ref": "#/components/schemas/MeasurementKind"
@@ -121032,12 +121329,21 @@
             "type": "string"
           },
           "quote": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/ShoppingQuote"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*ShoppingQuote",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           },
           "acceptedQuoteRevision": {
             "type": "integer",
@@ -121061,12 +121367,21 @@
             "nullable": true
           },
           "destination": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/ShoppingDestination"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*ShoppingDestination",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           }
         }
       },
@@ -123893,20 +124208,38 @@
         ],
         "properties": {
           "logo": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/StoreMediaDraftAsset"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*StoreMediaDraftAsset",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           },
           "cover": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/StoreMediaDraftAsset"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*StoreMediaDraftAsset",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           }
         }
       },
@@ -124003,20 +124336,38 @@
             "minimum": 1
           },
           "logo": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/StoreMediaAsset"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*StoreMediaAsset",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           },
           "cover": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/StoreMediaAsset"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*StoreMediaAsset",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           }
         }
       },
@@ -127636,12 +127987,21 @@
             "$ref": "#/components/schemas/PublicOfferComplement"
           },
           "discount": {
-            "nullable": true,
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/SmartCollectionDiscount"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
-            ]
+            ],
+            "x-go-type": "*SmartCollectionDiscount",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           }
         }
       },
@@ -128830,12 +129190,21 @@
             "format": "date-time"
           },
           "invoice": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/StoreSubscriptionInvoice"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*StoreSubscriptionInvoice",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           }
         }
       },
@@ -128998,12 +129367,21 @@
             "type": "boolean"
           },
           "location": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/StoreDiscoveryPoint"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*StoreDiscoveryPoint",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           },
           "serviceAreaIds": {
             "type": "array",
@@ -129105,12 +129483,21 @@
             "pattern": "^[1-9][0-9]*$"
           },
           "orderingHours": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/WeeklyHours"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*WeeklyHours",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           }
         }
       },
@@ -129127,12 +129514,21 @@
             "pattern": "^[1-9][0-9]*$"
           },
           "orderingHours": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/WeeklyHours"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*WeeklyHours",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           }
         }
       },
@@ -130608,12 +131004,21 @@
             }
           },
           "lastReceipt": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/StoreOwnershipTransferReceipt"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*StoreOwnershipTransferReceipt",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           }
         }
       },
@@ -133376,12 +133781,21 @@
             "maximum": 9007199254740991
           },
           "policy": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/CancellationPolicy"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
               }
             ],
-            "nullable": true
+            "x-go-type": "*CancellationPolicy",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": false
           }
         }
       },

@@ -12124,8 +12124,8 @@ export interface components {
             revision: number;
             /** @enum {string} */
             state: "none" | "requested" | "returned";
-            request: components["schemas"]["StoreCustodyReturnReceipt"] | null;
-            confirmation: components["schemas"]["StoreCustodyReturnReceipt"] | null;
+            request: components["schemas"]["StoreCustodyReturnReceipt"] | (never | null);
+            confirmation: components["schemas"]["StoreCustodyReturnReceipt"] | (never | null);
         };
         StoreCustodyReturnCommand: {
             /** Format: uuid */
@@ -13975,7 +13975,7 @@ export interface components {
             availableQty: number;
             revision: string;
             branches: components["schemas"]["StockBranchBalance"][];
-            lastTransfer: components["schemas"]["StockTransferReceipt"] | null;
+            lastTransfer: components["schemas"]["StockTransferReceipt"] | (never | null);
         };
         AfterDeliveryReview: {
             /** Format: int64 */
@@ -14199,7 +14199,7 @@ export interface components {
             /** @enum {string} */
             decision: "confirmed" | "no_change";
             reason: string;
-            current: components["schemas"]["ProductReportSnapshot"] | null;
+            current: components["schemas"]["ProductReportSnapshot"] | (never | null);
             /** Format: date-time */
             createdAt: string;
         };
@@ -14210,9 +14210,9 @@ export interface components {
             body: string;
             /** Format: date-time */
             createdAt: string;
-            current: components["schemas"]["ProductReportSnapshot"] | null;
+            current: components["schemas"]["ProductReportSnapshot"] | (never | null);
             version: string;
-            review: components["schemas"]["ProductReportReview"] | null;
+            review: components["schemas"]["ProductReportReview"] | (never | null);
         };
         ProductReportPage: {
             items: components["schemas"]["ProductReportEntry"][];
@@ -14230,7 +14230,7 @@ export interface components {
             identityVersion: string;
             /** Format: int64 */
             revision: number;
-            declaration: components["schemas"]["AllergenDeclaration"] | null;
+            declaration: components["schemas"]["AllergenDeclaration"] | (never | null);
         };
         OwnerBarcodeLabel: {
             /** Format: int64 */
@@ -14257,7 +14257,7 @@ export interface components {
             identityVersion: string;
             /** Format: int64 */
             revision: number;
-            declaration: components["schemas"]["AllergenDeclaration"] | null;
+            declaration: components["schemas"]["AllergenDeclaration"] | (never | null);
             stale: boolean;
             identity: components["schemas"]["CatalogOfferIdentity"];
         };
@@ -14267,7 +14267,7 @@ export interface components {
             /** Format: int64 */
             expectedRevision: number;
             identityVersion: string;
-            declaration: components["schemas"]["AllergenDeclaration"] | null;
+            declaration: components["schemas"]["AllergenDeclaration"] | (never | null);
         };
         FixedOfferAllergenDetail: {
             /**
@@ -14276,7 +14276,7 @@ export interface components {
              */
             kind: "fixed";
             offer: components["schemas"]["PublicCatalogItem"];
-            declaration: components["schemas"]["AllergenDeclaration"] | null;
+            declaration: components["schemas"]["AllergenDeclaration"] | (never | null);
         };
         MeasuredOfferAllergenDetail: {
             /**
@@ -14285,7 +14285,7 @@ export interface components {
              */
             kind: "measured";
             offer: components["schemas"]["VariableOffer"];
-            declaration: components["schemas"]["AllergenDeclaration"] | null;
+            declaration: components["schemas"]["AllergenDeclaration"] | (never | null);
         };
         PublicOfferComparison: {
             /** Format: int64 */
@@ -14964,7 +14964,7 @@ export interface components {
             /** Format: int64 */
             offerCeilingMinor: number;
             offerCurrency: string;
-            myOffer: components["schemas"]["RideFareOffer"] | null;
+            myOffer: components["schemas"]["RideFareOffer"] | (never | null);
         };
         ConfirmParcelDeliveryInput: {
             /** Format: int64 */
@@ -15006,8 +15006,8 @@ export interface components {
              */
             quoteExpiresAt?: string | null;
             handoffCode: string;
-            itemType?: components["schemas"]["ParcelItemType"] | null;
-            sizeClass?: components["schemas"]["ParcelSizeClass"] | null;
+            itemType?: components["schemas"]["ParcelItemType"] | (never | null);
+            sizeClass?: components["schemas"]["ParcelSizeClass"] | (never | null);
             weightGrams?: number | null;
             fragile?: boolean;
             pickupAccessNote?: string | null;
@@ -15056,8 +15056,8 @@ export interface components {
              * @description Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant.
              */
             quoteExpiresAt?: string | null;
-            itemType?: components["schemas"]["ParcelItemType"] | null;
-            sizeClass?: components["schemas"]["ParcelSizeClass"] | null;
+            itemType?: components["schemas"]["ParcelItemType"] | (never | null);
+            sizeClass?: components["schemas"]["ParcelSizeClass"] | (never | null);
             weightGrams?: number | null;
             fragile?: boolean;
         };
@@ -15096,13 +15096,13 @@ export interface components {
              * @description Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant.
              */
             quoteExpiresAt?: string | null;
-            exceptionReason?: components["schemas"]["ParcelExceptionReason"] | null;
+            exceptionReason?: components["schemas"]["ParcelExceptionReason"] | (never | null);
             exceptionNote?: string;
             exceptionCount?: number;
             /** Format: date-time */
             exceptionAt?: string | null;
-            itemType?: components["schemas"]["ParcelItemType"] | null;
-            sizeClass?: components["schemas"]["ParcelSizeClass"] | null;
+            itemType?: components["schemas"]["ParcelItemType"] | (never | null);
+            sizeClass?: components["schemas"]["ParcelSizeClass"] | (never | null);
             weightGrams?: number | null;
             fragile?: boolean;
             pickupAccessNote?: string | null;
@@ -15134,8 +15134,8 @@ export interface components {
              * @description Nonzero idempotency key. Reuse the same ID with the same request details when retrying an uncertain submission.
              */
             requestId: string;
-            itemType?: components["schemas"]["ParcelItemType"] | null;
-            sizeClass?: components["schemas"]["ParcelSizeClass"] | null;
+            itemType?: components["schemas"]["ParcelItemType"] | (never | null);
+            sizeClass?: components["schemas"]["ParcelSizeClass"] | (never | null);
             weightGrams?: number | null;
             fragile?: boolean;
             pickupAccessNote?: string | null;
@@ -15470,7 +15470,7 @@ export interface components {
             /** @enum {string} */
             state: "pending" | "approved" | "rejected";
             note: string;
-            variant: components["schemas"]["CatalogueVariant"] | null;
+            variant: components["schemas"]["CatalogueVariant"] | (never | null);
             promotionVariants: components["schemas"]["CatalogueVariant"][] | null;
             promotionImages: {
                 /** Format: int64 */
@@ -16863,7 +16863,7 @@ export interface components {
             sourceItemId: number;
             /** @enum {string} */
             status: "matched" | "missing" | "ambiguous" | "unidentified" | "incompatible" | "insufficient";
-            offer: components["schemas"]["PublicCatalogItem"] | null;
+            offer: components["schemas"]["PublicCatalogItem"] | (never | null);
         };
         BasketReviewStore: {
             /** Format: int64 */
@@ -17161,13 +17161,13 @@ export interface components {
              * @description Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant.
              */
             quoteExpiresAt?: string | null;
-            exceptionReason?: components["schemas"]["ParcelExceptionReason"] | null;
+            exceptionReason?: components["schemas"]["ParcelExceptionReason"] | (never | null);
             exceptionNote?: string;
             exceptionCount?: number;
             /** Format: date-time */
             exceptionAt?: string | null;
-            itemType?: components["schemas"]["ParcelItemType"] | null;
-            sizeClass?: components["schemas"]["ParcelSizeClass"] | null;
+            itemType?: components["schemas"]["ParcelItemType"] | (never | null);
+            sizeClass?: components["schemas"]["ParcelSizeClass"] | (never | null);
             weightGrams?: number | null;
             fragile?: boolean;
             pickupAccessNote?: string | null;
@@ -17318,7 +17318,7 @@ export interface components {
             service: components["schemas"]["VehicleServicePolicyService"];
             /** Format: int64 */
             version: number;
-            policy: components["schemas"]["VehicleServicePolicyRules"] | null;
+            policy: components["schemas"]["VehicleServicePolicyRules"] | (never | null);
             /** Format: date-time */
             publishedAt: string | null;
         };
@@ -17531,7 +17531,7 @@ export interface components {
             availableQty: number;
             revision: string;
             branches: components["schemas"]["StockBranchBalance"][];
-            lastTransfer: components["schemas"]["StockTransferReceipt"] | null;
+            lastTransfer: components["schemas"]["StockTransferReceipt"] | (never | null);
             kind: components["schemas"]["MeasurementKind"];
             baseUnit: string;
             /** @enum {integer} */
@@ -17893,7 +17893,7 @@ export interface components {
             /** Format: int64 */
             quantity: number;
             state: string;
-            quote: components["schemas"]["ShoppingQuote"] | null;
+            quote: components["schemas"]["ShoppingQuote"] | (never | null);
             /** Format: int64 */
             acceptedQuoteRevision: number | null;
             /** Format: int64 */
@@ -17901,7 +17901,7 @@ export interface components {
             createdAt: string;
             updatedAt: string;
             siteName?: string | null;
-            destination: components["schemas"]["ShoppingDestination"] | null;
+            destination: components["schemas"]["ShoppingDestination"] | (never | null);
         };
         ShoppingRequestList: {
             items: components["schemas"]["ShoppingRequest"][];
@@ -18591,8 +18591,8 @@ export interface components {
             preview: string;
         };
         StoreMediaDraft: {
-            logo: components["schemas"]["StoreMediaDraftAsset"] | null;
-            cover: components["schemas"]["StoreMediaDraftAsset"] | null;
+            logo: components["schemas"]["StoreMediaDraftAsset"] | (never | null);
+            cover: components["schemas"]["StoreMediaDraftAsset"] | (never | null);
         };
         StoreMediaState: {
             revision: string;
@@ -18614,8 +18614,8 @@ export interface components {
         PublicStoreMedia: {
             /** Format: int64 */
             storeId: number;
-            logo: components["schemas"]["StoreMediaAsset"] | null;
-            cover: components["schemas"]["StoreMediaAsset"] | null;
+            logo: components["schemas"]["StoreMediaAsset"] | (never | null);
+            cover: components["schemas"]["StoreMediaAsset"] | (never | null);
         };
         StoreMediaRevision: {
             revision: string;
@@ -19520,7 +19520,7 @@ export interface components {
         };
         SmartCollectionItem: {
             entry: components["schemas"]["PublicOfferComplement"];
-            discount: components["schemas"]["SmartCollectionDiscount"] | null;
+            discount: components["schemas"]["SmartCollectionDiscount"] | (never | null);
         };
         SmartCollectionResponse: {
             /** Format: int64 */
@@ -19835,7 +19835,7 @@ export interface components {
             graceEndsAt: string | null;
             /** Format: date-time */
             currentPeriodEnd: string;
-            invoice: components["schemas"]["StoreSubscriptionInvoice"] | null;
+            invoice: components["schemas"]["StoreSubscriptionInvoice"] | (never | null);
         };
         StoreBusinessMember: {
             /** Format: int64 */
@@ -19874,7 +19874,7 @@ export interface components {
             hasDeliveryAreas: boolean;
             scheduleEnabled: boolean;
             openNow: boolean;
-            location: components["schemas"]["StoreDiscoveryPoint"] | null;
+            location: components["schemas"]["StoreDiscoveryPoint"] | (never | null);
             serviceAreaIds: number[];
         };
         OfferPurchaseLimit: {
@@ -19898,11 +19898,11 @@ export interface components {
             /** Format: int64 */
             itemId: number;
             revision: string;
-            orderingHours: components["schemas"]["WeeklyHours"] | null;
+            orderingHours: components["schemas"]["WeeklyHours"] | (never | null);
         };
         OfferHoursInput: {
             revision: string;
-            orderingHours: components["schemas"]["WeeklyHours"] | null;
+            orderingHours: components["schemas"]["WeeklyHours"] | (never | null);
         };
         ComplementCandidate: {
             /** Format: int64 */
@@ -20278,7 +20278,7 @@ export interface components {
             ownerMerchantId: number;
             revision: string;
             blockers: string[];
-            lastReceipt: components["schemas"]["StoreOwnershipTransferReceipt"] | null;
+            lastReceipt: components["schemas"]["StoreOwnershipTransferReceipt"] | (never | null);
         };
         StoreReviewRevisionInput: {
             revision: string;
@@ -21006,7 +21006,7 @@ export interface components {
         OrderCancellationPolicySnapshot: {
             /** Format: int64 */
             orderId: number;
-            policy: components["schemas"]["CancellationPolicy"] | null;
+            policy: components["schemas"]["CancellationPolicy"] | (never | null);
         };
         CustomerRideOfferWithBasis: {
             offer: components["schemas"]["RideFareOffer"];
@@ -54471,7 +54471,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ParcelPolicy"] | null;
+                    "application/json": components["schemas"]["ParcelPolicy"] | (never | null);
                 };
             };
             /** @description Invalid input */
@@ -54552,7 +54552,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ParcelPolicy"] | null;
+                    "application/json": components["schemas"]["ParcelPolicy"] | (never | null);
                 };
             };
             /** @description Invalid input */
@@ -71130,7 +71130,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BasketReminder"] | null;
+                    "application/json": components["schemas"]["BasketReminder"] | (never | null);
                 };
             };
             /** @description Invalid input */
@@ -72221,7 +72221,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OrderAttentionPolicy"] | null;
+                    "application/json": components["schemas"]["OrderAttentionPolicy"] | (never | null);
                 };
             };
             /** @description Invalid input */
@@ -72460,7 +72460,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CancellationPolicy"] | null;
+                    "application/json": components["schemas"]["CancellationPolicy"] | (never | null);
                 };
             };
             /** @description Invalid input */
