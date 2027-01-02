@@ -2285,9 +2285,9 @@ def main():
               INSERT INTO identity.people(id) OVERRIDING SYSTEM VALUE VALUES(930001),(930002),(930003);
               INSERT INTO identity.identity_links(provider_subject,person_id)
                 VALUES('{fare_customer}',930001),('{fare_captains[0]}',930002),('{fare_captains[1]}',930003);
-              INSERT INTO fulfillment.captains(person_id,active,availability_revision,available_until)
-                VALUES(930002,true,1,clock_timestamp()+interval '10 minutes'),
-                      (930003,true,1,clock_timestamp()+interval '10 minutes');
+              INSERT INTO fulfillment.captains(person_id,active,availability_revision,available_until,service)
+                VALUES(930002,true,1,clock_timestamp()+interval '10 minutes','passenger'),
+                      (930003,true,1,clock_timestamp()+interval '10 minutes','passenger');
               INSERT INTO geography.cities(id,country_code,name,active,created_by) VALUES(930010,'YE','Race city',true,930001);
               INSERT INTO geography.service_areas(id,city_id,name,active,created_by) VALUES(930011,930010,'Race area',true,930001);
               UPDATE fulfillment.vehicle_assignment_activation SET active=false WHERE id=1;
