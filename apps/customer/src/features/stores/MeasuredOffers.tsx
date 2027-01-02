@@ -12,6 +12,7 @@ import {uuid} from 'expo';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {validPreparationNote} from '../checkout/preparation-notes';
 import {appendMeasuredPage,hasNextMeasuredPage} from '../discovery/products/measured-pagination';
+import {PaymentMethodChoice} from '../checkout/PaymentMethodChoice';
 import {StorePolicyReview,type useStorePolicyReview} from '../checkout/StorePolicyReview';
 import {acceptsOrders} from '../discovery/stores/store-search';
 import {centralMeasuredPickup,currentMeasuredPickup,defaultMeasuredPickup,measuredPickupSelection,type MeasuredPickup} from './measured-pickup';
@@ -42,6 +43,7 @@ export function MeasuredOffers({session,discountRevision=0,policies,api,store,sc
  useEffect(()=>{setNoteDraft(current=>current?.owner===noteOwner?current:undefined);setSubmitted(undefined)},[noteOwner]);
  const [payment,setPayment]=useState<{key:string;state:'wallet'|'cash'|'mixed'|'choice'|'agreement_gap'|'failed'}>();
  const [paymentRetry,setPaymentRetry]=useState(0);
+ const [walletChoice,setWalletChoice]=useState<string>();
  const reading=useRef(false);
  const generation=useRef(0);
  const currentStore=useRef(store);currentStore.current=store;
@@ -90,6 +92,8 @@ export function MeasuredOffers({session,discountRevision=0,policies,api,store,sc
   return ()=>{active=false};
  },[api,store.id,paymentKey,paymentRetry,offer]);
  const paymentState=payment?.key===paymentKey?payment.state:undefined;
+ const choiceKey=offer?JSON.stringify([noteOwner,store.id,offer.itemId,offer.currency]):undefined;
+ const walletSelected=!!choiceKey&&walletChoice===choiceKey;
  const branches=(store.pickupLocations??[]).filter(branch=>offer?.pickupBranchIds.includes(branch.branchId));
  const branchId=measuredPickupSelection(pickup)?.branchId;
  const pickupCurrent=currentMeasuredPickup(store,pickup);
@@ -99,7 +103,7 @@ export function MeasuredOffers({session,discountRevision=0,policies,api,store,sc
  const autoDiscount=usePublicDiscount(api,store.id,measurement?.amountMinor??null,measurement?.currency,!!measurement,scope,discountRevision,session);
  const base=offer?measurementUnit(offer.kind):'';
  const standard=offer?.kind==='mass'?'كغ':offer?.kind==='volume'?'لتر':'متر';
- const canSubmit=!!measurement&&!!offer&&offer.orderingHoursOpen!==false&&store.pickupEnabled&&acceptsOrders(store)&&signedIn&&!!scope&&canCheckout&&!busy&&(paymentState==='wallet'||paymentState==='choice')&&policies.ready&&!noteBlocked&&autoDiscount.ready;
+ const canSubmit=!!measurement&&!!offer&&offer.orderingHoursOpen!==false&&store.pickupEnabled&&acceptsOrders(store)&&signedIn&&!!scope&&canCheckout&&!busy&&(paymentState==='wallet'||paymentState==='choice'&&walletSelected)&&policies.ready&&!noteBlocked&&autoDiscount.ready;
  async function more(){
   const last=rows?.at(-1);
   if(reading.current||!last)return;
@@ -194,6 +198,10 @@ export function MeasuredOffers({session,discountRevision=0,policies,api,store,sc
      paymentState!=='wallet'&&paymentState!=='choice'?<Stack gap="xs">
       <Body role="alert" color="warning">{paymentState==='failed'?'تعذر التحقق من أهلية الدفع.':'الدفع بالمحفظة غير متاح لهذا العرض حاليًا.'}</Body>
       <Button variant="secondary" disabled={busy} onPress={()=>{setPayment(undefined);setPaymentRetry(n=>n+1)}}>إعادة التحقق من الدفع</Button>
+     </Stack>:paymentState==='choice'?<Stack gap="xs">
+      <PaymentMethodChoice label="المحفظة" shortLabel="المحفظة" compact={false} selected={walletSelected}
+       disabled={busy||!!submitted} onPress={()=>setWalletChoice(choiceKey)}/>
+      <Body size="caption" color="muted">النقد والدفع المختلط متاحان مع التوصيل بكابتن بثواني. هذا الطلب للاستلام.</Body>
      </Stack>:<Body color="muted">طريقة الدفع المتاحة لهذا الطلب هي المحفظة.</Body>}
     {!store.pickupEnabled?<Body role="alert" color="warning">الاستلام من المتجر غير متاح حاليًا.</Body>:null}
     {!acceptsOrders(store)?<Body role="alert" color="warning">المتجر لا يستقبل الطلبات حاليًا.</Body>:null}

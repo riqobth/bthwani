@@ -31,6 +31,7 @@ export function measuredCheckoutBody(
    ...(preparationNote?{preparationNote}:{}),
   }],
   handoverMethod: 'pickup',
+  paymentMode: 'wallet',
   ...(pickup.type === 'branch'
    ? { pickupSelection: { branchId: pickup.location.branchId, revision: pickup.location.revision } }
    : { centralPickup: { name: pickup.name, city: pickup.city, address: pickup.address } }),
