@@ -53,7 +53,7 @@ export function StoreSectionSample({section,onAddBundle,sampleTitle}:{section:St
  </Stack>:<Stack gap="sm">
   <ItemTitle>حزم المتجر</ItemTitle>
   <StoreBundleSurface name="حزمة تجريبية"><Body>{sampleTitle??'منتج تجريبي'} × 1</Body>
-   <Button onPress={()=>onAddBundle?.()} disabled={!onAddBundle}>إضافة حزمة حزمة تجريبية</Button>
+   <Button onPress={()=>onAddBundle?.()} disabled={!onAddBundle}>إضافة حزمة تجريبية</Button>
   </StoreBundleSurface>
  </Stack>;
 }
