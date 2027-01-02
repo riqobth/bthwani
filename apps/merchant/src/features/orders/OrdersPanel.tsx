@@ -16,7 +16,9 @@ import {OrderStockReview} from './OrderStockReview';
 import {merchantOrderGuidance} from './order-priority';
 import {StoreOrderAttentionPanel} from './StoreOrderAttentionPanel';
 import { useState } from 'react';
+import { ScrollView } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
+import { spacing } from '@bthwani/design-system';
 import {AssignedVehicleLabel} from '@bthwani/ui/assigned-vehicle';
 import { Badge, Banner, Button, Card, EmptyState, SectionTitle, Body, Field, Row, SkeletonCard, Stack } from '@bthwani/ui/components';
 import { useDesignTheme } from '@bthwani/ui/theme';
@@ -83,9 +85,9 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
  return (
   <Stack gap="md">
    <SectionTitle>طلبات المتجر</SectionTitle>
-   <Row gap="xs" flexWrap="wrap">
+   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:spacing.xs,paddingVertical:spacing.xxs}}>
     {filters.map(([id,label])=><Button compact key={id} selected={id===filter&&lookup===null} disabled={busy} variant={id===filter&&lookup===null?'tonal':'secondary'} onPress={()=>{if(id!==filter||lookup!==null){setConfirmation(undefined);setLookupText('');onFilter(id)}}}>{label}</Button>)}
-   </Row>
+   </ScrollView>
    <Row gap="xs" alignItems="center" flexWrap="wrap" testID="merchant-order-lookup">
     <Stack flex={1} minHeight={36}>
      <Field compact aria-label="رقم الطلب" placeholder="بحث برقم الطلب" keyboardType="numeric"

@@ -37,11 +37,12 @@ export const ItemTitle=(p:BodyProps)=><Copy type="item" heading {...p}/>;
 
 export function AccountPageHeading({onBack,backLabel}:{onBack:()=>void;backLabel:string}){
  const theme=useDesignTheme();
- return <Row alignItems="center" gap="sm">
+ return <Row alignItems="center" gap="md">
   <Pressable accessibilityRole="button" accessibilityLabel={backLabel} onPress={onBack}
-   style={({pressed})=>({minWidth:44,minHeight:44,borderRadius:radii.control,alignItems:'center',justifyContent:'center',
-    backgroundColor:pressed?theme.tint:theme.surface})}>
-   <Feather name="arrow-right" size={22} color={theme.text} accessible={false}/>
+   style={({pressed})=>({width:40,height:40,borderRadius:radii.pill,alignItems:'center',justifyContent:'center',
+    borderWidth:1,borderColor:theme.border,
+    backgroundColor:pressed?theme.tint:theme.control})}>
+   <Feather name="arrow-right" size={20} color={theme.text} accessible={false}/>
   </Pressable>
   <Title>إدارة الحساب</Title>
  </Row>;
@@ -54,10 +55,10 @@ function buttonTone(t:DesignTheme,variant:Variant,pressed:boolean,disabled:boole
  if(disabled)return {fill:t.disabled,text:t.disabledText,border:t.disabled,focus:t.focus};
  switch(variant){
   case 'primary':return {fill:pressed?t.actionPressed:t.action,text:t.onAction,border:pressed?t.actionPressed:t.action,focus:t.focusOnAction};
-  case 'tonal':return {fill:pressed?t.control:t.tint,text:t.accent,border:t.controlBorder,focus:t.focus};
+  case 'tonal':return {fill:pressed?t.control:t.tint,text:t.accent,border:t.border,focus:t.focus};
   case 'ghost':return {fill:pressed?t.control:'transparent',text:t.accent,border:'transparent',focus:t.focus};
   case 'danger':return {fill:t.dangerSurface,text:t.danger,border:t.danger,focus:t.focus};
-  default:return {fill:pressed?t.control:t.surface,text:t.text,border:t.controlBorder,focus:t.focus};
+  default:return {fill:pressed?t.control:t.surface,text:t.text,border:t.border,focus:t.focus};
  }
 }
 type ButtonProps={children?:ReactNode;onPress:()=>unknown;disabled?:boolean;selected?:boolean;expanded?:boolean;variant?:Variant;compact?:boolean;touchTarget?:boolean;flex?:number;'aria-label'?:string};
@@ -76,7 +77,7 @@ export function Button({children,onPress,disabled=false,selected,expanded,varian
    style={({pressed})=>{const c=buttonTone(t,variant,pressed,disabled);return {
     minHeight:touchTarget?controlMetrics.compactHeight:Platform.OS==='web'?(compact?36:40):compact?controlMetrics.compactHeight:controlMetrics.minHeight,minWidth:controlMetrics.minWidth,
     borderRadius:controlMetrics.radius,paddingVertical:Platform.OS==='web'?spacing.sm:compact?spacing.xs:controlMetrics.paddingVertical,paddingHorizontal:compact?spacing.sm:controlMetrics.paddingHorizontal,
-    alignItems:'center',justifyContent:'center',backgroundColor:c.fill,borderWidth:Platform.OS==='web'?1:controlMetrics.borderWidth,borderColor:focus?c.focus:c.border,...shadow,
+    alignItems:'center',justifyContent:'center',backgroundColor:c.fill,borderWidth:focus?2:controlMetrics.borderWidth,borderColor:focus?c.focus:c.border,...shadow,
    }}}>
    {({pressed})=><Text style={[typeStyle(compact?'caption':'strong'),{textAlign:'center',color:buttonTone(t,variant,pressed,disabled).text}]}>{children}</Text>}
   </Pressable>

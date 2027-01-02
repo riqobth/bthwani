@@ -104,7 +104,8 @@ export function StoreInvitationInbox({
     <Stack gap="sm" width={open || pending ? "100%" : undefined} testID="merchant-invitation-inbox">
       <Stack alignSelf="flex-start">
       <Button
-        variant="secondary"
+        compact
+        variant="tonal"
         expanded={open || !!pending}
         disabled={disabled}
         onPress={() => {

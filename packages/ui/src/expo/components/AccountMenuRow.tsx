@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import { Pressable, Text, View } from 'react-native';
-import { controlMetrics, radii, spacing } from '@bthwani/design-system';
+import { radii, spacing } from '@bthwani/design-system';
 import { useDesignTheme, useDesignTypography } from '../theme/provider';
 
 /** Uses React Native primitives so it stays safe inside @expo/ui BottomSheet without nesting Host views on Android. */
@@ -29,16 +29,16 @@ export function AccountMenuRow({
       onPress={disabled ? undefined : onPress}
       style={({ pressed }) => ({
         width: '100%',
-        minHeight: controlMetrics.minHeight,
+        minHeight: 52,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: spacing.sm,
+        gap: spacing.md,
         backgroundColor: selected || pressed ? theme.tint : theme.surface,
-        borderColor: theme.border,
+        borderColor: selected ? theme.accent : theme.border,
         borderWidth: 1,
-        borderRadius: radii.card,
-        paddingHorizontal: spacing.sm,
-        paddingVertical: spacing.xs,
+        borderRadius: radii.control,
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.sm,
         opacity: disabled ? 0.5 : 1,
       })}
     >
@@ -47,9 +47,12 @@ export function AccountMenuRow({
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
         style={{
+          width: 36,
+          height: 36,
+          alignItems: 'center',
+          justifyContent: 'center',
           backgroundColor: theme.tint,
           borderRadius: radii.control,
-          padding: spacing.sm,
         }}
       >
         <Feather name={icon} size={18} color={theme.accent} accessible={false} />

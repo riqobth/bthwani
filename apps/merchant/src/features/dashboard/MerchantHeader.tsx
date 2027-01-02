@@ -46,9 +46,11 @@ export function MerchantHeader({wide,stores,selected,busy,hasNotifications=false
  const iconButton=(name:'bell'|'user',label:string,target:'notifications'|'account')=><Pressable accessibilityRole="button"
   ref={target==='notifications'?notificationsTrigger:accountTrigger} aria-expanded={menu===target}
   accessibilityLabel={target==='notifications'&&hasNotifications?'الإشعارات، توجد إشعارات جديدة':label} accessibilityState={{expanded:menu===target}} onPress={()=>toggle(target)}
-  style={{width:controlMetrics.minWidth,height:controlMetrics.compactHeight,borderRadius:radii.pill,alignItems:'center',justifyContent:'center',backgroundColor:menu===target?t.tint:t.surface}}>
-  <Feather name={name} size={20} color={t.text}/>
-  {target==='notifications'&&hasNotifications?<View style={{position:'absolute',top:0,end:0,width:10,height:10,borderRadius:5,backgroundColor:t.accent}}/>:null}
+  style={({pressed})=>({width:40,height:40,borderRadius:radii.pill,alignItems:'center',justifyContent:'center',
+   borderWidth:1,borderColor:t.border,
+   backgroundColor:menu===target||pressed?t.tint:t.control})}>
+  <Feather name={name} size={18} color={menu===target?t.accent:t.text}/>
+  {target==='notifications'&&hasNotifications?<View style={{position:'absolute',top:7,end:7,width:8,height:8,borderRadius:4,backgroundColor:t.brandHighlight}}/>:null}
  </Pressable>;
  const panel=menu&&menu!=='account'?<View ref={panelRef} testID="merchant-header-menu" {...(Platform.OS==='web'?{tabIndex:-1 as const}:{})} style={[
   {backgroundColor:t.elevated,borderColor:t.border,borderWidth:1,borderRadius:radii.control,padding:spacing.md,gap:spacing.sm},
@@ -106,14 +108,15 @@ export function MerchantHeader({wide,stores,selected,busy,hasNotifications=false
   {menu==='account'?<Modal visible animationType="fade" onRequestClose={dismiss}>
    <SafeAreaProvider><SafeAreaView style={{flex:1,backgroundColor:t.canvas}}>
     <ScrollView contentContainerStyle={{padding:spacing.lg,alignItems:'center'}}>
-     <Stack width="100%" maxWidth={620} gap="md">
-      <AccountPageHeading backLabel="العودة إلى مساحة التاجر" onBack={dismiss}/>
+     <Stack width="100%" maxWidth={560} gap="sm">
+      <Stack padding="xs"><AccountPageHeading backLabel="العودة إلى مساحة التاجر" onBack={dismiss}/></Stack>
       {onPayout?<AccountMenuRow icon="credit-card" label="طلب سحب المستحقات" onPress={()=>{setMenu(null);onPayout()}}/>:null}
       {onWallet?<AccountMenuRow icon="briefcase" label="تغيير محفظة التاجر" onPress={()=>{setMenu(null);onWallet()}}/>:null}
       <AccountMenuRow icon="shield" label="الأمان والإشعارات" onPress={()=>{setMenu(null);onSecurity()}}/>
       <AccountAppearanceRow/>
-      <Button variant="ghost" onPress={()=>{setMenu(null);onPersonalAppearance()}}>تخصيص لون التاجر</Button>
-      <Button disabled={busy} onPress={()=>{setMenu(null);onLogout()}}>تسجيل الخروج</Button>
+      <AccountMenuRow icon="sliders" label="تخصيص لون التاجر" onPress={()=>{setMenu(null);onPersonalAppearance()}}/>
+      <View style={{height:1,backgroundColor:t.border,marginVertical:spacing.xs}}/>
+      <Button variant="danger" disabled={busy} onPress={()=>{setMenu(null);onLogout()}}>تسجيل الخروج</Button>
      </Stack>
     </ScrollView>
    </SafeAreaView></SafeAreaProvider>

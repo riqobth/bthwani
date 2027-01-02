@@ -1,7 +1,7 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import {Platform,Pressable,View} from 'react-native';
-import {spacing} from '@bthwani/design-system';
+import {radii,spacing} from '@bthwani/design-system';
 import {Body,Field,Stack} from '@bthwani/ui/components';
 import {useDesignTheme} from '@bthwani/ui/theme';
 import {NavigationDirectory} from '@bthwani/ui/navigation-directory';
@@ -71,12 +71,13 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,personId,pen
     backgroundColor:t.action,
     borderRadius:999,
     minWidth:mobile?18:22,
+    height:mobile?18:undefined,
     paddingHorizontal:mobile?4:6,
-    paddingVertical:1,
+    paddingVertical:mobile?0:1,
     alignItems:'center',
     justifyContent:'center',
-    marginStart:mobile?0:'auto',
-    ...(collapsed?{position:'absolute' as const,top:0,end:0}:{}),
+    marginStart:mobile||collapsed?0:'auto',
+    ...(mobile?{position:'absolute' as const,top:4,end:10}:collapsed?{position:'absolute' as const,top:0,end:0}:{}),
    }}>
    <Body size="caption" color="onAction" emphasis="strong">{pendingLabel(count)}</Body>
   </View>;
@@ -94,7 +95,7 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,personId,pen
    position:'relative',zIndex:collapsed&&(hovered===id||focused===id)?10:0,
    flexDirection:mobile?'column':'row',alignItems:'center',gap:mobile?spacing.xxs:spacing.md,
    flex:mobile?1:undefined,paddingHorizontal:mobile?spacing.xs:spacing.md,paddingVertical:mobile?spacing.sm:spacing.md,
-   minHeight:mobile?56:44,justifyContent:mobile||collapsed?'center':'flex-start',borderRadius:mobile?0:10,
+   minHeight:mobile?54:44,justifyContent:mobile||collapsed?'center':'flex-start',borderRadius:mobile?radii.control:10,
    backgroundColor:section===id?t.tint:pressed?t.control:undefined
   })}>
   <Feather name={icon} size={mobile?20:19} color={section===id?t.accent:t.muted}/>
@@ -156,7 +157,7 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,personId,pen
    {visibleSections.filter(([id])=>['overview','orders','catalog','reservations'].includes(id)).slice(0,3).map(item=>link(item,true))}
    <Pressable accessibilityRole="button" accessibilityLabel="المزيد" aria-pressed={secondaryActive} aria-expanded={more} accessibilityState={{expanded:more,selected:secondaryActive,disabled}}
     disabled={disabled} onPress={()=>setMore(!more)}
-    style={{flex:1,alignItems:'center',justifyContent:'center',paddingVertical:spacing.sm,minHeight:56,backgroundColor:secondaryActive?t.tint:undefined}}>
+    style={{flex:1,alignItems:'center',justifyContent:'center',gap:spacing.xxs,paddingVertical:spacing.sm,minHeight:54,borderRadius:radii.control,backgroundColor:secondaryActive?t.tint:undefined}}>
     <Feather name="more-horizontal" size={20} color={secondaryActive?t.accent:t.muted}/>
     <Body size="caption" align="center" color={secondaryActive?'accent':'muted'}>المزيد</Body>
    </Pressable>

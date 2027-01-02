@@ -92,11 +92,11 @@ export function AccountAppearanceRow(){
  const [rowWidth,setRowWidth]=useState(400);
  const {fontScale}=useWindowDimensions();
  return <View onLayout={event=>setRowWidth(event.nativeEvent.layout.width)}>
- <Stack gap="xs"><LayoutRow gap="xs" alignItems="center" justifyContent="space-between"
+ <Stack gap="xs"><LayoutRow gap="sm" alignItems="center" justifyContent="space-between"
   flexWrap={fontScale>1.3?'wrap':'nowrap'}
-  background="surface" borderColor="border" borderWidth={1} radius="card" padding="sm">
-  <LayoutRow gap="sm" alignItems="center">
-   {rowWidth>=340?<View style={{backgroundColor:theme.tint,borderRadius:radii.control,padding:spacing.sm}}>
+  background="surface" borderColor="border" borderWidth={1} radius="control" padding="md">
+  <LayoutRow gap="md" alignItems="center">
+   {rowWidth>=340?<View style={{width:36,height:36,alignItems:'center',justifyContent:'center',backgroundColor:theme.tint,borderRadius:radii.control}}>
     <Feather name="sun" size={18} color={theme.accent}/>
    </View>:null}
    <Body emphasis="strong">مظهر التطبيق</Body>
