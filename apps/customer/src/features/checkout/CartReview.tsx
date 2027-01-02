@@ -145,6 +145,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  const [showDiscountOptions,setShowDiscountOptions]=useState(false);
  const [showCoupon,setShowCoupon]=useState(false);
  const [showComparisons,setShowComparisons]=useState(false);
+ const [showExtras,setShowExtras]=useState(false);
  const [editingAddress,setEditingAddress]=useState(false);
  const [openNotes,setOpenNotes]=useState<Set<number>>(new Set());
  const businessContact=useStoreBusinessContact(api,store.id);
@@ -388,9 +389,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
     <ItemTitle>{store.name}</ItemTitle>
     <Body size="caption" color="muted">سلة المتجر · {cartItemsCountLabel(review.lines.length)}</Body>
    </Stack>
-   {draft.noteOwner?<Button variant="ghost" compact disabled={busy||locked} expanded={!!draft.gift} onPress={draft.toggleGift}>
-    {draft.gift?'إزالة خيار هدية المنتجات':'إضافة خيار هدية المنتجات'}
-   </Button>:null}
+   {!fixedItems&&!confirmClear?<Button compact variant="secondary" disabled={busy||locked} onPress={()=>setConfirmClear(true)}>إفراغ السلة</Button>:null}
   </Row>
   {review.lines.map(line=><Stack key={line.itemId} testID={`cart-line-${line.itemId}`} borderTopWidth={1} borderColor="border" padding="sm" gap="xs">
    <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
@@ -427,6 +426,22 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
   </Stack>)}
   {draft.noteOwner&&draft.gift?<Field label="رسالة شخصية اختيارية لمستلم الهدية" value={draft.gift.message} maxLength={600}
    disabled={busy||locked} error={giftInvalid?'اكتب رسالة صالحة لا تتجاوز 300 حرف.':undefined} onChangeText={draft.setGiftMessage}/>:null}
+  {draft.noteOwner?<Stack gap="xs" borderTopWidth={1} borderColor="border" padding="xs">
+   <Stack alignItems="flex-start">
+    <Button compact variant="ghost" expanded={showExtras||!!draft.gift||!!(platformDelivery&&draft.onWay)} disabled={busy||locked}
+     onPress={()=>setShowExtras(value=>!value)}>
+     {showExtras||!!draft.gift||!!(platformDelivery&&draft.onWay)?'إخفاء خيارات إضافية':'خيارات إضافية للطلب'}
+    </Button>
+   </Stack>
+   {showExtras||!!draft.gift||!!(platformDelivery&&draft.onWay)?<Row gap="xs" flexWrap="wrap">
+    <Button compact variant={draft.gift?'tonal':'secondary'} selected={!!draft.gift} disabled={busy||locked} onPress={draft.toggleGift}>
+     {draft.gift?'إزالة خيار الهدية':'إضافة كهدية'}
+    </Button>
+    {platformDelivery?<Button compact variant={draft.onWay?'tonal':'secondary'} selected={!!draft.onWay} disabled={busy||locked} onPress={draft.toggleOnWay}>
+     {draft.onWay?'إزالة طلب على طريقي':'طلب على طريقي'}
+    </Button>:null}
+   </Row>:null}
+  </Stack>:null}
   {review.mixed?<Body role="alert" color="danger">اختر عروضًا بعملة واحدة في الطلب.</Body>:null}
   {review.tooMany?<Body role="alert" color="danger">لا يمكن أن يتجاوز الطلب 50 صنفًا.</Body>:null}
   {review.overflow?<Body role="alert" color="danger">خفّض الكمية لتقليل الإجمالي.</Body>:null}
@@ -443,9 +458,9 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
    {review.valid?<Row alignItems="center" justifyContent="space-between" gap="xs" flexWrap="wrap">
     <ItemTitle>الخصومات</ItemTitle>
     <Row alignItems="center" gap="xs" flexWrap="wrap">
-     {!fixedItems&&api&&review.currency?<Button compact variant="ghost" expanded={showComparisons} onPress={()=>setShowComparisons(v=>!v)}>
+     {!fixedItems&&api&&review.currency?<Button compact variant={showComparisons?'tonal':'secondary'} expanded={showComparisons} onPress={()=>setShowComparisons(v=>!v)}>
       {showComparisons?'إخفاء المقارنات':'مقارنة الأسعار والميزانية'}</Button>:null}
-     {api&&review.total!==null&&review.total>0&&review.currency?<Button compact variant="ghost" expanded={showCoupon||!!appliedCoupon} onPress={()=>setShowCoupon(v=>!v)} disabled={!!appliedCoupon}>
+     {api&&review.total!==null&&review.total>0&&review.currency?<Button compact variant={showCoupon||!!appliedCoupon?'tonal':'secondary'} expanded={showCoupon||!!appliedCoupon} onPress={()=>setShowCoupon(v=>!v)} disabled={!!appliedCoupon}>
       {appliedCoupon?'الكوبون مطبّق':showCoupon?'إخفاء حقل الكوبون':'لديك رمز كوبون؟'}</Button>:null}
     </Row>
    </Row>:null}
@@ -534,7 +549,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
      {signedIn&&(!selectedAddress||editingAddress)?<Stack gap="xs" testID="checkout-saved-addresses">
       <Row gap="sm" alignItems="center" justifyContent="space-between">
        <Body emphasis="strong">العناوين المحفوظة</Body>
-       <Button compact variant="ghost" aria-label="تحديث العناوين المحفوظة" disabled={busy} onPress={onRefreshSavedAddresses}>تحديث</Button>
+       <Button compact variant="secondary" aria-label="تحديث العناوين المحفوظة" disabled={busy} onPress={onRefreshSavedAddresses}>تحديث</Button>
       </Row>
       {savedAddresses.length===0?<Body size="caption" color="muted">لا توجد عناوين محفوظة بعد.</Body>:
       <Row gap="xs" flexWrap="wrap">
@@ -557,7 +572,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
      {selectedAddress&&!editingAddress?<Stack gap="xs">
       <Row alignItems="center" justifyContent="space-between" gap="xs" flexWrap="wrap">
        <Body emphasis="strong">عنوان التوصيل</Body>
-       <Button compact variant="ghost" onPress={()=>setEditingAddress(true)}>تعديل العنوان</Button>
+       <Button compact variant="secondary" onPress={()=>setEditingAddress(true)}>تعديل العنوان</Button>
       </Row>
       <Body>{selectedAddress.cityName} · {selectedAddress.serviceAreaName}</Body>
       <Body color="muted">{selectedAddress.recipientName} · {selectedAddress.address}</Body>
@@ -577,7 +592,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
      </Row>
      <Field label="اسم المستلم" aria-label="اسم المستلم" placeholder="مثال: محمد أحمد" maxLength={100} value={recipientName} disabled={busy} onChangeText={value=>{setRecipientName(value);setSavedSelection(undefined)}}/>
      <Field label="عنوان التوصيل" aria-label="عنوان التوصيل" placeholder="الشارع، الحي، المبنى أو أقرب معلم" maxLength={240} value={address} disabled={busy||effectiveAreaId===undefined} onChangeText={value=>{setSelectedPin(undefined);setSavedSelection(undefined);if(effectiveAreaId!==undefined)setStreet({areaId:effectiveAreaId,value})}}/>
-     {selectedAddress&&editingAddress?<Button compact variant="ghost" onPress={()=>setEditingAddress(false)}>العودة للعنوان المحفوظ</Button>:null}
+     {selectedAddress&&editingAddress?<Button compact variant="secondary" onPress={()=>setEditingAddress(false)}>العودة للعنوان المحفوظ</Button>:null}
      {effectiveAreaId!==undefined?<AddressLocation key={effectiveAreaId} disabled={busy}
       expectedCity={store.serviceAreas.find(area=>area.serviceAreaId===effectiveAreaId)?.cityName}
       onApply={value=>{setSelectedPin(undefined);setSavedSelection(undefined);setStreet({areaId:effectiveAreaId,value})}}/>:null}
@@ -599,14 +614,11 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
      </>}
     </Stack>:null}
    </Stack>:null}
-   {platformDelivery&&draft.noteOwner?<Stack gap="xs" alignItems="flex-start">
-   <Button variant="ghost" compact expanded={!!draft.onWay} disabled={busy||locked} onPress={draft.toggleOnWay}>
-    {draft.onWay?'إزالة طلب على طريقي':'على طريقي · طلب إضافي اختياري'}
-   </Button>
-   {draft.onWay?<><Field label="ما الذي ترغب بإبلاغ الكابتن به؟" value={draft.onWay.text} maxLength={600}
-    disabled={busy||locked} error={onWayInvalid?'اكتب طلبًا صالحًا لا يتجاوز 300 حرف.':undefined} onChangeText={draft.setOnWay}/>
-    <Body size="caption" color="muted">يصل الطلب للكابتن المكلّف. لا يشمل شراءً أو رسومًا إضافية، وقد يتعذّر تلبيته.</Body></>:null}
-  </Stack>:null}
+   {platformDelivery&&draft.noteOwner&&draft.onWay?<Stack gap="xs">
+    <Field label="ما الذي ترغب بإبلاغ الكابتن به؟ (طلب على طريقي)" value={draft.onWay.text} maxLength={600}
+     disabled={busy||locked} error={onWayInvalid?'اكتب طلبًا صالحًا لا يتجاوز 300 حرف.':undefined} onChangeText={draft.setOnWay}/>
+    <Body size="caption" color="muted">يصل الطلب للكابتن المكلّف. لا يشمل شراءً أو رسومًا إضافية، وقد يتعذّر تلبيته.</Body>
+   </Stack>:null}
    {effectiveMethod==='pickup'&&!branches.length&&!pickupSelection?<Body size="caption" color="muted">
     مكان الاستلام · {store.name} · {store.city} — {store.address}
    </Body>:null}
@@ -719,7 +731,6 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
    {compactInvoice?<Row alignItems="center" justifyContent="space-between" gap="sm">
     <Button compact variant="ghost" expanded={showInvoiceDetails}
      onPress={()=>setShowInvoiceDetails(value=>!value)}>{showInvoiceDetails?'إخفاء الفاتورة':'تفاصيل الفاتورة'}</Button>
-    {!fixedItems&&!confirmClear?<Button compact variant="ghost" disabled={busy||locked} onPress={()=>setConfirmClear(true)}>إفراغ السلة</Button>:null}
    </Row>:<ItemTitle>ملخص الفاتورة</ItemTitle>}
    {(!compactInvoice||showInvoiceDetails)&&<>
    {review.valid&&review.total!==null?<ReviewedTotal label={amountLabel} total={payableTotal??review.total} currency={review.currency}/>:<Body role="alert" color="warning">راجع كميات السلة والعروض قبل التأكيد.</Body>}
@@ -747,7 +758,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
   {fixedItems?null:confirmClear?<Stack padding="md" radius="control" background="dangerSurface" gap="sm">
    <Body color="danger">سيؤدي إفراغ السلة إلى إزالة جميع الأصناف المختارة لهذا المتجر.</Body>
    <Button variant="danger" disabled={busy||locked} onPress={()=>{setConfirmClear(false);onClear()}}>تأكيد إفراغ السلة</Button>
-   <Button disabled={busy} onPress={()=>setConfirmClear(false)}>رجوع</Button>
-  </Stack>:!compactInvoice?<Button compact variant="ghost" disabled={busy||locked} onPress={()=>setConfirmClear(true)}>إفراغ سلة هذا المتجر</Button>:null}
+   <Button variant="secondary" disabled={busy} onPress={()=>setConfirmClear(false)}>رجوع</Button>
+  </Stack>:null}
  </Stack>;
 }
