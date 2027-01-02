@@ -25,7 +25,7 @@ import {
   Tag,
   Typography,
 } from "antd";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const ENTRY_LABELS: Record<AccountingEntryKind, string> = {
   sale_invoice: "فاتورة مبيعات",
@@ -72,6 +72,7 @@ export function CompanyAccountingPanel({
   const [allocOpen, setAllocOpen] = useState(false);
   const [receiptTarget, setReceiptTarget] = useState<AccountingEntry | null>(null);
   const [saving, setSaving] = useState(false);
+  const readVersion = useRef(0);
 
   const [entryForm] = Form.useForm();
   const [partyForm] = Form.useForm();
@@ -101,26 +102,32 @@ export function CompanyAccountingPanel({
   );
 
   const load = useCallback(async () => {
+    const version = ++readVersion.current;
     setLoading(true);
     setError(null);
+    setSummary(null);
+    setEntries([]);
+    setAllocations([]);
     try {
       const [sum, page, alloc] = await Promise.all([
         client.getCompanyAccountingSummary(session, { currency, period }),
         client.listCompanyAccountingEntries(session, { currency, period }),
         client.listCompanyAccountingAllocations(session, { currency }),
       ]);
+      if (version !== readVersion.current) return;
       setSummary(sum);
       setEntries(page.items);
       setAllocations(alloc.items);
     } catch (err) {
-      handleFailure(err, "تعذر تحميل بيانات المالية الداخلية للشركة.");
+      if (version === readVersion.current) handleFailure(err, "تعذر تحميل بيانات المالية الداخلية للشركة.");
     } finally {
-      setLoading(false);
+      if (version === readVersion.current) setLoading(false);
     }
   }, [client, currency, handleFailure, period, session]);
 
   useEffect(() => {
     void load();
+    return () => { ++readVersion.current; };
   }, [load]);
 
   const submitEntry = async () => {
