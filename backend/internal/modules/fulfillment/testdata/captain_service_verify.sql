@@ -31,6 +31,12 @@ BEGIN
  OR fulfillment.captain_service_allows(918003,'unknown') THEN
   RAISE EXCEPTION 'Service isolation failed';
  END IF;
+ BEGIN
+  UPDATE fulfillment.captains SET requested_service='delivery',service_requested_at=clock_timestamp()
+  WHERE person_id=918002;
+  RAISE EXCEPTION 'Accepted a request for the current service';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
  IF fulfillment.request_captain_service('00000000-0000-4000-8000-000000918002','passenger') IS DISTINCT FROM '{"service":"passenger"}'::jsonb OR
     fulfillment.request_captain_service('00000000-0000-4000-8000-000000918002','passenger') IS DISTINCT FROM '{"service":"passenger"}'::jsonb THEN
   RAISE EXCEPTION 'Request replay failed';
