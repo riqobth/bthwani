@@ -274,11 +274,12 @@ For an admitted assistant memory or external channel, verify explicit opt-in and
 
 ## Live execution trigger
 
-`BTHWANI LIVE` requests continued authorized product development in this
-repository. It is a conversation instruction and requires no shell command.
-Additional user scope or stop instructions take precedence. The trigger grants
-no new permissions for pushes, pull requests, merges, external disclosure,
-spending or production. Local test data remains disposable. Scoped delegation follows
+Apply this procedure when the user asks to resume or continue authorized
+product development, in natural language or with the optional `BTHWANI LIVE`
+shortcut. No shell command or named trigger is required. Additional user scope or
+stop instructions take precedence. Continuation grants no new permissions for
+pushes, pull requests, merges, external disclosure, spending or production.
+Local test data remains disposable. Scoped delegation follows
 [Delegation and coordination](#delegation-and-coordination) and host restrictions.
 
 On invocation, read the applicable instructions and decision owners, inspect
@@ -318,7 +319,7 @@ for all approval and integration gates.
 
 ### Continuous outcome delivery
 
-Use this loop for material work under `BTHWANI LIVE`.
+Use this loop for material authorized development, including natural-language continuation requests and `BTHWANI LIVE`.
 
 1. Recover actual Git, issue and acceptance state. Select the highest-value
    ready capability or journey using dependencies, risk and evidence. In the

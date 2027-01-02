@@ -44,10 +44,20 @@ For Customer, Merchant and Captain, prefer qualified [official Expo packages](do
 
 ## Work and delivery
 
-When the user enters `BTHWANI LIVE`, resume continuous authorized development
-using the [live execution procedure](docs/DEVELOPMENT.md#live-execution-trigger).
-Treat the phrase as a request to resume in this repository. Honor any additional
-scope or stop instructions from the user. It grants no extra permissions.
+Select the applicable workflow from the user's intent and repository context.
+No named trigger is required. For implementation or repair requests, change the
+owning sources, integrate affected consumers, verify acceptance and deliver
+under the existing Git policy. For continuation requests, recover the authorized
+scope from Git, the owning issue and valid evidence, then follow the
+[live execution procedure](docs/DEVELOPMENT.md#live-execution-trigger).
+For reverse-analysis requests, follow the
+[reverse-analysis governance](docs/REVERSE-ENGINEERING-GOVERNANCE.ar.md),
+reuse existing audits and, when implementation is requested or implied,
+implement supported useful findings across affected consumers. `BTHWANI LIVE` and `BTHWANI REVERSE` remain optional shortcuts.
+
+Respect explicit scope and stop instructions. Explanation, review and planning
+requests stay within their requested scope and do not authorize code changes or
+delivery. Context routing grants no additional permissions or approval bypasses.
 Keep every responsibility at its canonical path and source of truth. Fix proven
 structural defects at the owner, remove verified superseded paths, and reject
 patches or parallel authorities that preserve the defect. Follow
