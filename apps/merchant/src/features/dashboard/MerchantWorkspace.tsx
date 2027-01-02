@@ -539,9 +539,11 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
       <Stack flex={1} gap="sm">
        {header}
        <ScrollView style={{flex: 1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{gap: 12, paddingBottom: wide ? 24 : 16}}>
-        <Row gap="sm" flexWrap="wrap">
-         <StoreInvitationInbox key={'invitation:'+account.personId} client={client} session={session} disabled={busy} onChanged={()=>void refresh()}/>
-        </Row>
+        {(!selected || access.get(selected.id) !== 'owner' || section === 'staff') ? (
+         <Row gap="sm" flexWrap="wrap">
+          <StoreInvitationInbox key={'invitation:'+account.personId} client={client} session={session} disabled={busy} onChanged={()=>void refresh()}/>
+         </Row>
+        ) : null}
         {account.merchantState === 'active' && (!selected?[...access.values()].includes('owner'):access.get(selected.id)==='owner') && walletScope?.client === client && walletScope.session === session ? <Stack gap="md">
          <Button variant="ghost" onPress={() => setWalletScope(undefined)}>{walletScope.view === 'wallet' ? 'إغلاق تغيير المحفظة' : 'إغلاق السحب'}</Button>
          {walletScope.view === 'wallet' ? <WalletChangePanel key={walletScope.scope} scope={walletScope.scope} walletOwner="merchant" client={client} session={session} /> : <MerchantPayoutPanel key={walletScope.scope} scope={walletScope.scope} client={client} session={session} />}

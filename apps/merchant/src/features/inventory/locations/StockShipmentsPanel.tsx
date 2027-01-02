@@ -188,9 +188,9 @@ export function StockShipmentsPanel({storeId,itemId,stockId,unit,actions,locatio
    return <Stack key={row.id} gap="xs" testID={`stock-shipment-${row.id}`}>
     <Body>{row.reference} · متبقٍ في الطريق {remaining} {row.unit}</Body>
     <Body>وصل {row.received} · أُعيد {row.returned} · فرق {row.lost}</Body>
-    <Button variant="ghost" disabled={busy||running} onPress={()=>history(row.id)}>سجل الشحنة</Button>
-    <Button variant="ghost" disabled={busy||running} onPress={()=>void loadDiscrepancies(row.id)}>فروقات الشحنة</Button>
-    <Button variant="ghost" disabled={blocked} onPress={()=>void openDiscrepancyReport(row.id)}>تسجيل فرق نقل</Button>
+    <Button compact variant="secondary" disabled={busy||running} onPress={()=>history(row.id)}>سجل الشحنة</Button>
+    <Button compact variant="secondary" disabled={busy||running} onPress={()=>void loadDiscrepancies(row.id)}>فروقات الشحنة</Button>
+    <Button compact variant="secondary" disabled={blocked} onPress={()=>void openDiscrepancyReport(row.id)}>تسجيل فرق نقل</Button>
     {discrepancyPage?.shipmentId===row.id?<Stack gap="xs" testID={`shipment-discrepancies-${row.id}`}>
      {discrepancyPage.items.length===0?<Body role="status">لا توجد فروقات مسجلة لهذه الشحنة.</Body>:null}
      {discrepancyPage.items.map(d=><Stack key={d.id} gap="xs">
@@ -199,29 +199,29 @@ export function StockShipmentsPanel({storeId,itemId,stockId,unit,actions,locatio
       <Body>المبلّغ: {d.reportedBy} · {formatDate(d.reportedAt)}</Body>
       {d.reviewedBy&&d.reviewedAt?<Body>المراجع: {d.reviewedBy} · {formatDate(d.reviewedAt)}{d.reviewNote?` · ${d.reviewNote}`:''}</Body>:null}
       {d.status==='pending_review'&&!blocked?<Stack gap="xs">
-       <Button variant="ghost" onPress={()=>{setReviewTarget({shipmentId:row.id,discrepancyId:d.id,decision:'approve'});setReviewNote('')}}>اعتماد الفرق</Button>
-       <Button variant="ghost" onPress={()=>{setReviewTarget({shipmentId:row.id,discrepancyId:d.id,decision:'reject'});setReviewNote('')}}>رفض الفرق</Button>
+       <Button compact variant="tonal" onPress={()=>{setReviewTarget({shipmentId:row.id,discrepancyId:d.id,decision:'approve'});setReviewNote('')}}>اعتماد الفرق</Button>
+       <Button compact variant="secondary" onPress={()=>{setReviewTarget({shipmentId:row.id,discrepancyId:d.id,decision:'reject'});setReviewNote('')}}>رفض الفرق</Button>
       </Stack>:null}
       {reviewTarget?.discrepancyId===d.id?<Stack gap="xs">
        <Body>{reviewTarget.decision==='approve'?'تأكيد اعتماد الفرق':'تأكيد رفض الفرق'}</Body>
        <Field aria-label="ملاحظة مراجعة الفرق" value={reviewNote} onChangeText={setReviewNote}/>
        <Button disabled={blocked||!reviewNote.trim()} onPress={()=>void submitDiscrepancyReview()}>تأكيد القرار</Button>
-       <Button variant="ghost" onPress={()=>{setReviewTarget(null);setReviewNote('')}}>إلغاء</Button>
+       <Button compact variant="secondary" onPress={()=>{setReviewTarget(null);setReviewNote('')}}>إلغاء</Button>
       </Stack>:null}
      </Stack>)}
-     {discrepancyPage.more?<Button variant="ghost" onPress={()=>void loadDiscrepancies(row.id,discrepancyPage.items.at(-1)?.id)}>فروقات أقدم</Button>:null}
+     {discrepancyPage.more?<Button compact variant="secondary" onPress={()=>void loadDiscrepancies(row.id,discrepancyPage.items.at(-1)?.id)}>فروقات أقدم</Button>:null}
     </Stack>:null}
     {reportShipment===row.id&&!blocked?<Stack gap="xs" testID={`shipment-discrepancy-form-${row.id}`}>
      <Body emphasis="strong">تسجيل فرق نقل · {row.reference}</Body>
      <Stack gap="xs">
-      {(['short','damaged','over'] as const).map(k=><Button key={k} variant={reportKind===k?'primary':'ghost'}
+      {(['short','damaged','over'] as const).map(k=><Button key={k} compact variant={reportKind===k?'primary':'secondary'}
        onPress={()=>{setReportKind(k);setReportReview(false)}}>{discrepancyKindLabels[k]}</Button>)}
      </Stack>
      {reportKind!=='over'&&lotPage?.shipmentId===row.id?<>
       <Body>اختر الدفعة المتأثرة (عند تعدد الدفعات).</Body>
-      {lotPage.lots.map(l=><Button key={l.lotId} variant={allocation===l.lotId?'primary':'ghost'}
+      {lotPage.lots.map(l=><Button key={l.lotId} compact variant={allocation===l.lotId?'primary':'secondary'}
        onPress={()=>{setAllocation(l.lotId);setReportReview(false)}}>{l.code} · {l.quantity} {l.unit}</Button>)}
-      {lotPage.untracked>0?<Button variant={allocation==='untracked'?'primary':'ghost'}
+      {lotPage.untracked>0?<Button compact variant={allocation==='untracked'?'primary':'secondary'}
        onPress={()=>{setAllocation('untracked');setReportReview(false)}}>غير متتبع · {lotPage.untracked} {unit}</Button>:null}
      </>:null}
      <Field aria-label="كمية الفرق" keyboardType="numeric" value={reportQty} onChangeText={v=>{setReportQty(v);setReportReview(false)}}/>
@@ -229,22 +229,22 @@ export function StockShipmentsPanel({storeId,itemId,stockId,unit,actions,locatio
      {reportReview?<Stack gap="xs">
       <Body>{discrepancyKindLabels[reportKind]} · {reportQty} {row.unit} · {reportReason.trim()}؟</Body>
       <Button disabled={blocked} onPress={()=>void submitDiscrepancyReport()}>تأكيد تسجيل الفرق</Button>
-      <Button variant="ghost" onPress={()=>setReportReview(false)}>رجوع</Button>
+      <Button compact variant="secondary" onPress={()=>setReportReview(false)}>رجوع</Button>
      </Stack>:<Button disabled={blocked||parseIntegerInput(reportQty,1,2147483647)===null||!reportReason.trim()} onPress={()=>setReportReview(true)}>مراجعة بلاغ الفرق</Button>}
-     <Button variant="ghost" onPress={()=>{setReportShipment(null);setReportReview(false)}}>إغلاق</Button>
+     <Button compact variant="secondary" onPress={()=>{setReportShipment(null);setReportReview(false)}}>إغلاق</Button>
     </Stack>:null}
-    {remaining>0?<Button variant="ghost" disabled={busy||running} onPress={()=>void expiry(row.id)}>مراجعة صلاحية الشحنة</Button>:null}
+    {remaining>0?<Button compact variant="ghost" disabled={busy||running} onPress={()=>void expiry(row.id)}>مراجعة صلاحية الشحنة</Button>:null}
     {expiryPage?.shipmentId===row.id?<>
      {expiryPage.lots.length===0?<Body role="status">لا توجد دفعات مسجلة منتهية في الطريق.</Body>:null}
      {expiryPage.lots.map(l=><Body key={l.lotId} role="status">{l.code} · {l.expiresOn} · {l.quantity} {l.unit}</Body>)}
-     {expiryPage.next?<Button variant="ghost" onPress={()=>void expiry(row.id,expiryPage.next??undefined)}>دفعات إضافية</Button>:null}
+     {expiryPage.next?<Button compact variant="secondary" onPress={()=>void expiry(row.id,expiryPage.next??undefined)}>دفعات إضافية</Button>:null}
     </>:null}
     {eventPage?.shipmentId===row.id?<>
      {eventPage.events.map(e=><Body key={e.requestId}>{labels[e.action]} · {e.quantity} · {e.reference} {e.lotId?`· ${e.lotId}`:e.untracked?'· غير متتبع':''} · {formatDate(e.recordedAt)}</Body>)}
-     {eventPage.more?<Button variant="ghost" onPress={()=>history(row.id,eventPage.events.at(-1)?.requestId)}>حركات أقدم</Button>:null}
+     {eventPage.more?<Button compact variant="secondary" onPress={()=>history(row.id,eventPage.events.at(-1)?.requestId)}>حركات أقدم</Button>:null}
     </>:null}
     {remaining>0?(['receive','return','loss'] as const).map(a=>
-     <Button key={a} variant="ghost" disabled={blocked} onPress={()=>choose(a,row.id)}>{labels[a]}</Button>):null}
+     <Button key={a} compact variant="secondary" disabled={blocked} onPress={()=>choose(a,row.id)}>{labels[a]}</Button>):null}
    </Stack>
   })}
   {rows?.length&&rows.length%100===0?<Button variant="secondary" disabled={busy||running} onPress={()=>load(rows.at(-1)?.id)}>شحنات أقدم</Button>:null}
@@ -252,25 +252,25 @@ export function StockShipmentsPanel({storeId,itemId,stockId,unit,actions,locatio
    <Button variant="secondary" onPress={()=>choose('dispatch',null)}>إرسال شحنة جديدة</Button>
    {action==='dispatch'?<>
     <Body>اختر الفرع المستلم.</Body>
-    {places.branches.filter(b=>b.enabled).map(b=><Button key={b.id} variant={branch===b.id?'primary':'ghost'}
+    {places.branches.filter(b=>b.enabled).map(b=><Button key={b.id} compact variant={branch===b.id?'primary':'secondary'}
      onPress={()=>{setBranch(b.id);setReview(false)}}>{b.name}</Button>)}
    </>:<>
     <Body>{labels[action]} · {selected?.reference}</Body>
     {lotPage?.shipmentId===shipment?<>
      <Body>اختر الدفعة الفعلية للحركة.</Body>
-     {lotPage.lots.map(l=><Button key={l.lotId} variant={allocation===l.lotId?'primary':'ghost'}
+     {lotPage.lots.map(l=><Button key={l.lotId} compact variant={allocation===l.lotId?'primary':'secondary'}
       onPress={()=>{setAllocation(l.lotId);setReview(false)}}>{l.code} · {l.expiresOn??'دون صلاحية'} · {l.quantity} {l.unit}</Button>)}
-     {lotPage.untracked>0?<Button variant={allocation==='untracked'?'primary':'ghost'}
+     {lotPage.untracked>0?<Button compact variant={allocation==='untracked'?'primary':'secondary'}
       onPress={()=>{setAllocation('untracked');setReview(false)}}>غير متتبع · {lotPage.untracked} {unit}</Button>:null}
-     {lotPage.next?<Button variant="ghost" onPress={()=>void lots(lotPage.shipmentId,lotPage.next??undefined)}>دفعات إضافية</Button>:null}
-    </>:<Button variant="ghost" onPress={()=>shipment&&void lots(shipment)}>إعادة تحميل الدفعات</Button>}
+     {lotPage.next?<Button compact variant="secondary" onPress={()=>void lots(lotPage.shipmentId,lotPage.next??undefined)}>دفعات إضافية</Button>:null}
+    </>:<Button compact variant="secondary" onPress={()=>shipment&&void lots(shipment)}>إعادة تحميل الدفعات</Button>}
    </>}
    <Field aria-label="كمية حركة الشحنة" keyboardType="numeric" value={quantity} onChangeText={v=>{setQuantity(v);setReview(false)}}/>
    <Field aria-label="مرجع حركة الشحنة أو سبب الفرق" value={reference} onChangeText={v=>{setReference(v);setReview(false)}}/>
    {review?<Stack gap="sm">
     <Body>{labels[action]} · {units} {unit} · {chosenLot?.code??(allocation==='untracked'?'غير متتبع':'')} · {reference}؟</Body>
     <Button disabled={!valid} onPress={submit}>تأكيد حركة الشحنة</Button>
-    <Button variant="ghost" onPress={()=>setReview(false)}>رجوع</Button>
+    <Button compact variant="secondary" onPress={()=>setReview(false)}>رجوع</Button>
    </Stack>:<Button disabled={!valid} onPress={()=>setReview(true)}>مراجعة حركة الشحنة</Button>}
   </>:null}
  </Card>;

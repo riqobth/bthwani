@@ -114,7 +114,7 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
   <Body color="muted">تحدد الحملة وقت ظهور الكوبون في المتجر. إيقافها لا يغيّر صلاحية الكوبون عند الدفع.</Body>
   {error?<Banner tone="warning" role="alert">{error}</Banner>:null}
   {couponsError?<Banner tone="warning" role="status">تعذّرت قراءة شروط الكوبونات حاليًا. يمكنك مراجعة الحملات الحالية، لكن إنشاء حملة جديدة متوقف حتى تنجح القراءة.</Banner>:null}
-  {rows===null?<Button variant="ghost" onPress={()=>void load()}>تحميل الحملات</Button>:<>
+  {rows===null?<Button variant="secondary" onPress={()=>void load()}>تحميل الحملات</Button>:<>
    <Button disabled={busy||disabled||couponsError||!available.length} onPress={()=>{
     setStart(couponDateAfter(0)??'');setEnd(couponDateAfter(7)??'');setForm(true);setReview(false);setPreviewOpen(false);
    }}>إنشاء حملة</Button>
@@ -122,13 +122,13 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
    {!couponsError&&!form&&available.length?<Body color="muted">فرصة للنمو · لديك {available.length} من الكوبونات المتاحة بلا حملة. راجع حدودها قبل عرضها.</Body>:null}
    {form?<Stack gap="md">
     <SectionTitle>اختيار الكوبون</SectionTitle>
-    {available.map(c=><Button key={c.id} selected={selected===c.id} variant={selected===c.id?'tonal':'ghost'} disabled={busy}
+    {available.map(c=><Button key={c.id} compact selected={selected===c.id} variant={selected===c.id?'tonal':'secondary'} disabled={busy}
      onPress={()=>{setSelected(c.id);if(!title||title===selectedCoupon?.title)setTitle(c.title);setReview(false)}}>{c.title} · {c.code}</Button>)}
     <Field label="عنوان الحملة" value={title} maxLength={80} onChangeText={v=>{setTitle(v);setReview(false)}} disabled={busy}/>
     <Field label="بداية العرض بتوقيت عدن" hint="سنة-شهر-يوم" value={start} onChangeText={v=>{setStart(v);setReview(false)}} disabled={busy}/>
     <Field label="نهاية العرض بتوقيت عدن" hint="يبدأ الإيقاف عند منتصف الليل في هذا اليوم" value={end} onChangeText={v=>{setEnd(v);setReview(false)}} disabled={busy}/>
     <Field label={`سقف الميزانية الكلي بالوحدة الصغرى (${budgetCurrency}) — اختياري`} hint="تتوقف الحملة تلقائيًا عند استنفاد الميزانية" keyboardType="numeric" value={budgetCap} onChangeText={v=>{setBudgetCap(v);setReview(false)}} disabled={busy}/>
-    <Button variant={optIn?'tonal':'ghost'} selected={optIn} disabled={busy} onPress={()=>{setOptIn(!optIn);setReview(false)}}>
+    <Button compact variant={optIn?'tonal':'secondary'} selected={optIn} disabled={busy} onPress={()=>{setOptIn(!optIn);setReview(false)}}>
      {optIn?'مسموح عرضه في المنصة':'السماح بعرض الحملة في المنصة'}
     </Button>
     {selectedCoupon&&startAt&&endsAt&&!usable?<Banner tone="warning">اختر فترة قادمة أو جارية تتداخل مع صلاحية الكوبون.</Banner>:null}
@@ -147,7 +147,7 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
     </Stack>:null}
     {review?<Button disabled={!valid||busy||disabled} onPress={submit}>تأكيد إنشاء الحملة</Button>:
      <Button disabled={!valid||busy} onPress={()=>setReview(true)}>مراجعة الحملة</Button>}
-    <Button variant="ghost" disabled={busy} onPress={()=>{setForm(false);setReview(false)}}>إلغاء</Button>
+    <Button compact variant="secondary" disabled={busy} onPress={()=>{setForm(false);setReview(false)}}>إلغاء</Button>
    </Stack>:null}
    {rows.length===0?<EmptyState icon={<Feather name="speaker" size={24} color={theme.accent}/>} title="لا توجد حملات بعد"/>:
     rows.map(c=>{const coupon=coupons.find(k=>k.id===c.couponId);return <Stack key={c.id} testID={`merchant-campaign-${c.id}`} gap="sm" padding="md" radius="control" borderWidth={1} borderColor="border">
@@ -168,10 +168,10 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
      <Body color="muted">{!c.enabled?(c.budgetExhaustedAt?'متوقفة لاستنفاد الميزانية':'متوقفة'):Date.parse(c.endsAt)<=Date.now()?'انتهت':Date.parse(c.startsAt)>Date.now()?'مجدولة':'ضمن فترة العرض'} · {c.featured?'مميزة في المنصة':c.platformOptIn?'مسموح للمنصة':'للمتجر فقط'}</Body>
      {c.enabled&&Date.parse(c.startsAt)<=Date.now()&&Date.now()<Date.parse(c.endsAt)?
       <CampaignShare key={c.id+':'+c.revision} client={client} storeId={storeId} campaignId={c.id}/>:null}
-     {coupon?.fundingSource!=='platform'?<><Button compact variant="ghost" disabled={busy||disabled||(!c.enabled&&c.budgetCapMinor!=null&&c.spentMinor>=c.budgetCapMinor)} onPress={()=>setChange({id:c.id,revision:c.revision,enabled:!c.enabled,platformOptIn:c.platformOptIn,kind:'visibility'})}>
+     {coupon?.fundingSource!=='platform'?<><Button compact variant="secondary" disabled={busy||disabled||(!c.enabled&&c.budgetCapMinor!=null&&c.spentMinor>=c.budgetCapMinor)} onPress={()=>setChange({id:c.id,revision:c.revision,enabled:!c.enabled,platformOptIn:c.platformOptIn,kind:'visibility'})}>
       {c.enabled?'إيقاف ظهور الحملة':'استئناف ظهور الحملة'}
      </Button>
-     <Button compact variant="ghost" disabled={busy||disabled} onPress={()=>setChange({id:c.id,revision:c.revision,enabled:c.enabled,platformOptIn:!c.platformOptIn,kind:'platform'})}>
+     <Button compact variant="secondary" disabled={busy||disabled} onPress={()=>setChange({id:c.id,revision:c.revision,enabled:c.enabled,platformOptIn:!c.platformOptIn,kind:'platform'})}>
       {c.platformOptIn?'سحب إذن المنصة':'السماح للمنصة بالعرض'}
      </Button>
      {change?.id===c.id?<Stack gap="sm">
@@ -179,11 +179,11 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
       <Button disabled={busy||disabled} onPress={()=>void mutate(()=>client.setStoreCampaign(session,storeId,change.id,{revision:change.revision,enabled:change.enabled,platformOptIn:change.platformOptIn}))}>
        {change.kind==='visibility'?'تأكيد تغيير الظهور':'تأكيد تغيير إذن المنصة'}
       </Button>
-      <Button variant="ghost" disabled={busy} onPress={()=>setChange(null)}>إلغاء التغيير</Button>
+      <Button compact variant="secondary" disabled={busy} onPress={()=>setChange(null)}>إلغاء التغيير</Button>
      </Stack>:null}</>:null}
     </Stack>})}
   </>}
-  <Button compact variant="ghost" disabled={busy} onPress={()=>void load()}>تحديث الحملات</Button>
+  <Button compact variant="secondary" disabled={busy} onPress={()=>void load()}>تحديث الحملات</Button>
  </Card>;
 }
 
@@ -201,7 +201,7 @@ function CampaignShare({client,storeId,campaignId}:{client:Client;storeId:number
   {state==='ready'?<>
    <Body color="muted">شارك رابط الحملة مع العميل. يمكنه اختيار ربط طلبه بها عند الدفع.</Body>
    <StoreShare merchant storeId={storeId} campaignId={campaignId}/>
-   <Button compact variant="ghost" onPress={()=>setState('closed')}>إخفاء الرابط</Button>
+   <Button compact variant="secondary" onPress={()=>setState('closed')}>إخفاء الرابط</Button>
   </>:<>
    {state==='unavailable'||state==='failed'?<Body role="status" color="muted">{state==='unavailable'?'الحملة غير متاحة للمشاركة حاليًا.':'تعذر التحقق من الحملة.'}</Body>:null}
    <Button compact variant="secondary" disabled={state==='loading'} onPress={()=>setState('loading')}>
@@ -259,7 +259,7 @@ function Results({client,session,storeId,active,onOpenStock,onOpenOrders}:Props)
   <SectionTitle>نتائج الكوبونات المرتبطة بالحملات</SectionTitle>
   <Body color="muted">طلبات مكتملة حسب تاريخ إنشائها. يختار العميل ربط الطلب بالحملة عند الدفع. قد يستخدم الكوبون مباشرة، وربط الرابط لا يثبت سبب الشراء.</Body>
   <Stack flexDirection="row" gap="sm">
-   {([7,30] as const).map(n=><Button key={n} compact selected={days===n} variant={days===n?'tonal':'ghost'} onPress={()=>setDays(n)}>آخر {n} يومًا</Button>)}
+   {([7,30] as const).map(n=><Button key={n} compact selected={days===n} variant={days===n?'tonal':'secondary'} onPress={()=>setDays(n)}>آخر {n} يومًا</Button>)}
   </Stack>
   {active?<GrowthTip key={[storeId,days,revision].join('-')} client={client} session={session} storeId={storeId} days={days} onOpenStock={onOpenStock} onOpenOrders={onOpenOrders}/>:null}
   {namesError&&!error?<Banner tone="warning" role="status">تعذّرت قراءة أسماء الحملات. تظهر الأرقام المتاحة مع تسمية عامة.</Banner>:null}
@@ -277,7 +277,7 @@ function Results({client,session,storeId,active,onOpenStock,onOpenOrders}:Props)
     <Body>استردادات مسجلة · {r.refundedOrders} طلب · {formatMoney(r.refundMinor,r.currency)}</Body>
     {r.refundedOrders>0?<Body color="muted">راجع أسباب الاسترداد قبل تكرار العرض.</Body>:r.completedOrders>r.settledOrders?<Body color="muted">بعض الطلبات بلا تسوية مطابقة. راجعها قبل تقييم العرض.</Body>:null}
    </Stack>)}
-  <Button variant="ghost" compact onPress={()=>setRevision(n=>n+1)}>تحديث النتائج</Button>
+  <Button variant="secondary" compact onPress={()=>setRevision(n=>n+1)}>تحديث النتائج</Button>
  </Card>;
 }
 
