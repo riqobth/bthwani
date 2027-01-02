@@ -16,7 +16,13 @@ export type MerchantReservation = components['schemas']['MerchantReservation'];
 export type MerchantReservationWorkspace = components['schemas']['MerchantReservationsWorkspace'];
 export type CreateReservationInput = components['schemas']['CreateReservationInput'];
 export type CancelReservationInput = components['schemas']['CancelReservationInput'];
-export type CreateReservationOfferInput = components['schemas']['CreateReservationOfferInput'];
+export type CreateReservationOfferInput = components['schemas']['CreateReservationOfferInput'] & {
+  amenities?: string[];
+  bookingDepositMinor?: number | null;
+  securityDepositMinor?: number | null;
+  securityDepositNote?: string;
+  weekendSurchargeMinor?: number | null;
+};
 export type UpdateReservationOfferInput = components['schemas']['UpdateReservationOfferInput'];
 export type CreateReservationBlockInput = components['schemas']['CreateReservationBlockInput'];
 export type RemoveReservationBlockInput = components['schemas']['RemoveReservationBlockInput'];

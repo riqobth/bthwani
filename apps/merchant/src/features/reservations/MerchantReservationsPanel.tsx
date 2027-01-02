@@ -55,7 +55,13 @@ type OfferForm = {
   mode: "date_range" | "appointment";
   duration: string;
   price: string;
+  currency: "YER-SANAA" | "YER-ADEN";
   capacity: string;
+  amenities: string;
+  bookingDeposit: string;
+  securityDeposit: string;
+  securityDepositNote: string;
+  weekendSurcharge: string;
 };
 const newOfferForm = (): OfferForm => ({
   title: "",
@@ -64,7 +70,13 @@ const newOfferForm = (): OfferForm => ({
   mode: "date_range",
   duration: "60",
   price: "",
+  currency: "YER-SANAA",
   capacity: "1",
+  amenities: "",
+  bookingDeposit: "",
+  securityDeposit: "",
+  securityDepositNote: "",
+  weekendSurcharge: "",
 });
 
 function stateLabel(state: MerchantReservation["state"]) {
@@ -354,20 +366,31 @@ export function MerchantReservationsPanel({
 
   function createOffer() {
     if (!workspace?.eligible || workspace.categoryId === null) return;
-    const price = parseMoneyInput(form.price, "YER"),
+    const price = parseMoneyInput(form.price, form.currency),
       capacity = Number(form.capacity),
       duration = Number(form.duration);
+    const bookingDeposit = form.bookingDeposit.trim() ? parseMoneyInput(form.bookingDeposit, form.currency) : null;
+    const securityDeposit = form.securityDeposit.trim() ? parseMoneyInput(form.securityDeposit, form.currency) : null;
+    const weekendSurcharge = form.weekendSurcharge.trim() ? parseMoneyInput(form.weekendSurcharge, form.currency) : null;
+    const amenities = form.amenities
+      .split(/[،,]/)
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0)
+      .slice(0, 30);
     if (
       !form.title.trim() ||
       !form.terms.trim() ||
       price === null ||
+      (form.bookingDeposit.trim() && bookingDeposit === null) ||
+      (form.securityDeposit.trim() && securityDeposit === null) ||
+      (form.weekendSurcharge.trim() && weekendSurcharge === null) ||
       !Number.isSafeInteger(capacity) ||
       capacity < 1 ||
       capacity > 1_000_000 ||
       (form.mode === "appointment" &&
         (!Number.isSafeInteger(duration) || duration < 1 || duration > 1440))
     ) {
-      setError("أكمل اسم العرض والشروط والسعر والسعة، وتأكد من مدة الموعد.");
+      setError("أكمل اسم العرض والشروط والسعر والسعة، وتأكد من مدة الموعد والمبالغ الإضافية.");
       return;
     }
     const input: CreateReservationOfferInput = {
@@ -386,9 +409,14 @@ export function MerchantReservationsPanel({
             ? "hour"
             : "booking",
       unitPriceMinor: price,
-      currency: "YER",
+      currency: form.currency,
       capacity,
       state: "published",
+      ...(amenities.length > 0 ? { amenities } : {}),
+      ...(bookingDeposit !== null ? { bookingDepositMinor: bookingDeposit } : {}),
+      ...(securityDeposit !== null ? { securityDepositMinor: securityDeposit } : {}),
+      ...(form.securityDepositNote.trim() ? { securityDepositNote: form.securityDepositNote.trim() } : {}),
+      ...(weekendSurcharge !== null ? { weekendSurchargeMinor: weekendSurcharge } : {}),
     };
     enqueue({ kind: "create_offer", input });
   }
@@ -798,17 +826,72 @@ export function MerchantReservationsPanel({
             keyboardType="number-pad"
           />
         ) : null}
+        <Row gap="sm" flexWrap="wrap">
+          <Button
+            selected={form.currency === "YER-SANAA"}
+            variant={form.currency === "YER-SANAA" ? "tonal" : "secondary"}
+            disabled={controlsLocked}
+            onPress={() => setForm((value) => ({ ...value, currency: "YER-SANAA" }))}
+          >
+            ر.ي قديم
+          </Button>
+          <Button
+            selected={form.currency === "YER-ADEN"}
+            variant={form.currency === "YER-ADEN" ? "tonal" : "secondary"}
+            disabled={controlsLocked}
+            onPress={() => setForm((value) => ({ ...value, currency: "YER-ADEN" }))}
+          >
+            ر.ي جديد
+          </Button>
+        </Row>
         <Field
           label={
             form.mode === "date_range"
-              ? "السعر لكل يوم بالريال اليمني"
-              : "السعر لكل موعد أو ساعة بالريال اليمني"
+              ? `السعر لكل يوم (${form.currency === "YER-SANAA" ? "ر.ي قديم" : "ر.ي جديد"})`
+              : `السعر لكل موعد أو ساعة (${form.currency === "YER-SANAA" ? "ر.ي قديم" : "ر.ي جديد"})`
           }
           value={form.price}
           onChangeText={(price) => setForm((value) => ({ ...value, price }))}
           disabled={controlsLocked}
           keyboardType="decimal-pad"
           hint="اكتب المبلغ بالريال، مثل 28000."
+        />
+        <Field
+          label="وسائل الراحة والمرافق (اختياري)"
+          placeholder="مسبح كبار، جاكوزي، حديقة، ألعاب أطفال"
+          value={form.amenities}
+          onChangeText={(amenities) => setForm((value) => ({ ...value, amenities }))}
+          disabled={controlsLocked}
+          hint="افصل بين كل مرفق بفاصلة."
+        />
+        <Field
+          label={`العربون (اختياري · ${form.currency === "YER-SANAA" ? "ر.ي قديم" : "ر.ي جديد"})`}
+          value={form.bookingDeposit}
+          onChangeText={(bookingDeposit) => setForm((value) => ({ ...value, bookingDeposit }))}
+          disabled={controlsLocked}
+          keyboardType="decimal-pad"
+        />
+        <Field
+          label={`التأمين على الممتلكات (اختياري · ${form.currency === "YER-SANAA" ? "ر.ي قديم" : "ر.ي جديد"})`}
+          value={form.securityDeposit}
+          onChangeText={(securityDeposit) => setForm((value) => ({ ...value, securityDeposit }))}
+          disabled={controlsLocked}
+          keyboardType="decimal-pad"
+        />
+        <Field
+          label="ملاحظة الضمان العيني عند الوصول (اختياري)"
+          placeholder="مثل: أو خاتم ذهب يُرجَع عند المغادرة"
+          value={form.securityDepositNote}
+          onChangeText={(securityDepositNote) => setForm((value) => ({ ...value, securityDepositNote }))}
+          disabled={controlsLocked}
+          maxLength={240}
+        />
+        <Field
+          label={`زيادة الخميس والجمعة (اختياري · ${form.currency === "YER-SANAA" ? "ر.ي قديم" : "ر.ي جديد"})`}
+          value={form.weekendSurcharge}
+          onChangeText={(weekendSurcharge) => setForm((value) => ({ ...value, weekendSurcharge }))}
+          disabled={controlsLocked}
+          keyboardType="decimal-pad"
         />
         <Field
           label="السعة المتاحة لهذا العرض"

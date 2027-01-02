@@ -5,10 +5,10 @@ const currencyGroups: [number, string][] = [
   [4, 'CLF UYW'],
 ];
 // ISO 4217 List One, SIX, published 2026-09-17, plus isolated Yemen regional codes.
-// Owner decision (2027-01-02): YER-SANAA = ريال قديم, YER-ADEN = ريال جديد.
+// Owner decision (2027-01-02): Use قديم / جديد consistently (YER-SANAA = قديم, YER-ADEN = جديد).
 const regionalCurrencyLabels = new Map<string, string>([
-  ['YER-SANAA', 'ر.ي (قديم)'],
-  ['YER-ADEN', 'ر.ي (جديد)'],
+  ['YER-SANAA', 'ر.ي قديم'],
+  ['YER-ADEN', 'ر.ي جديد'],
 ]);
 const currencyPrecision = new Map<string, number>([
   ...currencyGroups.flatMap(([digits, codes]) => codes.split(' ').map(code => [code, digits] as const)),
