@@ -113,7 +113,7 @@ export function ParcelHistoryRow({
   onCancel,
 }: Props) {
   return (
-    <Stack gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
+    <Stack testID={`parcel-history-row-${row.id}`} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
       <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
         <ItemTitle>{`طلب وصل لي #${row.id}`}</ItemTitle>
         <Badge tone={statusMeta[row.status].tone}>{statusMeta[row.status].label}</Badge>
