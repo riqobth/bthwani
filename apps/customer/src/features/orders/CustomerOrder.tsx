@@ -49,11 +49,11 @@ export function OrderMilestones({order}:{order:Order}){
      <Feather name={iconName} size={20} color={heroColor} accessible={false}/>
     </View>
     <Stack gap="xs" flex={1}>
-     <ItemTitle>{order.deliveryStatus?progress[order.deliveryStatus]:status[order.status]}</ItemTitle>
+     <ItemTitle>{order.deliveryStatus?(progress[order.deliveryStatus]??order.deliveryStatus):(status[order.status]??order.status)}</ItemTitle>
      <Body size="caption" color="muted">{`طلب رقم ${order.id} · المتجر #${order.storeId}`}</Body>
     </Stack>
    </Row>
-   {!order.paymentSplit&&order.paymentStatus?<Badge tone={paymentTone[order.paymentStatus]}>{order.paymentStatus==='held'?'مدفوع':order.paymentStatus==='unpaid'?'غير مدفوع':payment[order.paymentStatus]}</Badge>:null}
+   {!order.paymentSplit&&order.paymentStatus?<Badge tone={paymentTone[order.paymentStatus]??'neutral'}>{order.paymentStatus==='held'?'مدفوع':order.paymentStatus==='unpaid'?'غير مدفوع':(payment[order.paymentStatus]??order.paymentStatus)}</Badge>:null}
   </Row>
   <Stack gap="xs">
    <View style={{flexDirection:'row',alignItems:'center'}}>
@@ -89,8 +89,8 @@ export function CustomerOrderSummary({order,showPrices=false,compact=false}:{ord
    <Body size="caption" color="muted">المتجر #{order.storeId}</Body>
   </Row>
   <Row flexWrap="wrap" gap="xs">
-   <Badge tone={stage?progressTone[stage]:statusTone[order.status]}>{stage?progress[stage]:status[order.status]}</Badge>
-   {!compact&&!order.paymentSplit&&order.paymentStatus?<Badge tone={paymentTone[order.paymentStatus]}>{payment[order.paymentStatus]}</Badge>:null}
+   <Badge tone={stage?(progressTone[stage]??'neutral'):(statusTone[order.status]??'neutral')}>{stage?(progress[stage]??stage):(status[order.status]??order.status)}</Badge>
+   {!compact&&!order.paymentSplit&&order.paymentStatus?<Badge tone={paymentTone[order.paymentStatus]??'neutral'}>{payment[order.paymentStatus]??order.paymentStatus}</Badge>:null}
   </Row>
   {!compact&&order.handoverMethod==='delivery'&&order.deliveryDestination?<Body size="caption" color="muted">توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
    !compact&&order.handoverMethod==='pickup'?<Body size="caption" color="muted">{order.pickupLocation?
@@ -127,7 +127,7 @@ export function CustomerOrderSummary({order,showPrices=false,compact=false}:{ord
   {!compact&&order.paymentSplit?<Stack gap="xs" background="tint" radius="control" padding="xs">
    <Row justifyContent="space-between" gap="sm"><Body size="caption" color="muted">حصة المحفظة</Body><Body size="caption" emphasis="strong">{displayMoney(order.paymentSplit.walletMinor,order.currency)}</Body></Row>
    <Row justifyContent="space-between" gap="sm"><Body size="caption" color="muted">حصة النقد</Body><Body size="caption" emphasis="strong">{displayMoney(order.paymentSplit.cashMinor,order.currency)}</Body></Row>
-   <Body size="caption" color="muted">{splitPaymentLabel[order.paymentSplit.state]}</Body>
+   <Body size="caption" color="muted">{splitPaymentLabel[order.paymentSplit.state]??order.paymentSplit.state}</Body>
   </Stack>:null}
  </>;
 }

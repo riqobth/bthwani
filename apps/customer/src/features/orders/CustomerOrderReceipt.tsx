@@ -90,7 +90,7 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,fromNotifi
   <OrdersLink fromBasket={fromBasket} fromNotifications={fromNotifications}/>
  </Stack>;
 
- return <DeliveryBoard<Receipt> enrollmentRole="customer" title="الطلب في الطريق إليك"
+ return <DeliveryBoard<Receipt> enrollmentRole="customer" title="تفاصيل الطلب"
   subtitle="تابع حالة طلبك وتواصل مع الكابتن أو المتجر."
   empty="هذا الطلب غير متاح لهذا الحساب." showRefresh={false}
   headerAction={<Pressable accessibilityRole="button" accessibilityLabel="الإشعارات"
