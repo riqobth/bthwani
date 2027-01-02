@@ -292,7 +292,7 @@ func (a Accounting) ReverseMyAccountingEntry(w http.ResponseWriter, r *http.Requ
 // --- Company internal finance (/operator/company/accounting/*) ---
 
 func (a Accounting) GetCompanyAccountingSummary(w http.ResponseWriter, r *http.Request, params httpapi.GetCompanyAccountingSummaryParams) {
-	if _, ok := a.requireOperator(w, r); !ok {
+	if _, ok := a.requireOperatorPermission(w, r, "company_finance:read"); !ok {
 		return
 	}
 	raw, err := a.queries.CompanyBookSummary(r.Context(), queries.CompanyBookSummaryParams{
@@ -303,7 +303,7 @@ func (a Accounting) GetCompanyAccountingSummary(w http.ResponseWriter, r *http.R
 }
 
 func (a Accounting) ListCompanyAccountingEntries(w http.ResponseWriter, r *http.Request, params httpapi.ListCompanyAccountingEntriesParams) {
-	if _, ok := a.requireOperator(w, r); !ok {
+	if _, ok := a.requireOperatorPermission(w, r, "company_finance:read"); !ok {
 		return
 	}
 	raw, err := a.queries.CompanyEntriesPage(r.Context(), queries.CompanyEntriesPageParams{
@@ -316,7 +316,7 @@ func (a Accounting) ListCompanyAccountingEntries(w http.ResponseWriter, r *http.
 }
 
 func (a Accounting) CreateCompanyAccountingParty(w http.ResponseWriter, r *http.Request) {
-	actor, ok := a.requireOperator(w, r)
+	actor, ok := a.requireOperatorPermission(w, r, "company_finance:write")
 	if !ok {
 		return
 	}
@@ -342,7 +342,7 @@ func (a Accounting) CreateCompanyAccountingParty(w http.ResponseWriter, r *http.
 }
 
 func (a Accounting) CreateCompanyAccountingCashbox(w http.ResponseWriter, r *http.Request) {
-	actor, ok := a.requireOperator(w, r)
+	actor, ok := a.requireOperatorPermission(w, r, "company_finance:write")
 	if !ok {
 		return
 	}
@@ -368,7 +368,7 @@ func (a Accounting) CreateCompanyAccountingCashbox(w http.ResponseWriter, r *htt
 }
 
 func (a Accounting) PostCompanyAccountingEntry(w http.ResponseWriter, r *http.Request) {
-	actor, ok := a.requireOperator(w, r)
+	actor, ok := a.requireOperatorPermission(w, r, "company_finance:write")
 	if !ok {
 		return
 	}
@@ -394,7 +394,7 @@ func (a Accounting) PostCompanyAccountingEntry(w http.ResponseWriter, r *http.Re
 }
 
 func (a Accounting) ReverseCompanyAccountingEntry(w http.ResponseWriter, r *http.Request, id int64) {
-	actor, ok := a.requireOperator(w, r)
+	actor, ok := a.requireOperatorPermission(w, r, "company_finance:write")
 	if !ok {
 		return
 	}
@@ -425,7 +425,7 @@ func (a Accounting) ReverseCompanyAccountingEntry(w http.ResponseWriter, r *http
 }
 
 func (a Accounting) GetCompanyEmployeeWageSummary(w http.ResponseWriter, r *http.Request, id int64, params httpapi.GetCompanyEmployeeWageSummaryParams) {
-	if _, ok := a.requireOperator(w, r); !ok {
+	if _, ok := a.requireOperatorPermission(w, r, "company_finance:read"); !ok {
 		return
 	}
 	if !httpapi.ValidSafeID(id) {
@@ -595,7 +595,7 @@ func (a Accounting) LinkMyAccountingReceipt(w http.ResponseWriter, r *http.Reque
 // --- Company allocations & receipt links ---
 
 func (a Accounting) ListCompanyAccountingAllocations(w http.ResponseWriter, r *http.Request, params httpapi.ListCompanyAccountingAllocationsParams) {
-	if _, ok := a.requireOperator(w, r); !ok {
+	if _, ok := a.requireOperatorPermission(w, r, "company_finance:read"); !ok {
 		return
 	}
 	raw, err := a.queries.CompanyListAllocations(r.Context(), queries.CompanyListAllocationsParams{
@@ -606,7 +606,7 @@ func (a Accounting) ListCompanyAccountingAllocations(w http.ResponseWriter, r *h
 }
 
 func (a Accounting) AllocateCompanyAccountingEntry(w http.ResponseWriter, r *http.Request) {
-	actor, ok := a.requireOperator(w, r)
+	actor, ok := a.requireOperatorPermission(w, r, "company_finance:write")
 	if !ok {
 		return
 	}
@@ -632,7 +632,7 @@ func (a Accounting) AllocateCompanyAccountingEntry(w http.ResponseWriter, r *htt
 }
 
 func (a Accounting) ReleaseCompanyAccountingAllocation(w http.ResponseWriter, r *http.Request, id int64) {
-	actor, ok := a.requireOperator(w, r)
+	actor, ok := a.requireOperatorPermission(w, r, "company_finance:write")
 	if !ok {
 		return
 	}
@@ -663,7 +663,7 @@ func (a Accounting) ReleaseCompanyAccountingAllocation(w http.ResponseWriter, r 
 }
 
 func (a Accounting) ListCompanyAccountingReceiptLinks(w http.ResponseWriter, r *http.Request, id int64, params httpapi.ListCompanyAccountingReceiptLinksParams) {
-	if _, ok := a.requireOperator(w, r); !ok {
+	if _, ok := a.requireOperatorPermission(w, r, "company_finance:read"); !ok {
 		return
 	}
 	if !httpapi.ValidSafeID(id) {
@@ -678,7 +678,7 @@ func (a Accounting) ListCompanyAccountingReceiptLinks(w http.ResponseWriter, r *
 }
 
 func (a Accounting) LinkCompanyAccountingReceipt(w http.ResponseWriter, r *http.Request, id int64) {
-	actor, ok := a.requireOperator(w, r)
+	actor, ok := a.requireOperatorPermission(w, r, "company_finance:write")
 	if !ok {
 		return
 	}

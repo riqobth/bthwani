@@ -159,7 +159,7 @@ func optQuery(v *string) pgtype.Text {
 // --- Company endpoints (Operator only) ---
 
 func (a Workforce) ListCompanyEmployees(w http.ResponseWriter, r *http.Request, params httpapi.ListCompanyEmployeesParams) {
-	if _, ok := a.requireOperator(w, r); !ok {
+	if _, ok := a.requireOperatorPermission(w, r, "company_workforce:read"); !ok {
 		return
 	}
 	raw, err := a.queries.CompanyEmployeePage(r.Context(), queries.CompanyEmployeePageParams{
@@ -171,7 +171,7 @@ func (a Workforce) ListCompanyEmployees(w http.ResponseWriter, r *http.Request, 
 }
 
 func (a Workforce) GetCompanyEmployee(w http.ResponseWriter, r *http.Request, id int64) {
-	if _, ok := a.requireOperator(w, r); !ok {
+	if _, ok := a.requireOperatorPermission(w, r, "company_workforce:read"); !ok {
 		return
 	}
 	if !httpapi.ValidSafeID(id) {
@@ -183,7 +183,7 @@ func (a Workforce) GetCompanyEmployee(w http.ResponseWriter, r *http.Request, id
 }
 
 func (a Workforce) CreateCompanyEmployee(w http.ResponseWriter, r *http.Request) {
-	actor, ok := a.requireOperator(w, r)
+	actor, ok := a.requireOperatorPermission(w, r, "company_workforce:write")
 	if !ok {
 		return
 	}
@@ -208,7 +208,7 @@ func (a Workforce) CreateCompanyEmployee(w http.ResponseWriter, r *http.Request)
 }
 
 func (a Workforce) UpdateCompanyEmployee(w http.ResponseWriter, r *http.Request, id int64) {
-	actor, ok := a.requireOperator(w, r)
+	actor, ok := a.requireOperatorPermission(w, r, "company_workforce:write")
 	if !ok {
 		return
 	}
@@ -244,7 +244,7 @@ func (a Workforce) UpdateCompanyEmployee(w http.ResponseWriter, r *http.Request,
 }
 
 func (a Workforce) EndCompanyEmployee(w http.ResponseWriter, r *http.Request, id int64) {
-	actor, ok := a.requireOperator(w, r)
+	actor, ok := a.requireOperatorPermission(w, r, "company_workforce:write")
 	if !ok {
 		return
 	}
@@ -277,7 +277,7 @@ func (a Workforce) EndCompanyEmployee(w http.ResponseWriter, r *http.Request, id
 }
 
 func (a Workforce) CreateCompanyEmployeeShift(w http.ResponseWriter, r *http.Request, id int64) {
-	actor, ok := a.requireOperator(w, r)
+	actor, ok := a.requireOperatorPermission(w, r, "company_workforce:write")
 	if !ok {
 		return
 	}
@@ -307,7 +307,7 @@ func (a Workforce) CreateCompanyEmployeeShift(w http.ResponseWriter, r *http.Req
 }
 
 func (a Workforce) UpdateCompanyEmployeeShift(w http.ResponseWriter, r *http.Request, id int64, shiftId int64) {
-	actor, ok := a.requireOperator(w, r)
+	actor, ok := a.requireOperatorPermission(w, r, "company_workforce:write")
 	if !ok {
 		return
 	}
@@ -344,7 +344,7 @@ func (a Workforce) UpdateCompanyEmployeeShift(w http.ResponseWriter, r *http.Req
 }
 
 func (a Workforce) DeleteCompanyEmployeeShift(w http.ResponseWriter, r *http.Request, id int64, shiftId int64) {
-	actor, ok := a.requireOperator(w, r)
+	actor, ok := a.requireOperatorPermission(w, r, "company_workforce:write")
 	if !ok {
 		return
 	}
