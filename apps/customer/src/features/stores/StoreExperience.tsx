@@ -102,6 +102,7 @@ import { useCustomerCartDock } from "../home/CustomerCartDock";
 import { ProductReportButton } from "../support/ProductReportButton";
 import { ContactOnlyStore } from "./ContactOnlyStore";
 import { MeasuredOffers } from "./MeasuredOffers";
+import type { MeasuredPayment } from "../checkout/measured-checkout";
 import type { MeasuredPickup } from "./measured-pickup";
 import { NextOpening } from "./NextOpening";
 import {
@@ -293,6 +294,7 @@ function StoreExperienceContent({
     preparationNote?: { text: string; identityVersion: string },
     discount?: AutomaticDiscountReview,
     finalSubtotalMinor?: number,
+    payment?: MeasuredPayment,
   ) => boolean;
   onMeasuredRecovery: (
     offer: VariableOffer,
@@ -303,6 +305,7 @@ function StoreExperienceContent({
     preparationNote?: { text: string; identityVersion: string },
     discount?: AutomaticDiscountReview,
     finalSubtotalMinor?: number,
+    payment?: MeasuredPayment,
   ) => void;
   onChange: (item: Offer, delta: number) => void;
   onEdit: (item: Offer, raw: string) => void;

@@ -1846,6 +1846,7 @@ export function StoreWorkspace({
               preparationNote,
               discount,
               finalSubtotalMinor,
+              payment,
             ) => {
               if (!scope) return;
               setLocalRecovery({
@@ -1860,6 +1861,7 @@ export function StoreWorkspace({
                   preparationNote,
                   discount,
                   finalSubtotalMinor,
+                  payment,
                 ),
               });
               showRecovery(requestId);
@@ -1873,6 +1875,7 @@ export function StoreWorkspace({
               preparationNote,
               discount,
               finalSubtotalMinor,
+              payment,
             ) => {
               if (
                 loading ||
@@ -1895,6 +1898,7 @@ export function StoreWorkspace({
                   preparationNote,
                   discount,
                   finalSubtotalMinor,
+                  payment,
                 ),
               );
               return true;

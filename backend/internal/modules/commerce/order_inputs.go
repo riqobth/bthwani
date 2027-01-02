@@ -365,7 +365,6 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 
 	if items[0].MeasuredQuantity != nil && (out.HandoverMethod == nil || *out.HandoverMethod != httpapi.HandoverMethodPickup ||
 		out.CouponCode != nil || out.DeliverySource != nil || out.DeliveryDestination != nil || out.SavedAddressId != nil ||
-		out.RiskConfirmed != nil || out.PaymentMode != nil && *out.PaymentMode != httpapi.CreateOrderInputPaymentModeWallet ||
 		(out.PickupSelection == nil) == (out.CentralPickup == nil)) {
 		return out, nil, nil, false
 	}

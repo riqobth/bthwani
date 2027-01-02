@@ -13,3 +13,14 @@ test('measured checkout and recovery retain the reviewed preparation note and id
  assert.deepEqual(body,measuredCheckoutBody(1,offer,measurement,pickup,'request',{},note));
  assert.equal(Object.hasOwn(measuredCheckoutBody(1,offer,measurement,pickup,'request',{}).items[0],'preparationNote'),false);
 });
+
+test('measured checkout preserves the reviewed pickup payment split on recovery',()=>{
+ const offer={itemId:1,title:'Product'};
+ const measurement={requestedBase:1000,baseUnit:'g',amountMinor:100,currency:'USD'};
+ const pickup={type:'central',name:'Store',city:'City',address:'Street'};
+ const payment={paymentMode:'mixed',walletMinor:40,riskConfirmed:true};
+ const body=measuredCheckoutBody(1,offer,measurement,pickup,'request',{},undefined,undefined,undefined,payment);
+ assert.equal(body.paymentMode,'mixed');
+ assert.equal(body.walletMinor,40);
+ assert.equal(body.riskConfirmed,true);
+});

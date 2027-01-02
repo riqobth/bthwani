@@ -1,6 +1,8 @@
 import type {StorePolicyRevisions,MeasuredQuantity,ReviewedCheckout,VariableOffer} from '@bthwani/api-client';
 import type {MeasuredPickup} from '../stores/measured-pickup';
 
+export type MeasuredPayment={paymentMode:'wallet'|'cash'|'mixed';walletMinor?:number;riskConfirmed?:boolean};
+
 export function measuredCheckoutBody(
  storeId: number,
  offer: VariableOffer,
@@ -11,6 +13,7 @@ export function measuredCheckoutBody(
  preparationNote?:{text:string;identityVersion:string},
  automaticDiscountReview?:ReviewedCheckout['automaticDiscountReview'],
  finalSubtotalMinor?:number,
+ payment:MeasuredPayment={paymentMode:'wallet'},
 ): ReviewedCheckout {
  return {
   storeId,
@@ -31,7 +34,7 @@ export function measuredCheckoutBody(
    ...(preparationNote?{preparationNote}:{}),
   }],
   handoverMethod: 'pickup',
-  paymentMode: 'wallet',
+  ...payment,
   ...(pickup.type === 'branch'
    ? { pickupSelection: { branchId: pickup.location.branchId, revision: pickup.location.revision } }
    : { centralPickup: { name: pickup.name, city: pickup.city, address: pickup.address } }),
