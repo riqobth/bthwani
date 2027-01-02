@@ -1,6 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import Feather from '@expo/vector-icons/Feather';
-import {Platform,Pressable,View} from 'react-native';
+import {Platform,Pressable,ScrollView,View} from 'react-native';
 import {elevation,radii,spacing} from '@bthwani/design-system';
 import {Body,Field,Stack} from '@bthwani/ui/components';
 import {useDesignTheme} from '@bthwani/ui/theme';
@@ -129,7 +129,7 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,personId,pen
     </Pressable>
    </Stack>;
   };
-  return <View style={{width:collapsed?72:252,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:radii.card,padding:spacing.sm,gap:spacing.xs,...elevation.card}}>
+  return <View style={{width:collapsed?72:252,alignSelf:'stretch',backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:radii.card,padding:spacing.sm,gap:spacing.xs,...elevation.raised}}>
    {collapsed?<View style={{alignItems:'center',paddingVertical:spacing.sm}}><Feather name="grid" size={21} color={t.accent}/></View>:
     <Stack padding="md" flexDirection="row" alignItems="center" gap="sm"><BrandSignature appRole="merchant"/></Stack>}
    {localPreferences?<Pressable accessibilityRole="button" accessibilityLabel={collapsed?'توسيع الشريط الجانبي':'طي الشريط الجانبي'}
@@ -145,9 +145,11 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,personId,pen
     <Field aria-label="البحث في أقسام التاجر" placeholder="ابحث في الأقسام…" value={navQuery} onChangeText={setNavQuery}/>
    </Stack>:null}
    {storageFailed?<Body role="status" color="muted" size="caption">تعذر حفظ تفضيلات الشريط على هذا الجهاز.</Body>:null}
-   {pinned.length?<><Stack padding="xs"><Body size="caption" color="muted" emphasis="strong">المثبتة</Body></Stack>{pinned.map(row)}</>:null}
-   {others.length?others.map(row):!pinned.length?
-    <Stack padding="md"><Body size="caption" color="muted">لا توجد أقسام مطابقة.</Body></Stack>:null}
+   <ScrollView style={{flex:1}} showsVerticalScrollIndicator={false} contentContainerStyle={{gap:spacing.xxs,paddingBottom:spacing.sm}}>
+    {pinned.length?<><Stack padding="xs"><Body size="caption" color="muted" emphasis="strong">المثبتة</Body></Stack>{pinned.map(row)}</>:null}
+    {others.length?others.map(row):!pinned.length?
+     <Stack padding="md"><Body size="caption" color="muted">لا توجد أقسام مطابقة.</Body></Stack>:null}
+   </ScrollView>
   </View>;
  }
  return <View style={{marginHorizontal:spacing.md,marginVertical:spacing.sm}}>

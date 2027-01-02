@@ -135,7 +135,7 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
   if(action==='review'){openSettings('details');return}
   if(action!=='suspended')openSettings(action);
  }
- return <Stack gap="lg">
+ return <Stack gap="md">
   {(()=>{
    const priority=
     summary&&pendingCount>0?{
@@ -195,51 +195,52 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
    const readyScore=Math.round((checks.filter(c=>c.ok).length/checks.length)*100);
    const share=(n:number)=>totalFlowCount>0?Math.round((n/totalFlowCount)*100):0;
    return <>
-    <View style={{backgroundColor:bg,borderRadius:radii.panel,padding:spacing.xl,gap:spacing.md,borderWidth:isBrand?0:1,borderColor:t.border,...elevation.raised}}>
-     <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
-      <Row alignItems="center" gap="sm">
-       <View style={{width:38,height:38,borderRadius:radii.pill,backgroundColor:isBrand?t.onBrandOverlay:t.surface,alignItems:'center',justifyContent:'center'}}>
-        <Feather name={priority.icon} size={18} color={fg}/>
-       </View>
-       <View style={{paddingHorizontal:spacing.md,paddingVertical:4,borderRadius:radii.pill,backgroundColor:isBrand?t.onBrandSurface:t.surface}}>
-        <Body size="caption" color={isBrand?'onBrand':priority.tone} emphasis="strong">{priority.badge}</Body>
-       </View>
-      </Row>
+    <View style={{backgroundColor:bg,borderRadius:radii.card,paddingHorizontal:spacing.lg,paddingVertical:spacing.md,
+     borderWidth:isBrand?0:1,borderColor:t.border,...elevation.raised,
+     flexDirection:wide?'row':'column',alignItems:wide?'center':'stretch',gap:spacing.md}}>
+     <Row alignItems="center" gap="md" flex={1}>
+      <View style={{width:42,height:42,borderRadius:radii.control,backgroundColor:isBrand?t.onBrandOverlay:t.surface,alignItems:'center',justifyContent:'center',...elevation.card}}>
+       <Feather name={priority.icon} size={20} color={fg}/>
+      </View>
+      <Stack flex={1} gap="xxs">
+       <Row alignItems="center" gap="xs" flexWrap="wrap">
+        <View style={{paddingHorizontal:spacing.sm,paddingVertical:2,borderRadius:radii.pill,backgroundColor:isBrand?t.onBrandSurface:t.surface}}>
+         <Body size="caption" color={isBrand?'onBrand':priority.tone} emphasis="strong">{priority.badge}</Body>
+        </View>
+        {summary?<Body size="caption" color={sub===t.onBrandMuted?'onBrandSubtle':'muted'}>{formatDate(summary.asOf)}</Body>:null}
+       </Row>
+       <SectionTitle color={isBrand?'onBrand':'text'}>{priority.title}</SectionTitle>
+      </Stack>
+     </Row>
+     <Row gap="xs" flexWrap="wrap" alignItems="center">
+      <Pressable accessibilityRole="button" accessibilityLabel={priority.cta} disabled={busy} onPress={priority.onAction}
+       style={({pressed})=>({minHeight:38,paddingHorizontal:spacing.lg,borderRadius:radii.pill,alignItems:'center',justifyContent:'center',
+        flexDirection:'row',gap:spacing.xs,opacity:pressed?0.9:1,...elevation.card,
+        backgroundColor:isBrand?t.surface:t.action})}>
+       <Body size="caption" emphasis="strong" color={isBrand?'brand':'onAction'}>{priority.cta}</Body>
+       <Feather name="arrow-left" size={14} color={isBrand?t.brand:t.onAction}/>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="إدارة العروض" disabled={busy} onPress={()=>openCatalog(null)}
+       style={({pressed})=>({minHeight:38,paddingHorizontal:spacing.md,borderRadius:radii.pill,alignItems:'center',justifyContent:'center',
+        backgroundColor:isBrand?(pressed?t.onBrandOverlay:t.onBrandSurface):(pressed?t.control:t.surface)})}>
+       <Body size="caption" emphasis="strong" color={isBrand?'onBrand':'text'}>العروض</Body>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="معاينة المظهر" disabled={busy} onPress={()=>openSettings('appearance')}
+       style={({pressed})=>({minHeight:38,paddingHorizontal:spacing.md,borderRadius:radii.pill,alignItems:'center',justifyContent:'center',
+        backgroundColor:isBrand?(pressed?t.onBrandOverlay:t.onBrandSurface):(pressed?t.control:t.surface)})}>
+       <Body size="caption" emphasis="strong" color={isBrand?'onBrand':'text'}>المظهر</Body>
+      </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="تحديث أعداد الطلبات" disabled={busy||summary===undefined}
        onPress={onRefreshSummary}
        style={({pressed})=>({width:38,height:38,borderRadius:radii.pill,
         backgroundColor:isBrand?(pressed?t.onBrandOverlay:t.onBrandSurface):(pressed?t.control:t.surface),
         alignItems:'center',justifyContent:'center',opacity:busy||summary===undefined?0.5:1})}>
-       <Feather name="refresh-cw" size={16} color={fg}/>
+       <Feather name="refresh-cw" size={15} color={fg}/>
       </Pressable>
      </Row>
-     <Stack gap="xs">
-      <Title color={isBrand?'onBrand':'text'}>{priority.title}</Title>
-      <Body color={isBrand?'onBrandMuted':'muted'}>{priority.subtitle}</Body>
-     </Stack>
-     <Row gap="sm" flexWrap="wrap" alignItems="center">
-      <Pressable accessibilityRole="button" accessibilityLabel={priority.cta} disabled={busy} onPress={priority.onAction}
-       style={({pressed})=>({minHeight:42,paddingHorizontal:spacing.xl,borderRadius:radii.pill,alignItems:'center',justifyContent:'center',
-        flexDirection:'row',gap:spacing.xs,opacity:pressed?0.9:1,
-        backgroundColor:isBrand?t.surface:t.action})}>
-       <Body emphasis="strong" color={isBrand?'brand':'onAction'}>{priority.cta}</Body>
-       <Feather name="arrow-left" size={16} color={isBrand?t.brand:t.onAction}/>
-      </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="إدارة العروض" disabled={busy} onPress={()=>openCatalog(null)}
-       style={({pressed})=>({minHeight:42,paddingHorizontal:spacing.lg,borderRadius:radii.pill,alignItems:'center',justifyContent:'center',
-        backgroundColor:isBrand?(pressed?t.onBrandOverlay:t.onBrandSurface):(pressed?t.control:t.surface)})}>
-       <Body size="caption" emphasis="strong" color={isBrand?'onBrand':'text'}>إدارة العروض</Body>
-      </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="معاينة المظهر" disabled={busy} onPress={()=>openSettings('appearance')}
-       style={({pressed})=>({minHeight:42,paddingHorizontal:spacing.lg,borderRadius:radii.pill,alignItems:'center',justifyContent:'center',
-        backgroundColor:isBrand?(pressed?t.onBrandOverlay:t.onBrandSurface):(pressed?t.control:t.surface)})}>
-       <Body size="caption" emphasis="strong" color={isBrand?'onBrand':'text'}>معاينة المظهر</Body>
-      </Pressable>
-     </Row>
-     {summary?<Body size="caption" color={sub===t.onBrandMuted?'onBrandSubtle':'muted'}>آخر مزامنة · {formatDate(summary.asOf)}</Body>:null}
     </View>
     <Stack flexDirection={wide?'row':'column'} gap="md">
-     <View testID="merchant-current-orders" style={{flex:wide?1.5:undefined,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:radii.card,padding:spacing.xl,gap:spacing.md,...elevation.card}}>
+     <View testID="merchant-current-orders" style={{flex:wide?1.5:undefined,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:radii.card,padding:spacing.lg,gap:spacing.sm,...elevation.raised}}>
       <Row alignItems="center" justifyContent="space-between" gap="sm">
        <Stack gap="xxs">
         <SectionTitle>مسار الطلبات الحيّ</SectionTitle>
@@ -248,14 +249,14 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
        <Button compact variant="ghost" disabled={busy} onPress={onOrders}>الكل</Button>
       </Row>
       {summary?<>
-       <View style={{flexDirection:'row',height:10,borderRadius:radii.pill,overflow:'hidden',backgroundColor:t.control,gap:totalFlowCount>0?2:0}}>
+       <View style={{flexDirection:'row',height:8,borderRadius:radii.pill,overflow:'hidden',backgroundColor:t.control,gap:totalFlowCount>0?2:0}}>
         {pendingCount>0?<View style={{flex:pendingCount,backgroundColor:t.warning}}/>:null}
         {acceptedCount>0?<View style={{flex:acceptedCount,backgroundColor:t.accent}}/>:null}
         {readyCount>0?<View style={{flex:readyCount,backgroundColor:t.success}}/>:null}
        </View>
        <Row gap="sm" flexWrap="wrap">
         <Pressable accessibilityRole="button" accessibilityLabel={`عرض ${pendingCount} طلبات بانتظار القبول`} disabled={busy} onPress={onPendingOrders}
-         style={({pressed})=>({flex:1,minWidth:104,padding:spacing.md,borderRadius:radii.medium,backgroundColor:pressed?t.control:pendingCount>0?t.warningSurface:t.canvas,gap:spacing.xs})}>
+         style={({pressed})=>({flex:1,minWidth:96,padding:spacing.md,borderRadius:radii.medium,borderWidth:1,borderColor:pendingCount>0?t.warningSurface:t.border,backgroundColor:pressed?t.control:pendingCount>0?t.warningSurface:t.canvas,gap:2,...elevation.card})}>
          <Row alignItems="center" justifyContent="space-between">
           <Body size="caption" color={pendingCount>0?'warning':'muted'} emphasis="strong">انتظار</Body>
           <Body size="caption" color="muted">{share(pendingCount)}%</Body>
@@ -263,7 +264,7 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
          <Title color={pendingCount>0?'warning':'text'}>{pendingCount}</Title>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={`عرض ${acceptedCount} طلبات قيد التحضير`} disabled={busy} onPress={onActiveOrders}
-         style={({pressed})=>({flex:1,minWidth:104,padding:spacing.md,borderRadius:radii.medium,backgroundColor:pressed?t.control:acceptedCount>0?t.tint:t.canvas,gap:spacing.xs})}>
+         style={({pressed})=>({flex:1,minWidth:96,padding:spacing.md,borderRadius:radii.medium,borderWidth:1,borderColor:t.border,backgroundColor:pressed?t.control:acceptedCount>0?t.tint:t.canvas,gap:2,...elevation.card})}>
          <Row alignItems="center" justifyContent="space-between">
           <Body size="caption" color={acceptedCount>0?'accent':'muted'} emphasis="strong">تحضير</Body>
           <Body size="caption" color="muted">{share(acceptedCount)}%</Body>
@@ -271,7 +272,7 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
          <Title color={acceptedCount>0?'accent':'text'}>{acceptedCount}</Title>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={`عرض ${readyCount} طلبات جاهزة للتسليم`} disabled={busy} onPress={onActiveOrders}
-         style={({pressed})=>({flex:1,minWidth:104,padding:spacing.md,borderRadius:radii.medium,backgroundColor:pressed?t.control:readyCount>0?t.successSurface:t.canvas,gap:spacing.xs})}>
+         style={({pressed})=>({flex:1,minWidth:96,padding:spacing.md,borderRadius:radii.medium,borderWidth:1,borderColor:readyCount>0?t.successSurface:t.border,backgroundColor:pressed?t.control:readyCount>0?t.successSurface:t.canvas,gap:2,...elevation.card})}>
          <Row alignItems="center" justifyContent="space-between">
           <Body size="caption" color={readyCount>0?'success':'muted'} emphasis="strong">جاهز</Body>
           <Body size="caption" color="muted">{share(readyCount)}%</Body>
@@ -281,7 +282,7 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
        </Row>
       </>:<Body role="status" color="muted">{summary===null?'تعذّر قراءة أعداد الطلبات. حدّث للمحاولة مجددًا.':'جارٍ قراءة أعداد الطلبات…'}</Body>}
      </View>
-     <View style={{flex:wide?1:undefined,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:radii.card,padding:spacing.xl,gap:spacing.md,...elevation.card}}>
+     <View style={{flex:wide?1:undefined,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:radii.card,padding:spacing.lg,gap:spacing.sm,...elevation.raised}}>
       <Row alignItems="center" justifyContent="space-between" gap="sm">
        <Stack gap="xxs">
         <SectionTitle>جاهزية المتجر</SectionTitle>
@@ -295,7 +296,8 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
       <Row gap="xs" flexWrap="wrap">
        {checks.map(check=><Pressable key={check.key} accessibilityRole="button" accessibilityLabel={check.label} disabled={busy} onPress={check.onPress}
         style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:6,paddingHorizontal:spacing.md,paddingVertical:spacing.xs,
-         borderRadius:radii.pill,backgroundColor:pressed?t.control:check.ok?t.successSurface:t.warningSurface})}>
+         borderRadius:radii.pill,borderWidth:1,borderColor:check.ok?t.successSurface:t.warningSurface,
+         backgroundColor:pressed?t.control:check.ok?t.successSurface:t.warningSurface})}>
         <Feather name={check.ok?'check':'alert-triangle'} size={13} color={check.ok?t.success:t.warning}/>
         <Body size="caption" color={check.ok?'success':'warning'} emphasis="strong">{check.label}</Body>
        </Pressable>)}
