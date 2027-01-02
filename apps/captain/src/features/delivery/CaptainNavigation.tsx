@@ -4,7 +4,7 @@ import {Pressable,useWindowDimensions,View} from 'react-native';
 import {AccountPageHeading,Body,Button,Stack,Title} from '@bthwani/ui/components';
 import {useDesignTheme} from '@bthwani/ui/theme';
 import {NavigationDirectory} from '@bthwani/ui/navigation-directory';
-import {BrandSignature,FrostedNavigation,WorkspaceHeading} from '@bthwani/ui/brand-signature';
+import {BrandSignature,FrostedNavigation} from '@bthwani/ui/brand-signature';
 import {spacing} from '@bthwani/design-system';
 
 export type CaptainService='delivery'|'passenger'|'unassigned';
@@ -38,7 +38,9 @@ export function CaptainHeading({page,onAccountBack,accountSectionOpen=false}:{pa
  const description=page==='account'?'إدارة حسابك وأمان تسجيل الدخول.':page==='rides'?'تابع طلبات نقل الركاب ورحلاتك الحالية.':page==='shopping'?'تابع عروض التسوق واستلام الأغراض وتسليمها.':page==='parcels'?'اقبل طلبات وصل لي وحدث حالتها.':page==='payout'?'اطلب سحب الأرباح المؤكدة وتابع مراجعة المالية.':page==='earnings'?'راجع الأرباح المؤكدة والمبالغ المحجوزة للعهدة النقدية.':page==='cod'?'أكّد استلام النقد وتابع التغطية وحالة العهدة.':page==='history'?'راجع مهام التوصيل التي أكملتها.':page==='vehicle'?'إدارة بيانات مركبتك وحالة توثيقها.':'تابع مهامك وحالة استقبال العروض.';
  if(page==='account')return <AccountPageHeading onBack={onAccountBack}
   backLabel={accountSectionOpen?'العودة إلى إدارة الحساب':'العودة إلى المهمة'}/>;
- if(page==='mission')return <WorkspaceHeading title={title} description={description} context="مساحة الكابتن"/>;
+ if(page==='mission')return <Stack gap="xs">
+  <Title>{title}</Title>
+ </Stack>;
  return <Stack gap="xs">
   <Title>{title}</Title>
   <Body color="muted">{description}</Body>

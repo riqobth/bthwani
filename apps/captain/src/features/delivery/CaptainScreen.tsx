@@ -12,6 +12,7 @@ import {AccountMenuRow,Body,Button,Card,EmptyState,SectionTitle,Stack} from '@bt
 import type {CaptainCodCustodySummary,CaptainMissionHistoryPage,CaptainTask,CaptainParcel,CaptainRide,Session} from '@bthwani/api-client';
 import {DeliveryBoard,type Send,type Commit} from '@bthwani/ui/delivery-board';
 import {Mission} from './missions/Mission';
+import {TaskLocation} from './navigation/TaskLocation';
 import {CaptainServicePanel} from './CaptainServicePanel';
 import {offerSecondsLeft,prioritizeMissions} from './missions/mission-priority';
 import {CaptainNavigation,CaptainHeading,CaptainTabBar,type CaptainPage,type CaptainService,captainPageAllowed} from './CaptainNavigation';
@@ -77,6 +78,7 @@ function Dispatch({board,send,busy,commit,session,client,refreshBoard,onReminder
    <Body role="alert" color="warning">تعذّر تحميل المهام والعروض الآن. اضغط «تحديث الآن» لإعادة المحاولة.</Body>
   </Card>:null}
   {board.tasksState.status==='ready'&&!active.length&&!offers.length?availability:null}
+  {board.tasksState.status==='ready'&&!active.length&&!offers.length?<TaskLocation/>:null}
   {board.tasksState.status==='ready'&&!active.length&&!offers.length?
    <EmptyState icon={<Feather name="inbox" size={24} color={theme.accent}/>} title="لا توجد مهام أو عروض الآن"
     description={!availabilityReady?'تعذّر التحقق من فترة الاستقبال. اضغط «تحديث الآن».':minutes?'ستظهر العروض عند توفرها خلال فترة الاستقبال.':'فعّل التوفر عندما تكون مستعدًا لاستقبال العروض.'}/>:null}
