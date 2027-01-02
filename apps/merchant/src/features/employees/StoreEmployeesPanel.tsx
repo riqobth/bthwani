@@ -19,6 +19,7 @@ import {
   Title,
 } from "@bthwani/ui/components";
 import { employeeEditRequest, type EmployeeEditFields } from "./employee-edit";
+import { merchantRequestId as commandId } from "../../commands/request-id";
 
 const STATUS_LABELS: Record<WorkforceEmploymentStatus, string> = {
   active: "على رأس العمل",
@@ -27,10 +28,6 @@ const STATUS_LABELS: Record<WorkforceEmploymentStatus, string> = {
 };
 
 const DAYS = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
-
-function commandId(): string {
-  return crypto.randomUUID();
-}
 
 export function StoreEmployeesPanel({
   client,
@@ -164,7 +161,7 @@ export function StoreEmployeesPanel({
       setError("أكمل الاسم والمسمى الوظيفي وتاريخ البدء.");
       return;
     }
-    const signature = JSON.stringify([selected.id, selected.revision, editFields]);
+    const signature = JSON.stringify([selected.id, employeeEditRequest(selected, editFields, "")]);
     if (editAttempt.current?.signature !== signature) {
       editAttempt.current = { signature, commandId: commandId() };
     }
