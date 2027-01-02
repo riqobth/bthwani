@@ -151,6 +151,9 @@ export function useStoreCheckout({
       }
       if (outcome.receipt) return finishCheckout(client, session, reviewed, outcome.receipt.id, false, true);
       onRefresh();
+      if (error.status === 409) {
+       return 'لم يُسجّل الطلب. احتفظنا بسلتك. راجع عروض المتجر والأصناف والكميات وطريقة الدفع قبل التأكيد مجددًا.';
+      }
       throw error;
      }
      if (error instanceof ServiceError && [400, 401, 403, 404, 409].includes(error.status)) throw error;
