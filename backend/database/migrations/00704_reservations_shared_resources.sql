@@ -53,10 +53,6 @@ $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION reservations.ensure_offer_resource() FROM PUBLIC;
 
-CREATE TRIGGER reservations_offers_ensure_resource
-    BEFORE INSERT ON reservations.offers
-    FOR EACH ROW EXECUTE FUNCTION reservations.ensure_offer_resource();
-
 ALTER TABLE reservations.offers ALTER COLUMN resource_id SET NOT NULL;
 ALTER TABLE reservations.offers
     ADD CONSTRAINT reservations_offers_resource_fk
