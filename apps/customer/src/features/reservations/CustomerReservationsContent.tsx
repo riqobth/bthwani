@@ -828,14 +828,6 @@ export function CustomerReservationsContent({
                     </Body>
                   </Row>
                 </Button>
-                <Button
-                  compact
-                  selected={categoryId === null}
-                  variant={categoryId === null ? "primary" : "secondary"}
-                  onPress={() => void applyOfferFilter(null, appliedSearch)}
-                >
-                  الكل
-                </Button>
                 {categories.filter((row) => row.destination === "reservations" && row.parentId === null && row.active).map((row) => (
                   <Button
                     key={row.id}
