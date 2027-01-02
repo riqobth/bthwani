@@ -166,6 +166,9 @@ export function MerchantWorkspaceSections({
 }: Props) {
  const scope = client.context(session);
  const [showPublication, setShowPublication] = useState(false);
+ const [showOrderSupport, setShowOrderSupport] = useState(false);
+ const [showFinanceExtras, setShowFinanceExtras] = useState(false);
+ const [staffTab, setStaffTab] = useState<'permissions' | 'employees'>('permissions');
  const {availability, availabilityVerified, pendingAvailability} = availabilityOps;
  const {orders} = orderOps;
  async function openOverviewSettings(next:StoreSettingsSection) {
@@ -324,7 +327,6 @@ export function MerchantWorkspaceSections({
    {section==='reviews'&&!logoutPending?<StoreReviewsPanel key={selected.id} client={client} session={session} storeId={selected.id} busy={busy}/>:null}
    {section==='inquiries'&&!logoutPending?<StoreInquiryInbox key={`${selected.id}:${inquiryRequest?.revision??0}`} initialThread={inquiryRequest?.id} client={client} session={session} storeId={selected.id} busy={busy}
     onOrder={id=>{onSetSection('orders');void orderOps.refreshOrders(orderOps.orderFilter,[],false,id)}}/>:null}
-   {section==='orders'&&!logoutPending?<StoreSupportPanel key={selected.id} client={client} session={session} storeId={selected.id} blocked={busy}/>:null}
    <SectionContent active={section === 'orders'}>
     <Stack gap="lg">
      {orders ? (
@@ -363,6 +365,14 @@ export function MerchantWorkspaceSections({
        onRecordReturn={orderOps.recordReturn}
       />
      ) : null}
+     {section==='orders'&&!logoutPending?<Stack gap="sm">
+      <Row justifyContent="flex-start">
+       <Button compact variant="tonal" expanded={showOrderSupport} onPress={()=>setShowOrderSupport(v=>!v)}>
+        {showOrderSupport?'إخفاء دعم الطلبات':'المزيد: دعم الطلبات'}
+       </Button>
+      </Row>
+      {showOrderSupport?<StoreSupportPanel key={selected.id} client={client} session={session} storeId={selected.id} blocked={busy}/>:null}
+     </Stack>:null}
     </Stack>
    </SectionContent>
    <SectionContent active={section === 'promotions'}>
@@ -404,43 +414,57 @@ export function MerchantWorkspaceSections({
      onLoad={onLoadAgreements}
      onConsent={onConsentAgreement}
     >
-    {section === 'finance' && !logoutPending && scope ? <StorePickupCommissionPanel key={scope} client={client} session={session} scope={scope}/> : null}
-    {section === 'finance' && !logoutPending ? <StoreDeliveryFundingPanel
-     client={client} session={session} storeId={selected.id}
-    /> : null}
-    <StoreSubscriptionBillingPanel
-     key={`subscription-billing-${selected.id}`}
-     client={client}
-     session={session}
-     storeId={selected.id}
-     active={section === 'finance' && !logoutPending}
-    />
-    {scope ? <MerchantPrivateBookPanel
-     key={scope}
-     ownerKey={scope}
-     client={client}
-     session={session}
-     active={section === 'finance' && !logoutPending}
-    /> : null}
+    <Row justifyContent="flex-start">
+     <Button compact variant="tonal" expanded={showFinanceExtras} onPress={()=>setShowFinanceExtras(v=>!v)}>
+      {showFinanceExtras?'إخفاء الأدوات المالية الإضافية':'المزيد: العمولات، تمويل التوصيل، الاشتراكات، والدفتر الخاص'}
+     </Button>
+    </Row>
+    {showFinanceExtras?<>
+     {section === 'finance' && !logoutPending && scope ? <StorePickupCommissionPanel key={scope} client={client} session={session} scope={scope}/> : null}
+     {section === 'finance' && !logoutPending ? <StoreDeliveryFundingPanel
+      client={client} session={session} storeId={selected.id}
+     /> : null}
+     <StoreSubscriptionBillingPanel
+      key={`subscription-billing-${selected.id}`}
+      client={client}
+      session={session}
+      storeId={selected.id}
+      active={section === 'finance' && !logoutPending}
+     />
+     {scope ? <MerchantPrivateBookPanel
+      key={scope}
+      ownerKey={scope}
+      client={client}
+      session={session}
+      active={section === 'finance' && !logoutPending}
+     /> : null}
+    </>:null}
     </FinancePanel>
    </SectionContent>
    <SectionContent active={section === 'staff'}>
-    <StoreStaffPanel
+    <Row gap="xs">
+     <Button flex={1} compact selected={staffTab==='permissions'} variant={staffTab==='permissions'?'tonal':'secondary'} onPress={()=>setStaffTab('permissions')}>
+      صلاحيات لوحة المتجر
+     </Button>
+     <Button flex={1} compact selected={staffTab==='employees'} variant={staffTab==='employees'?'tonal':'secondary'} onPress={()=>setStaffTab('employees')}>
+      سجل الموظفين
+     </Button>
+    </Row>
+    {staffTab==='permissions'?<StoreStaffPanel
      key={`staff-${selected.id}`}
      active={section === 'staff' && !logoutPending}
      client={client}
      session={session}
      storeId={selected.id}
      disabled={busy}
-    />
-    <StoreEmployeesPanel
+    />:<StoreEmployeesPanel
      key={`employees-${selected.id}`}
      active={section === 'staff' && !logoutPending}
      client={client}
      session={session}
      storeId={selected.id}
      disabled={busy}
-    />
+    />}
    </SectionContent>
    <SectionContent active={section === 'reservations' && reservationEligible}>
     {reservationEligible && !logoutPending ? <MerchantReservationsPanel key={selected.id} client={client} session={session} storeId={selected.id} disabled={busy} /> : null}

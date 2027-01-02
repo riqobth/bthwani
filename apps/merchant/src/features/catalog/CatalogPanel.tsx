@@ -58,6 +58,7 @@ export function CatalogPanel({ items, gtinAccess, busy, creationBlocked, detail,
  const [batchesOpen,setBatchesOpen]=useState(false);
  const [lotSearchOpen,setLotSearchOpen]=useState(false);
  const [lookupOpen,setLookupOpen]=useState(false);
+ const [toolsOpen,setToolsOpen]=useState(false);
  const [page,setPage]=useState(0);
  const [order,setOrder]=useState<CatalogOrder>('original');
  const [orderOpen,setOrderOpen]=useState(false);
@@ -143,8 +144,15 @@ export function CatalogPanel({ items, gtinAccess, busy, creationBlocked, detail,
     <Body role="status">{filtered.length} من {items.length} صنف</Body>
     {listLocked?<Body>أغلق محرر الصنف لتغيير البحث أو الصفحة.</Body>:null}
    </Stack>
-   <Row alignItems="center" gap="sm" flexWrap="wrap">
-    <Button variant="secondary" expanded={orderOpen} onPress={()=>setOrderOpen(v=>!v)}>ترتيب الكتالوج</Button>
+   <Row alignItems="center" gap="xs" flexWrap="wrap">
+    <Button compact variant={stockReview?'tonal':'secondary'} selected={stockReview!==null} disabled={listLocked}
+     onPress={()=>{setStockReview(v=>v?null:'all');setPage(0);setActionsId(null);onCloseStock()}}>
+     {stockReview?'عرض الكل':`إشارات المخزون (${needsStock.length})`}
+    </Button>
+    <Button compact variant="secondary" expanded={orderOpen} onPress={()=>setOrderOpen(v=>!v)}>ترتيب</Button>
+    <Button compact variant={toolsOpen?'tonal':'secondary'} expanded={toolsOpen} onPress={()=>setToolsOpen(v=>!v)}>
+     {toolsOpen?'إخفاء الأدوات':'أدوات المخزون'}
+    </Button>
     {order!=='original'?<Badge tone="accent">
      {{original:'الترتيب الأصلي',name:'حسب الاسم',quantity:'الأقل مخزونًا أولًا'}[order]}
     </Badge>:null}
@@ -154,16 +162,12 @@ export function CatalogPanel({ items, gtinAccess, busy, creationBlocked, detail,
      <Button key={value} compact selected={order===value} disabled={listLocked} variant={order===value?'tonal':'ghost'}
       onPress={()=>{setOrder(value);setPage(0);setActionsId(null);onCloseStock();setOrderOpen(false)}}>{label}</Button>)}
    </Row>:null}
-   <Row gap="sm" flexWrap="wrap">
-    <Button variant={stockReview?'tonal':'secondary'} selected={stockReview!==null} disabled={listLocked}
-     onPress={()=>{setStockReview(v=>v?null:'all');setPage(0);setActionsId(null);onCloseStock()}}>
-     {stockReview?'عرض جميع المنتجات':`مراجعة إشارات المخزون (${needsStock.length})`}
-    </Button>
-    <Button variant={bundleOpen?'tonal':'secondary'} expanded={bundleOpen} onPress={()=>setBundleOpen(v=>!v)}>معاينة توفر الحزمة</Button>
-    <Button variant={batchesOpen?'tonal':'secondary'} expanded={batchesOpen} onPress={()=>setBatchesOpen(v=>!v)}>أوامر الشراء متعددة الأصناف</Button>
-    <Button variant={lotSearchOpen?'tonal':'secondary'} expanded={lotSearchOpen} onPress={()=>setLotSearchOpen(v=>!v)}>البحث في استلامات الدفعات</Button>
-    <Button variant={lookupOpen?'tonal':'secondary'} expanded={lookupOpen} onPress={()=>setLookupOpen(v=>!v)}>البحث بباركود المنتج</Button>
-   </Row>
+   {toolsOpen?<Row gap="xs" flexWrap="wrap">
+    <Button compact variant={bundleOpen?'tonal':'secondary'} expanded={bundleOpen} onPress={()=>setBundleOpen(v=>!v)}>معاينة توفر الحزمة</Button>
+    <Button compact variant={batchesOpen?'tonal':'secondary'} expanded={batchesOpen} onPress={()=>setBatchesOpen(v=>!v)}>أوامر الشراء</Button>
+    <Button compact variant={lotSearchOpen?'tonal':'secondary'} expanded={lotSearchOpen} onPress={()=>setLotSearchOpen(v=>!v)}>استلامات الدفعات</Button>
+    <Button compact variant={lookupOpen?'tonal':'secondary'} expanded={lookupOpen} onPress={()=>setLookupOpen(v=>!v)}>بحث الباركود</Button>
+   </Row>:null}
    {stockReview?<Body role="status" color="muted">
     {{all:'كل إشارات المخزون',empty:'الأصناف النافدة',low:'الأصناف منخفضة المخزون'}[stockReview]}
    </Body>:null}
@@ -192,10 +196,10 @@ export function CatalogPanel({ items, gtinAccess, busy, creationBlocked, detail,
        {item.stockAttention==='empty'?<Badge tone="danger">نفد المخزون</Badge>:
         item.stockAttention==='low'?<Badge tone="warning">مخزون منخفض</Badge>:null}
       </Row>
-      <Stack flexDirection="row" flexWrap="wrap" gap="sm">
-       {editingId!==item.id?<Button disabled={busy||listLocked} onPress={()=>setEditingId(item.id)}>تحرير العرض — {item.title}</Button>:null}
-       <Button disabled={busy||catalogueImagePending} onPress={()=>{setFocus(undefined);onStock(item.id)}}>عرض المخزون — {item.title}</Button>
-       <Button variant="ghost" disabled={catalogueImagePending} expanded={actionsId===item.id} onPress={()=>setActionsId(current=>current===item.id?null:item.id)}>إجراءات إضافية — {item.title}</Button>
+      <Stack flexDirection="row" flexWrap="wrap" gap="xs">
+       {editingId!==item.id?<Button compact variant="tonal" aria-label={`تحرير العرض — ${item.title}`} disabled={busy||listLocked} onPress={()=>setEditingId(item.id)}>تحرير</Button>:null}
+       <Button compact variant="secondary" aria-label={`عرض المخزون — ${item.title}`} disabled={busy||catalogueImagePending} onPress={()=>{setFocus(undefined);onStock(item.id)}}>المخزون</Button>
+       <Button compact variant="secondary" aria-label={`إجراءات إضافية — ${item.title}`} disabled={catalogueImagePending} expanded={actionsId===item.id} onPress={()=>setActionsId(current=>current===item.id?null:item.id)}>المزيد</Button>
       </Stack>
       {detail?.itemId===item.id?<StockDetailPanel access={gtinAccess} focusStock={focus?.itemId===item.id?focus.stockId:undefined} result={detail.result} busy={busy} onReload={()=>onStock(item.id)} onClose={onCloseStock} history={stockHistory} locations={stockLocations} counts={stockCounts} receiving={stockReceiving} purchases={purchases} shipments={shipments}/>:null}
       {editingId===item.id?<OfferEditForm item={item} access={gtinAccess} busy={busy} onSave={onUpdate} onClose={()=>setEditingId(null)}/>:null}
@@ -228,16 +232,18 @@ export function CatalogPanel({ items, gtinAccess, busy, creationBlocked, detail,
      <Button variant="secondary" disabled={listLocked||visible.index>=visible.count-1} onPress={()=>changePage(visible.index+1)}>الصفحة التالية</Button>
     </Stack>
    </Stack>:null}
-   <CatalogExportPanel access={gtinAccess} busy={busy}/>
-   <CatalogImportPanel key={gtinAccess.storeId+':'+gtinAccess.client.context(gtinAccess.session)} access={gtinAccess}
-    items={items} busy={formLocked||listLocked} onChanged={onCatalogueChanged} onEdit={id=>{
-     if(listLocked)return;
-     setQuery('');setStockReview(null);setActionsId(null);onCloseStock();
-     setPage(Math.max(0,Math.floor(ordered.findIndex(item=>item.id===id)/catalogPageSize)));setEditingId(id);
-    }}/>
-   {gtinAccess.active?<MeasuredOfferManager key={'measured:'+gtinAccess.storeId+':'+gtinAccess.client.context(gtinAccess.session)}
-    access={gtinAccess} reorderRequest={stockRequest!==null&&typeof stockRequest==='object'&&stockRequest.measured?stockRequest:null} onReorderHandled={onStockRequestHandled} blocked={busy||creationBlocked||listLocked||catalogueOpen}
-    onPendingChange={setMeasuredPending} onChanged={onCatalogueChanged}/>:null}
+   {toolsOpen?<>
+    <CatalogExportPanel access={gtinAccess} busy={busy}/>
+    <CatalogImportPanel key={gtinAccess.storeId+':'+gtinAccess.client.context(gtinAccess.session)} access={gtinAccess}
+     items={items} busy={formLocked||listLocked} onChanged={onCatalogueChanged} onEdit={id=>{
+      if(listLocked)return;
+      setQuery('');setStockReview(null);setActionsId(null);onCloseStock();
+      setPage(Math.max(0,Math.floor(ordered.findIndex(item=>item.id===id)/catalogPageSize)));setEditingId(id);
+     }}/>
+    {gtinAccess.active?<MeasuredOfferManager key={'measured:'+gtinAccess.storeId+':'+gtinAccess.client.context(gtinAccess.session)}
+     access={gtinAccess} reorderRequest={stockRequest!==null&&typeof stockRequest==='object'&&stockRequest.measured?stockRequest:null} onReorderHandled={onStockRequestHandled} blocked={busy||creationBlocked||listLocked||catalogueOpen}
+     onPendingChange={setMeasuredPending} onChanged={onCatalogueChanged}/>:null}
+   </>:null}
    <Card gap="sm">
     <ItemTitle>إضافة عرض من الكتالوج</ItemTitle>
     <Body>اختر منتجًا من كتالوج المشغّل وحدد سعره ومخزونه في متجرك.</Body>
