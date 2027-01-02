@@ -104,14 +104,14 @@ export function MerchantHeader({wide,stores,selected,busy,hasNotifications=false
    <Button compact variant="ghost" onPress={dismiss}>إغلاق</Button>
   </View>:null;
  return <View style={{zIndex:30,backgroundColor:t.surface,borderRadius:radii.card,borderWidth:1,borderColor:t.border,...elevation.card}}>
-  {!wide?<Stack flexDirection="row" alignItems="center" gap="sm" padding="sm">
+  {!wide?<Stack flexDirection="row" alignItems="center" gap="sm" padding="xs">
    <View style={{flex:1}}/>
    <BrandSignature appRole="merchant" compact/>
    <View style={{flex:1}}/>
    {iconButton('bell','الإشعارات','notifications')}
    {iconButton('user','الحساب','account')}
   </Stack>:null}
-  <Stack flexDirection="row" alignItems="center" gap="sm" padding="md">
+  <Stack flexDirection="row" alignItems="center" gap="sm" padding={wide?'md':'xs'}>
    <Pressable ref={storeTrigger} aria-expanded={menu==='stores'} accessibilityRole="button" accessibilityLabel={selected ? `تغيير المتجر، ${selected.name}` : 'تغيير المتجر، اختر متجراً'} accessibilityState={{expanded:menu==='stores',disabled:busy}}
     disabled={busy} onPress={()=>toggle('stores')}
     style={({pressed})=>({flex:wide?undefined:1,minWidth:wide?240:undefined,maxWidth:wide?340:undefined,minHeight:42,borderWidth:1,borderColor:menu==='stores'?t.accent:t.border,borderRadius:radii.pill,

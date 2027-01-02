@@ -129,7 +129,7 @@ export function StoreOrderDeliveryReschedule({client,session,order,busy,onChange
 
  const eligible=order.handoverMethod==='delivery'&&['pending','accepted','ready'].includes(order.status);
  if(!eligible)return null;
- if(!opened)return <Button variant="ghost" disabled={busy} onPress={()=>{setOpened(true);void load()}}>
+ if(!opened)return <Button compact variant="secondary" disabled={busy} onPress={()=>{setOpened(true);void load()}}>
   اقتراح موعد توصيل بديل
  </Button>;
  const canPropose=!proposal||proposal.state==='accepted'||proposal.state==='rejected'||proposal.state==='stale';

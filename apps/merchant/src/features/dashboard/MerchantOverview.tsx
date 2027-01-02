@@ -191,6 +191,7 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
     {key:'intake',label:'الاستقبال',ok:!!availability&&!intake.actions.includes('operations')&&!intake.actions.includes('hours'),onPress:()=>openSettings('operations')},
     {key:'delivery',label:'طرق الخدمة',ok:!intake.actions.includes('delivery'),onPress:()=>openSettings('delivery')},
     {key:'stock',label:'المخزون',ok:stockReview?stockReview.empty===0:false,onPress:()=>openCatalog('empty')},
+    {key:'orderable',label:'قابلية الطلب',ok:!intake.actions.includes('offers')&&!intake.actions.includes('stock')&&!intake.actions.includes('orderability')&&(readiness?readiness.orderable:profile?.stage!=='published'),onPress:()=>openCatalog(null)},
    ];
    const readyScore=Math.round((checks.filter(c=>c.ok).length/checks.length)*100);
    const share=(n:number)=>totalFlowCount>0?Math.round((n/totalFlowCount)*100):0;
@@ -212,32 +213,34 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
        <SectionTitle color={isBrand?'onBrand':'text'}>{priority.title}</SectionTitle>
       </Stack>
      </Row>
-     <Row gap="xs" flexWrap="wrap" alignItems="center">
+     <Stack gap="xs" width={wide?undefined:'100%'}>
       <Pressable accessibilityRole="button" accessibilityLabel={priority.cta} disabled={busy} onPress={priority.onAction}
-       style={({pressed})=>({minHeight:38,paddingHorizontal:spacing.lg,borderRadius:radii.pill,alignItems:'center',justifyContent:'center',
+       style={({pressed})=>({minHeight:42,paddingHorizontal:spacing.lg,borderRadius:radii.pill,alignItems:'center',justifyContent:'center',
         flexDirection:'row',gap:spacing.xs,opacity:pressed?0.9:1,...elevation.card,
         backgroundColor:isBrand?t.surface:t.action})}>
        <Body size="caption" emphasis="strong" color={isBrand?'brand':'onAction'}>{priority.cta}</Body>
        <Feather name="arrow-left" size={14} color={isBrand?t.brand:t.onAction}/>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="إدارة العروض" disabled={busy} onPress={()=>openCatalog(null)}
-       style={({pressed})=>({minHeight:38,paddingHorizontal:spacing.md,borderRadius:radii.pill,alignItems:'center',justifyContent:'center',
-        backgroundColor:isBrand?(pressed?t.onBrandOverlay:t.onBrandSurface):(pressed?t.control:t.surface)})}>
-       <Body size="caption" emphasis="strong" color={isBrand?'onBrand':'text'}>العروض</Body>
-      </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="معاينة المظهر" disabled={busy} onPress={()=>openSettings('appearance')}
-       style={({pressed})=>({minHeight:38,paddingHorizontal:spacing.md,borderRadius:radii.pill,alignItems:'center',justifyContent:'center',
-        backgroundColor:isBrand?(pressed?t.onBrandOverlay:t.onBrandSurface):(pressed?t.control:t.surface)})}>
-       <Body size="caption" emphasis="strong" color={isBrand?'onBrand':'text'}>المظهر</Body>
-      </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="تحديث أعداد الطلبات" disabled={busy||summary===undefined}
-       onPress={onRefreshSummary}
-       style={({pressed})=>({width:38,height:38,borderRadius:radii.pill,
-        backgroundColor:isBrand?(pressed?t.onBrandOverlay:t.onBrandSurface):(pressed?t.control:t.surface),
-        alignItems:'center',justifyContent:'center',opacity:busy||summary===undefined?0.5:1})}>
-       <Feather name="refresh-cw" size={15} color={fg}/>
-      </Pressable>
-     </Row>
+      <Row gap="xs" alignItems="center">
+       <Pressable accessibilityRole="button" accessibilityLabel="إدارة العروض" disabled={busy} onPress={()=>openCatalog(null)}
+        style={({pressed})=>({flex:wide?undefined:1,minHeight:36,paddingHorizontal:spacing.md,borderRadius:radii.pill,alignItems:'center',justifyContent:'center',
+         backgroundColor:isBrand?(pressed?t.onBrandOverlay:t.onBrandSurface):(pressed?t.control:t.surface)})}>
+        <Body size="caption" emphasis="strong" color={isBrand?'onBrand':'text'}>العروض</Body>
+       </Pressable>
+       <Pressable accessibilityRole="button" accessibilityLabel="معاينة المظهر" disabled={busy} onPress={()=>openSettings('appearance')}
+        style={({pressed})=>({flex:wide?undefined:1,minHeight:36,paddingHorizontal:spacing.md,borderRadius:radii.pill,alignItems:'center',justifyContent:'center',
+         backgroundColor:isBrand?(pressed?t.onBrandOverlay:t.onBrandSurface):(pressed?t.control:t.surface)})}>
+        <Body size="caption" emphasis="strong" color={isBrand?'onBrand':'text'}>المظهر</Body>
+       </Pressable>
+       <Pressable accessibilityRole="button" accessibilityLabel="تحديث أعداد الطلبات" disabled={busy||summary===undefined}
+        onPress={onRefreshSummary}
+        style={({pressed})=>({width:36,height:36,borderRadius:radii.pill,
+         backgroundColor:isBrand?(pressed?t.onBrandOverlay:t.onBrandSurface):(pressed?t.control:t.surface),
+         alignItems:'center',justifyContent:'center',opacity:busy||summary===undefined?0.5:1})}>
+        <Feather name="refresh-cw" size={14} color={fg}/>
+       </Pressable>
+      </Row>
+     </Stack>
     </View>
     <Stack flexDirection={wide?'row':'column'} gap="md" alignItems="stretch">
      <Stack flex={wide?1.35:undefined} gap="md">

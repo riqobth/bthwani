@@ -43,7 +43,7 @@ export function OrderStockReview({client,session,order,busy,snapshot,onTransitio
   {current?.next?<Button variant="ghost" compact disabled={busy||current.loading} onPress={()=>void load(current.next??undefined)}>
    {current.loading?'جارٍ مراجعة الدفعات…':current.failed?'إعادة مراجعة الدفعات':'عرض دفعات أخرى'}
   </Button>:null}
-  <Button variant="ghost" compact disabled={busy||current?.loading} onPress={()=>void load()}>
+  <Button variant="secondary" compact disabled={busy||current?.loading} onPress={()=>void load()}>
    {current?.loading&&!current.next?'جارٍ مراجعة الدفعات…':current?.failed&&!current.next?'إعادة مراجعة الدفعات':'مراجعة دفعات الطلب'}
   </Button>
  </Stack>;

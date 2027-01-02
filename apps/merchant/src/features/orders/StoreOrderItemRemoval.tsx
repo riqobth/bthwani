@@ -96,7 +96,7 @@ export function StoreOrderItemRemoval({client,session,order,busy,onChanged}:{
  }
  const eligible=['accepted','ready'].includes(order.status)&&order.items.length>1&&!order.items.some(i=>i.measuredQuantity)&&
   (!order.deliveryStatus||['withdrawn','expired','assigned','authorized'].includes(order.deliveryStatus));
- if(!opened)return <Button variant="ghost" disabled={busy} onPress={()=>{setOpened(true);void load()}}>
+ if(!opened)return <Button compact variant="secondary" disabled={busy} onPress={()=>{setOpened(true);void load()}}>
   {eligible&&!order.itemRemovalPending?'اقتراح إزالة أصناف':'مراجعة اقتراح إزالة أصناف'}
  </Button>;
  const canPropose=eligible&&(!proposal||proposal.state==='accepted'||proposal.state==='rejected'||proposal.state==='stale');
