@@ -156,7 +156,7 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       setError("أدخل قيمة عرض سعر صالحة.");
       return;
     }
-    const parsedWeightKg = weightKgInput.trim() ? Number(weightKgInput.trim()) : NaN;
+    const parsedWeightKg = weightKgInput.trim() ? Number(weightKgInput.trim()) : Number.NaN;
     const parsedWeightGrams = Number.isFinite(parsedWeightKg) ? Math.round(parsedWeightKg * 1000) : 0;
     if (nextStatus === "quoted" && (!itemTypeInput || !sizeClassInput || parsedWeightGrams < 1 || parsedWeightGrams > 500000)) {
       setError("أكمل نوع الغرض وحجمه ووزنه التقريبي قبل إرسال السعر.");

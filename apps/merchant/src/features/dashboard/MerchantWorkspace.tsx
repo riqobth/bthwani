@@ -208,7 +208,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  }, []);
  const reservationEligible=!!selected&&reservationEligibility?.storeId===selected.id&&(reservationEligibility.eligible||reservationEligibility.hasHistory);
  const reservationEligibilityLoading=!!selected&&(access.get(selected.id)==='owner'||access.get(selected.id)==='manager')&&reservationEligibility?.storeId!==selected.id;
- const shoppingEnabled=!(selected&&reservationEligibility?.storeId===selected.id&&!reservationEligibility.shoppingEnabled);
+ const shoppingEnabled = !(selected && reservationEligibility?.storeId === selected.id && !reservationEligibility.shoppingEnabled);
  useEffect(()=>{
   let live=true;
   const storeId=selected?.id;

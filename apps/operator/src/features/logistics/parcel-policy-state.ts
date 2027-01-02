@@ -21,7 +21,7 @@ export function policyDraft(policy: ParcelPolicy | null): ParcelPolicyDraft {
     version: policy.version,
     items: [...policy.allowedItemTypes],
     sizes: [...policy.allowedSizeClasses],
-    weight: (policy.maxWeightGrams / 1000).toFixed(3).replace(/\.?0+$/, ''),
+    weight: (policy.maxWeightGrams / 1000).toFixed(3).replace(/0+$/, '').replace(/\.$/, ''),
     allowFragile: policy.allowFragile,
     reasons: [...policy.returnReasons],
   } : {version:0, items:[], sizes:[], weight:'', allowFragile:true, reasons:[]};
@@ -52,9 +52,9 @@ export function policyInput(draft: ParcelPolicyDraft, requestId: string): Publis
     !choices(draft.reasons,parcelReturnReasons,false) || weight===null) return null;
   return {
     requestId, expectedVersion:draft.version,
-    allowedItemTypes:[...draft.items].sort(),
-    allowedSizeClasses:[...draft.sizes].sort(),
-    maxWeightGrams:weight, allowFragile:draft.allowFragile, returnReasons:[...draft.reasons].sort(),
+    allowedItemTypes:[...draft.items].sort((a,b)=>a.localeCompare(b)),
+    allowedSizeClasses:[...draft.sizes].sort((a,b)=>a.localeCompare(b)),
+    maxWeightGrams:weight, allowFragile:draft.allowFragile, returnReasons:[...draft.reasons].sort((a,b)=>a.localeCompare(b)),
   };
 }
 

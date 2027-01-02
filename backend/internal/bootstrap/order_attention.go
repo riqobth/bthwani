@@ -24,7 +24,7 @@ func reconcileOrderAttention(ctx context.Context, db *pgxpool.Pool, order int64)
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback(context.Background())
+	defer tx.Rollback(context.WithoutCancel(ctx))
 	var raw []byte
 	if err = tx.QueryRow(ctx, `SELECT commerce.evaluate_order_attention($1)`, order).Scan(&raw); err != nil {
 		return err

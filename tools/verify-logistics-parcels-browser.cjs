@@ -103,7 +103,7 @@ async function publishFragileDenyingPolicy(browser) {
 
 async function checkRole(browser, role, navigateAndWait) {
   const session = await login(browser, role);
-  const entry = { role, url: '', dir: null, violations: [], consoleErrors: [], httpErrors: [], error: null };
+  const entry = { role, url: '', dir: '', violations: [], consoleErrors: [], httpErrors: [], error: null };
   try {
     await navigateAndWait(session);
     entry.url = session.page.url();

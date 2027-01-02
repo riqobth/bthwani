@@ -2,6 +2,7 @@ import type {StorePolicyRevisions,MeasuredQuantity,ReviewedCheckout,VariableOffe
 import type {MeasuredPickup} from '../stores/measured-pickup';
 
 export type MeasuredPayment={paymentMode:'wallet'|'cash'|'mixed';walletMinor?:number;riskConfirmed?:boolean};
+const defaultMeasuredPayment:MeasuredPayment={paymentMode:'wallet'};
 
 export function measuredCheckoutBody(
  storeId: number,
@@ -13,7 +14,7 @@ export function measuredCheckoutBody(
  preparationNote?:{text:string;identityVersion:string},
  automaticDiscountReview?:ReviewedCheckout['automaticDiscountReview'],
  finalSubtotalMinor?:number,
- payment:MeasuredPayment={paymentMode:'wallet'},
+ payment:MeasuredPayment=defaultMeasuredPayment,
 ): ReviewedCheckout {
  return {
   storeId,

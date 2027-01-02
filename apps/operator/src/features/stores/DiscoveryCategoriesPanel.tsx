@@ -190,8 +190,8 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
       {title:'المتجر',dataIndex:'name'},{title:'التصنيف',render:(_,r)=>categories.find(c=>c.id===r.categoryId)?.nameAr??'غير مصنف'},
       {title:'إجراء',render:(_,r)=><Button disabled={busy} onClick={()=>{setAssignment(r);setSelected(r.categoryId);setError('')}}>تغيير</Button>},
      ]}/>
-     <Space><Button disabled={busy||cursors.length<2} onClick={()=>page(0,false)}>السابق</Button>
-      <Button disabled={busy||stores.length<100} onClick={()=>{const last=stores.at(-1);if(last)page(last.id,true);}}>التالي</Button>
+     <Space><Button disabled={busy||cursors.length<2} onClick={()=>void page(0,false)}>السابق</Button>
+      <Button disabled={busy||stores.length<100} onClick={()=>{const last=stores.at(-1);if(last)void page(last.id,true);}}>التالي</Button>
       <Button disabled={busy} onClick={()=>void load(cursors.at(-1)??0)}>تحديث</Button></Space>
     </Space>},
     {key:'reservation-assign',label:'ربط تصنيفات الحجوزات',children:<Space orientation="vertical" style={{width:'100%'}}>
