@@ -46,6 +46,9 @@ func buildCaptainTask(row fulfillmentqueries.CaptainTasksRow, includeSource, inc
 		Stage:    httpapi.CaptainTaskStage(row.Stage),
 		Revision: strconv.FormatInt(row.Revision, 10),
 	}
+	if row.OnTheWayRequest != "" && includeSource && row.DeliverySource.Valid && row.DeliverySource.String == "bthwani" && row.Stage != "offered" && !row.CustodyReturnAvailable {
+		task.OnTheWayRequest = &row.OnTheWayRequest
+	}
 	if row.Stage == "offered" {
 		task.OfferSeconds = &row.OfferSeconds
 		if row.Targeted.Valid && row.Targeted.Bool {

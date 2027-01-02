@@ -95,6 +95,10 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,fromNotifi
      {rescheduleDecision!==undefined?<Banner tone="info" role="status">{rescheduleDecision?'تم قبول الموعد البديل وتحديث الطلب.':'تم رفض الموعد البديل.'}</Banner>:null}
      {itemRemovalNotice?<ItemRemovalNotice outcome={itemRemovalNotice}/>:null}
      <CustomerOrderSummary order={entry} showPrices/>
+     {entry.onTheWayRequest?<Stack gap="xs">
+      <Body emphasis="strong">طلب على طريقي</Body>
+      <Body>{entry.onTheWayRequest}</Body>
+     </Stack>:null}
      {reader.scope?<ReceiptPaymentActions key={`${reader.scope}:payment:${entry.id}`}
       client={reader.client} session={reader.session} scope={reader.scope} order={entry} busy={busy} onRefresh={refreshOrder}/>:null}
      <OrderSafetyGate client={reader.client} session={reader.session} id={entry.id} revision={entry.revision}

@@ -40,7 +40,7 @@ func matchesStorePolicies(input *httpapi.StorePolicyRevisions, pages *[]httpapi.
 }
 
 func matchesOffers(input httpapi.CreateOrderInput, order httpapi.Order) bool {
-	if !reflect.DeepEqual(input.Gift, order.Gift) {
+	if !reflect.DeepEqual(input.OnTheWayRequest, order.OnTheWayRequest) || !reflect.DeepEqual(input.Gift, order.Gift) {
 		return false
 	}
 	if !matchesStorePolicies(input.StorePolicyRevisions, order.StorePolicies) {
@@ -314,6 +314,23 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 			if giftBound == -4 {
 				status = 403
 			} else if giftBound == -2 {
+				status = 400
+			}
+			httpapi.WriteError(w, status)
+			return
+		}
+		onWayBound, onWayErr := a.queries.BindOrderOnWayRequest(r.Context(), commercequeries.BindOrderOnWayRequestParams{
+			Subject: subj, TargetOrder: orderID, RequestKey: pgtype.UUID{Bytes: input.RequestId, Valid: true}, Reviewed: reviewed,
+		})
+		if onWayErr != nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		if onWayBound != 1 {
+			status := 409
+			if onWayBound == -4 {
+				status = 403
+			} else if onWayBound == -2 {
 				status = 400
 			}
 			httpapi.WriteError(w, status)

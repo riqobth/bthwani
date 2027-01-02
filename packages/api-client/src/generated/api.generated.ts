@@ -13223,6 +13223,8 @@ export interface components {
             finalSubtotalMinor: number;
         };
         CreateOrderInput: {
+            /** @description Optional informational request for the platform Captain. Does not authorize a purchase or charge. */
+            onTheWayRequest?: string;
             gift?: components["schemas"]["OrderGift"];
             /**
              * Format: int64
@@ -13298,6 +13300,8 @@ export interface components {
             message?: string;
         };
         Order: {
+            /** @description Optional informational request for the platform Captain. Does not authorize a purchase or charge. */
+            onTheWayRequest?: string;
             /** @description Whether the purchaser may share a price-free gift receipt for the current order. */
             giftReceiptAvailable?: boolean;
             gift?: components["schemas"]["OrderGift"];
@@ -13448,6 +13452,8 @@ export interface components {
             end: string;
         };
         CaptainTask: {
+            /** @description Optional informational request for the platform Captain. Does not authorize a purchase or charge. */
+            onTheWayRequest?: string;
             /** @description The accepted delivery window, when the Store order has one. */
             deliveryWindow?: components["schemas"]["DeliveryWindow"];
             /**
@@ -13742,6 +13748,8 @@ export interface components {
             preparationNote?: components["schemas"]["CheckoutPreparationNote"];
         };
         ReviewedCheckoutInput: {
+            /** @description Optional informational request for the platform Captain. Does not authorize a purchase or charge. */
+            onTheWayRequest?: string;
             gift?: components["schemas"]["OrderGift"];
             /**
              * Format: int64

@@ -192,7 +192,7 @@ SELECT order_id, store_id, stage, revision, coalesce(handoff_code, '')::text AS 
        delivery_window_start, delivery_window_end,
        coalesce(custody_return_available,false)::boolean AS custody_return_available,
        targeted, vehicle_binding::jsonb AS vehicle_binding, assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN delivery_latitude IS NOT NULL AND delivery_longitude IS NOT NULL
-         THEN jsonb_build_object('latitude',delivery_latitude,'longitude',delivery_longitude) END::jsonb AS delivery_pin, finance.captain_order_cash_due($1,order_id)::jsonb AS cash_due
+         THEN jsonb_build_object('latitude',delivery_latitude,'longitude',delivery_longitude) END::jsonb AS delivery_pin, finance.captain_order_cash_due($1,order_id)::jsonb AS cash_due, coalesce(commerce.captain_on_way_request($1,order_id),'')::text AS on_the_way_request
 FROM fulfillment.captain_board
 WHERE provider_subject = $1 AND stage IN ('offered','assigned','authorized','picked_up') ORDER BY order_id
 `
@@ -221,6 +221,7 @@ type CaptainTasksRow struct {
 	AssignedVehicle         []byte
 	DeliveryPin             []byte
 	CashDue                 []byte
+	OnTheWayRequest         string
 }
 
 func (q *Queries) CaptainTasks(ctx context.Context, subject pgtype.UUID) ([]CaptainTasksRow, error) {
@@ -256,6 +257,7 @@ func (q *Queries) CaptainTasks(ctx context.Context, subject pgtype.UUID) ([]Capt
 			&i.AssignedVehicle,
 			&i.DeliveryPin,
 			&i.CashDue,
+			&i.OnTheWayRequest,
 		); err != nil {
 			return nil, err
 		}

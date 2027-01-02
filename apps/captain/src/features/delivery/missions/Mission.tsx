@@ -104,6 +104,11 @@ export function Mission({task,send,busy:externalBusy,seconds,session,client,simu
    </Body>
   </Row>:null}
   {task.deliveryWindow?<Body color="muted">موعد التوصيل المعتمد: {formatDate(task.deliveryWindow.start)} – {formatDate(task.deliveryWindow.end)}</Body>:null}
+  {task.onTheWayRequest?<Stack gap="xs" padding="sm" radius="control" background="tint">
+   <Body emphasis="strong">طلب على طريقي من العميل</Body>
+   <Body>{task.onTheWayRequest}</Body>
+   <Body size="caption" color="muted">طلب اختياري للتواصل فقط. لا يتضمن موافقة على شراء أو تحصيل مبلغ.</Body>
+  </Stack>:null}
   {task.cashDue?<Body emphasis="strong">المبلغ المطلوب تحصيله عند التسليم · {formatMoney(task.cashDue.amountMinor,task.cashDue.currency)}</Body>:null}
   {stage==='offered'?<Stack background="highlight" radius="medium" padding="md" gap="xs">
    <Body color="onHighlight" emphasis="strong">متبقي للقبول {seconds} ثانية</Body>

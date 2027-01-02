@@ -8,7 +8,7 @@ import { parseCentralPickup,parsePickupLocation,parsePickupSelection } from '../
 import { orderStatuses } from './order-status-validation';
 import {parseStorePolicies,parseStorePolicyRevisions,storePolicyRevisions} from '../content/store-pages';
 import { parseOrderTenderSplit } from './order-payment-validation';
-import { isNonNilUuid,nonnegativeMinor,record,storeId,trimmedText } from '../../validation/primitives';
+import { isNonNilUuid,nonnegativeMinor,record,storeId,trimmedText,validDraftText } from '../../validation/primitives';
 
 function parseOrderGift(value:unknown,status:number):NonNullable<Order['gift']>{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==Number(Object.hasOwn(value,'message'))||
@@ -89,6 +89,8 @@ function parseAppliedOrderCoupon(value:unknown):AppliedOrderCoupon{
 export function parseOrder(value:unknown):Order{
  if(!record(value)||Array.isArray(value))throw new ServiceError(503);
  if(!storeId(value.storeId))throw new ServiceError(503);
+ const onTheWayRequest=value.onTheWayRequest;
+ if(onTheWayRequest!==undefined&&(typeof onTheWayRequest!=='string'||!onTheWayRequest||onTheWayRequest.trim()!==onTheWayRequest||!validDraftText(onTheWayRequest)||Array.from(onTheWayRequest).length>300))throw new ServiceError(503);
  const gift=value.gift===undefined?undefined:parseOrderGift(value.gift,503);
  const giftReceiptAvailable=value.giftReceiptAvailable;
  if((gift===undefined)!==(giftReceiptAvailable===undefined)||giftReceiptAvailable!==undefined&&
@@ -133,7 +135,7 @@ export function parseOrder(value:unknown):Order{
  const review=value.afterDeliveryReview===undefined?undefined:parseAfterDeliveryReview(value.afterDeliveryReview);
  if(review&&(value.status!=='completed'||review.orderId!==value.id))throw new ServiceError(503);
  const appliedCoupon=value.appliedCoupon===undefined?undefined:parseAppliedOrderCoupon(value.appliedCoupon);
- if(Object.keys(value).length!==7+Number(deliveryReschedulePending!==undefined)+Number(gift!==undefined)+Number(giftReceiptAvailable!==undefined)+Number(itemRemovalPending!==undefined)+Number(acceptanceReady!==undefined)+Number(storePolicies!==undefined)+Number(review!==undefined)+Number(value.returnedItems!==undefined)+Number(delivery!==undefined)+Number(payment!==undefined)+Number(handoverMethod!==undefined)+Number(hasDestination)+Number(deliverySource!==undefined)+Number(pickupLocation!==undefined)+Number(centralPickup!==undefined)+Number(appliedCoupon!==undefined)+Number(assignedVehicle!==undefined)+Number(paymentSplit!==undefined)||
+ if(Object.keys(value).length!==7+Number(onTheWayRequest!==undefined)+Number(deliveryReschedulePending!==undefined)+Number(gift!==undefined)+Number(giftReceiptAvailable!==undefined)+Number(itemRemovalPending!==undefined)+Number(acceptanceReady!==undefined)+Number(storePolicies!==undefined)+Number(review!==undefined)+Number(value.returnedItems!==undefined)+Number(delivery!==undefined)+Number(payment!==undefined)+Number(handoverMethod!==undefined)+Number(hasDestination)+Number(deliverySource!==undefined)+Number(pickupLocation!==undefined)+Number(centralPickup!==undefined)+Number(appliedCoupon!==undefined)+Number(assignedVehicle!==undefined)+Number(paymentSplit!==undefined)||
   !storeId(value.id)||!storeId(value.storeId)||!nonnegativeMinor(value.totalMinor)||
   typeof value.status!=='string'||!orderStatuses.has(value.status)||
   typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
@@ -159,6 +161,7 @@ export function parseOrder(value:unknown):Order{
  return {
   id:value.id,
   storeId:value.storeId,
+  ...(onTheWayRequest===undefined?{}:{onTheWayRequest:onTheWayRequest as string}),
   ...(gift===undefined?{}:{gift,giftReceiptAvailable:giftReceiptAvailable as boolean}),
   ...(itemRemovalPending===undefined?{}:{itemRemovalPending:true}),
   ...(deliveryReschedulePending===undefined?{}:{deliveryReschedulePending:true}),
@@ -203,6 +206,9 @@ export function parseOrders(value:unknown,parse=parseOrder):Order[]{
 export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout{
  if(!record(value)||Array.isArray(value)||
   !isNonNilUuid(value.requestId)||!storeId(value.storeId)||!Array.isArray(value.items)||value.items.length<1||value.items.length>50)throw new ServiceError(status);
+ const onTheWayRequest=value.onTheWayRequest;
+ if(onTheWayRequest!==undefined&&(typeof onTheWayRequest!=='string'||!onTheWayRequest||onTheWayRequest.trim()!==onTheWayRequest||!validDraftText(onTheWayRequest)||Array.from(onTheWayRequest).length>300||
+  value.handoverMethod!=='delivery'||value.deliverySource!=='bthwani'))throw new ServiceError(status);
  const gift=value.gift===undefined?undefined:parseOrderGift(value.gift,status);
  const draftToken=value.draftToken;
  if(draftToken!==undefined&&!isNonNilUuid(draftToken))throw new ServiceError(status);
@@ -251,7 +257,7 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
  if(hasCoupon&&(!couponCode||!/^[A-Z0-9_-]{3,32}$/.test(couponCode)))throw new ServiceError(status);
  if(hasSource&&deliverySource!=='bthwani'&&deliverySource!=='store')throw new ServiceError(status);
  if(value.handoverMethod!=='delivery'&&hasSource)throw new ServiceError(status);
- if(Object.keys(value).length!==4+Number(gift!==undefined)+Number(draftToken!==undefined)+Number(storePolicyRevisions!==undefined)+Number(deliveryThresholdReview!==undefined)+Number(hasHandover)+Number(hasDest)+Number(hasSource)+Number(pickupSelection!==undefined)+Number(centralPickup!==undefined)+Number(hasCoupon)+Number(automaticDiscountReview!==undefined)+Number(fingerprint!==undefined)+Number(paymentMode!==undefined)+Number(riskConfirmed!==undefined)+Number(savedAddressId!==undefined)+Number(walletMinor!==undefined)+Number(campaignId!==undefined))throw new ServiceError(status);
+ if(Object.keys(value).length!==4+Number(onTheWayRequest!==undefined)+Number(gift!==undefined)+Number(draftToken!==undefined)+Number(storePolicyRevisions!==undefined)+Number(deliveryThresholdReview!==undefined)+Number(hasHandover)+Number(hasDest)+Number(hasSource)+Number(pickupSelection!==undefined)+Number(centralPickup!==undefined)+Number(hasCoupon)+Number(automaticDiscountReview!==undefined)+Number(fingerprint!==undefined)+Number(paymentMode!==undefined)+Number(riskConfirmed!==undefined)+Number(savedAddressId!==undefined)+Number(walletMinor!==undefined)+Number(campaignId!==undefined))throw new ServiceError(status);
  const handoverMethod=value.handoverMethod;
  if(hasHandover&&handoverMethod!=='pickup'&&handoverMethod!=='delivery')throw new ServiceError(status);
  if((pickupSelection||centralPickup)&&handoverMethod!=='pickup'||pickupSelection&&centralPickup)throw new ServiceError(status);
@@ -287,6 +293,7 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
   !Number.isSafeInteger(total)||(typeof walletMinor==='number'&&walletMinor>=expectedTotalMinor)||(handoverMethod==='delivery'&&expectedTotalMinor===0))throw new ServiceError(status);
  return {
   requestId:value.requestId.toLowerCase(),
+  ...(onTheWayRequest===undefined?{}:{onTheWayRequest:onTheWayRequest as string}),
   ...(gift===undefined?{}:{gift}),
   ...(storePolicyRevisions===undefined?{}:{storePolicyRevisions}),
   ...(deliveryThresholdReview===undefined?{}:{deliveryThresholdReview}),
@@ -330,6 +337,7 @@ export function reviewedOrder(value:unknown,body:Checkout):Order{
  if(body.paymentMode==='mixed'&&(!order.paymentSplit||order.paymentSplit.walletMinor!==body.walletMinor))throw new ServiceError(503);
  if(body.paymentMode!=='mixed'&&order.paymentSplit)throw new ServiceError(503);
  if(body.paymentMode!=='cash'&&body.paymentMode!=='mixed'&&order.paymentStatus!==undefined&&['cash_due','cash_collected','cash_handed_over'].includes(order.paymentStatus))throw new ServiceError(503);
+ if(body.onTheWayRequest!==order.onTheWayRequest)throw new ServiceError(503);
  if((body.gift===undefined)!==(order.gift===undefined)||body.gift?.message!==order.gift?.message)throw new ServiceError(503);
  const expectedCoupon=body.automaticDiscountReview?body.automaticDiscountReview.code:body.couponCode?.trim().toUpperCase();
  if(body.automaticDiscountReview&&body.automaticDiscountReview.discountMinor!==(order.appliedCoupon?.discountMinor??0))throw new ServiceError(503);

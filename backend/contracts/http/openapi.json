@@ -103242,6 +103242,12 @@
           "expectedTotalMinor"
         ],
         "properties": {
+          "onTheWayRequest": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "Optional informational request for the platform Captain. Does not authorize a purchase or charge."
+          },
           "gift": {
             "$ref": "#/components/schemas/OrderGift"
           },
@@ -103456,6 +103462,12 @@
           "items"
         ],
         "properties": {
+          "onTheWayRequest": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "Optional informational request for the platform Captain. Does not authorize a purchase or charge."
+          },
           "giftReceiptAvailable": {
             "type": "boolean",
             "description": "Whether the purchaser may share a price-free gift receipt for the current order."
@@ -104027,6 +104039,12 @@
           "revision"
         ],
         "properties": {
+          "onTheWayRequest": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "Optional informational request for the platform Captain. Does not authorize a purchase or charge."
+          },
           "deliveryWindow": {
             "$ref": "#/components/schemas/DeliveryWindow",
             "description": "The accepted delivery window, when the Store order has one."
@@ -105097,6 +105115,12 @@
           "expectedTotalMinor"
         ],
         "properties": {
+          "onTheWayRequest": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "Optional informational request for the platform Captain. Does not authorize a purchase or charge."
+          },
           "gift": {
             "$ref": "#/components/schemas/OrderGift"
           },

@@ -53,6 +53,30 @@ func (q *Queries) BindOrderGift(ctx context.Context, arg BindOrderGiftParams) (i
 	return result, err
 }
 
+const bindOrderOnWayRequest = `-- name: BindOrderOnWayRequest :one
+SELECT commerce.bind_order_on_way_request($1::uuid,$2::bigint,
+ $3::uuid,$4::jsonb)::bigint AS result
+`
+
+type BindOrderOnWayRequestParams struct {
+	Subject     pgtype.UUID
+	TargetOrder int64
+	RequestKey  pgtype.UUID
+	Reviewed    []byte
+}
+
+func (q *Queries) BindOrderOnWayRequest(ctx context.Context, arg BindOrderOnWayRequestParams) (int64, error) {
+	row := q.db.QueryRow(ctx, bindOrderOnWayRequest,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.RequestKey,
+		arg.Reviewed,
+	)
+	var result int64
+	err := row.Scan(&result)
+	return result, err
+}
+
 const bindOrderPreparationNotes = `-- name: BindOrderPreparationNotes :one
 SELECT commerce.bind_order_preparation_notes($1::uuid,$2::bigint,
  $3::uuid,$4::jsonb)::bigint AS result
@@ -1183,6 +1207,7 @@ SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, coales
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.delivery_latitude, o.delivery_longitude, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items,
        (SELECT g.gift FROM commerce.customer_order_gifts g WHERE g.provider_subject=o.provider_subject AND g.order_id=o.id)::jsonb AS gift,
+       coalesce((SELECT r.request_text FROM commerce.customer_on_way_requests r WHERE r.provider_subject=o.provider_subject AND r.order_id=o.id),'')::text AS on_the_way_request,
        coalesce((SELECT g.receipt_available FROM commerce.customer_order_gifts g WHERE g.provider_subject=o.provider_subject AND g.order_id=o.id),false)::boolean AS gift_receipt_available,
        o.item_removal_pending::boolean AS item_removal_pending,
        commerce.customer_delivery_reschedule_pending(o.provider_subject,o.id)::boolean AS delivery_reschedule_pending,
@@ -1238,6 +1263,7 @@ type ReadCustomerOrdersRow struct {
 	AfterDeliveryReview       []byte
 	ReturnedItems             []byte
 	Gift                      []byte
+	OnTheWayRequest           string
 	GiftReceiptAvailable      bool
 	ItemRemovalPending        bool
 	DeliveryReschedulePending bool
@@ -1288,6 +1314,7 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 			&i.AfterDeliveryReview,
 			&i.ReturnedItems,
 			&i.Gift,
+			&i.OnTheWayRequest,
 			&i.GiftReceiptAvailable,
 			&i.ItemRemovalPending,
 			&i.DeliveryReschedulePending,

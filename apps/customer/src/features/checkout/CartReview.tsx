@@ -76,7 +76,7 @@ function ReviewedTotal({label,total,currency}:{label:string;total:number;currenc
  </Row>;
 }
 
-export type CheckoutChoice={automaticDiscountReview?:ReviewedCheckout['automaticDiscountReview'];quantityDiscountFingerprint?:string;gift?:ReviewedCheckout['gift'];deliveryThresholdReview?:ReviewedCheckout['deliveryThresholdReview'];items?:ReviewedCheckout['items'];storePolicyRevisions?:StorePolicyRevisions;campaignId?:number;expectedTotalMinor?:number;savedAddressId?:number;handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection;couponCode?:string;paymentMode?:'cash'|'wallet'|'mixed';walletMinor?:number;riskConfirmed?:boolean};
+export type CheckoutChoice={onTheWayRequest?:string;automaticDiscountReview?:ReviewedCheckout['automaticDiscountReview'];quantityDiscountFingerprint?:string;gift?:ReviewedCheckout['gift'];deliveryThresholdReview?:ReviewedCheckout['deliveryThresholdReview'];items?:ReviewedCheckout['items'];storePolicyRevisions?:StorePolicyRevisions;campaignId?:number;expectedTotalMinor?:number;savedAddressId?:number;handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection;couponCode?:string;paymentMode?:'cash'|'wallet'|'mixed';walletMinor?:number;riskConfirmed?:boolean};
 
 function cartItemsCountLabel(count:number){
  if(count===1)return 'صنف واحد';
@@ -87,6 +87,11 @@ function cartItemsCountLabel(count:number){
 
 // Keep checkout inputs when the Store invoice is dismissed and reopened.
 export function useCartReviewDraft(store?:PublishedStore,noteOwner?:string,lineKeys?:string){
+ const [onWayDraft,setOnWayDraft]=useState<{owner:string;text:string}>();
+ useEffect(()=>setOnWayDraft(current=>current?.owner===noteOwner?current:undefined),[noteOwner]);
+ const onWay=onWayDraft?.owner===noteOwner?onWayDraft:undefined;
+ function toggleOnWay(){if(noteOwner)setOnWayDraft(current=>current?.owner===noteOwner?undefined:{owner:noteOwner,text:''})}
+ function setOnWay(text:string){if(noteOwner)setOnWayDraft({owner:noteOwner,text})}
  const [giftDraft,setGiftDraft]=useState<{owner:string;message:string}>();
  useEffect(()=>setGiftDraft(current=>current?.owner===noteOwner?current:undefined),[noteOwner]);
  const gift=giftDraft?.owner===noteOwner?giftDraft:undefined;
@@ -118,7 +123,7 @@ export function useCartReviewDraft(store?:PublishedStore,noteOwner?:string,lineK
  const [confirmedCash,setConfirmedCash]=useState<string|null>(null);
  const [walletInput,setWalletInput]=useState('');
  const [cashSelection,setCashSelection]=useState<string|null>(null);
- return {gift,setGiftMessage,toggleGift,noteDraft,noteOwner,setPreparationNote,deliverySource,setDeliverySource,selectedAreaId,setSelectedAreaId,recipientName,setRecipientName,street,setStreet,
+ return {onWay,toggleOnWay,setOnWay,gift,setGiftMessage,toggleGift,noteDraft,noteOwner,setPreparationNote,deliverySource,setDeliverySource,selectedAreaId,setSelectedAreaId,recipientName,setRecipientName,street,setStreet,
   savedSelection,setSavedSelection,selectedPin,setSelectedPin,showDestinationPin,setShowDestinationPin,locationReview,setLocationReview,
   pickupSelection,setPickupSelection,couponState,setCouponState,confirmedCash,setConfirmedCash,walletInput,setWalletInput,cashSelection,setCashSelection};
 }
@@ -307,12 +312,14 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  const cashConfirmed=!!confirmationKey&&confirmedCash===confirmationKey;
  const riskBlocked=cashSelected&&(!currentQualification||'failed' in currentQualification||
   (needsCashConfirmation&&!cashConfirmed));
+ const onWayText=platformDelivery?draft.onWay?.text.trim():undefined;
+ const onWayInvalid=platformDelivery&&!!draft.onWay&&(!onWayText||!validDraftText(onWayText)||Array.from(onWayText).length>300);
  const giftMessage=draft.gift?.message.trim()??'';
  const giftInvalid=!!draft.gift&&(!validDraftText(giftMessage)||Array.from(giftMessage).length>300);
- const checkoutChoice:CheckoutChoice={...baseCheckout,...(draft.gift?{gift:giftMessage?{message:giftMessage}:{}}:{}),...(notes.items.some(item=>'preparationNote' in item)?{items:notes.items}:{}),...(needsCashConfirmation&&cashConfirmed?{riskConfirmed:true}:{})};
+ const checkoutChoice:CheckoutChoice={...baseCheckout,...(onWayText&&!onWayInvalid?{onTheWayRequest:onWayText}:{}),...(draft.gift?{gift:giftMessage?{message:giftMessage}:{}}:{}),...(notes.items.some(item=>'preparationNote' in item)?{items:notes.items}:{}),...(needsCashConfirmation&&cashConfirmed?{riskConfirmed:true}:{})};
  const setInvoiceFooter=useContext(InvoiceFooterContext);
  const contactBlocked=!businessContact.contact||businessContact.contact.contactOnly;
- const checkoutDisabled=!autoDiscount.ready||giftInvalid||contactBlocked||!policies.ready||busy||locked||!canCheckout||!review.valid||notes.blocked.length>0||!canOrder||pickupBlocked||stalePickup||thresholdBlocked||baseFeeBlocked||eligibilityBlocked||riskBlocked||destinationReviewBlocks(locationReview,locationKey)||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress));
+ const checkoutDisabled=!autoDiscount.ready||onWayInvalid||giftInvalid||contactBlocked||!policies.ready||busy||locked||!canCheckout||!review.valid||notes.blocked.length>0||!canOrder||pickupBlocked||stalePickup||thresholdBlocked||baseFeeBlocked||eligibilityBlocked||riskBlocked||destinationReviewBlocks(locationReview,locationKey)||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress));
  const checkoutHint=belowDeliveryMinimum?'أضف أصنافًا لبلوغ حد التوصيل أو اختر الاستلام.':
   agreementGap?'اتفاقية الدفع لهذا المتجر غير متاحة حاليًا.':
   !!currentAvailability&&'failed' in currentAvailability?'تعذّر التحقق من الدفع. أعد التحقق في قسم الدفع.':
@@ -321,6 +328,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
   stalePickup?'اختر موقع استلام متاحًا.':
   thresholdBlocked||baseFeeBlocked?'راجع شروط التوصيل وأجرة المنطقة.':
   riskBlocked?'أكّد تفاصيل الدفع النقدي.':
+  onWayInvalid?'اكتب طلبًا صالحًا لا يتجاوز 300 حرف أو أزل الطلب الإضافي.':
   giftInvalid?'راجع رسالة الهدية.':
   notes.blocked.length?'راجع ملاحظات التحضير.':undefined;
  const submitRef=useRef(()=>{});
@@ -387,6 +395,14 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
     <Button compact variant="secondary" disabled={busy||locked} onPress={()=>draft.setPreparationNote(line.itemId,'','')}>إزالة ملاحظة الصنف</Button>
    </Stack>:null}
   </Stack>)}
+  {platformDelivery&&draft.noteOwner?<Stack gap="xs">
+   <Button variant="ghost" compact expanded={!!draft.onWay} disabled={busy||locked} onPress={draft.toggleOnWay}>
+    {draft.onWay?'إزالة طلب على طريقي':'على طريقي · طلب إضافي اختياري'}
+   </Button>
+   {draft.onWay?<><Field label="ما الذي ترغب بإبلاغ الكابتن به؟" value={draft.onWay.text} maxLength={600}
+    disabled={busy||locked} error={onWayInvalid?'اكتب طلبًا صالحًا لا يتجاوز 300 حرف.':undefined} onChangeText={draft.setOnWay}/>
+    <Body size="caption" color="muted">يصل الطلب للكابتن المكلّف. لا يشمل شراءً أو رسومًا إضافية، وقد يتعذّر تلبيته.</Body></>:null}
+  </Stack>:null}
   {draft.noteOwner&&draft.gift?<Field label="رسالة شخصية اختيارية لمستلم الهدية" value={draft.gift.message} maxLength={600}
    disabled={busy||locked} error={giftInvalid?'اكتب رسالة صالحة لا تتجاوز 300 حرف.':undefined} onChangeText={draft.setGiftMessage}/>:null}
   {review.mixed?<Body role="alert" color="danger">اختر عروضًا بعملة واحدة في الطلب.</Body>:null}
