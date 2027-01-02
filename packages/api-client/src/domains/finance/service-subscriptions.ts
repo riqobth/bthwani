@@ -19,7 +19,7 @@ export interface CreateServiceSubscriptionInput {
   gracePeriodDays?: number;
 }
 
-const currencyPattern = /^[A-Z]{3}$/;
+const currencyPattern = /^(?:[A-Z]{3}|YER-SANAA|YER-ADEN)$/;
 const planCodePattern = /^[a-z0-9][a-z0-9_-]*$/;
 const entitlementStates = new Set([
   "active",

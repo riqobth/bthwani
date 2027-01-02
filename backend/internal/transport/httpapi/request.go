@@ -126,7 +126,12 @@ func ParseStrictInt32(v any, minVal, maxVal int32) (int32, bool) {
 	return int32(parsed), true
 }
 
+// ValidCurrencyCodeSyntax accepts ISO 4217 3-letter uppercase codes and
+// the isolated Yemen regional currencies YER-SANAA and YER-ADEN.
 func ValidCurrencyCodeSyntax(s string) bool {
+	if s == "YER-SANAA" || s == "YER-ADEN" {
+		return true
+	}
 	if len(s) != 3 {
 		return false
 	}

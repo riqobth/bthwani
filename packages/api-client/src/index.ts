@@ -363,7 +363,7 @@ export type { InspectedWalletRefundPreview, InspectedWalletRefundReceipt, Inspec
 
 export type { PartialInspectedWalletRefundPreview, PartialInspectedWalletRefundReceipt, PartialInspectedWalletRefundInput, PartialInspectedWalletRefundReadback, PartialInspectedWalletRefund } from "./domains/finance/partial-inspected-wallet-refund";
 
-export {storeSections,sameStoreAppearance,moveStoreSection,defaultStoreSections,type StoreSection} from './domains/appearance/store-appearance-value';
+export {storeSections,sameStoreAppearance,moveStoreSection,toggleStoreSection,allowedStoreSections,storeSectionLabels,defaultStoreSections,type StoreSection} from './domains/appearance/store-appearance-value';
 
 export {canonicalGtin} from "./domains/catalog/gtin-validation";
 export type {ShoppingFinanceEvidence,ShoppingFinanceEvidencePage} from './domains/finance/shopping-finance-validation';
@@ -438,6 +438,16 @@ export type {
   StoreSubscriptionBilling,
   CreateServiceSubscriptionInput,
 } from './domains/finance/service-subscriptions';
+
+export {
+  parseSubscriptionFeatureEntitlement,
+  evaluateSubscriptionFeatureUsage,
+} from './domains/finance/subscription-features';
+export type {
+  SubscriptionFeatureKind,
+  SubscriptionFeatureEntitlement,
+  SubscriptionFeatureEvaluation,
+} from './domains/finance/subscription-features';
 
 export {
   validThresholdMinutes,

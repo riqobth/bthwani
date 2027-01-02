@@ -11,7 +11,8 @@ func TestValidSubscriptionHelpers(t *testing.T) {
 	if _, ok := validSubscriptionPlanCode("INVALID CODE!"); ok {
 		t.Fatal("expected invalid plan code to be rejected")
 	}
-	if !validSubscriptionCurrency("YER") || validSubscriptionCurrency("yer") || validSubscriptionCurrency("YE") {
+	if !validSubscriptionCurrency("YER") || !validSubscriptionCurrency("YER-SANAA") || !validSubscriptionCurrency("YER-ADEN") ||
+		validSubscriptionCurrency("yer") || validSubscriptionCurrency("yer-sanaa") || validSubscriptionCurrency("YER-FOO") || validSubscriptionCurrency("YE") {
 		t.Fatal("currency validation mismatch")
 	}
 	if label, ok := validSubscriptionLabel("  فشل تحصيل الفاتورة ", 3, 240); !ok || label != "فشل تحصيل الفاتورة" {
