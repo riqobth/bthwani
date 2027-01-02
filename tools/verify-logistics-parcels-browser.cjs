@@ -126,7 +126,7 @@ async function checkRole(browser, role, navigateAndWait) {
       await checkRole(browser, 'customer', async ({ origin, page }) => {
         await page.goto(`${origin}/?account=1`, { waitUntil: 'domcontentloaded' });
         await page.getByRole('button', { name: 'وصل لي' }).click({ timeout: 30000 });
-        await page.getByRole('button', { name: 'رجوع', exact: true }).waitFor({ timeout: 30000 });
+        await page.getByRole('button', { name: 'إدارة الحساب', exact: true }).waitFor({ timeout: 30000 });
         await page.getByText('وصل لي').first().waitFor({ timeout: 30000 });
         await page.getByTestId('customer-parcel-request-form').waitFor({ timeout: 30000 });
         assert.equal(await page.getByText('تذكير سلتك', { exact: true }).count(), 0,
@@ -137,25 +137,52 @@ async function checkRole(browser, role, navigateAndWait) {
         for (const section of ['parcel-pickup-section', 'parcel-dropoff-section', 'parcel-details-section']) {
           await page.getByTestId(section).waitFor({ state: 'visible' });
         }
-        const form = page.getByTestId('customer-parcel-request-form');
-        await form.getByRole('button', { name: 'إضافة تفاصيل وصول اختيارية' }).click();
-        await form.getByRole('textbox', { name: 'تفاصيل وصول الاستلام (اختياري)' }).waitFor();
-        await form.getByRole('button', { name: 'تم', exact: true }).click();
+        const accessNotesToggle = page.getByRole('button', { name: 'إضافة تفاصيل وصول اختيارية', exact: true });
+        assert.equal(await page.getByRole('textbox', { name: 'تفاصيل وصول الاستلام (اختياري)' }).count(), 0,
+          'Optional access notes should not add visual clutter to the default request form');
+        await accessNotesToggle.click();
+        await page.getByRole('textbox', { name: 'تفاصيل وصول الاستلام (اختياري)' }).waitFor({ state: 'visible' });
+        await page.getByRole('textbox', { name: 'تفاصيل وصول التسليم (اختياري)' }).waitFor({ state: 'visible' });
+        await page.getByRole('button', { name: 'إخفاء تفاصيل الوصول الاختيارية', exact: true }).click();
         await page.setViewportSize({ width: 390, height: 844 });
-        const submit = form.getByRole('button', { name: 'إرسال طلب التوصيل' });
-        const box = await submit.boundingBox();
-        assert.ok(box && box.y + box.height <= 844, 'Submit must fit in the mobile viewport');
+        await page.evaluate(() => window.scrollTo(0, 0));
+        const scrollViewport = page.getByTestId('delivery-board-scroll-with-floating-footer');
+        const bottomNavigation = page.getByRole('button', { name: 'الرئيسية', exact: true }).last();
+        await page.waitForFunction(() => {
+          const scroll = document.querySelector('[data-testid="delivery-board-scroll-with-floating-footer"]');
+          const nav = Array.from(document.querySelectorAll('[role="button"]')).find(el => el.getAttribute('aria-label') === 'الرئيسية');
+          if (!scroll || !nav) return false;
+          return scroll.getBoundingClientRect().bottom <= nav.getBoundingClientRect().top + 1;
+        }, null, { timeout: 10000 });
+        const contentReserved = await page.evaluate(([scrollNode, navNode]) =>
+          scrollNode.getBoundingClientRect().bottom <= navNode.getBoundingClientRect().top + 1,
+        [await scrollViewport.elementHandle(), await bottomNavigation.elementHandle()]);
+        assert.equal(contentReserved, true, 'Scrollable content must end above the fixed mobile navigation');
         await page.screenshot({ path: screenshotPath('bthwani-parcel-request-mobile-top.png') });
-        for (const [label, address] of [['الاستلام', 'مدخل الحي التجريبي'], ['التسليم', 'مكتب الاستلام التجريبي']]) {
-          await form.getByRole('button', { name: 'تحديد موقع ' + label }).click();
-          await form.getByRole('textbox', { name: 'عنوان ' + label }).fill(address);
-          await form.getByRole('button', { name: 'تحديد نقطة الموقع' }).click();
-          await form.getByRole('button', { name: 'استخدام موقع تجريبي' }).click();
-          await form.getByRole('button', { name: 'تأكيد النقطة' }).click();
-          await form.getByRole('button', { name: 'تم تحديد ' + label }).click();
-        }
+        const submit = page.getByTestId('parcel-details-section').getByRole('button', { name: 'إرسال الطلب' });
+        await submit.scrollIntoViewIfNeeded();
+        const overlap = await page.evaluate(([submitNode, navNode]) => {
+          const a = submitNode.getBoundingClientRect();
+          const b = navNode.getBoundingClientRect();
+          return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        }, [await submit.elementHandle(), await bottomNavigation.elementHandle()]);
+        assert.equal(overlap, false, 'Parcel submit action must remain clear of the mobile navigation');
+        await page.screenshot({ path: screenshotPath('bthwani-parcel-request-mobile-review.png') });
+
+        const pickup = page.getByTestId('parcel-pickup-section');
+        const dropoff = page.getByTestId('parcel-dropoff-section');
+        const pickupArea = pickup.getByRole('button').filter({ hasText: / — / }).first();
+        const dropoffArea = dropoff.getByRole('button').filter({ hasText: / — / }).first();
+        if (await pickupArea.count()) await pickupArea.click();
+        if (await dropoffArea.count()) await dropoffArea.click();
+        await page.getByRole('textbox', { name: 'عنوان الاستلام' }).fill('مدخل الحي التجريبي');
+        await page.getByRole('textbox', { name: 'عنوان التسليم' }).fill('مكتب الاستلام التجريبي');
         await page.getByRole('textbox', { name: 'اسم المستلم' }).fill('مستلم تجريبي');
-        await page.getByRole('textbox', { name: 'وصف الغرض' }).fill('مستندات اختبار محلية');
+        await page.getByRole('textbox', { name: 'ماذا تريد إرساله؟' }).fill('مستندات اختبار محلية');
+        const syntheticPins = page.getByRole('button', { name: 'استخدام موقع تجريبي', exact: true });
+        assert.equal(await syntheticPins.count(), 2, 'Pickup and dropoff each need an independent synthetic pin action');
+        await syntheticPins.nth(0).click();
+        await syntheticPins.nth(1).click();
         await submit.click();
         await page.getByText(/^تم تأكيد طلب وصل لي #/).waitFor({ timeout: 30000 });
         console.log('PASS customer submitted a lightweight synthetic request with two pins');

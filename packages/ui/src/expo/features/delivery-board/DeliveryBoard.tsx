@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type ComponentRef,type ReactNode} from 'react';
+import {useEffect,useState,type ReactNode} from 'react';
 import { layout,spacing } from '@bthwani/design-system';
 import { ScrollView,StatusBar,View,useWindowDimensions } from 'react-native';
 import { useDesignTheme } from '../../theme/provider';
@@ -47,8 +47,6 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
  const theme=useDesignTheme();
  const {width,height}=useWindowDimensions();
  const [footerHeight,setFooterHeight]=useState(0);
- const workspaceScroll=useRef<ComponentRef<typeof ScrollView>>(null);
- useEffect(()=>{if(workspaceFullscreen)workspaceScroll.current?.scrollTo({y:0,animated:false});},[workspaceFullscreen]);
  const floating=floatingFooter&&width<850&&height>=560;
  useEffect(()=>{
   if(visible&&session&&rows)onBoardRead?.(rows,session);
@@ -56,7 +54,7 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
  const showWorkspaceChrome=!!session||!!renderWorkspace;
  const hasWorkspaceHeader=showWorkspaceChrome&&!!workspaceHeader;
  const workspaceHeaderContent=hasWorkspaceHeader?(typeof workspaceHeader==='function'?(client?workspaceHeader(client,logoutPending?undefined:session??undefined,logoutPending?undefined:verifiedScope):null):workspaceHeader):null;
- const board=<View style={{flex:1,flexDirection:showWorkspaceChrome&&workspaceSidebar?"row":"column"}}>{session&&client&&!logoutPending?<PushDeviceRegistration appRole={role} client={client} session={session}/>:null}{session&&client&&!logoutPending?<ForegroundAlertMonitor appRole={role} client={client} session={session}/>:null}{showWorkspaceChrome?workspaceSidebar:null}<View style={{flex:1,position:'relative'}}><ScrollView ref={workspaceScroll} testID={floating?'delivery-board-scroll-with-floating-footer':undefined} scrollEnabled={!workspaceFullscreen} style={{flex:1,backgroundColor:theme.canvas,marginBottom:floating?footerHeight+spacing.sm:undefined}} keyboardShouldPersistTaps="handled"
+ const board=<View style={{flex:1,flexDirection:showWorkspaceChrome&&workspaceSidebar?"row":"column"}}>{session&&client&&!logoutPending?<PushDeviceRegistration appRole={role} client={client} session={session}/>:null}{session&&client&&!logoutPending?<ForegroundAlertMonitor appRole={role} client={client} session={session}/>:null}{showWorkspaceChrome?workspaceSidebar:null}<View style={{flex:1,position:'relative'}}><ScrollView key={workspaceFullscreen?'workspace-fullscreen':'workspace-scroll'} testID={floating?'delivery-board-scroll-with-floating-footer':undefined} scrollEnabled={!workspaceFullscreen} style={{flex:1,backgroundColor:theme.canvas,marginBottom:floating?footerHeight+spacing.sm:undefined}} keyboardShouldPersistTaps="handled"
   contentContainerStyle={workspaceFullscreen?{flexGrow:1,padding:0}:{paddingHorizontal:spacing.lg,paddingTop:hasWorkspaceHeader?spacing.lg:spacing.xxl,paddingBottom:spacing.page}}>
   <Stack flex={workspaceFullscreen?1:undefined} width="100%" maxWidth={workspaceFullscreen?undefined:hasWorkspaceHeader?layout.workspace.maxContent:layout.mobile.maxContent} alignSelf="center" gap={workspaceFullscreen?"xs":"lg"}>
    {hasWorkspaceHeader?(workspaceFullscreen?null:workspaceHeaderContent):<Stack background="brand" radius="panel" padding="xl" gap="sm">
