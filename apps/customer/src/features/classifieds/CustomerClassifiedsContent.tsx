@@ -28,8 +28,14 @@ import {
 } from "@bthwani/ui/components";
 import { uuid } from "expo";
 import { router } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Pressable } from "react-native";
+import {
+  clearPendingClassified,
+  readPendingClassified,
+  savePendingClassified,
+  type PendingClassifiedCommand,
+} from "./classified-checkpoint";
 import { classifiedContactTarget } from "./classified-contact-target";
 import { parseClassifiedPriceFilters } from "./classified-price-filter";
 
@@ -141,10 +147,16 @@ export function CustomerClassifiedsContent({
     null,
   );
   const [revealed, setRevealed] = useState<{
+    listingId: number;
     method: ClassifiedContactMethod;
     phone: string;
     href: string | null;
   } | null>(null);
+  const revealSeq = useRef(0);
+  const pendingListingCommand = useRef<PendingClassifiedCommand | null>(null);
+  useEffect(() => {
+    pendingListingCommand.current = readPendingClassified(session);
+  }, [session]);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] =
     useState<ClassifiedReportRequest["reason"]>("spam");
@@ -232,17 +244,25 @@ export function CustomerClassifiedsContent({
       setError("سجّل الدخول لعرض وسيلة التواصل مع صاحب الإعلان.");
       return;
     }
+    const seq = ++revealSeq.current;
+    const targetListingId = listing.id;
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
       const res = await client.revealClassifiedListingContact(
         session,
-        listing.id,
+        targetListingId,
         method,
       );
+      if (seq !== revealSeq.current) return;
       const href = classifiedContactTarget(res.method, res.phone);
-      setRevealed({ method: res.method, phone: res.phone, href });
+      setRevealed({
+        listingId: targetListingId,
+        method: res.method,
+        phone: res.phone,
+        href,
+      });
       if (href) {
         try {
           await Linking.openURL(href);
@@ -251,9 +271,9 @@ export function CustomerClassifiedsContent({
         }
       }
     } catch (err) {
-      setError(errorMessage(err));
+      if (seq === revealSeq.current) setError(errorMessage(err));
     } finally {
-      setBusy(false);
+      if (seq === revealSeq.current) setBusy(false);
     }
   }
 
@@ -314,8 +334,7 @@ export function CustomerClassifiedsContent({
     setError(null);
     setNotice(null);
     try {
-      const payload = {
-        commandId: uuid.v4(),
+      const draftPayload = {
         expectedRevision: form.expectedRevision ?? undefined,
         categoryId,
         cityId,
@@ -330,6 +349,32 @@ export function CustomerClassifiedsContent({
         allowWhatsapp: form.allowWhatsapp,
         submit,
       };
+      const existing = pendingListingCommand.current;
+      const sameIntent =
+        existing &&
+        existing.editingId === form.editingId &&
+        existing.expectedRevision === draftPayload.expectedRevision &&
+        existing.categoryId === draftPayload.categoryId &&
+        existing.cityId === draftPayload.cityId &&
+        existing.title === draftPayload.title &&
+        existing.description === draftPayload.description &&
+        existing.priceMinor === draftPayload.priceMinor &&
+        existing.currency === draftPayload.currency &&
+        existing.condition === draftPayload.condition &&
+        existing.contactPhone === draftPayload.contactPhone &&
+        existing.allowPhone === draftPayload.allowPhone &&
+        existing.allowSms === draftPayload.allowSms &&
+        existing.allowWhatsapp === draftPayload.allowWhatsapp &&
+        existing.submit === draftPayload.submit;
+      const payload: PendingClassifiedCommand = sameIntent
+        ? existing
+        : {
+            commandId: uuid.v4(),
+            editingId: form.editingId,
+            ...draftPayload,
+          };
+      pendingListingCommand.current = payload;
+      savePendingClassified(session, payload);
       if (form.editingId !== null) {
         await client.updateMyClassifiedListing(
           session,
@@ -349,9 +394,20 @@ export function CustomerClassifiedsContent({
             : "تم حفظ الإعلان كمسودة.",
         );
       }
+      pendingListingCommand.current = null;
+      clearPendingClassified(session);
       setFormOpen(false);
       await loadMine(false);
     } catch (err) {
+      if (
+        err instanceof ServiceError &&
+        err.status < 500 &&
+        err.status !== 408 &&
+        err.status !== 429
+      ) {
+        pendingListingCommand.current = null;
+        clearPendingClassified(session);
+      }
       setError(errorMessage(err));
     } finally {
       setBusy(false);
@@ -412,6 +468,7 @@ export function CustomerClassifiedsContent({
         <Button
           variant={tab === "browse" ? "primary" : "secondary"}
           onPress={() => {
+            revealSeq.current += 1;
             setSelected(null);
             setRevealed(null);
             setReportOpen(false);
@@ -423,6 +480,7 @@ export function CustomerClassifiedsContent({
         <Button
           variant={tab === "mine" ? "primary" : "secondary"}
           onPress={() => {
+            revealSeq.current += 1;
             setSelected(null);
             setRevealed(null);
             setTab("mine");
@@ -471,7 +529,7 @@ export function CustomerClassifiedsContent({
                     </Button>
                   ))}
                 </Row>
-                {revealed ? (
+                {revealed && revealed.listingId === selected.id ? (
                   <Banner tone="info">
                     {methodLabels[revealed.method]}: {revealed.phone}
                   </Banner>
@@ -488,6 +546,7 @@ export function CustomerClassifiedsContent({
                 <Button
                   variant="ghost"
                   onPress={() => {
+                    revealSeq.current += 1;
                     setSelected(null);
                     setRevealed(null);
                     setReportOpen(false);

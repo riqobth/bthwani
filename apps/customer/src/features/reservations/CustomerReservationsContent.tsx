@@ -18,6 +18,11 @@ import {
 import { DiscoveryBannerRail } from "../discovery/content/DiscoveryBannerRail";
 import { DiscoveryReelsRail } from "../discovery/content/DiscoveryReelsRail";
 import {
+  clearPendingReservation,
+  readPendingReservation,
+  savePendingReservation,
+} from "./reservation-checkpoint";
+import {
   Banner,
   Badge,
   Body,
@@ -180,6 +185,17 @@ export function CustomerReservationsContent({
   const [notice, setNotice] = useState("");
   const [cancelId, setCancelId] = useState<number | null>(null);
   const pendingCommand = useRef<CreateReservationInput | null>(null);
+  const [hasPendingRetry, setHasPendingRetry] = useState(false);
+  useEffect(() => {
+    const saved = readPendingReservation(session);
+    if (saved) {
+      pendingCommand.current = saved;
+      setHasPendingRetry(true);
+    } else {
+      pendingCommand.current = null;
+      setHasPendingRetry(false);
+    }
+  }, [session]);
   const generation = useRef(0);
   const offerGeneration = useRef(0);
   const offerFilter = useRef<{ categoryId: number | null; query: string }>({ categoryId: null, query: "" });
@@ -402,6 +418,8 @@ export function CustomerReservationsContent({
       contactConsentVersion: "reservation-contact-v1" as const,
     };
     pendingCommand.current = command;
+    savePendingReservation(session, command);
+    setHasPendingRetry(true);
     setBusy(true);
     setError("");
     setNotice("");
@@ -428,6 +446,8 @@ export function CustomerReservationsContent({
         }
         if (!availabilityQuery) {
           pendingCommand.current = null;
+          clearPendingReservation(session);
+          setHasPendingRetry(false);
           setError("تعذر استعادة بيانات الفترة. اختر الموعد من جديد.");
           return;
         }
@@ -437,6 +457,8 @@ export function CustomerReservationsContent({
         );
         if (!availability.available) {
           pendingCommand.current = null;
+          clearPendingReservation(session);
+          setHasPendingRetry(false);
           setError(
             "لا تتوفر السعة لهذه المدة حاليًا. اختر مدة أخرى أو تواصل مع التاجر.",
           );
@@ -445,6 +467,8 @@ export function CustomerReservationsContent({
       }
       await client.createCustomerReservation(session, command);
       pendingCommand.current = null;
+      clearPendingReservation(session);
+      setHasPendingRetry(false);
       setNotice(
         "تم إرسال طلب الحجز إلى التاجر. لا يوجد دفع عند الإرسال، ويصبح الحجز مؤكدًا بعد موافقة التاجر.",
       );
@@ -452,8 +476,50 @@ export function CustomerReservationsContent({
       setForm(emptyForm());
       await refresh();
     } catch (reason) {
-      if (reason instanceof ServiceError && reason.status < 500)
+      if (
+        reason instanceof ServiceError &&
+        reason.status < 500 &&
+        reason.status !== 408 &&
+        reason.status !== 429
+      ) {
         pendingCommand.current = null;
+        clearPendingReservation(session);
+        setHasPendingRetry(false);
+      }
+      setError(requestError(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function retryPendingReservation() {
+    const command = pendingCommand.current;
+    if (!session || !command) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await client.createCustomerReservation(session, command);
+      pendingCommand.current = null;
+      clearPendingReservation(session);
+      setHasPendingRetry(false);
+      setNotice(
+        "تم إرسال طلب الحجز المعلّق بأمان بالمعرّف نفسه. يصبح مؤكدًا بعد موافقة التاجر.",
+      );
+      setSelected(null);
+      setForm(emptyForm());
+      await refresh();
+    } catch (reason) {
+      if (
+        reason instanceof ServiceError &&
+        reason.status < 500 &&
+        reason.status !== 408 &&
+        reason.status !== 429
+      ) {
+        pendingCommand.current = null;
+        clearPendingReservation(session);
+        setHasPendingRetry(false);
+      }
       setError(requestError(reason));
     } finally {
       setBusy(false);
@@ -516,6 +582,23 @@ export function CustomerReservationsContent({
       </Stack>
       {notice ? <Banner tone="success">{notice}</Banner> : null}
       {error ? <Banner tone="warning">{error}</Banner> : null}
+      {hasPendingRetry && session ? (
+        <Banner tone="warning">
+          <Stack gap="xs">
+            <Body>
+              يوجد طلب حجز لم تتأكد نتيجته بعد. أعد إرساله بالمعرّف نفسه لتجنب إنشاء حجز ثانٍ.
+            </Body>
+            <Button
+              compact
+              variant="secondary"
+              disabled={busy}
+              onPress={() => void retryPendingReservation()}
+            >
+              إعادة إرسال طلب الحجز المعلّق
+            </Button>
+          </Stack>
+        </Banner>
+      ) : null}
 
       {selected ? (
         <Card padding="lg" gap="md">
