@@ -63,8 +63,8 @@ def verify(execute, database):
             return sql(f"SET application_name='{name}'; SET ROLE scope_runtime; " + command)
 
 
-        def hold(name, command):
-            return named(name, "BEGIN; " + command + " SELECT pg_sleep(1.5); COMMIT;")
+        def hold(name, command, seconds=1.5):
+            return named(name, "BEGIN; " + command + f" SELECT pg_sleep({seconds}); COMMIT;")
 
 
         def run_races():
@@ -200,7 +200,8 @@ def verify(execute, database):
                         f"WHERE p.request_id={key(request)};")
                     return (f"SELECT merchants.transfer_store_ownership({OP},929002,{key(request)},0,929002,929010,"
                             f"'{evidence}'::jsonb,'Synthetic review');")
-                transfer_holder = pool.submit(hold, "ownership-holder", transfer(929123))
+                # Three separate contenders must all be observed waiting on this transaction.
+                transfer_holder = pool.submit(hold, "ownership-holder", transfer(929123), 5)
                 sleeping("ownership-holder", transfer_holder)
                 transfer_checkout = pool.submit(named, "ownership-checkout", checkout(929124))
                 transfer_competing = pool.submit(named, "ownership-competing", transfer(929125))
