@@ -135,7 +135,7 @@ export function SavedShoppingLists({api,session,cartLines,disabled,cartDisabled,
      <Button disabled={blocked} onPress={()=>setReview(list)}>مراجعة وإضافة للسلة</Button>
      <Row gap="sm" flexWrap="wrap">
       <Button variant="secondary" disabled={blocked} onPress={()=>{setMessage('');setDraft(listDraft(list))}}>تعديل</Button>
-      <Button variant="ghost" disabled={blocked} onPress={()=>{setMessage('');setDeleting(list.id)}}>حذف</Button>
+      <Button compact variant="secondary" disabled={blocked} onPress={()=>{setMessage('');setDeleting(list.id)}}>حذف</Button>
      </Row>
      {deleting===list.id?<Stack gap="sm">
       <Body>هل تريد حذف هذه القائمة؟</Body>
@@ -150,7 +150,7 @@ export function SavedShoppingLists({api,session,cartLines,disabled,cartDisabled,
     </Button>
     {!encodeSharedList(cartLines)?<Stack gap="sm">
      <Body color="muted">أضف منتجات إلى سلالك لإنشاء قائمة منها. تدعم القائمة 50 صنفًا من 10 متاجر.</Body>
-     <Button variant="ghost" onPress={onCart}>فتح سلتي</Button>
+     <Button compact variant="secondary" onPress={onCart}>فتح سلتي</Button>
     </Stack>:null}
    </>:null}
    {draft?<Stack gap="md" padding="lg" radius="card" background="surface">
@@ -161,7 +161,7 @@ export function SavedShoppingLists({api,session,cartLines,disabled,cartDisabled,
       <Field label="الكمية" accessibilityLabel={`كمية ${labels[listLineKey(item)]??`العرض ${item.itemId}`}`} value={item.raw} keyboardType="number-pad" disabled={blocked}
        onChangeText={raw=>setDraft(current=>current?{...current,items:current.items.map(row=>listLineKey(row)===listLineKey(item)?{...row,raw}:row)}:current)}/>
      </Stack>
-     <Button variant="ghost" disabled={blocked} onPress={()=>setDraft(current=>current?{...current,items:current.items.filter(row=>listLineKey(row)!==listLineKey(item))}:current)}>إزالة</Button>
+     <Button compact variant="secondary" disabled={blocked} onPress={()=>setDraft(current=>current?{...current,items:current.items.filter(row=>listLineKey(row)!==listLineKey(item))}:current)}>إزالة</Button>
     </Row>)}
     <Button variant="secondary" disabled={blocked||cartDisabled} onPress={()=>{
      const next=appendCartItems(draft,cartLines);
@@ -169,7 +169,7 @@ export function SavedShoppingLists({api,session,cartLines,disabled,cartDisabled,
      else setMessage('لا توجد أصناف جديدة قابلة للإضافة ضمن حدود القائمة.');
     }}>إضافة أصناف من سلالي</Button>
     <Button disabled={blocked} onPress={saveDraft}>حفظ القائمة</Button>
-    <Button variant="ghost" disabled={blocked} onPress={()=>{setDraft(undefined);setMessage('')}}>إلغاء التعديل</Button>
+    <Button compact variant="secondary" disabled={blocked} onPress={()=>{setDraft(undefined);setMessage('')}}>إلغاء التعديل</Button>
    </Stack>:null}
    {pending?<Stack gap="sm">
     <Button disabled={working||disabled} onPress={()=>void verify()}>التحقق من الحفظ</Button>
@@ -178,6 +178,6 @@ export function SavedShoppingLists({api,session,cartLines,disabled,cartDisabled,
    {conflict?<Button onPress={reload}>تحديث القوائم وإلغاء التعديل</Button>:null}
   </>}
   {message?<Body role="status">{message}</Body>:null}
-  <Button variant="ghost" disabled={working||!!pending} onPress={onBack}>رجوع</Button>
+  <Button compact variant="secondary" disabled={working||!!pending} onPress={onBack}>رجوع</Button>
  </Stack>;
 }

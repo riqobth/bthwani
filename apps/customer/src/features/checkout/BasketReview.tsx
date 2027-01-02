@@ -57,7 +57,7 @@ function BasketStatus({id,cart,shop,busy,onOpen}:{id:number;cart:Cart;shop:Shop;
   </>:null}
   <Row gap="sm" flexWrap="wrap">
    <Button variant="tonal" disabled={busy} onPress={()=>onOpen(id)}>فتح سلة المتجر</Button>
-   {result!==undefined?<Button variant="ghost" disabled={busy} onPress={()=>setAttempt(n=>n+1)}>إعادة التحقق</Button>:null}
+   {result!==undefined?<Button compact variant="secondary" disabled={busy} onPress={()=>setAttempt(n=>n+1)}>إعادة التحقق</Button>:null}
   </Row>
  </Card>;
 }
@@ -76,17 +76,17 @@ export function BasketReview({carts,shop,busy,onOpen,onClose,closeLabel="الع�
    {outcomes.map(({storeId,orderId})=><Stack key={orderId} testID={`basket-review-order-${orderId}`} gap="xs" padding="md" radius="card" background="surface">
     <ItemTitle>{names.get(storeId)??`المتجر رقم ${storeId}`}</ItemTitle>
     <Body>سُجّل الطلب رقم {orderId}.</Body>
-    <Button variant="ghost" disabled={busy} onPress={()=>openOrderReceipt(orderId,true)}>عرض إيصال الطلب</Button>
+    <Button compact variant="secondary" disabled={busy} onPress={()=>openOrderReceipt(orderId,true)}>عرض إيصال الطلب</Button>
    </Stack>)}
   </Stack>:null}
   {count===0?<Body>لا توجد سلال محفوظة.</Body>:null}
   {entries.map(([id,cart])=><BasketStatus key={id} id={Number(id)} cart={cart} shop={shop} busy={busy} onOpen={onOpen}/>)}
   {pages>1?<Row gap="sm" flexWrap="wrap" alignItems="center">
-   <Button variant="ghost" disabled={page===0||busy} onPress={()=>setRequested(page-1)}>السلال السابقة</Button>
+   <Button compact variant="secondary" disabled={page===0||busy} onPress={()=>setRequested(page-1)}>السلال السابقة</Button>
    <Body>صفحة {page+1} من {pages}</Body>
-   <Button variant="ghost" disabled={page+1>=pages||busy} onPress={()=>setRequested(page+1)}>السلال التالية</Button>
+   <Button variant="secondary" disabled={page+1>=pages||busy} onPress={()=>setRequested(page+1)}>السلال التالية</Button>
   </Row>:null}
   {reminder}
-  <Button variant="ghost" disabled={busy} onPress={onClose}>{closeLabel}</Button>
+  <Button compact variant="secondary" disabled={busy} onPress={onClose}>{closeLabel}</Button>
  </Stack>;
 }

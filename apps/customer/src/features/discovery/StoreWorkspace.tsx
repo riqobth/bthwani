@@ -535,7 +535,7 @@ export function StoreWorkspace({
   }, [cartPage]);
   const receiptLink = confirmed ? (
     <Button
-      variant="ghost"
+      variant="secondary"
       disabled={busy}
       onPress={() => openOrderReceipt(confirmed.id)}
     >
@@ -1192,7 +1192,7 @@ export function StoreWorkspace({
       <Stack gap="lg">
         {from === "more" ? (
           <Button
-            variant="ghost"
+            variant="secondary"
             onPress={() =>
               router.replace({ pathname: "/", params: { account: "1" } })
             }
@@ -1302,7 +1302,7 @@ export function StoreWorkspace({
             </Button>
             {from === "orders" ? (
               <Button
-                variant="ghost"
+                variant="secondary"
                 onPress={() =>
                   router.replace({ pathname: "/", params: { orders: "1" } })
                 }
@@ -1407,7 +1407,7 @@ export function StoreWorkspace({
                       </Stack>
                       <Button
                         compact
-                        variant="ghost"
+                        variant="secondary"
                         disabled={busy || !canCheckout}
                         onPress={() => resumeJourney(item)}
                       >
@@ -1554,11 +1554,11 @@ export function StoreWorkspace({
       ) : null}
       {shop !== undefined && (!detail || String(detail.store.id) !== shop) ? (
         <Row gap="sm" flexWrap="wrap">
-          <Button variant="ghost" disabled={busy} onPress={returnToDiscovery}>
+          <Button compact variant="secondary" disabled={busy} onPress={returnToDiscovery}>
             {storeBackLabel}
           </Button>
           <Button
-            variant="ghost"
+            variant="secondary"
             disabled={busy || loading}
             onPress={() => setRefresh((n) => n + 1)}
           >
@@ -1595,7 +1595,7 @@ export function StoreWorkspace({
           </Body>
           {shop === undefined ? (
             <Button
-              variant="ghost"
+              variant="secondary"
               disabled={busy || loading}
               onPress={() => setRefresh((n) => n + 1)}
             >
@@ -1624,7 +1624,7 @@ export function StoreWorkspace({
               </Stack>
             ) : (
               <Button
-                variant="ghost"
+                variant="secondary"
                 disabled={busy}
                 onPress={() => setDiscard({ owner, id: unavailableId })}
               >

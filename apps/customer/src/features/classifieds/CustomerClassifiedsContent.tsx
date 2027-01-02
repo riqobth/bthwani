@@ -488,7 +488,7 @@ export function CustomerClassifiedsContent({
         >
           إعلاناتي
         </Button>
-        <Button variant="ghost" onPress={() => router.replace("/")}>
+        <Button compact variant="secondary" onPress={() => router.replace("/")}>
           العودة إلى المتاجر
         </Button>
       </Row>
@@ -544,7 +544,7 @@ export function CustomerClassifiedsContent({
                   إبلاغ عن الإعلان
                 </Button>
                 <Button
-                  variant="ghost"
+                  variant="secondary"
                   onPress={() => {
                     revealSeq.current += 1;
                     setSelected(null);
@@ -697,7 +697,7 @@ export function CustomerClassifiedsContent({
                   ))}
                 </Row>
                 {selectedCategory !== undefined ? (
-                  <Button variant="ghost" onPress={() => setSelectedCategory(undefined)}>
+                  <Button compact variant="secondary" onPress={() => setSelectedCategory(undefined)}>
                     مسح التصنيف
                   </Button>
                 ) : null}
@@ -920,7 +920,7 @@ export function CustomerClassifiedsContent({
                   >
                     حفظ كمسودة
                   </Button>
-                  <Button variant="ghost" onPress={() => setFormOpen(false)}>
+                  <Button compact variant="secondary" onPress={() => setFormOpen(false)}>
                     إلغاء
                   </Button>
                 </Row>
@@ -988,7 +988,7 @@ export function CustomerClassifiedsContent({
                       {item.state !== "withdrawn" &&
                       item.state !== "suspended" ? (
                         <Button
-                          variant="ghost"
+                          variant="secondary"
                           disabled={busy}
                           onPress={() => void onTransition(item, "withdraw")}
                         >

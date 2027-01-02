@@ -369,7 +369,7 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
          <SectionTitle>مسار الطلبات الحيّ</SectionTitle>
          <Body size="caption" color="muted">{summary?`${totalFlowCount} طلب نشط في الدورة الحالية`:'جارٍ قراءة أعداد الطلبات…'}</Body>
         </Stack>
-        <Button compact variant="ghost" disabled={busy} onPress={onOrders}>الكل</Button>
+        <Button compact variant="secondary" disabled={busy} onPress={onOrders}>الكل</Button>
        </Row>
        {summary?<>
         <View style={{flexDirection:'row',height:8,borderRadius:radii.pill,overflow:'hidden',backgroundColor:t.control,gap:totalFlowCount>0?2:0}}>
@@ -502,9 +502,9 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
    {intake.actions.map(action=><Stack key={action} gap="xs">
      <Body role="status" color="warning">{intakeLabels[action]}</Body>
      {action==='operations'&&availability?.pauseReason?<Body color="muted">{availability.pauseReason}</Body>:null}
-     {action!=='suspended'?<Button compact variant="ghost" disabled={busy}
+     {action!=='suspended'?<Button compact variant="secondary" disabled={busy}
       onPress={()=>openIntake(action)}>{action==='offers'||action==='stock'||action==='orderability'?'إدارة العروض والمخزون':intakeLinks[action]}</Button>:null}
-     {action==='orderability'?<Button compact variant="ghost" disabled={busy}
+     {action==='orderability'?<Button compact variant="secondary" disabled={busy}
       onPress={()=>openSettings('delivery')}>مراجعة طرق الخدمة</Button>:null}
     </Stack>)}
    {/* biome-ignore lint/complexity/useMathMinMax: ISO timestamp strings cannot use Math.min */}
@@ -527,12 +527,12 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
      <Button variant="secondary" disabled={busy} onPress={()=>openCatalog('low')}>عرض الأصناف منخفضة المخزون</Button>
     </Stack>:null}
    </>}
-   <Button compact variant="ghost" disabled={busy||stockReview===undefined} onPress={()=>setStockRevision(n=>n+1)}>تحديث إشارات المخزون</Button>
+   <Button compact variant="secondary" disabled={busy||stockReview===undefined} onPress={()=>setStockRevision(n=>n+1)}>تحديث إشارات المخزون</Button>
   </Card>:null}
   {showDetails?<Card>
    <Stack flexDirection="row" alignItems="center" gap="sm">
     <Stack flex={1}><SectionTitle>آخر الطلبات المعروضة</SectionTitle></Stack>
-    <Button compact variant="ghost" disabled={busy} onPress={onOrders}>عرض جميع الطلبات</Button>
+    <Button compact variant="secondary" disabled={busy} onPress={onOrders}>عرض جميع الطلبات</Button>
    </Stack>
    {orders===null?<Stack gap="sm">
     <Body role="status" color="muted">جارٍ تحميل الطلبات…</Body>
@@ -547,7 +547,7 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
         <Body size="caption" color="muted">{order.items.length} أصناف</Body>
        </Row>
       </Stack>
-      <Button compact variant="ghost" disabled={busy} onPress={()=>onOrder(order.id)}>عرض الطلب</Button>
+      <Button compact variant="secondary" disabled={busy} onPress={()=>onOrder(order.id)}>عرض الطلب</Button>
      </Stack>)}
   </Card>:null}
  </Stack>;

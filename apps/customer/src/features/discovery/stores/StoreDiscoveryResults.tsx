@@ -268,8 +268,8 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
   {productSearchOpen&&!barcodeOpen?<DiscoveryProductSearch api={api} search={productSearch} stores={allStores} busy={busy}
    carts={carts} cartReady={cartReady} onChangeOffer={onChangeOffer}
    onOpen={onOpenProduct} onBarcode={searchMode?()=>setBarcodeOpen(true):undefined}/>:null}
-  {searchMode&&!barcodeOpen&&!productSearchOpen?<Button compact touchTarget variant="ghost" onPress={()=>setBarcodeOpen(true)}>البحث بالباركود</Button>:null}
-  {barcodeOpen?<Stack gap="sm"><Button compact touchTarget variant="ghost" onPress={()=>setBarcodeOpen(false)}>العودة إلى البحث</Button>
+  {searchMode&&!barcodeOpen&&!productSearchOpen?<Button compact touchTarget variant="secondary" onPress={()=>setBarcodeOpen(true)}>البحث بالباركود</Button>:null}
+  {barcodeOpen?<Stack gap="sm"><Button compact touchTarget variant="secondary" onPress={()=>setBarcodeOpen(false)}>العودة إلى البحث</Button>
    <DiscoveryBarcode api={api} stores={allStores} onOpen={onOpen} onOpenMeasured={(storeId,itemId)=>onOpenProduct(storeId,itemId,true)} busy={busy}/></Stack>:null}
   {!barcodeOpen&&!productSearchOpen?<>
   {!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen&&banners.length>0?
@@ -294,7 +294,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
       borderRadius:radii.card,padding:16,gap:12}}>
       <Row alignItems="center" justifyContent="space-between" gap="sm">
        <SectionTitle>كل التصنيفات</SectionTitle>
-       <Button compact variant="ghost" onPress={()=>setCategoriesOpen(false)}>إغلاق التصنيفات</Button>
+       <Button compact variant="secondary" onPress={()=>setCategoriesOpen(false)}>إغلاق التصنيفات</Button>
       </Row>
       <ScrollView contentContainerStyle={{gap:12}}>
        <Row gap="sm" flexWrap="wrap">
@@ -308,7 +308,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
   {!searchMode&&!browseOnly&&!searching&&!filtersOpen?<>
    {offerBannersFailed&&onRetryOfferBanners?<Row alignItems="center" gap="sm" flexWrap="wrap">
     <Body role="alert" color="warning">تعذّر تحميل بنرات عروض التسوق.</Body>
-    <Button compact variant="ghost" onPress={onRetryOfferBanners}>إعادة المحاولة</Button>
+    <Button compact variant="secondary" onPress={onRetryOfferBanners}>إعادة المحاولة</Button>
    </Row>:null}
    <GentlePromoPopup campaigns={campaigns} onOpen={onOpenCampaign}/>
    <View style={{flexDirection:'row',alignItems:'flex-start',gap:8}}>
@@ -364,7 +364,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
   </Stack>:null}
   {hasFilters?<Row alignItems="center" gap="sm" flexWrap="wrap">
    <Body role="status" color="muted">{filterSummary||'التصفية الحالية'} ({stores.length})</Body>
-   <Button compact variant="ghost" onPress={onClearFilters}>إلغاء التصفية</Button>
+   <Button compact variant="secondary" onPress={onClearFilters}>إلغاء التصفية</Button>
   </Row>:null}
   <Stack gap="sm">
    <View accessibilityRole="tablist" style={{flexDirection:'row',borderBottomWidth:1,borderBottomColor:t.border}}>
@@ -383,7 +383,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
    </View>
    {browseOnly||searching||hasFilters?<Row alignItems="center" gap="sm">
     <Stack flex={1}><SectionTitle>المتاجر المتاحة</SectionTitle></Stack>
-    <Button compact variant="ghost" disabled={busy||refreshing} onPress={onRefresh}>تحديث المتاجر</Button>
+    <Button compact variant="secondary" disabled={busy||refreshing} onPress={onRefresh}>تحديث المتاجر</Button>
    </Row>:null}
    {favoriteUnavailable?favoriteStatus==='error'?<Row gap="sm" alignItems="center" flexWrap="wrap">
     <Body role="alert" color="warning">تعذر تحميل المتاجر المفضلة.</Body>
@@ -391,7 +391,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
    </Row>:<Body role="status" color="muted">جارٍ تحميل المتاجر المفضلة…</Body>:
    searchMode||browseOnly||searching||hasFilters?<Row alignItems="center" justifyContent="space-between" gap="sm">
     <Body role="status" size="caption" color="muted">{result.count} متجر</Body>
-    {!nearby?<Button compact variant="ghost" onPress={()=>setNearbyOpen(true)}>إظهار المسافة</Button>:null}
+    {!nearby?<Button compact variant="secondary" onPress={()=>setNearbyOpen(true)}>إظهار المسافة</Button>:null}
    </Row>:null}
    {storeMedia.failed?<Row gap="sm" alignItems="center"><Body color="warning">تعذر تحميل صور المتاجر.</Body>
     <Button compact variant="secondary" onPress={storeMedia.retry}>إعادة تحميل الصور</Button></Row>:null}
@@ -409,7 +409,7 @@ export function StoreDiscoveryResults({searchMode=false,api,session,scope,allSto
    {nearby?<Row alignItems="center" gap="sm" flexWrap="wrap">
     <Body color="muted">المسافة من {nearby.label} · خط مستقيم تقريبي</Body>
     <Button compact variant="secondary" onPress={()=>setNearbyOpen(true)}>تغيير موقع الترتيب</Button>
-    <Button compact variant="ghost" onPress={()=>onNearby(null)}>إلغاء موقع الترتيب</Button>
+    <Button compact variant="secondary" onPress={()=>onNearby(null)}>إلغاء موقع الترتيب</Button>
    </Row>:null}
    {nearbyOpen?<NearbyLocationPicker key={scope??'guest'} api={api} session={session} scope={scope} origin={nearby}
     onSelect={origin=>{onNearby(origin);setNearbyOpen(false)}} onStale={()=>onNearby(null)} onClose={()=>setNearbyOpen(false)}/>:null}

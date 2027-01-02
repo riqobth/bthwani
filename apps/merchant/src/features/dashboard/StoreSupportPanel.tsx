@@ -86,21 +86,21 @@ function Editor(props:Props){
    <Body>راجع طلبات موظفي الدعم أو أدخل رقم حالة معروفًا. يشمل الوصول حالة الطلب وأصنافه وكمياتها للمدة المحددة.</Body>
    {message?<Banner tone="info" role="status">{message}</Banner>:null}
    {pending?<Button disabled={busy||pending==='unavailable'} onPress={()=>void submit()}>استعادة نتيجة الطلب نفسه</Button>:null}
-   <Button variant="ghost" disabled={busy} onPress={()=>{setCursors({});setVersion(v=>v+1);setMessage('')}}>تحديث حالات الدعم</Button>
+   <Button compact variant="secondary" disabled={busy} onPress={()=>{setCursors({});setVersion(v=>v+1);setMessage('')}}>تحديث حالات الدعم</Button>
    {page&&!pending?<>
     <Field label="رقم حالة لمنح مباشر" value={manualCase} onChangeText={v=>{setManualCase(v);setCaseId(parseIntegerInput(v,1,9007199254740991)??undefined);setRevoke(undefined);setConfirm(false)}} disabled={busy||blocked||confirm}/>
     {page.requests.map(c=><Button key={c.requestId} variant={caseId===c.caseId?'primary':'secondary'} disabled={busy||blocked}
      onPress={()=>{setCaseId(c.caseId);setManualCase('');setWorker(String(c.supportPersonId));setRevoke(undefined);setConfirm(false);setReason('')}}>{`حالة #${c.caseId} · طلب #${c.orderId} · الدعم #${c.supportPersonId}`}</Button>)}
     {!page.requests.length?<Body>لا توجد طلبات وصول في هذه الصفحة.</Body>:null}
-    {page.nextRequestId?<Button variant="ghost" onPress={()=>setCursors(v=>({...v,beforeRequest:page.nextRequestId??undefined}))}>طلبات وصول أقدم</Button>:null}
+    {page.nextRequestId?<Button compact variant="secondary" onPress={()=>setCursors(v=>({...v,beforeRequest:page.nextRequestId??undefined}))}>طلبات وصول أقدم</Button>:null}
     {page.grants.map(g=><Stack key={g.id} gap="xs" padding="sm" background="surface" radius="card">
      <Body>{`حالة #${g.caseId} · الدعم #${g.supportPersonId} · ${g.state==='active'?'ساري':g.state==='revoked'?'مسحوب':'منتهٍ'}`}</Body>
      <Body>{`متجر #${storeId} · ينتهي ${formatDate(g.expiresAt)}`}</Body>
      <Body>{g.reason}</Body>
      <StoreSupportReadHistory client={client} session={session} storeId={storeId} grantId={g.id}/>
-     {g.state==='active'?<Button variant="ghost" disabled={busy||blocked} onPress={()=>{setRevoke({id:g.id,revision:g.revision});setCaseId(undefined);setConfirm(false);setReason('')}}>سحب الوصول</Button>:null}
+     {g.state==='active'?<Button compact variant="secondary" disabled={busy||blocked} onPress={()=>{setRevoke({id:g.id,revision:g.revision});setCaseId(undefined);setConfirm(false);setReason('')}}>سحب الوصول</Button>:null}
     </Stack>)}
-    {page.nextGrantId?<Button variant="ghost" onPress={()=>setCursors(v=>({...v,beforeGrant:page.nextGrantId??undefined}))}>صلاحيات أقدم</Button>:null}
+    {page.nextGrantId?<Button variant="secondary" onPress={()=>setCursors(v=>({...v,beforeGrant:page.nextGrantId??undefined}))}>صلاحيات أقدم</Button>:null}
     {caseId&&!revoke?<>
      <Field label="معرّف موظف الدعم" value={worker} onChangeText={setWorker} disabled={confirm||busy}/>
      <Body>مدة الوصول</Body>
@@ -111,7 +111,7 @@ function Editor(props:Props){
      <Field label="سبب الإجراء" value={reason} onChangeText={setReason} disabled={confirm||busy}/>
      {confirm?<><Body>{revoke?'سيُسحب الوصول فورًا.':`ستُمنح صلاحية قراءة حالة الطلب وأصنافه وكمياتها، للحالة #${caseId} للموظف #${workerId} لمدة ${ttl/60} دقيقة في المتجر #${storeId}.`}</Body>
       <Button disabled={busy||blocked} onPress={()=>void submit()}>تأكيد الإجراء</Button>
-      <Button variant="ghost" onPress={()=>setConfirm(false)}>رجوع</Button></>:
+      <Button compact variant="secondary" onPress={()=>setConfirm(false)}>رجوع</Button></>:
       <Button disabled={busy||blocked||!validReason||(!revoke&&!workerId)||!supportsMerchantRequestId()} onPress={()=>setConfirm(true)}>مراجعة الإجراء</Button>}
     </>:null}
    </>:null}

@@ -99,8 +99,8 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
     <Button compact variant="secondary" disabled={busy||lookupNumber===null} onPress={()=>{
      if(lookupNumber!==null){setConfirmation(undefined);onLookup(lookupNumber)}
     }}>بحث</Button>
-    {lookup!==null?<Button compact variant="ghost" disabled={busy} onPress={()=>{setConfirmation(undefined);setLookupText('');onCloseLookup()}}>العودة</Button>:null}
-    <Button compact variant="ghost" disabled={busy} onPress={()=>{setConfirmation(undefined);onRefresh()}}>تحديث</Button>
+    {lookup!==null?<Button compact variant="secondary" disabled={busy} onPress={()=>{setConfirmation(undefined);setLookupText('');onCloseLookup()}}>العودة</Button>:null}
+    <Button compact variant="secondary" disabled={busy} onPress={()=>{setConfirmation(undefined);onRefresh()}}>تحديث</Button>
    </Row>
    {lookup!==null?<Body size="caption" role="status">نتيجة البحث عن الطلب رقم {lookup}</Body>:
     filter==='follow_up'?<Body size="caption" color="muted">بلاغات بانتظار تأكيد الاستلام، ومرتجعات مستلمة بانتظار الفحص.</Body>:null}
@@ -182,7 +182,7 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
          setConfirmation(undefined);
          onTransition(order.id,{action:decision.action,revision:decision.revision});
         }}>{order.deliveryStatus==='authorized'?'أؤكد أن الشحنة في المتجر':'تأكيد إلغاء الإسناد'}</Button>
-        <Button variant="ghost" disabled={busy} onPress={()=>setConfirmation(undefined)}>رجوع</Button>
+        <Button compact variant="secondary" disabled={busy} onPress={()=>setConfirmation(undefined)}>رجوع</Button>
        </Stack>
       ) : (
       <>
@@ -286,7 +286,7 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
     })
    )}
    {onNewer||onOlder?<Row gap="sm" flexWrap="wrap">
-    {onNewer?<Button disabled={busy} variant="ghost" onPress={()=>{setConfirmation(undefined);onNewer()}}>الصفحة الأحدث</Button>:null}
+    {onNewer?<Button disabled={busy} compact variant="secondary" onPress={()=>{setConfirmation(undefined);onNewer()}}>الصفحة الأحدث</Button>:null}
     {onOlder?<Button disabled={busy} onPress={()=>{setConfirmation(undefined);onOlder()}}>عرض طلبات أقدم</Button>:null}
    </Row>:null}
    <Row justifyContent="flex-start">

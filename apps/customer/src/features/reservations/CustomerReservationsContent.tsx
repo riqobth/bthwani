@@ -566,14 +566,14 @@ export function CustomerReservationsContent({
       {openingBannerOffer?<Body role="status">جارٍ فتح عرض الحجز…</Body>:null}
       {bannerOfferFailure?<Banner tone="warning"><Body>تعذّر فتح هذا العرض. يمكنك إعادة المحاولة أو متابعة قائمة العروض الحالية.</Body>
        <Row gap="sm" flexWrap="wrap"><Button variant="secondary" onPress={()=>void openReservationBannerOffer(bannerOfferFailure.storeId,bannerOfferFailure.offerId)}>إعادة فتح العرض</Button>
-        <Button variant="ghost" onPress={()=>setBannerOfferFailure(null)}>تصفّح العروض الحالية</Button></Row></Banner>:null}
+        <Button compact variant="secondary" onPress={()=>setBannerOfferFailure(null)}>تصفّح العروض الحالية</Button></Row></Banner>:null}
       {selected&&offerOpened?<Body role="status">تم فتح تفاصيل عرض {selected.title}.</Body>:null}
       {directOfferState==='loading'?<Body role="status">جارٍ فتح عرض الحجز…</Body>:null}
       {directOfferState==='unavailable'||directOfferState==='invalid'?<Banner tone="warning"><Body>{directOfferState==='invalid'?'رابط عرض الحجز غير مكتمل أو غير صالح.':'لم يعد عرض الحجز المطلوب متاحًا.'} يمكنك متابعة استعراض العروض الحالية.</Body>
        <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{reservations:'1'}})}>عرض العروض الحالية</Button></Banner>:null}
       {directOfferState==='failed'?<Banner tone="warning"><Body>تعذّر تحميل عرض الحجز الآن. أعد المحاولة أو تابع العروض الحالية.</Body>
        <Row gap="sm" flexWrap="wrap"><Button variant="secondary" onPress={()=>setDirectOfferRetry(value=>value+1)}>إعادة تحميل العرض</Button>
-        <Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{reservations:'1'}})}>عرض العروض الحالية</Button></Row></Banner>:null}
+        <Button compact variant="secondary" onPress={()=>router.replace({pathname:'/',params:{reservations:'1'}})}>عرض العروض الحالية</Button></Row></Banner>:null}
       <Stack gap="xs">
         <SectionTitle>العروض والحجوزات</SectionTitle>
         <Body color="muted">
@@ -707,7 +707,7 @@ export function CustomerReservationsContent({
                 : "إرسال طلب الحجز"}
           </Button>
           <Button
-            variant="ghost"
+            variant="secondary"
             disabled={busy || pendingCommand.current !== null}
             onPress={() => {
               setSelected(null);
@@ -726,7 +726,7 @@ export function CustomerReservationsContent({
             <Field label="ابحث داخل عروض الحجوزات" value={offerSearch} onChangeText={setOfferSearch} autoCapitalize="none" returnKeyType="search" onSubmitEditing={() => void applyOfferFilter(categoryId, offerSearch)} />
             <Row gap="sm" alignItems="center">
               <Button variant="secondary" disabled={offers === null} onPress={() => void applyOfferFilter(categoryId, offerSearch)}>بحث</Button>
-              {appliedSearch || categoryId !== null ? <Button variant="ghost" disabled={offers === null} onPress={() => { setOfferSearch(""); void applyOfferFilter(null, ""); }}>مسح البحث والتصنيف</Button> : null}
+              {appliedSearch || categoryId !== null ? <Button compact variant="secondary" disabled={offers === null} onPress={() => { setOfferSearch(""); void applyOfferFilter(null, ""); }}>مسح البحث والتصنيف</Button> : null}
             </Row>
             <Body color="muted" role="status">{categoryId === null ? "كل العروض" : `التصنيف المختار: ${categories?.find((row) => row.id === categoryId)?.nameAr ?? "تصنيف"}`}{appliedSearch ? ` · البحث: ${appliedSearch}` : ""}</Body>
             {categories && !categoryError ? <>
@@ -792,7 +792,7 @@ export function CustomerReservationsContent({
             onOpenStore={(storeId,offerId)=>offerId?void openReservationBannerOffer(storeId,offerId):router.replace({pathname:'/',params:{reservations:'1'}})}
             onOpenReservationOffer={(storeId,offerId)=>void openReservationBannerOffer(storeId,offerId)}/>:null}
           {offerNextAfter > 0 ? <Button variant="secondary" disabled={offerLoadingMore || offers === null} onPress={() => void loadMoreOffers()}>{offerLoadingMore ? "جارٍ تحميل المزيد…" : "عرض مزيد من العروض"}</Button> : null}
-          <Button variant="ghost" disabled={busy || offers === null} onPress={() => void refresh()}>تحديث العروض والحجوزات</Button>
+          <Button compact variant="secondary" disabled={busy || offers === null} onPress={() => void refresh()}>تحديث العروض والحجوزات</Button>
         </Stack>
       )}
       {session ? (
@@ -874,7 +874,7 @@ export function CustomerReservationsContent({
                     </Row>
                   ) : (
                     <Button
-                      variant="ghost"
+                      variant="secondary"
                       disabled={busy}
                       onPress={() => setCancelId(reservation.id)}
                     >

@@ -72,11 +72,11 @@ function CampaignCard({api,c,discovery,onOpen,initialExpanded=false}:{api:Client
    <Button compact variant="tonal" expanded={expanded} onPress={()=>setExpanded(!expanded)}>{expanded?'إغلاق تفاصيل العرض':'تفاصيل العرض'}</Button>
   {expanded?(busy?<Body role="status">جارٍ تحديث العرض.</Body>:detail===null?
    <Stack gap="xs"><Body role="alert" color="warning">العرض غير متاح أو تعذّر تحديثه.</Body>
-    <Button compact variant="ghost" onPress={()=>setAttempt(n=>n+1)}>إعادة محاولة تحديث العرض</Button>
-    <Button compact variant="ghost" onPress={()=>{setExpanded(false)}}>إغلاق</Button></Stack>:
+    <Button compact variant="secondary" onPress={()=>setAttempt(n=>n+1)}>إعادة محاولة تحديث العرض</Button>
+    <Button compact variant="secondary" onPress={()=>{setExpanded(false)}}>إغلاق</Button></Stack>:
    detail?<Stack gap="xs">
     <CampaignTerms api={api} detail={detail}/>
-    <Button compact variant="ghost" onPress={()=>setAttempt(n=>n+1)}>تحديث تفاصيل العرض</Button>
+    <Button compact variant="secondary" onPress={()=>setAttempt(n=>n+1)}>تحديث تفاصيل العرض</Button>
     {onOpen?<Button compact onPress={()=>onOpen(c.storeId,c.id)}>زيارة المتجر</Button>:null}
    </Stack>:null):null}
   </StoreCampaignSurface>
@@ -174,7 +174,7 @@ export function MarketingCampaigns({api,rows,discovery,onOpen}:{api:Client;rows:
   {!campaign?<GentlePromoPopup campaigns={rows} onOpen={onOpen}/>:null}
   <Row alignItems="center" justifyContent="space-between" gap="sm">
    <Body emphasis="strong" size="caption">العروض والخصومات</Body>
-   <Button compact variant="ghost" onPress={()=>router.push({pathname:'/',params:{campaigns:'1'}})}>جميع العروض المروّجة</Button>
+   <Button compact variant="secondary" onPress={()=>router.push({pathname:'/',params:{campaigns:'1'}})}>جميع العروض المروّجة</Button>
   </Row>
   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:12,alignItems:'stretch',paddingHorizontal:2,paddingVertical:2}}>
    {rows.map(c=>{
@@ -185,10 +185,10 @@ export function MarketingCampaigns({api,rows,discovery,onOpen}:{api:Client;rows:
      selected={selected===c.id} onSelect={()=>setSelected(c.id)}/>;
    })}
   </ScrollView>
-  {publicMedia.failed?<Button compact variant="ghost" onPress={publicMedia.retry}>إعادة تحميل صور العروض</Button>:null}
+  {publicMedia.failed?<Button compact variant="secondary" onPress={publicMedia.retry}>إعادة تحميل صور العروض</Button>:null}
   {campaign?<Stack gap="xs">
    <CampaignCard key={campaign.id} api={api} c={campaign} discovery onOpen={onOpen} initialExpanded/>
-   <Button compact variant="ghost" onPress={()=>setSelected(null)}>إغلاق تفاصيل الحملة</Button>
+   <Button compact variant="secondary" onPress={()=>setSelected(null)}>إغلاق تفاصيل الحملة</Button>
   </Stack>:null}
  </Stack>;
  return <Stack gap="sm">
@@ -205,7 +205,7 @@ export function PublicCampaignBrowser({api,onOpen,cursor}:{api:Client;onOpen:(id
  const rows=result.state==='ready'?result.page.items:[];
  const next=result.state==='ready'?result.page.nextBefore:null;
  return <Stack gap="md">
-  <Button variant="ghost" onPress={()=>router.replace('/')}>العودة إلى الرئيسية</Button>
+  <Button compact variant="secondary" onPress={()=>router.replace('/')}>العودة إلى الرئيسية</Button>
   <SectionTitle>جميع العروض المروّجة</SectionTitle>
   <Button variant="secondary" disabled={state==='loading'} onPress={()=>setAttempt(n=>n+1)}>تحديث قائمة العروض</Button>
   {state==='loading'?<Body role="status">جارٍ تحميل العروض.</Body>:null}
@@ -213,7 +213,7 @@ export function PublicCampaignBrowser({api,onOpen,cursor}:{api:Client;onOpen:(id
    <Button onPress={()=>setAttempt(n=>n+1)}>إعادة المحاولة</Button></Stack>:null}
   {state==='ready'&&!rows.length?<Body>لا توجد عروض مروّجة متاحة حاليًا.</Body>:null}
   {rows.map(c=><CampaignCard key={c.id} api={api} c={c} discovery onOpen={onOpen}/>)}
-  {cursor!==undefined?<Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{campaigns:'1'}})}>العودة إلى أول العروض</Button>:null}
+  {cursor!==undefined?<Button compact variant="secondary" onPress={()=>router.replace({pathname:'/',params:{campaigns:'1'}})}>العودة إلى أول العروض</Button>:null}
    {next!==null?<Button onPress={()=>router.push({pathname:'/',params:{campaigns:'1',campaignCursor:String(next)}})}>العروض التالية</Button>:null}
  </Stack>;
 }

@@ -62,7 +62,7 @@ export function LotExpiryNotifications({client,session,storeId,busy,onOpen}:{
  return <Card padding="md" gap="sm" testID="lot-expiry-notifications">
   <Body emphasis="strong">تنبيهات انتهاء الدفعات</Body>
   {message?<Banner tone="info" role="status">{message}</Banner>:null}
-  {failed?<><Body>تعذّر قراءة إعداد التنبيه.</Body><Button variant="ghost" onPress={()=>setVersion(v=>v+1)}>إعادة قراءة الإعداد</Button></>:
+  {failed?<><Body>تعذّر قراءة إعداد التنبيه.</Body><Button compact variant="secondary" onPress={()=>setVersion(v=>v+1)}>إعادة قراءة الإعداد</Button></>:
    !pref?<Body role="status">جارٍ قراءة إعداد التنبيه.</Body>:<>
     <Button variant="secondary" expanded={expanded} disabled={busy||pending} onPress={()=>setExpanded(v=>!v)}>
      {pref.days===null?'إعداد تنبيه انتهاء الدفعات':`التنبيه مفعّل قبل ${pref.days} يوم`}
@@ -72,10 +72,10 @@ export function LotExpiryNotifications({client,session,storeId,busy,onOpen}:{
      <Field label="عدد الأيام قبل الانتهاء" value={draft} onChangeText={setDraft} keyboardType="numeric" disabled={busy||pending}/>
      <Row gap="sm" flexWrap="wrap">
       <Button disabled={busy||pending||days===null||days===pref.days} onPress={()=>{if(days!==null)void save(days)}}>حفظ تنبيه الدفعات</Button>
-      {pref.days!==null?<Button variant="ghost" disabled={busy||pending} onPress={()=>void save(null)}>إيقاف التنبيه</Button>:null}
+      {pref.days!==null?<Button compact variant="secondary" disabled={busy||pending} onPress={()=>void save(null)}>إيقاف التنبيه</Button>:null}
      </Row>
     </Stack>:null}
-    {pref.days!==null?result?.kind==='unavailable'?<Button variant="ghost" onPress={()=>setAlertVersion(v=>v+1)}>إعادة قراءة التنبيهات</Button>:
+    {pref.days!==null?result?.kind==='unavailable'?<Button compact variant="secondary" onPress={()=>setAlertVersion(v=>v+1)}>إعادة قراءة التنبيهات</Button>:
      !page?<Body role="status">جارٍ قراءة الدفعات.</Body>:!page.items.length?<Body>لا توجد دفعات ضمن المدة المحددة.</Body>:
      page.items.map(item=><Stack key={item.balanceId} gap="xs">
       <Row gap="xs" alignItems="center" flexWrap="wrap"><Body emphasis="strong">{item.title} · {item.locationName}</Body>
@@ -84,8 +84,8 @@ export function LotExpiryNotifications({client,session,storeId,busy,onOpen}:{
       <Button variant="secondary" disabled={busy||pending} onPress={()=>void open(item)}>فتح مخزون الدفعة {item.code}</Button>
      </Stack>):null}
     {pref.days!==null?<Row gap="sm">
-     {back.length?<Button variant="ghost" onPress={()=>{setAfter(back.at(-1));setBack(v=>v.slice(0,-1))}}>السابق</Button>:null}
-     {page?.next?<Button variant="ghost" onPress={()=>{setBack(v=>[...v,after]);setAfter(page.next??undefined)}}>المزيد</Button>:null}
+     {back.length?<Button compact variant="secondary" onPress={()=>{setAfter(back.at(-1));setBack(v=>v.slice(0,-1))}}>السابق</Button>:null}
+     {page?.next?<Button variant="secondary" onPress={()=>{setBack(v=>[...v,after]);setAfter(page.next??undefined)}}>المزيد</Button>:null}
     </Row>:null}
    </>}
  </Card>;
