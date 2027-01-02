@@ -4,9 +4,11 @@ import type {BudgetQuantities} from '../cart/budget-plan';
 // Store and cart composition adapted from Delivery Plus's ScreenHeader,
 // Card, QuantityStepper and CartScreen patterns. BTHWANI retains its exact
 // quantity drafts, offer review and server-owned checkout protocol.
+import Feather from '@expo/vector-icons/Feather';
 import { formatMoney,parseCoordinatePairInput,parseMoneyInput,validDraftText,type ReviewedCheckout,type StorePolicyRevisions,type CustomerAddress,type DeliveryDestinationInput,type DeliverySource,type HandoverMethod,type OrderQualification,type PickupSelection,type PublishedStore,type Session,type productClient } from '@bthwani/api-client';
 import { motion } from '@bthwani/design-system';
 import { Body,Button,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui/components';
+import { useDesignTheme } from '@bthwani/ui/theme';
 import { AddressLocation } from '@bthwani/ui/address-location';
 import { useContext,useEffect,useMemo,useRef,useState } from 'react';
 import { AccessibilityInfo,Animated,Platform,View,useWindowDimensions } from 'react-native';
@@ -53,6 +55,9 @@ function useSystemReducedMotion(){
  },[]);
  return reduced;
 }
+function displayMoney(minor:number|bigint,currency:string){
+ return `\u2066${formatMoney(minor,currency)}\u2069`;
+}
 function ReviewedTotal({label,total,currency}:{label:string;total:number;currency:string|undefined}){
  const [scale]=useState(()=>new Animated.Value(1));
  const reduced=useSystemReducedMotion();
@@ -72,7 +77,7 @@ function ReviewedTotal({label,total,currency}:{label:string;total:number;currenc
  },[total,reduced,scale]);
  return <Row testID="checkout-reviewed-amount" alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
   <Body emphasis="strong">{label}</Body>
-  <Animated.View style={{transform:[{scale}]}}><SectionTitle>{currency?formatMoney(total,currency):'—'}</SectionTitle></Animated.View>
+  <Animated.View style={{transform:[{scale}]}}><SectionTitle>{currency?displayMoney(total,currency):'—'}</SectionTitle></Animated.View>
  </Row>;
 }
 
@@ -132,6 +137,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  discountRevision?:number;fixedItems?:boolean;onRefreshOffers?:()=>void;policies:ReturnType<typeof useStorePolicyReview>;draft:ReturnType<typeof useCartReviewDraft>;
  api?:ReturnType<typeof productClient>;session?:Session;scope?:string;review:Review;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;store:PublishedStore;handoverMethod:HandoverMethod;onHandoverMethodChange:(method:HandoverMethod)=>void;savedAddresses:CustomerAddress[];onRefreshSavedAddresses:()=>void;onRemove:(id:number)=>void;onClear:()=>void;onApplyBudget:(quantities:BudgetQuantities,budget:number)=>boolean;onCheckout:(choice:CheckoutChoice)=>void;
 }){
+ const theme=useDesignTheme();
  const {width,fontScale}=useWindowDimensions();
  const compactPaymentChoices=width>=320&&fontScale<=1.3;
  const [confirmClear,setConfirmClear]=useState(false);
@@ -180,8 +186,8 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
   !baseFeeResult?'جارٍ التحقق…':'failed' in baseFeeResult?'تعذّر التحقق':
   !baseFee||baseFee.baseFeeMinor===null||!baseFee.currency?'لا رسوم حاليًا · أجرة المنطقة غير محددة':
   baseFeeCurrencyMismatch?'عملة الأجرة لا تطابق عملة الطلب':
-  baseFee.baseFeeMinor>0?`أجرة المنطقة الأساسية · ${formatMoney(baseFee.baseFeeMinor,baseFee.currency)}`:
-  formatMoney(0,baseFee.currency);
+  baseFee.baseFeeMinor>0?`أجرة المنطقة الأساسية · ${displayMoney(baseFee.baseFeeMinor,baseFee.currency)}`:
+  displayMoney(0,baseFee.currency);
  const amountLabel=autoDiscount.ready&&effectiveMethod&&!baseFeeBlocked?'إجمالي الطلب':
   review.total!==null&&payableTotal!==null&&payableTotal<review.total?'إجمالي الأصناف بعد الخصم':'إجمالي الأصناف';
  const thresholdResult=thresholdReview.result;
@@ -329,10 +335,15 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  const setInvoiceFooter=useContext(InvoiceFooterContext);
  const contactBlocked=!businessContact.contact||businessContact.contact.contactOnly;
  const checkoutDisabled=!autoDiscount.ready||onWayInvalid||giftInvalid||contactBlocked||!policies.ready||busy||locked||!canCheckout||!review.valid||notes.blocked.length>0||!canOrder||pickupBlocked||stalePickup||thresholdBlocked||baseFeeBlocked||eligibilityBlocked||riskBlocked||destinationReviewBlocks(locationReview,locationKey)||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress));
- const checkoutHint=belowDeliveryMinimum?'أضف أصنافًا لبلوغ حد التوصيل أو اختر الاستلام.':
+ const checkoutHint=belowDeliveryMinimum?
+  (thresholdPolicy?.minimumMinor!=null&&thresholdPolicy.currency&&payableTotal!==null
+   ?`أضف أصنافًا بقيمة ${displayMoney(thresholdPolicy.minimumMinor-payableTotal,thresholdPolicy.currency)} لبلوغ حد التوصيل أو اختر الاستلام.`
+   :'أضف أصنافًا لبلوغ حد التوصيل أو اختر الاستلام.'):
   agreementGap?'اتفاقية الدفع لهذا المتجر غير متاحة حاليًا.':
   !!currentAvailability&&'failed' in currentAvailability?'تعذّر التحقق من الدفع. أعد التحقق في قسم الدفع.':
   availableMode==='choice'&&!requiresPickup&&!selectedMode?'اختر طريقة الدفع قبل تأكيد الطلب.':
+  mixedRequired&&!validWalletShare?'أدخل مبلغ المحفظة لإكمال الدفع المختلط.':
+  mixedRequired&&validWalletShare&&cashSelection!==selectionScope?'اعتمد تقسيم الدفع للمتابعة.':
   eligibilityBlocked?'راجع طريقة الدفع قبل التأكيد.':
   effectiveMethod==='delivery'&&(!deliveryValid||staleAddress)?'أكمل عنوان المستلم وراجع موقع التوصيل.':
   stalePickup?'اختر موقع استلام متاحًا.':
@@ -353,7 +364,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  submitRef.current=()=>{if(!checkoutDisabled)onCheckout(checkoutChoice)};
  const submit=useMemo(()=>()=>submitRef.current(),[]);
  const confirmLabel=policies.revisions&&Object.values(policies.revisions).some(Boolean)?'تأكيد الطلب وفق الشروط المعروضة':'تأكيد الطلب';
- const footerTotal=review.currency&&payableTotal!==null?formatMoney(payableTotal,review.currency):'—';
+ const footerTotal=review.currency&&payableTotal!==null?displayMoney(payableTotal,review.currency):'—';
  const compactInvoice=!!setInvoiceFooter&&signedIn&&review.valid&&!!review.currency&&payableTotal!==null;
  useEffect(()=>{
   if(!setInvoiceFooter)return;
@@ -385,9 +396,9 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
    <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
     <Stack flex={1} gap="xs">
      <Body emphasis="strong">{line.expected.title}</Body>
-     <Body size="caption" color="muted">{line.raw} × {line.expected.unit} · {`\u2066${formatMoney(line.expected.priceMinor,line.expected.currency)}\u2069`} للوحدة</Body>
+     <Body size="caption" color="muted">{line.raw} × {line.expected.unit} · {displayMoney(line.expected.priceMinor,line.expected.currency)} للوحدة</Body>
     </Stack>
-    {review.lineTotals[line.itemId]!==undefined&&!review.overflow?<Body emphasis="strong">{formatMoney(review.lineTotals[line.itemId]!,line.expected.currency)}</Body>:null}
+    {review.lineTotals[line.itemId]!==undefined&&!review.overflow?<Body emphasis="strong">{displayMoney(review.lineTotals[line.itemId]!,line.expected.currency)}</Body>:null}
    </Row>
    {review.errors[line.itemId]==='missing'?<>
     <Body role="alert" color="danger">هذا العرض غير متاح الآن.</Body>
@@ -493,14 +504,16 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
        {thresholdPolicy.requiresReview||thresholdCurrencyMismatch?<><Body role="alert" color="warning">شروط التوصيل تحتاج إلى تحديث من المتجر. اختر الاستلام أو أعد التحقق.</Body>
         <Button compact variant="secondary" onPress={thresholdReview.retry}>إعادة التحقق من شروط التوصيل</Button></>:null}
        {thresholdPolicy.minimumMinor!==null&&thresholdPolicy.currency?<Body color={belowDeliveryMinimum?'warning':'muted'}>
-        الحد الأدنى للطلب مع التوصيل {formatMoney(thresholdPolicy.minimumMinor,thresholdPolicy.currency)}
+        الحد الأدنى للطلب مع التوصيل {displayMoney(thresholdPolicy.minimumMinor,thresholdPolicy.currency)}
        </Body>:null}
        {belowDeliveryMinimum&&thresholdPolicy.minimumMinor!==null&&thresholdPolicy.currency&&payableTotal!==null?
-        <Body color="warning">أضف أصنافًا بقيمة {formatMoney(thresholdPolicy.minimumMinor-payableTotal,thresholdPolicy.currency)} لبلوغ حد التوصيل.</Body>:null}
-       {belowDeliveryMinimum&&store.pickupEnabled?<Button compact variant="secondary" disabled={busy}
-        onPress={()=>setHandoverMethod('pickup')}>اختر الاستلام من المتجر</Button>:null}
-       {thresholdPolicy.freeThresholdMinor!==null&&thresholdPolicy.currency?<Body color="muted">
-        حد التوصيل المجاني {formatMoney(thresholdPolicy.freeThresholdMinor,thresholdPolicy.currency)} · {payableTotal!==null&&payableTotal>=thresholdPolicy.freeThresholdMinor?'بلغت الحد':'لم تبلغ الحد'}. يُفعّل الإعفاء عند اعتماد تمويل الأجرة.
+        <Body color="warning">أضف أصنافًا بقيمة {displayMoney(thresholdPolicy.minimumMinor-payableTotal,thresholdPolicy.currency)} لبلوغ حد التوصيل.</Body>:null}
+       {belowDeliveryMinimum&&store.pickupEnabled?<Stack alignItems="flex-start"><Button compact variant="secondary" disabled={busy}
+        onPress={()=>setHandoverMethod('pickup')}>اختر الاستلام من المتجر</Button></Stack>:null}
+       {thresholdPolicy.freeThresholdMinor!==null&&thresholdPolicy.currency?<Body size="caption" color="muted">
+        {payableTotal!==null&&payableTotal>=thresholdPolicy.freeThresholdMinor
+         ?`بلغت حد التوصيل المجاني (${displayMoney(thresholdPolicy.freeThresholdMinor,thresholdPolicy.currency)}) — يُطبّق الإعفاء عند توفره.`
+         :`التوصيل المجاني للطلبات من ${displayMoney(thresholdPolicy.freeThresholdMinor,thresholdPolicy.currency)} فأكثر.`}
        </Body>:null}
       </Stack>}
      {effectiveAreaId===undefined?null:!baseFeeResult?<Body color="muted">جارٍ التحقق من أجرة منطقة التوصيل…</Body>:
@@ -519,10 +532,11 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
       جهة التوصيل المختارة لم تعد متاحة. اختر طريقة تسليم متاحة.
      </Body>:null}
      {signedIn&&(!selectedAddress||editingAddress)?<Stack gap="xs" testID="checkout-saved-addresses">
-      <Row gap="sm" alignItems="center" flexWrap="wrap">
-       <Body color="muted">العناوين المحفوظة</Body>
-       <Button compact variant="ghost" disabled={busy} onPress={onRefreshSavedAddresses}>تحديث العناوين المحفوظة</Button>
+      <Row gap="sm" alignItems="center" justifyContent="space-between">
+       <Body emphasis="strong">العناوين المحفوظة</Body>
+       <Button compact variant="ghost" aria-label="تحديث العناوين المحفوظة" disabled={busy} onPress={onRefreshSavedAddresses}>تحديث</Button>
       </Row>
+      {savedAddresses.length===0?<Body size="caption" color="muted">لا توجد عناوين محفوظة بعد.</Body>:
       <Row gap="xs" flexWrap="wrap">
        {savedAddresses.map(item=>{
         const eligible=item.serviceAreaActive&&store.serviceAreas.some(a=>a.serviceAreaId===item.serviceAreaId);
@@ -534,7 +548,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
          {eligible?`${item.label} (${item.serviceAreaName})${item.isDefault?' · افتراضي':''}`:`${item.label} — خارج نطاق المتجر`}
         </Button>;
        })}
-      </Row>
+      </Row>}
      </Stack>:null}
      {staleAddress?<Stack gap="xs">
       <Body role="alert" color="warning">تغيّر العنوان المحفوظ أو لم يعد متاحًا. اختر عنوانًا محدثًا أو استخدم البيانات يدويًا.</Body>
@@ -548,8 +562,8 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
       <Body>{selectedAddress.cityName} · {selectedAddress.serviceAreaName}</Body>
       <Body color="muted">{selectedAddress.recipientName} · {selectedAddress.address}</Body>
      </Stack>:<>
-     <Body color="muted">اختر منطقة التوصيل وأدخل بيانات المستلم.</Body>
-     <Row gap="sm" flexWrap="wrap">
+     <Body emphasis="strong">منطقة التوصيل</Body>
+     <Row gap="xs" flexWrap="wrap">
       {store.serviceAreas.map(area=>{
        const selected=effectiveAreaId===area.serviceAreaId;
        return <Button key={area.serviceAreaId} compact selected={selected} variant={selected?'tonal':'secondary'}
@@ -561,8 +575,8 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
        </Button>;
       })}
      </Row>
-     <Field aria-label="اسم المستلم" placeholder="اسم المستلم" maxLength={100} value={recipientName} disabled={busy} onChangeText={value=>{setRecipientName(value);setSavedSelection(undefined)}}/>
-     <Field aria-label="عنوان التوصيل" placeholder="عنوان التوصيل" maxLength={240} value={address} disabled={busy||effectiveAreaId===undefined} onChangeText={value=>{setSelectedPin(undefined);setSavedSelection(undefined);if(effectiveAreaId!==undefined)setStreet({areaId:effectiveAreaId,value})}}/>
+     <Field label="اسم المستلم" aria-label="اسم المستلم" placeholder="مثال: محمد أحمد" maxLength={100} value={recipientName} disabled={busy} onChangeText={value=>{setRecipientName(value);setSavedSelection(undefined)}}/>
+     <Field label="عنوان التوصيل" aria-label="عنوان التوصيل" placeholder="الشارع، الحي، المبنى أو أقرب معلم" maxLength={240} value={address} disabled={busy||effectiveAreaId===undefined} onChangeText={value=>{setSelectedPin(undefined);setSavedSelection(undefined);if(effectiveAreaId!==undefined)setStreet({areaId:effectiveAreaId,value})}}/>
      {selectedAddress&&editingAddress?<Button compact variant="ghost" onPress={()=>setEditingAddress(false)}>العودة للعنوان المحفوظ</Button>:null}
      {effectiveAreaId!==undefined?<AddressLocation key={effectiveAreaId} disabled={busy}
       expectedCity={store.serviceAreas.find(area=>area.serviceAreaId===effectiveAreaId)?.cityName}
@@ -585,7 +599,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
      </>}
     </Stack>:null}
    </Stack>:null}
-   {platformDelivery&&draft.noteOwner?<Stack gap="xs">
+   {platformDelivery&&draft.noteOwner?<Stack gap="xs" alignItems="flex-start">
    <Button variant="ghost" compact expanded={!!draft.onWay} disabled={busy||locked} onPress={draft.toggleOnWay}>
     {draft.onWay?'إزالة طلب على طريقي':'على طريقي · طلب إضافي اختياري'}
    </Button>
@@ -650,13 +664,13 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
       </Stack>:<>
       <Field label="المبلغ من المحفظة" aria-label="المبلغ من المحفظة" keyboardType="decimal-pad"
        value={walletInput} disabled={busy||locked} onChangeText={value=>{setWalletInput(value);setCashSelection(null);setConfirmedCash(null)}}/>
-      {validWalletShare&&walletMinor!==null&&payableTotal!==null&&review.currency?<>
-       <Body>المحفظة · {formatMoney(walletMinor,review.currency)}</Body>
-       <Body>{pickupChoice?'للمتجر عند الاستلام':'للكابتن عند الاستلام'} · {formatMoney(payableTotal-walletMinor,review.currency)}</Body>
-       <Button compact selected={!!selectionScope&&cashSelection===selectionScope}
+      {validWalletShare&&walletMinor!==null&&payableTotal!==null&&review.currency?<Stack gap="xs" padding="sm" background="tint" radius="control">
+       <Row justifyContent="space-between" gap="sm"><Body size="caption" color="muted">من المحفظة</Body><Body size="caption" emphasis="strong">{displayMoney(walletMinor,review.currency)}</Body></Row>
+       <Row justifyContent="space-between" gap="sm"><Body size="caption" color="muted">{pickupChoice?'للمتجر عند الاستلام':'للكابتن عند الاستلام'}</Body><Body size="caption" emphasis="strong">{displayMoney(payableTotal-walletMinor,review.currency)}</Body></Row>
+       <Button compact variant={!!selectionScope&&cashSelection===selectionScope?'tonal':'secondary'} selected={!!selectionScope&&cashSelection===selectionScope}
         disabled={busy||locked||!selectionScope} onPress={()=>{setQualification(undefined);setConfirmedCash(null);setCashSelection(selectionScope)}}>
-        اعتماد تقسيم الدفع</Button>
-      </>:<Body color="muted">أدخل مبلغًا أكبر من صفر وأقل من إجمالي الطلب.</Body>}
+        {!!selectionScope&&cashSelection===selectionScope?'تم اعتماد تقسيم الدفع ✓':'اعتماد تقسيم الدفع'}</Button>
+      </Stack>:<Body size="caption" color="muted">أدخل مبلغًا أكبر من صفر وأقل من إجمالي الطلب.</Body>}
      </>}
     </Stack>:cashRequired?<Stack gap="sm" testID="checkout-payment-choice">
      {selectionScope?<>{(availableMode!=='choice'&&!pickupChoice)||cashSelection!==selectionScope?<Button compact selected={cashSelection===selectionScope} variant={cashSelection===selectionScope?'primary':'secondary'}
@@ -671,38 +685,47 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
         onPress={()=>{setHandoverMethod('delivery');setDeliverySource('bthwani')}}>اختيار كابتن بثواني</Button>:null}
       </Stack>}
     </Stack>:!requiresPickup&&selectedMode==='wallet'?
-     (availableMode==='choice'||pickupChoice)?null:<Stack gap="xs" padding="sm" background="tint" radius="control">
-      <Body emphasis="strong">المحفظة</Body>
-      <Body size="caption" color="muted">يُحجز المبلغ بعد تأكيد الطلب</Body>
+     (availableMode==='choice'||pickupChoice)?null:<Stack gap="xs" padding="sm" background="tint" borderWidth={1} borderColor="accent" radius="card">
+      <Row alignItems="center" justifyContent="space-between" gap="sm">
+       <Stack gap="xs" flex={1}>
+        <Body emphasis="strong" color="accent">المحفظة</Body>
+        <Body size="caption" color="muted">يُحجز المبلغ بعد تأكيد الطلب</Body>
+       </Stack>
+       <Feather name="check-circle" size={20} color={theme.accent} accessible={false}/>
+      </Row>
+      {api&&session&&scope&&review.currency&&payableTotal!==null?
+       <CheckoutWalletNotice key={`${scope}:${review.currency}`} client={api} session={session}
+        currency={review.currency} amount={payableTotal}/>:null}
      </Stack>:null)}
    {api&&session&&scope&&review.currency&&payableTotal!==null&&currentAvailability&&
     'state' in currentAvailability&&
-    (selectedMode==='wallet'||(mixedRequired&&validWalletShare&&walletMinor!==null))?
+    ((selectedMode==='wallet'&&(availableMode==='choice'||pickupChoice))||mixedRequired)?
     <CheckoutWalletNotice key={`${scope}:${review.currency}`} client={api} session={session}
-     currency={review.currency} amount={mixedRequired&&walletMinor!==null?walletMinor:payableTotal}/>:null}
+     currency={review.currency} amount={mixedRequired&&validWalletShare&&walletMinor!==null?walletMinor:payableTotal}/>:null}
    </Stack>
-   {cashSelected?<Stack gap="sm" testID="checkout-cash-confirmation">
-    {!currentQualification?<Body role="status" color="muted">جارٍ التحقق من متطلبات تأكيد الدفع النقدي…</Body>:
+   {cashSelected?<Stack gap="xs" testID="checkout-cash-confirmation">
+    {!currentQualification?<Body size="caption" role="status" color="muted">جارٍ التحقق من متطلبات تأكيد الدفع النقدي…</Body>:
      'failed' in currentQualification?<>
-      <Body role="alert" color="warning">تعذّر التحقق من متطلبات التأكيد. احتفظنا بسلتك.</Body>
-      <Button compact variant="secondary" disabled={busy} onPress={()=>{setQualification(undefined);setQualificationRetry(n=>n+1)}}>إعادة التحقق</Button>
-     </>:needsCashConfirmation?<>
-      <Body color="muted">{effectiveMethod==='pickup'?'أكّد تفاصيل الطلب والمبلغ النقدي المستحق للمتجر عند الاستلام.':'قبل اكتمال تأهيل حسابك، أكّد تفاصيل الطلب والمبلغ النقدي المستحق للكابتن عند الاستلام.'}</Body>
-      {cashConfirmed?<Body role="status" color="success">تم تأكيد تفاصيل الدفع النقدي لهذا الطلب.</Body>:
-       <Button compact variant="secondary" disabled={busy||locked||!review.valid||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress))} onPress={()=>setConfirmedCash(confirmationKey)}>أؤكد تفاصيل الطلب النقدي</Button>}
-     </>:null}
+      <Body size="caption" role="alert" color="warning">تعذّر التحقق من متطلبات التأكيد.</Body>
+      <Stack alignItems="flex-start"><Button compact variant="secondary" disabled={busy} onPress={()=>{setQualification(undefined);setQualificationRetry(n=>n+1)}}>إعادة التحقق</Button></Stack>
+     </>:needsCashConfirmation?(cashConfirmed?<Body size="caption" role="status" color="success">✓ تم تأكيد الدفع النقدي لهذا الطلب.</Body>:<>
+      <Body size="caption" color="muted">{effectiveMethod==='pickup'?'أكّد المبلغ النقدي المستحق للمتجر عند الاستلام.':'أكّد المبلغ النقدي المستحق للكابتن عند الاستلام.'}</Body>
+      <Stack alignItems="flex-start"><Button compact variant="secondary" disabled={busy||locked||!review.valid||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress))} onPress={()=>setConfirmedCash(confirmationKey)}>أؤكد الدفع النقدي</Button></Stack>
+     </>):null}
    </Stack>:null}
    <Stack gap="sm" padding={compactInvoice&&!showInvoiceDetails?'xs':'sm'}
-    background={compactInvoice&&!showInvoiceDetails?'surface':'tint'} radius="card"
-    alignItems={compactInvoice&&!showInvoiceDetails?'flex-start':'stretch'}>
-   {compactInvoice?<Button compact variant="ghost" expanded={showInvoiceDetails}
-    onPress={()=>setShowInvoiceDetails(value=>!value)}>{showInvoiceDetails?'إخفاء تفاصيل الفاتورة':'تفاصيل الفاتورة'}</Button>:<ItemTitle>ملخص الفاتورة</ItemTitle>}
+    background={compactInvoice&&!showInvoiceDetails?'surface':'tint'} radius="card">
+   {compactInvoice?<Row alignItems="center" justifyContent="space-between" gap="sm">
+    <Button compact variant="ghost" expanded={showInvoiceDetails}
+     onPress={()=>setShowInvoiceDetails(value=>!value)}>{showInvoiceDetails?'إخفاء الفاتورة':'تفاصيل الفاتورة'}</Button>
+    {!fixedItems&&!confirmClear?<Button compact variant="ghost" disabled={busy||locked} onPress={()=>setConfirmClear(true)}>إفراغ السلة</Button>:null}
+   </Row>:<ItemTitle>ملخص الفاتورة</ItemTitle>}
    {(!compactInvoice||showInvoiceDetails)&&<>
    {review.valid&&review.total!==null?<ReviewedTotal label={amountLabel} total={payableTotal??review.total} currency={review.currency}/>:<Body role="alert" color="warning">راجع كميات السلة والعروض قبل التأكيد.</Body>}
    {review.valid&&review.total!==null&&review.currency&&payableTotal!==null?<Stack gap="xs" testID="checkout-price-summary">
-    <Row justifyContent="space-between"><Body color="muted">الأصناف قبل الخصم</Body><Body>{formatMoney(review.total,review.currency)}</Body></Row>
+    <Row justifyContent="space-between"><Body color="muted">الأصناف قبل الخصم</Body><Body>{displayMoney(review.total,review.currency)}</Body></Row>
     {review.total>payableTotal?<Row justifyContent="space-between"><Body color="success">الخصم</Body>
-     <Body color="success">{formatMoney(review.total-payableTotal,review.currency)}</Body></Row>:null}
+     <Body color="success">{displayMoney(review.total-payableTotal,review.currency)}</Body></Row>:null}
     <Row justifyContent="space-between"><Body color="muted">التسليم</Body>
      <Body>{effectiveMethod==='pickup'?'استلام من المتجر':effectiveMethod==='delivery'?
       (effectiveSource==='bthwani'?'كابتن بثواني':effectiveSource==='store'?'كابتن المتجر':'لم يُحدد بعد'):'لم يُحدد بعد'}</Body></Row>
@@ -724,6 +747,6 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
    <Body color="danger">سيؤدي إفراغ السلة إلى إزالة جميع الأصناف المختارة لهذا المتجر.</Body>
    <Button variant="danger" disabled={busy||locked} onPress={()=>{setConfirmClear(false);onClear()}}>تأكيد إفراغ السلة</Button>
    <Button disabled={busy} onPress={()=>setConfirmClear(false)}>رجوع</Button>
-  </Stack>:<Button compact variant="ghost" disabled={busy||locked} onPress={()=>setConfirmClear(true)}>إفراغ سلة هذا المتجر</Button>}
+  </Stack>:!compactInvoice?<Button compact variant="ghost" disabled={busy||locked} onPress={()=>setConfirmClear(true)}>إفراغ سلة هذا المتجر</Button>:null}
  </Stack>;
 }

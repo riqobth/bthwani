@@ -28,7 +28,7 @@ function readWebFile(file:Blob):Promise<string>{
 // The system picker grants access to the selected item only. Selection never sends it.
 async function pickVisual(imagesOnly:boolean):Promise<ConversationVisual|null>{
  const result=await ImagePicker.launchImageLibraryAsync({
-  mediaTypes:imagesOnly?['images']:['images','videos'],allowsMultipleSelection:false,allowsEditing:false,exif:false,base64:false,quality:0.8
+  mediaTypes:imagesOnly?['images']:['images','videos'],allowsMultipleSelection:false,allowsEditing:false,exif:false,base64:false,quality:0.35
  });
  if(result.canceled)return null;
  const asset=result.assets[0];

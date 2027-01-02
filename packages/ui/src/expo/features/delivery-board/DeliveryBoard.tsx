@@ -2,7 +2,7 @@ import {useEffect,useRef,useState,type ComponentRef,type ReactNode} from 'react'
 import { layout,spacing } from '@bthwani/design-system';
 import { ScrollView,StatusBar,View,useWindowDimensions } from 'react-native';
 import { useDesignTheme } from '../../theme/provider';
-import { Banner,Button,Title,Field,Body,Loading,Stack } from '../../components/primitives';
+import { Banner,Button,ItemTitle,Row,Field,Body,Loading,Stack } from '../../components/primitives';
 import type { Session } from '@bthwani/api-client';
 import { PushDeviceRegistration, PushDeviceSettings } from '../push-devices/PushDevices';
 import { ForegroundAlertMonitor, ForegroundAlertSettings } from '../foreground-alerts/ForegroundAlerts';
@@ -26,6 +26,7 @@ type Props<T> = {
  showAccountSecurity?:boolean;
  showLogout?:boolean;
  workspaceHeader?:ReactNode|((client:Client,session:Session|undefined,scope:string|undefined)=>ReactNode);
+ headerAction?:ReactNode;
  workspaceNotices?:(client:Client,session:Session)=>ReactNode;
  workspaceSidebar?:ReactNode;
  compactRefresh?:boolean;
@@ -41,7 +42,7 @@ type Props<T> = {
  render:(items:T[],send:Send,busy:boolean,commit:Commit,reader:{client:Client;session:Session;scope:string|undefined;refresh:()=>void})=>ReactNode;
 };
 
-export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,renderWorkspace,onLogout,beforeLogout,onBoardRead,showAccountSecurity,showLogout=true,workspaceHeader,workspaceNotices,workspaceSidebar,compactRefresh=true,showRefresh=true,workspaceFooter,floatingFooter=false,workspacePage=false,workspaceFullscreen=false,workspaceAccount=false,authFooter}:Props<T>){
+export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,renderWorkspace,onLogout,beforeLogout,onBoardRead,showAccountSecurity,showLogout=false,workspaceHeader,headerAction,workspaceNotices,workspaceSidebar,compactRefresh=true,showRefresh=true,workspaceFooter,floatingFooter=false,workspacePage=false,workspaceFullscreen=false,workspaceAccount=false,authFooter}:Props<T>){
  const {client,session,verifiedScope,visible,email,setEmail,password,setPassword,rows,account,message,messageTone,readFailure,busy,logoutPending,
   act,enroll,commit,send,refreshNow,retryRead}=useDeliveryBoard(role,load,beforeLogout);
  const theme=useDesignTheme();
@@ -57,13 +58,18 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
  const hasWorkspaceHeader=showWorkspaceChrome&&!!workspaceHeader;
  const workspaceHeaderContent=hasWorkspaceHeader?(typeof workspaceHeader==='function'?(client?workspaceHeader(client,logoutPending?undefined:session??undefined,logoutPending?undefined:verifiedScope):null):workspaceHeader):null;
  const board=<View style={{flex:1,flexDirection:showWorkspaceChrome&&workspaceSidebar?"row":"column"}}>{session&&client&&!logoutPending?<PushDeviceRegistration appRole={role} client={client} session={session}/>:null}{session&&client&&!logoutPending?<ForegroundAlertMonitor appRole={role} client={client} session={session}/>:null}{showWorkspaceChrome?workspaceSidebar:null}<View style={{flex:1,position:'relative'}}><ScrollView ref={workspaceScroll} testID={floating?'delivery-board-scroll-with-floating-footer':undefined} scrollEnabled={!workspaceFullscreen} style={{flex:1,backgroundColor:theme.canvas,marginBottom:floating?footerHeight+spacing.sm:undefined}} keyboardShouldPersistTaps="handled"
-  contentContainerStyle={workspaceFullscreen?{flexGrow:1,padding:0}:{paddingHorizontal:spacing.lg,paddingTop:hasWorkspaceHeader?spacing.lg:spacing.xxl,paddingBottom:spacing.page}}>
-  <Stack flex={workspaceFullscreen?1:undefined} width="100%" maxWidth={workspaceFullscreen?undefined:hasWorkspaceHeader?layout.workspace.maxContent:layout.mobile.maxContent} alignSelf="center" gap={workspaceFullscreen?"xs":"lg"}>
-   {hasWorkspaceHeader?(workspaceFullscreen?null:workspaceHeaderContent):<Stack background="brand" radius="panel" padding="xl" gap="sm">
-    <Body color="onBrand" emphasis="wordmark">BTHWANI</Body>
-    <Title color="onBrand">{title}</Title>
-    <Body color="onBrandMuted">{subtitle}</Body>
-   </Stack>}
+  contentContainerStyle={workspaceFullscreen?{flexGrow:1,padding:0}:{paddingHorizontal:spacing.lg,paddingTop:hasWorkspaceHeader?spacing.lg:spacing.md,paddingBottom:spacing.page}}>
+  <Stack flex={workspaceFullscreen?1:undefined} width="100%" maxWidth={workspaceFullscreen?undefined:hasWorkspaceHeader?layout.workspace.maxContent:layout.mobile.maxContent} alignSelf="center" gap={workspaceFullscreen?"xs":"md"}>
+   {hasWorkspaceHeader?(workspaceFullscreen?null:workspaceHeaderContent):<View style={{borderBottomWidth:1,borderBottomColor:theme.border,paddingBottom:spacing.sm}}>
+    <Row alignItems="center" justifyContent="space-between" gap="sm">
+     <Stack flex={1} gap="xs">
+      <ItemTitle>{title}</ItemTitle>
+      {!session&&subtitle?<Body size="caption" color="muted">{subtitle}</Body>:null}
+     </Stack>
+     {headerAction}
+     {session&&!logoutPending&&showRefresh&&!workspaceFullscreen?<Button compact variant="ghost" disabled={busy} onPress={refreshNow}>تحديث الآن</Button>:null}
+    </Row>
+   </View>}
    {message ? (
     <Banner tone={messageTone === 'success' ? 'success' : 'warning'}>
      {message}
@@ -86,7 +92,7 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
     </Stack>:
     <>
      {!logoutPending&&(!workspaceHeader||workspacePage||workspaceAccount)?<Stack gap="md">
-      {showRefresh&&!workspaceFullscreen?<View style={compactRefresh?{alignItems:"flex-start"}:undefined}><Button compact={compactRefresh} variant={compactRefresh?"ghost":"secondary"} disabled={busy} onPress={refreshNow}>تحديث الآن</Button></View>:null}
+      {hasWorkspaceHeader&&showRefresh&&!workspaceFullscreen?<View style={compactRefresh?{alignItems:"flex-start"}:undefined}><Button compact={compactRefresh} variant={compactRefresh?"ghost":"secondary"} disabled={busy} onPress={refreshNow}>تحديث الآن</Button></View>:null}
       {!workspaceFullscreen?<EnrollmentPanel account={account} role={role} busy={busy} onEnroll={enroll}/>:null}
       {rows===null?(account===undefined&&(!message||busy)?<Loading/>:null):rows.length?render(rows,send,busy,commit,{client,session,scope:client.context(session),refresh:retryRead}):
        <Body background="surface" radius="medium" padding="lg">{empty}</Body>}
@@ -96,7 +102,7 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
       {role==='captain'&&showAccountSecurity&&(!workspaceHeader||workspaceAccount)?<DevicePrivacySetting/>:null}
       {showAccountSecurity&&(!workspaceHeader||workspaceAccount)?<PasswordPanel key={`password:${client.context(session)}`} client={client} session={session}/>:null}
      </Stack>:null}
-     {showLogout&&(!workspaceHeader||workspaceAccount)?<Button disabled={busy} onPress={()=>{onLogout?.();void act('logout')}}>تسجيل الخروج</Button>:null}
+     {showLogout&&workspaceAccount?<Button disabled={busy} onPress={()=>{onLogout?.();void act('logout')}}>تسجيل الخروج</Button>:null}
     </>}
   </Stack>
  </ScrollView>{workspaceFullscreen&&workspaceHeaderContent?<View style={{position:'absolute',top:StatusBar.currentHeight??spacing.sm,start:spacing.sm,end:spacing.sm,zIndex:8}}>{workspaceHeaderContent}</View>:null}{floating?<View onLayout={event=>setFooterHeight(event.nativeEvent.layout.height)}

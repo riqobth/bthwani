@@ -1,5 +1,9 @@
+import Feather from '@expo/vector-icons/Feather';
 import {orderPackLabel} from '@bthwani/ui/shared/order-measurement';
 import { useState } from 'react';
+import { View } from 'react-native';
+import {radii} from '@bthwani/design-system';
+import {useDesignTheme} from '@bthwani/ui/theme';
 import type {ProductClient,Session,OrderCancellationPreview} from '@bthwani/api-client';
 import {CancellationReview} from './CancellationReview';
 import {CustomerItemRemoval} from './CustomerItemRemoval';
@@ -19,48 +23,112 @@ import {canCancelOrder,canPayOrder,type OrderActionKind} from './order-action';
 import {OrderWalletReview} from './OrderWalletReview';
 
 const statusTone={pending:'warning',accepted:'accent',ready:'accent',completed:'success',rejected:'danger',cancelled:'neutral'} as const;
+const paymentTone:Record<NonNullable<Order['paymentStatus']>,'neutral'|'accent'|'success'|'warning'|'danger'>={
+ not_required:'success',unpaid:'warning',cash_due:'warning',held:'accent',
+ released:'neutral',settled:'success',cash_collected:'success',cash_handed_over:'success',
+};
 const progress={withdrawn:'تم سحب عرض التوصيل.',expired:'انتهت مهلة عرض التوصيل دون قبول.',offered:'بانتظار كابتن',assigned:'قَبِل الكابتن المهمة',authorized:'بانتظار الاستلام من المتجر',picked_up:'مع الكابتن',delivered:'تم التسليم',returned:'أُعيد الطلب إلى المتجر للمراجعة'};
 const progressTone={withdrawn:'neutral',expired:'warning',offered:'warning',assigned:'accent',authorized:'accent',picked_up:'accent',delivered:'success',returned:'warning'} as const;
 
-function OrderMilestones({order}:{order:Order}){
+function displayMoney(minor:number|bigint,currency:string){
+ return `\u2066${formatMoney(minor,currency).replace(' ','\u00A0')}\u2069`;
+}
+
+export function OrderMilestones({order}:{order:Order}){
+ const theme=useDesignTheme();
  const milestones=customerOrderMilestones(order);
  if(!milestones.length)return null;
- return <Stack gap="sm" padding="md" background="tint" radius="card">
-  <ItemTitle>مسار الطلب</ItemTitle>
-  {milestones.map(step=><Row key={step.label} alignItems="center" justifyContent="space-between" gap="sm">
-   <Body color={step.state==='current'?'accent':step.state==='done'?'success':'muted'} emphasis={step.state==='current'?'strong':undefined}>
-    {step.label}
-   </Body>
-   <Body size="caption" color={step.state==='current'?'accent':step.state==='done'?'success':'muted'}>
-    {step.state==='current'?'الآن':step.state==='done'?'مكتمل':'لاحقًا'}
-   </Body>
-  </Row>)}
+ const iconName=order.status==='completed'?'check-circle':order.status==='cancelled'||order.status==='rejected'?'x-circle':order.deliveryStatus==='picked_up'?'truck':order.status==='ready'?'package':'clock';
+ const heroBg=order.status==='completed'?theme.successSurface:order.status==='cancelled'||order.status==='rejected'?theme.dangerSurface:theme.tint;
+ const heroColor=order.status==='completed'?theme.success:order.status==='cancelled'||order.status==='rejected'?theme.danger:theme.accent;
+ const activeIndex=milestones.findIndex(step=>step.state==='current');
+ return <Stack gap="md">
+  <Row alignItems="center" justifyContent="space-between" gap="sm">
+   <Row alignItems="center" gap="sm" flex={1}>
+    <View style={{width:40,height:40,borderRadius:radii.pill,backgroundColor:heroBg,alignItems:'center',justifyContent:'center'}}>
+     <Feather name={iconName} size={20} color={heroColor} accessible={false}/>
+    </View>
+    <Stack gap="xs" flex={1}>
+     <ItemTitle>{order.deliveryStatus?progress[order.deliveryStatus]:status[order.status]}</ItemTitle>
+     <Body size="caption" color="muted">{`طلب رقم ${order.id} · المتجر #${order.storeId}`}</Body>
+    </Stack>
+   </Row>
+   {!order.paymentSplit&&order.paymentStatus?<Badge tone={paymentTone[order.paymentStatus]}>{order.paymentStatus==='held'?'مدفوع':order.paymentStatus==='unpaid'?'غير مدفوع':payment[order.paymentStatus]}</Badge>:null}
+  </Row>
+  <Stack gap="xs">
+   <View style={{flexDirection:'row',alignItems:'center'}}>
+    {milestones.map((step,index)=>{
+     const done=step.state==='done';
+     const current=step.state==='current';
+     const last=index===milestones.length-1;
+     const dotBg=done?theme.success:current?theme.accent:theme.surface;
+     const dotBorder=done?theme.success:current?theme.accent:theme.controlBorder;
+     return <View key={step.label} style={{flex:last?undefined:1,flexDirection:'row',alignItems:'center'}}>
+      <View accessibilityLabel={`${step.label} — ${current?'الآن':done?'مكتمل':'لاحقًا'}`}
+       style={{width:20,height:20,borderRadius:radii.pill,backgroundColor:dotBg,borderWidth:2,borderColor:dotBorder,alignItems:'center',justifyContent:'center'}}>
+       {done?<Feather name="check" size={11} color={theme.onAction} accessible={false}/>:
+        current?<View style={{width:6,height:6,borderRadius:radii.pill,backgroundColor:theme.onAction}}/>:null}
+      </View>
+      {!last?<View style={{flex:1,height:2,backgroundColor:done||(activeIndex>index)?theme.success:theme.border}}/>:null}
+     </View>;
+    })}
+   </View>
+   <Row alignItems="center" justifyContent="space-between" gap="xs">
+    <Body size="caption" color="accent" emphasis="strong">{milestones[Math.max(activeIndex,0)]?.label}</Body>
+    <Body size="caption" color="muted">{activeIndex>=0?`الخطوة ${activeIndex+1} من ${milestones.length}`:`${milestones.length} مراحل`}</Body>
+   </Row>
+  </Stack>
  </Stack>;
 }
 
 export function CustomerOrderSummary({order,showPrices=false,compact=false}:{order:Order;showPrices?:boolean;compact?:boolean}){
  const {id,deliveryStatus:stage}=order;
  return <>
-  <ItemTitle>طلب رقم {id}</ItemTitle>
+  <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
+   <ItemTitle>طلب رقم {id}</ItemTitle>
+   <Body size="caption" color="muted">المتجر #{order.storeId}</Body>
+  </Row>
   <Row flexWrap="wrap" gap="xs">
    <Badge tone={stage?progressTone[stage]:statusTone[order.status]}>{stage?progress[stage]:status[order.status]}</Badge>
+   {!compact&&!order.paymentSplit&&order.paymentStatus?<Badge tone={paymentTone[order.paymentStatus]}>{payment[order.paymentStatus]}</Badge>:null}
   </Row>
-  {!compact&&order.handoverMethod==='delivery'&&order.deliveryDestination?<Body>توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
-   !compact&&order.handoverMethod==='pickup'?<Body>{order.pickupLocation?
+  {!compact&&order.handoverMethod==='delivery'&&order.deliveryDestination?<Body size="caption" color="muted">توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
+   !compact&&order.handoverMethod==='pickup'?<Body size="caption" color="muted">{order.pickupLocation?
      `الاستلام من: ${order.pickupLocation.name} · ${order.pickupLocation.cityName} — ${order.pickupLocation.serviceAreaName} · ${order.pickupLocation.address}`:
      'طريقة التسليم: الاستلام من المتجر'}</Body>:null}
   {!compact?<AssignedVehicleLabel vehicle={order.assignedVehicle}/>:null}
-  {!compact&&order.deliverySource?<Body>جهة التوصيل: {order.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
-  {compact?<Body color="muted">{order.items.length} أصناف · {order.handoverMethod==='pickup'?'استلام من المتجر':order.handoverMethod==='delivery'?'توصيل':'طريقة التسليم غير محددة'}</Body>:order.items.map(item=><Stack key={item.itemId} gap="xs"><Body>{item.title} · {item.measuredQuantity?`${item.measuredQuantity.requestedBase} ${item.measuredQuantity.baseUnit}`:`${item.quantity} × ${item.unit}`}{item.packMeasurement?` · ${orderPackLabel(item.packMeasurement,item.quantity)}`:''}
-   {showPrices?item.measuredQuantity?` · ${formatMoney(item.lineTotalMinor,order.currency)}`:` · \u2066${formatMoney(item.unitPriceMinor,order.currency)}\u2069 للوحدة · \u2066${formatMoney(item.lineTotalMinor,order.currency)}\u2069`:''}</Body>
-   {item.preparationNote?<Body color="muted">ملاحظة تحضير الصنف · {item.preparationNote}</Body>:null}</Stack>)}
-  {!compact&&order.appliedCoupon?<Body color="success">{`كوبون مطبّق (${order.appliedCoupon.code}): خصم \u2066${formatMoney(order.appliedCoupon.discountMinor,order.currency)}\u2069 من \u2066${formatMoney(order.appliedCoupon.subtotalMinor,order.currency)}\u2069`}</Body>:null}
-  <Body>المتجر رقم {order.storeId} · الإجمالي {`\u2066${formatMoney(order.totalMinor,order.currency)}\u2069`}</Body>
-  {!compact&&order.paymentSplit?<>
-   <Body>حصة المحفظة · {formatMoney(order.paymentSplit.walletMinor,order.currency)}</Body>
-   <Body>حصة النقد · {formatMoney(order.paymentSplit.cashMinor,order.currency)}</Body>
-   <Body>{splitPaymentLabel[order.paymentSplit.state]}</Body>
-  </>:!compact&&order.paymentStatus?<Body>{payment[order.paymentStatus]}</Body>:null}
+  {!compact&&order.deliverySource?<Body size="caption" color="muted">جهة التوصيل: {order.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
+  {compact?<Body color="muted">{order.items.length} أصناف · {order.handoverMethod==='pickup'?'استلام من المتجر':order.handoverMethod==='delivery'?'توصيل':'طريقة التسليم غير محددة'}</Body>:
+   <Stack gap="xs" borderTopWidth={1} borderColor="border" padding="xs">
+    {order.items.map(item=><Stack key={item.itemId} gap="xs">
+     <Row alignItems="flex-start" justifyContent="space-between" gap="sm">
+      <Stack flex={1} gap="xs">
+       <Body emphasis="strong">{item.title}</Body>
+       <Body size="caption" color="muted">
+        {item.measuredQuantity?`${item.measuredQuantity.requestedBase} ${item.measuredQuantity.baseUnit}`:`${item.quantity} × ${item.unit}`}
+        {item.packMeasurement?` · ${orderPackLabel(item.packMeasurement,item.quantity)}`:''}
+        {showPrices&&!item.measuredQuantity?` · ${displayMoney(item.unitPriceMinor,order.currency)} للوحدة`:''}
+       </Body>
+      </Stack>
+      {showPrices?<Body emphasis="strong">{displayMoney(item.lineTotalMinor,order.currency)}</Body>:null}
+     </Row>
+     {item.preparationNote?<Body size="caption" color="muted">ملاحظة تحضير · {item.preparationNote}</Body>:null}
+    </Stack>)}
+   </Stack>}
+  {!compact&&order.appliedCoupon?<Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap"
+   background="successSurface" radius="control" padding="xs">
+   <Body size="caption" color="success" emphasis="strong">{`كوبون مطبّق (${order.appliedCoupon.code})`}</Body>
+   <Body size="caption" color="success" emphasis="strong">{`− ${displayMoney(order.appliedCoupon.discountMinor,order.currency)}`}</Body>
+  </Row>:null}
+  <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap" borderTopWidth={1} borderColor="border" padding="xs">
+   <Body emphasis="strong">الإجمالي</Body>
+   <ItemTitle>{displayMoney(order.totalMinor,order.currency)}</ItemTitle>
+  </Row>
+  {!compact&&order.paymentSplit?<Stack gap="xs" background="tint" radius="control" padding="xs">
+   <Row justifyContent="space-between" gap="sm"><Body size="caption" color="muted">حصة المحفظة</Body><Body size="caption" emphasis="strong">{displayMoney(order.paymentSplit.walletMinor,order.currency)}</Body></Row>
+   <Row justifyContent="space-between" gap="sm"><Body size="caption" color="muted">حصة النقد</Body><Body size="caption" emphasis="strong">{displayMoney(order.paymentSplit.cashMinor,order.currency)}</Body></Row>
+   <Body size="caption" color="muted">{splitPaymentLabel[order.paymentSplit.state]}</Body>
+  </Stack>:null}
  </>;
 }
 

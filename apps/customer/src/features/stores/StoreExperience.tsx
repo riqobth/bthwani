@@ -1644,15 +1644,17 @@ function StoreExperienceContent({
                         storeId={store.id}
                       />
                     ) : null}
-                    <Button
-                      variant="ghost" compact
-                      onPress={() => {
-                        setInvoiceOpen(false);
-                        router.push({ pathname: "/", params: { cart: "1" } });
-                      }}
-                    >
-                      كل السلات
-                    </Button>
+                    <Stack alignItems="flex-start">
+                      <Button
+                        variant="ghost" compact
+                        onPress={() => {
+                          setInvoiceOpen(false);
+                          router.push({ pathname: "/", params: { cart: "1" } });
+                        }}
+                      >
+                        كل السلات
+                      </Button>
+                    </Stack>
                   </Stack>
                 </ScrollView>
                 <InvoiceFooter action={invoiceAction} />

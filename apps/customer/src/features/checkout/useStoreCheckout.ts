@@ -1,4 +1,5 @@
-import { ServiceError, type ReviewedCheckout, type Session } from '@bthwani/api-client';
+import { InsufficientWalletBalanceError, ServiceError, type ReviewedCheckout, type Session } from '@bthwani/api-client';
+import { uuid } from 'expo';
 import type { Client, Commit } from '@bthwani/ui/delivery-board';
 import {useDeviceActionVerification} from '@bthwani/ui/device-action';
 import { confirmationFeedback } from '@bthwani/ui/feedback';
@@ -9,6 +10,7 @@ import { recordRecoveredReviewOutcome, recordReviewOutcome, type BasketReviewFlo
 import { closeAndReadCheckout } from './close-checkout';
 import { recoverCheckoutReceipt } from './recover-checkout';
 import type { CustomerPage } from '../home/CustomerNavigation';
+import { canPayOrder } from '../orders/order-action';
 import { openOrderReceipt } from '../orders/CustomerOrderReceipt';
 
 type JourneyList = Awaited<ReturnType<Client['checkoutJourneyHistory']>>;
@@ -102,7 +104,21 @@ export function useStoreCheckout({
    changedCart = next === current && Object.keys(current).length > 0;
    return next;
   });
-  const confirmedText = `تم تسجيل الطلب رقم ${orderId}.`;
+  let confirmedText = `تم تسجيل الطلب رقم ${orderId}.`;
+  // Automatically hold the wallet amount when the order was just confirmed with wallet/mixed payment.
+  if (!recovered && reviewed.paymentMode !== 'cash') {
+   try {
+    const order = await client.customerOrderByID(session, orderId, true, true);
+    if (order && canPayOrder(order)) {
+     await client.pay(session, order, uuid.v4());
+     confirmedText = `تم تأكيد الطلب رقم ${orderId} وحجز المبلغ من المحفظة.`;
+    }
+   } catch (error) {
+    confirmedText = error instanceof InsufficientWalletBalanceError
+     ? `تم تسجيل الطلب رقم ${orderId}. الرصيد غير كافٍ — يمكنك إتمام الدفع من شاشة الطلب.`
+     : `تم تسجيل الطلب رقم ${orderId}. تعذّر حجز المبلغ من المحفظة الآن — يمكنك إتمام الدفع من شاشة الطلب.`;
+   }
+  }
   function returnToWorkspace(message: string) {
    router.replace('/');
    onRefresh();
