@@ -56,7 +56,7 @@ export function StoreOrderAttentionPanel({client,session,storeId,revision,active
    <Stack gap="sm">
     {value.items.length===0?<Body role="status">لا توجد إجراءات معلّقة للمتجر الآن.</Body>:
      value.items.map(item=><Button key={item.orderId} variant="secondary" disabled={busy}
-      onPress={()=>onLookup(item.orderId)}>{`طلب #${item.orderId} · ${labels[item.reason]}`}</Button>)}
+      onPress={()=>onLookup(item.orderId)}>{`طلب #${item.orderId} · ${labels[item.reason]??item.reason}`}</Button>)}
     {value.more?<Body color="muted">توجد طلبات أخرى تحتاج إلى إجراء.</Body>:null}
    </Stack>}
   <Button variant="ghost" disabled={busy} onPress={()=>setAttempt(n=>n+1)}>تحديث أولويات الطلبات</Button>

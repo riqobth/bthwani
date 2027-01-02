@@ -208,12 +208,12 @@ function AfterDeliveryPanel({order,busy,commit}:{order:Order;busy:boolean;commit
  const report=order.afterDeliveryReview;
  if(report)return <Card gap="xs">
   <Badge tone={report.acknowledgedAt?'success':'warning'}>{report.acknowledgedAt?'تم استلام البلاغ':'بانتظار استلام المتجر'}</Badge>
-  <Body emphasis="strong">بلاغ الطلب: {reasonLabel[report.reason]}</Body>
+  <Body emphasis="strong">بلاغ الطلب: {reasonLabel[report.reason]??report.reason}</Body>
   <Banner tone={report.acknowledgedAt?'success':'info'} role="status">
    {report.acknowledgedAt?'أكّد المتجر استلام البلاغ.':'البلاغ مسجّل وبانتظار استلام المتجر.'}
   </Banner>
   {order.returnedItems?.map(row=><Body key={row.itemId}>
-   {order.items.find(line=>line.itemId===row.itemId)?.title}: استلم المتجر {row.quantity}{row.condition?` · نتيجة الفحص: ${conditionLabel[row.condition]}`:' · بانتظار الفحص'}
+   {order.items.find(line=>line.itemId===row.itemId)?.title}: استلم المتجر {row.quantity}{row.condition?` · نتيجة الفحص: ${conditionLabel[row.condition]??row.condition}`:' · بانتظار الفحص'}
   </Body>)}
   <Body color="muted">لا يغيّر البلاغ مبلغ الطلب ولا يعني الموافقة على استرداد.</Body>
  </Card>;

@@ -52,6 +52,14 @@ const REF_LABELS: Record<string, { text: string; color: string }> = {
   pickup_wallet_settle: { text: 'تسوية استلام بالمحفظة', color: 'default' },
 };
 
+function ownerLabel(type: string): string {
+  return OWNER_LABELS[type as LedgerAccount['ownerType']] ?? type;
+}
+
+function kindLabel(kind: string): string {
+  return KIND_LABELS[kind as LedgerAccount['accountKind']] ?? kind;
+}
+
 function refMeta(type: string): { text: string; color: string } {
   return REF_LABELS[type] ?? { text: type, color: 'default' };
 }
@@ -60,7 +68,7 @@ export function LedgerTables({accounts,entries,loading,onReconcile,onEntryReconc
   const [accountQuery,setAccountQuery]=useState('');
   const [entryQuery,setEntryQuery]=useState('');
   const matches=(query:string,values:(string|number)[])=>!query.trim()||matchesSearch(query,values);
-  const visibleAccounts=accounts.filter(a=>matches(accountQuery,[a.id,a.ownerId,a.currency,OWNER_LABELS[a.ownerType],KIND_LABELS[a.accountKind]]));
+  const visibleAccounts=accounts.filter(a=>matches(accountQuery,[a.id,a.ownerId,a.currency,ownerLabel(a.ownerType),kindLabel(a.accountKind)]));
   const visibleEntries=entries.filter(e=>matches(entryQuery,[e.entryId,e.referenceId,e.currency,refMeta(e.referenceType).text]));
   const accountColumns: ColumnsType<LedgerAccount> = [
     { title: 'رقم الحساب', dataIndex: 'id', key: 'id', width: 110 },
@@ -68,14 +76,14 @@ export function LedgerTables({accounts,entries,loading,onReconcile,onEntryReconc
       title: 'نوع المالك',
       dataIndex: 'ownerType',
       key: 'ownerType',
-      render: (t: LedgerAccount['ownerType']) => <Tag>{OWNER_LABELS[t]}</Tag>,
+      render: (t: LedgerAccount['ownerType']) => <Tag>{ownerLabel(t)}</Tag>,
     },
     { title: 'رقم المالك', dataIndex: 'ownerId', key: 'ownerId', width: 110 },
     {
       title: 'الغرض',
       dataIndex: 'accountKind',
       key: 'accountKind',
-      render: (k: LedgerAccount['accountKind']) => <Tag color="processing">{KIND_LABELS[k]}</Tag>,
+      render: (k: LedgerAccount['accountKind']) => <Tag color="processing">{kindLabel(k)}</Tag>,
     },
     { title: 'العملة', dataIndex: 'currency', key: 'currency', width: 90 },
     {
