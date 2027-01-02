@@ -9,6 +9,7 @@ import {useDesignTheme,useDesignTypography} from '@bthwani/ui/theme';
 import {AccountAppearanceRow} from '@bthwani/ui/device-appearance';
 import {searchStores} from '../stores/store-search';
 import {MerchantCommandPalette} from './MerchantCommandPalette';
+import {MerchantGuidedTour} from './MerchantGuidedTour';
 import type {WorkspaceSection} from './WorkspaceNavigation';
 
 type Menu='stores'|'notifications'|'account'|null;
@@ -20,6 +21,7 @@ export function MerchantHeader({wide,stores,selected,busy,hasNotifications=false
  const typeStyle=useDesignTypography();
  const [menu,setMenu]=useState<Menu>(null);
  const [paletteOpen,setPaletteOpen]=useState(false);
+ const [tourOpen,setTourOpen]=useState(false);
  const [query,setQuery]=useState('');
  const storeTrigger=useRef<ComponentRef<typeof Pressable>>(null);
  const notificationsTrigger=useRef<ComponentRef<typeof Pressable>>(null);
@@ -131,6 +133,12 @@ export function MerchantHeader({wide,stores,selected,busy,hasNotifications=false
      borderWidth:1,borderColor:t.border,backgroundColor:pressed?t.tint:t.canvas})}>
     <Feather name="search" size={17} color={t.text}/>
    </Pressable>:null}
+   {onSelectSection?<Pressable accessibilityRole="button" accessibilityLabel="جولة في مساحة التاجر"
+    onPress={()=>{setMenu(null);setTourOpen(true)}}
+    style={({pressed})=>({width:38,height:38,borderRadius:radii.pill,alignItems:'center',justifyContent:'center',
+     borderWidth:1,borderColor:t.border,backgroundColor:pressed?t.tint:t.canvas})}>
+    <Feather name="compass" size={17} color={t.text}/>
+   </Pressable>:null}
    {iconButton('bell','الإشعارات','notifications')}
    {iconButton('user','الحساب','account')}
   </Stack>
@@ -210,6 +218,11 @@ export function MerchantHeader({wide,stores,selected,busy,hasNotifications=false
    onSecurity={onSecurity}
    onPersonalAppearance={onPersonalAppearance}
    onRefresh={onRefresh}
+  />
+  <MerchantGuidedTour
+   visible={tourOpen}
+   onClose={()=>setTourOpen(false)}
+   onNavigate={section=>{if(onSelectSection)onSelectSection(section)}}
   />
  </View>;
 }

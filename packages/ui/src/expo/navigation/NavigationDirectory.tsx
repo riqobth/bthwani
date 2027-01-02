@@ -1,5 +1,5 @@
-import type { ComponentProps } from "react";
-import type Feather from "@expo/vector-icons/Feather";
+import { useState, type ComponentProps } from "react";
+import Feather from "@expo/vector-icons/Feather";
 import { BottomSheet } from "@expo/ui";
 import {
   Modal,
@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { radii, spacing } from "@bthwani/design-system";
 import { AccountMenuRow } from "../components/AccountMenuRow";
-import { Body, Button, SectionTitle, Stack } from "../components/primitives";
+import { Body, Button, Field, Row, SectionTitle, Stack } from "../components/primitives";
 import { useDesignTheme } from "../theme/provider";
 
 export type NavigationDirectoryGroup<T extends string> = {
@@ -44,14 +44,55 @@ export function NavigationDirectory<T extends string>({
 }) {
   const theme = useDesignTheme(),
     { height } = useWindowDimensions();
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [query, setQuery] = useState("");
+  const normalizedQuery = query.trim().toLowerCase();
+  const filteredGroups = groups
+    .map((group) => ({
+      ...group,
+      items: normalizedQuery
+        ? group.items.filter(([, label]) =>
+            label.toLowerCase().includes(normalizedQuery),
+          )
+        : group.items,
+    }))
+    .filter((group) => group.items.length > 0);
+  const allItems = filteredGroups.flatMap((group) => group.items);
   const sheetContent = (
     <View
       style={{
         height: Math.max(240, height * (Platform.OS === "android" ? 0.78 : 0.86)),
-        gap: spacing.md,
+        gap: spacing.sm,
       }}
     >
-      <SectionTitle>{title}</SectionTitle>
+      <Row alignItems="center" justifyContent="space-between" gap="sm">
+        <SectionTitle>{title}</SectionTitle>
+        <Row gap="xs">
+          <Button
+            compact
+            selected={viewMode === "grid"}
+            variant={viewMode === "grid" ? "tonal" : "secondary"}
+            onPress={() => setViewMode("grid")}
+          >
+            شبكة
+          </Button>
+          <Button
+            compact
+            selected={viewMode === "list"}
+            variant={viewMode === "list" ? "tonal" : "secondary"}
+            onPress={() => setViewMode("list")}
+          >
+            قائمة
+          </Button>
+        </Row>
+      </Row>
+      <Field
+        compact
+        aria-label="ابحث في الأقسام"
+        placeholder="ابحث في الأقسام…"
+        value={query}
+        onChangeText={setQuery}
+      />
       {currentLabel ? (
         <Body role="status" color="muted">
           {currentLabel}
@@ -61,29 +102,105 @@ export function NavigationDirectory<T extends string>({
         style={{ flex: 1 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ gap: spacing.lg, paddingBottom: spacing.sm }}
+        contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.sm }}
       >
-        {groups.map((group) => (
-          <Stack key={group.label} gap="sm">
-            <Body emphasis="strong" color="muted">
-              {group.label}
-            </Body>
-            {group.items.map(([id, label, icon]) => (
-              <AccountMenuRow
-                key={id}
-                label={label}
-                icon={icon}
-                selected={id === current}
-                disabled={disabled}
-                onPress={() => onSelect(id)}
-              />
+        {viewMode === "grid" ? (
+          <Stack gap="sm">
+            {Array.from(
+              { length: Math.ceil(allItems.length / 2) },
+              (_, rowIndex) => allItems.slice(rowIndex * 2, rowIndex * 2 + 2),
+            ).map((row) => (
+              <Row key={row.map(([id]) => id).join("-")} gap="sm">
+                {row.map(([id, label, icon]) => (
+                  <Pressable
+                    key={id}
+                    accessibilityRole="button"
+                    accessibilityLabel={label}
+                    accessibilityState={{ selected: id === current, disabled }}
+                    disabled={disabled}
+                    onPress={() => {
+                      setQuery("");
+                      onSelect(id);
+                    }}
+                    style={({ pressed }) => ({
+                      flex: 1,
+                      minHeight: 84,
+                      padding: spacing.sm,
+                      borderRadius: radii.card,
+                      borderWidth: 1,
+                      borderColor: id === current ? theme.accent : theme.border,
+                      backgroundColor:
+                        id === current || pressed ? theme.tint : theme.surface,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: spacing.xs,
+                    })}
+                  >
+                    <View
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: radii.pill,
+                        backgroundColor:
+                          id === current ? theme.surface : theme.canvas,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Feather
+                        name={icon}
+                        size={17}
+                        color={id === current ? theme.accent : theme.text}
+                      />
+                    </View>
+                    <Body
+                      size="caption"
+                      align="center"
+                      emphasis="strong"
+                      color={id === current ? "accent" : "text"}
+                    >
+                      {label}
+                    </Body>
+                  </Pressable>
+                ))}
+                {row.length === 1 ? <View style={{ flex: 1 }} /> : null}
+              </Row>
             ))}
           </Stack>
-        ))}
+        ) : (
+          filteredGroups.map((group) => (
+            <Stack key={group.label} gap="sm">
+              <Body emphasis="strong" color="muted">
+                {group.label}
+              </Body>
+              {group.items.map(([id, label, icon]) => (
+                <AccountMenuRow
+                  key={id}
+                  label={label}
+                  icon={icon}
+                  selected={id === current}
+                  disabled={disabled}
+                  onPress={() => {
+                    setQuery("");
+                    onSelect(id);
+                  }}
+                />
+              ))}
+            </Stack>
+          ))
+        )}
+        {!allItems.length ? (
+          <Body color="muted" align="center">
+            لا توجد أقسام مطابقة.
+          </Body>
+        ) : null}
       </ScrollView>
       <Button
         variant="secondary"
-        onPress={onClose}
+        onPress={() => {
+          setQuery("");
+          onClose();
+        }}
       >{`إغلاق ${title}`}</Button>
     </View>
   );
