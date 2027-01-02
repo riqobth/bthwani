@@ -161,7 +161,7 @@ function ScopedOrderConversation({client,session,orderId,storeId,canSend,scope,i
  }
  return <Stack gap="xs" testID={`order-conversation-${orderId}`}>
   <Row alignItems="center" justifyContent="space-between" gap="sm">
-   <Button compact variant="ghost" expanded={open} onPress={()=>{setRecording(false);setShowAttach(false);setRead(undefined);accessEpoch.current++;setOpen(v=>!v)}}>{open?'إغلاق محادثة الطلب':'محادثة الطلب'}</Button>
+   <Button compact variant="ghost" expanded={open} onPress={()=>{setRecordingState(false);setShowAttach(false);setRead(undefined);accessEpoch.current++;setOpen(v=>!v)}}>{open?'إغلاق محادثة الطلب':'محادثة الطلب'}</Button>
    {open&&before===undefined&&page!==undefined&&page!=='unavailable'&&page.items[0]?<Button compact variant="ghost" disabled={marking||sending}
     onPress={()=>{if(page.items[0])void markRead(page.items[0].id)}}>تحديد كمقروء</Button>:null}
   </Row>
@@ -200,7 +200,7 @@ function ScopedOrderConversation({client,session,orderId,storeId,canSend,scope,i
      </Row>:null}
     </>}
    {(canSend||pending)&&page!==undefined&&page!=='unavailable'?<Stack gap="xs">
-    {showAttach&&!pending&&!audio&&!document&&!visual?<Row gap="sm" alignItems="center">
+    {showAttach&&!pending&&!audio&&!document&&!visual?<Row gap="sm" alignItems="center" flexWrap="wrap">
      <VoiceRecorder compact disabled={sending||picking} onReady={value=>{setAudio(value);setShowAttach(false)}} onBusy={setRecordingState}/>
      <VisualPicker compact disabled={sending||recording||picking} onReady={value=>{setVisual(value);setShowAttach(false)}} onBusy={setPickingState}/>
      <Pressable accessibilityRole="button" accessibilityLabel="اختيار مستند PDF"

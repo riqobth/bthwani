@@ -86,20 +86,23 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
    <Row gap="sm" flexWrap="wrap">
     {filters.map(([id,label])=><Button key={id} selected={id===filter&&lookup===null} disabled={busy} variant={id===filter&&lookup===null?'tonal':'secondary'} onPress={()=>{if(id!==filter||lookup!==null){setConfirmation(undefined);setLookupText('');onFilter(id)}}}>{label}</Button>)}
    </Row>
-   <Stack gap="xs" testID="merchant-order-lookup">
-    <Field aria-label="رقم الطلب" placeholder="رقم الطلب" keyboardType="numeric"
-     returnKeyType="search" onSubmitEditing={()=>{if(!busy&&lookupNumber!==null){setConfirmation(undefined);onLookup(lookupNumber)}}}
-     value={lookupText} onChangeText={setLookupText} disabled={busy}/>
-    <Row gap="sm" flexWrap="wrap">
-     <Button variant="secondary" disabled={busy||lookupNumber===null} onPress={()=>{
-      if(lookupNumber!==null){setConfirmation(undefined);onLookup(lookupNumber)}
-     }}>البحث برقم الطلب</Button>
-     {lookup!==null?<Button variant="ghost" disabled={busy} onPress={()=>{setConfirmation(undefined);setLookupText('');onCloseLookup()}}>العودة إلى قائمة الطلبات</Button>:null}
-    </Row>
-   </Stack>
-   {lookup!==null?<Body role="status">نتيجة البحث عن الطلب رقم {lookup}</Body>:
-    filter==='follow_up'?<Body color="muted">بلاغات بانتظار تأكيد الاستلام، ومرتجعات مستلمة بانتظار الفحص.</Body>:null}
-   <Button disabled={busy} onPress={()=>{setConfirmation(undefined);onRefresh()}}>تحديث الطلبات والتوصيل</Button>
+   <Row gap="xs" flexWrap="wrap">
+    {filters.map(([id,label])=><Button compact key={id} selected={id===filter&&lookup===null} disabled={busy} variant={id===filter&&lookup===null?'tonal':'secondary'} onPress={()=>{if(id!==filter||lookup!==null){setConfirmation(undefined);setLookupText('');onFilter(id)}}}>{label}</Button>)}
+   </Row>
+   <Row gap="xs" alignItems="center" flexWrap="wrap" testID="merchant-order-lookup">
+    <Stack flex={1} minHeight={36}>
+     <Field compact aria-label="رقم الطلب" placeholder="بحث برقم الطلب" keyboardType="numeric"
+      returnKeyType="search" onSubmitEditing={()=>{if(!busy&&lookupNumber!==null){setConfirmation(undefined);onLookup(lookupNumber)}}}
+      value={lookupText} onChangeText={setLookupText} disabled={busy}/>
+    </Stack>
+    <Button compact variant="secondary" disabled={busy||lookupNumber===null} onPress={()=>{
+     if(lookupNumber!==null){setConfirmation(undefined);onLookup(lookupNumber)}
+    }}>بحث</Button>
+    {lookup!==null?<Button compact variant="ghost" disabled={busy} onPress={()=>{setConfirmation(undefined);setLookupText('');onCloseLookup()}}>العودة</Button>:null}
+    <Button compact variant="ghost" disabled={busy} onPress={()=>{setConfirmation(undefined);onRefresh()}}>تحديث</Button>
+   </Row>
+   {lookup!==null?<Body size="caption" role="status">نتيجة البحث عن الطلب رقم {lookup}</Body>:
+    filter==='follow_up'?<Body size="caption" color="muted">بلاغات بانتظار تأكيد الاستلام، ومرتجعات مستلمة بانتظار الفحص.</Body>:null}
    {lookup===null&&attentionActive?<StoreOrderAttentionPanel client={client} session={session} storeId={storeId}
     revision={attentionRevision} active={attentionActive} busy={busy} onLookup={onLookup}/>:null}
    {orders===null?(busy?<Stack gap="sm">
@@ -115,12 +118,16 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
      const guidance=merchantOrderGuidance(order);
      const decision=confirmation?.id===order.id&&confirmation.revision===order.revision?confirmation:undefined;
      return (
-     <Card key={order.id} gap="sm" padding="md">
-      <Body emphasis="strong">
-       طلب #{order.id} — {statusLabel[order.status]} ({formatMoney(order.totalMinor,order.currency)})
-      </Body>
+     <Card key={order.id} gap="xs" padding="md">
+      <Row alignItems="center" justifyContent="space-between" gap="xs" flexWrap="wrap">
+       <Row alignItems="center" gap="xs" flexWrap="wrap">
+        <Body emphasis="strong">طلب #{order.id}</Body>
+        <Badge tone={order.status==='completed'?'success':order.status==='pending'?'warning':order.status==='cancelled'||order.status==='rejected'?'danger':'accent'}>{statusLabel[order.status]}</Badge>
+       </Row>
+       <Body emphasis="strong">{formatMoney(order.totalMinor,order.currency)}</Body>
+      </Row>
       <OrderPreparationEstimate client={client} session={session} orderId={order.id} deferred/>
-      {guidance?<Body color="muted">{guidance}</Body>:null}
+      {guidance?<Body size="caption" color="muted">{guidance}</Body>:null}
       {order.appliedCoupon?<Body color="success">{`كوبون مطبّق (${order.appliedCoupon.code}): خصم \u2066${formatMoney(order.appliedCoupon.discountMinor,order.currency)}\u2069 من \u2066${formatMoney(order.appliedCoupon.subtotalMinor,order.currency)}\u2069`}</Body>:null}
       {order.handoverMethod||report?<Row gap="xs" flexWrap="wrap">
        {order.handoverMethod==='delivery'?<Badge tone="neutral">توصيل</Badge>:
@@ -128,12 +135,14 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
        {report?<Badge tone="warning">بلاغ ما بعد التسليم</Badge>:null}
       </Row>:null}
       {order.totalMinor===0?<Body>لا يتطلب دفعًا · الاستلام من المتجر</Body>:null}
-      {order.paymentSplit?<Stack gap="xs">
-       <Body>المحفظة · {formatMoney(order.paymentSplit.walletMinor,order.currency)}</Body>
-       <Body>النقد · {formatMoney(order.paymentSplit.cashMinor,order.currency)}</Body>
-       <Body color="muted">{{unpaid:'بانتظار حجز المحفظة',wallet_held:'المحفظة محجوزة والنقد عند التسليم',
+      {order.paymentSplit?<Row gap="xs" flexWrap="wrap" alignItems="center" padding="xs" background="tint" radius="control">
+       <Body size="caption" emphasis="strong">محفظة {formatMoney(order.paymentSplit.walletMinor,order.currency)}</Body>
+       <Body size="caption" color="muted">·</Body>
+       <Body size="caption" emphasis="strong">نقد {formatMoney(order.paymentSplit.cashMinor,order.currency)}</Body>
+       <Body size="caption" color="muted">·</Body>
+       <Body size="caption" color="muted">{{unpaid:'بانتظار حجز المحفظة',wallet_held:'المحفظة محجوزة والنقد عند التسليم',
         cash_collected:'تم تسجيل تحصيل النقد',settled:'تمت التسوية',released:'أُعيدت حصة المحفظة'}[order.paymentSplit.state]}</Body>
-      </Stack>:null}
+      </Row>:null}
       {order.handoverMethod==='delivery'&&order.deliveryDestination?<Body>توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
        order.handoverMethod==='pickup'?<Body>{order.pickupLocation?
      `الاستلام من: ${order.pickupLocation.name} · ${order.pickupLocation.cityName} — ${order.pickupLocation.serviceAreaName} · ${order.pickupLocation.address}`:

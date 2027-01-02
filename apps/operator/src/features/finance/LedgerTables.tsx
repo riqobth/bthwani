@@ -21,7 +21,7 @@ const KIND_LABELS: Record<LedgerAccount['accountKind'], string> = {
   earned: 'أرباح الكابتن',
 };
 
-const REF_LABELS: Record<LedgerEntrySummary['referenceType'], { text: string; color: string }> = {
+const REF_LABELS: Record<string, { text: string; color: string }> = {
   topup: { text: 'شحن محفظة', color: 'success' },
   order_hold: { text: 'حجز طلب', color: 'processing' },
   order_release: { text: 'فك حجز', color: 'warning' },
@@ -32,16 +32,36 @@ const REF_LABELS: Record<LedgerEntrySummary['referenceType'], { text: string; co
   payout_release: { text: 'فك حجز السحب', color: 'warning' },
   payout_settle: { text: 'تسوية سحب المستحقات', color: 'success' },
   captain_earn: { text: 'استحقاق الكابتن', color: 'success' },
+  captain_tip: { text: 'إكرامية الكابتن', color: 'success' },
   order_refund: { text: 'استرداد الطلب', color: 'warning' },
+  order_item_release: { text: 'تعديل بند طلب', color: 'warning' },
   period_adjustment: { text: 'تسوية فترة', color: 'processing' },
+  gift_credit_issue: { text: 'إصدار رصيد هدية', color: 'success' },
+  gift_credit_redeem: { text: 'استخدام رصيد هدية', color: 'processing' },
+  gift_credit_refund: { text: 'استرداد رصيد هدية', color: 'warning' },
+  platform_offer_settle: { text: 'تسوية عرض المنصة', color: 'default' },
+  platform_offer_refund: { text: 'استرداد عرض المنصة', color: 'warning' },
+  shopping_payment: { text: 'دفع طلب تسوق', color: 'processing' },
+  shopping_refund: { text: 'استرداد طلب تسوق', color: 'warning' },
+  shopping_settle: { text: 'تسوية طلب تسوق', color: 'default' },
+  parcel_payment: { text: 'دفع طرد', color: 'processing' },
+  parcel_refund: { text: 'استرداد طرد', color: 'warning' },
+  parcel_settle: { text: 'تسوية طرد', color: 'default' },
+  pickup_cash_commission: { text: 'عمولة استلام نقدي', color: 'warning' },
+  pickup_commission_remittance: { text: 'تحويل عمولة استلام', color: 'success' },
+  pickup_wallet_settle: { text: 'تسوية استلام بالمحفظة', color: 'default' },
 };
+
+function refMeta(type: string): { text: string; color: string } {
+  return REF_LABELS[type] ?? { text: type, color: 'default' };
+}
 
 export function LedgerTables({accounts,entries,loading,onReconcile,onEntryReconcile}:{accounts:LedgerAccount[];entries:LedgerEntrySummary[];loading:boolean;onReconcile:(id:number)=>void;onEntryReconcile:(id:number)=>void}){
   const [accountQuery,setAccountQuery]=useState('');
   const [entryQuery,setEntryQuery]=useState('');
   const matches=(query:string,values:(string|number)[])=>!query.trim()||matchesSearch(query,values);
   const visibleAccounts=accounts.filter(a=>matches(accountQuery,[a.id,a.ownerId,a.currency,OWNER_LABELS[a.ownerType],KIND_LABELS[a.accountKind]]));
-  const visibleEntries=entries.filter(e=>matches(entryQuery,[e.entryId,e.referenceId,e.currency,REF_LABELS[e.referenceType].text]));
+  const visibleEntries=entries.filter(e=>matches(entryQuery,[e.entryId,e.referenceId,e.currency,refMeta(e.referenceType).text]));
   const accountColumns: ColumnsType<LedgerAccount> = [
     { title: 'رقم الحساب', dataIndex: 'id', key: 'id', width: 110 },
     {
@@ -77,9 +97,10 @@ export function LedgerTables({accounts,entries,loading,onReconcile,onEntryReconc
       title: 'نوع العملية',
       dataIndex: 'referenceType',
       key: 'referenceType',
-      render: (t: LedgerEntrySummary['referenceType']) => (
-        <Tag color={REF_LABELS[t].color}>{REF_LABELS[t].text}</Tag>
-      ),
+      render: (t: LedgerEntrySummary['referenceType']) => {
+        const meta = refMeta(t);
+        return <Tag color={meta.color}>{meta.text}</Tag>;
+      },
     },
     { title: 'المرجع', dataIndex: 'referenceId', key: 'referenceId', width: 110 },
     { title: 'المبلغ', dataIndex: 'amountMinor', key: 'amountMinor', render:(amount:number,row:LedgerEntrySummary)=>formatMoney(amount,row.currency) },

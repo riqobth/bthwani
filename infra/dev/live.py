@@ -707,6 +707,7 @@ def ensure_shared(selected_roles):
         execute_seed_sql(Path("infra/dev/demo/merchant-agreement.sql").read_text())
     if initialize_market or args.checkout_choice_demo:
         execute_seed_sql(Path("infra/dev/demo/checkout-payment-choice.sql").read_text())
+        execute_seed_sql(Path("infra/dev/demo/captain-cod-coverage.sql").read_text())
     if args.checkout_choice_demo:
         execute_seed_sql(Path("infra/dev/demo/store-pickup-choice.sql").read_text())
     if args.delivery_tracking_demo:
