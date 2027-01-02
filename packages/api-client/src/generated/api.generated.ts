@@ -13191,7 +13191,7 @@ export interface components {
             /** Format: int32 */
             quantity: number;
             expected: components["schemas"]["ExpectedOffer"];
-            /** @description Exact reviewed physical quantity for one priced lot. Only single-line wallet pickup without a coupon is currently supported. */
+            /** @description Exact reviewed physical quantity for one priced lot. Checkout supports one measured line for pickup. Payment follows the captured Store agreement and funding rules. Automatic discounts may apply. */
             measuredQuantity?: components["schemas"]["MeasuredQuantity"];
             preparationNote?: components["schemas"]["CheckoutPreparationNote"];
         };
@@ -13347,7 +13347,7 @@ export interface components {
                 /** Format: int64 */
                 baseAmount: number;
             };
-            /** @description Exact reviewed physical quantity for one priced lot. Only single-line wallet pickup without a coupon is currently supported. */
+            /** @description Exact reviewed physical quantity for one priced lot. Checkout supports one measured line for pickup. Payment follows the captured Store agreement and funding rules. Automatic discounts may apply. */
             measuredQuantity?: components["schemas"]["MeasuredQuantity"];
             preparationNote?: string;
         };
@@ -13814,7 +13814,7 @@ export interface components {
             /** Format: int32 */
             quantity: number;
             expected: components["schemas"]["ExpectedOffer"];
-            /** @description Exact reviewed physical quantity for one priced lot. Only single-line wallet pickup without a coupon is currently supported. */
+            /** @description Exact reviewed physical quantity for one priced lot. Checkout supports one measured line for pickup. Payment follows the captured Store agreement and funding rules. Automatic discounts may apply. */
             measuredQuantity?: components["schemas"]["MeasuredQuantity"];
             preparationNote?: components["schemas"]["CheckoutPreparationNote"];
         };

@@ -103242,7 +103242,7 @@
           },
           "measuredQuantity": {
             "$ref": "#/components/schemas/MeasuredQuantity",
-            "description": "Exact reviewed physical quantity for one priced lot. Only single-line wallet pickup without a coupon is currently supported."
+            "description": "Exact reviewed physical quantity for one priced lot. Checkout supports one measured line for pickup. Payment follows the captured Store agreement and funding rules. Automatic discounts may apply."
           },
           "preparationNote": {
             "$ref": "#/components/schemas/CheckoutPreparationNote"
@@ -103799,7 +103799,7 @@
           },
           "measuredQuantity": {
             "$ref": "#/components/schemas/MeasuredQuantity",
-            "description": "Exact reviewed physical quantity for one priced lot. Only single-line wallet pickup without a coupon is currently supported."
+            "description": "Exact reviewed physical quantity for one priced lot. Checkout supports one measured line for pickup. Payment follows the captured Store agreement and funding rules. Automatic discounts may apply."
           },
           "preparationNote": {
             "type": "string",
@@ -105532,7 +105532,7 @@
           },
           "measuredQuantity": {
             "$ref": "#/components/schemas/MeasuredQuantity",
-            "description": "Exact reviewed physical quantity for one priced lot. Only single-line wallet pickup without a coupon is currently supported."
+            "description": "Exact reviewed physical quantity for one priced lot. Checkout supports one measured line for pickup. Payment follows the captured Store agreement and funding rules. Automatic discounts may apply."
           },
           "preparationNote": {
             "$ref": "#/components/schemas/CheckoutPreparationNote"
