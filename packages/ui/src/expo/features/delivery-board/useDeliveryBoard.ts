@@ -6,7 +6,7 @@ import { startBoardPolling } from './board-polling';
 import { unlinkPushDevice } from '../push-devices/PushDevices';
 import { developmentLoginCredentials,nativeDevelopmentSession,useDevelopmentAutoLogin } from '../../development/dev-session';
 import {confirmationFeedback} from '../feedback/confirmation';
-import {clearOrderConversationDrafts} from '../order-conversation/conversation-memory';
+import {clearOrderConversationDrafts,hasActiveConversationMedia} from '../order-conversation/conversation-memory';
 
 export type Client = ProductClient;
 export type Send = (id:number, input:DeliveryInput)=>void;
@@ -58,9 +58,14 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
    if(state==='inactive')return;
    if(state!=='active'){
     generation.current++;
-    setRows(null);setAccount(undefined);setPassword('');showMessage('');
-   }else setRefresh(value=>value+1);
-   setVisible(state==='active');
+    if(!hasActiveConversationMedia()){
+     setRows(null);setAccount(undefined);setPassword('');showMessage('');
+     setVisible(false);
+    }
+   }else{
+    setRefresh(value=>value+1);
+    setVisible(true);
+   }
   });
   return ()=>sub.remove();
  },[showMessage]);

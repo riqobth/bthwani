@@ -13,7 +13,7 @@ import {ConversationVisualAttachment} from './ConversationVisualAttachment';
 import {pickOrderDocument} from './document-file';
 import {shareOrderDocument} from './share-document';
 import {localSimulation} from '../../development/local-simulation';
-import {conversationCommands,conversationDrafts,type ConversationCommand as Pending} from './conversation-memory';
+import {beginConversationMedia,conversationCommands,conversationDrafts,endConversationMedia,type ConversationCommand as Pending} from './conversation-memory';
 
 type ConversationProps={
  client:Client;session:Session;orderId:number;storeId?:number;canSend:boolean;initialOpen?:boolean;
@@ -41,7 +41,11 @@ function ScopedOrderConversation({client,session,orderId,storeId,canSend,scope,i
  const [visual,setVisual]=useState<ConversationVisual|null>(()=>pending?.visual??null);
  const [picking,setPicking]=useState(false);
  const pickingRef=useRef(false);
- const setPickingState=useCallback((value:boolean)=>{pickingRef.current=value;setPicking(value)},[]);
+ const setPickingState=useCallback((value:boolean)=>{
+  if(value&&!pickingRef.current)beginConversationMedia();
+  else if(!value&&pickingRef.current)endConversationMedia();
+  pickingRef.current=value;setPicking(value);
+ },[]);
  const remember=useCallback((command:Pending|null)=>{
   if(command)conversationCommands.set(scope,command);else conversationCommands.delete(scope);
   setPending(command);
@@ -54,7 +58,15 @@ function ScopedOrderConversation({client,session,orderId,storeId,canSend,scope,i
  const [sending,setSending]=useState(false);
  const [recording,setRecording]=useState(false);
  const recordingRef=useRef(false);
- const setRecordingState=useCallback((value:boolean)=>{recordingRef.current=value;setRecording(value)},[]);
+ const setRecordingState=useCallback((value:boolean)=>{
+  if(value&&!recordingRef.current)beginConversationMedia();
+  else if(!value&&recordingRef.current)endConversationMedia();
+  recordingRef.current=value;setRecording(value);
+ },[]);
+ useEffect(()=>()=>{
+  if(pickingRef.current){pickingRef.current=false;endConversationMedia()}
+  if(recordingRef.current){recordingRef.current=false;endConversationMedia()}
+ },[]);
  const writing=useRef(false);
  const [before,setBefore]=useState<number>();
  const [back,setBack]=useState<(number|undefined)[]>([]);
@@ -130,7 +142,7 @@ function ScopedOrderConversation({client,session,orderId,storeId,canSend,scope,i
   try{
    const doc=await pickOrderDocument();
    if(doc&&epoch===accessEpoch.current){setDocument(doc);setShowAttach(false)}
-  }catch{setNotice('تعذّر اختيار المستند. اختر ملف PDF لا يتجاوز 1 ميغابايت.')}
+  }catch{setNotice('تعذّر اختيار المستند. اختر ملف PDF لا يتجاوز 5 ميغابايت.')}
   finally{setPickingState(false)}
  }
  async function markRead(throughId:number){

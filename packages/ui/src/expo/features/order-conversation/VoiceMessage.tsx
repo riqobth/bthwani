@@ -83,7 +83,7 @@ export function VoiceRecorder({ disabled, onReady, onBusy, compact = false }: {
   useEffect(() => {
     live.current = true;
     const subscription = AppState.addEventListener('change', next => {
-      if (next !== 'active' && active.current) void stop(false);
+      if (next === 'background' && active.current) void stop(false);
     });
     return () => {
       subscription.remove();
