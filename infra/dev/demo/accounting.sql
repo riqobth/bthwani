@@ -11,7 +11,7 @@ BEGIN
     b_id := accounting.ensure_company_book('YER');
 
     -- Cashbox
-    SELECT id INTO box_id FROM accounting.cashboxes WHERE book_id = b_id AND name = 'الصندوق الرئيسي للشركة' LIMIT 1;
+    SELECT id INTO box_id FROM accounting.cashboxes WHERE book_id = b_id AND name = 'الصندوق الرئيسي للشركة' AND currency = 'YER' LIMIT 1;
     IF box_id IS NULL THEN
         box_res := accounting.company_create_cashbox(
             op_sub, 'YER', 'a1000000-0000-4000-8000-000000000001',

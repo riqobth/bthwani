@@ -11,7 +11,7 @@ export const options = {
     public_reads: {executor:'constant-arrival-rate',rate:20,timeUnit:'1s',duration:'10s',preAllocatedVUs:5,maxVUs:10},
   },
   maxRedirects: 0,
-  thresholds: {checks:['rate==1'],http_req_failed:['rate==0'],http_req_duration:['p(95)<1000']},
+  thresholds: {dropped_iterations:['count==0'],checks:['rate==1'],http_req_failed:['rate==0'],http_req_duration:['p(95)<1000']},
 };
 
 export default function () {

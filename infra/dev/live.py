@@ -563,6 +563,7 @@ def ensure_shared(selected_roles):
          PASSWORD '{diagnostic_password}';
        END IF;
       END $role$;
+      ALTER ROLE platform_diagnostics PASSWORD '{diagnostic_password}';
       ALTER ROLE platform_diagnostics SET default_transaction_read_only=on;
       GRANT CONNECT ON DATABASE stores TO platform_diagnostics;
       GRANT USAGE ON SCHEMA platform TO platform_diagnostics;
