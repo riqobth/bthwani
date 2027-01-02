@@ -39,16 +39,13 @@ BEGIN
 END $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION finance.capture_shopping_quote_terms() FROM PUBLIC;
-CREATE TRIGGER capture_shopping_quote_terms AFTER INSERT ON shopping.quotes
- FOR EACH ROW EXECUTE FUNCTION finance.capture_shopping_quote_terms();
 -- Existing quotes have no installment consent. Require full payment for them.
 INSERT INTO finance.shopping_quote_terms
  SELECT id,1,product_minor+international_ship_minor+duties_fees_minor+local_delivery_minor,
  product_minor+international_ship_minor+duties_fees_minor+local_delivery_minor FROM shopping.quotes;
 
 -- +goose StatementBegin
-CREATE FUNCTION finance.shopping_post_payment(req bigint, quote bigint, stage_name text,
- amount bigint, curr text, actor bigint, revision bigint) RETURNS bigint
+CREATE FUNCTION finance.shopping_post_payment(req bigint, quote bigint, stage_name text, amount bigint, curr text, actor bigint, revision bigint) RETURNS bigint
  LANGUAGE plpgsql SECURITY DEFINER SET search_path TO pg_catalog AS $$
 DECLARE customer bigint; escrow bigint; balance bigint; target_balance bigint; entry bigint;
 BEGIN
@@ -69,7 +66,7 @@ BEGIN
  RETURN entry;
 END $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION finance.shopping_post_payment(bigint,bigint,text,bigint,text,bigint,bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION finance.shopping_post_payment(req bigint, quote bigint, stage_name text, amount bigint, curr text, actor bigint, revision bigint) FROM PUBLIC;
 
 ALTER TABLE finance.journal_entries DROP CONSTRAINT journal_entries_reference_type_check;
 ALTER TABLE finance.journal_entries ADD CONSTRAINT journal_entries_reference_type_check CHECK
@@ -78,8 +75,7 @@ ALTER TABLE finance.journal_entries ADD CONSTRAINT journal_entries_reference_typ
  'gift_credit_issue','gift_credit_redeem','gift_credit_refund','platform_offer_settle','platform_offer_refund','shopping_payment','shopping_refund','shopping_settle'));
 
 -- +goose StatementBegin
-CREATE FUNCTION finance.accept_shopping_quote(subject uuid, req bigint, rev bigint, quote_rev bigint,
- mode text, amount bigint) RETURNS bigint
+CREATE FUNCTION finance.accept_shopping_quote(subject uuid, req bigint, rev bigint, quote_rev bigint, mode text, amount bigint) RETURNS bigint
  LANGUAGE plpgsql SECURITY DEFINER SET search_path TO pg_catalog AS $$
 DECLARE r shopping.requests; q shopping.quotes; t finance.shopping_quote_terms; p finance.shopping_payments;
  actor bigint; expected bigint; next_rev bigint;
@@ -104,8 +100,8 @@ BEGIN
  RETURN next_rev;
 END $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION finance.accept_shopping_quote(uuid,bigint,bigint,bigint,text,bigint) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION finance.accept_shopping_quote(uuid,bigint,bigint,bigint,text,bigint) TO scope_runtime;
+REVOKE ALL ON FUNCTION finance.accept_shopping_quote(subject uuid, req bigint, rev bigint, quote_rev bigint, mode text, amount bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION finance.accept_shopping_quote(subject uuid, req bigint, rev bigint, quote_rev bigint, mode text, amount bigint) TO scope_runtime;
 
 -- +goose StatementBegin
 CREATE FUNCTION finance.pay_shopping_balance(subject uuid, req bigint, rev bigint, amount bigint) RETURNS bigint
@@ -130,12 +126,11 @@ BEGIN
  IF r.state<>'received_hub' OR r.revision<>rev OR paid IS NULL OR remaining<=0 OR amount IS DISTINCT FROM remaining THEN
   RAISE EXCEPTION 'Balance not payable' USING ERRCODE='PT409'; END IF;
  PERFORM finance.shopping_post_payment(req,q.id,'balance',remaining,q.currency,actor,rev);
- UPDATE shopping.requests SET revision=revision+1,updated_at=clock_timestamp() WHERE id=req;
- RETURN rev+1;
+ RETURN shopping.advance_paid_request_revision(req,rev);
 END $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION finance.pay_shopping_balance(uuid,bigint,bigint,bigint) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION finance.pay_shopping_balance(uuid,bigint,bigint,bigint) TO scope_runtime;
+REVOKE ALL ON FUNCTION finance.pay_shopping_balance(subject uuid, req bigint, rev bigint, amount bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION finance.pay_shopping_balance(subject uuid, req bigint, rev bigint, amount bigint) TO scope_runtime;
 
 -- +goose StatementBegin
 CREATE FUNCTION finance.shopping_paid(req bigint, quote_rev bigint) RETURNS bigint
@@ -145,7 +140,7 @@ CREATE FUNCTION finance.shopping_paid(req bigint, quote_rev bigint) RETURNS bigi
  WHERE p.request_id=req AND q.revision=quote_rev
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION finance.shopping_paid(bigint,bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION finance.shopping_paid(req bigint, quote_rev bigint) FROM PUBLIC;
 
 -- +goose StatementBegin
 CREATE FUNCTION finance.guard_shopping_payment() RETURNS trigger
@@ -163,8 +158,6 @@ BEGIN
 END $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION finance.guard_shopping_payment() FROM PUBLIC;
-CREATE TRIGGER guard_shopping_payment BEFORE UPDATE OF state ON shopping.requests
- FOR EACH ROW EXECUTE FUNCTION finance.guard_shopping_payment();
 
 -- +goose StatementBegin
 CREATE FUNCTION finance.refund_cancelled_shopping() RETURNS trigger
@@ -189,8 +182,6 @@ BEGIN
 END $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION finance.refund_cancelled_shopping() FROM PUBLIC;
-CREATE TRIGGER refund_cancelled_shopping AFTER UPDATE OF state ON shopping.requests
- FOR EACH ROW EXECUTE FUNCTION finance.refund_cancelled_shopping();
 
 -- +goose StatementBegin
 CREATE FUNCTION finance.guard_paid_shopping_quote() RETURNS trigger
@@ -202,28 +193,7 @@ BEGIN
 END $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION finance.guard_paid_shopping_quote() FROM PUBLIC;
-CREATE TRIGGER guard_paid_shopping_quote BEFORE INSERT ON shopping.quotes
- FOR EACH ROW EXECUTE FUNCTION finance.guard_paid_shopping_quote();
 
-CREATE OR REPLACE VIEW shopping.request_projection AS
- SELECT id,
-    product_url,
-    options_text,
-    quantity,
-    state,
-    accepted_quote_revision,
-    revision,
-    created_at,
-    updated_at,
-    ( SELECT jsonb_build_object('revision', q.revision, 'currency', q.currency, 'productMinor', q.product_minor, 'internationalShipMinor', q.international_ship_minor, 'dutiesFeesMinor', q.duties_fees_minor, 'localDeliveryMinor', q.local_delivery_minor, 'expiresAt', q.expires_at, 'estimatedDeliveryAt', q.estimated_delivery_at, 'initialMinor', t.initial_minor, 'paidMinor', finance.shopping_paid(r.id,q.revision)) AS jsonb_build_object
-           FROM shopping.quotes q JOIN finance.shopping_quote_terms t ON t.quote_id=q.id
-          WHERE (q.request_id = r.id)
-          ORDER BY q.revision DESC
-         LIMIT 1) AS quote,
-    ( SELECT jsonb_build_object('serviceAreaId', d.service_area_id, 'serviceAreaName', d.service_area_name, 'cityId', d.city_id, 'cityName', d.city_name) AS jsonb_build_object
-           FROM shopping.delivery_destinations d
-          WHERE (d.request_id = r.id)) AS destination
-   FROM shopping.requests r;
 
 
 CREATE TABLE finance.shopping_policy_publishers (
@@ -243,12 +213,11 @@ BEGIN
  RETURN jsonb_build_object('revision',p.revision,'initialBps',p.initial_bps,'canPublish',allowed);
 END $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION finance.shopping_policy(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION finance.shopping_policy(uuid) TO scope_runtime;
+REVOKE ALL ON FUNCTION finance.shopping_policy(subject uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION finance.shopping_policy(subject uuid) TO scope_runtime;
 
 -- +goose StatementBegin
-CREATE FUNCTION finance.publish_shopping_policy(subject uuid, expected bigint, bps integer, key uuid)
- RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO pg_catalog AS $$
+CREATE FUNCTION finance.publish_shopping_policy(subject uuid, expected bigint, bps integer, key uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO pg_catalog AS $$
 DECLARE actor bigint; p finance.shopping_payment_policies;
 BEGIN
  SELECT o.person_id INTO actor FROM identity.identity_links l JOIN operators.operators o
@@ -272,8 +241,8 @@ BEGIN
  RETURN jsonb_build_object('revision',p.revision,'initialBps',p.initial_bps,'canPublish',true);
 END $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION finance.publish_shopping_policy(uuid,bigint,integer,uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION finance.publish_shopping_policy(uuid,bigint,integer,uuid) TO scope_runtime;
+REVOKE ALL ON FUNCTION finance.publish_shopping_policy(subject uuid, expected bigint, bps integer, key uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION finance.publish_shopping_policy(subject uuid, expected bigint, bps integer, key uuid) TO scope_runtime;
 
 CREATE TABLE finance.shopping_settlement_approvers (
  person_id bigint PRIMARY KEY REFERENCES identity.people(id), enabled boolean NOT NULL DEFAULT false
@@ -325,38 +294,9 @@ BEGIN
  RETURN jsonb_build_object('evidenceId',evidence_id,'entryId',entry);
 END $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION finance.clear_shopping_delivery(uuid,bigint) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION finance.clear_shopping_delivery(uuid,bigint) TO scope_runtime;
+REVOKE ALL ON FUNCTION finance.clear_shopping_delivery(subject uuid, evidence_id bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION finance.clear_shopping_delivery(subject uuid, evidence_id bigint) TO scope_runtime;
 
--- +goose StatementBegin
-CREATE OR REPLACE FUNCTION shopping.finance_custody_evidence(target_event bigint) RETURNS jsonb
-    LANGUAGE sql STABLE
-    SET search_path TO 'pg_catalog'
-    SET "TimeZone" TO 'UTC'
-    AS $$
- SELECT jsonb_build_object(
-   'evidenceId',ev.id,'requestId',r.id,'groupId',i.group_id,'itemRevision',i.revision,
-   'outcome',i.state,'occurredAt',CASE WHEN i.state='delivered' THEN proof.confirmed_at ELSE ev.recorded_at END,
-   'quoteRevision',q.revision,'currency',q.currency,'productMinor',q.product_minor,
-   'internationalShipMinor',q.international_ship_minor,'dutiesFeesMinor',q.duties_fees_minor,
-   'localDeliveryMinor',q.local_delivery_minor,'purchaseAttemptId',p.id,'hubReceiptId',h.id,
-   'settlementState',CASE WHEN i.state='delivered' AND EXISTS(SELECT FROM finance.shopping_settlements s WHERE s.evidence_id=ev.id) THEN 'clearing_recorded' WHEN i.state='delivered' THEN 'policy_required' ELSE 'not_delivered' END)
- FROM fulfillment.shopping_group_events ev
- JOIN fulfillment.shopping_group_items i ON i.group_id=ev.group_id AND i.request_id=ev.request_id
- JOIN shopping.requests r ON r.id=i.request_id
- JOIN shopping.quotes q ON q.request_id=r.id AND q.revision=r.accepted_quote_revision AND q.accepted_at IS NOT NULL
- JOIN shopping.hub_receipts h ON h.request_id=r.id
- JOIN shopping.confirmed_hub_purchases p ON p.request_id=r.id AND p.id=h.purchase_attempt_id
- LEFT JOIN fulfillment.shopping_group_proofs proof ON proof.group_id=i.group_id AND proof.request_id=r.id
- WHERE ev.id=target_event AND (
-   (ev.action='confirm_delivery' AND i.state='delivered' AND r.state='delivered' AND proof.confirmed_at IS NOT NULL
-     AND proof.confirmed_by=r.customer_person_id)
-   OR (ev.action='receive_return' AND i.state='returned' AND ev.condition_note IS NOT NULL))
-   AND q.product_minor::numeric+q.international_ship_minor+q.duties_fees_minor+q.local_delivery_minor
-       BETWEEN 1 AND 9007199254740991;
-$$;
--- +goose StatementEnd
-REVOKE ALL ON FUNCTION shopping.finance_custody_evidence(bigint) FROM PUBLIC;
 
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION finance.list_operator_shopping_evidence_filtered(subject uuid, before_id bigint, policy_only boolean) RETURNS jsonb
@@ -387,6 +327,8 @@ BEGIN
 END;
 $$;
 -- +goose StatementEnd
+REVOKE ALL ON FUNCTION finance.list_operator_shopping_evidence_filtered(subject uuid, before_id bigint, policy_only boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION finance.list_operator_shopping_evidence_filtered(subject uuid, before_id bigint, policy_only boolean) TO scope_runtime;
 
 -- Group offers must only contain fully paid requests.
 -- +goose StatementBegin
@@ -403,39 +345,3 @@ BEGIN
 END $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION finance.guard_shopping_group_payment() FROM PUBLIC;
-CREATE TRIGGER guard_shopping_group_payment BEFORE INSERT ON fulfillment.shopping_group_items
- FOR EACH ROW EXECUTE FUNCTION finance.guard_shopping_group_payment();
-
--- +goose StatementBegin
-CREATE OR REPLACE FUNCTION fulfillment.list_group_ready_requests(subject uuid, before_id bigint DEFAULT NULL::bigint) RETURNS jsonb
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE result jsonb; next_id bigint;
-BEGIN
- PERFORM fulfillment.lock_group_actor(subject,'group_assign');
- IF before_id IS NOT NULL AND before_id<1 THEN RAISE EXCEPTION 'Invalid cursor' USING ERRCODE='22023'; END IF;
- WITH page AS (
-  SELECT r.id,r.revision,r.product_url,r.options_text,r.quantity,d.service_area_name,
-   row_number() OVER (ORDER BY r.id DESC) n
-  FROM shopping.requests r JOIN shopping.delivery_destinations d ON d.request_id=r.id
-  JOIN geography.service_areas a ON a.id=d.service_area_id AND a.city_id=d.city_id AND a.active
-  JOIN geography.cities c ON c.id=d.city_id AND c.active
-  JOIN shopping.hub_receipts h ON h.request_id=r.id
-  JOIN shopping.confirmed_hub_purchases p ON p.id=h.purchase_attempt_id AND p.request_id=r.id
-  WHERE r.state='received_hub' AND (before_id IS NULL OR r.id<before_id)
-   AND EXISTS(SELECT FROM shopping.quotes q JOIN finance.shopping_quote_terms t ON t.quote_id=q.id
-     WHERE q.request_id=r.id AND q.revision=r.accepted_quote_revision
-       AND finance.shopping_paid(r.id,q.revision)=t.total_minor)
-   AND NOT EXISTS (SELECT FROM fulfillment.shopping_group_items i WHERE i.request_id=r.id
-    AND i.state IN ('offered','at_hub','release_pending','in_transit','return_pending'))
-  ORDER BY r.id DESC LIMIT 51
- )
- SELECT coalesce(jsonb_agg(jsonb_build_object('id',id,'revision',revision,'productUrl',product_url,
-  'optionsText',options_text,'quantity',quantity,'serviceArea',service_area_name) ORDER BY id DESC)
-  FILTER (WHERE n<=50),'[]'::jsonb), CASE WHEN count(*)>50 THEN min(id) FILTER (WHERE n<=50) END
- INTO result,next_id FROM page;
- RETURN jsonb_build_object('items',result,'next',next_id);
-END;
-$$;
--- +goose StatementEnd
