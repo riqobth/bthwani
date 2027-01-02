@@ -16,13 +16,13 @@ const { chromium, login } = require("./browser-synthetic-session.cjs");
     assert.ok(store);
     const url = origin + "/merchant/stores/" + store.storeId + "/employees";
     const name = "موظف استعادة " + randomUUID().slice(0, 8);
-    async function openPanel() {
+    const openPanel = async () => {
       await page.goto(origin);
       await page.getByRole("button", { name: "تغيير المتجر" }).click({ timeout: 60000 });
       await page.getByRole("button", { name: store.name, exact: true }).click();
       await page.getByRole("button", { name: "الموظفون", exact: true }).click();
       return page.getByTestId("store-employees-panel");
-    }
+    };
     const ids = [];
     await page.route("**/merchant/stores/" + store.storeId + "/employees", async route => {
       if (route.request().method() !== "POST") return route.continue();
