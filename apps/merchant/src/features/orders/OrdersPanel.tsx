@@ -118,6 +118,7 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
      const report=order.afterDeliveryReview;
      const guidance=merchantOrderGuidance(order);
      const decision=confirmation?.id===order.id&&confirmation.revision===order.revision?confirmation:undefined;
+     const toolsOpen=!!expandedPastTools[order.id]||conversationLookup===order.id;
      return (
      <Card key={order.id} gap="xs" padding="md">
       <Row alignItems="center" justifyContent="space-between" gap="xs" flexWrap="wrap">
@@ -128,15 +129,14 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
        </Row>
        <Body emphasis="strong">{formatMoney(order.totalMinor,order.currency)}</Body>
       </Row>
-      <OrderPreparationEstimate client={client} session={session} orderId={order.id} deferred/>
-      {guidance?<Body size="caption" color="muted">{guidance}</Body>:null}
-      {order.appliedCoupon?<Body color="success">{`كوبون مطبّق (${order.appliedCoupon.code}): خصم \u2066${formatMoney(order.appliedCoupon.discountMinor,order.currency)}\u2069 من \u2066${formatMoney(order.appliedCoupon.subtotalMinor,order.currency)}\u2069`}</Body>:null}
-      {order.handoverMethod||report?<Row gap="xs" flexWrap="wrap">
-       {order.handoverMethod==='delivery'?<Badge tone="neutral">توصيل</Badge>:
-        order.handoverMethod==='pickup'?<Badge tone="neutral">استلام</Badge>:null}
+      <Row gap="xs" flexWrap="wrap" alignItems="center">
+       {order.handoverMethod==='delivery'?<Badge tone="neutral">{`توصيل${order.deliverySource==='bthwani'?' · كابتن بثواني':order.deliverySource?' · كابتن المتجر':''}`}</Badge>:
+        order.handoverMethod==='pickup'?<Badge tone="neutral">استلام من المتجر</Badge>:null}
        {report?<Badge tone="warning">بلاغ ما بعد التسليم</Badge>:null}
-      </Row>:null}
-      {order.totalMinor===0?<Body>لا يتطلب دفعًا · الاستلام من المتجر</Body>:null}
+       {order.appliedCoupon?<Badge tone="success">{`كوبون ${order.appliedCoupon.code}`}</Badge>:null}
+       {order.totalMinor===0?<Badge tone="neutral">لا يتطلب دفعًا</Badge>:null}
+      </Row>
+      {order.deliveryStatus ? <Body size="caption" color="muted">{deliveryLabel[order.deliveryStatus]??order.deliveryStatus}</Body> : null}
       {order.paymentSplit?<Row gap="xs" flexWrap="wrap" alignItems="center" padding="xs" background="tint" radius="control">
        <Body size="caption" emphasis="strong">محفظة {formatMoney(order.paymentSplit.walletMinor,order.currency)}</Body>
        <Body size="caption" color="muted">·</Body>
@@ -145,15 +145,7 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
        <Body size="caption" color="muted">{{unpaid:'بانتظار حجز المحفظة',wallet_held:'المحفظة محجوزة والنقد عند التسليم',
         cash_collected:'تم تسجيل تحصيل النقد',settled:'تمت التسوية',released:'أُعيدت حصة المحفظة'}[order.paymentSplit.state]??order.paymentSplit.state}</Body>
       </Row>:null}
-      {order.handoverMethod==='delivery'&&order.deliveryDestination?<Body>توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
-       order.handoverMethod==='pickup'?<Body>{order.pickupLocation?
-     `الاستلام من: ${order.pickupLocation.name} · ${order.pickupLocation.cityName} — ${order.pickupLocation.serviceAreaName} · ${order.pickupLocation.address}`:
-     'طريقة التسليم: الاستلام من المتجر'}</Body>:null}
       <AssignedVehicleLabel vehicle={order.assignedVehicle}/>
-      {order.deliverySource?<Body>جهة التوصيل: {order.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
-      {order.deliveryStatus ? (
-       <Body>{deliveryLabel[order.deliveryStatus]??order.deliveryStatus}</Body>
-      ) : null}
       {report?<Stack gap="xs" padding="sm" borderWidth={1} borderColor="border" radius="medium">
        <Body>بلاغ ما بعد التسليم: {{missing_item:'صنف ناقص',wrong_item:'صنف مختلف',damaged_item:'صنف تالف'}[report.reason]??report.reason}</Body>
        {report.acknowledgedAt?<Body role="status">تم تأكيد استلام البلاغ.</Body>:<>
@@ -173,29 +165,12 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
         {line.preparationNote?<Body size="caption" color="muted">ملاحظة تحضير الصنف · {line.preparationNote}</Body>:null}</Stack>
        ))}
       </Stack>
-      <OrderConversation key={order.id+':'+String(conversationLookup===order.id)} client={client} session={session} orderId={order.id} storeId={order.storeId}
-       initialOpen={conversationLookup===order.id} canSend={['pending','accepted','ready'].includes(order.status)}/>
       <OrderSafetyGate client={client} session={session} id={order.id} revision={order.revision}
        enabled={['pending','accepted','ready'].includes(order.status)}
        whenHeld={order.status==='pending'?(decision?.action==='reject'?<CancellationReview key={storeId+':'+order.id+':'+order.revision}
         client={client} session={session} storeId={storeId} order={order} busy={busy}
         onBack={()=>setConfirmation(undefined)} onConfirm={()=>{setConfirmation(undefined);onTransition(order.id,{action:'reject',revision:decision.revision})}}/>:
         <Button disabled={busy} onPress={()=>ask(order,'reject')}>مراجعة رفض الطلب</Button>):null}>
-      {['pending','accepted','ready'].includes(order.status)?<>
-       <OrderStockReview client={client} session={session} order={order} busy={busy} snapshot={orders} onTransition={onTransition}/>
-       {order.appliedCoupon?.fundingSource!=='platform'?<StoreOrderItemRemoval key={storeId+':'+order.id+':'+client.context(session)} client={client} session={session} order={order} busy={busy} onChanged={onRefresh}/>:null}
-       <StoreOrderDeliveryReschedule key={'reschedule:'+storeId+':'+order.id+':'+client.context(session)} client={client} session={session} order={order} busy={busy} onChanged={onRefresh}/>
-      </>:<>
-       <Row justifyContent="flex-start">
-        <Button compact variant="ghost" expanded={!!expandedPastTools[order.id]} onPress={()=>setExpandedPastTools(prev=>({...prev,[order.id]:!prev[order.id]}))}>
-         {expandedPastTools[order.id]?'إخفاء أدوات الطلب':'أدوات الطلب'}
-        </Button>
-       </Row>
-       {expandedPastTools[order.id]?<>
-        {order.appliedCoupon?.fundingSource!=='platform'?<StoreOrderItemRemoval key={storeId+':'+order.id+':'+client.context(session)} client={client} session={session} order={order} busy={busy} onChanged={onRefresh}/>:null}
-        <StoreOrderDeliveryReschedule key={'reschedule:'+storeId+':'+order.id+':'+client.context(session)} client={client} session={session} order={order} busy={busy} onChanged={onRefresh}/>
-       </>:null}
-      </>}
       {decision?.action==='reject' ? <CancellationReview key={storeId+':'+order.id+':'+order.revision} client={client} session={session} storeId={storeId} order={order} busy={busy}
        onBack={()=>setConfirmation(undefined)} onConfirm={()=>{setConfirmation(undefined);onTransition(order.id,{action:'reject',revision:decision.revision})}}/> : decision ? (
        <Stack gap="sm">
@@ -212,12 +187,14 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
       ) : (
       <>
       {order.status === 'pending' && order.acceptanceReady !== true ? (
-       <Body color="muted">راجع حالة الدفع ودفعات المخزون قبل القبول. حدّث الطلب أو راجع الدفعات للتحقق.</Body>
+       <Body size="caption" color="warning">راجع الدفع ودفعات المخزون قبل القبول.</Body>
       ) : null}
-      <Stack flexDirection="row" flexWrap="wrap" gap="sm">
+      <Row flexWrap="wrap" gap="xs" alignItems="center">
        {order.status === 'pending' ? (
         <>
          <Button
+          flex={1}
+          compact
           variant="primary"
           disabled={busy || order.acceptanceReady !== true}
           onPress={() => onTransition(order.id, { action: 'accept', revision: order.revision })}
@@ -225,15 +202,18 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
           قبول الطلب
          </Button>
          <Button
+          compact
+          variant="secondary"
           disabled={busy}
           onPress={() => ask(order,'reject')}
          >
-          رفض الطلب
+          رفض
          </Button>
         </>
        ) : null}
        {order.status === 'accepted' ? (
         <Button
+         compact
          variant="primary"
          disabled={busy}
          onPress={() => onTransition(order.id, { action: 'mark_ready', revision: order.revision })}
@@ -243,19 +223,37 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
        ) : null}
        {order.deliveryStatus === 'assigned' ? (
         <>
-         <Button variant="primary" disabled={busy}
+         <Button compact variant="primary" disabled={busy}
           onPress={() => onTransition(order.id, { action: 'authorize', revision: order.revision })}>
           السماح بالاستلام
          </Button>
-         <Button disabled={busy}
+         <Button compact variant="secondary" disabled={busy}
           onPress={() => ask(order,'reoffer')}>
-          إعادة عرض المهمة
+          إعادة عرض
          </Button>
         </>
        ) : null}
        {order.deliveryStatus === 'authorized' ? (
-        <Button disabled={busy} onPress={()=>ask(order,'reoffer')}>إلغاء إذن الاستلام</Button>
+        <Button compact variant="secondary" disabled={busy} onPress={()=>ask(order,'reoffer')}>إلغاء إذن الاستلام</Button>
        ) : null}
+       <Button compact variant="ghost" expanded={toolsOpen} onPress={()=>setExpandedPastTools(prev=>({...prev,[order.id]:!prev[order.id]}))}>
+        {toolsOpen?'إخفاء التفاصيل':'التفاصيل والأدوات'}
+       </Button>
+      </Row>
+      {toolsOpen?<Stack gap="xs" padding="sm" background="canvas" radius="medium" borderWidth={1} borderColor="border">
+       {guidance?<Body size="caption" color="muted">{guidance}</Body>:null}
+       {order.handoverMethod==='delivery'&&order.deliveryDestination?<Body size="caption" color="muted">توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
+        order.handoverMethod==='pickup'&&order.pickupLocation?<Body size="caption" color="muted">الاستلام من: {order.pickupLocation.name} · {order.pickupLocation.cityName} — {order.pickupLocation.serviceAreaName} · {order.pickupLocation.address}</Body>:null}
+       {order.appliedCoupon?<Body size="caption" color="success">{`كوبون مطبّق (${order.appliedCoupon.code}): خصم \u2066${formatMoney(order.appliedCoupon.discountMinor,order.currency)}\u2069 من \u2066${formatMoney(order.appliedCoupon.subtotalMinor,order.currency)}\u2069`}</Body>:null}
+       <OrderPreparationEstimate client={client} session={session} orderId={order.id} deferred/>
+       <OrderConversation key={order.id+':'+String(conversationLookup===order.id)} client={client} session={session} orderId={order.id} storeId={order.storeId}
+        initialOpen={conversationLookup===order.id} canSend={['pending','accepted','ready'].includes(order.status)}/>
+       {['pending','accepted','ready'].includes(order.status)?
+        <OrderStockReview client={client} session={session} order={order} busy={busy} snapshot={orders} onTransition={onTransition}/>:null}
+       {order.appliedCoupon?.fundingSource!=='platform'?<StoreOrderItemRemoval key={storeId+':'+order.id+':'+client.context(session)} client={client} session={session} order={order} busy={busy} onChanged={onRefresh}/>:null}
+       <StoreOrderDeliveryReschedule key={'reschedule:'+storeId+':'+order.id+':'+client.context(session)} client={client} session={session} order={order} busy={busy} onChanged={onRefresh}/>
+      </Stack>:null}
+      <Stack flexDirection="row" flexWrap="wrap" gap="sm">
        {order.status === 'ready' && (order.deliveryStatus === 'offered' || order.deliveryStatus === 'expired' || order.deliveryStatus === 'withdrawn') && order.handoverMethod === 'delivery' && order.deliverySource === 'bthwani' ? (
         <BthwaniCaptainPicker client={client} session={session} order={order} disabled={busy} onDispatch={onDispatchCaptain} />
        ) : null}
