@@ -14972,6 +14972,10 @@ export interface components {
             handoffCode: string;
         };
         CaptainParcelCustody: {
+            /** @enum {string} */
+            paymentStatus?: "unpaid" | "held" | "refunded" | "settled";
+            /** Format: int64 */
+            captainEarningsMinor?: number | null;
             /** Format: int64 */
             id: number;
             /** Format: int64 */
@@ -15032,6 +15036,10 @@ export interface components {
             assignedVehicle?: components["schemas"]["AssignedVehicle"];
         };
         CaptainParcelOffer: {
+            /** @enum {string} */
+            paymentStatus?: "unpaid" | "held" | "refunded" | "settled";
+            /** Format: int64 */
+            captainEarningsMinor?: number | null;
             /** Format: int64 */
             id: number;
             /** @enum {string} */
@@ -15064,6 +15072,8 @@ export interface components {
         CaptainRide: components["schemas"]["CaptainAssignedRide"] | components["schemas"]["CaptainRideOffer"];
         CaptainParcel: components["schemas"]["CaptainAssignedParcel"] | components["schemas"]["CaptainParcelOffer"] | components["schemas"]["CaptainParcelCustody"];
         ParcelRequest: {
+            /** @enum {string} */
+            paymentStatus?: "unpaid" | "held" | "refunded" | "settled";
             /** Format: int64 */
             id: number;
             /** Format: int64 */
@@ -17129,6 +17139,10 @@ export interface components {
             destinationChange?: components["schemas"]["RideDestinationChange"];
         };
         CaptainAssignedParcel: {
+            /** @enum {string} */
+            paymentStatus?: "unpaid" | "held" | "refunded" | "settled";
+            /** Format: int64 */
+            captainEarningsMinor?: number | null;
             /** Format: int64 */
             id: number;
             /** Format: int64 */

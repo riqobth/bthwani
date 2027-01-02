@@ -60,15 +60,22 @@ function parseCaptainParcel(value: unknown): CaptainParcel {
     if (!storeId(r.captainPersonId)) throw new ServiceError(503);
     return parseParcel(value);
   }
-  const keys = new Set(["id","status","revision","pickupAreaId","dropoffAreaId","pickupAreaName","dropoffAreaName","itemType","sizeClass","weightGrams","fragile","quoteMinor","quoteCurrency","quoteExpiresAt","createdAt","updatedAt"]);
+  const keys = new Set(["id","status","revision","pickupAreaId","dropoffAreaId","pickupAreaName","dropoffAreaName","itemType","sizeClass","weightGrams","fragile","quoteMinor","quoteCurrency","quoteExpiresAt","createdAt","updatedAt","paymentStatus","captainEarningsMinor"]);
   if (Object.keys(r).some(key => !keys.has(key)) || !storeId(r.id) || !storeId(r.revision) ||
     !storeId(r.pickupAreaId) || !storeId(r.dropoffAreaId) ||
     !(r.pickupAreaName === null || typeof r.pickupAreaName === "string") ||
     !(r.dropoffAreaName === null || typeof r.dropoffAreaName === "string") ||
-    !validPayloadAttributes(r) ||
+    !validPayloadAttributes(r) || !validParcelPayment(r) ||
     !validOptionalPrice(r.quoteMinor,r.quoteCurrency) || !validQuoteExpiry(r.quoteExpiresAt) || r.quoteMinor === null || r.quoteMinor === undefined ||
     typeof r.createdAt !== "string" || typeof r.updatedAt !== "string") throw new ServiceError(503);
   return value as CaptainParcelOffer;
+}
+
+function validParcelPayment(r: Record<string, unknown>): boolean {
+  return (r.paymentStatus === undefined || (typeof r.paymentStatus === "string" &&
+    ["unpaid", "held", "refunded", "settled"].includes(r.paymentStatus))) &&
+    (r.captainEarningsMinor === undefined || r.captainEarningsMinor === null ||
+      (typeof r.captainEarningsMinor === "number" && Number.isSafeInteger(r.captainEarningsMinor) && r.captainEarningsMinor >= 0));
 }
 
 function parseParcel(value: unknown): ParcelRequest {
@@ -93,7 +100,7 @@ function parseParcel(value: unknown): ParcelRequest {
     typeof r.parcelDescription !== "string" ||
     typeof r.status !== "string" ||
     !statuses.has(r.status) ||
-    !validPayloadAttributes(r) ||
+    !validPayloadAttributes(r) || !validParcelPayment(r) ||
     !validCommittedPolicy(r) ||
     !validAccessAndPins(r) ||
     !validOptionalPrice(r.quoteMinor, r.quoteCurrency) ||

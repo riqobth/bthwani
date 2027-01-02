@@ -29,8 +29,10 @@ func (a Logistics) ApproveCustomerParcelQuote(w http.ResponseWriter, r *http.Req
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetID: id, ExpectedRevision: revision})
 	if err != nil {
 		switch httpapi.PGCode(err) {
-		case "40001":
+		case "40001", "PT409":
 			httpapi.WriteError(w, 409)
+		case "PT402":
+			httpapi.WriteJSON(w, 402, httpapi.Error{Code: httpapi.ErrorCodeInsufficientWalletBalance})
 		case "22023":
 			httpapi.WriteError(w, 400)
 		default:

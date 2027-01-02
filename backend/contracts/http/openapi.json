@@ -110109,6 +110109,22 @@
           "parcelPolicyReturnReasons"
         ],
         "properties": {
+          "paymentStatus": {
+            "type": "string",
+            "enum": [
+              "unpaid",
+              "held",
+              "refunded",
+              "settled"
+            ]
+          },
+          "captainEarningsMinor": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "id": {
             "type": "integer",
             "format": "int64",
@@ -110346,6 +110362,22 @@
           "updatedAt"
         ],
         "properties": {
+          "paymentStatus": {
+            "type": "string",
+            "enum": [
+              "unpaid",
+              "held",
+              "refunded",
+              "settled"
+            ]
+          },
+          "captainEarningsMinor": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "id": {
             "type": "integer",
             "format": "int64",
@@ -110498,6 +110530,15 @@
           "parcelPolicyReturnReasons"
         ],
         "properties": {
+          "paymentStatus": {
+            "type": "string",
+            "enum": [
+              "unpaid",
+              "held",
+              "refunded",
+              "settled"
+            ]
+          },
           "id": {
             "type": "integer",
             "format": "int64",
@@ -118380,6 +118421,22 @@
           "parcelPolicyReturnReasons"
         ],
         "properties": {
+          "paymentStatus": {
+            "type": "string",
+            "enum": [
+              "unpaid",
+              "held",
+              "refunded",
+              "settled"
+            ]
+          },
+          "captainEarningsMinor": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "id": {
             "type": "integer",
             "format": "int64",

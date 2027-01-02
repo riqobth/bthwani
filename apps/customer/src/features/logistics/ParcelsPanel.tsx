@@ -271,9 +271,11 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
       if (updated.quoteMinor !== row.quoteMinor || updated.quoteCurrency !== row.quoteCurrency ||
           (updated.quoteExpiresAt??null)!==(row.quoteExpiresAt??null)) throw new ServiceError(503);
       setRows(prev => (prev ?? []).map(item => item.id === updated.id ? updated : item));
-      setNotice('تمت الموافقة على عرض السعر.');
+      setNotice('تم الدفع من الرصيد. بانتظار الكابتن.');
     } catch (e) {
-      if (e instanceof ServiceError && e.status === 409) {
+      if (e instanceof ServiceError && e.status === 402) {
+        setError('الرصيد غير كافٍ. أضف رصيدًا ثم راجع عرض السعر مجددًا.');
+      } else if (e instanceof ServiceError && e.status === 409) {
         await load('تغيّر العرض أو لم تعد الخدمة متاحة. راجع حالة الطلب قبل الموافقة.');
       } else {
         try {
@@ -283,7 +285,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
           const found = current.find(item => item.id === row.id);
           if (found?.quoteApproved && found.quoteMinor === row.quoteMinor && found.quoteCurrency === row.quoteCurrency &&
               (found.quoteExpiresAt??null)===(row.quoteExpiresAt??null)) {
-            setNotice('تمت الموافقة على عرض السعر.');
+            setNotice('تم الدفع من الرصيد. بانتظار الكابتن.');
           } else setError('لم تتأكد الموافقة. راجع حالة العرض قبل المحاولة.');
         } catch {
           setRows(null);

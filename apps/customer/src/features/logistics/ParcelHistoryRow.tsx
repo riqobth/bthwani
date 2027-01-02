@@ -144,6 +144,8 @@ export function ParcelHistoryRow({
         <Body color="muted">ينتهي العرض {parcelQuoteTimeLabel(row.quoteExpiresAt)}</Body>
       ) : null}
       {row.operatorNote ? <Body size="caption" color="muted">{`ملاحظة: ${row.operatorNote}`}</Body> : null}
+      {row.paymentStatus === 'refunded' ? <Body role="status">أُعيد المبلغ إلى رصيدك.</Body> : null}
+      {row.paymentStatus === 'settled' ? <Body size="caption" color="muted">تم تسوية الدفع بعد التسليم.</Body> : null}
       {row.exceptionReason ? (
         <Body size="caption" color="warning">
           {`تعذّر التسليم (${row.exceptionCount ?? 1}): ${exceptionReasonLabels[row.exceptionReason] ?? row.exceptionReason}${row.exceptionNote ? ` — ${row.exceptionNote}` : ''}`}
@@ -152,7 +154,7 @@ export function ParcelHistoryRow({
       {row.status === 'quoted' && parcelQuoteExpired(row.quoteExpiresAt, quoteNow) ? (
         <Body role="status">انتهى عرض السعر. انتظر تحديثه من المشغل.</Body>
       ) : row.status === 'quoted' && row.quoteApproved ? (
-        <Body role="status">تمت الموافقة على السعر، بانتظار الكابتن.</Body>
+        <Body role="status">تم دفع السعر من الرصيد، بانتظار الكابتن.</Body>
       ) : null}
       {row.status === 'quoted' &&
       !parcelQuoteExpired(row.quoteExpiresAt, quoteNow) &&
@@ -161,8 +163,8 @@ export function ParcelHistoryRow({
       row.quoteCurrency ? (
         quoteReview?.id === row.id && quoteReview.revision === row.revision ? (
           <Stack gap="xs">
-            <Body>{`تأكيد الموافقة على ${formatMoney(row.quoteMinor, row.quoteCurrency)}؟`}</Body>
-            <Button disabled={busy} onPress={() => void onApproveQuote(row)}>تأكيد الموافقة على السعر</Button>
+            <Body>{`سيُخصم ${formatMoney(row.quoteMinor, row.quoteCurrency)} من رصيدك. يُعاد الرصيد عند الإلغاء قبل الاستلام أو إرجاع الغرض.`}</Body>
+            <Button disabled={busy} onPress={() => void onApproveQuote(row)}>تأكيد الدفع من الرصيد</Button>
             <Button variant="ghost" disabled={busy} onPress={() => onReviewQuote(null)}>رجوع</Button>
           </Stack>
         ) : (

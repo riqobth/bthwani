@@ -203,6 +203,11 @@ export function CaptainParcelsPanel({parcels, busy, commit, client, session}: Pr
             <Badge tone={statusMeta[parcel.status].tone}>{statusMeta[parcel.status].label}</Badge>
           </Row>
         </Row>
+        {parcel.captainEarningsMinor != null && parcel.quoteCurrency ? (
+          <Body size="caption" color="muted" role="status">
+            {`${parcel.paymentStatus === 'settled' ? 'مستحقاتك المسوّاة' : parcel.paymentStatus === 'refunded' ? 'مستحقات الطلب الملغى' : 'مستحقاتك بعد التسليم'}: ${formatMoney(parcel.paymentStatus === 'refunded' ? 0 : parcel.captainEarningsMinor, parcel.quoteCurrency)}`}
+          </Body>
+        ) : null}
         <AssignedVehicleLabel vehicle={'assignedVehicle' in parcel?parcel.assignedVehicle:undefined}/>
         {'recipientName' in parcel ? <Body size="caption" color="muted">{`المستلم: ${parcel.recipientName}`}</Body> : null}
         {'parcelDescription' in parcel ? <Body size="caption" color="muted">{`الوصف: ${parcel.parcelDescription}`}</Body> : null}

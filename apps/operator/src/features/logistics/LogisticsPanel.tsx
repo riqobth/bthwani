@@ -137,7 +137,7 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
   function openEdit(row: ParcelRequest) {
     setError(null);
     setEditing(row);
-    setNextStatus("quoted");
+    setNextStatus(row.paymentStatus === "held" ? "cancelled" : "quoted");
     setQuoteInput(row.quoteMinor !== null && row.quoteMinor !== undefined ? String(row.quoteMinor) : "");
     setCurrencyInput(row.quoteCurrency ?? "YER");
     setNoteInput(row.operatorNote ?? "");
@@ -345,6 +345,11 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       render: (_, row) => (
         <Space orientation="vertical" size={2}>
           <Tag color={statusMeta[row.status].color}>{statusMeta[row.status].label}</Tag>
+          {row.paymentStatus && row.paymentStatus !== 'unpaid' ? (
+            <Tag color={row.paymentStatus === 'settled' ? 'success' : 'default'}>
+              {{held:'مدفوع ومحجوز',refunded:'مسترد',settled:'تمت التسوية'}[row.paymentStatus]}
+            </Tag>
+          ) : null}
           {(row.exceptionCount ?? 0) > 0 && row.exceptionReason ? (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               {`${exceptionReasonLabels[row.exceptionReason]} (${row.exceptionCount})`}
@@ -424,7 +429,10 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       >
         <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
           {error?<Alert type="warning" showIcon title={error}/>:null}
-          <Select aria-label="حالة طلب وصل لي" style={{ width: "100%" }} value={nextStatus} onChange={setNextStatus} options={statusOptions} />
+          {editing?.paymentStatus === "held" ? <Alert type="info" showIcon title="العرض مدفوع"
+            description="يمكن إلغاء الطلب قبل الاستلام وإعادة المبلغ إلى رصيد العميل." /> : null}
+          <Select aria-label="حالة طلب وصل لي" style={{ width: "100%" }} value={nextStatus} onChange={setNextStatus}
+            options={editing?.paymentStatus === "held" ? statusOptions.filter(option => option.value === "cancelled") : statusOptions} />
           {nextStatus === "quoted" ? <>
             {editing?.parcelPolicyVersion != null ? <Alert type="info" showIcon
               title={`التصنيف المثبت وفق السياسة رقم ${editing.parcelPolicyVersion}`}

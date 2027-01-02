@@ -393,3 +393,19 @@ BEGIN
  IF state->>'revision' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'Synthetic preparation estimate failed'; END IF;
 END;
 $$;
+
+-- Local synthetic parcel settlement terms. Production activation requires an approved policy.
+INSERT INTO finance.parcel_payment_policies(revision,captain_bps,scope)
+ VALUES(1,8000,'synthetic_preview') ON CONFLICT (revision) DO NOTHING;
+
+DO $$
+DECLARE reviewer uuid;
+BEGIN
+ IF NOT EXISTS(SELECT FROM logistics.parcel_policy_head WHERE version IS NOT NULL) THEN
+  SELECT l.provider_subject INTO STRICT reviewer FROM identity.identity_links l
+   JOIN operators.operators o ON o.person_id=l.person_id AND o.state='active' WHERE l.person_id=5;
+  PERFORM logistics.publish_parcel_policy(reviewer,'00000000-0000-4000-8000-00000000d086',0,
+   ARRAY['documents','food','electronics','clothing','other'],ARRAY['small','medium','large'],
+   50000,true,ARRAY['recipient_unavailable','invalid_address','recipient_refused','damaged','other']);
+ END IF;
+END $$;
