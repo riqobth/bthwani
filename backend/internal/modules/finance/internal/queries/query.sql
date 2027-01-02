@@ -428,6 +428,26 @@ SELECT finance.read_captain_cod_discrepancy(sqlc.arg(subject)::uuid,sqlc.arg(tar
 -- name: ListOperatorCodDiscrepancies :one
 SELECT finance.list_operator_cod_discrepancies(sqlc.arg(subject)::uuid,sqlc.narg(before_order)::bigint)::jsonb AS result;
 
+-- name: ListSubscriptionFeatureEntitlements :one
+SELECT finance.list_subscription_feature_entitlements(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(subscription_id)::bigint
+)::jsonb AS result;
+
+-- name: UpsertSubscriptionFeatureEntitlement :one
+SELECT finance.upsert_subscription_feature_entitlement(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(subscription_id)::bigint,
+    sqlc.arg(feature_code)::text,
+    sqlc.arg(kind)::text,
+    sqlc.arg(available)::boolean,
+    sqlc.narg(free_quota)::bigint,
+    sqlc.arg(used_count)::bigint,
+    sqlc.narg(overage_rate_bps)::integer,
+    sqlc.narg(overage_unit_minor)::bigint,
+    sqlc.narg(overage_currency)::text
+)::jsonb AS result;
+
 -- name: ListCaptainCodDiscrepancies :one
 SELECT finance.list_captain_cod_discrepancies(sqlc.arg(subject)::uuid,sqlc.narg(before_order)::bigint)::jsonb AS result;
 

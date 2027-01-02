@@ -1180,6 +1180,25 @@ func (q *Queries) ListServiceSubscriptions(ctx context.Context, arg ListServiceS
 	return result, err
 }
 
+const listSubscriptionFeatureEntitlements = `-- name: ListSubscriptionFeatureEntitlements :one
+SELECT finance.list_subscription_feature_entitlements(
+    $1::uuid,
+    $2::bigint
+)::jsonb AS result
+`
+
+type ListSubscriptionFeatureEntitlementsParams struct {
+	Subject        pgtype.UUID
+	SubscriptionID int64
+}
+
+func (q *Queries) ListSubscriptionFeatureEntitlements(ctx context.Context, arg ListSubscriptionFeatureEntitlementsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listSubscriptionFeatureEntitlements, arg.Subject, arg.SubscriptionID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const listSyntheticPayouts = `-- name: ListSyntheticPayouts :one
 SELECT finance.list_synthetic_payouts($1::uuid)::jsonb AS receipts
 `
@@ -2675,6 +2694,52 @@ func (q *Queries) SyntheticPayoutDispatch(ctx context.Context, arg SyntheticPayo
 	var dispatch []byte
 	err := row.Scan(&dispatch)
 	return dispatch, err
+}
+
+const upsertSubscriptionFeatureEntitlement = `-- name: UpsertSubscriptionFeatureEntitlement :one
+SELECT finance.upsert_subscription_feature_entitlement(
+    $1::uuid,
+    $2::bigint,
+    $3::text,
+    $4::text,
+    $5::boolean,
+    $6::bigint,
+    $7::bigint,
+    $8::integer,
+    $9::bigint,
+    $10::text
+)::jsonb AS result
+`
+
+type UpsertSubscriptionFeatureEntitlementParams struct {
+	Subject          pgtype.UUID
+	SubscriptionID   int64
+	FeatureCode      string
+	Kind             string
+	Available        bool
+	FreeQuota        pgtype.Int8
+	UsedCount        int64
+	OverageRateBps   pgtype.Int4
+	OverageUnitMinor pgtype.Int8
+	OverageCurrency  pgtype.Text
+}
+
+func (q *Queries) UpsertSubscriptionFeatureEntitlement(ctx context.Context, arg UpsertSubscriptionFeatureEntitlementParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, upsertSubscriptionFeatureEntitlement,
+		arg.Subject,
+		arg.SubscriptionID,
+		arg.FeatureCode,
+		arg.Kind,
+		arg.Available,
+		arg.FreeQuota,
+		arg.UsedCount,
+		arg.OverageRateBps,
+		arg.OverageUnitMinor,
+		arg.OverageCurrency,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const verifyGiftCreditRecipient = `-- name: VerifyGiftCreditRecipient :one

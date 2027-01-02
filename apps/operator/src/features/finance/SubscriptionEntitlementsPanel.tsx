@@ -42,7 +42,7 @@ function readValidSubscription(body: CreateServiceSubscriptionInput): boolean {
       const code = char.charCodeAt(0);
       return code < 32 || code === 127;
     }) ||
-    typeof body.currency !== 'string' || !/^[A-Z]{3}$/.test(body.currency) ||
+    typeof body.currency !== 'string' || !/^(?:[A-Z]{3}|YER-SANAA|YER-ADEN)$/.test(body.currency) ||
     !Number.isSafeInteger(body.priceMinor) || body.priceMinor < 0 ||
     (body.gracePeriodDays !== undefined && (!Number.isInteger(body.gracePeriodDays) || body.gracePeriodDays < 1 || body.gracePeriodDays > 60))) {
     return false;
