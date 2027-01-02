@@ -21,7 +21,7 @@ async function audit(page){
  assert.equal(await page.locator('html').getAttribute('dir'),'rtl');
  await page.addScriptTag({path:axe});
  assert.deepEqual(await page.evaluate(async()=>(await window.axe.run(document,{
-  runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>v.id)),[]);
+  runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))}))),[]);
 }
 (async()=>{
  const browser=await chromium.launch({channel:'chrome',args:['--no-sandbox','--no-proxy-server']});
@@ -53,7 +53,7 @@ async function audit(page){
    await route.fulfill({response,json:quote});
   });
   await page.goto(owner.origin+'/store/'+bakery.id);
-  await page.getByRole('button',{name:/^إضافة (خبز بر · رغيف|عسل تجريبي · عبوة)$/}).click({timeout:60000});
+  await page.getByRole('button',{name:/^إضافة (خبز بر · رغيف|عسل تجريبي · عبوة)$/}).first().click({timeout:60000});
   await page.getByRole('button',{name:/عرض الفاتورة/}).click({timeout:15000});
   await page.getByTestId('checkout-price-summary').waitFor({timeout:15000});
   await page.getByTestId('checkout-handover-choice').getByRole('button',{name:'كابتن بثواني',exact:true}).click();
@@ -72,7 +72,7 @@ async function audit(page){
   feeMode='normal';
   const storeCaptain=page.getByTestId('checkout-handover-choice').getByRole('button',{name:'كابتن المتجر',exact:true});
   await storeCaptain.click();
-  await page.getByText('يتولى المتجر التوصيل بكابتنه. يمكنك رفع شكوى من دعم الطلب بعد التأكيد.').waitFor();
+  assert.equal(await storeCaptain.getAttribute('aria-pressed'),'true');
   await page.getByText('رسوم التوصيل',{exact:true}).first().waitFor();
   await page.getByRole('button',{name:'لديك رمز كوبون؟',exact:true}).click();
   await page.getByLabel('رمز الكوبون').waitFor();
@@ -97,7 +97,7 @@ async function audit(page){
     await route.fulfill({response,json:{...body,state:mode}});
    });
    await p.goto(actor.origin+'/store/'+bakery.id);
-   await p.getByRole('button',{name:/^إضافة (خبز بر · رغيف|عسل تجريبي · عبوة)$/}).click({timeout:60000});
+   await p.getByRole('button',{name:/^إضافة (خبز بر · رغيف|عسل تجريبي · عبوة)$/}).first().click({timeout:60000});
    await p.getByRole('button',{name:/عرض الفاتورة/}).click();
    const choice=p.getByTestId('checkout-handover-choice');
    const storeChoice=choice.getByRole('button',{name:'كابتن المتجر',exact:true});

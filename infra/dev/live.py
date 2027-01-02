@@ -699,6 +699,8 @@ def ensure_shared(selected_roles):
         execute_seed_sql(Path("infra/dev/demo/cod-discrepancy.sql").read_text())
     if args.merchant_agreement_demo:
         execute_seed_sql(Path("infra/dev/demo/merchant-agreement.sql").read_text())
+    if initialize_market or args.checkout_choice_demo:
+        execute_seed_sql(Path("infra/dev/demo/checkout-payment-choice.sql").read_text())
     if args.delivery_tracking_demo:
         execute_seed_sql(Path("infra/dev/demo/delivery-tracking.sql").read_text())
     payment_tokens = json.loads((state / "synthetic-payment-tokens.json").read_text())
@@ -878,6 +880,7 @@ parser.add_argument("--delivery-tracking-demo", action="store_true", help="Prepa
 parser.add_argument("--store-ownership-demo", action="store_true", help="Prepare a second synthetic Merchant for Store ownership transfer")
 parser.add_argument("--cod-discrepancy-demo", action="store_true", help="Prepare two delivered synthetic cash orders for Captain collection")
 parser.add_argument("--merchant-agreement-demo", action="store_true", help="Prepare a synthetic Store agreement awaiting owner consent")
+parser.add_argument("--checkout-choice-demo", action="store_true", help="Prepare the synthetic market payment-choice agreement")
 parser.add_argument("--reschedule-demo", action="store_true", help="Prepare an assigned synthetic delivery for rescheduling")
 parser.add_argument("--gift-credits-demo", action="store_true", help="Prepare a synthetic gift credit scenario")
 parser.add_argument("--loyalty-earning-demo", action="store_true", help="Complete and settle a synthetic loyalty-earning Store Order")
@@ -944,6 +947,8 @@ if args.cod_discrepancy_demo and (args.action != "up" or args.no_market):
     parser.error("--cod-discrepancy-demo requires up with the synthetic market")
 if args.merchant_agreement_demo and (args.action != "up" or args.no_market):
     parser.error("--merchant-agreement-demo requires up with the synthetic market")
+if args.checkout_choice_demo and (args.action != "up" or args.no_market):
+    parser.error("--checkout-choice-demo requires up with the synthetic market")
 if args.developer_demo and (args.action != "up" or args.no_market):
     parser.error("--developer-demo requires up with the synthetic market")
 if args.reschedule_demo and (args.action != "up" or args.no_market):
@@ -981,7 +986,7 @@ if args.action == "up":
                 parser.error("select merchant, customer, captain, operator or all")
 os.umask(0o077)
 profile = args.profile if args.profile is not None else "development"
-market_enabled = args.loyalty_earning_demo or args.market or args.developer_demo or args.store_ownership_demo or args.merchant_agreement_demo or args.custody_return_demo or args.reschedule_demo or args.gift_credits_demo or args.loyalty_budget_demo or args.external_delivery_demo or args.support_temp_access_demo or args.store_support_access_demo or args.support_conversations_demo or args.reservations_demo or args.cod_discrepancy_demo or args.delivery_tracking_demo or args.ride_tracking_demo or args.lot_expiry_demo or args.unsafe_lot_demo or args.stock_advice_demo or args.private_image_demo or args.offer_alert_demo or args.comparison_demo or args.bilingual_demo or args.import_demo or args.readiness_demo or args.location_review_demo or args.store_search_demo or args.staff_policy_demo or (profile == "development" and not args.no_market)
+market_enabled = args.checkout_choice_demo or args.loyalty_earning_demo or args.market or args.developer_demo or args.store_ownership_demo or args.merchant_agreement_demo or args.custody_return_demo or args.reschedule_demo or args.gift_credits_demo or args.loyalty_budget_demo or args.external_delivery_demo or args.support_temp_access_demo or args.store_support_access_demo or args.support_conversations_demo or args.reservations_demo or args.cod_discrepancy_demo or args.delivery_tracking_demo or args.ride_tracking_demo or args.lot_expiry_demo or args.unsafe_lot_demo or args.stock_advice_demo or args.private_image_demo or args.offer_alert_demo or args.comparison_demo or args.bilingual_demo or args.import_demo or args.readiness_demo or args.location_review_demo or args.store_search_demo or args.staff_policy_demo or (profile == "development" and not args.no_market)
 if not re.fullmatch(r"[a-z][a-z0-9-]{0,23}", profile):
     parser.error("invalid local profile name")
 state = base_state if profile == "default" else base_state.with_name(base_state.name + "-" + profile)

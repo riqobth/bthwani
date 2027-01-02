@@ -1608,7 +1608,7 @@ function StoreExperienceContent({
                   }}
                   contentContainerStyle={{ paddingVertical: 8 }}
                 >
-                  <Stack padding="md" gap="lg">
+                  <Stack padding="sm" gap="sm">
                     <Row
                       alignItems="center"
                       justifyContent="space-between"
@@ -1633,7 +1633,7 @@ function StoreExperienceContent({
                         </Body>
                       </>
                     )}
-                    {session ? (
+                    {!cartPanel&&session ? (
                       <StoreCouponRecipient
                         key={`coupon-recipient:${String(scope)}:${store.id}`}
                         api={api}
@@ -1642,7 +1642,7 @@ function StoreExperienceContent({
                       />
                     ) : null}
                     <Button
-                      variant="ghost"
+                      variant="ghost" compact
                       onPress={() => {
                         setInvoiceOpen(false);
                         router.push({ pathname: "/", params: { cart: "1" } });

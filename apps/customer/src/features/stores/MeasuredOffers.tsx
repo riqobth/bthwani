@@ -40,7 +40,7 @@ export function MeasuredOffers({session,discountRevision=0,policies,api,store,sc
  const [noteDraft,setNoteDraft]=useState<{owner:string;values:Record<number,{text:string;identityVersion:string}>}>();
  const noteOwner=scope?`${scope}:${store.id}`:undefined;
  useEffect(()=>{setNoteDraft(current=>current?.owner===noteOwner?current:undefined);setSubmitted(undefined)},[noteOwner]);
- const [payment,setPayment]=useState<{key:string;state:'wallet'|'cash'|'mixed'|'agreement_gap'|'failed'}>();
+ const [payment,setPayment]=useState<{key:string;state:'wallet'|'cash'|'mixed'|'choice'|'agreement_gap'|'failed'}>();
  const [paymentRetry,setPaymentRetry]=useState(0);
  const reading=useRef(false);
  const generation=useRef(0);
@@ -99,7 +99,7 @@ export function MeasuredOffers({session,discountRevision=0,policies,api,store,sc
  const autoDiscount=usePublicDiscount(api,store.id,measurement?.amountMinor??null,measurement?.currency,!!measurement,scope,discountRevision,session);
  const base=offer?measurementUnit(offer.kind):'';
  const standard=offer?.kind==='mass'?'كغ':offer?.kind==='volume'?'لتر':'متر';
- const canSubmit=!!measurement&&!!offer&&offer.orderingHoursOpen!==false&&store.pickupEnabled&&acceptsOrders(store)&&signedIn&&!!scope&&canCheckout&&!busy&&paymentState==='wallet'&&policies.ready&&!noteBlocked&&autoDiscount.ready;
+ const canSubmit=!!measurement&&!!offer&&offer.orderingHoursOpen!==false&&store.pickupEnabled&&acceptsOrders(store)&&signedIn&&!!scope&&canCheckout&&!busy&&(paymentState==='wallet'||paymentState==='choice')&&policies.ready&&!noteBlocked&&autoDiscount.ready;
  async function more(){
   const last=rows?.at(-1);
   if(reading.current||!last)return;
@@ -191,7 +191,7 @@ export function MeasuredOffers({session,discountRevision=0,policies,api,store,sc
      !pickup?<Body role="status" color="warning">اختر موقع استلام متاحًا.</Body>:null}
     {!signedIn?<Body color="muted">سجّل الدخول لتأكيد طلب القياس.</Body>:null}
     {!paymentState?<Body role="status" color="muted">جارٍ التحقق من أهلية الدفع.</Body>:
-     paymentState!=='wallet'?<Stack gap="xs">
+     paymentState!=='wallet'&&paymentState!=='choice'?<Stack gap="xs">
       <Body role="alert" color="warning">{paymentState==='failed'?'تعذر التحقق من أهلية الدفع.':'الدفع بالمحفظة غير متاح لهذا العرض حاليًا.'}</Body>
       <Button variant="secondary" disabled={busy} onPress={()=>{setPayment(undefined);setPaymentRetry(n=>n+1)}}>إعادة التحقق من الدفع</Button>
      </Stack>:<Body color="muted">طريقة الدفع المتاحة لهذا الطلب هي المحفظة.</Body>}

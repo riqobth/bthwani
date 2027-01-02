@@ -12800,7 +12800,7 @@ export interface components {
             storeId: number;
             currency: string;
             /** @enum {string} */
-            state: "wallet" | "cash" | "mixed" | "agreement_gap";
+            state: "wallet" | "cash" | "mixed" | "choice" | "agreement_gap";
         };
         BudgetPreviewLine: {
             /** Format: int64 */
@@ -13557,7 +13557,7 @@ export interface components {
             /** @enum {string} */
             collector: "platform";
             /** @enum {string} */
-            paymentMode: "wallet" | "cash" | "mixed";
+            paymentMode: "wallet" | "cash" | "mixed" | "choice";
             /** @enum {string} */
             rounding: "truncate_minor";
             /** Format: date-time */

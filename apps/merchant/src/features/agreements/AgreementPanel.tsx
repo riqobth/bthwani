@@ -32,7 +32,7 @@ export function AgreementPanel({versions,failure,busy,onLoad,onConsent}:{
    </Stack>
    <Stack flexDirection="row" flexWrap="wrap" gap="lg">
     <Stack gap="xs"><Body color="muted">العملة</Body><Body emphasis="strong">{v.currency}</Body></Stack>
-    <Stack gap="xs"><Body color="muted">التحصيل والدفع</Body><Body>المنصة · {v.paymentMode==='cash'?'النقد عند الاستلام':v.paymentMode==='mixed'?'المحفظة والنقد عند الاستلام':'المحفظة'}</Body></Stack>
+    <Stack gap="xs"><Body color="muted">التحصيل والدفع</Body><Body>المنصة · {v.paymentMode==='choice'?'اختيار العميل بين المحفظة والنقد والدفع المختلط':v.paymentMode==='cash'?'النقد عند الاستلام':v.paymentMode==='mixed'?'المحفظة والنقد عند الاستلام':'المحفظة'}</Body></Stack>
     <Stack gap="xs"><Body color="muted">التقريب</Body><Body>حذف كسور الوحدة الصغرى</Body></Stack>
    </Stack>
    <Stack gap="xs">

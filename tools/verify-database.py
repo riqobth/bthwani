@@ -1011,6 +1011,7 @@ def main():
             sql((ROOT / "backend/internal/modules/commerce/testdata/demand_heatmap_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/peak_multi_assignment_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/geography/testdata/service_area_geofences_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/finance/testdata/customer_tender_choice_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/provider_reconciliation_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/cod_discrepancy_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/discovery/testdata/store_review_revisions_verify.sql").read_text(), "refund_check")

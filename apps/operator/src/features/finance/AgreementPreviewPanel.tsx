@@ -81,6 +81,8 @@ export function AgreementPreviewPanel({ client, session, stores, onUnauthorized,
     <dl className="operator-form-grid" style={{ margin: 0, alignItems: 'start', overflowWrap: 'anywhere' }}>{[
      {key:'period',label:'فترة السريان بتوقيت عدن',children:`${dateLabel(v.effectiveFrom)} – ${dateLabel(v.effectiveUntil)}`},
      {key:'state',label:'الأدلة',children:`${v.consented ? 'موافقة مسجلة' : 'بانتظار الموافقة'} · ${v.reviewed ? 'مراجعة مسجلة' : 'لم تراجع'} · ${v.scheduled ? 'مجدولة' : 'غير مجدولة'}`},
+     {key:'payment',label:'طرق الدفع',children:v.paymentMode==='choice'?'اختيار العميل بين المحفظة والنقد والدفع المختلط':
+      v.paymentMode==='mixed'?'المحفظة والنقد':v.paymentMode==='cash'?'النقد عند الاستلام':'المحفظة'},
      {key:'total',label:'الإجمالي بالوحدات الصغرى',children:totalMinor.toLocaleString('ar')},
      {key:'fee',label:'العمولة بالوحدات الصغرى',children:commissionMinor.toLocaleString('ar')},
      {key:'net',label:'صافي التاجر بالوحدات الصغرى',children:merchantMinor.toLocaleString('ar')},

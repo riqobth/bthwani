@@ -101618,6 +101618,7 @@
               "wallet",
               "cash",
               "mixed",
+              "choice",
               "agreement_gap"
             ]
           }
@@ -104397,7 +104398,8 @@
             "enum": [
               "wallet",
               "cash",
-              "mixed"
+              "mixed",
+              "choice"
             ]
           },
           "rounding": {

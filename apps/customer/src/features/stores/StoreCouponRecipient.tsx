@@ -56,7 +56,7 @@ export function StoreCouponRecipient({api,session,storeId}:{
   }catch{setMessage('يمكنك تحديد الرمز ونسخه يدويًا.');}
  }
  return <Stack gap="sm">
-  <Button variant="secondary" onPress={()=>setOpen(v=>!v)}>{open?'إغلاق رمز القسيمة':'رمز قسيمة مخصصة'}</Button>
+  <Stack alignItems="flex-start"><Button compact variant="ghost" expanded={open} onPress={()=>setOpen(v=>!v)}>{open?'إغلاق رمز القسيمة':'رمز قسيمة مخصصة'}</Button></Stack>
   {open?<Stack gap="sm">
    <Body color="muted">إذا عرض المتجر قسيمة لك، اطلب رمزًا مؤقتًا وشاركه معه لربط القسيمة بحسابك. لا يمنح الرمز خصمًا بمفرده.</Body>
    {current?<>
