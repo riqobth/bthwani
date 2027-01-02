@@ -702,6 +702,40 @@ export function CustomerReservationsContent({
           </Row>
           {detailTab === "details" ? (
             <Stack gap="sm">
+              {selected.amenities && selected.amenities.length > 0 ? (
+                <Stack background="surface" radius="card" padding="md" gap="xs" borderWidth={1} borderColor="border">
+                  <Body emphasis="strong">وسائل الراحة والمرافق</Body>
+                  <Row gap="xs" flexWrap="wrap">
+                    {selected.amenities.map((amenity) => (
+                      <Badge key={amenity} tone="neutral">{amenity}</Badge>
+                    ))}
+                  </Row>
+                </Stack>
+              ) : null}
+              {selected.bookingDepositMinor != null && selected.bookingDepositMinor > 0 ? (
+                <Stack background="tint" radius="card" padding="md" gap="xxs">
+                  <Body emphasis="strong">العربون</Body>
+                  <Body emphasis="strong" color="accent">{formatMoney(selected.bookingDepositMinor, selected.currency)}</Body>
+                  <Body size="caption" color="muted">لتثبيت الحجز وفق سياسة الإلغاء الموضّحة أدناه.</Body>
+                </Stack>
+              ) : null}
+              {(selected.securityDepositMinor != null && selected.securityDepositMinor > 0) || selected.securityDepositNote ? (
+                <Stack background="surface" radius="card" padding="md" gap="xxs" borderWidth={1} borderColor="border">
+                  <Body emphasis="strong">التأمين على الممتلكات</Body>
+                  {selected.securityDepositMinor != null && selected.securityDepositMinor > 0 ? (
+                    <Body emphasis="strong">{formatMoney(selected.securityDepositMinor, selected.currency)}</Body>
+                  ) : null}
+                  {selected.securityDepositNote ? (
+                    <Body size="caption" color="muted">{selected.securityDepositNote}</Body>
+                  ) : null}
+                </Stack>
+              ) : null}
+              {selected.weekendSurchargeMinor != null && selected.weekendSurchargeMinor > 0 ? (
+                <Row alignItems="center" justifyContent="space-between" gap="sm" padding="md" background="surface" radius="card" borderWidth={1} borderColor="border">
+                  <Body emphasis="strong">زيادة نهاية الأسبوع (الخميس والجمعة)</Body>
+                  <Body emphasis="strong" color="warning">+{formatMoney(selected.weekendSurchargeMinor, selected.currency)}</Body>
+                </Row>
+              ) : null}
               {selected.description ? (
                 <Stack background="tint" radius="card" padding="md" gap="xs">
                   <Body emphasis="strong">وصف العرض</Body>

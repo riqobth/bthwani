@@ -1,7 +1,13 @@
 import type { components } from '../../generated/api.generated';
 
 export type ReservationOffer = components['schemas']['ReservationOfferCard'];
-export type ReservationOfferDetail = components['schemas']['ReservationOfferDetail'];
+export type ReservationOfferDetail = components['schemas']['ReservationOfferDetail'] & {
+  amenities?: string[];
+  bookingDepositMinor?: number | null;
+  securityDepositMinor?: number | null;
+  securityDepositNote?: string;
+  weekendSurchargeMinor?: number | null;
+};
 export type ReservationAvailability = components['schemas']['ReservationAvailability'];
 export type CustomerReservation = components['schemas']['CustomerReservation'];
 export type CustomerReservationPage = components['schemas']['CustomerReservationPage'];

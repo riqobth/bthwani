@@ -34,7 +34,26 @@ export function parseReservationOffer(value: unknown): ReservationOffer {
 export function parseReservationOfferDetail(value: unknown): ReservationOfferDetail {
   const card = parseReservationOffer(value);
   if (!record(value) || !text(value.description, 5000, false) || !text(value.terms, 5000)) return fail();
-  return { ...card, description: value.description, terms: value.terms } as ReservationOfferDetail;
+  const amenities = Array.isArray(value.amenities)
+    ? value.amenities.filter((item): item is string => typeof item === 'string' && item.trim().length > 0 && item.length <= 80)
+    : undefined;
+  const bookingDepositMinor = typeof value.bookingDepositMinor === 'number' && Number.isSafeInteger(value.bookingDepositMinor) && value.bookingDepositMinor >= 0
+    ? value.bookingDepositMinor : null;
+  const securityDepositMinor = typeof value.securityDepositMinor === 'number' && Number.isSafeInteger(value.securityDepositMinor) && value.securityDepositMinor >= 0
+    ? value.securityDepositMinor : null;
+  const securityDepositNote = typeof value.securityDepositNote === 'string' ? value.securityDepositNote.trim() : '';
+  const weekendSurchargeMinor = typeof value.weekendSurchargeMinor === 'number' && Number.isSafeInteger(value.weekendSurchargeMinor) && value.weekendSurchargeMinor >= 0
+    ? value.weekendSurchargeMinor : null;
+  return {
+    ...card,
+    description: value.description,
+    terms: value.terms,
+    ...(amenities ? { amenities } : {}),
+    bookingDepositMinor,
+    securityDepositMinor,
+    securityDepositNote,
+    weekendSurchargeMinor,
+  } as ReservationOfferDetail;
 }
 
 export function parseReservationAvailability(value: unknown): ReservationAvailability {
