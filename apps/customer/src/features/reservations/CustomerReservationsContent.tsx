@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable } from "react-native";
+import { Pressable, ScrollView, useWindowDimensions } from "react-native";
+import Feather from "@expo/vector-icons/Feather";
+import { useDesignTheme } from "@bthwani/ui/theme";
 import { uuid } from "expo";
 import { router } from "expo-router";
 import {
@@ -141,6 +143,32 @@ function requestError(error: unknown) {
   return "تعذر إكمال الطلب. تحقّق من الاتصال ثم أعد المحاولة.";
 }
 
+function reservationCategoryIcon(name: string): keyof typeof Feather.glyphMap {
+  if (name.includes("فندق") || name.includes("شقق")) return "home";
+  if (name.includes("شالي") || name.includes("مسبح")) return "sun";
+  if (name.includes("مزرع") || name.includes("منتزه") || name.includes("حديق")) return "compass";
+  if (name.includes("قاع") || name.includes("صالة") || name.includes("مناسب")) return "calendar";
+  if (name.includes("فرق") || name.includes("موسيق")) return "music";
+  return "grid";
+}
+
+function estimateReservationTotal(
+  offer: ReservationOfferDetail,
+  form: Form,
+): number | null {
+  const qty = Number(form.quantity);
+  if (!Number.isInteger(qty) || qty < 1) return null;
+  if (offer.mode === "date_range") {
+    if (!validCalendarDate(form.startDate) || !validCalendarDate(form.endDate)) return null;
+    const days = Math.round(
+      (Date.parse(`${form.endDate}T00:00:00Z`) - Date.parse(`${form.startDate}T00:00:00Z`)) / 86_400_000,
+    );
+    if (days < 1) return null;
+    return days * offer.unitPriceMinor * qty;
+  }
+  return offer.unitPriceMinor * qty;
+}
+
 export function CustomerReservationsContent({
   client,
   session,
@@ -184,6 +212,10 @@ export function CustomerReservationsContent({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [cancelId, setCancelId] = useState<number | null>(null);
+  const [activeTab, setActiveTab] = useState<"offers" | "bookings">("offers");
+  const { width } = useWindowDimensions();
+  const theme = useDesignTheme();
+  const offerColumns = width >= 900 ? 3 : width >= 340 ? 2 : 1;
   const pendingCommand = useRef<CreateReservationInput | null>(null);
   const [hasPendingRetry, setHasPendingRetry] = useState(false);
   useEffect(() => {
@@ -695,6 +727,23 @@ export function CustomerReservationsContent({
               }
             />
           </Card>
+          {(() => {
+            const estimate = estimateReservationTotal(selected, form);
+            if (estimate === null) return null;
+            return (
+              <Row
+                alignItems="center"
+                justifyContent="space-between"
+                gap="sm"
+                padding="md"
+                background="tint"
+                radius="control"
+              >
+                <Body emphasis="strong">الإجمالي التقديري</Body>
+                <ItemTitle>{formatMoney(estimate, selected.currency)}</ItemTitle>
+              </Row>
+            );
+          })()}
           <Button
             variant="primary"
             disabled={busy}
@@ -721,6 +770,27 @@ export function CustomerReservationsContent({
         </Card>
       ) : (
         <Stack gap="md">
+          <Row gap="xs">
+            <Button
+              flex={1}
+              compact
+              selected={activeTab === "offers"}
+              variant={activeTab === "offers" ? "tonal" : "secondary"}
+              onPress={() => setActiveTab("offers")}
+            >
+              العروض المتاحة
+            </Button>
+            <Button
+              flex={1}
+              compact
+              selected={activeTab === "bookings"}
+              variant={activeTab === "bookings" ? "tonal" : "secondary"}
+              onPress={() => setActiveTab("bookings")}
+            >
+              {`حجوزاتي${reservations && reservations.length > 0 ? ` (${reservations.length})` : ""}`}
+            </Button>
+          </Row>
+          {activeTab === "offers" ? <>
           <SectionTitle>العروض المتاحة</SectionTitle>
           <Stack gap="sm">
             <Field label="ابحث داخل عروض الحجوزات" value={offerSearch} onChangeText={setOfferSearch} autoCapitalize="none" returnKeyType="search" onSubmitEditing={() => void applyOfferFilter(categoryId, offerSearch)} />
@@ -730,15 +800,41 @@ export function CustomerReservationsContent({
             </Row>
             <Body color="muted" role="status">{categoryId === null ? "كل العروض" : `التصنيف المختار: ${categories?.find((row) => row.id === categoryId)?.nameAr ?? "تصنيف"}`}{appliedSearch ? ` · البحث: ${appliedSearch}` : ""}</Body>
             {categories && !categoryError ? <>
-              <Row gap="xs" flexWrap="wrap">
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>
+                <Button
+                  compact
+                  selected={categoryId === null}
+                  variant={categoryId === null ? "primary" : "secondary"}
+                  onPress={() => void applyOfferFilter(null, appliedSearch)}
+                >
+                  الكل
+                </Button>
                 {categories.filter((row) => row.destination === "reservations" && row.parentId === null && row.active).map((row) => (
-                  <Button key={row.id} variant={activeParentId === row.id ? "primary" : "secondary"} selected={activeParentId === row.id} onPress={() => void applyOfferFilter(categoryId === row.id ? null : row.id, appliedSearch)}>{row.nameAr}</Button>
+                  <Button
+                    key={row.id}
+                    compact
+                    selected={activeParentId === row.id}
+                    variant={activeParentId === row.id ? "tonal" : "secondary"}
+                    onPress={() => void applyOfferFilter(categoryId === row.id ? null : row.id, appliedSearch)}
+                  >
+                    <Row alignItems="center" gap="xs">
+                      <Feather
+                        name={reservationCategoryIcon(row.nameAr)}
+                        size={14}
+                        color={activeParentId === row.id ? theme.accent : theme.text}
+                        accessible={false}
+                      />
+                      <Body color={activeParentId === row.id ? "accent" : "text"} size="caption" emphasis="strong">
+                        {row.nameAr}
+                      </Body>
+                    </Row>
+                  </Button>
                 ))}
-              </Row>
+              </ScrollView>
               {activeParentId !== null && categories.some((row) => row.parentId === activeParentId && row.active) ? (
                 <Row gap="xs" flexWrap="wrap">
                   {categories.filter((row) => row.parentId === activeParentId && row.active).map((row) => (
-                    <Button key={row.id} variant={categoryId === row.id ? "primary" : "secondary"} selected={categoryId === row.id} onPress={() => void applyOfferFilter(categoryId === row.id ? activeParentId : row.id, appliedSearch)}>{row.nameAr}</Button>
+                    <Button key={row.id} compact variant={categoryId === row.id ? "primary" : "secondary"} selected={categoryId === row.id} onPress={() => void applyOfferFilter(categoryId === row.id ? activeParentId : row.id, appliedSearch)}>{row.nameAr}</Button>
                   ))}
                 </Row>
               ) : null}
@@ -752,50 +848,69 @@ export function CustomerReservationsContent({
               description={categoryId !== null || appliedSearch ? "جرّب فئة أخرى أو امسح البحث لعرض جميع العروض." : "تحقق لاحقًا من العروض المتاحة في مدينتك."}
             />
           ) : (
-            offers.map((offer) => (
-              <Card
-                key={offer.id}
-                testID={`customer-reservation-offer-${offer.id}`}
-                padding="md"
-                gap="sm"
-              >
-                <Row
-                  alignItems="center"
-                  justifyContent="space-between"
-                  gap="sm"
-                >
-                  <Stack gap="xxs" flex={1}>
-                    <ItemTitle>{offer.title}</ItemTitle>
-                    <Body color="muted">
-                      {offer.storeName} · {offer.categoryName} · {offer.city}
-                    </Body>
-                  </Stack>
-                  <Badge tone="accent">
-                    {offer.mode === "date_range" ? "إقامة" : "موعد"}
-                  </Badge>
+            <Stack gap="sm">
+              {Array.from({ length: Math.ceil(offers.length / offerColumns) }, (_, rowIndex) => (
+                <Row key={`offer-row-${rowIndex}`} gap="sm" alignItems="stretch">
+                  {offers.slice(rowIndex * offerColumns, rowIndex * offerColumns + offerColumns).map((offer) => (
+                    <Stack key={offer.id} flex={1}>
+                      <Card
+                        testID={`customer-reservation-offer-${offer.id}`}
+                        padding="sm"
+                        gap="xs"
+                        flex={1}
+                      >
+                        <Stack
+                          background="tint"
+                          radius="control"
+                          padding="sm"
+                          gap="xxs"
+                        >
+                          <Row alignItems="center" justifyContent="space-between" gap="xs">
+                            <Feather name={reservationCategoryIcon(offer.categoryName)} size={18} color={theme.accent} accessible={false} />
+                            <Badge tone="accent">
+                              {offer.mode === "date_range" ? "إقامة" : "موعد"}
+                            </Badge>
+                          </Row>
+                          <Body size="caption" color="muted">{offer.categoryName}</Body>
+                        </Stack>
+                        <ItemTitle>{offer.title}</ItemTitle>
+                        <Body size="caption" color="muted">
+                          {offer.storeName} · {offer.city}
+                        </Body>
+                        {offer.summary && offerColumns === 1 ? <Body size="caption">{offer.summary}</Body> : null}
+                        <Body emphasis="strong" color="accent">{offerPrice(offer)}</Body>
+                        <Stack flex={1} />
+                        <Button
+                          compact
+                          variant="secondary"
+                          disabled={loadingOffer !== null}
+                          onPress={() => void openOffer(offer)}
+                        >
+                          {loadingOffer === offer.id
+                            ? "جارٍ الفتح…"
+                            : "التفاصيل والحجز"}
+                        </Button>
+                      </Card>
+                    </Stack>
+                  ))}
+                  {offers.slice(rowIndex * offerColumns, rowIndex * offerColumns + offerColumns).length < offerColumns
+                    ? Array.from({ length: offerColumns - offers.slice(rowIndex * offerColumns, rowIndex * offerColumns + offerColumns).length }, (_, pad) => (
+                        <Stack key={`pad-${rowIndex}-${pad}`} flex={1} />
+                      ))
+                    : null}
                 </Row>
-                {offer.summary ? <Body>{offer.summary}</Body> : null}
-                <Body emphasis="strong">{offerPrice(offer)}</Body>
-                <Button
-                  variant="secondary"
-                  disabled={loadingOffer !== null}
-                  onPress={() => void openOffer(offer)}
-                >
-                  {loadingOffer === offer.id
-                    ? "جارٍ فتح العرض…"
-                    : "عرض التفاصيل والحجز"}
-                </Button>
-              </Card>
-            ))
+              ))}
+            </Stack>
           )}
           {!selected&&!openingBannerOffer?<DiscoveryReelsRail api={client} targetTypes={reservationReelTargets}
             onOpenStore={(storeId,offerId)=>offerId?void openReservationBannerOffer(storeId,offerId):router.replace({pathname:'/',params:{reservations:'1'}})}
             onOpenReservationOffer={(storeId,offerId)=>void openReservationBannerOffer(storeId,offerId)}/>:null}
           {offerNextAfter > 0 ? <Button variant="secondary" disabled={offerLoadingMore || offers === null} onPress={() => void loadMoreOffers()}>{offerLoadingMore ? "جارٍ تحميل المزيد…" : "عرض مزيد من العروض"}</Button> : null}
           <Button compact variant="secondary" disabled={busy || offers === null} onPress={() => void refresh()}>تحديث العروض والحجوزات</Button>
+          </> : null}
         </Stack>
       )}
-      {session ? (
+      {!selected && activeTab === "bookings" ? (session ? (
         <Stack gap="md">
           <SectionTitle>حجوزاتي</SectionTitle>
           {orderedReservations === null ? (
@@ -911,7 +1026,7 @@ export function CustomerReservationsContent({
             فتح الحساب
           </Button>
         </Banner>
-      )}
+      )) : null}
 
     </Stack>
   );

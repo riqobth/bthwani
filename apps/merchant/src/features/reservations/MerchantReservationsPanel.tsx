@@ -25,6 +25,7 @@ import {
   EmptyState,
   Field,
   ItemTitle,
+  MetricTile,
   Row,
   SectionTitle,
   Stack,
@@ -172,6 +173,8 @@ export function MerchantReservationsPanel({
   const [blockEnd, setBlockEnd] = useState("");
   const [blockQuantity, setBlockQuantity] = useState("1");
   const [declineReason, setDeclineReason] = useState("");
+  const [decliningId, setDecliningId] = useState<number | null>(null);
+  const [tab, setTab] = useState<"requests" | "offers" | "new">("requests");
   const [confirmCancel, setConfirmCancel] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -528,6 +531,9 @@ export function MerchantReservationsPanel({
     (first, second) =>
       reservationPriority(first.state) - reservationPriority(second.state),
   );
+  const pendingCount = orderedReservations.filter((r) => r.state === "requested").length;
+  const confirmedCount = orderedReservations.filter((r) => r.state === "confirmed").length;
+  const publishedCount = activeOffers.filter((o) => o.state === "published").length;
   return (
     <Stack gap="lg" testID="merchant-reservations-workspace">
       <Stack gap="xs">
@@ -537,6 +543,24 @@ export function MerchantReservationsPanel({
           مبلغًا.
         </Body>
       </Stack>
+      <Row gap="sm" flexWrap="wrap">
+        <Stack flex={1}><MetricTile label="طلبات معلقة" value={pendingCount} tone={pendingCount > 0 ? "warning" : "neutral"} /></Stack>
+        <Stack flex={1}><MetricTile label="حجوزات مؤكدة" value={confirmedCount} tone={confirmedCount > 0 ? "success" : "neutral"} /></Stack>
+        <Stack flex={1}><MetricTile label="عروض منشورة" value={publishedCount} tone="accent" /></Stack>
+      </Row>
+      <Row gap="xs" flexWrap="wrap">
+        <Button compact selected={tab === "requests"} variant={tab === "requests" ? "tonal" : "secondary"} onPress={() => setTab("requests")}>
+          {`الطلبات${pendingCount > 0 ? ` (${pendingCount})` : ""}`}
+        </Button>
+        <Button compact selected={tab === "offers"} variant={tab === "offers" ? "tonal" : "secondary"} onPress={() => setTab("offers")}>
+          {`عروضي (${activeOffers.length})`}
+        </Button>
+        {workspace.eligible ? (
+          <Button compact selected={tab === "new"} variant={tab === "new" ? "tonal" : "secondary"} onPress={() => setTab("new")}>
+            + عرض جديد
+          </Button>
+        ) : null}
+      </Row>
       {notice ? <Banner tone="success">{notice}</Banner> : null}
       {error ? <Banner tone="warning">{error}</Banner> : null}
       {!workspace.eligible ? (
@@ -546,7 +570,7 @@ export function MerchantReservationsPanel({
       ) : null}
       {pendingControls}
 
-      <Stack gap="md">
+      {tab === "requests" ? <Stack gap="md">
         <SectionTitle>طلبات الحجوزات</SectionTitle>
         {orderedReservations.length === 0 ? (
           <EmptyState
@@ -596,31 +620,67 @@ export function MerchantReservationsPanel({
                 الكمية {reservation.quantity}
               </Body>
               {reservation.state === "requested" ? (
-                <>
-                  {workspace.eligible ? (
-                    <Button
-                      variant="primary"
+                decliningId === reservation.id ? (
+                  <Stack gap="xs">
+                    <Field
+                      label="سبب الرفض عند الحاجة"
+                      value={declineReason}
+                      onChangeText={setDeclineReason}
                       disabled={controlsLocked}
-                      onPress={() => decide(reservation, "confirm")}
+                      maxLength={500}
+                    />
+                    <Row gap="sm">
+                      <Button
+                        flex={1}
+                        variant="danger"
+                        disabled={controlsLocked}
+                        onPress={() => {
+                          decide(reservation, "decline");
+                          setDecliningId(null);
+                        }}
+                      >
+                        تأكيد الرفض
+                      </Button>
+                      <Button
+                        flex={1}
+                        variant="secondary"
+                        disabled={controlsLocked}
+                        onPress={() => {
+                          setDecliningId(null);
+                          setDeclineReason("");
+                        }}
+                      >
+                        رجوع
+                      </Button>
+                    </Row>
+                  </Stack>
+                ) : (
+                  <Row gap="sm">
+                    {workspace.eligible ? (
+                      <Button
+                        flex={1}
+                        compact
+                        variant="primary"
+                        disabled={controlsLocked}
+                        onPress={() => decide(reservation, "confirm")}
+                      >
+                        تأكيد الحجز
+                      </Button>
+                    ) : null}
+                    <Button
+                      flex={1}
+                      compact
+                      variant="secondary"
+                      disabled={controlsLocked}
+                      onPress={() => {
+                        setDecliningId(reservation.id);
+                        setDeclineReason("");
+                      }}
                     >
-                      تأكيد الحجز
+                      رفض الطلب
                     </Button>
-                  ) : null}
-                  <Field
-                    label="سبب الرفض عند الحاجة"
-                    value={declineReason}
-                    onChangeText={setDeclineReason}
-                    disabled={controlsLocked}
-                    maxLength={500}
-                  />
-                  <Button
-                    variant="secondary"
-                    disabled={controlsLocked}
-                    onPress={() => decide(reservation, "decline")}
-                  >
-                    رفض الطلب
-                  </Button>
-                </>
+                  </Row>
+                )
               ) : reservation.state === "confirmed" ? (
                 confirmCancel === reservation.id ? (
                   <Row gap="sm">
@@ -644,7 +704,8 @@ export function MerchantReservationsPanel({
                   </Row>
                 ) : (
                   <Button
-                    variant="ghost"
+                    compact
+                    variant="secondary"
                     disabled={controlsLocked}
                     onPress={() => setConfirmCancel(reservation.id)}
                   >
@@ -665,15 +726,16 @@ export function MerchantReservationsPanel({
           </Button>
         ) : null}
         <Button
-          variant="ghost"
+          compact
+          variant="secondary"
           disabled={busy || disabled || loadingMore}
           onPress={() => void load()}
         >
           تحديث الحجوزات
         </Button>
-      </Stack>
+      </Stack> : null}
 
-      {workspace.eligible ? (
+      {workspace.eligible && tab === "new" ? (
       <Card padding="lg" gap="md">
         <SectionTitle>إضافة عرض</SectionTitle>
         <Field
@@ -768,7 +830,7 @@ export function MerchantReservationsPanel({
       </Card>
       ) : null}
 
-      <Stack gap="md">
+      {tab === "offers" ? <Stack gap="md">
         <SectionTitle>عروضي</SectionTitle>
         {activeOffers.length === 0 ? (
           <EmptyState
@@ -820,7 +882,8 @@ export function MerchantReservationsPanel({
               ) : null}
               {offer.state === "published" ? (
                 <Button
-                  variant="ghost"
+                  compact
+                  variant="secondary"
                   disabled={controlsLocked}
                   onPress={() =>
                     setBlockOfferId(blockOfferId === offer.id ? null : offer.id)
@@ -891,7 +954,7 @@ export function MerchantReservationsPanel({
                         </Body>
                         <Button
                           compact
-                          variant="ghost"
+                          variant="secondary"
                           disabled={controlsLocked}
                           onPress={() => removeBlock(block)}
                         >
@@ -904,7 +967,7 @@ export function MerchantReservationsPanel({
             </Card>
           ))
         )}
-      </Stack>
+      </Stack> : null}
 
     </Stack>
   );
