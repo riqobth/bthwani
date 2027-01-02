@@ -406,14 +406,6 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
     <Button compact variant="secondary" disabled={busy||locked} onPress={()=>draft.setPreparationNote(line.itemId,'','')}>إزالة ملاحظة الصنف</Button>
    </Stack>:null}
   </Stack>)}
-  {platformDelivery&&draft.noteOwner?<Stack gap="xs">
-   <Button variant="ghost" compact expanded={!!draft.onWay} disabled={busy||locked} onPress={draft.toggleOnWay}>
-    {draft.onWay?'إزالة طلب على طريقي':'على طريقي · طلب إضافي اختياري'}
-   </Button>
-   {draft.onWay?<><Field label="ما الذي ترغب بإبلاغ الكابتن به؟" value={draft.onWay.text} maxLength={600}
-    disabled={busy||locked} error={onWayInvalid?'اكتب طلبًا صالحًا لا يتجاوز 300 حرف.':undefined} onChangeText={draft.setOnWay}/>
-    <Body size="caption" color="muted">يصل الطلب للكابتن المكلّف. لا يشمل شراءً أو رسومًا إضافية، وقد يتعذّر تلبيته.</Body></>:null}
-  </Stack>:null}
   {draft.noteOwner&&draft.gift?<Field label="رسالة شخصية اختيارية لمستلم الهدية" value={draft.gift.message} maxLength={600}
    disabled={busy||locked} error={giftInvalid?'اكتب رسالة صالحة لا تتجاوز 300 حرف.':undefined} onChangeText={draft.setGiftMessage}/>:null}
   {review.mixed?<Body role="alert" color="danger">اختر عروضًا بعملة واحدة في الطلب.</Body>:null}
@@ -585,6 +577,14 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
      </>}
     </Stack>:null}
    </Stack>:null}
+   {platformDelivery&&draft.noteOwner?<Stack gap="xs">
+   <Button variant="ghost" compact expanded={!!draft.onWay} disabled={busy||locked} onPress={draft.toggleOnWay}>
+    {draft.onWay?'إزالة طلب على طريقي':'على طريقي · طلب إضافي اختياري'}
+   </Button>
+   {draft.onWay?<><Field label="ما الذي ترغب بإبلاغ الكابتن به؟" value={draft.onWay.text} maxLength={600}
+    disabled={busy||locked} error={onWayInvalid?'اكتب طلبًا صالحًا لا يتجاوز 300 حرف.':undefined} onChangeText={draft.setOnWay}/>
+    <Body size="caption" color="muted">يصل الطلب للكابتن المكلّف. لا يشمل شراءً أو رسومًا إضافية، وقد يتعذّر تلبيته.</Body></>:null}
+  </Stack>:null}
    {effectiveMethod==='pickup'&&!branches.length&&!pickupSelection?<Body size="caption" color="muted">
     مكان الاستلام · {store.name} · {store.city} — {store.address}
    </Body>:null}
