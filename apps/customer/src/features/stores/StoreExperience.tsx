@@ -1128,16 +1128,16 @@ function StoreExperienceContent({
                   ? `النتائج المعروضة ${results.count + measuredSearch.current.rows.length}`
                   : "البحث في المنتجات"}
               </Body>
-              <Button variant="ghost" onPress={() => setSearchOpen(true)}>
+              <Button compact variant="secondary" onPress={() => setSearchOpen(true)}>
                 تعديل البحث
               </Button>
-              <Button variant="ghost" onPress={() => search("")}>
+              <Button compact variant="secondary" onPress={() => search("")}>
                 مسح بحث المنتجات
               </Button>
             </Row>
           ) : null}
           {categoryRead.error && !categoriesOpen ? (
-            <Button variant="ghost" onPress={categoryRead.retry}>
+            <Button compact variant="secondary" onPress={categoryRead.retry}>
               إعادة تحميل التصنيفات
             </Button>
           ) : null}
@@ -1249,7 +1249,7 @@ function StoreExperienceContent({
             </Stack>
           ) : null}
           {categoryId !== null && !categoriesOpen ? (
-            <Button variant="ghost" onPress={() => selectCategory(null)}>
+            <Button compact variant="secondary" onPress={() => selectCategory(null)}>
               مسح تصنيف المنتجات
             </Button>
           ) : null}
@@ -1502,7 +1502,8 @@ function StoreExperienceContent({
             : collectionRead.more) ? (
             <Row gap="sm" alignItems="center" flexWrap="wrap">
               <Button
-                variant="ghost"
+                compact
+                variant="secondary"
                 disabled={results.page === 0}
                 onPress={() => setRequestedPage(results.page - 1)}
               >
@@ -1513,7 +1514,8 @@ function StoreExperienceContent({
                 {complete || normalizedQuery ? ` من ${results.pages}` : ""}
               </Body>
               <Button
-                variant="ghost"
+                compact
+                variant="secondary"
                 disabled={
                   pageBusy ||
                   collectionRead.loading ||

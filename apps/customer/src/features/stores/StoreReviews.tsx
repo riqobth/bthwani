@@ -28,8 +28,8 @@ export function StoreReviewList({client,id}:{client:Client;id:number}){
     {v.reply?<Body>{`رد المتجر: ${v.reply}`}</Body>:null}
     {v.hasPhoto?<PublicReviewPhoto client={client} id={v.id}/>:null}
    </Stack>)}
-   {back.length?<Button variant="ghost" onPress={()=>{setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>المراجعات الأحدث</Button>:null}
-   {page?.more?<Button variant="ghost" onPress={()=>{setBack(v=>[...v,before]);setBefore(page.items.at(-1)?.id)}}>المراجعات الأقدم</Button>:null}
+   {back.length?<Button compact variant="secondary" onPress={()=>{setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>المراجعات الأحدث</Button>:null}
+   {page?.more?<Button compact variant="secondary" onPress={()=>{setBack(v=>[...v,before]);setBefore(page.items.at(-1)?.id)}}>المراجعات الأقدم</Button>:null}
   </>:null}
  </Stack>;
 }
@@ -67,22 +67,22 @@ export function CustomerReviewPanel({client,session,id,onPendingChange}:{client:
  return <Stack gap="sm" padding="md" background="surface" radius="card">
   <Body emphasis="strong">مراجعتك النصية للمتجر</Body>
   {error?<Body role="alert">{error}</Body>:null}
-  {!review?<Button variant="ghost" onPress={()=>{setError('');setVersion(v=>v+1)}}>تحديث المراجعة</Button>:
+  {!review?<Button compact variant="secondary" onPress={()=>{setError('');setVersion(v=>v+1)}}>تحديث المراجعة</Button>:
    command||confirm?<>
     <Body>سيُرسل النص للمراجعة. يبقى النص المنشور ظاهرًا حتى اعتماد التعديل.</Body>
     <Body>{command?.body??body}</Body>
     <Button disabled={busy} onPress={()=>void submit()}>{command?'إعادة محاولة المراجعة':'تأكيد إرسال المراجعة'}</Button>
-    {!command?<Button variant="ghost" disabled={busy} onPress={()=>setConfirm(false)}>رجوع</Button>:null}
+    {!command?<Button compact variant="secondary" disabled={busy} onPress={()=>setConfirm(false)}>رجوع</Button>:null}
    </>:editing||review.state==='none'?<>
     <Field label="نص المراجعة" value={body} onChangeText={setBody} disabled={busy}/>
     <Button disabled={!validReview(body.trim())||body.trim()===review.body} onPress={()=>setConfirm(true)}>مراجعة النص قبل الإرسال</Button>
-    {editing?<Button variant="ghost" onPress={()=>setEditing(false)}>إلغاء التعديل</Button>:null}
+    {editing?<Button compact variant="secondary" onPress={()=>setEditing(false)}>إلغاء التعديل</Button>:null}
    </>:<>
     <Body role="status">{review.state==='pending'?'بانتظار مراجعة المشغل':review.state==='published'?'نُشرت المراجعة':
      review.state==='withdrawn'?'سُحبت المراجعة':review.state==='removed'?'أزال المشغل المراجعة':'لم تُعتمد المراجعة'}</Body>
     <Body>{review.body}</Body>
     {!['withdrawn','removed'].includes(review.state)?<>
-     <Button variant="ghost" disabled={photoPending||withdrawPending} onPress={start}>تعديل المراجعة</Button>
+     <Button compact variant="secondary" disabled={photoPending||withdrawPending} onPress={start}>تعديل المراجعة</Button>
      {review.revision?<ReviewWithdrawal key={review.revision} client={client} session={session} id={id} revision={review.revision}
       disabled={photoPending} onPendingChange={withdrawalChanged} onDone={v=>setReview(v)} onRefresh={()=>setVersion(n=>n+1)}/>:null}
     </>:null}
@@ -108,8 +108,8 @@ function ReviewWithdrawal({client,session,id,revision,onDone,onRefresh,disabled,
   {error?<Body role="alert">{error}</Body>:null}
   {confirm?<><Body>سيختفي النص المنشور من المتجر.</Body>
    <Button disabled={disabled||busy} onPress={()=>void withdraw()}>{uncertain?'إعادة محاولة السحب':'تأكيد سحب المراجعة'}</Button>
-   {!uncertain?<Button variant="ghost" disabled={busy} onPress={()=>setConfirm(false)}>رجوع</Button>:null}</>:
-   <Button variant="ghost" disabled={disabled} onPress={()=>setConfirm(true)}>سحب المراجعة</Button>}
+   {!uncertain?<Button compact variant="secondary" disabled={busy} onPress={()=>setConfirm(false)}>رجوع</Button>:null}</>:
+   <Button compact variant="secondary" disabled={disabled} onPress={()=>setConfirm(true)}>سحب المراجعة</Button>}
  </Stack>;
 }
 
@@ -121,8 +121,8 @@ function PublicReviewPhoto({client,id}:{client:Client;id:number}){
   catch{setError(true)}finally{setBusy(false)}
  }
  return <Stack gap="xs">
-  {image?<><MediaImage base64={image} label="صورة مرفقة بالمراجعة"/><Button variant="ghost" onPress={()=>setImage(undefined)}>إغلاق الصورة</Button></>:
-   <Button variant="ghost" disabled={busy} onPress={()=>void open()}>عرض صورة المراجعة</Button>}
+  {image?<><MediaImage base64={image} label="صورة مرفقة بالمراجعة"/><Button compact variant="secondary" onPress={()=>setImage(undefined)}>إغلاق الصورة</Button></>:
+   <Button compact variant="secondary" disabled={busy} onPress={()=>void open()}>عرض صورة المراجعة</Button>}
   {error?<Body role="alert">تعذّر عرض الصورة.</Body>:null}
  </Stack>;
 }

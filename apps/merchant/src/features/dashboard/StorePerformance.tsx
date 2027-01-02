@@ -66,9 +66,9 @@ export function StorePerformance({client,session,storeId,onOpenStock,onOpenOrder
    </Stack>
    <Stack flexDirection="row" flexWrap="wrap" gap="sm" alignItems="center">
     {periods.map(period=>
-     <Button key={period} compact selected={days===period} variant={days===period?'tonal':'ghost'}
+     <Button key={period} compact selected={days===period} variant={days===period?'tonal':'secondary'}
       onPress={()=>setDays(period)}>آخر {period} يومًا</Button>)}
-    <Button compact variant="ghost" disabled={!loaded||busy} onPress={()=>setRevision(n=>n+1)}>تحديث أداء المتجر</Button>
+    <Button compact variant="secondary" disabled={!loaded||busy} onPress={()=>setRevision(n=>n+1)}>تحديث أداء المتجر</Button>
    </Stack>
   </Stack>
   {!loaded?<Stack gap="sm">
@@ -91,16 +91,16 @@ export function StorePerformance({client,session,storeId,onOpenStock,onOpenOrder
      <SectionTitle>أولويات مراجعة المخزون</SectionTitle>
      <Body size="caption" color="muted">نراجع أعلى خمسة أصناف حسب عدد الطلبات المكتملة خلال الفترة. تظهر العروض المفعّلة ذات المخزون المنخفض أو النافد، مع استبعاد الأصناف المقيسة أو المتغيرة.</Body>
      <Row gap="xs" flexWrap="wrap">
-      <Button compact variant="ghost" disabled={workspaceBusy} onPress={()=>onOpenStock('empty')}>كل الأصناف النافدة</Button>
-      <Button compact variant="ghost" disabled={workspaceBusy} onPress={()=>onOpenStock('low')}>كل الأصناف منخفضة المخزون</Button>
-      <Button compact variant="ghost" disabled={workspaceBusy} onPress={()=>onOpenStock(null)}>مراجعة كل المخزون</Button>
+      <Button compact variant="secondary" disabled={workspaceBusy} onPress={()=>onOpenStock('empty')}>كل الأصناف النافدة</Button>
+      <Button compact variant="secondary" disabled={workspaceBusy} onPress={()=>onOpenStock('low')}>كل الأصناف منخفضة المخزون</Button>
+      <Button compact variant="secondary" disabled={workspaceBusy} onPress={()=>onOpenStock(null)}>مراجعة كل المخزون</Button>
      </Row>
      {!priorities?.length?<Body role="status" color="muted">لا توجد أولوية ضمن هذه الأصناف حسب القراءة الحالية.</Body>:
       priorities.map(item=><Stack key={item.itemId} gap="xs" borderTopWidth={1} borderColor="border" padding="sm">
        <Body emphasis="strong">{item.title} · {item.unit}</Body>
        <Body color="warning">{item.attention==='empty'?'المخزون نافد':'المخزون منخفض'} · المتاح {item.stockQty}</Body>
        <Body size="caption" color="muted">ورد في {item.orderCount} طلب مكتمل خلال الفترة.</Body>
-       <Button compact variant="ghost" disabled={workspaceBusy} onPress={()=>onOpenStock(item.itemId)}>عرض مخزون {item.title}</Button>
+       <Button compact variant="secondary" disabled={workspaceBusy} onPress={()=>onOpenStock(item.itemId)}>عرض مخزون {item.title}</Button>
       </Stack>)}
     </Stack>
     <Row flexWrap="wrap" gap="sm">
@@ -140,7 +140,7 @@ export function StorePerformance({client,session,storeId,onOpenStock,onOpenOrder
       {data.counts.pending>0?<Button compact variant="secondary" disabled={workspaceBusy} onPress={()=>onOpenOrders('pending')}>طلبات بانتظار القبول</Button>:null}
       {data.counts.accepted+data.counts.ready>0?<Button compact variant="secondary" disabled={workspaceBusy} onPress={()=>onOpenOrders('active')}>طلبات قيد التنفيذ</Button>:null}
       {data.counts.completed+data.counts.cancelled+data.counts.rejected>0?<Button compact variant="secondary" disabled={workspaceBusy} onPress={()=>onOpenOrders('past')}>طلبات المتجر السابقة</Button>:null}
-      <Button compact variant="ghost" disabled={workspaceBusy} onPress={()=>onOpenOrders('all')}>كل طلبات المتجر</Button>
+      <Button compact variant="secondary" disabled={workspaceBusy} onPress={()=>onOpenOrders('all')}>كل طلبات المتجر</Button>
      </Row>
     </Stack>
     <Stack gap="sm">
@@ -164,7 +164,7 @@ export function StorePerformance({client,session,storeId,onOpenStock,onOpenOrder
         <Stack flex={1} gap="xs">
          <Body emphasis="strong">{item.title}</Body>
          <Body size="caption" color="muted">{item.orderCount} طلب · {item.unit}</Body>
-         <Button compact variant="ghost" disabled={workspaceBusy} onPress={()=>onOpenStock(item.itemId)}>عرض المخزون الحالي</Button>
+         <Button compact variant="secondary" disabled={workspaceBusy} onPress={()=>onOpenStock(item.itemId)}>عرض المخزون الحالي</Button>
         </Stack>
         <Stack alignItems="flex-end" gap="xs">
          <Body emphasis="strong">{item.quantity}</Body>

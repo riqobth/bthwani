@@ -111,7 +111,7 @@ export function ParcelRequestForm({
     <Field label="اسم المستلم" value={recipientName} onChangeText={setRecipientName} maxLength={100} disabled={locked} />
     <Field label="وصف الغرض" value={description} onChangeText={setDescription} maxLength={200} disabled={locked} />
   </Stack>;
-  const back = (target: () => void = main) => <Button compact variant="ghost" onPress={target}>رجوع</Button>;
+  const back = (target: () => void = main) => <Button compact variant="secondary" onPress={target}>رجوع</Button>;
 
   if (showFeedback) return <Stack flex={1} gap="md" testID="customer-parcel-request-form">
     <SectionTitle>حالة الطلب</SectionTitle>
@@ -160,11 +160,11 @@ export function ParcelRequestForm({
           openMapInitially compactMap={compact} onSelect={(lat, lng) => onSetPin(side, lat, lng)}
           onComplete={() => setEditor(null)} onCancel={() => setEditor(null)} />
         {pin ? <Button compact variant="primary" onPress={() => setEditor(null)}>تم تحديد النقطة</Button> : null}
-        {eligible.length ? <Button compact variant="ghost" onPress={() => editLocation(side, 'saved')}>اختيار عنوان محفوظ</Button> : null}
-        {savedAddresses.failed ? <Button compact variant="ghost" onPress={savedAddresses.retry}>إعادة تحميل العناوين</Button> : null}
-        <Button compact variant="ghost" onPress={() => setEditor(null)}>إغلاق تحديد الموقع</Button>
+        {eligible.length ? <Button compact variant="secondary" onPress={() => editLocation(side, 'saved')}>اختيار عنوان محفوظ</Button> : null}
+        {savedAddresses.failed ? <Button compact variant="secondary" onPress={savedAddresses.retry}>إعادة تحميل العناوين</Button> : null}
+        <Button compact variant="secondary" onPress={() => setEditor(null)}>إغلاق تحديد الموقع</Button>
       </Stack> : null}
-      {areas.length > 1 && currentEditor !== 'saved' ? <Button compact variant="ghost" disabled={locked}
+      {areas.length > 1 && currentEditor !== 'saved' ? <Button compact variant="secondary" disabled={locked}
         onPress={() => editLocation(side, 'area')}>{area ? `${area.cityName} — ${area.serviceAreaName}` : 'اختيار منطقة الخدمة'}</Button> : null}
       {currentEditor === 'saved' || currentEditor === 'area' ? <Stack gap="xs">
         {currentEditor === 'saved' ? eligible.slice(listIndex * pageSize, (listIndex + 1) * pageSize).map(item =>
@@ -184,7 +184,7 @@ export function ParcelRequestForm({
           <Body>{listIndex + 1} / {pages}</Body>
           <Button compact disabled={listIndex + 1 >= pages} onPress={() => setListIndex(i => i + 1)}>التالي</Button>
         </Row> : null}
-        <Button compact variant="ghost" onPress={() => setEditor(null)}>إغلاق</Button>
+        <Button compact variant="secondary" onPress={() => setEditor(null)}>إغلاق</Button>
       </Stack> : null}
     </Stack>;
   }
@@ -200,7 +200,7 @@ export function ParcelRequestForm({
       {locationField('pickup')}
       {locationField('dropoff')}
       {pickupPin && dropoffPin && pickup.address.trim() && dropoff.address.trim() ?
-        <Button compact variant="ghost" disabled={locked} onPress={onSwapLocations}>تبديل المكانين</Button> : null}
+        <Button compact variant="secondary" disabled={locked} onPress={onSwapLocations}>تبديل المكانين</Button> : null}
     </Stack>
     {!compact && !focusLocation ? <Stack testID="parcel-details-section" gap="sm">{details}</Stack> : null}
     {!focusLocation ? <Button compact variant="ghost" disabled={locked} onPress={() => setPage({ kind: 'notes' })}>إضافة تفاصيل وصول اختيارية</Button> : null}
@@ -210,7 +210,7 @@ export function ParcelRequestForm({
     {!focusLocation ? <Stack flex={1}/> : null}
     {!focusLocation ? compact && !hasPending ? <Button variant="primary" disabled={locked || !canSubmitLocations || !pickupPin || !dropoffPin}
       onPress={() => setPage({ kind: 'details' })}>متابعة</Button> : submit : null}
-    {checkpointId || storageBlocked ? <Button variant="ghost" disabled={busy || restoring} onPress={onRestore}>تحقق من حالة الطلب</Button> : null}
+    {checkpointId || storageBlocked ? <Button compact variant="secondary" disabled={busy || restoring} onPress={onRestore}>تحقق من حالة الطلب</Button> : null}
     {loading ? <Body size="caption" color="muted">جارٍ تحديث مناطق الخدمة…</Body> : null}
   </Stack>;
 }

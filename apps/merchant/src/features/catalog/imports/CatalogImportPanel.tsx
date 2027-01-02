@@ -294,8 +294,8 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
     {importFields.map(k=><Stack key={k} gap="xs">
      <Button variant="secondary" disabled={disabled} onPress={()=>setMapField(mapField===k?null:k)}>
       {labels[k]} · {mapping[k]>=0?table.headers[mapping[k]]:'غير محدد'}</Button>
-     {mapField===k?<><Button variant="ghost" onPress={()=>{setMapping({...mapping,[k]:-1});setMapField(null)}}>بدون عمود</Button>
-      {table.headers.map((h,i)=><Button key={h} variant="ghost" onPress={()=>{setMapping({...mapping,[k]:i});setMapField(null)}}>{h}</Button>)}</>:null}
+     {mapField===k?<><Button compact variant="secondary" onPress={()=>{setMapping({...mapping,[k]:-1});setMapField(null)}}>بدون عمود</Button>
+      {table.headers.map((h,i)=><Button key={h} compact variant="secondary" onPress={()=>{setMapping({...mapping,[k]:i});setMapField(null)}}>{h}</Button>)}</>:null}
     </Stack>)}
     <Button disabled={disabled||rows.some(r=>r.error==='راجع مطابقة الأعمدة.')} onPress={prepare}>مراجعة الصفوف</Button>
    </Stack>:null}
@@ -314,7 +314,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
       <Body>{r.unit} · {formatMoney(r.priceMinor,r.currency)} ({r.priceMinor} وحدة صغرى) · المخزون {r.stockQty} · {r.available?'متاح':'متوقف'}</Body>
       {r.measurement?<Body color="muted">عبوة ثابتة · {r.measurement.baseAmount} {r.measurement.kind==='mass'?'غ':r.measurement.kind==='volume'?'مل':'مم'} · السعر المرجعي {formatMoney(r.measurement.rateMinor,r.currency)}</Body>:null}
       {categorySuggestions[i]?.length?<Body color="muted">تصنيفات مقترحة · {(categorySuggestions[i]??[]).map(c=>c.nameAr).join('، ')}</Body>:null}
-      <Button variant="ghost" disabled={disabled} onPress={()=>setEditingRow(editingRow===i?null:i)}>
+      <Button compact variant="secondary" disabled={disabled} onPress={()=>setEditingRow(editingRow===i?null:i)}>
        {editingRow===i?'إنهاء تعديل الصف':'تصحيح بيانات الصف'}</Button>
       {editingRow===i&&table&&mapping?<Stack gap="xs">
        {importFields.map(field=><Field key={field} label={labels[field]} value={table.rows[i]?.[mapping[field]]??''}
@@ -328,7 +328,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
          {option.title} · {option.brand} · {option.label} {option.gtin}</Button>)}
        </Stack>:null}
        {v?<><Body>المطابقة · {v.title} · {v.brand} · {v.label}</Body>
-        <Button variant="ghost" disabled={disabled} onPress={()=>{setMatches(old=>{const next={...old};delete next[i];return next});setSelected(old=>({...old,[i]:false}))}}>إزالة المطابقة</Button></>:null}
+        <Button compact variant="secondary" disabled={disabled} onPress={()=>{setMatches(old=>{const next={...old};delete next[i];return next});setSelected(old=>({...old,[i]:false}))}}>إزالة المطابقة</Button></>:null}
        {old?<><Body>العرض الحالي · {old.unit} · {formatMoney(old.priceMinor,old.currency)} · المخزون {old.stockQty} · {old.available?'متاح':'متوقف'}</Body>
         {r.measurement||r.unit!==old.unit||r.stockQty!==old.stockQty?<Banner tone="warning">تُدار وحدة البيع والمخزون من مسارهما المعتمد. راجع العرض والمخزون قبل الاستيراد.</Banner>:null}
         <Body color="muted">{r.measurement||r.unit!==old.unit||r.stockQty!==old.stockQty
@@ -338,15 +338,15 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
        {v&&(counts.get(v.variantId)??0)>1?<Banner tone="warning">المتغير مكرر في الملف.</Banner>:null}
        {eligible(i)?<Button variant={selected[i]?'tonal':'secondary'} selected={!!selected[i]} disabled={disabled}
         onPress={()=>setSelected(old=>({...old,[i]:!old[i]}))}>{old?(selected[i]?'التحديث محدد للاعتماد':'تحديد التحديث للاعتماد'):(selected[i]?'محدد للاعتماد':'تحديد للاعتماد')}</Button>:null}
-       <Button variant="ghost" disabled={disabled} onPress={()=>{setFocus(i);setQuery(r.title);setResults([]);setTerm('')}}>بحث عن المطابقة</Button>
+       <Button compact variant="secondary" disabled={disabled} onPress={()=>{setFocus(i);setQuery(r.title);setResults([]);setTerm('')}}>بحث عن المطابقة</Button>
       </>}
       {focus===i?<Stack gap="sm">
        <Field label="اسم المنتج أو الباركود" value={query} onChangeText={setQuery} disabled={disabled}/>
        <Button disabled={disabled} onPress={()=>void search()}>بحث الكتالوج</Button>
        {results.map(v=><Button key={v.variantId} variant="secondary" disabled={disabled||!!r.gtin&&v.gtin!==r.gtin} onPress={()=>match(i,v)}>
         {v.title} · {v.brand} · {v.label} {v.gtin}</Button>)}
-       {results.length>0&&results.length%50===0?<Button variant="ghost" disabled={disabled} onPress={()=>{const last=results.at(-1);if(last)void search(last.variantId);}}>المزيد</Button>:null}
-       <Button variant="ghost" onPress={()=>setFocus(null)}>إغلاق البحث</Button>
+       {results.length>0&&results.length%50===0?<Button compact variant="secondary" disabled={disabled} onPress={()=>{const last=results.at(-1);if(last)void search(last.variantId);}}>المزيد</Button>:null}
+       <Button compact variant="secondary" onPress={()=>setFocus(null)}>إغلاق البحث</Button>
       </Stack>:null}
      </Stack>;
     })}
