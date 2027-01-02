@@ -32,7 +32,7 @@ from lifecycle import (
     wait_database_ready,
 )
 from synthetic_accounts import provision_accounts
-from demo_media import with_market_media_assets
+from demo_media import with_demo_media_assets
 
 root = Path.cwd()
 base_state = Path.home() / ".local/state/bthwani" / hashlib.sha256(bytes(root)).hexdigest()[:12]
@@ -637,12 +637,12 @@ def ensure_shared(selected_roles):
         execute_seed_sql(Path("infra/dev/demo/staff-policy.sql").read_text())
     if initialize_market:
         market_sql = Path("infra/dev/demo/market.sql").read_text()
-        execute_seed_sql(with_market_media_assets(market_sql, root))
+        execute_seed_sql(with_demo_media_assets(market_sql, root))
         execute_seed_sql(Path("infra/dev/demo/loyalty-programs.sql").read_text())
     if market_enabled:
         execute_seed_sql(Path("infra/dev/demo/shopping-sites.sql").read_text())
         banner_sql=Path("infra/dev/demo/discovery-offer-banners.sql").read_text()
-        execute_seed_sql(with_market_media_assets(banner_sql, root))
+        execute_seed_sql(with_demo_media_assets(banner_sql, root))
         execute_seed_sql(Path("infra/dev/demo/prize-wheel.sql").read_text())
         execute_seed_sql(Path("infra/dev/demo/delivery-subscriptions.sql").read_text())
         execute_seed_sql(Path("infra/dev/demo/delivery-funding.sql").read_text())
@@ -668,6 +668,8 @@ def ensure_shared(selected_roles):
         execute_seed_sql(Path("infra/dev/demo/support-conversations.sql").read_text())
     if args.reservations_demo or (profile == "development" and not args.no_market):
         execute_seed_sql(Path("infra/dev/demo/reservations.sql").read_text())
+        reservation_content = Path("infra/dev/demo/reservations-content.sql").read_text()
+        execute_seed_sql(with_demo_media_assets(reservation_content, root))
     if args.developer_demo:
         key_path = state / "developer-webhook-key"
         if not key_path.exists():

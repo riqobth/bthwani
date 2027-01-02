@@ -11,7 +11,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from docker_tests import disposable_postgres
 from synthetic_accounts import provision_accounts
-from demo_media import with_market_media_assets
+from demo_media import with_demo_media_assets
 
 ROOT = Path(__file__).resolve().parents[2]
 IMAGE = "postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
@@ -57,7 +57,7 @@ def main():
             delivery = (ROOT / "infra/dev/demo/delivery.sql").read_text()
             for role, subject in subjects.items():
                 delivery = delivery.replace("@" + role, str(subject))
-            market = with_market_media_assets((ROOT / "infra/dev/demo/market.sql").read_text(), ROOT)
+            market = with_demo_media_assets((ROOT / "infra/dev/demo/market.sql").read_text(), ROOT)
             staff_policy = (ROOT / "infra/dev/demo/staff-policy.sql").read_text()
             sql(delivery)
             sql(staff_policy)
@@ -611,6 +611,25 @@ def main():
                 raise AssertionError("Replay restored removed purchase limit")
             if snapshot() != before:
                 raise AssertionError("Replay duplicated market records")
+            reservations = (ROOT / "infra/dev/demo/reservations.sql").read_text()
+            reservation_content = with_demo_media_assets(
+                (ROOT / "infra/dev/demo/reservations-content.sql").read_text(), ROOT)
+            sql(reservations)
+            sql(reservation_content)
+            sql(reservations)
+            sql(reservation_content)
+            if sql("""SELECT count(*)=2 FROM content.banners b
+              WHERE b.placement='reservations' AND b.status='published' AND b.destination_kind='reservation_offer'
+              AND EXISTS(SELECT FROM content.banner_image_history h WHERE h.banner_id=b.id AND h.digest<>'')
+              AND (SELECT count(*) FROM content.banner_creations c WHERE c.banner_id=b.id)=1;""") != "t":
+                raise AssertionError("Reservation banners are missing or their image receipts are invalid")
+            if sql("""SELECT count(*)=1 FROM content.discovery_reels r
+              WHERE r.target_type='reservation_offer' AND r.status='published' AND r.rights_confirmed
+                AND octet_length(r.video_data)<=5242880
+                AND content.reel_destination_eligible(r.store_id,r.target_type,r.target_id)
+                AND EXISTS(SELECT FROM jsonb_array_elements(content.list_published_reels(ARRAY['reservation_offer'],20)) p
+                  WHERE (p->>'id')::bigint=r.id);""") != "t":
+                raise AssertionError("Reservation Reel is missing or not publicly eligible")
             result = sql("""SELECT i.price_minor=777 AND NOT d.marketplace_consent AND NOT d.search_indexing_enabled
               FROM merchants.store_drafts d JOIN catalog.store_items i ON i.store_id=d.store_id
               WHERE d.request_id='00000000-0000-4000-8000-00000000d002' ORDER BY i.id LIMIT 1;""")
