@@ -529,7 +529,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
    {session && client && !logoutPending && (!selected||access.get(selected.id)==='owner') && [...access.values()].includes('owner') ? <PushDeviceRegistration appRole="merchant" client={client} session={session} /> : null}
    {session && client && selected && access.get(selected.id)==='owner' && !logoutPending ? <ForegroundAlertMonitor appRole="merchant" client={client} session={session} storeId={selected.id} /> : null}
    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{flexGrow: 1, justifyContent: session ? 'flex-start' : 'center'}}>
-    <Stack width="100%" maxWidth={session ? undefined : layout.workspace.splitAuthWidth} alignSelf="center" padding={session ? (wide ? 'xl' : 'md') : (wide ? 'xxl' : 'lg')} gap={session ? 'lg' : 'xl'}>
+    <Stack width="100%" maxWidth={session ? (wide ? 1280 : undefined) : layout.workspace.splitAuthWidth} alignSelf="center" padding={session ? (wide ? 'xl' : 'md') : (wide ? 'xxl' : 'lg')} gap={session ? 'lg' : 'xl'}>
      <PwaInstall label="تثبيت بثواني للتجار" />
      {!session ? <Stack gap="sm"><Title>بثواني للأعمال</Title><Body>سجّل الدخول لعرض متاجرك وإنشاء مسودة متجر جديد.</Body></Stack> : null}
      <Stack gap="lg" padding={session ? 'none' : wide ? 'xl' : 'lg'} borderWidth={session ? 0 : 1} borderColor="border" radius={session ? 'none' : 'card'}>

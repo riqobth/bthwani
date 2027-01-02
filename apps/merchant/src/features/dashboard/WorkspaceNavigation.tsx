@@ -1,7 +1,7 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import {Platform,Pressable,View} from 'react-native';
-import {radii,spacing} from '@bthwani/design-system';
+import {elevation,radii,spacing} from '@bthwani/design-system';
 import {Body,Field,Stack} from '@bthwani/ui/components';
 import {useDesignTheme} from '@bthwani/ui/theme';
 import {NavigationDirectory} from '@bthwani/ui/navigation-directory';
@@ -124,31 +124,31 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,personId,pen
     <Pressable testID={`merchant-pin-${id}`} accessibilityRole="button" accessibilityLabel={`${isPinned?'إلغاء تثبيت':'تثبيت'} ${label}`}
      accessibilityState={{selected:isPinned,disabled}} aria-pressed={isPinned} disabled={disabled}
      onPress={()=>{pendingPinFocus.current=id;savePreferences(togglePinnedSection(preferences,id));}}
-     style={{minWidth:40,minHeight:44,alignItems:'center',justifyContent:'center'}}>
-     <Feather name="star" size={17} color={isPinned?t.accent:t.muted}/>
+     style={{minWidth:32,minHeight:40,alignItems:'center',justifyContent:'center',opacity:isPinned?1:0.35}}>
+     <Feather name="star" size={14} color={isPinned?t.accent:t.muted}/>
     </Pressable>
    </Stack>;
   };
-  return <Stack width={collapsed?72:240} background="surface" borderWidth={1} borderColor="border" radius="control" padding="sm" gap="xs">
-   {collapsed?<View style={{alignItems:'center'}}><Feather name="grid" size={21} color={t.accent}/></View>:
+  return <View style={{width:collapsed?72:252,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:radii.card,padding:spacing.sm,gap:spacing.xs,...elevation.card}}>
+   {collapsed?<View style={{alignItems:'center',paddingVertical:spacing.sm}}><Feather name="grid" size={21} color={t.accent}/></View>:
     <Stack padding="md" flexDirection="row" alignItems="center" gap="sm"><BrandSignature appRole="merchant"/></Stack>}
    {localPreferences?<Pressable accessibilityRole="button" accessibilityLabel={collapsed?'توسيع الشريط الجانبي':'طي الشريط الجانبي'}
     {...(Platform.OS==='web'?{title:collapsed?'توسيع الشريط الجانبي':'طي الشريط الجانبي'}:{})}
     accessibilityState={{expanded:!collapsed}} aria-expanded={!collapsed}
     onPress={()=>savePreferences({...preferences,collapsed:!collapsed})}
-    style={{minHeight:44,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:spacing.sm}}>
-    <Feather name={collapsed?'chevrons-left':'chevrons-right'} size={19} color={t.muted}/>
-    {!collapsed?<Body size="caption" color="muted">طي الشريط الجانبي</Body>:null}
+    style={({pressed})=>({minHeight:38,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:spacing.xs,borderRadius:radii.control,backgroundColor:pressed?t.tint:t.canvas,marginHorizontal:spacing.xs})}>
+    <Feather name={collapsed?'chevrons-left':'chevrons-right'} size={16} color={t.muted}/>
+    {!collapsed?<Body size="caption" color="muted">طي القائمة</Body>:null}
    </Pressable>:null}
-   <View style={{height:1,backgroundColor:t.border,marginHorizontal:spacing.md,marginBottom:spacing.sm}}/>
+   <View style={{height:1,backgroundColor:t.border,marginHorizontal:spacing.md,marginVertical:spacing.xs,opacity:0.65}}/>
    {!collapsed?<Stack padding="xs">
     <Field aria-label="البحث في أقسام التاجر" placeholder="ابحث في الأقسام…" value={navQuery} onChangeText={setNavQuery}/>
    </Stack>:null}
    {storageFailed?<Body role="status" color="muted" size="caption">تعذر حفظ تفضيلات الشريط على هذا الجهاز.</Body>:null}
-   {pinned.length?<><Body size="caption" color="muted">المثبتة</Body>{pinned.map(row)}</>:null}
+   {pinned.length?<><Stack padding="xs"><Body size="caption" color="muted" emphasis="strong">المثبتة</Body></Stack>{pinned.map(row)}</>:null}
    {others.length?others.map(row):!pinned.length?
     <Stack padding="md"><Body size="caption" color="muted">لا توجد أقسام مطابقة.</Body></Stack>:null}
-  </Stack>;
+  </View>;
  }
  return <View style={{marginHorizontal:spacing.md,marginVertical:spacing.sm}}>
   <NavigationDirectory visible={more} groups={groups} current={section} disabled={disabled}
@@ -167,13 +167,13 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,personId,pen
 
 export function StoreChooserNavigation(){
  const t=useDesignTheme();
- return <Stack width={220} background="surface" borderWidth={1} borderColor="border" radius="control" padding="sm" gap="xs">
+ return <View style={{width:232,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:radii.card,padding:spacing.sm,gap:spacing.xs,...elevation.card}}>
   <Stack padding="md" flexDirection="row" alignItems="center" gap="sm">
    <BrandSignature appRole="merchant"/>
   </Stack>
-  <View style={{height:1,backgroundColor:t.border,marginHorizontal:spacing.md,marginBottom:spacing.sm}}/>
+  <View style={{height:1,backgroundColor:t.border,marginHorizontal:spacing.md,marginBottom:spacing.sm,opacity:0.65}}/>
   <Stack padding="md" radius="control" background="tint" flexDirection="row" alignItems="center" gap="md">
    <Feather name="grid" size={19} color={t.accent}/><Body color="accent" emphasis="strong">متاجري</Body>
   </Stack>
- </Stack>;
+ </View>;
 }

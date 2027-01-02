@@ -1,7 +1,7 @@
 import Feather from '@expo/vector-icons/Feather';
 import {useEffect,useState} from 'react';
 import {AppState,Pressable,View} from 'react-native';
-import {controlMetrics,radii,spacing} from '@bthwani/design-system';
+import {controlMetrics,elevation,radii,spacing} from '@bthwani/design-system';
 import {ServiceError} from '@bthwani/api-client';
 import type {CatalogItem,DraftProfile,Order,productClient,Session,StoreAvailability} from '@bthwani/api-client';
 import {StorePerformance} from './StorePerformance';
@@ -133,13 +133,12 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
   if(action!=='suspended')openSettings(action);
  }
  return <Stack gap="lg">
-  <Stack testID="merchant-current-orders" background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
-   <View style={{borderRadius:radii.card,padding:spacing.md,backgroundColor:t.tint,
-    backgroundImage:`linear-gradient(to right, ${t.tint}, ${t.surface})`}}>
+  <View testID="merchant-current-orders" style={{backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:radii.card,padding:spacing.xl,gap:spacing.lg,...elevation.card}}>
    <Row alignItems="center" gap="md">
     <Stack flex={1} gap="xs">
      <Row alignItems="center" gap="xs" flexWrap="wrap">
-      <Body size="caption" color="muted">مساحة المتجر</Body>
+      <View style={{width:8,height:8,borderRadius:4,backgroundColor:intake.orderable?t.success:t.warning}}/>
+      <Body size="caption" color="muted">نظرة عامة على المتجر</Body>
       {profile?<Badge tone={intake.orderable?'success':profile.stage==='draft'?'neutral':'warning'}>
        {intake.orderable?'منشور ويقبل الطلبات حاليًا':profile.stage==='published'?readiness?.contactOnly?'منشور · للتواصل فقط':readiness===null?'منشور · تعذر التحقق من الطلب':intake.complete?'منشور · الطلب غير متاح حاليًا':'منشور · جارٍ التحقق من الطلب':profile.stage==='submitted'?'قيد المراجعة':'مسودة'}
       </Badge>:null}
@@ -150,69 +149,90 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
      </Body>:null}
     </Stack>
     <Pressable accessibilityRole="button" accessibilityLabel="تحديث أعداد الطلبات" disabled={busy||summary===undefined}
-     onPress={onRefreshSummary} style={{minWidth:controlMetrics.minWidth,minHeight:controlMetrics.minWidth,alignItems:'center',justifyContent:'center'}}>
-     <Feather name="refresh-cw" size={22} color={t.muted}/>
+     onPress={onRefreshSummary}
+     style={({pressed})=>({width:40,height:40,borderRadius:radii.pill,borderWidth:1,borderColor:t.border,
+      backgroundColor:pressed?t.tint:t.canvas,alignItems:'center',justifyContent:'center',opacity:busy||summary===undefined?0.5:1})}>
+     <Feather name="refresh-cw" size={18} color={t.muted}/>
     </Pressable>
    </Row>
-   </View>
-   {summary?<Row gap="sm">
+   {summary?<Row gap="md" flexWrap={wide?'nowrap':'wrap'}>
     <Pressable accessibilityRole="button" accessibilityLabel={`عرض ${pendingCount} طلبات بانتظار القبول`} disabled={busy}
-     onPress={onPendingOrders} style={{flex:1,minHeight:controlMetrics.minWidth}}>
-     <Stack flex={1} background="tint" radius="medium" padding="md" gap="xs">
-      <Title color="accent" align="center">{pendingCount}</Title><Body color="muted" align="center">بانتظار القبول</Body>
-     </Stack>
+     onPress={onPendingOrders} style={({pressed})=>({flex:1,minWidth:140,minHeight:104,
+      backgroundColor:pressed?t.control:pendingCount>0?t.warningSurface:t.tint,
+      borderRadius:radii.card,borderWidth:1,borderColor:pendingCount>0?t.warningSurface:t.border,
+      padding:spacing.lg,justifyContent:'space-between',gap:spacing.sm})}>
+     <Row alignItems="center" justifyContent="space-between">
+      <Body size="caption" color={pendingCount>0?'warning':'muted'} emphasis="strong">بانتظار القبول</Body>
+      <View style={{width:32,height:32,borderRadius:radii.control,backgroundColor:t.surface,alignItems:'center',justifyContent:'center'}}>
+       <Feather name="inbox" size={16} color={pendingCount>0?t.warning:t.accent}/>
+      </View>
+     </Row>
+     <Title color={pendingCount>0?'warning':'accent'}>{pendingCount}</Title>
     </Pressable>
     <Pressable accessibilityRole="button" accessibilityLabel={`عرض ${activeCount} طلبات قيد التجهيز والتسليم`} disabled={busy}
-     onPress={onActiveOrders} style={{flex:1,minHeight:controlMetrics.minWidth}}>
-     <Stack flex={1} background="control" radius="medium" padding="md" gap="xs">
-      <Title color="text" align="center">{activeCount}</Title><Body color="muted" align="center">قيد التجهيز والتسليم</Body>
-     </Stack>
+     onPress={onActiveOrders} style={({pressed})=>({flex:1,minWidth:140,minHeight:104,
+      backgroundColor:pressed?t.control:t.canvas,
+      borderRadius:radii.card,borderWidth:1,borderColor:t.border,
+      padding:spacing.lg,justifyContent:'space-between',gap:spacing.sm})}>
+     <Row alignItems="center" justifyContent="space-between">
+      <Body size="caption" color="muted" emphasis="strong">قيد التجهيز والتسليم</Body>
+      <View style={{width:32,height:32,borderRadius:radii.control,backgroundColor:t.tint,alignItems:'center',justifyContent:'center'}}>
+       <Feather name="package" size={16} color={t.accent}/>
+      </View>
+     </Row>
+     <Title color="text">{activeCount}</Title>
     </Pressable>
    </Row>:<Body role="status" color="muted">{summary===null?'تعذّر قراءة أعداد الطلبات. حدّث للمحاولة مجددًا.':'جارٍ قراءة أعداد الطلبات…'}</Body>}
-   <Row gap="xs" flexWrap="wrap">
-    <Button compact variant="ghost" disabled={busy} onPress={()=>openCatalog(null)}>إدارة العروض</Button>
-    <Button compact variant="ghost" disabled={busy} onPress={()=>openSettings('appearance')}>معاينة المظهر</Button>
-    <Button compact variant="ghost" disabled={busy} onPress={()=>openSettings('operations')}>إعدادات الاستقبال</Button>
-   </Row>
-   {summary?<Stack flexDirection={wide?'row':'column'} alignItems={wide?'center':'stretch'} gap="sm">
-    {pendingCount>0?<Button variant="primary" disabled={busy} onPress={onPendingOrders}>عرض الطلبات بانتظار القبول</Button>:
-     activeCount>0?<Button variant="primary" disabled={busy} onPress={onActiveOrders}>عرض الطلبات الحالية</Button>:
-     <Button disabled={busy} onPress={onOrders}>عرض جميع الطلبات</Button>}
-    {pendingCount>0&&activeCount>0?<Button disabled={busy} onPress={onActiveOrders}>عرض الطلبات الجارية</Button>:null}
-    <Body size="caption" color="muted">آخر قراءة · {formatDate(summary.asOf)}</Body>
-   </Stack>:summary===null?<Stack alignItems={wide?'flex-start':'stretch'}>
-    <Button disabled={busy} onPress={onRefreshSummary}>إعادة قراءة الطلبات</Button>
-   </Stack>:null}
-  </Stack>
+   <View style={{height:1,backgroundColor:t.border,opacity:0.65}}/>
+   <Stack flexDirection={wide?'row':'column'} alignItems={wide?'center':'stretch'} justifyContent="space-between" gap="sm">
+    <Row gap="sm" flexWrap="wrap" alignItems="center">
+     {summary?(pendingCount>0?<Button variant="primary" disabled={busy} onPress={onPendingOrders}>عرض الطلبات بانتظار القبول</Button>:
+      activeCount>0?<Button variant="primary" disabled={busy} onPress={onActiveOrders}>عرض الطلبات الحالية</Button>:
+      <Button variant="primary" disabled={busy} onPress={onOrders}>عرض جميع الطلبات</Button>):
+      summary===null?<Button disabled={busy} onPress={onRefreshSummary}>إعادة قراءة الطلبات</Button>:null}
+     {summary&&pendingCount>0&&activeCount>0?<Button variant="secondary" disabled={busy} onPress={onActiveOrders}>الطلبات الجارية</Button>:null}
+    </Row>
+    <Row gap="xs" flexWrap="wrap" alignItems="center">
+     <Button compact variant="tonal" disabled={busy} onPress={()=>openCatalog(null)}>إدارة العروض</Button>
+     <Button compact variant="tonal" disabled={busy} onPress={()=>openSettings('appearance')}>معاينة المظهر</Button>
+     <Button compact variant="tonal" disabled={busy} onPress={()=>openSettings('operations')}>إعدادات الاستقبال</Button>
+    </Row>
+   </Stack>
+   {summary?<Body size="caption" color="muted">آخر تحديث · {formatDate(summary.asOf)}</Body>:null}
+  </View>
   <StoreOrderAttentionPanel client={client} session={session} storeId={storeId}
    revision={attentionRevision} active busy={busy} onLookup={onOrder}/>
   {(()=>{
-   const tasks:{key:string;label:string;detail:string;count?:number;tone:'warning'|'danger'|'accent';action:()=>void}[]=[];
-   if(summary&&pendingCount>0)tasks.push({key:'pending-orders',label:'طلبات جديدة بانتظار القبول',detail:'راجع الطلبات واقبلها أو اعتذر عنها',count:pendingCount,tone:'accent',action:onPendingOrders});
-   if(stockReview&&stockReview.empty>0)tasks.push({key:'empty-stock',label:'أصناف نفد مخزونها',detail:'حدّث الكمية لتعود للبيع',count:stockReview.empty,tone:'danger',action:()=>openCatalog('empty')});
-   if(stockReview&&stockReview.low>0)tasks.push({key:'low-stock',label:'أصناف منخفضة المخزون',detail:'راجع الرصيد قبل نفاده',count:stockReview.low,tone:'warning',action:()=>openCatalog('low')});
+   const tasks:{key:string;label:string;detail:string;count?:number;tone:'warning'|'danger'|'accent';icon:'inbox'|'alert-circle'|'trending-down'|'sliders';action:()=>void}[]=[];
+   if(summary&&pendingCount>0)tasks.push({key:'pending-orders',label:'طلبات جديدة بانتظار القبول',detail:'راجع الطلبات واقبلها أو اعتذر عنها',count:pendingCount,tone:'accent',icon:'inbox',action:onPendingOrders});
+   if(stockReview&&stockReview.empty>0)tasks.push({key:'empty-stock',label:'أصناف نفد مخزونها',detail:'حدّث الكمية لتعود للبيع',count:stockReview.empty,tone:'danger',icon:'alert-circle',action:()=>openCatalog('empty')});
+   if(stockReview&&stockReview.low>0)tasks.push({key:'low-stock',label:'أصناف منخفضة المخزون',detail:'راجع الرصيد قبل نفاده',count:stockReview.low,tone:'warning',icon:'trending-down',action:()=>openCatalog('low')});
    const firstIntake=intake.actions.find(a=>a!=='suspended');
    if(firstIntake)tasks.push({key:`intake-${firstIntake}`,label:intakeLabels[firstIntake],
     detail:firstIntake==='offers'||firstIntake==='stock'||firstIntake==='orderability'?'إدارة العروض والمخزون':intakeLinks[firstIntake],
-    count:intake.actions.length,tone:'warning',action:()=>openIntake(firstIntake)});
+    count:intake.actions.length,tone:'warning',icon:'sliders',action:()=>openIntake(firstIntake)});
    if(tasks.length===0)return null;
-   return <Card testID="merchant-open-tasks" padding="lg" gap="sm">
-    <Row alignItems="center" justifyContent="space-between" gap="sm">
+   return <View testID="merchant-open-tasks" style={{backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:radii.card,overflow:'hidden',...elevation.card}}>
+    <Row alignItems="center" justifyContent="space-between" gap="sm" padding="lg">
      <SectionTitle>المهام المفتوحة</SectionTitle>
      <Badge tone="accent">{tasks.length}</Badge>
     </Row>
     {tasks.map(task=><Pressable key={task.key} accessibilityRole="button" accessibilityLabel={task.label} disabled={busy}
-     onPress={task.action} style={({pressed})=>({minHeight:controlMetrics.minWidth,paddingVertical:10,paddingHorizontal:8,
+     onPress={task.action} style={({pressed})=>({minHeight:64,paddingVertical:spacing.md,paddingHorizontal:spacing.lg,
       borderTopWidth:1,borderTopColor:t.border,backgroundColor:pressed?t.tint:'transparent',
-      flexDirection:'row',alignItems:'center',gap:10})}>
-     <Stack flex={1} gap="xs">
+      flexDirection:'row',alignItems:'center',gap:spacing.md})}>
+     <View style={{width:38,height:38,borderRadius:radii.control,alignItems:'center',justifyContent:'center',
+      backgroundColor:task.tone==='danger'?t.dangerSurface:task.tone==='warning'?t.warningSurface:t.tint}}>
+      <Feather name={task.icon} size={18} color={task.tone==='danger'?t.danger:task.tone==='warning'?t.warning:t.accent}/>
+     </View>
+     <Stack flex={1} gap="xxs">
       <Body emphasis="strong">{task.label}</Body>
       <Body size="caption" color="muted">{task.detail}</Body>
      </Stack>
      {task.count!==undefined?<Badge tone={task.tone}>{task.count}</Badge>:null}
      <Feather name="chevron-left" size={18} color={t.muted}/>
     </Pressable>)}
-   </Card>;
+   </View>;
   })()}
   <Button variant="secondary" expanded={showDetails} onPress={()=>setShowDetails(v=>!v)}>
    {showDetails?'إخفاء تفاصيل المتجر':'تفاصيل المتجر والمخزون والإحصاءات'}</Button>
