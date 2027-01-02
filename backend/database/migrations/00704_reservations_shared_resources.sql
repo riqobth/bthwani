@@ -188,8 +188,8 @@ BEGIN
         'startsAtUtc',to_char(booking.starts_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'),
         'endsAtUtc',to_char(booking.ends_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'));
     INSERT INTO reservations.command_receipts VALUES(command,subject,'decide_store_reservation',target_reservation,body,response,clock_timestamp());
-    PERFORM notifications.emit_reservation_event(booking.id,booking.store_id,booking.customer_person_id,booking.state,booking.revision,booking.decision_reason);
     RETURN response;
+EXCEPTION WHEN numeric_value_out_of_range OR invalid_text_representation THEN RETURN '400'::jsonb;
 END;
 $$;
 -- +goose StatementEnd
