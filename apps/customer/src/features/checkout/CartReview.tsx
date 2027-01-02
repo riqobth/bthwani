@@ -133,7 +133,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  api?:ReturnType<typeof productClient>;session?:Session;scope?:string;review:Review;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;store:PublishedStore;handoverMethod:HandoverMethod;onHandoverMethodChange:(method:HandoverMethod)=>void;savedAddresses:CustomerAddress[];onRefreshSavedAddresses:()=>void;onRemove:(id:number)=>void;onClear:()=>void;onApplyBudget:(quantities:BudgetQuantities,budget:number)=>boolean;onCheckout:(choice:CheckoutChoice)=>void;
 }){
  const {width,fontScale}=useWindowDimensions();
- const compactPaymentChoices=width>=360&&fontScale<=1.3;
+ const compactPaymentChoices=width>=320&&fontScale<=1.3;
  const [confirmClear,setConfirmClear]=useState(false);
  const [showInvoiceDetails,setShowInvoiceDetails]=useState(false);
  const [showDiscountOptions,setShowDiscountOptions]=useState(false);

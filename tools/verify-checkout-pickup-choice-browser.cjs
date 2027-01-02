@@ -6,7 +6,8 @@ if(!state||!/^\d+$/.test(port))throw Error('Provide synthetic state and local po
 (async()=>{
  const browser=await chromium.launch({channel:'chrome',args:['--no-sandbox','--no-proxy-server']});
  try{
-  const context=await browser.newContext({locale:'ar',viewport:{width:390,height:844}});
+  const width=Number(process.env.BTHWANI_VIEWPORT_WIDTH||390);
+  const context=await browser.newContext({locale:'ar',viewport:{width,height:844}});
   const origin='http://customer.localhost:'+port;
   const [identifier,password]=fs.readFileSync(path.join(state,'customer.txt'),'utf8').trim().split('\n');
   const flow=await (await context.request.get(origin+'/self-service/login/browser',{headers:{Accept:'application/json'}})).json();
@@ -49,7 +50,12 @@ if(!state||!/^\d+$/.test(port))throw Error('Provide synthetic state and local po
   const wallet=choices.getByRole('radio',{name:'المحفظة',exact:true});
   const cash=choices.getByRole('radio',{name:'الدفع نقدًا عند الاستلام',exact:true});
   const mixed=choices.getByRole('radio',{name:'المحفظة والنقد',exact:true});
-  await wallet.waitFor();assert.equal(await page.locator('html').getAttribute('dir'),'rtl');
+  await wallet.waitFor();
+  if(width>=320){
+   const boxes=await Promise.all([wallet,cash,mixed].map(element=>element.boundingBox()));
+   assert.ok(boxes.every(box=>box&&Math.abs(box.y-boxes[0].y)<2),'Payment choices should share a row');
+  }
+  assert.equal(await page.locator('html').getAttribute('dir'),'rtl');
   await wallet.click();assert.equal(await wallet.getAttribute('aria-checked'),'true');
   await cash.click();assert.equal(await cash.getAttribute('aria-checked'),'true');
   await page.getByText('ادفع المبلغ للمتجر عند استلام الطلب.').waitFor();
