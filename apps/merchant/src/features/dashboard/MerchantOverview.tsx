@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
-import {useEffect,useState} from 'react';
-import {AppState,Pressable,View} from 'react-native';
+import {useEffect,useState,type ComponentProps} from 'react';
+import {AppState,Pressable,ScrollView,useWindowDimensions,View} from 'react-native';
 import {controlMetrics,elevation,radii,spacing} from '@bthwani/design-system';
 import {ServiceError} from '@bthwani/api-client';
 import type {CatalogItem,DraftProfile,Order,productClient,Session,StoreAvailability} from '@bthwani/api-client';
@@ -12,6 +12,7 @@ import {useProductDateTime} from '@bthwani/ui/date-time';
 import {storeIntakeStatus,type IntakeAction} from './store-intake-status';
 import {stockReviewCounts,type StockReviewFilter} from '../catalog/catalog-list';
 import type {StoreSettingsSection} from './StoreSettingsNavigation';
+import type {WorkspaceSection} from './WorkspaceNavigation';
 
 const labels={pending:'بانتظار القبول',accepted:'قيد التحضير',ready:'جاهز للتسليم',completed:'مكتمل',cancelled:'ملغي',rejected:'مرفوض'} as const;
 const tones={pending:'warning',accepted:'accent',ready:'accent',completed:'success',cancelled:'neutral',rejected:'danger'} as const;
@@ -32,14 +33,17 @@ const intakeLinks:Record<Exclude<IntakeAction,'suspended'|'offers'|'stock'|'orde
 };
 type IntakeRead<T>={client:ReturnType<typeof productClient>;session:Session;storeId:number;revision:number;value:T|null;receivedAt?:string};
 
-export function MerchantOverview({wide,orders,summary,attentionRevision,onRefreshSummary,busy,onOrders,onActiveOrders,onPendingOrders,onPastOrders,onOrder,client,session,storeId,onSettings,onOpenCatalog,onCatalogDenied}:{
+export function MerchantOverview({wide,orders,summary,attentionRevision,onRefreshSummary,busy,onOrders,onActiveOrders,onPendingOrders,onPastOrders,onOrder,client,session,storeId,onSettings,onOpenCatalog,onCatalogDenied,onNavigateSection}:{
  wide:boolean;orders:Order[]|'unavailable'|null;busy:boolean;onOrders:()=>void;onOrder:(id:number)=>void;
  summary:Awaited<ReturnType<ReturnType<typeof productClient>['storeOrderSummary']>>|null|undefined;onRefreshSummary:()=>void;onActiveOrders:()=>void;onPendingOrders:()=>void;onPastOrders:()=>void;
  attentionRevision:number;
  client:ReturnType<typeof productClient>;session:Session;storeId:number;
  onSettings:(section:StoreSettingsSection)=>Promise<boolean>;onOpenCatalog:(id:number|StockReviewFilter|null)=>Promise<boolean>;onCatalogDenied:()=>void;
+ onNavigateSection?:(section:WorkspaceSection)=>void;
 }){
  const t=useDesignTheme();
+ const {width:windowWidth}=useWindowDimensions();
+ const [slide,setSlide]=useState(0);
  const [showDetails,setShowDetails]=useState(false);
  const formatDate=useProductDateTime();
  const [intakeRevision,setIntakeRevision]=useState(0);
@@ -195,6 +199,131 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
    ];
    const readyScore=Math.round((checks.filter(c=>c.ok).length/checks.length)*100);
    const share=(n:number)=>totalFlowCount>0?Math.round((n/totalFlowCount)*100):0;
+   const quickTiles:{key:string;label:string;icon:ComponentProps<typeof Feather>['name'];badge?:number;warn?:boolean;onPress:()=>void}[]=[
+    {key:'orders',label:'الطلبات',icon:'clipboard',badge:pendingCount>0?pendingCount:undefined,onPress:onOrders},
+    {key:'catalog',label:'المنتجات',icon:'box',onPress:()=>openCatalog(null)},
+    {key:'promotions',label:'العروض',icon:'tag',onPress:()=>{if(onNavigateSection)onNavigateSection('promotions');else openCatalog(null)}},
+    {key:'stock',label:'المخزون',icon:'layers',warn:!!(stockReview&&stockReview.empty>0),onPress:()=>openCatalog(stockReview?.empty?'empty':stockReview?.low?'low':null)},
+    {key:'appearance',label:'المظهر',icon:'layout',onPress:()=>openSettings('appearance')},
+    {key:'reports',label:'التقارير',icon:'bar-chart-2',onPress:()=>setShowDetails(true)},
+    {key:'delivery',label:'التوصيل',icon:'truck',onPress:()=>openSettings('delivery')},
+    {key:'finance',label:'المالية',icon:'credit-card',onPress:()=>{if(onNavigateSection)onNavigateSection('finance');else openSettings('details')}},
+    {key:'staff',label:'الموظفون',icon:'users',onPress:()=>{if(onNavigateSection)onNavigateSection('staff');else openSettings('details')}},
+   ];
+   if(!wide){
+    const cardW=Math.max(256,Math.min(340,windowWidth-spacing.lg*2));
+    const snapStep=cardW+spacing.sm;
+    const alertCount=(stockReview?.empty??0)+(stockReview?.low??0)+intake.actions.filter(a=>a!=='suspended').length;
+    return <Stack gap="md">
+     <Pressable accessibilityRole="button" accessibilityLabel={priority.title} disabled={busy} onPress={priority.onAction}
+      style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:spacing.sm,minHeight:44,
+       paddingHorizontal:spacing.md,paddingVertical:spacing.xs,borderRadius:radii.medium,
+       borderWidth:1,borderColor:isBrand?t.border:fg,backgroundColor:pressed?t.control:bg})}>
+      <Feather name={priority.icon} size={16} color={fg} accessible={false}/>
+      <View style={{flex:1}}><Body size="caption" emphasis="strong" color={isBrand?'onBrand':priority.tone}>{priority.title}</Body></View>
+      <Feather name="arrow-left" size={15} color={fg} accessible={false}/>
+     </Pressable>
+     <Stack gap="xs">
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={snapStep} decelerationRate="fast"
+       contentContainerStyle={{gap:spacing.sm}}
+       onMomentumScrollEnd={e=>{
+        const idx=Math.round(e.nativeEvent.contentOffset.x/snapStep);
+        setSlide(Math.max(0,Math.min(2,idx)));
+       }}>
+       <View testID="merchant-current-orders" style={{width:cardW,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:radii.card,overflow:'hidden',...elevation.raised}}>
+        <View style={{height:4,backgroundColor:t.action}}/>
+        <Stack padding="md" gap="sm">
+         <Row alignItems="center" justifyContent="space-between">
+          <Body emphasis="strong">مسار الطلبات الحيّ</Body>
+          <Pressable accessibilityRole="button" accessibilityLabel="تحديث أعداد الطلبات" disabled={busy||summary===undefined} onPress={onRefreshSummary}>
+           <Feather name="refresh-cw" size={14} color={t.muted}/>
+          </Pressable>
+         </Row>
+         {summary?<>
+          <Row gap="xs">
+           <Pressable accessibilityRole="button" accessibilityLabel={`عرض ${pendingCount} طلبات بانتظار القبول`} disabled={busy} onPress={onPendingOrders}
+            style={{flex:1,alignItems:'center',paddingVertical:spacing.xs,borderRadius:radii.control,backgroundColor:pendingCount>0?t.warningSurface:t.canvas}}>
+            <Title color={pendingCount>0?'warning':'text'}>{pendingCount}</Title>
+            <Body size="caption" color={pendingCount>0?'warning':'muted'}>انتظار</Body>
+           </Pressable>
+           <Pressable accessibilityRole="button" accessibilityLabel={`عرض ${acceptedCount} طلبات قيد التحضير`} disabled={busy} onPress={onActiveOrders}
+            style={{flex:1,alignItems:'center',paddingVertical:spacing.xs,borderRadius:radii.control,backgroundColor:acceptedCount>0?t.tint:t.canvas}}>
+            <Title color={acceptedCount>0?'accent':'text'}>{acceptedCount}</Title>
+            <Body size="caption" color={acceptedCount>0?'accent':'muted'}>تحضير</Body>
+           </Pressable>
+           <Pressable accessibilityRole="button" accessibilityLabel={`عرض ${readyCount} طلبات جاهزة للتسليم`} disabled={busy} onPress={onActiveOrders}
+            style={{flex:1,alignItems:'center',paddingVertical:spacing.xs,borderRadius:radii.control,backgroundColor:readyCount>0?t.successSurface:t.canvas}}>
+            <Title color={readyCount>0?'success':'text'}>{readyCount}</Title>
+            <Body size="caption" color={readyCount>0?'success':'muted'}>جاهز</Body>
+           </Pressable>
+          </Row>
+          <View style={{flexDirection:'row',height:6,borderRadius:radii.pill,overflow:'hidden',backgroundColor:t.control,gap:totalFlowCount>0?2:0}}>
+           {pendingCount>0?<View style={{flex:pendingCount,backgroundColor:t.warning}}/>:null}
+           {acceptedCount>0?<View style={{flex:acceptedCount,backgroundColor:t.accent}}/>:null}
+           {readyCount>0?<View style={{flex:readyCount,backgroundColor:t.success}}/>:null}
+          </View>
+         </>:<Body size="caption" role="status" color="muted">{summary===null?'تعذّر قراءة أعداد الطلبات.':'جارٍ قراءة أعداد الطلبات…'}</Body>}
+        </Stack>
+       </View>
+       <View style={{width:cardW,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:radii.card,padding:spacing.md,gap:spacing.sm,...elevation.raised}}>
+        <Row alignItems="center" justifyContent="space-between">
+         <Body emphasis="strong">جاهزية المتجر</Body>
+         <Badge tone={readyScore===100?'success':readyScore>=60?'accent':'warning'}>{readyScore}%</Badge>
+        </Row>
+        <View style={{height:6,borderRadius:radii.pill,backgroundColor:t.control,overflow:'hidden'}}>
+         <View style={{width:`${readyScore}%`,height:'100%',borderRadius:radii.pill,backgroundColor:readyScore===100?t.success:readyScore>=60?t.accent:t.warning}}/>
+        </View>
+        <Row gap="xs" flexWrap="wrap">
+         {checks.map(check=><Pressable key={check.key} accessibilityRole="button" accessibilityLabel={check.label} disabled={busy} onPress={check.onPress}
+          style={{flexDirection:'row',alignItems:'center',gap:4,paddingHorizontal:spacing.sm,paddingVertical:4,borderRadius:radii.pill,
+           backgroundColor:check.ok?t.successSurface:t.warningSurface}}>
+          <Feather name={check.ok?'check':'alert-triangle'} size={11} color={check.ok?t.success:t.warning}/>
+          <Body size="caption" color={check.ok?'success':'warning'} emphasis="strong">{check.label}</Body>
+         </Pressable>)}
+        </Row>
+       </View>
+       <View style={{width:cardW,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:radii.card,padding:spacing.md,gap:spacing.sm,...elevation.raised}}>
+        <Row alignItems="center" justifyContent="space-between">
+         <Body emphasis="strong">تنبيهات التشغيل</Body>
+         <Badge tone={alertCount>0?'warning':'success'}>{alertCount>0?alertCount:'سليم'}</Badge>
+        </Row>
+        {alertCount===0?<Body size="caption" color="muted">لا توجد عوائق تشغيلية أو تنبيهات مخزون حاليًا.</Body>:
+         <Stack gap="xs">
+          {stockReview&&stockReview.empty>0?<Body size="caption" color="danger">{`نفد مخزون ${stockReview.empty} أصناف.`}</Body>:null}
+          {stockReview&&stockReview.low>0?<Body size="caption" color="warning">{`مخزون ${stockReview.low} أصناف منخفض.`}</Body>:null}
+          {intake.actions.filter(a=>a!=='suspended').slice(0,2).map(action=><Body key={action} size="caption" color="warning">{intakeLabels[action]}</Body>)}
+         </Stack>}
+       </View>
+      </ScrollView>
+      <Row justifyContent="center" gap="xs">
+       {[0,1,2].map(dot=><View key={dot} style={{width:slide===dot?18:6,height:6,borderRadius:3,backgroundColor:slide===dot?t.action:t.border}}/>)}
+      </Row>
+     </Stack>
+     <Stack gap="sm">
+      {[0,3,6].map(start=><Row key={start} gap="sm">
+       {quickTiles.slice(start,start+3).map(tile=><Pressable key={tile.key} accessibilityRole="button" accessibilityLabel={tile.label} disabled={busy} onPress={tile.onPress}
+        style={({pressed})=>({flex:1,minHeight:76,paddingVertical:spacing.sm,paddingHorizontal:spacing.xs,
+         borderRadius:radii.card,borderWidth:1,borderColor:t.border,backgroundColor:pressed?t.tint:t.surface,
+         alignItems:'center',justifyContent:'center',gap:spacing.xs,...elevation.card})}>
+        {tile.badge?<View style={{position:'absolute',top:6,start:6,minWidth:18,height:18,borderRadius:9,paddingHorizontal:4,backgroundColor:t.action,alignItems:'center',justifyContent:'center'}}>
+         <Body size="caption" color="onAction" emphasis="strong">{tile.badge}</Body>
+        </View>:tile.warn?<View style={{position:'absolute',top:8,start:8,width:8,height:8,borderRadius:4,backgroundColor:t.danger}}/>:null}
+        <Feather name={tile.icon} size={20} color={t.text} accessible={false}/>
+        <Body size="caption" emphasis="strong">{tile.label}</Body>
+       </Pressable>)}
+      </Row>)}
+     </Stack>
+     <StoreOrderAttentionPanel client={client} session={session} storeId={storeId}
+      revision={attentionRevision} active busy={busy} onLookup={onOrder}/>
+     <Row justifyContent="flex-start">
+      <Button compact variant="tonal" expanded={showDetails} onPress={()=>setShowDetails(v=>!v)}>
+       {showDetails?'إخفاء التفاصيل والإحصاءات':'المزيد: الإحصاءات وتفاصيل المتجر'}
+      </Button>
+     </Row>
+     {showDetails?<StorePerformance key={storeId} client={client} session={session} storeId={storeId} busy={busy} onOpenStock={openCatalog}
+      onOpenOrders={filter=>{if(filter==='all')onOrders();else if(filter==='active')onActiveOrders();else if(filter==='pending')onPendingOrders();else onPastOrders()}}/>:null}
+    </Stack>;
+   }
    return <>
     <View style={{backgroundColor:bg,borderRadius:radii.card,paddingHorizontal:spacing.lg,paddingVertical:spacing.md,
      borderWidth:isBrand?0:1,borderColor:t.border,...elevation.raised,

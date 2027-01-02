@@ -231,6 +231,7 @@ export function MerchantWorkspaceSections({
       onSetSection('orders');
       void orderOps.refreshOrders(orderOps.orderFilter, [], false, id);
      }}
+     onNavigateSection={onSetSection}
     />
    ) : null}
    {section === 'overview' && profile?.stage === 'published' ? (

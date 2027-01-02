@@ -7,7 +7,6 @@ import {elevation,radii,spacing} from '@bthwani/design-system';
 import {AccountMenuRow,AccountPageHeading,Body,Button,Field,Stack} from '@bthwani/ui/components';
 import {useDesignTheme,useDesignTypography} from '@bthwani/ui/theme';
 import {AccountAppearanceRow} from '@bthwani/ui/device-appearance';
-import {BrandSignature} from '@bthwani/ui/brand-signature';
 import {searchStores} from '../stores/store-search';
 import {MerchantCommandPalette} from './MerchantCommandPalette';
 import type {WorkspaceSection} from './WorkspaceNavigation';
@@ -104,23 +103,16 @@ export function MerchantHeader({wide,stores,selected,busy,hasNotifications=false
    <Button compact variant="ghost" onPress={dismiss}>إغلاق</Button>
   </View>:null;
  return <View style={{zIndex:30,backgroundColor:t.surface,borderRadius:radii.card,borderWidth:1,borderColor:t.border,...elevation.card}}>
-  {!wide?<Stack flexDirection="row" alignItems="center" gap="sm" padding="xs">
-   <View style={{flex:1}}/>
-   <BrandSignature appRole="merchant" compact/>
-   <View style={{flex:1}}/>
-   {iconButton('bell','الإشعارات','notifications')}
-   {iconButton('user','الحساب','account')}
-  </Stack>:null}
-  <Stack flexDirection="row" alignItems="center" gap="sm" padding={wide?'md':'xs'}>
+  <Stack flexDirection="row" alignItems="center" gap="xs" padding={wide?'md':'sm'}>
    <Pressable ref={storeTrigger} aria-expanded={menu==='stores'} accessibilityRole="button" accessibilityLabel={selected ? `تغيير المتجر، ${selected.name}` : 'تغيير المتجر، اختر متجراً'} accessibilityState={{expanded:menu==='stores',disabled:busy}}
     disabled={busy} onPress={()=>toggle('stores')}
-    style={({pressed})=>({flex:wide?undefined:1,minWidth:wide?240:undefined,maxWidth:wide?340:undefined,minHeight:42,borderWidth:1,borderColor:menu==='stores'?t.accent:t.border,borderRadius:radii.pill,
-     paddingHorizontal:spacing.md,paddingVertical:spacing.xs,flexDirection:'row',alignItems:'center',gap:spacing.sm,backgroundColor:menu==='stores'||pressed?t.tint:t.canvas})}>
-    <View style={{width:28,height:28,borderRadius:radii.pill,backgroundColor:t.tint,alignItems:'center',justifyContent:'center'}}>
-     <Feather name="shopping-bag" size={14} color={t.accent}/>
+    style={({pressed})=>({flex:wide?undefined:1,minWidth:wide?240:0,maxWidth:wide?340:undefined,minHeight:40,borderWidth:1,borderColor:menu==='stores'?t.accent:t.border,borderRadius:radii.pill,
+     paddingHorizontal:spacing.md,paddingVertical:spacing.xxs,flexDirection:'row',alignItems:'center',gap:spacing.xs,backgroundColor:menu==='stores'||pressed?t.tint:t.canvas})}>
+    <View style={{width:26,height:26,borderRadius:radii.pill,backgroundColor:t.tint,alignItems:'center',justifyContent:'center'}}>
+     <Feather name="shopping-bag" size={13} color={t.accent}/>
     </View>
-    <View style={{flex:1}}><Body emphasis="strong">{selected?.name??'اختر متجراً'}</Body></View>
-    <Feather name={menu==='stores'?'chevron-up':'chevron-down'} size={16} color={t.muted}/>
+    <View style={{flex:1}}><Body size="caption" emphasis="strong">{selected?.name??'اختر متجراً'}</Body></View>
+    <Feather name={menu==='stores'?'chevron-up':'chevron-down'} size={15} color={t.muted}/>
    </Pressable>
    {wide?<Pressable accessibilityRole="button" accessibilityLabel="البحث السريع والأوامر"
     onPress={()=>{setMenu(null);setPaletteOpen(true)}}
@@ -135,12 +127,12 @@ export function MerchantHeader({wide,stores,selected,busy,hasNotifications=false
    {wide?<View style={{flex:1}}/>:null}
    {!wide?<Pressable accessibilityRole="button" accessibilityLabel="البحث السريع والأوامر"
     onPress={()=>{setMenu(null);setPaletteOpen(true)}}
-    style={({pressed})=>({width:40,height:40,borderRadius:radii.pill,alignItems:'center',justifyContent:'center',
-     borderWidth:1,borderColor:t.border,backgroundColor:pressed?t.tint:t.surface})}>
-    <Feather name="search" size={18} color={t.text}/>
+    style={({pressed})=>({width:38,height:38,borderRadius:radii.pill,alignItems:'center',justifyContent:'center',
+     borderWidth:1,borderColor:t.border,backgroundColor:pressed?t.tint:t.canvas})}>
+    <Feather name="search" size={17} color={t.text}/>
    </Pressable>:null}
-   {wide?iconButton('bell','الإشعارات','notifications'):null}
-   {wide?iconButton('user','الحساب','account'):null}
+   {iconButton('bell','الإشعارات','notifications')}
+   {iconButton('user','الحساب','account')}
   </Stack>
   {Platform.OS==='web'?panel:panel?<Modal transparent visible animationType="fade" onRequestClose={dismiss}>
    <SafeAreaProvider>
