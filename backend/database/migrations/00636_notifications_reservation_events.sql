@@ -43,8 +43,6 @@ REVOKE ALL ON FUNCTION notifications.record_reservation_event(target_reservation
 -- +goose StatementBegin
 CREATE FUNCTION notifications.on_reservation_state_change() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
-DECLARE
-    customer_changed boolean;
 BEGIN
     IF TG_OP = 'INSERT' THEN
         PERFORM notifications.record_reservation_event(NEW.id, NEW.store_id, 'merchant', 'requested');
@@ -56,14 +54,10 @@ BEGIN
     IF NEW.state IN ('confirmed', 'declined') THEN
         PERFORM notifications.record_reservation_event(NEW.id, NEW.store_id, 'customer', NEW.state);
     ELSIF NEW.state = 'cancelled' THEN
-        SELECT EXISTS (
-            SELECT 1 FROM identity.identity_links l
-            WHERE l.provider_subject = NEW.changed_by AND l.person_id = NEW.customer_person_id
-        ) INTO customer_changed;
         PERFORM notifications.record_reservation_event(
             NEW.id,
             NEW.store_id,
-            CASE WHEN customer_changed THEN 'merchant' ELSE 'customer' END,
+            CASE WHEN NEW.cancelled_by_role='customer' THEN 'merchant' ELSE 'customer' END,
             'cancelled'
         );
     END IF;

@@ -99,6 +99,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
 DECLARE
     prior workforce.command_receipts%ROWTYPE;
 BEGIN
+    PERFORM pg_advisory_xact_lock(hashtextextended('workforce.command:'||command::text,0));
     SELECT * INTO prior FROM workforce.command_receipts WHERE request_id = command FOR UPDATE;
     IF NOT FOUND THEN
         RETURN NULL;

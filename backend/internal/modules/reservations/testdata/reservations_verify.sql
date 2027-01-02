@@ -34,6 +34,16 @@ DECLARE
  transition_command uuid;
  start_day date:=current_date+30; end_day date:=current_date+31; r jsonb; remaining integer;
 BEGIN
+ -- Missing and JSON-null fields must never authorize a mutation.
+ IF reservations.decide_store_reservation(owner_subject,store_key,1,first_command,
+    jsonb_build_object('requestId',first_command::text,'expectedRevision','1','action',NULL,'reason',NULL)) IS DISTINCT FROM '400'::jsonb OR
+    reservations.decide_store_reservation(owner_subject,store_key,1,first_command,
+    jsonb_build_object('requestId',first_command::text,'action','cancel','reason',NULL)) IS DISTINCT FROM '400'::jsonb OR
+    reservations.create_reservation(customer_subject,first_command,
+    jsonb_build_object('requestId',first_command::text,'offerId','1','expectedOfferRevision','1','mode','date_range',
+      'quantity',1,'contactName','Test','phone','+967771234567','contactConsentVersion',NULL)) IS DISTINCT FROM '400'::jsonb THEN
+   RAISE EXCEPTION 'Missing reservation input was accepted';
+ END IF;
  IF reservations.store_workspace(other_subject,store_key,0) IS NOT NULL OR
     reservations.store_workspace(owner_subject,store_key,0)->>'eligible'<>'true' THEN
   RAISE EXCEPTION 'Store workspace authorization or eligibility failed';

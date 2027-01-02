@@ -341,9 +341,10 @@ BEGIN
     IF person IS NULL THEN RETURN NULL; END IF;
     IF command_id IS NULL OR body IS NULL OR jsonb_typeof(body) <> 'object' THEN RETURN '400'::jsonb; END IF;
 
+    PERFORM pg_advisory_xact_lock(hashtextextended('classifieds.command:'||command_id::text,0));
     SELECT * INTO existing FROM classifieds.command_receipts WHERE request_id = command_id;
     IF FOUND THEN
-        IF existing.actor_subject = subject AND existing.operation = op AND existing.payload = body THEN
+        IF existing.actor_subject = subject AND existing.operation = op AND existing.payload = jsonb_build_object('body',body,'targetId',target_id,'expectedRevision',expected_revision) THEN
             RETURN existing.response;
         END IF;
         RETURN '409'::jsonb;
@@ -423,7 +424,7 @@ BEGIN
 
     res := classifieds.owner_listing_json(l, rev);
     INSERT INTO classifieds.command_receipts (request_id, actor_subject, operation, target_id, payload, response)
-    VALUES (command_id, subject, op, l.id, body, res);
+    VALUES (command_id, subject, op, l.id, jsonb_build_object('body',body,'targetId',target_id,'expectedRevision',expected_revision), res);
     RETURN res;
 END;
 $$;
@@ -446,11 +447,12 @@ BEGIN
     IF person IS NULL THEN RETURN NULL; END IF;
     IF command_id IS NULL OR target_id IS NULL OR target_id NOT BETWEEN 1 AND 9007199254740991
        OR expected_revision IS NULL OR expected_revision < 1
-       OR action NOT IN ('submit','mark_sold','withdraw','renew') THEN
+       OR action IS NULL OR action NOT IN ('submit','mark_sold','withdraw','renew') THEN
         RETURN '400'::jsonb;
     END IF;
 
     payload_obj := jsonb_build_object('targetId', target_id, 'expectedRevision', expected_revision, 'action', action);
+    PERFORM pg_advisory_xact_lock(hashtextextended('classifieds.command:'||command_id::text,0));
     SELECT * INTO existing FROM classifieds.command_receipts WHERE request_id = command_id;
     IF FOUND THEN
         IF existing.actor_subject = subject AND existing.operation = 'transition_listing' AND existing.payload = payload_obj THEN
@@ -465,7 +467,8 @@ BEGIN
     SELECT * INTO rev FROM classifieds.listing_revisions WHERE id = l.latest_revision_id;
 
     IF action = 'submit' THEN
-        IF l.state = 'suspended' OR rev.review_state = 'pending_review' THEN RETURN '409'::jsonb; END IF;
+        IF l.state NOT IN ('draft','rejected','published') OR rev.review_state = 'pending_review'
+           OR rev.id IS NOT DISTINCT FROM l.approved_revision_id THEN RETURN '409'::jsonb; END IF;
         UPDATE classifieds.listing_revisions SET review_state = 'pending_review', submitted_at = clock_timestamp() WHERE id = rev.id RETURNING * INTO rev;
         UPDATE classifieds.listings
         SET state = CASE WHEN approved_revision_id IS NOT NULL AND state = 'published' THEN 'published' ELSE 'pending_review' END,
@@ -517,6 +520,7 @@ BEGIN
         RETURN '400'::jsonb;
     END IF;
 
+    PERFORM pg_advisory_xact_lock(hashtextextended('classifieds.command:'||command_id::text,0));
     SELECT * INTO existing FROM classifieds.command_receipts WHERE request_id = command_id;
     IF FOUND THEN
         IF existing.actor_subject = subject AND existing.operation = 'create_report' AND existing.target_id = target_id AND existing.payload = body THEN
@@ -553,6 +557,7 @@ BEGIN
     INSERT INTO classifieds.command_receipts (request_id, actor_subject, operation, target_id, payload, response)
     VALUES (command_id, subject, 'create_report', target_id, body, res);
     RETURN res;
+EXCEPTION WHEN unique_violation THEN RETURN '409'::jsonb;
 END;
 $$;
 -- +goose StatementEnd
@@ -629,9 +634,10 @@ BEGIN
         RETURN '400'::jsonb;
     END IF;
 
+    PERFORM pg_advisory_xact_lock(hashtextextended('classifieds.command:'||command_id::text,0));
     SELECT * INTO existing FROM classifieds.command_receipts WHERE request_id = command_id;
     IF FOUND THEN
-        IF existing.actor_subject = actor AND existing.operation = 'operator_decide_listing' AND existing.target_id = target_id AND existing.payload = body THEN
+        IF existing.actor_subject = actor AND existing.operation = 'operator_decide_listing' AND existing.target_id = target_id AND existing.payload = jsonb_build_object('body',body,'expectedRevision',expected_revision) THEN
             RETURN existing.response;
         END IF;
         RETURN '409'::jsonb;
@@ -649,7 +655,7 @@ BEGIN
     SELECT * INTO rev FROM classifieds.listing_revisions WHERE id = l.latest_revision_id;
 
     IF v_decision = 'approve' THEN
-        IF rev.review_state <> 'pending_review' OR l.state = 'suspended' THEN RETURN '409'::jsonb; END IF;
+        IF rev.review_state <> 'pending_review' OR l.state NOT IN ('pending_review','published') THEN RETURN '409'::jsonb; END IF;
         UPDATE classifieds.listing_revisions
         SET review_state = 'approved', review_note = v_note, reviewed_by = actor, reviewed_at = clock_timestamp()
         WHERE id = rev.id RETURNING * INTO rev;
@@ -662,7 +668,7 @@ BEGIN
         WHERE id = l.id RETURNING * INTO l;
         INSERT INTO classifieds.moderation_events (listing_id, revision_id, actor, action, note) VALUES (l.id, rev.id, actor, 'approved', v_note);
     ELSIF v_decision = 'reject' THEN
-        IF rev.review_state <> 'pending_review' THEN RETURN '409'::jsonb; END IF;
+        IF rev.review_state <> 'pending_review' OR l.state NOT IN ('pending_review','published') THEN RETURN '409'::jsonb; END IF;
         UPDATE classifieds.listing_revisions
         SET review_state = 'rejected', review_note = v_note, reviewed_by = actor, reviewed_at = clock_timestamp()
         WHERE id = rev.id RETURNING * INTO rev;
@@ -697,7 +703,7 @@ BEGIN
         'openReportCount', (SELECT count(*) FROM classifieds.reports rep WHERE rep.listing_id = l.id AND rep.state = 'open')
     );
     INSERT INTO classifieds.command_receipts (request_id, actor_subject, operation, target_id, payload, response)
-    VALUES (command_id, actor, 'operator_decide_listing', target_id, body, res);
+    VALUES (command_id, actor, 'operator_decide_listing', target_id, jsonb_build_object('body',body,'expectedRevision',expected_revision), res);
     RETURN res;
 END;
 $$;
@@ -775,6 +781,7 @@ BEGIN
         RETURN '400'::jsonb;
     END IF;
 
+    PERFORM pg_advisory_xact_lock(hashtextextended('classifieds.command:'||command_id::text,0));
     SELECT * INTO existing FROM classifieds.command_receipts WHERE request_id = command_id;
     IF FOUND THEN
         IF existing.actor_subject = actor AND existing.operation = 'operator_resolve_report' AND existing.target_id = report_id AND existing.payload = body THEN

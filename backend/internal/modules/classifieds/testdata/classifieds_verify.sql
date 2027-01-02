@@ -3,6 +3,8 @@ INSERT INTO identity.people(id) VALUES (900000000101),(900000000102);
 INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
  ('11111111-1111-4111-8111-111111111101',900000000101),
  ('22222222-2222-4222-8222-222222222202',900000000102);
+INSERT INTO geography.cities(id,country_code,name,active,revision,created_by) OVERRIDING SYSTEM VALUE
+VALUES (900000000109,'YE','Synthetic classified city',true,1,900000000101);
 SET ROLE scope_runtime;
 DO $$
 DECLARE
@@ -98,6 +100,11 @@ BEGIN
     rev := (decided->>'revision')::bigint;
     IF decided->>'state' <> 'published' THEN
         RAISE EXCEPTION 'expected published, got %', decided->>'state';
+    END IF;
+
+    IF classifieds.transition_listing(seller_sub, gen_random_uuid(), listing_id, rev, NULL) IS DISTINCT FROM '400'::jsonb OR
+       classifieds.transition_listing(seller_sub, gen_random_uuid(), listing_id, rev, 'submit') IS DISTINCT FROM '409'::jsonb THEN
+        RAISE EXCEPTION 'Invalid or already approved listing was submitted';
     END IF;
 
     -- Public detail MUST NOT expose contactPhone

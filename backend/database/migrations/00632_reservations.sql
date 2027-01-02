@@ -71,6 +71,7 @@ CREATE TABLE reservations.reservations (
     state text NOT NULL DEFAULT 'requested' CHECK (state IN ('requested','confirmed','declined','cancelled')),
     decision_reason text NOT NULL DEFAULT '' CHECK (char_length(decision_reason)<=500),
     changed_by uuid,
+    cancelled_by_role text CHECK (cancelled_by_role IN ('customer','merchant')),
     revision bigint NOT NULL DEFAULT 1 CHECK (revision>0),
     created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     changed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -256,7 +257,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
 DECLARE o reservations.offers%ROWTYPE; store_zone text; start_at timestamptz; end_at timestamptz; remaining integer;
     start_day date; end_day date; local_start timestamp without time zone;
 BEGIN
-    IF target_offer IS NULL OR target_offer<1 OR period_mode NOT IN ('date_range','appointment') OR
+    IF target_offer IS NULL OR target_offer<1 OR period_mode IS NULL OR period_mode NOT IN ('date_range','appointment') OR
        requested_quantity IS NULL OR requested_quantity NOT BETWEEN 1 AND 1000000 THEN RETURN '400'::jsonb; END IF;
     SELECT offers.* INTO o FROM reservations.offers offers JOIN merchants.published_stores stores ON stores.id=offers.store_id
       WHERE offers.id=target_offer AND offers.state='published' AND reservations.store_is_eligible(offers.store_id)
@@ -265,12 +266,12 @@ BEGIN
     SELECT time_zone INTO store_zone FROM merchants.published_stores WHERE id=o.store_id;
     IF o.mode<>period_mode THEN RETURN '409'::jsonb; END IF;
     IF period_mode='date_range' THEN
-        IF start_date !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' OR end_date !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' OR start_local IS NOT NULL THEN RETURN '400'::jsonb; END IF;
+        IF start_date IS NULL OR end_date IS NULL OR start_date !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' OR end_date !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' OR start_local IS NOT NULL THEN RETURN '400'::jsonb; END IF;
         start_day:=start_date::date; end_day:=end_date::date;
         IF to_char(start_day,'YYYY-MM-DD')<>start_date OR to_char(end_day,'YYYY-MM-DD')<>end_date OR end_day<=start_day OR end_day-start_day>365 THEN RETURN '400'::jsonb; END IF;
         start_at:=start_day::timestamp AT TIME ZONE store_zone; end_at:=end_day::timestamp AT TIME ZONE store_zone;
     ELSE
-        IF start_local !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$' OR start_date IS NOT NULL OR end_date IS NOT NULL THEN RETURN '400'::jsonb; END IF;
+        IF start_local IS NULL OR start_local !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$' OR start_date IS NOT NULL OR end_date IS NOT NULL THEN RETURN '400'::jsonb; END IF;
         local_start:=start_local::timestamp without time zone;
         IF to_char(local_start,'YYYY-MM-DD"T"HH24:MI')<>start_local OR o.appointment_duration_minutes IS NULL THEN RETURN '400'::jsonb; END IF;
         start_at:=local_start AT TIME ZONE store_zone; end_at:=start_at+make_interval(mins=>o.appointment_duration_minutes);
@@ -368,11 +369,11 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
 DECLARE replay jsonb; person bigint; offer reservations.offers%ROWTYPE; block reservations.blocks%ROWTYPE;
     response jsonb; expected_availability bigint; requested_quantity integer; start_at timestamptz; end_at timestamptz;
 BEGIN
-    IF body IS NULL OR jsonb_typeof(body)<>'object' OR body-ARRAY['requestId','expectedAvailabilityRevision','startsAtUtc','endsAtUtc','quantity']<>'{}'::jsonb OR
-       body->>'requestId' IS DISTINCT FROM command::text OR body->>'expectedAvailabilityRevision' !~ '^[1-9][0-9]{0,18}$' OR
-       body->>'startsAtUtc' !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$' OR
-       body->>'endsAtUtc' !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$' OR
-       jsonb_typeof(body->'quantity')<>'number' OR (body->>'quantity') !~ '^[0-9]+$' THEN RETURN '400'::jsonb; END IF;
+    IF command IS NULL OR body IS NULL OR jsonb_typeof(body)<>'object' OR body-ARRAY['requestId','expectedAvailabilityRevision','startsAtUtc','endsAtUtc','quantity']<>'{}'::jsonb OR
+       body->>'requestId' IS DISTINCT FROM command::text OR coalesce(body->>'expectedAvailabilityRevision','') !~ '^[1-9][0-9]{0,18}$' OR
+       coalesce(body->>'startsAtUtc','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$' OR
+       coalesce(body->>'endsAtUtc','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$' OR
+       jsonb_typeof(body->'quantity') IS DISTINCT FROM 'number' OR coalesce((body->>'quantity'),'') !~ '^[0-9]+$' THEN RETURN '400'::jsonb; END IF;
     expected_availability:=(body->>'expectedAvailabilityRevision')::bigint; requested_quantity:=(body->>'quantity')::integer;
     start_at:=(body->>'startsAtUtc')::timestamptz; end_at:=(body->>'endsAtUtc')::timestamptz;
     IF requested_quantity NOT BETWEEN 1 AND 1000000 OR start_at>=end_at THEN RETURN '400'::jsonb; END IF;
@@ -407,9 +408,9 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
 DECLARE replay jsonb; person bigint; offer reservations.offers%ROWTYPE; block reservations.blocks%ROWTYPE;
     response jsonb; expected_availability bigint; expected_block bigint;
 BEGIN
-    IF body IS NULL OR jsonb_typeof(body)<>'object' OR body-ARRAY['requestId','expectedRevision','expectedAvailabilityRevision']<>'{}'::jsonb OR
-       body->>'requestId' IS DISTINCT FROM command::text OR body->>'expectedRevision' !~ '^[1-9][0-9]{0,18}$' OR
-       body->>'expectedAvailabilityRevision' !~ '^[1-9][0-9]{0,18}$' OR target_block<1 THEN RETURN '400'::jsonb; END IF;
+    IF command IS NULL OR body IS NULL OR jsonb_typeof(body)<>'object' OR body-ARRAY['requestId','expectedRevision','expectedAvailabilityRevision']<>'{}'::jsonb OR
+       body->>'requestId' IS DISTINCT FROM command::text OR coalesce(body->>'expectedRevision','') !~ '^[1-9][0-9]{0,18}$' OR
+       coalesce(body->>'expectedAvailabilityRevision','') !~ '^[1-9][0-9]{0,18}$' OR target_block IS NULL OR target_block<1 THEN RETURN '400'::jsonb; END IF;
     expected_block:=(body->>'expectedRevision')::bigint; expected_availability:=(body->>'expectedAvailabilityRevision')::bigint;
     person:=reservations.store_actor(subject,target_store);
     IF person IS NULL THEN RETURN NULL; END IF;
@@ -445,22 +446,22 @@ DECLARE replay jsonb; person bigint; offer reservations.offers%ROWTYPE; response
     title_value text; description_value text; terms_value text; period_mode text; duration_value integer; unit_value text;
     price_value bigint; currency_value text; state_value text;
 BEGIN
-    IF body IS NULL OR jsonb_typeof(body)<>'object' OR body-ARRAY['requestId','title','description','terms','categoryId','mode',
+    IF command IS NULL OR body IS NULL OR jsonb_typeof(body)<>'object' OR body-ARRAY['requestId','title','description','terms','categoryId','mode',
        'appointmentDurationMinutes','priceUnit','unitPriceMinor','currency','capacity','state']<>'{}'::jsonb OR
-       body->>'requestId' IS DISTINCT FROM command::text OR jsonb_typeof(body->'title')<>'string' OR
-       jsonb_typeof(body->'description')<>'string' OR jsonb_typeof(body->'terms')<>'string' OR
-       jsonb_typeof(body->'categoryId')<>'number' OR (body->>'categoryId') !~ '^[0-9]+$' OR
-       jsonb_typeof(body->'mode')<>'string' OR jsonb_typeof(body->'priceUnit')<>'string' OR
-       jsonb_typeof(body->'unitPriceMinor')<>'number' OR (body->>'unitPriceMinor') !~ '^[0-9]+$' OR
-       jsonb_typeof(body->'currency')<>'string' OR jsonb_typeof(body->'capacity')<>'number' OR
-       (body->>'capacity') !~ '^[0-9]+$' OR jsonb_typeof(body->'state')<>'string' OR
+       body->>'requestId' IS DISTINCT FROM command::text OR jsonb_typeof(body->'title') IS DISTINCT FROM 'string' OR
+       jsonb_typeof(body->'description') IS DISTINCT FROM 'string' OR jsonb_typeof(body->'terms') IS DISTINCT FROM 'string' OR
+       jsonb_typeof(body->'categoryId') IS DISTINCT FROM 'number' OR coalesce((body->>'categoryId'),'') !~ '^[0-9]+$' OR
+       jsonb_typeof(body->'mode') IS DISTINCT FROM 'string' OR jsonb_typeof(body->'priceUnit') IS DISTINCT FROM 'string' OR
+       jsonb_typeof(body->'unitPriceMinor') IS DISTINCT FROM 'number' OR coalesce((body->>'unitPriceMinor'),'') !~ '^[0-9]+$' OR
+       jsonb_typeof(body->'currency') IS DISTINCT FROM 'string' OR jsonb_typeof(body->'capacity') IS DISTINCT FROM 'number' OR
+       coalesce((body->>'capacity'),'') !~ '^[0-9]+$' OR jsonb_typeof(body->'state') IS DISTINCT FROM 'string' OR
        NOT body ? 'appointmentDurationMinutes' THEN RETURN '400'::jsonb; END IF;
     title_value:=body->>'title'; description_value:=body->>'description'; terms_value:=body->>'terms';
     category:=(body->>'categoryId')::bigint; period_mode:=body->>'mode'; unit_value:=body->>'priceUnit';
     price_value:=(body->>'unitPriceMinor')::bigint; currency_value:=body->>'currency'; state_value:=body->>'state';
     requested_capacity:=(body->>'capacity')::integer;
     IF jsonb_typeof(body->'appointmentDurationMinutes')='number' THEN
-        IF (body->>'appointmentDurationMinutes') !~ '^[0-9]+$' THEN RETURN '400'::jsonb; END IF;
+        IF coalesce((body->>'appointmentDurationMinutes'),'') !~ '^[0-9]+$' THEN RETURN '400'::jsonb; END IF;
         duration_value:=(body->>'appointmentDurationMinutes')::integer;
     ELSIF body->'appointmentDurationMinutes' IS DISTINCT FROM 'null'::jsonb THEN RETURN '400'::jsonb; END IF;
     IF char_length(title_value) NOT BETWEEN 1 AND 120 OR title_value<>btrim(title_value) OR char_length(description_value)>5000 OR
@@ -469,7 +470,7 @@ BEGIN
        price_value NOT BETWEEN 0 AND 9007199254740991 OR currency_value !~ '^[A-Z]{3}$' OR
        requested_capacity NOT BETWEEN 1 AND 1000000 OR state_value NOT IN ('draft','published','paused') OR
        (period_mode='date_range' AND (duration_value IS NOT NULL OR unit_value<>'day')) OR
-       (period_mode='appointment' AND (duration_value NOT BETWEEN 1 AND 1440 OR unit_value NOT IN ('hour','booking') OR unit_value='hour' AND duration_value%60<>0)) THEN RETURN '400'::jsonb; END IF;
+       (period_mode='appointment' AND (duration_value IS NULL OR duration_value NOT BETWEEN 1 AND 1440 OR unit_value NOT IN ('hour','booking') OR unit_value='hour' AND duration_value%60<>0)) THEN RETURN '400'::jsonb; END IF;
     person:=reservations.store_actor(subject,target_store);
     IF person IS NULL THEN RETURN NULL; END IF;
     replay:=reservations.command_replay(subject,command,'create_offer',target_store,body);
@@ -499,20 +500,20 @@ DECLARE replay jsonb; person bigint; offer reservations.offers%ROWTYPE; response
     requested_capacity integer; title_value text; description_value text; terms_value text; period_mode text; duration_value integer;
     unit_value text; price_value bigint; currency_value text; state_value text;
 BEGIN
-    IF body IS NULL OR jsonb_typeof(body)<>'object' OR body-ARRAY['requestId','expectedRevision','title','description','terms','categoryId','mode',
+    IF command IS NULL OR body IS NULL OR jsonb_typeof(body)<>'object' OR body-ARRAY['requestId','expectedRevision','title','description','terms','categoryId','mode',
        'appointmentDurationMinutes','priceUnit','unitPriceMinor','currency','capacity','state']<>'{}'::jsonb OR
-       body->>'requestId' IS DISTINCT FROM command::text OR body->>'expectedRevision' !~ '^[1-9][0-9]{0,18}$' OR
-       jsonb_typeof(body->'title')<>'string' OR jsonb_typeof(body->'description')<>'string' OR jsonb_typeof(body->'terms')<>'string' OR
-       jsonb_typeof(body->'categoryId')<>'number' OR (body->>'categoryId') !~ '^[0-9]+$' OR jsonb_typeof(body->'mode')<>'string' OR
-       jsonb_typeof(body->'priceUnit')<>'string' OR jsonb_typeof(body->'unitPriceMinor')<>'number' OR
-       (body->>'unitPriceMinor') !~ '^[0-9]+$' OR jsonb_typeof(body->'currency')<>'string' OR
-       jsonb_typeof(body->'capacity')<>'number' OR (body->>'capacity') !~ '^[0-9]+$' OR jsonb_typeof(body->'state')<>'string' OR
-       NOT body ? 'appointmentDurationMinutes' OR target_offer<1 THEN RETURN '400'::jsonb; END IF;
+       body->>'requestId' IS DISTINCT FROM command::text OR coalesce(body->>'expectedRevision','') !~ '^[1-9][0-9]{0,18}$' OR
+       jsonb_typeof(body->'title') IS DISTINCT FROM 'string' OR jsonb_typeof(body->'description') IS DISTINCT FROM 'string' OR jsonb_typeof(body->'terms') IS DISTINCT FROM 'string' OR
+       jsonb_typeof(body->'categoryId') IS DISTINCT FROM 'number' OR coalesce((body->>'categoryId'),'') !~ '^[0-9]+$' OR jsonb_typeof(body->'mode') IS DISTINCT FROM 'string' OR
+       jsonb_typeof(body->'priceUnit') IS DISTINCT FROM 'string' OR jsonb_typeof(body->'unitPriceMinor') IS DISTINCT FROM 'number' OR
+       coalesce((body->>'unitPriceMinor'),'') !~ '^[0-9]+$' OR jsonb_typeof(body->'currency') IS DISTINCT FROM 'string' OR
+       jsonb_typeof(body->'capacity') IS DISTINCT FROM 'number' OR coalesce((body->>'capacity'),'') !~ '^[0-9]+$' OR jsonb_typeof(body->'state') IS DISTINCT FROM 'string' OR
+       NOT body ? 'appointmentDurationMinutes' OR target_offer IS NULL OR target_offer<1 THEN RETURN '400'::jsonb; END IF;
     expected:=(body->>'expectedRevision')::bigint; category:=(body->>'categoryId')::bigint; requested_capacity:=(body->>'capacity')::integer;
     title_value:=body->>'title'; description_value:=body->>'description'; terms_value:=body->>'terms'; period_mode:=body->>'mode';
     unit_value:=body->>'priceUnit'; price_value:=(body->>'unitPriceMinor')::bigint; currency_value:=body->>'currency'; state_value:=body->>'state';
     IF jsonb_typeof(body->'appointmentDurationMinutes')='number' THEN
-        IF (body->>'appointmentDurationMinutes') !~ '^[0-9]+$' THEN RETURN '400'::jsonb; END IF;
+        IF coalesce((body->>'appointmentDurationMinutes'),'') !~ '^[0-9]+$' THEN RETURN '400'::jsonb; END IF;
         duration_value:=(body->>'appointmentDurationMinutes')::integer;
     ELSIF body->'appointmentDurationMinutes' IS DISTINCT FROM 'null'::jsonb THEN RETURN '400'::jsonb; END IF;
     IF char_length(title_value) NOT BETWEEN 1 AND 120 OR title_value<>btrim(title_value) OR char_length(description_value)>5000 OR
@@ -521,7 +522,7 @@ BEGIN
        price_value NOT BETWEEN 0 AND 9007199254740991 OR currency_value !~ '^[A-Z]{3}$' OR
        requested_capacity NOT BETWEEN 1 AND 1000000 OR state_value NOT IN ('draft','published','paused') OR
        (period_mode='date_range' AND (duration_value IS NOT NULL OR unit_value<>'day')) OR
-       (period_mode='appointment' AND (duration_value NOT BETWEEN 1 AND 1440 OR unit_value NOT IN ('hour','booking') OR unit_value='hour' AND duration_value%60<>0)) THEN RETURN '400'::jsonb; END IF;
+       (period_mode='appointment' AND (duration_value IS NULL OR duration_value NOT BETWEEN 1 AND 1440 OR unit_value NOT IN ('hour','booking') OR unit_value='hour' AND duration_value%60<>0)) THEN RETURN '400'::jsonb; END IF;
     person:=reservations.store_actor(subject,target_store);
     IF person IS NULL THEN RETURN NULL; END IF;
     replay:=reservations.command_replay(subject,command,'update_offer',target_offer,body);
@@ -562,13 +563,13 @@ DECLARE replay jsonb; person bigint; offer reservations.offers%ROWTYPE; store_zo
     start_day date; end_day date; local_start timestamp without time zone; start_at timestamptz; end_at timestamptz;
     contact_value text; phone_value text; total_value numeric; remaining integer; units integer;
 BEGIN
-    IF body IS NULL OR jsonb_typeof(body)<>'object' OR body-ARRAY['requestId','offerId','expectedOfferRevision','mode','startDate','endDate',
+    IF command IS NULL OR body IS NULL OR jsonb_typeof(body)<>'object' OR body-ARRAY['requestId','offerId','expectedOfferRevision','mode','startDate','endDate',
        'startLocal','quantity','contactName','phone','contactConsentVersion']<>'{}'::jsonb OR
-       body->>'requestId' IS DISTINCT FROM command::text OR body->>'offerId' !~ '^[1-9][0-9]{0,15}$' OR
-       body->>'expectedOfferRevision' !~ '^[1-9][0-9]{0,18}$' OR body->>'mode' NOT IN ('date_range','appointment') OR
-       jsonb_typeof(body->'quantity')<>'number' OR (body->>'quantity') !~ '^[0-9]+$' OR
-       jsonb_typeof(body->'contactName')<>'string' OR jsonb_typeof(body->'phone')<>'string' OR
-       body->>'contactConsentVersion'<>'reservation-contact-v1' THEN RETURN '400'::jsonb; END IF;
+       body->>'requestId' IS DISTINCT FROM command::text OR coalesce(body->>'offerId','') !~ '^[1-9][0-9]{0,15}$' OR
+       coalesce(body->>'expectedOfferRevision','') !~ '^[1-9][0-9]{0,18}$' OR coalesce(body->>'mode','') NOT IN ('date_range','appointment') OR
+       jsonb_typeof(body->'quantity') IS DISTINCT FROM 'number' OR coalesce((body->>'quantity'),'') !~ '^[0-9]+$' OR
+       jsonb_typeof(body->'contactName') IS DISTINCT FROM 'string' OR jsonb_typeof(body->'phone') IS DISTINCT FROM 'string' OR
+       body->>'contactConsentVersion' IS DISTINCT FROM 'reservation-contact-v1' THEN RETURN '400'::jsonb; END IF;
     target_offer:=(body->>'offerId')::bigint; expected_offer:=(body->>'expectedOfferRevision')::bigint;
     requested_quantity:=(body->>'quantity')::integer; period_mode:=body->>'mode'; contact_value:=body->>'contactName'; phone_value:=body->>'phone';
     IF requested_quantity NOT BETWEEN 1 AND 1000000 OR char_length(contact_value) NOT BETWEEN 1 AND 100 OR
@@ -576,14 +577,14 @@ BEGIN
     IF period_mode='date_range' THEN
         IF NOT body ?& ARRAY['startDate','endDate','startLocal'] OR jsonb_typeof(body->'startDate') IS DISTINCT FROM 'string' OR
            jsonb_typeof(body->'endDate') IS DISTINCT FROM 'string' OR body->'startLocal' IS DISTINCT FROM 'null'::jsonb OR
-           body->>'startDate' !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' OR body->>'endDate' !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN RETURN '400'::jsonb; END IF;
+           coalesce(body->>'startDate','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' OR coalesce(body->>'endDate','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN RETURN '400'::jsonb; END IF;
         start_day:=(body->>'startDate')::date; end_day:=(body->>'endDate')::date;
         IF to_char(start_day,'YYYY-MM-DD')<>body->>'startDate' OR to_char(end_day,'YYYY-MM-DD')<>body->>'endDate' OR
            end_day<=start_day OR end_day-start_day>365 THEN RETURN '400'::jsonb; END IF;
     ELSE
         IF NOT body ?& ARRAY['startDate','endDate','startLocal'] OR body->'startDate' IS DISTINCT FROM 'null'::jsonb OR
            body->'endDate' IS DISTINCT FROM 'null'::jsonb OR jsonb_typeof(body->'startLocal') IS DISTINCT FROM 'string' OR
-           body->>'startLocal' !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$' THEN RETURN '400'::jsonb; END IF;
+           coalesce(body->>'startLocal','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$' THEN RETURN '400'::jsonb; END IF;
         local_start:=(body->>'startLocal')::timestamp without time zone;
         IF to_char(local_start,'YYYY-MM-DD"T"HH24:MI')<>body->>'startLocal' THEN RETURN '400'::jsonb; END IF;
     END IF;
@@ -643,8 +644,8 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
 DECLARE replay jsonb; person bigint; booking reservations.reservations%ROWTYPE; offer reservations.offers%ROWTYPE;
     expected bigint; response jsonb; target_offer bigint; prior_state text;
 BEGIN
-    IF body IS NULL OR jsonb_typeof(body)<>'object' OR body-ARRAY['requestId','expectedRevision']<>'{}'::jsonb OR
-       body->>'requestId' IS DISTINCT FROM command::text OR body->>'expectedRevision' !~ '^[1-9][0-9]{0,18}$' OR target_reservation<1 THEN RETURN '400'::jsonb; END IF;
+    IF command IS NULL OR body IS NULL OR jsonb_typeof(body)<>'object' OR body-ARRAY['requestId','expectedRevision']<>'{}'::jsonb OR
+       body->>'requestId' IS DISTINCT FROM command::text OR coalesce(body->>'expectedRevision','') !~ '^[1-9][0-9]{0,18}$' OR target_reservation IS NULL OR target_reservation<1 THEN RETURN '400'::jsonb; END IF;
     expected:=(body->>'expectedRevision')::bigint;
     SELECT person_id INTO person FROM identity.identity_links WHERE provider_subject=subject;
     IF person IS NULL THEN RETURN NULL; END IF;
@@ -658,7 +659,7 @@ BEGIN
     IF NOT FOUND THEN RETURN '404'::jsonb; END IF;
     IF booking.revision<>expected OR booking.state NOT IN ('requested','confirmed') THEN RETURN '409'::jsonb; END IF;
     prior_state:=booking.state;
-    UPDATE reservations.reservations SET state='cancelled',revision=revision+1,changed_by=subject,changed_at=clock_timestamp()
+    UPDATE reservations.reservations SET state='cancelled',cancelled_by_role='customer',revision=revision+1,changed_by=subject,changed_at=clock_timestamp()
     WHERE id=target_reservation RETURNING * INTO booking;
     IF prior_state='confirmed' THEN
         UPDATE reservations.offers SET availability_revision=availability_revision+1,changed_at=clock_timestamp()
@@ -682,9 +683,9 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
 DECLARE replay jsonb; person bigint; booking reservations.reservations%ROWTYPE; offer reservations.offers%ROWTYPE;
     expected bigint; action_value text; reason_value text; response jsonb; remaining integer; target_offer bigint;
 BEGIN
-    IF body IS NULL OR jsonb_typeof(body)<>'object' OR body-ARRAY['requestId','expectedRevision','action','reason']<>'{}'::jsonb OR
-       body->>'requestId' IS DISTINCT FROM command::text OR body->>'expectedRevision' !~ '^[1-9][0-9]{0,18}$' OR
-       body->>'action' NOT IN ('confirm','decline','cancel') OR NOT body ? 'reason' OR target_reservation<1 THEN RETURN '400'::jsonb; END IF;
+    IF command IS NULL OR body IS NULL OR jsonb_typeof(body)<>'object' OR body-ARRAY['requestId','expectedRevision','action','reason']<>'{}'::jsonb OR
+       body->>'requestId' IS DISTINCT FROM command::text OR coalesce(body->>'expectedRevision','') !~ '^[1-9][0-9]{0,18}$' OR
+       coalesce(body->>'action','') NOT IN ('confirm','decline','cancel') OR NOT body ? 'reason' OR jsonb_typeof(body->'reason') NOT IN ('string','null') OR target_reservation IS NULL OR target_reservation<1 THEN RETURN '400'::jsonb; END IF;
     expected:=(body->>'expectedRevision')::bigint; action_value:=body->>'action'; reason_value:=coalesce(body->>'reason','');
     IF (action_value='decline' AND char_length(btrim(reason_value)) NOT BETWEEN 1 AND 500) OR char_length(reason_value)>500 THEN RETURN '400'::jsonb; END IF;
     person:=reservations.store_actor(subject,target_store);
@@ -713,7 +714,7 @@ BEGIN
         WHERE id=target_reservation RETURNING * INTO booking;
     ELSE
         IF booking.state<>'confirmed' THEN RETURN '409'::jsonb; END IF;
-        UPDATE reservations.reservations SET state='cancelled',decision_reason='',revision=revision+1,changed_by=subject,changed_at=clock_timestamp()
+        UPDATE reservations.reservations SET state='cancelled',cancelled_by_role='merchant',decision_reason='',revision=revision+1,changed_by=subject,changed_at=clock_timestamp()
         WHERE id=target_reservation RETURNING * INTO booking;
         UPDATE reservations.offers SET availability_revision=availability_revision+1,changed_at=clock_timestamp()
         WHERE id=offer.id RETURNING * INTO offer;
@@ -723,6 +724,7 @@ BEGIN
         'endsAtUtc',to_char(booking.ends_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'));
     INSERT INTO reservations.command_receipts VALUES(command,subject,'decide_store_reservation',target_reservation,body,response,clock_timestamp());
     RETURN response;
+EXCEPTION WHEN numeric_value_out_of_range OR invalid_text_representation THEN RETURN '400'::jsonb;
 END;
 $$;
 -- +goose StatementEnd

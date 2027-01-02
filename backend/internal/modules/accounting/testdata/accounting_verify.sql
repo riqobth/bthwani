@@ -149,6 +149,9 @@ $$;
 DO $$
 DECLARE
     v_actor uuid := gen_random_uuid();
+    supplier_id bigint;
+    other_supplier_id bigint;
+    wrong_pay_id bigint;
     inv1_id bigint;
     inv2_id bigint;
     pay_id bigint;
@@ -161,17 +164,29 @@ DECLARE
     link1 jsonb;
     link_dup jsonb;
 BEGIN
+    supplier_id := (accounting.company_create_party(v_actor, 'YER', gen_random_uuid(),
+        jsonb_build_object('kind','supplier','name','Synthetic supplier A'))->>'id')::bigint;
+    other_supplier_id := (accounting.company_create_party(v_actor, 'YER', gen_random_uuid(),
+        jsonb_build_object('kind','supplier','name','Synthetic supplier B'))->>'id')::bigint;
     inv1_id := (accounting.company_post_entry(v_actor, 'YER', gen_random_uuid(), jsonb_build_object(
-        'entryKind', 'supplier_bill', 'direction', 'credit', 'entryDate', '2027-02-01', 'amountMinor', 10000, 'currency', 'YER', 'description', 'Bill 1'
+        'entryKind', 'supplier_bill', 'direction', 'credit', 'partyId', supplier_id, 'entryDate', '2027-02-01', 'amountMinor', 10000, 'currency', 'YER', 'description', 'Bill 1'
     ))->>'id')::bigint;
 
     inv2_id := (accounting.company_post_entry(v_actor, 'YER', gen_random_uuid(), jsonb_build_object(
-        'entryKind', 'supplier_bill', 'direction', 'credit', 'entryDate', '2027-02-02', 'amountMinor', 8000, 'currency', 'YER', 'description', 'Bill 2'
+        'entryKind', 'supplier_bill', 'direction', 'credit', 'partyId', supplier_id, 'entryDate', '2027-02-02', 'amountMinor', 8000, 'currency', 'YER', 'description', 'Bill 2'
     ))->>'id')::bigint;
 
     pay_id := (accounting.company_post_entry(v_actor, 'YER', gen_random_uuid(), jsonb_build_object(
-        'entryKind', 'payment', 'direction', 'credit', 'entryDate', '2027-02-03', 'amountMinor', 12000, 'currency', 'YER', 'description', 'Combined payment'
+        'entryKind', 'payment', 'direction', 'credit', 'partyId', supplier_id, 'entryDate', '2027-02-03', 'amountMinor', 12000, 'currency', 'YER', 'description', 'Combined payment'
     ))->>'id')::bigint;
+
+    wrong_pay_id := (accounting.company_post_entry(v_actor, 'YER', gen_random_uuid(), jsonb_build_object(
+        'entryKind','payment','direction','credit','partyId',other_supplier_id,'entryDate','2027-02-03',
+        'amountMinor',12000,'currency','YER')) ->> 'id')::bigint;
+    IF accounting.company_allocate_entry(v_actor,'YER',gen_random_uuid(),jsonb_build_object(
+        'invoiceEntryId',inv1_id,'paymentEntryId',wrong_pay_id,'amountMinor',1000)) IS DISTINCT FROM '400'::jsonb THEN
+        RAISE EXCEPTION 'Allocation accepted a different supplier';
+    END IF;
 
     -- Partial allocation 1: 7000 of 12000 to Bill 1
     alloc1 := accounting.company_allocate_entry(v_actor, 'YER', gen_random_uuid(), jsonb_build_object(

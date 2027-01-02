@@ -77,8 +77,9 @@ BEGIN
     OR (destination_value<>'reservations' AND parent_value IS NOT NULL)
     OR (EXISTS(SELECT FROM merchants.discovery_categories child WHERE child.parent_id=target) AND
         (destination_value<>c.destination OR parent_value IS NOT NULL))
-    OR (destination_value<>'stores' AND EXISTS(SELECT FROM merchants.store_drafts WHERE category_id=target)) THEN RETURN '409'::jsonb; END IF;
-  IF (c.name_ar,c.destination,c.icon,c.sort_order,c.active,c.parent_id)=(ar,destination_value,icon_value,position_value,enabled,parent_value) THEN RETURN merchants.discovery_category_json(c); END IF;
+    OR (destination_value<>c.destination AND (EXISTS(SELECT FROM merchants.store_drafts WHERE category_id=target)
+       OR EXISTS(SELECT FROM merchants.store_reservation_categories WHERE category_id=target))) THEN RETURN '409'::jsonb; END IF;
+  IF (c.name_ar,c.destination,c.icon,c.sort_order,c.active,c.parent_id) IS NOT DISTINCT FROM (ar,destination_value,icon_value,position_value,enabled,parent_value) THEN RETURN merchants.discovery_category_json(c); END IF;
   previous:=merchants.discovery_category_json(c);
   UPDATE merchants.discovery_categories SET name_ar=ar,destination=destination_value,icon=icon_value,sort_order=position_value,
    active=enabled,parent_id=parent_value,revision=revision+1 WHERE id=target RETURNING * INTO c;

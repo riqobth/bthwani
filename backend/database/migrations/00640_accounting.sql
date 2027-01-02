@@ -138,6 +138,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
 DECLARE
     prior accounting.command_receipts%ROWTYPE;
 BEGIN
+    PERFORM pg_advisory_xact_lock(hashtextextended('accounting.command:'||command::text,0));
     SELECT * INTO prior FROM accounting.command_receipts WHERE request_id = command FOR UPDATE;
     IF NOT FOUND THEN
         RETURN NULL;
@@ -228,8 +229,8 @@ BEGIN
             'wageAccrualsMinor', coalesce(sum(CASE WHEN entry_kind = 'wage_accrual' THEN amount_minor ELSE 0 END) FILTER (WHERE reversed_by_entry_id IS NULL), 0),
             'transfersMinor', coalesce(sum(CASE WHEN entry_kind = 'transfer' THEN amount_minor ELSE 0 END) FILTER (WHERE reversed_by_entry_id IS NULL), 0),
             'netPeriodMinor', coalesce(
-                sum(CASE WHEN entry_kind IN ('sale_invoice', 'receipt') THEN amount_minor
-                         WHEN entry_kind IN ('supplier_bill', 'expense', 'payment', 'wage_payment') THEN -amount_minor
+                sum(CASE WHEN entry_kind = 'sale_invoice' THEN amount_minor
+                         WHEN entry_kind IN ('supplier_bill', 'expense', 'wage_accrual') THEN -amount_minor
                          ELSE 0 END) FILTER (WHERE reversed_by_entry_id IS NULL), 0)
         ) AS row_json
         FROM accounting.entries
@@ -384,7 +385,7 @@ BEGIN
     IF char_length(v_name) NOT BETWEEN 1 AND 80
        OR v_kind NOT IN ('cash', 'bank', 'other')
        OR v_curr !~ '^[A-Z]{3}$'
-       OR abs(v_open) > 9007199254740991 THEN
+       OR v_open NOT BETWEEN -9007199254740991 AND 9007199254740991 THEN
         RETURN '400'::jsonb;
     END IF;
 

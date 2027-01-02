@@ -28,6 +28,9 @@ CREATE OR REPLACE FUNCTION logistics.check_parcel_policy() RETURNS trigger
     AS $$
 DECLARE p logistics.parcel_policy_versions; needs_validation boolean := false;
 BEGIN
+  IF NEW.status='quoted' AND NEW.parcel_policy_version IS NULL THEN
+    RAISE EXCEPTION 'parcel classification required before quote' USING ERRCODE='22023';
+  END IF;
   IF TG_OP='UPDATE' THEN
     IF OLD.parcel_policy_version IS NOT NULL AND
        (NEW.parcel_policy_version IS DISTINCT FROM OLD.parcel_policy_version OR

@@ -209,6 +209,14 @@ BEGIN
        OR pay.entry_kind NOT IN ('receipt', 'payment', 'advance', 'wage_payment') THEN
         RETURN '400'::jsonb;
     END IF;
+    IF NOT (
+        (inv.entry_kind='sale_invoice' AND inv.direction='debit' AND pay.entry_kind='receipt' AND pay.direction='debit'
+         AND inv.party_id IS NOT NULL AND inv.party_id IS NOT DISTINCT FROM pay.party_id)
+        OR (inv.entry_kind='supplier_bill' AND inv.direction='credit' AND pay.entry_kind IN ('payment','advance') AND pay.direction='credit'
+            AND inv.party_id IS NOT NULL AND inv.party_id IS NOT DISTINCT FROM pay.party_id)
+        OR (inv.entry_kind='wage_accrual' AND inv.direction='credit' AND pay.entry_kind IN ('wage_payment','advance') AND pay.direction='credit'
+            AND inv.employee_id IS NOT NULL AND inv.employee_id IS NOT DISTINCT FROM pay.employee_id)
+    ) THEN RETURN '400'::jsonb; END IF;
     IF inv.currency <> pay.currency THEN
         RETURN '400'::jsonb;
     END IF;
