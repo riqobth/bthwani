@@ -613,12 +613,11 @@ export function CustomerReservationsContent({
       {directOfferState==='failed'?<Banner tone="warning"><Body>تعذّر تحميل عرض الحجز الآن. أعد المحاولة أو تابع العروض الحالية.</Body>
        <Row gap="sm" flexWrap="wrap"><Button variant="secondary" onPress={()=>setDirectOfferRetry(value=>value+1)}>إعادة تحميل العرض</Button>
         <Button compact variant="secondary" onPress={()=>router.replace({pathname:'/',params:{reservations:'1'}})}>عرض العروض الحالية</Button></Row></Banner>:null}
-      <Stack gap="xs">
-        <SectionTitle>العروض والحجوزات</SectionTitle>
-        <Body color="muted">
-          اختر عرضًا وأرسل طلبًا للتاجر. لا يتم تحصيل مبلغ عند إرسال الطلب.
-        </Body>
-      </Stack>
+      {!selected ? null : (
+        <Stack gap="xs">
+          <SectionTitle>العروض والحجوزات</SectionTitle>
+        </Stack>
+      )}
       {notice ? <Banner tone="success">{notice}</Banner> : null}
       {error ? <Banner tone="warning">{error}</Banner> : null}
       {hasPendingRetry && session ? (
@@ -798,14 +797,22 @@ export function CustomerReservationsContent({
             </Button>
           </Row>
           {activeTab === "offers" ? <>
-          <SectionTitle>العروض المتاحة</SectionTitle>
-          <Stack gap="sm">
-            <Field label="ابحث داخل عروض الحجوزات" value={offerSearch} onChangeText={setOfferSearch} autoCapitalize="none" returnKeyType="search" onSubmitEditing={() => void applyOfferFilter(categoryId, offerSearch)} />
-            <Row gap="sm" alignItems="center">
-              <Button variant="secondary" disabled={offers === null} onPress={() => void applyOfferFilter(categoryId, offerSearch)}>بحث</Button>
-              {appliedSearch || categoryId !== null ? <Button compact variant="secondary" disabled={offers === null} onPress={() => { setOfferSearch(""); void applyOfferFilter(null, ""); }}>مسح البحث والتصنيف</Button> : null}
+          <Stack gap="xs">
+            <Row gap="xs" alignItems="flex-end">
+              <Stack flex={1}>
+                <Field label="" placeholder="ابحث عن شاليه، فندق، مزرعة…" value={offerSearch} onChangeText={setOfferSearch} autoCapitalize="none" returnKeyType="search" onSubmitEditing={() => void applyOfferFilter(categoryId, offerSearch)} />
+              </Stack>
+              <Button compact variant="tonal" disabled={offers === null} onPress={() => void applyOfferFilter(categoryId, offerSearch)}>بحث</Button>
             </Row>
-            <Body color="muted" role="status">{categoryId === null ? "كل العروض" : `التصنيف المختار: ${categories?.find((row) => row.id === categoryId)?.nameAr ?? "تصنيف"}`}{appliedSearch ? ` · البحث: ${appliedSearch}` : ""}</Body>
+            {appliedSearch || categoryId !== null ? (
+              <Row gap="xs" alignItems="center" justifyContent="space-between">
+                <Body size="caption" color="muted" role="status">
+                  {categoryId !== null ? `${categories?.find((row) => row.id === categoryId)?.nameAr ?? "تصنيف"}` : ""}
+                  {appliedSearch ? `${categoryId !== null ? " · " : ""}${appliedSearch}` : ""}
+                </Body>
+                <Button compact variant="secondary" disabled={offers === null} onPress={() => { setOfferSearch(""); void applyOfferFilter(null, ""); }}>مسح</Button>
+              </Row>
+            ) : null}
             {categories && !categoryError ? <>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>
                 <Button
@@ -944,7 +951,9 @@ export function CustomerReservationsContent({
               }
             }}/>:null}
           {offerNextAfter > 0 ? <Button variant="secondary" disabled={offerLoadingMore || offers === null} onPress={() => void loadMoreOffers()}>{offerLoadingMore ? "جارٍ تحميل المزيد…" : "عرض مزيد من العروض"}</Button> : null}
-          <Button compact variant="secondary" disabled={busy || offers === null} onPress={() => void refresh()}>تحديث العروض والحجوزات</Button>
+          {offers !== null && offers.length === 0 ? (
+            <Button compact variant="secondary" disabled={busy} onPress={() => void refresh()}>تحديث العروض</Button>
+          ) : null}
           </> : null}
           {allCategoriesOpen && categories ? (
             <Modal visible transparent animationType="fade" onRequestClose={() => setAllCategoriesOpen(false)}>
