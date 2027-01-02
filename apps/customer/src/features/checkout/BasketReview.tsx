@@ -50,7 +50,10 @@ function BasketStatus({id,cart,shop,busy,onOpen}:{id:number;cart:Cart;shop:Shop;
     {lines.length>3?<Button compact variant="ghost" expanded={expanded}
      onPress={()=>setExpanded(value=>!value)}>{expanded?'إخفاء بعض الأصناف':`عرض بقية الأصناف (${lines.length-3})`}</Button>:null}
    </Stack>
-   <Body emphasis="strong">مجموع أصناف المتجر: {formatMoney(review.total,review.currency)}</Body>
+   <Stack gap="xs">
+    <Body emphasis="strong">مجموع أصناف المتجر: {formatMoney(review.total,review.currency)}</Body>
+    <Body size="caption" color="muted">* الإجمالي قبل رسوم التوصيل.</Body>
+   </Stack>
   </>:null}
   <Row gap="sm" flexWrap="wrap">
    <Button variant="tonal" disabled={busy} onPress={()=>onOpen(id)}>فتح سلة المتجر</Button>

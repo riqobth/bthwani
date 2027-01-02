@@ -693,6 +693,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
        </Stack>
        <Feather name="check-circle" size={20} color={theme.accent} accessible={false}/>
       </Row>
+      <Body size="caption" color="muted">هذا المتجر يقبل الدفع بالمحفظة فقط حاليًا.</Body>
       {api&&session&&scope&&review.currency&&payableTotal!==null?
        <CheckoutWalletNotice key={`${scope}:${review.currency}`} client={api} session={session}
         currency={review.currency} amount={payableTotal}/>:null}
