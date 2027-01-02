@@ -9,15 +9,18 @@ import {useDesignTheme,useDesignTypography} from '@bthwani/ui/theme';
 import {AccountAppearanceRow} from '@bthwani/ui/device-appearance';
 import {BrandSignature} from '@bthwani/ui/brand-signature';
 import {searchStores} from '../stores/store-search';
+import {MerchantCommandPalette} from './MerchantCommandPalette';
+import type {WorkspaceSection} from './WorkspaceNavigation';
 
 type Menu='stores'|'notifications'|'account'|null;
-export function MerchantHeader({wide,stores,selected,busy,hasNotifications=false,onSelect,onManage,onSecurity,onWallet,onPayout,onPersonalAppearance,onRefresh,onLogout,notifications}:{
- wide:boolean;stores:readonly Store[];selected:Store|null;busy:boolean;hasNotifications?:boolean;onSelect:(id:number)=>void;onManage:()=>void;
+export function MerchantHeader({wide,stores,selected,busy,hasNotifications=false,reservationEligible=false,shoppingEnabled=true,onSelectSection,onSelect,onManage,onSecurity,onWallet,onPayout,onPersonalAppearance,onRefresh,onLogout,notifications}:{
+ wide:boolean;stores:readonly Store[];selected:Store|null;busy:boolean;hasNotifications?:boolean;reservationEligible?:boolean;shoppingEnabled?:boolean;onSelectSection?:(section:WorkspaceSection)=>void;onSelect:(id:number)=>void;onManage:()=>void;
  onSecurity:()=>void;onWallet?:()=>void;onPayout?:()=>void;onPersonalAppearance:()=>void;onRefresh:()=>void;onLogout:()=>void;notifications?:(close:()=>void)=>ReactNode;
 }){
  const t=useDesignTheme();
  const typeStyle=useDesignTypography();
  const [menu,setMenu]=useState<Menu>(null);
+ const [paletteOpen,setPaletteOpen]=useState(false);
  const [query,setQuery]=useState('');
  const storeTrigger=useRef<ComponentRef<typeof Pressable>>(null);
  const notificationsTrigger=useRef<ComponentRef<typeof Pressable>>(null);
@@ -28,6 +31,18 @@ export function MerchantHeader({wide,stores,selected,busy,hasNotifications=false
   setMenu(null);
   if(Platform.OS==='web')trigger.current?.focus();
  };
+ useEffect(()=>{
+  if(Platform.OS!=='web')return;
+  const openOnShortcut=(event:KeyboardEvent)=>{
+   if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='k'){
+    event.preventDefault();
+    setMenu(null);
+    setPaletteOpen(v=>!v);
+   }
+  };
+  document.addEventListener('keydown',openOnShortcut);
+  return ()=>document.removeEventListener('keydown',openOnShortcut);
+ },[]);
  useEffect(()=>{
   if(Platform.OS!=='web'||!menu)return;
   if(menu!=='account')panelRef.current?.focus();
@@ -107,7 +122,23 @@ export function MerchantHeader({wide,stores,selected,busy,hasNotifications=false
     <View style={{flex:1}}><Body emphasis="strong">{selected?.name??'اختر متجراً'}</Body></View>
     <Feather name={menu==='stores'?'chevron-up':'chevron-down'} size={16} color={t.muted}/>
    </Pressable>
+   {wide?<Pressable accessibilityRole="button" accessibilityLabel="البحث السريع والأوامر"
+    onPress={()=>{setMenu(null);setPaletteOpen(true)}}
+    style={({pressed})=>({flex:1,maxWidth:360,minHeight:40,borderRadius:radii.pill,borderWidth:1,borderColor:t.border,
+     backgroundColor:pressed?t.tint:t.canvas,paddingHorizontal:spacing.md,flexDirection:'row',alignItems:'center',gap:spacing.sm})}>
+    <Feather name="search" size={16} color={t.muted}/>
+    <Text style={{...typeStyle('caption'),color:t.muted,flex:1}}>ابحث أو نفّذ أمرًا…</Text>
+    {Platform.OS==='web'?<View style={{paddingHorizontal:6,paddingVertical:1,borderRadius:6,backgroundColor:t.surface,borderWidth:1,borderColor:t.border}}>
+     <Text style={{...typeStyle('caption'),color:t.muted,fontSize:11}}>Ctrl+K</Text>
+    </View>:null}
+   </Pressable>:null}
    {wide?<View style={{flex:1}}/>:null}
+   {!wide?<Pressable accessibilityRole="button" accessibilityLabel="البحث السريع والأوامر"
+    onPress={()=>{setMenu(null);setPaletteOpen(true)}}
+    style={({pressed})=>({width:40,height:40,borderRadius:radii.pill,alignItems:'center',justifyContent:'center',
+     borderWidth:1,borderColor:t.border,backgroundColor:pressed?t.tint:t.surface})}>
+    <Feather name="search" size={18} color={t.text}/>
+   </Pressable>:null}
    {wide?iconButton('bell','الإشعارات','notifications'):null}
    {wide?iconButton('user','الحساب','account'):null}
   </Stack>
@@ -171,5 +202,22 @@ export function MerchantHeader({wide,stores,selected,busy,hasNotifications=false
     </ScrollView>
    </SafeAreaView></SafeAreaProvider>
   </Modal>:null}
+  <MerchantCommandPalette
+   visible={paletteOpen}
+   onClose={()=>setPaletteOpen(false)}
+   stores={stores}
+   selectedStoreId={selected?.id}
+   busy={busy}
+   reservationEligible={reservationEligible}
+   shoppingEnabled={shoppingEnabled}
+   onSelectSection={onSelectSection}
+   onSelectStore={id=>{if(id!==selected?.id)onSelect(id)}}
+   onManageStores={onManage}
+   onPayout={onPayout}
+   onWallet={onWallet}
+   onSecurity={onSecurity}
+   onPersonalAppearance={onPersonalAppearance}
+   onRefresh={onRefresh}
+  />
  </View>;
 }

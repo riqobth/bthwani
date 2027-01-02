@@ -496,6 +496,8 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  const header = session && !logoutPending ? (
   <MerchantHeader
    wide={wide} stores={stores} selected={selected} busy={busy} hasNotifications={hasNotifications}
+   reservationEligible={reservationEligible} shoppingEnabled={shoppingEnabled}
+   onSelectSection={selected && access.get(selected.id)==='owner' ? next => {setWalletScope(undefined); setSection(next);} : undefined}
    onSelect={id => {setWalletScope(undefined); switchStore(id);}}
    onManage={() => {setWalletScope(undefined); switchStore(0);}}
    onSecurity={() => setSecurityOpen(true)} onPersonalAppearance={() => setPersonalOpen(true)}
