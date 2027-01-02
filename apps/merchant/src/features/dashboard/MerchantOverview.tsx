@@ -315,10 +315,12 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
        const tasks:{key:string;label:string;detail:string;count?:number;tone:'warning'|'danger'|'accent';icon:'inbox'|'alert-circle'|'trending-down'|'sliders';action:()=>void}[]=[];
        if(stockReview&&stockReview.empty>0)tasks.push({key:'empty-stock',label:'أصناف نفد مخزونها',detail:'حدّث الكمية لتعود للبيع',count:stockReview.empty,tone:'danger',icon:'alert-circle',action:()=>openCatalog('empty')});
        if(stockReview&&stockReview.low>0)tasks.push({key:'low-stock',label:'أصناف منخفضة المخزون',detail:'راجع الرصيد قبل نفاده',count:stockReview.low,tone:'warning',icon:'trending-down',action:()=>openCatalog('low')});
-       const firstIntake=intake.actions.find(a=>a!=='suspended');
-       if(firstIntake)tasks.push({key:`intake-${firstIntake}`,label:intakeLabels[firstIntake],
-        detail:firstIntake==='offers'||firstIntake==='stock'||firstIntake==='orderability'?'إدارة العروض والمخزون':intakeLinks[firstIntake],
-        count:intake.actions.length,tone:'warning',icon:'sliders',action:()=>openIntake(firstIntake)});
+       for(const action of intake.actions){
+        if(action==='suspended')continue;
+        tasks.push({key:`intake-${action}`,label:intakeLabels[action],
+         detail:action==='offers'||action==='stock'||action==='orderability'?'إدارة العروض والمخزون':intakeLinks[action],
+         tone:'warning',icon:'sliders',action:()=>openIntake(action)});
+       }
        if(tasks.length===0)return null;
        return <View testID="merchant-open-tasks" style={{backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:radii.card,overflow:'hidden',...elevation.raised}}>
         <Row alignItems="center" justifyContent="space-between" gap="sm" padding="md">

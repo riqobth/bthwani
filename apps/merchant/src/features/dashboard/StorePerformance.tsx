@@ -1,11 +1,17 @@
+import Feather from '@expo/vector-icons/Feather';
 import {useEffect,useState} from 'react';
-import {AppState,useWindowDimensions} from 'react-native';
+import {AppState,Pressable,useWindowDimensions} from 'react-native';
+import {radii,spacing} from '@bthwani/design-system';
 import {formatMoney,type productClient,type Session,type StoreStockPriorities,type StorePerformanceDays} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,MetricTile,Row,SectionTitle,Skeleton,Stack} from '@bthwani/ui/components';
+import {useDesignTheme} from '@bthwani/ui/theme';
 import {useProductDateTime} from '@bthwani/ui/date-time';
 
 const labels={pending:'بانتظار القبول',accepted:'قيد التحضير',ready:'جاهز للتسليم',
  completed:'مكتمل',cancelled:'ملغي',rejected:'مرفوض'} as const;
+const statusFilters:Record<keyof typeof labels,'pending'|'active'|'past'>={
+ pending:'pending',accepted:'active',ready:'active',completed:'past',cancelled:'past',rejected:'past',
+};
 const statuses=Object.keys(labels) as (keyof typeof labels)[];
 const periods:StorePerformanceDays[]=[7,30];
 const measuredLabels={mass:'الوزن',volume:'الحجم',length:'الطول'} as const;
@@ -13,6 +19,7 @@ const measuredLabels={mass:'الوزن',volume:'الحجم',length:'الطول'}
 type Read={client:ReturnType<typeof productClient>;session:Session;storeId:number;days:StorePerformanceDays;revision:number;data:StoreStockPriorities|null;receivedAt?:string};
 
 export function StorePerformance({client,session,storeId,onOpenStock,onOpenOrders,busy:workspaceBusy}:{client:ReturnType<typeof productClient>;session:Session;storeId:number;onOpenStock:(id:number|'low'|'empty'|null)=>void;onOpenOrders:(filter:'all'|'active'|'pending'|'past')=>void;busy:boolean}){
+ const t=useDesignTheme();
  const formatDate=useProductDateTime();
  const {width,fontScale}=useWindowDimensions();
  const available=width/Math.max(1,fontScale);
@@ -111,13 +118,20 @@ export function StorePerformance({client,session,storeId,onOpenStock,onOpenOrder
        {row.map(key=>{
         const count=data.counts[key];
         const share=totalOrders>0?Math.round((count/totalOrders)*100):null;
-        return <Stack key={key} flex={1} testID={`performance-status-${key}`} background="canvas" borderWidth={1} borderColor="border" radius="control" padding="md" gap="xs">
-         <Body size="caption" color="muted">{labels[key]}</Body>
+        return <Pressable key={key} testID={`performance-status-${key}`} accessibilityRole="button"
+         accessibilityLabel={`عرض ${labels[key]} (${count})`} disabled={workspaceBusy}
+         onPress={()=>onOpenOrders(statusFilters[key])}
+         style={({pressed})=>({flex:1,backgroundColor:pressed?t.control:t.canvas,borderWidth:1,borderColor:t.border,
+          borderRadius:radii.control,padding:spacing.md,gap:spacing.xs,opacity:workspaceBusy?0.5:1})}>
+         <Row alignItems="center" justifyContent="space-between" gap="xs">
+          <Body size="caption" color="muted">{labels[key]}</Body>
+          <Feather name="chevron-left" size={14} color={t.muted} accessible={false}/>
+         </Row>
          <Row alignItems="center" justifyContent="space-between" gap="xs">
           <SectionTitle>{count}</SectionTitle>
           {share!==null?<Body size="caption" color="muted">{share}%</Body>:null}
          </Row>
-        </Stack>;
+        </Pressable>;
        })}
       </Stack>)}
      <Body size="caption" color="muted">التصنيف حسب الحالة الحالية للطلبات المنشأة خلال الفترة.</Body>
