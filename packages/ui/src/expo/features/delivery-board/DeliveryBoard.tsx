@@ -102,7 +102,7 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
       {role==='captain'&&showAccountSecurity&&(!workspaceHeader||workspaceAccount)?<DevicePrivacySetting/>:null}
       {showAccountSecurity&&(!workspaceHeader||workspaceAccount)?<PasswordPanel key={`password:${client.context(session)}`} client={client} session={session}/>:null}
      </Stack>:null}
-     {showLogout&&workspaceAccount?<Button disabled={busy} onPress={()=>{onLogout?.();void act('logout')}}>تسجيل الخروج</Button>:null}
+     {showLogout&&workspaceAccount?<Button variant="danger" disabled={busy} onPress={()=>{onLogout?.();void act('logout')}}>تسجيل الخروج</Button>:null}
     </>}
   </Stack>
  </ScrollView>{workspaceFullscreen&&workspaceHeaderContent?<View style={{position:'absolute',top:StatusBar.currentHeight??spacing.sm,start:spacing.sm,end:spacing.sm,zIndex:8}}>{workspaceHeaderContent}</View>:null}{floating?<View onLayout={event=>setFooterHeight(event.nativeEvent.layout.height)}
