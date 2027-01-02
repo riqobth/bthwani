@@ -210,12 +210,12 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
     <Descriptions column={1} items={[
      {key:'store',label:'المتجر',children: selected.storeName+' · #'+selected.storeId},
      {key:'rating',label:'تقييم المتجر الحالي',children:<StoreRating key={selected.storeId+':'+detailRevision} client={client} id={selected.storeId}/>},
-     {key:'status',label:'الحالة',children:labels[selected.status]},
+     {key:'status',label:'الحالة',children:labels[selected.status]??selected.status},
      {key:'date',label:'تاريخ الإنشاء',children:date(selected.createdAt)},
      {key:'total',label:'المبلغ',children:formatMoney(selected.totalMinor,selected.currency)},
      {key:'payment',label:'حالة الدفع',children:selected.paymentSplit?
        {unpaid:'بانتظار حجز المحفظة',wallet_held:'المحفظة محجوزة والنقد مستحق',cash_collected:'تم تحصيل النقد',settled:'تمت التسوية',released:'أُعيدت حصة المحفظة'}[selected.paymentSplit.state]:
-       selected.paymentStatus?paymentLabels[selected.paymentStatus]:'غير متاحة'},
+       selected.paymentStatus?(paymentLabels[selected.paymentStatus]??selected.paymentStatus):'غير متاحة'},
      ...(selected.paymentSplit?[{key:'wallet',label:'حصة المحفظة',children:formatMoney(selected.paymentSplit.walletMinor,selected.currency)},
       {key:'cash',label:'حصة النقد',children:formatMoney(selected.paymentSplit.cashMinor,selected.currency)}]:[]),
      {key:'method',label:'طريقة التسليم',children:selected.handoverMethod==='delivery'?'توصيل':selected.handoverMethod==='pickup'?'استلام من المتجر':'غير محدد'},

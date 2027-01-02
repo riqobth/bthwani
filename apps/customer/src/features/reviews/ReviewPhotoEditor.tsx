@@ -17,7 +17,7 @@ export function ReviewPhotoEditor({client,session,id,productId,allowUpload,disab
  async function pick(){
   if(disabled||busy||intent)return;setBusy(true);setError('');
   try{const image=await pickReviewImage();if(image){setSelected(image);setConfirm(false);setPreview(undefined)}}
-  catch{setError('اختر صورة JPEG أو PNG بحجم لا يتجاوز 1 ميغابايت.')}
+  catch{setError('اختر صورة JPEG أو PNG بحجم لا يتجاوز 5 ميغابايت.')}
   finally{setBusy(false)}
  }
  async function send(action:CustomerProductReviewPhotoCommand['action']){

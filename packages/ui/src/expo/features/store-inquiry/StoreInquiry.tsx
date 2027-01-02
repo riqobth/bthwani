@@ -323,7 +323,7 @@ function InquiryPanel({
       if (doc && access === epoch.current) setDocument(doc);
     } catch {
       if (access === epoch.current)
-        setNotice("تعذّر اختيار المستند. اختر ملف PDF لا يتجاوز 1 ميغابايت.");
+        setNotice("تعذّر اختيار المستند. اختر ملف PDF لا يتجاوز 5 ميغابايت.");
     } finally {
       setPicking(false);
     }
