@@ -572,10 +572,15 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
      </>}
     </Stack>:null}
    </Stack>:null}
+   {effectiveMethod==='pickup'&&!branches.length&&!pickupSelection?<Body size="caption" color="muted">
+    مكان الاستلام · {store.name} · {store.city} — {store.address}
+   </Body>:null}
    {effectiveMethod==='pickup'&&(branches.length>0||pickupSelection)?<Stack gap="sm" testID="checkout-pickup-branches">
     <Body emphasis="strong">مكان الاستلام</Body>
     {stalePickup?<Body role="alert" color="warning">تغيّر فرع الاستلام المختار. اختر موقعًا متاحًا قبل التأكيد.</Body>:null}
-    <Button compact selected={!pickupSelection} disabled={busy} onPress={()=>setPickupSelection(undefined)}>عنوان المتجر الأصلي</Button>
+    <Button compact selected={!pickupSelection} disabled={busy} onPress={()=>setPickupSelection(undefined)}>
+     {store.name} · {store.city} — {store.address}
+    </Button>
     {branches.map(location=><Button key={location.branchId} compact disabled={busy}
      selected={pickupSelection?.branchId===location.branchId&&pickupSelection.revision===location.revision}
      onPress={()=>setPickupSelection({branchId:location.branchId,revision:location.revision})}>
