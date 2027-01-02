@@ -2,6 +2,7 @@ package merchants
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"strconv"
 
@@ -9,6 +10,11 @@ import (
 	queries "github.com/riqobth/bthwani/backend/internal/modules/merchants/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
+
+func decodeDiscoveryCategoryFields(body io.Reader, key string) (map[string]any, bool) {
+	return httpapi.DecodeNullableObjectFields(body, 4096, []string{"parentId"},
+		key, "nameAr", "destination", "icon", "sortOrder", "active", "parentId")
+}
 
 func categoryIDPointer(id pgtype.Int8) *int64 {
 	if !id.Valid {
@@ -67,7 +73,7 @@ func (a Merchants) manageDiscoveryCategory(w http.ResponseWriter, r *http.Reques
 	if target != 0 {
 		key = "revision"
 	}
-	f, ok := httpapi.DecodeObjectFields(r.Body, 4096, key, "nameAr", "destination", "icon", "sortOrder", "active", "parentId")
+	f, ok := decodeDiscoveryCategoryFields(r.Body, key)
 	name, n := f["nameAr"].(string)
 	icon, i := f["icon"].(string)
 	destination, d := f["destination"].(string)

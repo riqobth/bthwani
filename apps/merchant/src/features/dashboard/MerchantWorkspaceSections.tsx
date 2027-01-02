@@ -401,11 +401,13 @@ export function MerchantWorkspaceSections({
      storeId={selected.id}
      active={section === 'finance' && !logoutPending}
     />
-    <MerchantPrivateBookPanel
+    {scope ? <MerchantPrivateBookPanel
+     key={scope}
+     ownerKey={scope}
      client={client}
      session={session}
      active={section === 'finance' && !logoutPending}
-    />
+    /> : null}
     </FinancePanel>
    </SectionContent>
    <SectionContent active={section === 'staff'}>

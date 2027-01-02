@@ -1,6 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Platform } from "react-native";
+import { createCommandSlot, nativeCommandEnvironment } from "../../commands/command-slot";
+import { nativeCommandStorage, webCommandStorage } from "../../commands/command-storage";
+import { merchantRequestId } from "../../commands/request-id";
 import {
   ServiceError,
+  isDefiniteWriteRejection,
   formatMoney,
   type AccountingAllocation,
   type AccountingBookSummary,
@@ -45,48 +50,39 @@ interface PendingDraft {
   description: string;
 }
 
-const DRAFT_STORAGE_KEY = "bthwani.accounting.pending_draft.v1";
-
-function readOwnerKey(session: Session): string {
-  const s = session as unknown as { subject?: string; userId?: string; id?: string; token?: string };
-  return s.subject || s.userId || s.id || (s.token ? s.token.slice(0, 12) : "anon");
-}
-
-function loadScopedDraft(ownerKey: string): PendingDraft | null {
+function accountingDraftSlot(ownerKey: string) {
+  if (!/^[a-f0-9]{64}$/.test(ownerKey)) return null;
   try {
-    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(DRAFT_STORAGE_KEY) : null;
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as PendingDraft;
-    if (!parsed || parsed.ownerKey !== ownerKey) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-function saveScopedDraft(draft: PendingDraft | null): void {
-  try {
-    if (typeof localStorage === "undefined") return;
-    if (!draft) {
-      localStorage.removeItem(DRAFT_STORAGE_KEY);
-    } else {
-      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
-    }
-  } catch {
-    // Ignore storage quota or private-mode failures.
-  }
+    return createCommandSlot<PendingDraft>({
+      prefix: "bthwani.merchant.accounting.v2.", scope: ownerKey, entityKey: "entry",
+      storage: Platform.OS === "web" ? webCommandStorage : nativeCommandStorage,
+      environment: Platform.OS === "web" ? undefined : nativeCommandEnvironment(
+        process.env.EXPO_PUBLIC_API_URL ?? "", process.env.EXPO_PUBLIC_IDENTITY_URL ?? ""),
+      validate: (value): value is PendingDraft => {
+        if (!value || typeof value !== "object") return false;
+        const d = value as PendingDraft;
+        return d.ownerKey === ownerKey && typeof d.commandId === "string" &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(d.commandId) &&
+          Object.hasOwn(ENTRY_LABELS, d.entryKind) && d.entryKind !== ("reversal" as string) &&
+          typeof d.amountMinor === "string" && Number.isSafeInteger(Number(d.amountMinor)) && Number(d.amountMinor) > 0 &&
+          typeof d.entryDate === "string" && typeof d.description === "string";
+      },
+      requestId: (draft) => draft.commandId,
+    });
+  } catch { return null; }
 }
 
 export function MerchantPrivateBookPanel({
   client,
   session,
+  ownerKey,
   active = true,
 }: {
   client: ReturnType<typeof productClient>;
   session: Session;
+  ownerKey: string;
   active?: boolean;
 }) {
-  const ownerKey = readOwnerKey(session);
   const [currency] = useState("YER");
   const [period] = useState(() => new Date().toISOString().slice(0, 7));
   const [summary, setSummary] = useState<AccountingBookSummary | null>(null);
@@ -101,7 +97,8 @@ export function MerchantPrivateBookPanel({
   const [amountMinor, setAmountMinor] = useState("");
   const [entryDate, setEntryDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [description, setDescription] = useState("");
-  const [pendingDraft, setPendingDraft] = useState<PendingDraft | null>(() => loadScopedDraft(ownerKey));
+  const slot = useMemo(() => accountingDraftSlot(ownerKey), [ownerKey]);
+  const [pendingDraft, setPendingDraft] = useState<PendingDraft | "unavailable" | null>(() => slot?.read() ?? (slot ? null : "unavailable"));
 
   // Single-document share preview (never exposes other entries or books)
   const [previewEntry, setPreviewEntry] = useState<AccountingEntry | null>(null);
@@ -110,17 +107,6 @@ export function MerchantPrivateBookPanel({
   const [allocInvoiceId, setAllocInvoiceId] = useState("");
   const [allocPaymentId, setAllocPaymentId] = useState("");
   const [allocAmount, setAllocAmount] = useState("");
-
-  useEffect(() => {
-    const scoped = loadScopedDraft(ownerKey);
-    setPendingDraft(scoped);
-    if (scoped) {
-      setEntryKind(scoped.entryKind);
-      setAmountMinor(scoped.amountMinor);
-      setEntryDate(scoped.entryDate);
-      setDescription(scoped.description);
-    }
-  }, [ownerKey]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -148,14 +134,17 @@ export function MerchantPrivateBookPanel({
   const submitEntry = async (retryDraft?: PendingDraft) => {
     const amtText = retryDraft ? retryDraft.amountMinor : amountMinor.trim();
     const amount = Number(amtText);
-    if (!Number.isInteger(amount) || amount <= 0) {
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
       setError("أدخل مبلغًا صحيحًا أكبر من صفر.");
       return;
     }
     const kind = retryDraft ? retryDraft.entryKind : entryKind;
     const dateVal = (retryDraft ? retryDraft.entryDate : entryDate).trim();
     const descVal = (retryDraft ? retryDraft.description : description).trim();
-    const commandId = retryDraft ? retryDraft.commandId : crypto.randomUUID();
+    if (!slot) return;
+    const saved = slot.read();
+    if (retryDraft ? !saved || saved === "unavailable" || saved.commandId !== retryDraft.commandId : saved !== null) return;
+    const commandId = retryDraft ? retryDraft.commandId : merchantRequestId();
     const draft: PendingDraft = {
       ownerKey,
       commandId,
@@ -164,12 +153,12 @@ export function MerchantPrivateBookPanel({
       entryDate: dateVal,
       description: descVal,
     };
-    saveScopedDraft(draft);
-    setPendingDraft(draft);
     setBusy(true);
     setError(null);
     setMessage(null);
     try {
+      if (!retryDraft && !slot.write(draft)) throw new Error("Accounting command was not saved");
+      setPendingDraft(draft);
       const direction =
         kind === "sale_invoice" || kind === "receipt" ? "debit" : "credit";
       await client.postMyAccountingEntry(session, {
@@ -181,13 +170,17 @@ export function MerchantPrivateBookPanel({
         currency,
         description: descVal,
       });
-      saveScopedDraft(null);
-      setPendingDraft(null);
+      slot.remove(commandId);
+      setPendingDraft(slot.read());
       setAmountMinor("");
       setDescription("");
       setMessage("تم حفظ القيد في دفترك الخاص.");
       await load();
     } catch (err) {
+      if (!retryDraft && isDefiniteWriteRejection(err)) {
+        slot.remove(commandId);
+        setPendingDraft(slot.read());
+      }
       if (err instanceof ServiceError && err.status === 409) {
         setError("تم تنفيذ هذا الطلب مسبقًا بتفاصيل مختلفة.");
       } else {
@@ -203,7 +196,7 @@ export function MerchantPrivateBookPanel({
     setError(null);
     try {
       await client.reverseMyAccountingEntry(session, id, {
-        commandId: crypto.randomUUID(),
+        commandId: merchantRequestId(),
         currency,
         reason: "تصحيح في دفتري",
       });
@@ -232,7 +225,7 @@ export function MerchantPrivateBookPanel({
     setError(null);
     try {
       await client.allocateMyAccountingEntry(session, {
-        commandId: crypto.randomUUID(),
+        commandId: merchantRequestId(),
         currency,
         invoiceEntryId: invId,
         paymentEntryId: payId,
@@ -259,7 +252,7 @@ export function MerchantPrivateBookPanel({
     setError(null);
     try {
       await client.releaseMyAccountingAllocation(session, id, {
-        commandId: crypto.randomUUID(),
+        commandId: merchantRequestId(),
         currency,
         reason: "إعادة تخصيص في دفتري",
       });
@@ -300,23 +293,12 @@ export function MerchantPrivateBookPanel({
           يوجد {summary.missingOpeningBalances} صندوق بدون رصيد افتتاحي مؤكد.
         </Banner>
       ) : null}
-      {pendingDraft ? (
+      {pendingDraft === "unavailable" ? <Banner tone="danger">تعذر استعادة أمر الدفتر المعلق. لا ترسل أمرًا جديدًا قبل التحقق.</Banner> : pendingDraft ? (
         <Banner tone="warning">
           توجد مسودة معلّقة محفوظة لحسابك ({ENTRY_LABELS[pendingDraft.entryKind]} — {pendingDraft.amountMinor} {currency}).
           {" "}
           <Button variant="secondary" disabled={busy} onPress={() => void submitEntry(pendingDraft)}>
             إعادة إرسال نفس الأمر
-          </Button>
-          {" "}
-          <Button
-            variant="secondary"
-            disabled={busy}
-            onPress={() => {
-              saveScopedDraft(null);
-              setPendingDraft(null);
-            }}
-          >
-            إلغاء المسودة
           </Button>
         </Banner>
       ) : null}
@@ -362,7 +344,7 @@ export function MerchantPrivateBookPanel({
           <Field label={`المبلغ (${currency})`} value={amountMinor} onChangeText={setAmountMinor} />
           <Field label="التاريخ (YYYY-MM-DD)" value={entryDate} onChangeText={setEntryDate} />
           <Field label="الوصف" value={description} onChangeText={setDescription} />
-          <Button disabled={busy} onPress={() => void submitEntry()}>
+          <Button disabled={busy || !!pendingDraft} onPress={() => void submitEntry()}>
             {busy ? "جارٍ الترحيل..." : "حفظ القيد"}
           </Button>
         </Stack>

@@ -11,12 +11,11 @@ const { chromium } = require(
     ),
 );
 
-const state =
-  process.env.BTHWANI_SYNTHETIC_STATE ||
-  "/home/bthwani-dev/.local/state/bthwani/7cf4ae679517-development";
-const axePath =
-  process.env.BTHWANI_AXE_PATH ||
-  "/tmp/bthwani-axe/node_modules/axe-core/axe.min.js";
+const state = process.env.BTHWANI_SYNTHETIC_STATE;
+const axePath = process.env.BTHWANI_AXE_PATH;
+if (!state || !axePath || !fs.existsSync(axePath)) {
+  throw new Error("Provide BTHWANI_SYNTHETIC_STATE and a valid BTHWANI_AXE_PATH");
+}
 const port = process.env.BTHWANI_PORT || "60279";
 
 async function login(browser, role, viewport) {
@@ -51,7 +50,6 @@ async function login(browser, role, viewport) {
 }
 
 async function checkAxe(page) {
-  if (!fs.existsSync(axePath)) return;
   await page.addScriptTag({ path: axePath });
   const violations = await page.evaluate(async () => {
     const res = await window.axe.run(document.body, {

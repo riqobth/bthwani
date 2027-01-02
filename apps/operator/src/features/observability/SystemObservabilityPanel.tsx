@@ -135,6 +135,7 @@ export function SystemObservabilityPanel({client,session,active,onUnauthorized,o
   const plot = (values:(p:typeof points[number])=>(number|null)[]):PlotPoint[] =>
     points.map(p=>({at:p.to,values:values(p),partial:p.partial}));
   const requestPlot = plot(p=>[rate(p.requests,p.from,p.to),rate(p.errors,p.from,p.to)]);
+  const errorRatePlot = plot(p=>[p.requests ? p.errors/p.requests*100 : null]);
   const latencyPlot = plot(p=>[p.p95Millis]);
   const dbPlot = plot(p=>[rate(p.queries,p.from,p.to),rate(p.jobQueries,p.from,p.to)]);
   const jobPlot = plot(p=>[rate(p.jobs,p.from,p.to),rate(p.jobErrors,p.from,p.to)]);
@@ -176,7 +177,7 @@ export function SystemObservabilityPanel({client,session,active,onUnauthorized,o
         <Metric label="الطلبات" value={formatNumber(report.requests)} icon="requests" color={colors.primary}
           points={spark(requestPlot,0)} onClick={()=>show("timeline")}/>
         <Metric label="نسبة أخطاء الخادم" value={errorRate===null ? "غير متاح" : `${formatNumber(errorRate)}٪`} icon="errors" color={colors.error}
-          points={spark(requestPlot,1)} warning={errorRate!==null && errorRate>=errorGuide ? "تجاوز الحد الإرشادي 1٪" : undefined} onClick={()=>show("timeline")}/>
+          points={spark(errorRatePlot,0)} warning={errorRate!==null && errorRate>=errorGuide ? "تجاوز الحد الإرشادي 1٪" : undefined} onClick={()=>show("timeline")}/>
         <Metric label="زمن الاستجابة P95" value={report.p95Millis===null ? "غير متاح" : `≤ ${formatNumber(report.p95Millis)}`}
           unit={report.p95Millis===null ? undefined : "مللي ثانية"} icon="latency" color={colors.info}
           points={spark(latencyPlot,0)} warning={report.p95Millis!==null && report.p95Millis>latencyGuide ? "تجاوز الحد الإرشادي 500 مللي ثانية" : undefined} onClick={()=>show("timeline")}/>

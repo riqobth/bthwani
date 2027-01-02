@@ -233,7 +233,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  },[client,session,selected?.id,reservationEligible]);
  useEffect(()=>{
   if(section==='reservations'&&reservationEligibility?.storeId===selected?.id&&!reservationEligible)setSection('overview');
-  if(!shoppingEnabled&&['orders','catalog','captains'].includes(section))setSection('overview');
+  if(!shoppingEnabled&&['catalog','captains'].includes(section))setSection('overview');
  },[section,selected?.id,reservationEligibility?.storeId,reservationEligible,shoppingEnabled,setSection]);
 
  const clearCatalogAccess = useCallback(() => {

@@ -74,7 +74,7 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
   try{fields=editor==='new'&&pending.current?pending.current:await form.validateFields()}catch{return}
   lock.current=true;setBusy(true);setError('');
   try{
-   const body={nameAr:fields.nameAr.trim(),destination:fields.destination,icon:fields.icon,sortOrder:fields.sortOrder,active:editor==='new'?true:fields.active,parentId:fields.destination==='reservations'?fields.parentId:null};
+   const body={nameAr:fields.nameAr.trim(),destination:fields.destination,icon:fields.icon,sortOrder:fields.sortOrder,active:editor==='new'?true:fields.active,parentId:fields.destination==='reservations'?fields.parentId??null:null};
    if(editor==='new'){
     if(!pending.current)pending.current={...body,requestId:crypto.randomUUID()};
     await client.createOperatorDiscoveryCategory(session,pending.current);pending.current=null;
@@ -91,7 +91,7 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
   const row=result?.cats.find(c=>c.id===editor.id);
   if(!row)return;
   const fields=form.getFieldsValue();
-  if(row.nameAr===fields.nameAr.trim()&&row.destination===fields.destination&&row.icon===fields.icon&&row.sortOrder===fields.sortOrder&&row.active===fields.active&&row.parentId===fields.parentId){
+  if(row.nameAr===fields.nameAr.trim()&&row.destination===fields.destination&&row.icon===fields.icon&&row.sortOrder===fields.sortOrder&&row.active===fields.active&&row.parentId===(fields.destination==='reservations'?fields.parentId??null:null)){
    setEditor(null);setNotice('تم تأكيد التصنيف المحفوظ.');
   }else {setEditor(row);setNotice('تم تحديث النسخة الحالية. راجع التعديل قبل الحفظ.')}
  }
@@ -124,9 +124,9 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
    else {setReservationError(message);if(current)setReservationAssignment(current);}
   }finally{lock.current=false;setReservationBusy(false)}
  }
- function page(cursor:number,next:boolean){
+ async function page(cursor:number,next:boolean){
   const stack=next?[...cursors,cursor]:cursors.slice(0,-1);
-  setCursors(stack);void load(stack.at(-1)??0);
+  if(await load(stack.at(-1)??0))setCursors(stack);
  }
  async function move(index:number,step:number){
   if(lock.current||index+step<0||index+step>=categories.length)return;
@@ -205,10 +205,12 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
       {title:'إجراء',render:(_:unknown,row:StoreReservationCategoryAssignment)=><Button disabled={reservationBusy} onClick={()=>{setReservationAssignment(row);setReservationSelected(row.categoryId);setReservationError('')}}>تغيير</Button>},
      ]}/>
      <Space><Button disabled={reservationBusy||reservationPrevious.length===0} onClick={()=>{
-      const next=[...reservationPrevious];const cursor=next.pop()??0;setReservationPrevious(next);void loadReservationStores(cursor);
+      const next=[...reservationPrevious];const cursor=next.pop()??0;
+      void loadReservationStores(cursor).then(rows=>{if(rows)setReservationPrevious(next)});
      }}>السابق</Button>
       <Button disabled={reservationBusy||reservationStores.length<100} onClick={()=>{
-       const last=reservationStores.at(-1);if(last){setReservationPrevious(stack=>[...stack,reservationCursor]);void loadReservationStores(last.id);}
+       const last=reservationStores.at(-1);if(last){const previous=reservationCursor;
+        void loadReservationStores(last.id).then(rows=>{if(rows)setReservationPrevious(stack=>[...stack,previous])});}
       }}>التالي</Button>
       <Button disabled={reservationBusy} onClick={()=>void loadReservationStores(reservationCursor)}>تحديث</Button></Space>
     </Space>},

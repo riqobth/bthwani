@@ -36,10 +36,7 @@ export function StaffWorkspace({
         ? "catalog"
         : "orders",
   );
-  const activeSection =
-    !shoppingEnabled && reservationEligible && access === "manager"
-      ? "reservations"
-      : section;
+  const activeSection = section;
   return (
     <Stack
       gap="lg"
@@ -68,13 +65,6 @@ export function StaffWorkspace({
                 تقدير التجهيز
               </Button>
               <Button
-                selected={activeSection === "orders"}
-                variant={activeSection === "orders" ? "tonal" : "secondary"}
-                onPress={() => setSection("orders")}
-              >
-                الطلبات
-              </Button>
-              <Button
                 selected={activeSection === "catalog"}
                 variant={activeSection === "catalog" ? "tonal" : "secondary"}
                 onPress={() => setSection("catalog")}
@@ -83,6 +73,13 @@ export function StaffWorkspace({
               </Button>
             </>
           ) : null}
+          <Button
+            selected={activeSection === "orders"}
+            variant={activeSection === "orders" ? "tonal" : "secondary"}
+            onPress={() => setSection("orders")}
+          >
+            الطلبات
+          </Button>
           {reservationEligible ? <Button
             selected={activeSection === "reservations"}
             variant={activeSection === "reservations" ? "tonal" : "secondary"}
@@ -112,7 +109,7 @@ export function StaffWorkspace({
           onDenied={onRefresh}
         />
       ) : null}
-      {activeSection === "orders" && shoppingEnabled && (access === "manager" || access === "orders") ? (
+      {activeSection === "orders" && (access === "manager" || access === "orders") ? (
         <StaffOrdersWorkspace
           client={client}
           session={session}

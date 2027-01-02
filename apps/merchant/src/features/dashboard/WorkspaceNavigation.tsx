@@ -53,14 +53,14 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,personId,pen
   catch{setStorageFailed(true);}
  }
  useEffect(()=>{if(wide)setMore(false)},[wide]);
- const visibleSections=workspaceSections.filter(([id])=>(id!=='reservations'||reservationEligible)&&(shoppingEnabled||!['orders','catalog','captains'].includes(id)));
+ const visibleSections=workspaceSections.filter(([id])=>(id!=='reservations'||reservationEligible)&&(shoppingEnabled||!['catalog','captains'].includes(id)));
  const secondaryActive=visibleSections.slice(3).some(([id])=>id===section);
  const groups=[
   {label:'التواصل',items:[workspaceSections[8],workspaceSections[9]]},
   {label:'إدارة المتجر',items:[workspaceSections[3],workspaceSections[4],workspaceSections[10]]},
   {label:'المالية',items:[workspaceSections[5]]},
   {label:'الفريق والكباتن',items:[workspaceSections[6],workspaceSections[7]]},
- ].map(group=>({...group,items:group.items.filter(([id])=>(id!=='reservations'||reservationEligible)&&(shoppingEnabled||!['orders','catalog','captains'].includes(id)))})).filter(group=>group.items.length>0);
+ ].map(group=>({...group,items:group.items.filter(([id])=>(id!=='reservations'||reservationEligible)&&(shoppingEnabled||!['catalog','captains'].includes(id)))})).filter(group=>group.items.length>0);
  const pendingLabel=(count:number)=>count>99?'99+':String(count);
  const sectionCount=(id:WorkspaceSection)=>id==='orders'?pendingOrderCount:id==='reservations'?pendingReservationCount:0;
  const countPill=(id:WorkspaceSection,mobile:boolean,collapsed=false)=>{
