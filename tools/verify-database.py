@@ -352,6 +352,9 @@ def main():
             captain_fixture = (FINANCE_TESTS / "captain_pay_verify.sql").read_text()
             if not captain_fixture.endswith("ROLLBACK;\n"):
                 raise RuntimeError("Captain pay fixture must end with rollback")
+            # Exercise the same custody and earnings evidence under a choice agreement
+            # without replacing the exclusive-tender coverage or retaining fixture data.
+            sql("SET bthwani.verify_choice_agreement='on';\n" + captain_fixture, "captain_pay_check")
             sql(captain_fixture.removesuffix("ROLLBACK;\n") + "COMMIT;\n", "captain_pay_check")
             pay_barrier = Barrier(2)
 
@@ -541,7 +544,9 @@ def main():
             sql((ROOT / "backend/internal/modules/finance/testdata/order_cancellation_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/order_item_projection_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/inventory/testdata/order_item_removal_verify.sql").read_text(), "refund_check")
-            sql((ROOT / "backend/internal/modules/finance/testdata/order_item_removal_verify.sql").read_text(), "refund_check")
+            removal_fixture = (FINANCE_TESTS / "order_item_removal_verify.sql").read_text()
+            sql("SET bthwani.verify_choice_agreement='on';\n" + removal_fixture, "refund_check")
+            sql(removal_fixture, "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/effective_item_refund_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/promotions/testdata/order_item_removal_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/delivery_reschedule_verify.sql").read_text(), "refund_check")
