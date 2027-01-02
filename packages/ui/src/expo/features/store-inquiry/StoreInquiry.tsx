@@ -1,10 +1,8 @@
 import {
-  type ConversationVisual,
   type InquiryCommand,
   type InquiryPage,
   isDefiniteWriteRejection,
   type OrderAudio,
-  type OrderDocument,
   type ProductClient,
   ServiceError,
   type Session,
@@ -18,16 +16,8 @@ import { Body, Button, Field, Row, Stack } from "../../components/primitives";
 import { useProductDateTime } from "../../date-time/provider";
 import { useDesignTheme } from "../../theme/provider";
 import { ConversationVisualAttachment } from "../order-conversation/ConversationVisualAttachment";
-import { pickOrderDocument } from "../order-conversation/document-file";
 import { shareOrderDocument } from "../order-conversation/share-document";
-import {
-  VisualPicker,
-  VisualPlayback,
-} from "../order-conversation/VisualMessage";
-import {
-  VoicePlayback,
-  VoiceRecorder,
-} from "../order-conversation/VoiceMessage";
+import { VoicePlayback } from "../order-conversation/VoiceMessage";
 import { inquiryCommands, inquiryDrafts } from "./memory";
 
 type Props = {
@@ -125,17 +115,6 @@ function InquiryPanel({
   const [pending, setPending] = useState<InquiryCommand | null>(
     () => inquiryCommands.get(scope) ?? null,
   );
-  const [audio, setAudio] = useState<OrderAudio | null>(
-    () => pending?.audio ?? null,
-  );
-  const [document, setDocument] = useState<OrderDocument | null>(
-    () => pending?.document ?? null,
-  );
-  const [visual, setVisual] = useState<ConversationVisual | null>(
-    () => pending?.visual ?? null,
-  );
-  const [recording, setRecording] = useState(false);
-  const [picking, setPicking] = useState(false);
   const [page, setPage] = useState<InquiryPage>();
   const [failed, setFailed] = useState(false);
   const [notice, setNotice] = useState("");
@@ -156,9 +135,6 @@ function InquiryPanel({
     inquiryDrafts.delete(scope);
     setPending(null);
     setDraft("");
-    setAudio(null);
-    setDocument(null);
-    setVisual(null);
     setPage(undefined);
   }
   function update(value: string) {
@@ -249,31 +225,15 @@ function InquiryPanel({
     [],
   );
   async function send() {
-    if (writing.current || recording || picking) return;
+    if (writing.current) return;
     const body = draft.trim();
-    if (
-      !pending &&
-      !audio &&
-      !document &&
-      !visual &&
-      !validOrderMessageBody(body)
-    )
-      return;
+    if (!pending && !validOrderMessageBody(body)) return;
     const context = itemId === undefined ? {} : { itemId };
-    const command: InquiryCommand =
-      pending ??
-      (visual
-        ? {
-            requestId: uuid.v4(),
-            body: visual.mediaType === "video/mp4" ? "فيديو مسجل" : "صورة",
-            visual,
-            ...context,
-          }
-        : audio
-          ? { requestId: uuid.v4(), body: "رسالة صوتية", audio, ...context }
-          : document
-            ? { requestId: uuid.v4(), body: "مستند PDF", document, ...context }
-            : { requestId: uuid.v4(), body, ...context });
+    const command: InquiryCommand = pending ?? {
+      requestId: uuid.v4(),
+      body,
+      ...context,
+    };
     writing.current = true;
     inquiryCommands.set(scope, command);
     setPending(command);
@@ -285,13 +245,8 @@ function InquiryPanel({
       if (epoch.current !== access) return;
       inquiryCommands.delete(scope);
       setPending(null);
-      if (command.visual) setVisual(null);
-      else if (command.audio) setAudio(null);
-      else if (command.document) setDocument(null);
-      else {
-        inquiryDrafts.delete(scope);
-        setDraft("");
-      }
+      inquiryDrafts.delete(scope);
+      setDraft("");
       setNotice("تم تسجيل الرسالة.");
       setBefore(undefined);
       setBack([]);
@@ -311,21 +266,6 @@ function InquiryPanel({
     } finally {
       writing.current = false;
       setSending(false);
-    }
-  }
-  async function selectDocument() {
-    if (picking || sending || recording || pending) return;
-    const access = epoch.current;
-    setPicking(true);
-    setNotice("");
-    try {
-      const doc = await pickOrderDocument();
-      if (doc && access === epoch.current) setDocument(doc);
-    } catch {
-      if (access === epoch.current)
-        setNotice("تعذّر اختيار المستند. اختر ملف PDF لا يتجاوز 5 ميغابايت.");
-    } finally {
-      setPicking(false);
     }
   }
   async function mark(id: number) {
@@ -520,83 +460,6 @@ function InquiryPanel({
                     : (itemTitle ?? itemId)}
                 </Body>
               ) : null}
-              {!pending && !audio && !document && !visual ? (
-                <VoiceRecorder
-                  disabled={sending || picking}
-                  onReady={setAudio}
-                  onBusy={setRecording}
-                />
-              ) : null}
-              {!pending && !audio && !document && !visual ? (
-                <Button
-                  variant="secondary"
-                  disabled={sending || recording || picking}
-                  onPress={() => void selectDocument()}
-                >
-                  اختيار مستند PDF
-                </Button>
-              ) : null}
-              {!pending && !audio && !document && !visual ? (
-                <VisualPicker
-                  disabled={sending || recording || picking}
-                  onReady={setVisual}
-                  onBusy={setPicking}
-                />
-              ) : null}
-              {visual ? (
-                <Stack gap="xs">
-                  <VisualPlayback visual={visual} />
-                  <Button
-                    disabled={sending || !!pending}
-                    onPress={() => void send()}
-                  >
-                    إرسال الوسائط
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    disabled={sending || !!pending}
-                    onPress={() => setVisual(null)}
-                  >
-                    حذف الوسائط المختارة
-                  </Button>
-                </Stack>
-              ) : null}
-              {document ? (
-                <Stack gap="xs">
-                  <Body>تم اختيار مستند PDF.</Body>
-                  <Button
-                    disabled={sending || !!pending}
-                    onPress={() => void send()}
-                  >
-                    إرسال المستند
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    disabled={sending || !!pending}
-                    onPress={() => setDocument(null)}
-                  >
-                    حذف المستند المختار
-                  </Button>
-                </Stack>
-              ) : null}
-              {audio ? (
-                <Stack gap="xs">
-                  <VoicePlayback audio={audio} />
-                  <Button
-                    disabled={sending || !!pending}
-                    onPress={() => void send()}
-                  >
-                    إرسال التسجيل الصوتي
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    disabled={sending || !!pending}
-                    onPress={() => setAudio(null)}
-                  >
-                    حذف التسجيل
-                  </Button>
-                </Stack>
-              ) : null}
               <Field
                 label="نص الرسالة"
                 value={draft}
@@ -604,19 +467,14 @@ function InquiryPanel({
                 maxLength={1000}
                 disabled={sending || !!pending}
               />
-              {(!audio && !document && !visual) || pending ? (
-                <Button
-                  disabled={
-                    sending ||
-                    recording ||
-                    picking ||
-                    (!pending && !validOrderMessageBody(draft.trim()))
-                  }
-                  onPress={() => void send()}
-                >
-                  {pending ? "إعادة محاولة الرسالة نفسها" : "إرسال الرسالة"}
-                </Button>
-              ) : null}
+              <Button
+                disabled={
+                  sending || (!pending && !validOrderMessageBody(draft.trim()))
+                }
+                onPress={() => void send()}
+              >
+                {pending ? "إعادة محاولة الرسالة نفسها" : "إرسال الرسالة"}
+              </Button>
             </>
           ) : null}
         </Stack>
