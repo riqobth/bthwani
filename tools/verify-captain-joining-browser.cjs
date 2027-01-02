@@ -21,11 +21,11 @@ const port=process.env.BTHWANI_PORT||'60279';
    }
    return route.continue();
   });
-  await page.goto(origin);
-  await page.getByRole('button',{name:'الانضمام ككابتن جديد'}).click({timeout:60000});
+  await page.goto(origin+'/join');
   await page.getByRole('textbox',{name:'الاسم الكامل'}).fill(name);
   await page.getByRole('textbox',{name:'رقم الهاتف'}).fill('777000111');
   await page.getByRole('textbox',{name:'المدينة'}).fill('صنعاء');
+  await page.getByRole('button',{name:'نقل الركاب',exact:true}).click();
   const car=page.getByRole('button',{name:'سيارة',exact:true});
   await car.focus();await page.keyboard.press('Enter');
   assert.equal(await car.getAttribute('aria-pressed'),'true');
@@ -43,6 +43,8 @@ const port=process.env.BTHWANI_PORT||'60279';
   await page.getByText('تم استلام طلبك بنجاح').waitFor({timeout:30000});
   assert.equal(requests.length,2);
   assert.equal(requests[0].requestId,requests[1].requestId);
+  assert.equal(requests[0].requestedService,'passenger');
+  assert.equal(requests[1].requestedService,'passenger');
   await context.close();
 
   const operator=await login(browser,'operator');

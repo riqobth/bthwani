@@ -84,7 +84,7 @@ export function MerchantHeader({wide,stores,selected,busy,hasNotifications=false
   </Stack>:null}
   <Stack flexDirection="row" alignItems="center" gap="sm" padding="md">
    {wide?<View style={{flex:1}}/>:null}
-   <Pressable ref={storeTrigger} aria-expanded={menu==='stores'} accessibilityRole="button" accessibilityLabel="تغيير المتجر" accessibilityState={{expanded:menu==='stores',disabled:busy}}
+   <Pressable ref={storeTrigger} aria-expanded={menu==='stores'} accessibilityRole="button" accessibilityLabel={selected ? `تغيير المتجر، ${selected.name}` : 'تغيير المتجر، اختر متجراً'} accessibilityState={{expanded:menu==='stores',disabled:busy}}
     disabled={busy} onPress={()=>toggle('stores')}
     style={{flex:wide?undefined:1,width:wide?230:undefined,maxWidth:wide?300:undefined,minHeight:controlMetrics.compactHeight,borderWidth:1,borderColor:t.border,borderRadius:radii.control,
      paddingHorizontal:spacing.md,flexDirection:'row',alignItems:'center',gap:spacing.sm,backgroundColor:t.control}}>
