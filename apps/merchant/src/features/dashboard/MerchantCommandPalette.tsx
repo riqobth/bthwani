@@ -175,7 +175,7 @@ export function MerchantCommandPalette({
         placeholder="ابحث عن قسم، متجر، أو نفّذ أمرًا…"
         placeholderTextColor={t.muted}
         accessibilityLabel="البحث السريع والأوامر"
-        style={{flex:1,color:t.text,...typeStyle('body'),paddingVertical:spacing.xs,textAlign:'right'}}
+        style={{flex:1,color:t.text,...typeStyle('body'),paddingVertical:spacing.xs}}
        />
        {Platform.OS==='web'?<View style={{paddingHorizontal:spacing.sm,paddingVertical:2,borderRadius:radii.small,backgroundColor:t.control,borderWidth:1,borderColor:t.border}}>
         <Text style={{...typeStyle('caption'),color:t.muted}}>ESC</Text>
