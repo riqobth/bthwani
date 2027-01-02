@@ -97,6 +97,7 @@ def main():
                 raise AssertionError("Synthetic Operator assisted-shopping permissions missing")
             sql((ROOT / "backend/internal/modules/shopping/testdata/quote_acceptance_verify.sql").read_text())
             sql("BEGIN;" + (ROOT / "backend/internal/modules/shopping/testdata/payment_verify.sql").read_text() + "ROLLBACK;")
+            sql("BEGIN;" + (ROOT / "backend/internal/modules/shopping/testdata/group_lifecycle_verify.sql").read_text() + "ROLLBACK;")
             sql((ROOT / "infra/dev/demo/loyalty-programs.sql").read_text())
             support_demo = (ROOT / "infra/dev/demo/store-support-access.sql").read_text()
             support_check = """DO $$ DECLARE owner_id uuid; op_id uuid; c bigint; g jsonb; BEGIN
