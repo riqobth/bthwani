@@ -348,6 +348,7 @@ def main():
             if fingerprint() != before:
                 raise RuntimeError("Reference data changed during verification")
             migrate(expected=0)
+            sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_service_fixture.sql").read_text())
             privileges()
             # Isolate captain-pay evidence and competing confirmations from other fixtures.
             sql("CREATE DATABASE captain_pay_check TEMPLATE stores;")
@@ -1063,6 +1064,7 @@ def main():
             sql((ROOT / "backend/internal/modules/support/testdata/captain_ride_safety_verify.sql").read_text(), "refund_check")
             runpy.run_path(str(ROOT / "tools/verify-captain-ride-safety-races.py"))["verify"](sql, "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_shift_assignment_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_service_verify.sql").read_text(), "refund_check")
 
             # Competing retries must produce one balanced tip, including across connections.
             sql("CREATE DATABASE tip_check TEMPLATE refund_check;")

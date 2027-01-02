@@ -587,6 +587,14 @@ preserve existing commitments.
 
 - BTHWANI policy selects the active pricing method for platform delivery. With the distance tariff, BTHWANI calculates the price. With Captain quotes, eligible Captains submit prices and the Customer selects an eligible quote. If no quote arrives, offer the distance tariff only where policy permits the fallback and ask the Customer to accept the price before proceeding.
 
+- A Captain has one approved active service at a time. Delivery and shopping
+  Captains use a verified motorcycle for Store deliveries, «وصل لي» and assisted shopping.
+  Passenger Captains may handle passenger rides only. Applicants select their
+  preferred service when joining, and Operations approves eligibility before
+  activation. Captains may request a change from their account. Operations
+  reviews the request after current work ends. Approval clears availability so
+  the Captain explicitly goes online for the new service. Existing accounts
+  without an approved service receive no new work until classified.
 - Three fulfillment modes for eligible Store orders: BTHWANI Captain, Store-affiliated Captain, Customer Pickup. Separate relationship, method, agreement, collector and Captain standing/membership. Support Captain dispatch, delivery routing and merchant delivery options; qualified invitation/membership, availability, offer expiry, race-safe assignment, Store-to-Captain custody, pickup verification, final delivery proof, reassignment/exception recovery and authorized location visibility. No second effective assignment or premature reassignment/release of a custody obligation. Evaluate opportunity maps, presence freshness, retention, aggregate demand and privacy at the current owners. Do not inherit old numerical defaults as live policy.
 
 - A Store may use BTHWANI Captains, its affiliated Captains or customer pickup where eligible. The Store manages its own Captains and their earnings under its agreement. BTHWANI manages its own delivery service and its actual system, payment, support and data obligations. A single complaint entry routes the case to the responsible party with scoped evidence and follow-up. Responsibility for a defect, delay, damage or failed delivery follows evidence, custody and agreed terms. A complaint alone does not authorize a deduction. Legal rights and obligations require independent review before activation.

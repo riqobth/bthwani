@@ -7,6 +7,7 @@ import {
   Input,
   Space,
   Switch,
+  Select,
   Table,
   Tag,
   Typography,
@@ -62,6 +63,9 @@ export function CaptainAdmissionPanel({
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [personInput, setPersonInput] = useState('');
   const [activeInput, setActiveInput] = useState(true);
+  const [editing,setEditing]=useState(false);
+  const [serviceInput, setServiceInput] = useState<'delivery'|'passenger'|undefined>();
+  const serviceLabels = {delivery:'التوصيل والتسوق',passenger:'نقل الركاب',unassigned:'غير محدد'};
   const [notice, setNotice] = useState<{ type: 'success' | 'error' | 'warning'; text: string } | null>(null);
 
   const handleServiceError = useCallback(
@@ -75,6 +79,9 @@ export function CaptainAdmissionPanel({
         if (err.status === 404) {
           setNotice({ type: 'error', text: 'الشخص غير موجود.' });
           return;
+        }
+        if (err.status === 409) {
+          setNotice({type:'warning',text:'تعذر تغيير النشاط. تحقق من انتهاء المهام الجارية وحدد النشاط قبل التفعيل.'});return;
         }
         if (err.status === 400) {
           setNotice({ type: 'error', text: 'المدخلات غير صالحة.' });
@@ -107,12 +114,12 @@ export function CaptainAdmissionPanel({
     void loadCaptains();
   }, [loadCaptains]);
 
-  async function updateCaptain(targetPersonId: number, active: boolean, key: string) {
+  async function updateCaptain(targetPersonId: number, active: boolean, key: string, service?: 'delivery'|'passenger') {
     if (busyKey !== null) return;
     setBusyKey(key);
     setNotice(null);
     try {
-      const saved = await client.setCaptainState(session, targetPersonId, { active });
+      const saved = await client.setCaptainState(session, targetPersonId, { active, ...(service ? {service} : {}) });
       const refreshed=await loadCaptains();
       setNotice({
         type: refreshed?'success':'warning',
@@ -132,13 +139,29 @@ export function CaptainAdmissionPanel({
     }
   }
 
+  async function rejectRequest(record:CaptainAccount) {
+    if(busyKey!==null)return;
+    setBusyKey(`reject-${record.personId}`);
+    try {
+      await client.setCaptainState(session,record.personId,{active:record.active,rejectRequest:true});
+      await loadCaptains();
+      setNotice({type:'success',text:'تم رفض طلب تغيير النشاط.'});
+    } catch(err) {
+      if(!isDefiniteWriteRejection(err))await loadCaptains();
+      handleServiceError(err,'تعذر تأكيد رفض الطلب. حدّث القائمة للتحقق.');
+    } finally {setBusyKey(null)}
+  }
+
   async function handleFormSubmit() {
     const personId = parseIntegerInput(personInput, 1, Number.MAX_SAFE_INTEGER);
     if (personId === null) {
       setNotice({ type: 'error', text: 'أدخل رقم شخص صحيحًا.' });
       return;
     }
-    await updateCaptain(personId, activeInput, 'form');
+    if (activeInput && !serviceInput && !rows.some(row=>row.personId===personId && row.service!=='unassigned')) {
+      setNotice({type:'error',text:'حدد نشاط الكابتن أولاً.'}); return;
+    }
+    await updateCaptain(personId, activeInput, 'form', serviceInput);
   }
 
   const columns: ColumnsType<CaptainAccount> = [
@@ -152,20 +175,40 @@ export function CaptainAdmissionPanel({
         <Tag color={active ? 'success' : 'error'}>{active ? 'نشط' : 'موقوف'}</Tag>
       ),
     },
+    { title:'طلب التغيير', dataIndex:'requestedService', key:'requestedService', render:(service:CaptainAccount['requestedService'])=>service==='none'?'—':serviceLabels[service] },
+    { title:'النشاط', dataIndex:'service', key:'service', render:(service:CaptainAccount['service'])=>serviceLabels[service] },
     {
       title: 'الإجراء',
       key: 'actions',
       render: (_, record) => (
+        <Space wrap>
+        {record.requestedService!=='none'?<>
+          <Button size="small" disabled={busyKey!==null} onClick={()=>{
+            setEditing(true);setPersonInput(String(record.personId));setActiveInput(record.active);
+            setServiceInput(record.requestedService==='none'?undefined:record.requestedService);
+          }}>مراجعة الطلب</Button>
+          <Button size="small" disabled={busyKey!==null} onClick={()=>void rejectRequest(record)}>رفض الطلب</Button>
+        </>:null}
+        <Button size="small" disabled={busyKey!==null} onClick={()=>{
+          setEditing(true);setPersonInput(String(record.personId)); setActiveInput(record.active);
+          setServiceInput(record.service==='unassigned'?undefined:record.service);
+        }}>تعديل النشاط</Button>
         <Button
           type={record.active ? 'default' : 'primary'}
           danger={record.active}
           size="small"
           loading={busyKey === `row-${record.personId}`}
           disabled={busyKey !== null}
-          onClick={() => void updateCaptain(record.personId, !record.active, `row-${record.personId}`)}
+          onClick={() => {
+            if(!record.active && record.service==='unassigned'){
+              setEditing(true);setPersonInput(String(record.personId));setActiveInput(true);setServiceInput(undefined);return;
+            }
+            void updateCaptain(record.personId, !record.active, `row-${record.personId}`);
+          }}
         >
           {record.active ? 'إيقاف' : 'تفعيل'}
         </Button>
+        </Space>
       ),
     },
   ];
@@ -214,7 +257,7 @@ export function CaptainAdmissionPanel({
           <Button onClick={()=>void loadCaptains()} loading={loading} disabled={busyKey!==null}>تحديث الكباتن</Button>
         </Space>
       </Card>:null}
-      {personId===undefined&&!activeOnly?<Card size="small" title="قبول أو تحديث كابتن">
+      {((personId===undefined&&!activeOnly)||editing)?<Card size="small" title="قبول أو تحديث كابتن">
         <Form className="operator-form-grid" layout="vertical" onFinish={() => void handleFormSubmit()} style={{ rowGap: 12 }}>
           <Form.Item label="رقم الشخص" htmlFor="captain-person-id" required>
             <Input
@@ -225,6 +268,14 @@ export function CaptainAdmissionPanel({
               onChange={event => setPersonInput(event.target.value)}
               disabled={busyKey !== null}
             />
+          </Form.Item>
+          <Form.Item label="نشاط الكابتن">
+            <Select value={serviceInput} onChange={setServiceInput} allowClear disabled={busyKey!==null}
+              placeholder="اختر النشاط" options={[
+                {value:'delivery',label:serviceLabels.delivery},
+                {value:'passenger',label:serviceLabels.passenger}
+              ]}/>
+            <Typography.Text type="secondary">يتطلب تغيير النشاط انتهاء المهام الجارية.</Typography.Text>
           </Form.Item>
           <Form.Item label="حالة الكابتن" htmlFor="captain-active-switch">
             <Switch

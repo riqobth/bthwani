@@ -12,6 +12,8 @@ BEGIN
  INSERT INTO identity.identity_links(provider_subject,person_id) VALUES(customer,920001),(captain,920002),(other,920003);
  INSERT INTO fulfillment.captains(person_id,active,availability_revision,available_until)
   VALUES(920002,true,1,clock_timestamp()+interval '10 minutes'),(920003,true,1,clock_timestamp()+interval '10 minutes');
+ PERFORM public.prepare_test_captain(920002,'passenger');
+ PERFORM public.prepare_test_captain(920003,'passenger');
  INSERT INTO geography.cities(id,country_code,name,active,created_by) VALUES(920010,'YE','Test city',true,920001);
  INSERT INTO geography.service_areas(id,city_id,name,active,created_by) VALUES(920011,920010,'Test area',true,920001),(920012,920010,'Stop area',true,920001);
  UPDATE fulfillment.vehicle_assignment_activation SET active=false WHERE id=1;
@@ -113,6 +115,7 @@ BEGIN
  INSERT INTO identity.identity_links(provider_subject,person_id) VALUES(customer,939001);
  INSERT INTO fulfillment.captains(person_id,active,availability_revision,available_until)
   SELECT x,true,1,clock_timestamp()+interval '10 minutes' FROM generate_series(939002,939007) AS x;
+ PERFORM public.prepare_test_captain(x,'passenger') FROM generate_series(939002,939007) x;
  FOR n IN 939002..939007 LOOP
   captain:=gen_random_uuid(); captains:=array_append(captains,captain);
   INSERT INTO identity.identity_links(provider_subject,person_id) VALUES(captain,n);

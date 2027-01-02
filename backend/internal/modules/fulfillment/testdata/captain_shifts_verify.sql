@@ -24,6 +24,8 @@ BEGIN
     VALUES (cap_person, true, 1)
     ON CONFLICT (person_id) DO UPDATE SET active = true;
 
+    PERFORM public.prepare_test_captain(cap_person,'delivery');
+
     -- Non-operator cannot schedule shifts.
     IF fulfillment.schedule_captain_shift(non_op_subject, cap_person, t_start, t_end, 'no') <> '403'::jsonb THEN
         RAISE EXCEPTION 'expected 403 for non-operator schedule';

@@ -276,7 +276,7 @@ func (a Fulfillment) GetCaptainAvailability(w http.ResponseWriter, r *http.Reque
 	case err != nil:
 		httpapi.WriteError(w, 503)
 	default:
-		httpapi.WriteJSON(w, 200, httpapi.CaptainAvailability{Revision: strconv.FormatInt(row.AvailabilityRevision, 10), RemainingSeconds: row.RemainingSeconds})
+		httpapi.WriteJSON(w, 200, httpapi.CaptainAvailability{Revision: strconv.FormatInt(row.AvailabilityRevision, 10), RemainingSeconds: row.RemainingSeconds, Service: httpapi.CaptainAvailabilityService(row.Service), RequestedService: httpapi.CaptainAvailabilityRequestedService(row.RequestedService)})
 	}
 }
 

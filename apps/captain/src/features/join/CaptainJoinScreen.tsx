@@ -50,6 +50,7 @@ export function CaptainJoinScreen() {
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [city, setCity] = useState('');
+  const [service,setService]=useState<'delivery'|'passenger'>('delivery');
   const [vehicleType, setVehicleType] = useState<CaptainJoinVehicleType>('motorcycle');
   const [experienceNote, setExperienceNote] = useState('');
   const [purposeAcknowledged, setPurposeAcknowledged] = useState(false);
@@ -76,6 +77,7 @@ export function CaptainJoinScreen() {
         phone: phone.trim(),
         city: city.trim(),
         vehicleType,
+        requestedService:service,
         ...(experienceNote.trim() ? {experienceNote: experienceNote.trim()} : {}),
         purposeAcknowledged: true,
       });
@@ -181,9 +183,17 @@ export function CaptainJoinScreen() {
             />
 
             <Stack gap="xs">
+              <Body emphasis="strong">النشاط المطلوب</Body>
+              <Row gap="xs" flexWrap="wrap">
+                {([['delivery','التوصيل والتسوق'],['passenger','نقل الركاب']] as const).map(([value,label])=>
+                  <Button key={value} compact selected={service===value} variant={service===value?'primary':'secondary'}
+                    disabled={busy} onPress={()=>{setService(value);if(value==='delivery')setVehicleType('motorcycle')}}>{label}</Button>)}
+              </Row>
+            </Stack>
+            <Stack gap="xs">
               <Body emphasis="strong">نوع المركبة</Body>
               <Row gap="xs" flexWrap="wrap">
-                {vehicleOptions.map(option => (
+                {vehicleOptions.filter(option=>service==='passenger'||option.value==='motorcycle').map(option => (
                   <Button
                     key={option.value}
                     compact

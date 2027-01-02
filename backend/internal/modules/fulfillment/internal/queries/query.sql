@@ -18,7 +18,7 @@ SELECT fulfillment.act(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint,
  sqlc.arg(expected)::bigint, sqlc.arg(action)::text, sqlc.arg(proof)::text)::bigint AS revision;
 
 -- name: CaptainAvailability :one
-SELECT availability_revision, remaining_seconds FROM fulfillment.captain_availability
+SELECT availability_revision, remaining_seconds, service, requested_service FROM fulfillment.captain_availability
 WHERE provider_subject = $1;
 
 -- name: SetCaptainAvailability :one
@@ -271,3 +271,6 @@ SELECT fulfillment.read_external_delivery(
     sqlc.arg(id)::bigint,
     sqlc.arg(store_id)::bigint
 )::jsonb AS result;
+
+-- name: RequestCaptainService :one
+SELECT fulfillment.request_captain_service(sqlc.arg(subject)::uuid,sqlc.arg(service)::text)::jsonb AS result;

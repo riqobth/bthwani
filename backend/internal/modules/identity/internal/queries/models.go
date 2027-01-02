@@ -5,8 +5,10 @@
 package queries
 
 type OperatorsCaptainAccount struct {
-	PersonID int64
-	Active   bool
+	PersonID         int64
+	Active           bool
+	Service          string
+	RequestedService string
 }
 
 type OperatorsMerchantAccount struct {

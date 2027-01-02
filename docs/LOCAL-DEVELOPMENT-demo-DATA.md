@@ -501,3 +501,19 @@ separate qualification and approval.
 ### Case-bound Store support access
 
 Use `./dev live up all --store-support-access-demo` to prepare a completed synthetic order and a Customer warranty case with captured published Store terms. The Operator opens the case in Support and requests access. The Merchant owner selects the request from Orders, reviews the scope and grants read-only access for a bounded period. The Operator explicitly reads the authorized item projection, and the Merchant can inspect the read history. Revoke from the Merchant workspace and verify the next read is denied. Replaying the scenario preserves the case and owner decisions. Reset the local synthetic profile to repeat from a clean state.
+
+### Captain services and separate Merchant accounts
+
+Run `./dev live up captain operator --captain-service-demo --fare-demo` to
+prepare synthetic delivery and passenger Captains. The protected local state
+directory contains `captain.txt` and `captain-passenger.txt` for sign-in.
+The delivery Captain has a verified motorcycle. The passenger Captain has
+a synthetic car. They share the Captain role, and their approved service
+controls which work they can receive. The fare scenario provides a passenger
+ride for testing when the passenger Captain becomes available.
+
+The same flag provisions a separate Merchant identity in `merchant-other.txt`.
+Use `./dev live up merchant --captain-service-demo` to prepare the regular
+Merchant login as well. The second Merchant initially has no Store access.
+Grant activity-specific access through the normal product workflows. Local
+account provisioning never grants access to production.

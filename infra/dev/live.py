@@ -616,7 +616,10 @@ def ensure_shared(selected_roles):
         account_roles.update(("merchant", "operator"))
     if args.checkout_choice_demo:
         account_roles.update(("merchant", "operator", "customer"))
-    subjects = provision_accounts(account_roles, state, keys["password"], register, execute_seed_sql)
+    if args.captain_service_demo:
+        account_roles.update(("captain", "merchant", "operator", "customer"))
+    subjects = provision_accounts(account_roles, state, keys["password"], register, execute_seed_sql,
+                                  service_scenarios=args.captain_service_demo)
     if "operator" in account_roles:
         execute_seed_sql(Path("infra/dev/demo/system-observability.sql").read_text())
     if args.loyalty_earning_demo or args.delivery_demo or args.shift_demo or args.tip_demo or args.fare_demo or args.custody_return_demo or args.reschedule_demo or args.cod_discrepancy_demo or args.delivery_tracking_demo or args.ride_tracking_demo or initialize_market:
@@ -867,6 +870,7 @@ parser.add_argument("--own-store-checkout-demo", action="store_true",
                     help="Fund the synthetic Merchant owner Customer account for own-Store checkout")
 parser.add_argument("--delivery-demo", action="store_true", help="Seed a synthetic paid order for the Customer and Captain previews")
 parser.add_argument("--shift-demo", action="store_true", help="Prepare a synthetic active Captain shift and its delivery scenario")
+parser.add_argument("--captain-service-demo", action="store_true", help="Prepare separate synthetic delivery and passenger Captains and a second Merchant")
 parser.add_argument("--fare-demo", action="store_true", help="Prepare a synthetic requested ride for Captain fare offers")
 parser.add_argument("--lot-expiry-demo", action="store_true", help="Prepare a synthetic lot nearing expiry")
 parser.add_argument("--bilingual-demo", action="store_true", help="Prepare synthetic bilingual product content")
@@ -916,6 +920,8 @@ if args.delivery_demo and args.action != "up":
     parser.error("--delivery-demo requires up")
 if args.shift_demo and args.action != "up":
     parser.error("--shift-demo requires up")
+if args.captain_service_demo and args.action != "up":
+    parser.error("--captain-service-demo requires up")
 if args.fare_demo and args.action != "up":
     parser.error("--fare-demo requires up")
 if args.lot_expiry_demo and (args.action != "up" or args.no_market):

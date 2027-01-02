@@ -101,7 +101,7 @@ func (a Fulfillment) SubmitCaptainJoinRequest(w http.ResponseWriter, r *http.Req
 	fields, valid := httpapi.DecodeObjectFieldsWithOptional(
 		r.Body,
 		2048,
-		[]string{"requestId", "fullName", "phone", "city", "vehicleType", "purposeAcknowledged"},
+		[]string{"requestId", "fullName", "phone", "city", "vehicleType", "purposeAcknowledged", "requestedService"},
 		[]string{"experienceNote"},
 	)
 	if !valid {
@@ -136,6 +136,15 @@ func (a Fulfillment) SubmitCaptainJoinRequest(w http.ResponseWriter, r *http.Req
 		httpapi.WriteError(w, 400)
 		return
 	}
+	service, okService := fields["requestedService"].(string)
+	if !okService || (service != "delivery" && service != "passenger") {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	if service == "delivery" && vehicleType != "motorcycle" {
+		httpapi.WriteError(w, 400)
+		return
+	}
 	ack, okAck := fields["purposeAcknowledged"].(bool)
 	if !okAck || !ack {
 		httpapi.WriteError(w, 400)
@@ -165,6 +174,7 @@ func (a Fulfillment) SubmitCaptainJoinRequest(w http.ResponseWriter, r *http.Req
 		VehicleType:         vehicleType,
 		ExperienceNote:      note,
 		PurposeAcknowledged: true,
+		Service:             service,
 	})
 	writeJoinResult[httpapi.CaptainJoinReceipt](w, raw, err)
 }
@@ -317,4 +327,30 @@ func (a Fulfillment) DecideCaptainJoinRequest(w http.ResponseWriter, r *http.Req
 		Note:             note,
 	})
 	writeJoinResult[httpapi.CaptainJoinRequest](w, raw, err)
+}
+
+func (a Fulfillment) RequestCaptainService(w http.ResponseWriter, r *http.Request) {
+	subject, ok := a.subject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	fields, ok := httpapi.DecodeObjectFields(r.Body, 1024, "service")
+	if !ok {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, ok := fields["service"].(string)
+	service := httpapi.CaptainServiceRequestService(raw)
+	if !ok || !service.Valid() {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	result, err := a.queries.RequestCaptainService(r.Context(), queries.RequestCaptainServiceParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Service: raw,
+	})
+	writeJoinResult[httpapi.CaptainServiceRequest](w, result, err)
 }

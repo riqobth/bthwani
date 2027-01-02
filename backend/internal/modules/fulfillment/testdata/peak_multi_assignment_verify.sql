@@ -20,6 +20,8 @@ INSERT INTO identity.store_access_grants(person_id, store_id) VALUES (911002, 91
 INSERT INTO fulfillment.captains(person_id, active, available_until, availability_revision) VALUES
     (911004, true, clock_timestamp() + interval '2 hours', 1),
     (911005, true, clock_timestamp() + interval '2 hours', 1);
+SELECT public.prepare_test_captain(911004,'delivery');
+UPDATE fulfillment.captains SET service='delivery' WHERE person_id=911005;
 
 -- Place a safety hold on captain 911005's selected vehicle.
 INSERT INTO fulfillment.registered_vehicles(id, captain_person_id, vehicle_type, plate_number, make_model, color, verification_state, revision, identity_revision)

@@ -18,15 +18,16 @@ BEGIN
  INSERT INTO fulfillment.vehicle_identity_authorities(namespace,label,active)
  VALUES('shopping_verify','Synthetic verification',true) ON CONFLICT DO NOTHING;
  UPDATE fulfillment.captains SET active=true,available_until=clock_timestamp()+interval '1 hour' WHERE person_id=7102;
- result:=fulfillment.register_vehicle(cap,gen_random_uuid(),'car','SHOP-GROUP-TEST','Synthetic','white');
+ result:=fulfillment.register_vehicle(cap,gen_random_uuid(),'motorcycle','SHOP-GROUP-TEST','Synthetic','white');
  vehicle:=(result->>'id')::bigint;
  PERFORM fulfillment.review_registered_vehicle(op,gen_random_uuid(),vehicle,1,'verified','ok','shopping_verify',upper(replace(gen_random_uuid()::text,'-','')),NULL);
- result:=fulfillment.select_registered_vehicle(cap,gen_random_uuid(),vehicle,0);
+ SELECT revision INTO sel FROM fulfillment.vehicle_registry_selections WHERE captain_person_id=7102;
+ result:=fulfillment.select_registered_vehicle(cap,gen_random_uuid(),vehicle,coalesce(sel,0));
  SELECT revision INTO STRICT sel FROM fulfillment.vehicle_registry_selections WHERE captain_person_id=7102;
  SELECT identity_revision INTO STRICT ident FROM fulfillment.registered_vehicles WHERE id=vehicle;
  SELECT version INTO STRICT policy_version FROM fulfillment.vehicle_service_policy_heads WHERE service='shopping';
  PERFORM fulfillment.publish_vehicle_service_policy(op,gen_random_uuid(),'shopping',policy_version,
-  '{"vehicleTypes":["car"],"documents":[],"timeZone":"UTC"}'::jsonb);
+  '{"vehicleTypes":["motorcycle"],"documents":[],"timeZone":"UTC"}'::jsonb);
  INSERT INTO fulfillment.vehicle_assignment_operators(person_id,active) VALUES(5,true)
  ON CONFLICT(person_id) DO UPDATE SET active=true;
  IF NOT (SELECT active FROM fulfillment.vehicle_assignment_activation WHERE id=1) THEN

@@ -14292,6 +14292,54 @@
         }
       }
     },
+    "/captain/service-request": {
+      "put": {
+        "operationId": "RequestCaptainService",
+        "summary": "Request a change of Captain service",
+        "security": [
+          {
+            "NativeSession": []
+          },
+          {
+            "BrowserSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptainServiceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Requested service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptainServiceRequest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "Service conflict"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
     "/captain/availability": {
       "get": {
         "operationId": "GetCaptainAvailability",
@@ -23813,7 +23861,10 @@
             "required": false,
             "schema": {
               "type": "string",
-              "enum": ["shopping", "rides"]
+              "enum": [
+                "shopping",
+                "rides"
+              ]
             }
           },
           {
@@ -74567,7 +74618,10 @@
             "required": false,
             "schema": {
               "type": "string",
-              "enum": ["shopping", "reservations"]
+              "enum": [
+                "shopping",
+                "reservations"
+              ]
             }
           },
           {
@@ -97545,93 +97599,93 @@
   },
   "components": {
     "schemas": {
-        "MerchantPickupCommissionBalances": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "currency",
-              "outstandingMinor",
-              "availableMinor"
-            ],
-            "properties": {
-              "currency": {
-                "type": "string",
-                "pattern": "^[A-Z]{3}$"
-              },
-              "outstandingMinor": {
-                "type": "integer",
-                "format": "int64",
-                "minimum": 0,
-                "maximum": 9007199254740991
-              },
-              "availableMinor": {
-                "type": "integer",
-                "format": "int64",
-                "minimum": 0,
-                "maximum": 9007199254740991
-              }
-            }
-          }
-        },
-        "MerchantPickupCommissionRequest": {
+      "MerchantPickupCommissionBalances": {
+        "type": "array",
+        "items": {
           "type": "object",
           "additionalProperties": false,
           "required": [
-            "requestId",
             "currency",
-            "amountMinor"
+            "outstandingMinor",
+            "availableMinor"
           ],
           "properties": {
-            "requestId": {
-              "type": "string",
-              "format": "uuid"
-            },
             "currency": {
               "type": "string",
               "pattern": "^[A-Z]{3}$"
             },
-            "amountMinor": {
+            "outstandingMinor": {
               "type": "integer",
               "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            }
-          }
-        },
-        "MerchantPickupCommissionReceipt": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "requestId",
-            "currency",
-            "amountMinor",
-            "entryId"
-          ],
-          "properties": {
-            "requestId": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "currency": {
-              "type": "string",
-              "pattern": "^[A-Z]{3}$"
-            },
-            "amountMinor": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
+              "minimum": 0,
               "maximum": 9007199254740991
             },
-            "entryId": {
+            "availableMinor": {
               "type": "integer",
               "format": "int64",
               "minimum": 0,
               "maximum": 9007199254740991
             }
           }
-        },
+        }
+      },
+      "MerchantPickupCommissionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "currency",
+          "amountMinor"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "MerchantPickupCommissionReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "currency",
+          "amountMinor",
+          "entryId"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "entryId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
       "ReviewPhoto": {
         "type": "object",
         "additionalProperties": false,
@@ -104497,10 +104551,28 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "requestedService",
+          "service",
           "revision",
           "remainingSeconds"
         ],
         "properties": {
+          "requestedService": {
+            "type": "string",
+            "enum": [
+              "none",
+              "delivery",
+              "passenger"
+            ]
+          },
+          "service": {
+            "type": "string",
+            "enum": [
+              "delivery",
+              "passenger",
+              "unassigned"
+            ]
+          },
           "revision": {
             "type": "string",
             "pattern": "^[1-9][0-9]{0,18}$"
@@ -104581,14 +104653,48 @@
           }
         }
       },
+      "CaptainServiceRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "service"
+        ],
+        "properties": {
+          "service": {
+            "type": "string",
+            "enum": [
+              "delivery",
+              "passenger"
+            ]
+          }
+        }
+      },
       "CaptainAccount": {
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "requestedService",
+          "service",
           "personId",
           "active"
         ],
         "properties": {
+          "requestedService": {
+            "type": "string",
+            "enum": [
+              "none",
+              "delivery",
+              "passenger"
+            ]
+          },
+          "service": {
+            "type": "string",
+            "enum": [
+              "delivery",
+              "passenger",
+              "unassigned"
+            ]
+          },
           "personId": {
             "type": "integer",
             "format": "int64",
@@ -104607,6 +104713,16 @@
           "active"
         ],
         "properties": {
+          "rejectRequest": {
+            "type": "boolean"
+          },
+          "service": {
+            "type": "string",
+            "enum": [
+              "delivery",
+              "passenger"
+            ]
+          },
           "active": {
             "type": "boolean"
           }
@@ -121332,8 +121448,18 @@
         ],
         "additionalProperties": false,
         "properties": {
-          "initialMinor": {"type": "integer", "format": "int64", "minimum": 1, "maximum": 9007199254740991},
-          "paidMinor": {"type": "integer", "format": "int64", "minimum": 0, "maximum": 9007199254740991},
+          "initialMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "paidMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "revision": {
             "type": "integer",
             "format": "int64",
@@ -121414,8 +121540,19 @@
             "minimum": 1,
             "maximum": 9007199254740991
           },
-          "paymentMode": {"type": "string", "enum": ["split", "full"]},
-          "amountMinor": {"type": "integer", "format": "int64", "minimum": 1, "maximum": 9007199254740991},
+          "paymentMode": {
+            "type": "string",
+            "enum": [
+              "split",
+              "full"
+            ]
+          },
+          "amountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
           "quoteRevision": {
             "type": "integer",
             "format": "int64",
@@ -128743,6 +128880,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "requestedService",
           "id",
           "fullName",
           "phone",
@@ -128760,6 +128898,15 @@
           "contactAttempts"
         ],
         "properties": {
+          "requestedService": {
+            "type": "string",
+            "enum": [
+              "delivery",
+              "passenger",
+              null
+            ],
+            "nullable": true
+          },
           "id": {
             "type": "integer",
             "format": "int64",
@@ -128864,6 +129011,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "requestedService",
           "requestId",
           "fullName",
           "phone",
@@ -128872,6 +129020,13 @@
           "purposeAcknowledged"
         ],
         "properties": {
+          "requestedService": {
+            "type": "string",
+            "enum": [
+              "delivery",
+              "passenger"
+            ]
+          },
           "requestId": {
             "type": "string",
             "format": "uuid"

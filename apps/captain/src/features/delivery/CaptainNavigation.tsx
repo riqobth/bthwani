@@ -7,10 +7,15 @@ import {NavigationDirectory} from '@bthwani/ui/navigation-directory';
 import {BrandSignature,FrostedNavigation,WorkspaceHeading} from '@bthwani/ui/brand-signature';
 import {spacing} from '@bthwani/design-system';
 
+export type CaptainService='delivery'|'passenger'|'unassigned';
+export function captainPageAllowed(page:CaptainPage,service:CaptainService|undefined){
+ if(page==='account'||page==='history'||page==='vehicle'||page==='earnings'||page==='payout'||page==='cod')return true;
+ return service==='passenger'?page==='rides':service==='delivery'?page==='mission'||page==='parcels'||page==='shopping':false;
+}
 export type CaptainPage='mission'|'rides'|'parcels'|'shopping'|'cod'|'earnings'|'payout'|'history'|'vehicle'|'account';
 const links=[['mission','المهمة','navigation'],['rides','الرحلات','map'],['parcels','وصل لي','package'],['shopping','التسوق العالمي','shopping-bag'],['cod','العهدة','briefcase'],['earnings','الأرباح','dollar-sign'],['payout','سحب الأرباح','credit-card'],['history','سجل المهام','clock'],['vehicle','المركبة','truck'],['account','الحساب','user']] as const;
 
-export function CaptainNavigation({page,onPage}:{page:CaptainPage;onPage:(p:CaptainPage)=>void}){
+export function CaptainNavigation({page,onPage,service}:{page:CaptainPage;onPage:(p:CaptainPage)=>void;service?:CaptainService}){
  const {width}=useWindowDimensions(),t=useDesignTheme();
  const wide=width>=840;
  const link=(id:CaptainPage,label:string,icon:typeof links[number][2])=><Pressable key={id} accessibilityRole="button" accessibilityLabel={label}
@@ -24,7 +29,7 @@ export function CaptainNavigation({page,onPage}:{page:CaptainPage;onPage:(p:Capt
   <Stack flexDirection="row" alignItems="center" gap="sm">
    <BrandSignature appRole="captain"/>
   </Stack>
-  {links.map(([id,label,icon])=>link(id,label,icon))}
+  {links.filter(([id])=>captainPageAllowed(id,service)).map(([id,label,icon])=>link(id,label,icon))}
  </Stack>;
  return page!=='mission'?<Button compact touchTarget variant="ghost" onPress={()=>onPage('mission')}>العودة إلى المهمة</Button>:null;
 }
@@ -40,7 +45,7 @@ export function CaptainHeading({page,onAccountBack,accountSectionOpen=false}:{pa
  </Stack>;
 }
 
-export function CaptainTabBar({page,onPage}:{page:CaptainPage;onPage:(p:CaptainPage)=>void}){
+export function CaptainTabBar({page,onPage,service}:{page:CaptainPage;onPage:(p:CaptainPage)=>void;service?:CaptainService}){
  const t=useDesignTheme();
  const [more,setMore]=useState(false);
  const secondary=links.slice(3);
@@ -61,10 +66,10 @@ export function CaptainTabBar({page,onPage}:{page:CaptainPage;onPage:(p:CaptainP
    color={page===id?'accent':'muted'} emphasis={page===id?'strong':undefined}>{label}</Body>
  </Pressable>;
  return <View style={{marginHorizontal:spacing.md,marginVertical:spacing.sm}}>
-  <NavigationDirectory visible={more} groups={groups} current={page} onClose={()=>setMore(false)}
+  <NavigationDirectory visible={more} groups={groups.map(group=>({...group,items:group.items.filter(([id])=>captainPageAllowed(id,service))})).filter(group=>group.items.length)} current={page} onClose={()=>setMore(false)}
    onSelect={id=>{setMore(false);onPage(id)}}/>
   <FrostedNavigation><Stack flexDirection="row" gap="xs">
-   {links.slice(0,3).map(item=>link(item,true))}
+   {links.slice(0,3).filter(([id])=>captainPageAllowed(id,service)).map(item=>link(item,true))}
    <Pressable accessibilityRole="button" accessibilityLabel="المزيد" aria-expanded={more}
     aria-pressed={secondaryActive} accessibilityState={{expanded:more,selected:secondaryActive}}
     onPress={()=>setMore(v=>!v)}

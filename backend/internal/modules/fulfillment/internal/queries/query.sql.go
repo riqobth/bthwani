@@ -103,19 +103,26 @@ func (q *Queries) CancelExternalDelivery(ctx context.Context, arg CancelExternal
 }
 
 const captainAvailability = `-- name: CaptainAvailability :one
-SELECT availability_revision, remaining_seconds FROM fulfillment.captain_availability
+SELECT availability_revision, remaining_seconds, service, requested_service FROM fulfillment.captain_availability
 WHERE provider_subject = $1
 `
 
 type CaptainAvailabilityRow struct {
 	AvailabilityRevision int64
 	RemainingSeconds     int64
+	Service              string
+	RequestedService     string
 }
 
 func (q *Queries) CaptainAvailability(ctx context.Context, providerSubject pgtype.UUID) (CaptainAvailabilityRow, error) {
 	row := q.db.QueryRow(ctx, captainAvailability, providerSubject)
 	var i CaptainAvailabilityRow
-	err := row.Scan(&i.AvailabilityRevision, &i.RemainingSeconds)
+	err := row.Scan(
+		&i.AvailabilityRevision,
+		&i.RemainingSeconds,
+		&i.Service,
+		&i.RequestedService,
+	)
 	return i, err
 }
 
@@ -975,6 +982,22 @@ func (q *Queries) ReofferAutomatic(ctx context.Context, arg ReofferAutomaticPara
 	var revision int64
 	err := row.Scan(&revision)
 	return revision, err
+}
+
+const requestCaptainService = `-- name: RequestCaptainService :one
+SELECT fulfillment.request_captain_service($1::uuid,$2::text)::jsonb AS result
+`
+
+type RequestCaptainServiceParams struct {
+	Subject pgtype.UUID
+	Service string
+}
+
+func (q *Queries) RequestCaptainService(ctx context.Context, arg RequestCaptainServiceParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, requestCaptainService, arg.Subject, arg.Service)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const resolveDeliveryArrival = `-- name: ResolveDeliveryArrival :one

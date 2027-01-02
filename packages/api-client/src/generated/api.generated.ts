@@ -1631,6 +1631,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/captain/service-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Request a change of Captain service */
+        put: operations["RequestCaptainService"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/captain/availability": {
         parameters: {
             query?: never;
@@ -13544,6 +13561,10 @@ export interface components {
             currency: string;
         };
         CaptainAvailability: {
+            /** @enum {string} */
+            requestedService: "none" | "delivery" | "passenger";
+            /** @enum {string} */
+            service: "delivery" | "passenger" | "unassigned";
             revision: string;
             /** Format: int64 */
             remainingSeconds: number;
@@ -13568,12 +13589,23 @@ export interface components {
             /** @enum {string} */
             state: "pending" | "active" | "suspended";
         };
+        CaptainServiceRequest: {
+            /** @enum {string} */
+            service: "delivery" | "passenger";
+        };
         CaptainAccount: {
+            /** @enum {string} */
+            requestedService: "none" | "delivery" | "passenger";
+            /** @enum {string} */
+            service: "delivery" | "passenger" | "unassigned";
             /** Format: int64 */
             personId: number;
             active: boolean;
         };
         SetCaptainStateInput: {
+            rejectRequest?: boolean;
+            /** @enum {string} */
+            service?: "delivery" | "passenger";
             active: boolean;
         };
         StoreCaptain: {
@@ -19691,6 +19723,8 @@ export interface components {
             createdAt: string;
         };
         CaptainJoinRequest: {
+            /** @enum {string|null} */
+            requestedService: "delivery" | "passenger" | null;
             /** Format: int64 */
             id: number;
             fullName: string;
@@ -19722,6 +19756,8 @@ export interface components {
             nextStep: "awaiting_operations_review";
         };
         SubmitCaptainJoinRequestBody: {
+            /** @enum {string} */
+            requestedService: "delivery" | "passenger";
             /** Format: uuid */
             requestId: string;
             fullName: string;
@@ -31300,6 +31336,58 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+        };
+    };
+    RequestCaptainService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptainServiceRequest"];
+            };
+        };
+        responses: {
+            /** @description Requested service */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainServiceRequest"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
