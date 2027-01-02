@@ -14,7 +14,7 @@ import { DeliveryBoard, partialBoardRead, type Client,type Commit } from '@bthwa
 import { OrderStoreRatingPanel } from '../stores/StoreRating';
 import {ReorderButton} from './ReorderReview';
 import type {CartDraftBook} from '../cart/useCartDraftBook';
-import { CustomerOrderSummary, OrderMilestones } from './CustomerOrder';
+import { CustomerOrderSummary, OrderDeliveryControls, OrderMilestones } from './CustomerOrder';
 import {CustomerItemRemoval} from './CustomerItemRemoval';
 import {CustomerDeliveryReschedule} from './CustomerDeliveryReschedule';
 import {ItemRemovalNotice,type ItemRemovalOutcome} from './ItemRemovalNotice';
@@ -106,7 +106,7 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,fromNotifi
    </Row>
   </Stack>}
   load={load} onLogout={onLogout}
-  render={([entry],_send,busy,commit,reader)=> <Stack testID="customer-order-receipt" gap="md">
+  render={([entry],send,busy,commit,reader)=> <Stack testID="customer-order-receipt" gap="md">
    {entry==='unavailable'?<Card><Banner tone="warning" role="status">تعذّر تحميل الإيصال. حاول التحديث.</Banner></Card>:
     !entry||entry==='missing'?<Card><Banner tone="info" role="status">هذا الطلب غير متاح لهذا الحساب.</Banner></Card>:
     <>
@@ -115,6 +115,10 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,fromNotifi
      <Card elevated padding="lg" gap="md">
       <OrderMilestones order={entry}/>
       <OrderPreparationEstimate client={reader.client} session={reader.session} orderId={entry.id}/>
+      <OrderSafetyGate client={reader.client} session={reader.session} id={entry.id} revision={entry.revision}
+       enabled={['pending','accepted','ready'].includes(entry.status)}>
+       <OrderDeliveryControls order={entry} send={send} busy={busy}/>
+      </OrderSafetyGate>
       {reader.scope?<ReceiptPaymentActions key={`${reader.scope}:payment:${entry.id}`}
        client={reader.client} session={reader.session} scope={reader.scope} order={entry} busy={busy} onRefresh={refreshOrder}/>:null}
      </Card>

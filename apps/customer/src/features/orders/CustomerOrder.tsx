@@ -132,19 +132,40 @@ export function CustomerOrderSummary({order,showPrices=false,compact=false}:{ord
  </>;
 }
 
+export function OrderDeliveryControls({order,send,busy}:{
+ order:Order;send:Send;busy:boolean;
+}){
+ const [code,setCode]=useState('');
+ const [scanning,setScanning]=useState(false);
+ const {id,revision,deliveryStatus:stage}=order;
+ const provedCode=parseHandoffProofInput(code);
+ const canRequestDelivery=order.handoverMethod==='delivery'&&order.deliverySource==='bthwani';
+ const storeManagedDelivery=order.handoverMethod==='delivery'&&order.deliverySource==='store';
+ return <>
+  {canWithdrawPlatformDelivery(order)?<Button disabled={busy} variant="secondary" onPress={()=>send(id,{action:'withdraw',revision})}>سحب طلب التوصيل</Button>:null}
+  {order.status==='ready'&&!stage&&(order.paymentStatus==='held'||order.paymentStatus==='cash_due')&&order.handoverMethod!=='pickup'?(storeManagedDelivery?<Body color="muted">يتولى المتجر توصيل الطلب. تابع حالته هنا أو تواصل مع دعم الطلب.</Body>:canRequestDelivery?<Button disabled={busy} variant="primary" onPress={()=>send(id,{action:'request',revision})}>{order.paymentSplit?'طلب التوصيل وتحصيل حصة النقد':order.paymentStatus==='cash_due'?'طلب التوصيل للدفع نقدًا':'طلب توصيل بعد الدفع'}</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك مراجعة إمكانية الإلغاء أو التنسيق للاستلام من المتجر.</Body>):null}
+  {stage==='expired'?(storeManagedDelivery?<Body color="muted">يتولى المتجر توصيل الطلب. تابع حالته هنا أو تواصل مع دعم الطلب.</Body>:canRequestDelivery?<Button disabled={busy} variant="primary" onPress={()=>send(id,{action:'request',revision})}>إعادة طلب التوصيل</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك مراجعة إمكانية الإلغاء أو التنسيق للاستلام من المتجر.</Body>):null}
+  {stage==='picked_up'?<>
+   <Body>بعد استلام طلبك، أدخل الرمز المعروض لدى الكابتن لتأكيد التسليم.</Body>
+   <Field aria-label="رمز التسليم" placeholder="رمز التسليم" align="center" autoCapitalize="none"
+    autoCorrect={false} maxLength={8} value={code} disabled={busy} onChangeText={setCode}/>
+   {deliveryScannerAvailable?(scanning?<DeliveryCodeScanner orderId={id}
+    onCode={value=>{setCode(value);setScanning(false)}} onClose={()=>setScanning(false)}/>:<Button
+     variant="secondary" disabled={busy} onPress={()=>setScanning(true)}>مسح رمز التسليم بالكاميرا</Button>):null}
+   <Button disabled={busy||provedCode===null} variant="primary"
+    onPress={()=>{if(provedCode!==null){send(id,{action:'receive',revision,handoffCode:provedCode});setCode('')}}}>تأكيد استلام الطلب</Button>
+  </>:null}
+ </>;
+}
+
 export function CustomerOrder({client,session,order,send,busy,actionPending,onAction,onChanged,onRefresh,onRescheduleDecision}:{
  client:ProductClient;session:Session;
  order:Order;send:Send;busy:boolean;actionPending:boolean;onChanged?:(outcome:ItemRemovalOutcome)=>void;onRefresh?:()=>void;onRescheduleDecision?:(orderId:number,accepted:boolean)=>void;onAction:(order:Order,kind:OrderActionKind,preview?:OrderCancellationPreview)=>void
 }){
  const [details,setDetails]=useState(false);
  const [confirm,setConfirm]=useState<'pay'|'cancel'|'pickup'>();
- const [code,setCode]=useState('');
- const [scanning,setScanning]=useState(false);
- const {id,revision,deliveryStatus:stage}=order;
- const provedCode=parseHandoffProofInput(code);
+ const {id,revision}=order;
  const canCancel=canCancelOrder(order);
- const canRequestDelivery=order.handoverMethod==='delivery'&&order.deliverySource==='bthwani';
- const storeManagedDelivery=order.handoverMethod==='delivery'&&order.deliverySource==='store';
  const guidance=customerOrderGuidance(order);
  return <Card padding="lg" gap="md">
   <CustomerOrderSummary order={order} compact={!details}/>
@@ -159,7 +180,6 @@ export function CustomerOrder({client,session,order,send,busy,actionPending,onAc
   {confirm==='pickup'&&!actionPending?<Body color="muted">يتطلب الاستلام طلبًا جديدًا. راجع أثر إلغاء الطلب الحالي أولًا، ثم اختر الأصناف والاستلام في الطلب الجديد. لن تُنقل المدفوعات أو الأصناف تلقائيًا.</Body>:null}
   {(confirm==='cancel'||confirm==='pickup')&&!actionPending?<CancellationReview client={client} session={session} order={order} busy={busy}
    onBack={()=>setConfirm(undefined)} onConfirm={preview=>{setConfirm(undefined);onAction(order,'cancel',preview)}}/>:null}
-  {canWithdrawPlatformDelivery(order)?<Button disabled={busy} onPress={()=>send(id,{action:'withdraw',revision})}>سحب طلب التوصيل</Button>:null}
   <OrderSafetyGate client={client} session={session} id={id} revision={revision} enabled={['pending','accepted','ready'].includes(order.status)}>
   {!confirm?<CustomerItemRemoval key={`${client.context(session)}:${order.id}`} client={client} session={session} order={order} busy={busy||actionPending} onChanged={onChanged} onRefresh={onRefresh}/>:null}
   {!confirm?<CustomerDeliveryReschedule key={`reschedule:${client.context(session)}:${order.id}`} client={client} session={session} order={order} busy={busy||actionPending} onChanged={onRefresh} onRefresh={onRefresh} onDecision={onRescheduleDecision}/>:null}
@@ -168,18 +188,7 @@ export function CustomerOrder({client,session,order,send,busy,actionPending,onAc
   {confirm==='pay'&&!actionPending?<OrderWalletReview key={`${client.context(session)}:${order.id}:${order.revision}`}
    client={client} session={session} order={order} busy={busy} onBack={()=>setConfirm(undefined)}
    onConfirm={()=>{setConfirm(undefined);onAction(order,'pay')}}/>:null}
-  {order.status==='ready'&&!stage&&(order.paymentStatus==='held'||order.paymentStatus==='cash_due')&&order.handoverMethod!=='pickup'?(storeManagedDelivery?<Body color="muted">يتولى المتجر توصيل الطلب. تابع حالته هنا أو تواصل مع دعم الطلب.</Body>:canRequestDelivery?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>{order.paymentSplit?'طلب التوصيل وتحصيل حصة النقد':order.paymentStatus==='cash_due'?'طلب التوصيل للدفع نقدًا':'طلب توصيل بعد الدفع'}</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك مراجعة إمكانية الإلغاء أو التنسيق للاستلام من المتجر.</Body>):null}
-  {stage==='expired'?(storeManagedDelivery?<Body color="muted">يتولى المتجر توصيل الطلب. تابع حالته هنا أو تواصل مع دعم الطلب.</Body>:canRequestDelivery?<Button disabled={busy} variant="primary" onPress={()=>send(id,{action:'request',revision})}>إعادة طلب التوصيل</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك مراجعة إمكانية الإلغاء أو التنسيق للاستلام من المتجر.</Body>):null}
-  {stage==='picked_up'?<>
-   <Body>بعد استلام طلبك، أدخل الرمز المعروض لدى الكابتن لتأكيد التسليم.</Body>
-   <Field aria-label="رمز التسليم" placeholder="رمز التسليم" align="center" autoCapitalize="none"
-    autoCorrect={false} maxLength={8} value={code} disabled={busy} onChangeText={setCode}/>
-   {deliveryScannerAvailable?(scanning?<DeliveryCodeScanner orderId={id}
-    onCode={value=>{setCode(value);setScanning(false)}} onClose={()=>setScanning(false)}/>:<Button
-     variant="secondary" disabled={busy} onPress={()=>setScanning(true)}>مسح رمز التسليم بالكاميرا</Button>):null}
-   <Button disabled={busy||provedCode===null} variant="primary"
-    onPress={()=>{if(provedCode!==null){send(id,{action:'receive',revision,handoffCode:provedCode});setCode('')}}}>تأكيد استلام الطلب</Button>
-  </>:null}
+  <OrderDeliveryControls order={order} send={send} busy={busy}/>
   </OrderSafetyGate>
  </Card>;
 }
