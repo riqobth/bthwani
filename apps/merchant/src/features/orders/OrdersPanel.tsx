@@ -77,6 +77,7 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
  const theme=useDesignTheme();
  const filters=[['all','كل طلبات المتجر'],['active','طلبات قيد التنفيذ'],['pending','بانتظار القبول'],['past','طلبات المتجر السابقة'],['follow_up','تحتاج متابعة']] as const;
  const [lookupText,setLookupText]=useState('');
+ const [showTools,setShowTools]=useState(false);
  const lookupNumber=parseIntegerInput(lookupText,1,Number.MAX_SAFE_INTEGER);
  const [confirmation,setConfirmation]=useState<{id:number;revision:string;action:'reject'|'reoffer'}>();
  function ask(order:Order,action:'reject'|'reoffer'){
@@ -163,12 +164,14 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
       <StoreCustodyReturn key={`${storeId}:${order.id}:${client.context(session)}`} client={client} session={session}
        storeId={storeId} order={order} busy={busy} onChanged={onRefresh}/>
       <InspectedRefundReadback readFull={client.merchantInspectedWalletRefund} readPartial={client.merchantPartialInspectedWalletRefund} session={session} order={order}/>
-      {order.items.map(line => (
-       <Stack key={line.itemId} gap="xs"><Body>
-        • {line.title} · {line.measuredQuantity?line.measuredQuantity.requestedBase+' '+line.measuredQuantity.baseUnit:'× '+line.quantity} ({formatMoney(line.lineTotalMinor,order.currency)}){line.packMeasurement?` · ${orderPackLabel(line.packMeasurement,line.quantity)}`:''}
-       </Body>
-       {line.preparationNote?<Body color="muted">ملاحظة تحضير الصنف · {line.preparationNote}</Body>:null}</Stack>
-      ))}
+      <Stack gap="xs" padding="sm" background="canvas" radius="medium" borderWidth={1} borderColor="border">
+       {order.items.map(line => (
+        <Stack key={line.itemId} gap="xxs"><Body size="caption">
+         • {line.title} · {line.measuredQuantity?line.measuredQuantity.requestedBase+' '+line.measuredQuantity.baseUnit:'× '+line.quantity} ({formatMoney(line.lineTotalMinor,order.currency)}){line.packMeasurement?` · ${orderPackLabel(line.packMeasurement,line.quantity)}`:''}
+        </Body>
+        {line.preparationNote?<Body size="caption" color="muted">ملاحظة تحضير الصنف · {line.preparationNote}</Body>:null}</Stack>
+       ))}
+      </Stack>
       <OrderConversation key={order.id+':'+String(conversationLookup===order.id)} client={client} session={session} orderId={order.id} storeId={order.storeId}
        initialOpen={conversationLookup===order.id} canSend={['pending','accepted','ready'].includes(order.status)}/>
       <OrderSafetyGate client={client} session={session} id={order.id} revision={order.revision}
@@ -276,9 +279,16 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
     {onNewer?<Button disabled={busy} variant="ghost" onPress={()=>{setConfirmation(undefined);onNewer()}}>الصفحة الأحدث</Button>:null}
     {onOlder?<Button disabled={busy} onPress={()=>{setConfirmation(undefined);onOlder()}}>عرض طلبات أقدم</Button>:null}
    </Row>:null}
-   <OrderExportPanel client={client} session={session} storeId={storeId} busy={busy}/>
-   <DraftOrdersPanel client={client} session={session} storeId={storeId} disabled={busy}/>
-   <ExternalDeliveryPanel client={client} session={session} storeId={storeId} storeName={storeName ?? ''} storeCity={storeCity} storeAddress={storeAddress}/>
+   <Row justifyContent="flex-start">
+    <Button compact variant="tonal" expanded={showTools} onPress={()=>setShowTools(v=>!v)}>
+     {showTools?'إخفاء الأدوات الإضافية':'المزيد: التصدير، المسودات، والتوصيل الخارجي'}
+    </Button>
+   </Row>
+   {showTools?<>
+    <OrderExportPanel client={client} session={session} storeId={storeId} busy={busy}/>
+    <DraftOrdersPanel client={client} session={session} storeId={storeId} disabled={busy}/>
+    <ExternalDeliveryPanel client={client} session={session} storeId={storeId} storeName={storeName ?? ''} storeCity={storeCity} storeAddress={storeAddress}/>
+   </>:null}
   </Stack>
  );
 }

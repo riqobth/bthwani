@@ -11,8 +11,8 @@ import type {
  StoreCaptain,
  WalletBalance,
 } from '@bthwani/api-client';
-import { Banner, Body, Button, Stack } from '@bthwani/ui/components';
-import type { ReactNode } from 'react';
+import { Banner, Body, Button, Row, Stack } from '@bthwani/ui/components';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { FinancePanel } from '../agreements/FinancePanel';
 import type { AgreementFailure } from '../agreements/useMerchantFinance';
@@ -165,6 +165,7 @@ export function MerchantWorkspaceSections({
  onSetStoreCaptain,
 }: Props) {
  const scope = client.context(session);
+ const [showPublication, setShowPublication] = useState(false);
  const {availability, availabilityVerified, pendingAvailability} = availabilityOps;
  const {orders} = orderOps;
  async function openOverviewSettings(next:StoreSettingsSection) {
@@ -188,21 +189,6 @@ export function MerchantWorkspaceSections({
       <Button disabled={busy} onPress={onReloadWorkspace}>إعادة تحميل بيانات المتجر</Button>
      </Stack>
     </Banner>
-   ) : null}
-   {section === 'overview' && profile?.stage === 'published' ? (
-    <><StorePublicationStatus
-     client={client}
-     session={session}
-     storeId={selected.id}
-     onFinanceDenied={onClearAgreementAccess}
-     onOpenFinance={() => {
-      onSetSection('finance');
-     }}
-     onOpenSettings={()=>{
-      void openOverviewSettings('details');
-     }}
-    /><StoreSearchReadiness key={selected.id} client={client} storeId={selected.id}
-      onRepair={next=>{void openOverviewSettings(next)}}/></>
    ) : null}
    {section === 'overview' && !shoppingEnabled && reservationEligible ? (
     <Stack gap="md">
@@ -246,6 +232,31 @@ export function MerchantWorkspaceSections({
       void orderOps.refreshOrders(orderOps.orderFilter, [], false, id);
      }}
     />
+   ) : null}
+   {section === 'overview' && profile?.stage === 'published' ? (
+    <Stack gap="sm">
+     <Row justifyContent="flex-start">
+      <Button compact variant="tonal" expanded={showPublication} onPress={()=>setShowPublication(v=>!v)}>
+       {showPublication?'إخفاء الفهرسة وجاهزية البحث':'المزيد: الفهرسة وجاهزية البحث'}
+      </Button>
+     </Row>
+     {showPublication?<>
+      <StorePublicationStatus
+       client={client}
+       session={session}
+       storeId={selected.id}
+       onFinanceDenied={onClearAgreementAccess}
+       onOpenFinance={() => {
+        onSetSection('finance');
+       }}
+       onOpenSettings={()=>{
+        void openOverviewSettings('details');
+       }}
+      />
+      <StoreSearchReadiness key={selected.id} client={client} storeId={selected.id}
+       onRepair={next=>{void openOverviewSettings(next)}}/>
+     </>:null}
+    </Stack>
    ) : null}
    <SectionContent active={section === 'store'}>
     <StoreSettingsPanel
