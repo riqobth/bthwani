@@ -2,6 +2,8 @@ import { useState } from 'react';
 import type { ActiveServiceArea, CustomerAddress } from '@bthwani/api-client';
 import { Banner, Body, Button, Card, Field, Row, SectionTitle, Stack } from '@bthwani/ui/components';
 import { LocationPinPicker } from '@bthwani/ui/location-pin-picker';
+import { localSimulation } from '@bthwani/ui/local-simulation';
+import { ParcelItemSuggestions } from './ParcelItemSuggestions';
 import { ServiceAddressChoices } from '../addresses/ServiceAddressChoices';
 import { TransportAreaStatus } from '../transport/TransportAreaStatus';
 import type { TransportAreaRead, TransportLocation } from '../transport/transport-locations';
@@ -103,6 +105,10 @@ export function ParcelRequestForm({
         </Stack>
         <TransportAreaStatus read={areaRead} disabled={busy} onRetry={onReload} />
       </Card>
+
+      {localSimulation ? <Card padding="md">
+        <ParcelItemSuggestions description={description} onChange={setDescription} disabled={locked} />
+      </Card> : null}
 
       <Card elevated gap="xs" testID="parcel-route-section">
         {renderStop('pickup', pickup, pickupPin)}
