@@ -114,6 +114,14 @@ export function RideRequestForm({
   const [detailsExpanded, setDetailsExpanded] = useState(false);
   return (
     <View style={{ flex: 1, position: 'relative' }}>
+      {recoveryMessage ? <Banner tone="warning" role="status">{recoveryMessage}</Banner> : null}
+      {checkpointId || storageBlocked ? (
+        <Button variant="secondary" disabled={busy || restoring} onPress={onRestore}>
+          تحقّق من حالة طلب الرحلة المحفوظ
+        </Button>
+      ) : null}
+      {notice ? <Banner tone="success">{notice}</Banner> : null}
+      {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
       <RideRouteMap
         pickup={pickup}
         intermediate={intermediate}
@@ -264,14 +272,6 @@ export function RideRequestForm({
       <Button variant="primary" disabled={busy || restoring || storageBlocked || !canSubmitLocations} onPress={onSubmit}>
         {hasPending ? 'إعادة محاولة الطلب نفسه' : 'طلب الرحلة'}
       </Button>
-      {recoveryMessage ? <Banner tone="warning" role="status">{recoveryMessage}</Banner> : null}
-      {checkpointId || storageBlocked ? (
-        <Button variant="secondary" disabled={busy || restoring} onPress={onRestore}>
-          تحقّق من حالة طلب الرحلة المحفوظ
-        </Button>
-      ) : null}
-      {notice ? <Banner tone="success">{notice}</Banner> : null}
-      {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
       {!loading && !hasRows ? (
         <Button variant="secondary" onPress={onReload}>إعادة تحميل بيانات الرحلات</Button>
       ) : null}
