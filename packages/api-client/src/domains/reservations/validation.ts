@@ -44,6 +44,19 @@ export function parseReservationOfferDetail(value: unknown): ReservationOfferDet
   const securityDepositNote = typeof value.securityDepositNote === 'string' ? value.securityDepositNote.trim() : '';
   const weekendSurchargeMinor = typeof value.weekendSurchargeMinor === 'number' && Number.isSafeInteger(value.weekendSurchargeMinor) && value.weekendSurchargeMinor >= 0
     ? value.weekendSurchargeMinor : null;
+  const packages = Array.isArray(value.packages)
+    ? value.packages.filter((p): p is Record<string, unknown> => record(p) && typeof p.id === 'number' && typeof p.title === 'string' && nonnegativeMinor(p.priceMinor))
+        .map((p) => ({
+          id: p.id as number,
+          title: p.title as string,
+          timeWindow: typeof p.timeWindow === 'string' ? p.timeWindow : '',
+          durationLabel: typeof p.durationLabel === 'string' ? p.durationLabel : '',
+          priceMinor: p.priceMinor as number,
+          originalPriceMinor: typeof p.originalPriceMinor === 'number' && nonnegativeMinor(p.originalPriceMinor) ? p.originalPriceMinor : null,
+          discountPercent: typeof p.discountPercent === 'number' && Number.isInteger(p.discountPercent) ? p.discountPercent : null,
+          maxGuests: typeof p.maxGuests === 'number' && Number.isInteger(p.maxGuests) ? p.maxGuests : null,
+        }))
+    : undefined;
   return {
     ...card,
     description: value.description,
@@ -53,6 +66,7 @@ export function parseReservationOfferDetail(value: unknown): ReservationOfferDet
     securityDepositMinor,
     securityDepositNote,
     weekendSurchargeMinor,
+    ...(packages ? { packages } : {}),
   } as ReservationOfferDetail;
 }
 

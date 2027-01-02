@@ -164,21 +164,52 @@ function reservationCategoryPalette(name: string): { bg: string; fg: string } {
   return { bg: "#0F766E", fg: "#CCFBF1" };
 }
 
+function reservationDateOptions(count = 10): { iso: string; label: string }[] {
+  const out: { iso: string; label: string }[] = [];
+  const base = new Date();
+  const weekdayFmt = new Intl.DateTimeFormat("ar-YE", { weekday: "short", day: "numeric", month: "numeric" });
+  for (let i = 0; i < count; i++) {
+    const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const label = i === 0 ? "اليوم" : i === 1 ? "غدًا" : weekdayFmt.format(d);
+    out.push({ iso, label });
+  }
+  return out;
+}
+
+function addDaysIso(iso: string, days: number): string {
+  if (!validCalendarDate(iso)) return "";
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function offerPriceRange(offer: ReservationOffer): string {
+  const min = offer.priceMinMinor ?? offer.unitPriceMinor;
+  const max = offer.priceMaxMinor ?? offer.unitPriceMinor;
+  if (min < max) {
+    return `${formatMoney(min, offer.currency)} – ${formatMoney(max, offer.currency)}`;
+  }
+  return offerPrice(offer);
+}
+
 function estimateReservationTotal(
   offer: ReservationOfferDetail,
   form: Form,
+  unitPriceOverride?: number,
 ): number | null {
   const qty = Number(form.quantity);
   if (!Number.isInteger(qty) || qty < 1) return null;
+  const price = unitPriceOverride ?? offer.unitPriceMinor;
   if (offer.mode === "date_range") {
     if (!validCalendarDate(form.startDate) || !validCalendarDate(form.endDate)) return null;
     const days = Math.round(
       (Date.parse(`${form.endDate}T00:00:00Z`) - Date.parse(`${form.startDate}T00:00:00Z`)) / 86_400_000,
     );
     if (days < 1) return null;
-    return days * offer.unitPriceMinor * qty;
+    return days * price * qty;
   }
-  return offer.unitPriceMinor * qty;
+  return price * qty;
 }
 
 export function CustomerReservationsContent({
@@ -226,7 +257,11 @@ export function CustomerReservationsContent({
   const [cancelId, setCancelId] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<"offers" | "bookings">("offers");
   const [detailTab, setDetailTab] = useState<"book" | "details">("book");
+  const [dealsOnly, setDealsOnly] = useState(false);
+  const [selectedPackageId, setSelectedPackageId] = useState<number | null>(null);
+  const [showAllPackages, setShowAllPackages] = useState(false);
   const [allCategoriesOpen, setAllCategoriesOpen] = useState(false);
+  const quickDates = reservationDateOptions(10);
   const { width } = useWindowDimensions();
   const theme = useDesignTheme();
   const offerColumns = width >= 900 ? 3 : width >= 340 ? 2 : 1;
@@ -749,11 +784,83 @@ export function CustomerReservationsContent({
             </Stack>
           ) : null}
           {detailTab === "book" ? <>
+          {selected.packages && selected.packages.length > 0 ? (
+            <Stack gap="xs" padding="sm" background="surface" radius="control" borderWidth={1} borderColor="border">
+              <Row alignItems="center" gap="xs">
+                <Badge tone="accent">1</Badge>
+                <Body emphasis="strong">اختر الباقة</Body>
+              </Row>
+              {(showAllPackages ? selected.packages : selected.packages.slice(0, 3)).map((pkg, idx) => {
+                const isSelected = (selectedPackageId ?? selected.packages?.[0]?.id) === pkg.id;
+                return (
+                  <Pressable
+                    key={pkg.id}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: isSelected }}
+                    onPress={() => setSelectedPackageId(pkg.id)}
+                    style={{
+                      padding: spacing.sm,
+                      borderRadius: radii.control,
+                      borderWidth: isSelected ? 2 : 1,
+                      borderColor: isSelected ? theme.accent : theme.border,
+                      backgroundColor: isSelected ? theme.tint : theme.surface,
+                      gap: 4,
+                    }}
+                  >
+                    <Row alignItems="center" justifyContent="space-between" gap="sm">
+                      <Stack gap="xxs" flex={1}>
+                        <Body emphasis="strong">{pkg.title}</Body>
+                        {pkg.timeWindow ? <Body size="caption" color="muted">{pkg.timeWindow}</Body> : null}
+                        {pkg.maxGuests ? <Body size="caption" color="muted">{`حتى ${pkg.maxGuests} أشخاص`}</Body> : null}
+                      </Stack>
+                      <Stack alignItems="flex-end" gap="xxs">
+                        <Body emphasis="strong" color="accent">{formatMoney(pkg.priceMinor, selected.currency)}</Body>
+                        {pkg.originalPriceMinor && pkg.originalPriceMinor > pkg.priceMinor ? (
+                          <Text style={{ fontSize: 11, color: theme.muted, textDecorationLine: "line-through" }}>
+                            {formatMoney(pkg.originalPriceMinor, selected.currency)}
+                          </Text>
+                        ) : null}
+                        {pkg.discountPercent ? <Badge tone="success">{`خصم ${pkg.discountPercent}%`}</Badge> : null}
+                      </Stack>
+                    </Row>
+                  </Pressable>
+                );
+              })}
+              {selected.packages.length > 3 ? (
+                <Button compact variant="secondary" onPress={() => setShowAllPackages((v) => !v)}>
+                  {showAllPackages ? "عرض أقل" : `عرض كل الباقات (${selected.packages.length})`}
+                </Button>
+              ) : null}
+            </Stack>
+          ) : null}
           <Stack gap="sm" padding="sm" background="surface" radius="control" borderWidth={1} borderColor="border">
             <Row alignItems="center" gap="xs">
-              <Badge tone="accent">1</Badge>
+              <Badge tone="accent">{selected.packages && selected.packages.length > 0 ? "2" : "1"}</Badge>
               <Body emphasis="strong">{selected.mode === "date_range" ? "التاريخ والمدة" : "تاريخ ووقت الموعد"}</Body>
             </Row>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 2 }}>
+              {quickDates.map((d) => {
+                const chosen = form.startDate === d.iso;
+                return (
+                  <Button
+                    key={d.iso}
+                    compact
+                    selected={chosen}
+                    variant={chosen ? "tonal" : "secondary"}
+                    disabled={selectedFormLocked}
+                    onPress={() =>
+                      setForm((value) => ({
+                        ...value,
+                        startDate: d.iso,
+                        endDate: selected.mode === "date_range" ? (addDaysIso(d.iso, 1) || value.endDate) : value.endDate,
+                      }))
+                    }
+                  >
+                    {d.label}
+                  </Button>
+                );
+              })}
+            </ScrollView>
           <Field
             label={
               selected.mode === "date_range" ? "تاريخ الوصول" : "تاريخ الموعد"
@@ -791,7 +898,7 @@ export function CustomerReservationsContent({
           </Stack>
           <Stack gap="sm" padding="sm" background="surface" radius="control" borderWidth={1} borderColor="border">
             <Row alignItems="center" gap="xs">
-              <Badge tone="accent">2</Badge>
+              <Badge tone="accent">{selected.packages && selected.packages.length > 0 ? "3" : "2"}</Badge>
               <Body emphasis="strong">بيانات الحضور والتواصل</Body>
             </Row>
           <Field
@@ -840,14 +947,17 @@ export function CustomerReservationsContent({
           <Stack gap="sm" padding="sm" background="tint" radius="control" borderWidth={1} borderColor="border">
             <Row alignItems="center" justifyContent="space-between" gap="sm">
               <Row alignItems="center" gap="xs">
-                <Badge tone="accent">3</Badge>
+                <Badge tone="accent">{selected.packages && selected.packages.length > 0 ? "4" : "3"}</Badge>
                 <Body emphasis="strong">التأكيد</Body>
               </Row>
               {(() => {
-                const estimate = estimateReservationTotal(selected, form);
+                const chosenPkg = selected.packages?.find((p) => p.id === (selectedPackageId ?? selected.packages?.[0]?.id));
+                const estimate = estimateReservationTotal(selected, form, chosenPkg?.priceMinor);
                 return (
                   <ItemTitle>
-                    {estimate !== null ? formatMoney(estimate, selected.currency) : offerPrice(selected)}
+                    {estimate !== null
+                      ? formatMoney(estimate, selected.currency)
+                      : formatMoney(chosenPkg?.priceMinor ?? selected.unitPriceMinor, selected.currency)}
                   </ItemTitle>
                 );
               })()}
@@ -959,41 +1069,57 @@ export function CustomerReservationsContent({
               ) : null}
             </> : categoryError ? <Body color="muted">تعذر تحميل التصنيفات. يمكنك متابعة البحث في جميع العروض.</Body> : null}
           </Stack>
-          {offers && offers.length > 0 && categoryId === null && !appliedSearch ? (
-            <Row
-              alignItems="center"
-              justifyContent="space-between"
-              gap="sm"
-              padding="md"
-              background="tint"
-              radius="card"
-              borderWidth={1}
-              borderColor="border"
-            >
-              <Row alignItems="center" gap="sm" flex={1}>
-                <Feather name="star" size={20} color={theme.accent} accessible={false} />
-                <Stack gap="xxs" flex={1}>
-                  <Body emphasis="strong">العروض والتخفيضات المتاحة</Body>
-                  <Body size="caption" color="muted">
-                    {`${offers.length} عروض جاهزة لطلب الحجز الفوري`}
-                  </Body>
-                </Stack>
-              </Row>
-              <Badge tone="accent">{String(offers.length)}</Badge>
-            </Row>
-          ) : null}
+          {offers && offers.length > 0 && categoryId === null && !appliedSearch ? (() => {
+            const dealCount = offers.filter((o) => o.hasDiscount).length;
+            return (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: dealsOnly }}
+                onPress={() => setDealsOnly((v) => !v)}
+              >
+                <Row
+                  alignItems="center"
+                  justifyContent="space-between"
+                  gap="sm"
+                  padding="md"
+                  background="tint"
+                  radius="card"
+                  borderWidth={dealsOnly ? 2 : 1}
+                  borderColor={dealsOnly ? "accent" : "border"}
+                >
+                  <Row alignItems="center" gap="sm" flex={1}>
+                    <Feather name="star" size={20} color={theme.accent} accessible={false} />
+                    <Stack gap="xxs" flex={1}>
+                      <Body emphasis="strong">
+                        {dealsOnly ? "عرض العروض والتخفيضات فقط ✓" : "العروض والتخفيضات"}
+                      </Body>
+                      <Body size="caption" color="muted">
+                        {dealCount > 0
+                          ? `${dealCount} منشأة بعروض وتخفيضات لفترة محدودة · اضغط للتصفية`
+                          : `${offers.length} عروض جاهزة لطلب الحجز`}
+                      </Body>
+                    </Stack>
+                  </Row>
+                  <Badge tone="accent">{String(dealCount > 0 ? dealCount : offers.length)}</Badge>
+                </Row>
+              </Pressable>
+            );
+          })() : null}
           {offers === null ? (
             <Body color="muted" role="status">جارٍ تحميل العروض…</Body>
-          ) : offers.length === 0 ? (
+          ) : (() => {
+            const visibleOffers = dealsOnly ? offers.filter((o) => o.hasDiscount) : offers;
+            if (visibleOffers.length === 0) return (
             <EmptyState
-              title={categoryId !== null || appliedSearch ? "لا توجد عروض مطابقة" : "لا توجد عروض منشورة حاليًا"}
-              description={categoryId !== null || appliedSearch ? "جرّب فئة أخرى أو امسح البحث لعرض جميع العروض." : "تحقق لاحقًا من العروض المتاحة في مدينتك."}
+              title={dealsOnly ? "لا توجد تخفيضات حالية" : categoryId !== null || appliedSearch ? "لا توجد عروض مطابقة" : "لا توجد عروض منشورة حاليًا"}
+              description={dealsOnly ? "اضغط على بطاقة العروض والتخفيضات لإظهار جميع العروض." : categoryId !== null || appliedSearch ? "جرّب فئة أخرى أو امسح البحث لعرض جميع العروض." : "تحقق لاحقًا من العروض المتاحة في مدينتك."}
             />
-          ) : (
+            );
+            return (
             <Stack gap="sm">
-              {Array.from({ length: Math.ceil(offers.length / offerColumns) }, (_, rowIndex) => (
+              {Array.from({ length: Math.ceil(visibleOffers.length / offerColumns) }, (_, rowIndex) => (
                 <Row key={`offer-row-${rowIndex}`} gap="sm" alignItems="stretch">
-                  {offers.slice(rowIndex * offerColumns, rowIndex * offerColumns + offerColumns).map((offer) => {
+                  {visibleOffers.slice(rowIndex * offerColumns, rowIndex * offerColumns + offerColumns).map((offer) => {
                     const palette = reservationCategoryPalette(offer.categoryName);
                     return (
                     <Stack key={offer.id} flex={1}>
@@ -1023,19 +1149,32 @@ export function CustomerReservationsContent({
                               {offer.mode === "date_range" ? "إقامة" : "موعد"}
                             </Badge>
                           </View>
+                          {offer.hasDiscount && offer.maxDiscountPercent ? (
+                            <View style={{ position: "absolute", top: 8, left: 8 }}>
+                              <Badge tone="success">{`عرض ${offer.maxDiscountPercent}%`}</Badge>
+                            </View>
+                          ) : null}
                         </View>
                         <ItemTitle>{offer.title}</ItemTitle>
                         <Body size="caption" color="muted">
                           {offer.storeName} · {offer.city}
                         </Body>
-                        {offer.summary && offerColumns === 1 ? <Body size="caption">{offer.summary}</Body> : null}
-                        <Body emphasis="strong" color="accent">{offerPrice(offer)}</Body>
+                        {offer.amenities && offer.amenities.length > 0 ? (
+                          <Body size="caption" color="muted">
+                            {offer.amenities.slice(0, 3).join(" · ")}
+                          </Body>
+                        ) : null}
+                        <Body emphasis="strong" color="accent">{offerPriceRange(offer)}</Body>
                         <Stack flex={1} />
                         <Button
                           compact
                           variant="secondary"
                           disabled={loadingOffer !== null}
-                          onPress={() => void openOffer(offer)}
+                          onPress={() => {
+                            setSelectedPackageId(null);
+                            setShowAllPackages(false);
+                            void openOffer(offer);
+                          }}
                         >
                           {loadingOffer === offer.id
                             ? "جارٍ الفتح…"
@@ -1045,15 +1184,16 @@ export function CustomerReservationsContent({
                     </Stack>
                     );
                   })}
-                  {offers.slice(rowIndex * offerColumns, rowIndex * offerColumns + offerColumns).length < offerColumns
-                    ? Array.from({ length: offerColumns - offers.slice(rowIndex * offerColumns, rowIndex * offerColumns + offerColumns).length }, (_, pad) => (
+                  {visibleOffers.slice(rowIndex * offerColumns, rowIndex * offerColumns + offerColumns).length < offerColumns
+                    ? Array.from({ length: offerColumns - visibleOffers.slice(rowIndex * offerColumns, rowIndex * offerColumns + offerColumns).length }, (_, pad) => (
                         <Stack key={`pad-${rowIndex}-${pad}`} flex={1} />
                       ))
                     : null}
                 </Row>
               ))}
             </Stack>
-          )}
+            );
+          })()}
           {!selected&&!openingBannerOffer?<DiscoveryReelsRail compact api={client} targetTypes={reservationReelTargets}
             onOpenStore={(storeId,offerId)=>offerId?void openReservationBannerOffer(storeId,offerId):router.replace({pathname:'/',params:{reservations:'1'}})}
             onOpenReservationOffer={(storeId,offerId)=>void openReservationBannerOffer(storeId,offerId)}/>:null}
