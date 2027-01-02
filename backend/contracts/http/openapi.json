@@ -102105,6 +102105,7 @@
               "wallet",
               "cash",
               "pickup_cash",
+              "pickup_choice",
               "mixed",
               "choice",
               "agreement_gap"

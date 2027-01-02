@@ -614,6 +614,8 @@ def ensure_shared(selected_roles):
         account_roles.update(("merchant", "customer"))
     if args.own_store_checkout_demo:
         account_roles.update(("merchant", "operator"))
+    if args.checkout_choice_demo:
+        account_roles.update(("merchant", "operator", "customer"))
     subjects = provision_accounts(account_roles, state, keys["password"], register, execute_seed_sql)
     if "operator" in account_roles:
         execute_seed_sql(Path("infra/dev/demo/system-observability.sql").read_text())
@@ -702,6 +704,8 @@ def ensure_shared(selected_roles):
         execute_seed_sql(Path("infra/dev/demo/merchant-agreement.sql").read_text())
     if initialize_market or args.checkout_choice_demo:
         execute_seed_sql(Path("infra/dev/demo/checkout-payment-choice.sql").read_text())
+    if args.checkout_choice_demo:
+        execute_seed_sql(Path("infra/dev/demo/store-pickup-choice.sql").read_text())
     if args.delivery_tracking_demo:
         execute_seed_sql(Path("infra/dev/demo/delivery-tracking.sql").read_text())
     payment_tokens = json.loads((state / "synthetic-payment-tokens.json").read_text())

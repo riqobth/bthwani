@@ -66,6 +66,13 @@ Reset the owned profile to recreate these initial attachments.
 An existing profile retains its edits and campaign dates. An explicit development
 profile reset recreates the example.
 
+Use `./dev live up all --profile development --checkout-choice-demo` to
+prepare the bakery Store's synthetic pickup agreement for wallet, cash and
+mixed payment. Cash is collected by the Store and the wallet share is
+released to the Merchant on completion. The Merchant can remit the recorded
+commission from the available balance. Existing active agreements are preserved
+on replay. A conflicting agreement requires review or an owned profile reset.
+
 ## Discovery and reservation category data
 
 Seed a small, representative taxonomy for the daily market. Use clear Arabic

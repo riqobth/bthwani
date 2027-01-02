@@ -138,6 +138,10 @@ test("order and monitor payment splits enforce the same total and currency", () 
     totalMinor: 100, revision: "1", createdAt: "2026-01-01T00:00:00Z",
     handoverMethod: "delivery", deliverySource: "bthwani", paymentSplit: split };
   assert.equal(validOperatorOrderMonitorPage({ items: [row], more: false }, {}), true);
+  const pickup = { ...row, handoverMethod: "pickup" };
+  delete pickup.deliverySource;
+  assert.equal(validOperatorOrderMonitorPage({ items: [pickup], more: false }, {}), true);
+  assert.equal(validOperatorOrderMonitorPage({ items: [{ ...pickup, deliverySource: "bthwani" }], more: false }, {}), false);
   assert.equal(validOperatorOrderMonitorPage({ items: [{ ...row, totalMinor: 101 }], more: false }, {}), false);
 });
 

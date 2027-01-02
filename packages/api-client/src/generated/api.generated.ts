@@ -12887,7 +12887,7 @@ export interface components {
             storeId: number;
             currency: string;
             /** @enum {string} */
-            state: "wallet" | "cash" | "pickup_cash" | "mixed" | "choice" | "agreement_gap";
+            state: "wallet" | "cash" | "pickup_cash" | "pickup_choice" | "mixed" | "choice" | "agreement_gap";
         };
         BudgetPreviewLine: {
             /** Format: int64 */

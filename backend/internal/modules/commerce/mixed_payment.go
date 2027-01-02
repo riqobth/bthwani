@@ -20,8 +20,8 @@ func attachPaymentSplit(order *httpapi.Order, data []byte) error {
 		!split.State.Valid() || split.Currency != order.Currency || split.WalletMinor < 1 ||
 		split.CashMinor < 1 || split.WalletMinor >= order.TotalMinor ||
 		split.CashMinor != order.TotalMinor-split.WalletMinor ||
-		order.HandoverMethod == nil || *order.HandoverMethod != httpapi.HandoverMethodDelivery ||
-		order.DeliverySource == nil || *order.DeliverySource != httpapi.DeliverySourceBthwani {
+		order.HandoverMethod == nil || !((*order.HandoverMethod == httpapi.HandoverMethodPickup && order.DeliverySource == nil) ||
+		(*order.HandoverMethod == httpapi.HandoverMethodDelivery && order.DeliverySource != nil && *order.DeliverySource == httpapi.DeliverySourceBthwani)) {
 		return errors.New("invalid mixed payment evidence")
 	}
 	order.PaymentSplit = &split

@@ -117,9 +117,9 @@ export function parseOrder(value:unknown):Order{
  if(deliverySource!==undefined&&deliverySource!=='bthwani'&&deliverySource!=='store')throw new ServiceError(503);
  if(handoverMethod!==undefined&&(handoverMethod!=='pickup'&&handoverMethod!=='delivery'))throw new ServiceError(503);
  if((payment==='cash_collected'||payment==='cash_handed_over')&&
-    (value.status!=='completed'||handoverMethod==='pickup'))throw new ServiceError(503);
- if(payment==='cash_due'&&(handoverMethod!=='delivery'||deliverySource!=='bthwani'||!['pending','accepted','ready','completed'].includes(String(value.status))||typeof value.totalMinor!=='number'||value.totalMinor<=0))throw new ServiceError(503);
- if(paymentSplit&&(handoverMethod!=='delivery'||deliverySource!=='bthwani'))throw new ServiceError(503);
+    (value.status!=='completed'||(handoverMethod==='pickup'&&!['cash_collected'].includes(payment))))throw new ServiceError(503);
+ if(payment==='cash_due'&&(!((handoverMethod==='delivery'&&deliverySource==='bthwani')||(handoverMethod==='pickup'&&deliverySource===undefined))||!['pending','accepted','ready','completed'].includes(String(value.status))||typeof value.totalMinor!=='number'||value.totalMinor<=0))throw new ServiceError(503);
+ if(paymentSplit&&!((handoverMethod==='delivery'&&deliverySource==='bthwani')||(handoverMethod==='pickup'&&deliverySource===undefined)))throw new ServiceError(503);
  if(paymentSplit&&payment!==undefined&&payment!==({
   unpaid:'unpaid',wallet_held:'held',cash_collected:'cash_collected',settled:'settled',released:'released'
  } as const)[paymentSplit.state])throw new ServiceError(503);
@@ -237,7 +237,7 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
  if(campaignId!==undefined&&!storeId(campaignId))throw new ServiceError(status);
  if(riskConfirmed!==undefined&&(typeof riskConfirmed!=='boolean'||(riskConfirmed&&paymentMode!=='cash'&&paymentMode!=='mixed')))throw new ServiceError(status);
  if(paymentMode!==undefined&&paymentMode!=='wallet'&&paymentMode!=='cash'&&paymentMode!=='mixed')throw new ServiceError(status);
- if((paymentMode==='cash'||paymentMode==='mixed')&&(value.handoverMethod!=='delivery'||deliverySource!=='bthwani'))throw new ServiceError(status);
+ if((paymentMode==='cash'||paymentMode==='mixed')&&!((value.handoverMethod==='delivery'&&deliverySource==='bthwani')||(value.handoverMethod==='pickup'&&deliverySource===undefined)))throw new ServiceError(status);
  if(paymentMode==='mixed'?(typeof walletMinor!=='number'||!Number.isSafeInteger(walletMinor)||walletMinor<1):walletMinor!==undefined)throw new ServiceError(status);
  let automaticDiscountReview:ReviewedCheckout['automaticDiscountReview'];
  if(value.automaticDiscountReview!==undefined){

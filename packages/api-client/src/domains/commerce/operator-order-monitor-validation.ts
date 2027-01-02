@@ -9,7 +9,7 @@ const monitorStages=new Set(["unassigned","offered","expired","assigned","author
 function validMonitorRow(v:unknown):v is OperatorOrderMonitorRow {
  if(!record(v))return false;
  if(v.paymentSplit!==undefined){
-  if(v.handoverMethod!=="delivery"||v.deliverySource!=="bthwani")return false;
+  if(!((v.handoverMethod==="delivery"&&v.deliverySource==="bthwani")||(v.handoverMethod==="pickup"&&v.deliverySource===undefined)))return false;
   try{parseOrderTenderSplit(v.paymentSplit,v.totalMinor,v.currency)}catch{return false}
  }
  return record(v)&&storeId(v.id)&&storeId(v.storeId)&&typeof v.storeName==="string"&&v.storeName.length>0&&

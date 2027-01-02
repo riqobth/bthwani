@@ -18,7 +18,7 @@ func validCheckoutCurrencyQuery(query url.Values, currency string) bool {
 }
 
 func validCheckoutReadiness(state string) bool {
-	return state == "wallet" || state == "cash" || state == "pickup_cash" || state == "mixed" || state == "choice" || state == "agreement_gap"
+	return state == "wallet" || state == "cash" || state == "pickup_cash" || state == "pickup_choice" || state == "mixed" || state == "choice" || state == "agreement_gap"
 }
 
 // GetStoreCheckoutPaymentReadiness exposes only the public checkout decision.

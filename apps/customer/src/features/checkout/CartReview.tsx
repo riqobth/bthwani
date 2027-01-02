@@ -189,33 +189,35 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
   thresholdPolicy.minimumMinor!=null&&payableTotal!==null&&payableTotal<thresholdPolicy.minimumMinor;
  const thresholdBlocked=effectiveMethod==='delivery'&&(!thresholdPolicy||thresholdPolicy.requiresReview||thresholdCurrencyMismatch||belowDeliveryMinimum);
  const requestScope=useMemo(()=>eligibilityScope?{key:eligibilityScope,attempt,api}:null,[eligibilityScope,attempt,api]);
- const [availability,setAvailability]=useState<{scope:NonNullable<typeof requestScope>;state:'wallet'|'cash'|'pickup_cash'|'mixed'|'choice'|'agreement_gap'}|{scope:NonNullable<typeof requestScope>;failed:true}|null>(null);
+ const [availability,setAvailability]=useState<{scope:NonNullable<typeof requestScope>;state:'wallet'|'cash'|'pickup_cash'|'pickup_choice'|'mixed'|'choice'|'agreement_gap'}|{scope:NonNullable<typeof requestScope>;failed:true}|null>(null);
  const [paymentSelection,setPaymentSelection]=useState<{scope:string;mode:'wallet'|'cash'|'mixed'}>();
  const currentAvailability=availability?.scope===requestScope?availability:null;
  const availableMode=currentAvailability&&'state' in currentAvailability?currentAvailability.state:undefined;
  const platformDelivery=effectiveMethod==='delivery'&&effectiveSource==='bthwani';
- const selectedMode=availableMode==='choice'
+ const platformFunded=autoDiscount.quote?.discount?.fundingSource==='platform';
+ const pickupChoice=availableMode==='pickup_choice'&&effectiveMethod==='pickup';
+ const selectedMode=availableMode==='choice'||pickupChoice
   ? (paymentSelection&&paymentSelection.scope===eligibilityScope&&
-     (paymentSelection.mode==='wallet'||platformDelivery)?paymentSelection.mode:undefined)
-  : availableMode==='pickup_cash'?(effectiveMethod==='pickup'?'cash':undefined):availableMode;
+     (paymentSelection.mode==='wallet'||platformDelivery||pickupChoice)?paymentSelection.mode:undefined)
+  : availableMode==='pickup_cash'?(effectiveMethod==='pickup'?'cash':undefined):availableMode==='pickup_choice'?undefined:availableMode;
  const walletMinor=review.currency?parseMoneyInput(walletInput,review.currency):null;
  const mixedRequired=selectedMode==='mixed'&&payableTotal!==null&&payableTotal>0;
  const validWalletShare=walletMinor!==null&&walletMinor>0&&payableTotal!==null&&walletMinor<payableTotal;
- const selectionScope=eligibilityScope&&payableTotal!==null&&payableTotal>0&&((effectiveMethod==='delivery'&&effectiveSource==='bthwani')||(availableMode==='pickup_cash'&&effectiveMethod==='pickup'))&&(!mixedRequired||validWalletShare)
+ const selectionScope=eligibilityScope&&payableTotal!==null&&payableTotal>0&&((effectiveMethod==='delivery'&&effectiveSource==='bthwani')||((availableMode==='pickup_cash'||pickupChoice)&&effectiveMethod==='pickup'))&&(!mixedRequired||validWalletShare)
   ? JSON.stringify([eligibilityScope,payableTotal,mixedRequired?walletMinor:'cash',review.items,
      effectiveAreaId,address,recipientName,selectedPin,savedSelection,pickupSelection,effectiveMethod]) : null;
- const cashScope=eligibilityScope&&payableTotal!==null&&payableTotal>0&&platformDelivery
+ const cashScope=eligibilityScope&&payableTotal!==null&&payableTotal>0&&(platformDelivery||pickupChoice)
   ? JSON.stringify([eligibilityScope,payableTotal,'cash',review.items,
-     effectiveAreaId,address,recipientName,selectedPin,savedSelection]):null;
+     effectiveAreaId,address,recipientName,selectedPin,savedSelection,pickupSelection,effectiveMethod]):null;
  const choosePayment=(mode:'wallet'|'cash'|'mixed')=>{
-  if(!eligibilityScope||availableMode!=='choice'||(mode!=='wallet'&&!platformDelivery))return;
+  if(!eligibilityScope||!(availableMode==='choice'||pickupChoice)||(mode!=='wallet'&&(!platformDelivery&&!pickupChoice||platformFunded)))return;
   setPaymentSelection({scope:eligibilityScope,mode});
   setCashSelection(mode==='cash'?cashScope:null);setConfirmedCash(null);setWalletInput('');
  };
  useEffect(()=>{void eligibilityScope;setWalletInput('');setCashSelection(null);setConfirmedCash(null)},[eligibilityScope, setConfirmedCash, setWalletInput, setCashSelection]);
  useEffect(()=>{
-  if(!platformDelivery)setPaymentSelection(value=>value&&value.mode!=='wallet'?undefined:value);
- },[platformDelivery]);
+  if(!platformDelivery&&!pickupChoice)setPaymentSelection(value=>value&&value.mode!=='wallet'?undefined:value);
+ },[platformDelivery,pickupChoice]);
  const previousBusy=useRef(busy);
  const recheckAvailability=()=>{
   setAvailability(null);setCashSelection(null);setAttempt(n=>n+1);
@@ -242,8 +244,8 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  const cashRequired=payableTotal!==null&&payableTotal>0&&selectedMode==='cash';
  const platformCollectionRequired=cashRequired||mixedRequired;
  const eligibilityBlocked=signedIn&&review.valid&&(!eligibilityScope||!currentAvailability||'failed' in currentAvailability||agreementGap||
-  (availableMode==='choice'&&!requiresPickup&&!selectedMode)||(availableMode==='pickup_cash'&&effectiveMethod!=='pickup')||
-  ((cashRequired||mixedRequired)&&(!selectionScope||cashSelection!==selectionScope)));
+  ((availableMode==='choice'||pickupChoice)&&!requiresPickup&&!selectedMode)||(availableMode==='pickup_choice'&&!pickupChoice)||(availableMode==='pickup_cash'&&effectiveMethod!=='pickup')||
+  (platformFunded&&(cashRequired||mixedRequired))||((cashRequired||mixedRequired)&&(!selectionScope||cashSelection!==selectionScope)));
 
  useEffect(()=>{
   setStreet(value=>value?.areaId===effectiveAreaId?value:undefined);
@@ -292,7 +294,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
   {deliveryThresholdReview:{version:thresholdPolicy.version,platformVersion:thresholdPolicy.platformVersion}}:{}),...(policies.revisions?{storePolicyRevisions:policies.revisions}:{}),...(payableTotal===null?{}:{expectedTotalMinor:payableTotal}),...(appliedCoupon?.quantityFingerprint||autoDiscount.quote?.discount?.quantityFingerprint?{quantityDiscountFingerprint:appliedCoupon?.quantityFingerprint??autoDiscount.quote?.discount?.quantityFingerprint}:{}),...(appliedCoupon?{couponCode:appliedCoupon.code}:autoDiscount.quote?{automaticDiscountReview:discountReview(autoDiscount.quote)}:{}),
   ...(mixedRequired&&selectionScope&&cashSelection===selectionScope&&walletMinor!==null?{paymentMode:'mixed' as const,walletMinor}:
    cashRequired&&selectionScope&&cashSelection===selectionScope?{paymentMode:'cash' as const}:
-   availableMode==='choice'&&selectedMode==='wallet'&&!requiresPickup?{paymentMode:'wallet' as const}:{})};
+   (availableMode==='choice'||pickupChoice)&&selectedMode==='wallet'&&!requiresPickup?{paymentMode:'wallet' as const}:{})};
  const cashSelected=baseCheckout.paymentMode==='cash'||baseCheckout.paymentMode==='mixed';
  const qualificationScope=cashSelected&&scope&&session&&api?scope:null;
  const [qualification,setQualification]=useState<{scope:string;value:OrderQualification}|{scope:string;failed:true}>();
@@ -590,19 +592,20 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
    </Stack>
    <Stack gap="sm" padding="sm" borderTopWidth={1} borderColor="border" testID="checkout-payment-section">
    <ItemTitle>طريقة الدفع</ItemTitle>
-   {!requiresPickup&&availableMode==='choice'?<>
+   {!requiresPickup&&(availableMode==='choice'||pickupChoice)?<>
     <Stack gap="xs" flexDirection={compactPaymentChoices?'row':'column'} testID="checkout-payment-options">
     {([
      ['wallet','المحفظة','المحفظة'],['cash','الدفع نقدًا عند الاستلام','كاش'],['mixed','المحفظة والنقد','مختلط']
     ] as const).map(([mode,label,shortLabel])=>{
      const selected=selectedMode===mode;
-     const disabled=busy||locked||(mode!=='wallet'&&!platformDelivery);
+     const disabled=busy||locked||(mode!=='wallet'&&(!platformDelivery&&!pickupChoice||platformFunded));
      return <PaymentMethodChoice key={mode} label={label} shortLabel={shortLabel} compact={compactPaymentChoices} selected={selected}
       disabled={disabled} onPress={()=>choosePayment(mode)}/>;
     })}
     </Stack>
     {!selectedMode?<Body size="caption" color="muted">اختر طريقة الدفع المناسبة لك.</Body>:null}
-    {!platformDelivery?<Stack gap="xs">
+    {platformFunded?<Body size="caption" color="muted">الخصم الممول من المنصة يتطلب الدفع بالمحفظة.</Body>:null}
+    {!platformDelivery&&!pickupChoice?<Stack gap="xs">
      <Body size="caption" color="muted">{effectiveMethod==='pickup'
       ?'عند الاستلام الشخصي، المحفظة هي الطريقة المتاحة حاليًا. يتوفر النقد والمختلط عند التوصيل بكابتن بثواني وفق الاتفاقية.'
       :'يتوفر النقد والدفع المختلط حاليًا مع كابتن بثواني عند التوصيل.'}</Body>
@@ -621,7 +624,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
      <Button compact variant="secondary" disabled={busy} onPress={recheckAvailability}>إعادة التحقق</Button>
     </Stack>:mixedRequired?<Stack gap="sm" testID="checkout-mixed-payment">
      {availableMode!=='choice'?<Body emphasis="strong">الدفع بالمحفظة والنقد</Body>:null}
-     {!effectiveSource||effectiveSource!=='bthwani'||effectiveMethod!=='delivery'?
+     {!pickupChoice&&(!effectiveSource||effectiveSource!=='bthwani'||effectiveMethod!=='delivery')?
       <Stack gap="xs"><Body role="alert" color="warning">اختر التوصيل بكابتن بثواني لإكمال الدفع.</Body>
        {platformDeliveryOk?<Button compact variant="secondary" disabled={busy||locked}
         onPress={()=>{setHandoverMethod('delivery');setDeliverySource('bthwani')}}>اختيار كابتن بثواني</Button>:null}
@@ -630,14 +633,14 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
        value={walletInput} disabled={busy||locked} onChangeText={value=>{setWalletInput(value);setCashSelection(null);setConfirmedCash(null)}}/>
       {validWalletShare&&walletMinor!==null&&payableTotal!==null&&review.currency?<>
        <Body>المحفظة · {formatMoney(walletMinor,review.currency)}</Body>
-       <Body>للكابتن عند الاستلام · {formatMoney(payableTotal-walletMinor,review.currency)}</Body>
+       <Body>{pickupChoice?'للمتجر عند الاستلام':'للكابتن عند الاستلام'} · {formatMoney(payableTotal-walletMinor,review.currency)}</Body>
        <Button compact selected={!!selectionScope&&cashSelection===selectionScope}
         disabled={busy||locked||!selectionScope} onPress={()=>{setQualification(undefined);setConfirmedCash(null);setCashSelection(selectionScope)}}>
         اعتماد تقسيم الدفع</Button>
       </>:<Body color="muted">أدخل مبلغًا أكبر من صفر وأقل من إجمالي الطلب.</Body>}
      </>}
     </Stack>:cashRequired?<Stack gap="sm" testID="checkout-payment-choice">
-     {selectionScope?<>{availableMode!=='choice'||cashSelection!==selectionScope?<Button compact selected={cashSelection===selectionScope} variant={cashSelection===selectionScope?'primary':'secondary'}
+     {selectionScope?<>{(availableMode!=='choice'&&!pickupChoice)||cashSelection!==selectionScope?<Button compact selected={cashSelection===selectionScope} variant={cashSelection===selectionScope?'primary':'secondary'}
       disabled={busy||locked} onPress={()=>{
        if(cashSelection!==selectionScope){setQualification(undefined);setConfirmedCash(null)}
        setCashSelection(selectionScope);
@@ -649,7 +652,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
         onPress={()=>{setHandoverMethod('delivery');setDeliverySource('bthwani')}}>اختيار كابتن بثواني</Button>:null}
       </Stack>}
     </Stack>:!requiresPickup&&selectedMode==='wallet'?
-     availableMode==='choice'?null:<Stack gap="xs" padding="sm" background="tint" radius="control">
+     (availableMode==='choice'||pickupChoice)?null:<Stack gap="xs" padding="sm" background="tint" radius="control">
       <Body emphasis="strong">المحفظة</Body>
       <Body size="caption" color="muted">يُحجز المبلغ بعد تأكيد الطلب</Body>
      </Stack>:null)}
