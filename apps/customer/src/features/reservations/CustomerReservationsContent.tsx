@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, useWindowDimensions } from "react-native";
+import { Modal, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { Image as ExpoImage } from "expo-image";
 import Feather from "@expo/vector-icons/Feather";
 import { useDesignTheme } from "@bthwani/ui/theme";
+import { radii, spacing } from "@bthwani/design-system";
 import { uuid } from "expo";
 import { router } from "expo-router";
 import {
@@ -19,6 +21,8 @@ import {
 } from "@bthwani/api-client";
 import { DiscoveryBannerRail } from "../discovery/content/DiscoveryBannerRail";
 import { DiscoveryReelsRail } from "../discovery/content/DiscoveryReelsRail";
+import { HomeDiscoveryBannerRail } from "../discovery/content/HomeDiscoveryBannerRail";
+import { useStoreMedia } from "../discovery/useStoreMedia";
 import {
   clearPendingReservation,
   readPendingReservation,
@@ -213,9 +217,12 @@ export function CustomerReservationsContent({
   const [notice, setNotice] = useState("");
   const [cancelId, setCancelId] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<"offers" | "bookings">("offers");
+  const [allCategoriesOpen, setAllCategoriesOpen] = useState(false);
   const { width } = useWindowDimensions();
   const theme = useDesignTheme();
   const offerColumns = width >= 900 ? 3 : width >= 340 ? 2 : 1;
+  const offerStoreIds = offers ? [...new Set(offers.map((offer) => offer.storeId))] : [];
+  const storeMedia = useStoreMedia(client, offerStoreIds);
   const pendingCommand = useRef<CreateReservationInput | null>(null);
   const [hasPendingRetry, setHasPendingRetry] = useState(false);
   useEffect(() => {
@@ -589,7 +596,7 @@ export function CustomerReservationsContent({
         );
   return (
     <Stack gap="lg">
-      {!selected&&!openingBannerOffer&&banners.length?<DiscoveryBannerRail banners={banners} imageUri={(id,digest)=>client.publicBannerImageUri(id,digest,'reservations')}
+      {!selected&&!openingBannerOffer&&banners.length?<HomeDiscoveryBannerRail banners={banners} imageUri={(id,digest)=>client.publicBannerImageUri(id,digest,'reservations')}
        onOpen={banner=>{
         if(banner.destination.kind==='reservation_offer'&&banner.destination.offerId&&banner.destination.storeId){
           void openReservationBannerOffer(banner.destination.storeId,banner.destination.offerId);
@@ -803,6 +810,19 @@ export function CustomerReservationsContent({
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>
                 <Button
                   compact
+                  selected={allCategoriesOpen}
+                  variant={allCategoriesOpen ? "tonal" : "secondary"}
+                  onPress={() => setAllCategoriesOpen(true)}
+                >
+                  <Row alignItems="center" gap="xs">
+                    <Feather name="grid" size={14} color={allCategoriesOpen ? theme.accent : theme.text} accessible={false} />
+                    <Body color={allCategoriesOpen ? "accent" : "text"} size="caption" emphasis="strong">
+                      كل التصنيفات
+                    </Body>
+                  </Row>
+                </Button>
+                <Button
+                  compact
                   selected={categoryId === null}
                   variant={categoryId === null ? "primary" : "secondary"}
                   onPress={() => void applyOfferFilter(null, appliedSearch)}
@@ -851,7 +871,12 @@ export function CustomerReservationsContent({
             <Stack gap="sm">
               {Array.from({ length: Math.ceil(offers.length / offerColumns) }, (_, rowIndex) => (
                 <Row key={`offer-row-${rowIndex}`} gap="sm" alignItems="stretch">
-                  {offers.slice(rowIndex * offerColumns, rowIndex * offerColumns + offerColumns).map((offer) => (
+                  {offers.slice(rowIndex * offerColumns, rowIndex * offerColumns + offerColumns).map((offer) => {
+                    const media = storeMedia.rows.find((item) => item.storeId === offer.storeId);
+                    const visual = media?.cover ?? media?.logo;
+                    const imageKind = media?.cover ? "cover" : "logo";
+                    const imageUri = visual ? client.storeMediaImageUri(offer.storeId, imageKind, visual.digest) : undefined;
+                    return (
                     <Stack key={offer.id} flex={1}>
                       <Card
                         testID={`customer-reservation-offer-${offer.id}`}
@@ -859,20 +884,26 @@ export function CustomerReservationsContent({
                         gap="xs"
                         flex={1}
                       >
-                        <Stack
-                          background="tint"
-                          radius="control"
-                          padding="sm"
-                          gap="xxs"
-                        >
-                          <Row alignItems="center" justifyContent="space-between" gap="xs">
-                            <Feather name={reservationCategoryIcon(offer.categoryName)} size={18} color={theme.accent} accessible={false} />
+                        <View style={{ borderRadius: radii.control, overflow: "hidden", backgroundColor: theme.tint }}>
+                          {imageUri ? (
+                            <ExpoImage
+                              source={{ uri: imageUri }}
+                              accessibilityLabel={visual?.alt || offer.title}
+                              contentFit="cover"
+                              style={{ width: "100%", height: 112 }}
+                            />
+                          ) : (
+                            <Stack background="tint" padding="md" alignItems="center" justifyContent="center" gap="xxs">
+                              <Feather name={reservationCategoryIcon(offer.categoryName)} size={24} color={theme.accent} accessible={false} />
+                              <Body size="caption" color="muted">{offer.categoryName}</Body>
+                            </Stack>
+                          )}
+                          <View style={{ position: "absolute", top: 6, right: 6 }}>
                             <Badge tone="accent">
                               {offer.mode === "date_range" ? "إقامة" : "موعد"}
                             </Badge>
-                          </Row>
-                          <Body size="caption" color="muted">{offer.categoryName}</Body>
-                        </Stack>
+                          </View>
+                        </View>
                         <ItemTitle>{offer.title}</ItemTitle>
                         <Body size="caption" color="muted">
                           {offer.storeName} · {offer.city}
@@ -892,7 +923,8 @@ export function CustomerReservationsContent({
                         </Button>
                       </Card>
                     </Stack>
-                  ))}
+                    );
+                  })}
                   {offers.slice(rowIndex * offerColumns, rowIndex * offerColumns + offerColumns).length < offerColumns
                     ? Array.from({ length: offerColumns - offers.slice(rowIndex * offerColumns, rowIndex * offerColumns + offerColumns).length }, (_, pad) => (
                         <Stack key={`pad-${rowIndex}-${pad}`} flex={1} />
@@ -902,12 +934,51 @@ export function CustomerReservationsContent({
               ))}
             </Stack>
           )}
-          {!selected&&!openingBannerOffer?<DiscoveryReelsRail api={client} targetTypes={reservationReelTargets}
+          {!selected&&!openingBannerOffer?<DiscoveryReelsRail compact api={client} targetTypes={reservationReelTargets}
             onOpenStore={(storeId,offerId)=>offerId?void openReservationBannerOffer(storeId,offerId):router.replace({pathname:'/',params:{reservations:'1'}})}
             onOpenReservationOffer={(storeId,offerId)=>void openReservationBannerOffer(storeId,offerId)}/>:null}
+          {!selected&&!openingBannerOffer&&banners.length>1?<DiscoveryBannerRail banners={banners.slice(1)} imageUri={(id,digest)=>client.publicBannerImageUri(id,digest,'reservations')}
+            onOpen={banner=>{
+              if(banner.destination.kind==='reservation_offer'&&banner.destination.offerId&&banner.destination.storeId){
+                void openReservationBannerOffer(banner.destination.storeId,banner.destination.offerId);
+              }
+            }}/>:null}
           {offerNextAfter > 0 ? <Button variant="secondary" disabled={offerLoadingMore || offers === null} onPress={() => void loadMoreOffers()}>{offerLoadingMore ? "جارٍ تحميل المزيد…" : "عرض مزيد من العروض"}</Button> : null}
           <Button compact variant="secondary" disabled={busy || offers === null} onPress={() => void refresh()}>تحديث العروض والحجوزات</Button>
           </> : null}
+          {allCategoriesOpen && categories ? (
+            <Modal visible transparent animationType="fade" onRequestClose={() => setAllCategoriesOpen(false)}>
+              <View style={{ flex: 1, justifyContent: "center", padding: spacing.lg, backgroundColor: theme.overlay }}>
+                <Card padding="lg" gap="md">
+                  <Row alignItems="center" justifyContent="space-between" gap="sm">
+                    <SectionTitle>كل تصنيفات الحجوزات</SectionTitle>
+                    <Button compact variant="secondary" onPress={() => setAllCategoriesOpen(false)}>إغلاق</Button>
+                  </Row>
+                  <ScrollView style={{ maxHeight: 360 }}>
+                    <Row gap="xs" flexWrap="wrap">
+                      <Button compact variant={categoryId === null ? "tonal" : "secondary"} onPress={() => { setAllCategoriesOpen(false); void applyOfferFilter(null, appliedSearch); }}>
+                        كل العروض
+                      </Button>
+                      {categories.filter((row) => row.destination === "reservations" && row.active).map((row) => (
+                        <Button
+                          key={row.id}
+                          compact
+                          selected={categoryId === row.id}
+                          variant={categoryId === row.id ? "tonal" : "secondary"}
+                          onPress={() => { setAllCategoriesOpen(false); void applyOfferFilter(row.id, appliedSearch); }}
+                        >
+                          <Row alignItems="center" gap="xs">
+                            <Feather name={reservationCategoryIcon(row.nameAr)} size={14} color={categoryId === row.id ? theme.accent : theme.text} accessible={false} />
+                            <Body color={categoryId === row.id ? "accent" : "text"} size="caption" emphasis="strong">{row.nameAr}</Body>
+                          </Row>
+                        </Button>
+                      ))}
+                    </Row>
+                  </ScrollView>
+                </Card>
+              </View>
+            </Modal>
+          ) : null}
         </Stack>
       )}
       {!selected && activeTab === "bookings" ? (session ? (
