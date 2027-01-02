@@ -129,6 +129,8 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
     setRows(null);showMessage(conflict);
    }else if(kind==='delivery'&&role==='captain'&&e instanceof ServiceError&&e.status===422){
     setRows(null);showMessage('لم تعتمد المالية أجر هذه المهمة بعد. حدّث القائمة لاحقًا أو تواصل مع الدعم.');
+   }else if(kind==='delivery'&&role==='captain'&&e instanceof ServiceError&&e.status===402){
+    setRows(null);showMessage('تغطية العهدة النقدية غير كافية لقبول هذا الطلب. تحقّق من رصيد العهدة ثم أعد المحاولة.');
    }else if(kind==='delivery'&&role==='captain'&&e instanceof ServiceError&&[404,409].includes(e.status)){
     setRows(null);showMessage('تغيّرت حالة المهمة أو لم تعد متاحة. راجع القائمة المحدّثة قبل إعادة المحاولة.');
    }else if(e instanceof ServiceError&&e.status===409){
