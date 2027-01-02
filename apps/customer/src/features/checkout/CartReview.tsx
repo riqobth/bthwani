@@ -9,7 +9,7 @@ import { motion } from '@bthwani/design-system';
 import { Body,Button,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui/components';
 import { AddressLocation } from '@bthwani/ui/address-location';
 import { useContext,useEffect,useMemo,useRef,useState } from 'react';
-import { AccessibilityInfo,Animated,Platform,useWindowDimensions } from 'react-native';
+import { AccessibilityInfo,Animated,Platform,View,useWindowDimensions } from 'react-native';
 
 import type { reviewCart } from '../cart/cart';
 import { acceptsOrders } from "../discovery/stores/store-search";
@@ -135,6 +135,8 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  const {width,fontScale}=useWindowDimensions();
  const compactPaymentChoices=width>=360&&fontScale<=1.3;
  const [confirmClear,setConfirmClear]=useState(false);
+ const [showInvoiceDetails,setShowInvoiceDetails]=useState(false);
+ const [showDiscountOptions,setShowDiscountOptions]=useState(false);
  const [showCoupon,setShowCoupon]=useState(false);
  const [showComparisons,setShowComparisons]=useState(false);
  const [editingAddress,setEditingAddress]=useState(false);
@@ -344,6 +346,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  const submit=useMemo(()=>()=>submitRef.current(),[]);
  const confirmLabel=policies.revisions&&Object.values(policies.revisions).some(Boolean)?'تأكيد الطلب وفق الشروط المعروضة':'تأكيد الطلب';
  const footerTotal=review.currency&&payableTotal!==null?formatMoney(payableTotal,review.currency):'—';
+ const compactInvoice=!!setInvoiceFooter&&signedIn&&review.valid&&!!review.currency&&payableTotal!==null;
  useEffect(()=>{
   if(!setInvoiceFooter)return;
   setInvoiceFooter(signedIn&&review.lines.length&&!contactBlocked?{total:footerTotal,amountLabel,disabled:checkoutDisabled,submit,label:confirmLabel,hint:checkoutHint}:null);
@@ -417,7 +420,14 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
   {review.tooMany?<Body role="alert" color="danger">لا يمكن أن يتجاوز الطلب 50 صنفًا.</Body>:null}
   {review.overflow?<Body role="alert" color="danger">خفّض الكمية لتقليل الإجمالي.</Body>:null}
   </Stack>
-  <Stack gap="sm">
+  {!appliedCoupon&&review.valid?<PublicDiscountNotice review={autoDiscount} currency={review.currency} itemNames={Object.fromEntries(review.items.map(i=>[i.itemId,i.expected.title]))}/>:null}
+  {api&&review.valid&&review.currency&&!appliedCoupon?<Stack alignItems="flex-start">
+   <Button compact variant="ghost" expanded={showDiscountOptions} disabled={busy||locked}
+    onPress={()=>setShowDiscountOptions(value=>!value)}>{showDiscountOptions?'إخفاء خيارات الخصم':'خيارات الخصم والقسائم'}</Button>
+  </Stack>:null}
+  <View style={{display:showDiscountOptions||appliedCoupon?'flex':'none'}}
+   accessibilityElementsHidden={!showDiscountOptions&&!appliedCoupon}
+   importantForAccessibility={!showDiscountOptions&&!appliedCoupon?'no-hide-descendants':'auto'}>
    <Stack gap="sm" padding="sm" borderTopWidth={1} borderColor="border">
    {review.valid?<Row alignItems="center" justifyContent="space-between" gap="xs" flexWrap="wrap">
     <ItemTitle>الخصومات</ItemTitle>
@@ -434,7 +444,6 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
     <BudgetPreview key={`${store.id}:${review.currency}`} api={api} storeId={store.id} review={review} disabled={busy||locked} onApply={onApplyBudget}/>
     </Row>:null}
    </Stack>:null}
-   {!appliedCoupon&&review.valid?<PublicDiscountNotice review={autoDiscount} currency={review.currency} itemNames={Object.fromEntries(review.items.map(i=>[i.itemId,i.expected.title]))}/>:null}
    {api&&session&&signedIn?<StoreCouponRecipient key={`${String(scope)}:${store.id}`} api={api} session={session} storeId={store.id}/>:null}
    {api&&review.valid&&review.total!==null&&review.total>0&&review.currency?<>
     {showCoupon||appliedCoupon?<>
@@ -443,6 +452,8 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
     </>:null}
    </>:null}
    </Stack>
+  </View>
+  <Stack gap="sm">
    <Stack gap="sm" padding="sm" borderTopWidth={1} borderColor="border">
    <ItemTitle>التسليم والعنوان</ItemTitle>
    {!store.acceptingOrders?<Stack gap="xs">
@@ -673,8 +684,12 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
        <Button compact variant="secondary" disabled={busy||locked||!review.valid||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress))} onPress={()=>setConfirmedCash(confirmationKey)}>أؤكد تفاصيل الطلب النقدي</Button>}
      </>:null}
    </Stack>:null}
-   <Stack gap="sm" padding="sm" background="tint" radius="card">
-   <ItemTitle>ملخص الفاتورة</ItemTitle>
+   <Stack gap="sm" padding={compactInvoice&&!showInvoiceDetails?'xs':'sm'}
+    background={compactInvoice&&!showInvoiceDetails?'surface':'tint'} radius="card"
+    alignItems={compactInvoice&&!showInvoiceDetails?'flex-start':'stretch'}>
+   {compactInvoice?<Button compact variant="ghost" expanded={showInvoiceDetails}
+    onPress={()=>setShowInvoiceDetails(value=>!value)}>{showInvoiceDetails?'إخفاء تفاصيل الفاتورة':'تفاصيل الفاتورة'}</Button>:<ItemTitle>ملخص الفاتورة</ItemTitle>}
+   {(!compactInvoice||showInvoiceDetails)&&<>
    {review.valid&&review.total!==null?<ReviewedTotal label={amountLabel} total={payableTotal??review.total} currency={review.currency}/>:<Body role="alert" color="warning">راجع كميات السلة والعروض قبل التأكيد.</Body>}
    {review.valid&&review.total!==null&&review.currency&&payableTotal!==null?<Stack gap="xs" testID="checkout-price-summary">
     <Row justifyContent="space-between"><Body color="muted">الأصناف قبل الخصم</Body><Body>{formatMoney(review.total,review.currency)}</Body></Row>
@@ -686,6 +701,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
     {effectiveMethod==='delivery'?<Row justifyContent="space-between" gap="sm" flexWrap="wrap">
      <Body color="muted">رسوم التوصيل</Body><Body>{deliveryFeeLabel}</Body></Row>:null}
    </Stack>:null}
+   </>}
    </Stack>
    {signedIn&&review.valid?<StorePolicyReview review={policies}/>:null}
    {signedIn?(!setInvoiceFooter?<CheckoutConfirmButton disabled={checkoutDisabled} onPress={submit} label={confirmLabel}/>:null):<Body>سجّل الدخول لإتمام الطلب.</Body>}

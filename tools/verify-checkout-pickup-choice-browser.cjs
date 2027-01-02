@@ -25,6 +25,15 @@ if(!state||!/^\d+$/.test(port))throw Error('Provide synthetic state and local po
   await page.getByRole('button',{name:/^إضافة (خبز بر · رغيف|عسل تجريبي · عبوة)$/}).first().click({timeout:60000});
   await page.getByRole('button',{name:/عرض الفاتورة/}).click({timeout:15000});
   await page.getByTestId('checkout-handover-choice').getByRole('button',{name:'الاستلام من المتجر',exact:true}).click();
+  const discounts=page.getByRole('button',{name:'خيارات الخصم والقسائم'});
+  await discounts.click();
+  await page.getByRole('button',{name:'لديك رمز كوبون؟'}).waitFor();
+  await page.getByRole('button',{name:'إخفاء خيارات الخصم'}).click();
+  const invoice=page.getByRole('button',{name:'تفاصيل الفاتورة'});
+  await invoice.click();
+  await page.getByTestId('checkout-price-summary').waitFor();
+  await page.getByRole('button',{name:'إخفاء تفاصيل الفاتورة'}).click();
+  assert.equal(await page.getByTestId('checkout-price-summary').count(),0);
   const choices=page.getByTestId('checkout-payment-options');
   const wallet=choices.getByRole('radio',{name:'المحفظة',exact:true});
   const cash=choices.getByRole('radio',{name:'الدفع نقدًا عند الاستلام',exact:true});
